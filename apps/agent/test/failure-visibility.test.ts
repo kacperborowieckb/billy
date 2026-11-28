@@ -244,15 +244,10 @@ const fireSchedule = async (ownerId: string, action: ScheduleAction) => {
   });
 };
 
-const refuseJournalEntriesOfKind = async (
-  ownerId: string,
-  kind: JournalRecord["_tag"]
-) => {
+const addStorageTrigger = async (ownerId: string, trigger: string) => {
   await inAgent(ownerId, Inbox.pipe(Effect.flatMap((inbox) => inbox.pending)));
   await runInDurableObject(await agentOf(ownerId), (_, state) => {
-    state.storage.sql.exec(
-      `CREATE TRIGGER refuse_entry BEFORE INSERT ON journal_entries WHEN NEW.kind = '${kind}' BEGIN SELECT RAISE(ABORT, 'refused'); END`
-    );
+    state.storage.sql.exec(`CREATE TRIGGER ${trigger} END`);
   });
 };
 
@@ -407,15 +402,10 @@ describe("Failure visibility: each failure kind", () => {
 
   it("shows steps_not_kept when Turn progress does not keep the finished steps", async () => {
     const ownerId = await addOwner(9708);
-    await inAgent(
+    await addStorageTrigger(
       ownerId,
-      Inbox.pipe(Effect.flatMap((inbox) => inbox.pending))
+      "refuse_progress BEFORE INSERT ON turn_progress BEGIN SELECT RAISE(ABORT, 'refused');"
     );
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      state.storage.sql.exec(
-        "CREATE TRIGGER refuse_progress_insert BEFORE INSERT ON turn_progress BEGIN SELECT RAISE(ABORT, 'refused'); END"
-      );
-    });
     scriptModel([
       { callTool: fakeTool.name, input: { word: "red" } },
       { say: "Kept red" },
@@ -530,7 +520,10 @@ describe("Failure visibility: each failure kind", () => {
 
   it("writes the log line and the metric before the Journal Entry, so a lost Entry loses neither", async () => {
     const ownerId = await addOwner(9714);
-    await refuseJournalEntriesOfKind(ownerId, "TurnFailed");
+    await addStorageTrigger(
+      ownerId,
+      "refuse_failure BEFORE INSERT ON journal_entries WHEN NEW.kind = 'TurnFailed' BEGIN SELECT RAISE(ABORT, 'refused');"
+    );
 
     await expect(
       interruptedAfter(ownerId, 9714, (eventId) => [
@@ -542,6 +535,23 @@ describe("Failure visibility: each failure kind", () => {
     expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
     expect(failureBlobs()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
     expect(await stateOfOnlyEvent(ownerId)).toBe("pending");
+  });
+
+  it("records the failure with no model id when a Trace of the Event cannot be read", async () => {
+    const ownerId = await addOwner(9717);
+    await addStorageTrigger(
+      ownerId,
+      "unreadable_trace AFTER INSERT ON journal_entries WHEN NEW.kind = 'SendStarted' BEGIN INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES (NEW.owner_id, NEW.recorded_at, NEW.event_id, 'model_replied', 'not a Trace');"
+    );
+
+    await interruptedAfter(ownerId, 9717, (eventId) => [
+      { _tag: "ReplyPlanned", eventId, text: "an answer" },
+      { _tag: "SendStarted", eventId },
+    ]);
+
+    expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
+    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
+    expect(logLines()[0]).not.toHaveProperty("modelId");
   });
 
   it("shows the failed send of a Reminder in the reminder metric", async () => {
@@ -599,12 +609,16 @@ describe("Failure visibility: the Operator route", () => {
     const ownerId = await addOwner(9721);
 
     const noOwner = await failuresRequest("");
-    const badTime = await failuresRequest(`ownerId=${ownerId}&since=yesterday`);
+    const badTimes = await Promise.all(
+      ["yesterday", "2026-02-30T00:00:00Z", "11/28/2026"].map((since) =>
+        failuresRequest(new URLSearchParams({ ownerId, since }).toString())
+      )
+    );
     const unknown = await failuresRequest("ownerId=nobody");
 
-    expect([noOwner.status, badTime.status, unknown.status]).toEqual([
-      400, 400, 404,
-    ]);
+    expect([noOwner, ...badTimes, unknown].map(({ status }) => status)).toEqual(
+      [400, 400, 400, 400, 404]
+    );
   });
 
   it("gives an Entry of an earlier version with no kind and without its stored reason", async () => {

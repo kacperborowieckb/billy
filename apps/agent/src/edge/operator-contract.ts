@@ -5,6 +5,7 @@ import {
   failedTurnKinds,
   failureKinds,
 } from "../personal-agent/storage-values.ts";
+import { IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
   telegramUserId: Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))),
@@ -31,7 +32,7 @@ export const RefreshMcpConnectionResponseSchema = Schema.Struct({
 
 export const ListFailedTurnsRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
-  since: Schema.optionalKey(Schema.DateTimeUtcFromString),
+  since: Schema.optionalKey(IsoTimeSchema),
 });
 
 const FailedTurnSchema = Schema.Struct({

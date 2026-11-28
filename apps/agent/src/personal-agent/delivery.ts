@@ -190,19 +190,28 @@ const appendEntry = (record: JournalEntry["record"]) =>
 export const staySilent = (event: InboxEvent) =>
   appendEntry({ _tag: "StayedSilent", eventId: event.eventId });
 
+const modelIdOfTrace = (eventId: string) =>
+  TurnTraces.pipe(
+    Effect.flatMap((traces) => traces.readForEvent(eventId)),
+    Effect.map((recorded) =>
+      recorded
+        .flatMap(({ trace }) => ("modelId" in trace ? [trace.modelId] : []))
+        .at(-1)
+    ),
+    Effect.catchCause(() =>
+      Effect.logWarning(
+        "The model id of a failed Turn could not be read from its Traces"
+      ).pipe(Effect.as(undefined))
+    )
+  );
+
 const withModelIdOfTrace = Effect.fnUntraced(function* withModelIdOfTrace(
   eventId: string,
   failure: TurnFailure
 ) {
-  if (failure.modelId !== undefined) {
-    return failure;
-  }
-  const traces = yield* TurnTraces;
-  const recorded = yield* traces.readForEvent(eventId);
-  const modelId = recorded
-    .flatMap(({ trace }) => ("modelId" in trace ? [trace.modelId] : []))
-    .at(-1);
-  return { ...failure, modelId };
+  return failure.modelId === undefined
+    ? { ...failure, modelId: yield* modelIdOfTrace(eventId) }
+    : failure;
 });
 
 export const recordFailure = Effect.fnUntraced(function* recordFailure(
