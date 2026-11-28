@@ -1,7 +1,6 @@
 import type { JSONValue } from "ai";
 import { Cause, Effect, Option, Schema } from "effect";
 
-import type { AllowRuleSubject } from "../approval/allow-rule.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import {
@@ -17,10 +16,7 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
-type WorkCall = Pick<
-  ToolCall,
-  "markedUntrusted" | "approvedByOwner" | "allowRuleId"
->;
+type WorkCall = Pick<ToolCall, "markedUntrusted" | "approvedByOwner">;
 
 export interface RecordedToolServices {
   readonly eventId: string;
@@ -63,7 +59,6 @@ export type RecordedToolDefinition<
   readonly recordedInput?: (input: Input) => JSONValue;
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
-  readonly allowRuleSubjectOf?: (input: Input) => AllowRuleSubject | undefined;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -175,14 +170,6 @@ export const recordedTool = <
           outsideDestinations: {
             isInput: Schema.is(definition.inputSchema),
             of: definition.outsideDestinationsOf,
-          },
-        }),
-    ...(definition.allowRuleSubjectOf === undefined
-      ? {}
-      : {
-          allowRuleSubject: {
-            isInput: Schema.is(definition.inputSchema),
-            of: definition.allowRuleSubjectOf,
           },
         }),
     inputSchema: effectInputSchema(definition.inputSchema),

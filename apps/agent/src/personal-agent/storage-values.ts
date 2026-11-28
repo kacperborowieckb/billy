@@ -6,15 +6,13 @@ export const eventKinds = [
 
 export const approvalAnswers = ["approve", "reject"] as const;
 
-export const allowRuleEndReasons = [
+export const retiredAllowRuleEndReasons = [
   "expired",
   "rejected",
   "replaced",
   "definition_changed",
   "connection_removed",
 ] as const;
-
-export type AllowRuleEndReason = (typeof allowRuleEndReasons)[number];
 
 export const approvalRunResults = [
   "executed",

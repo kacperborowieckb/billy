@@ -20,16 +20,14 @@ const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
 
 const createdTitle = "Project Hail Mary";
-const secondTitle = "Piranesi";
+const insertedText = "Piranesi";
+const replacementText = "Dune";
+const commentText = "Booked";
 
 const approvedArguments = {
-  parent: { page_id: fakeNotionPageIds.readingList },
-  pages: [
-    {
-      properties: { title: createdTitle },
-      content: `Notes about ${createdTitle}`,
-    },
-  ],
+  page_id: fakeNotionPageIds.readingList,
+  command: "replace_content",
+  new_str: replacementText,
 };
 
 interface FlowRun {
@@ -37,6 +35,12 @@ interface FlowRun {
   readonly workerUrl: URL;
   readonly botToken: string;
   readonly observe: ReturnType<typeof readFlowObservation>;
+}
+
+interface ReviewedWrite {
+  readonly say: string;
+  readonly tool: string;
+  readonly done: string;
 }
 
 const expectText = (
@@ -50,10 +54,10 @@ const expectText = (
     `the message does not contain "${wanted}": ${message.text}`
   );
 
-const createCallsOf = ({ observe }: FlowRun) =>
+const callsOf = ({ observe }: FlowRun, name: string) =>
   observe.pipe(
     Effect.map(({ serverCalls }) =>
-      serverCalls.filter(({ tool }) => tool === "notion-create-pages")
+      serverCalls.filter(({ tool }) => tool === name)
     )
   );
 
@@ -104,40 +108,82 @@ const findAndRead = Effect.fnUntraced(function* findAndRead({
   );
 });
 
+const runWithNoApproval = Effect.fnUntraced(function* runWithNoApproval(
+  run: FlowRun,
+  { say, tool, done }: ReviewedWrite
+) {
+  const { owner } = run;
+  yield* owner.say(say);
+  const reply = yield* owner.nextMessage(done);
+  yield* expectText(done, reply, done);
+  yield* flowCheck(
+    done,
+    (reply.buttons ?? []).length === 0,
+    "the call asked for Approval"
+  );
+  const calls = yield* callsOf(run, tool);
+  yield* flowCheck(
+    done,
+    calls.length === 1,
+    `the server got ${JSON.stringify(calls)}`
+  );
+  yield* Console.log(
+    `The fake Notion server ran ${tool} after Auto-review, with no Approval.`
+  );
+});
+
+const writeAfterReview = Effect.fnUntraced(function* writeAfterReview(
+  run: FlowRun
+) {
+  yield* Console.log("\n== 4. Create a page");
+  yield* runWithNoApproval(run, {
+    say: `notion create ${createdTitle}`,
+    tool: "notion-create-pages",
+    done: `Created page ${createdTitle}.`,
+  });
+  yield* Console.log("\n== 5. Add text to a page");
+  yield* runWithNoApproval(run, {
+    say: `notion insert ${insertedText}`,
+    tool: "notion-update-page",
+    done: `Added ${insertedText}.`,
+  });
+});
+
 const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   run: FlowRun
 ) {
   const { owner } = run;
-  yield* Console.log("\n== 4. Propose a create");
-  yield* owner.say(`notion create ${createdTitle}`);
-  yield* owner.nextMessage("create reply");
+  yield* Console.log("\n== 6. Propose to replace the page");
+  const before = yield* callsOf(run, "notion-update-page");
+  yield* owner.say(`notion replace ${replacementText}`);
+  yield* owner.nextMessage("replace reply");
   const approval = yield* owner.nextMessage("Approval request");
   yield* expectText(
     "Approval request",
     approval,
-    `Notion: create page "${createdTitle}" in "${fakeNotionPageIds.readingList}"`
+    `Notion: update page "${fakeNotionPageIds.readingList}": "replace_content", text "${replacementText}"`
   );
-  const beforeApprove = yield* createCallsOf(run);
+  const waiting = yield* callsOf(run, "notion-update-page");
   yield* flowCheck(
     "Approval request",
-    beforeApprove.length === 0,
-    "the create ran before Approve"
+    waiting.length === before.length,
+    "the replace ran before Approve"
   );
 
-  yield* Console.log("\n== 5. Details");
+  yield* Console.log("\n== 7. Details");
   yield* owner.press(approval, "Details");
   const details = yield* owner.nextDocument("Details");
   yield* flowCheck(
     "Details",
     detailsShowTheCall(details.content, {
       connection: "notion",
-      tool: "notion-create-pages",
+      tool: "notion-update-page",
       arguments: approvedArguments,
     }),
     "the file does not hold the full arguments"
   );
 
-  yield* Console.log("\n== 6. Approve");
+  yield* Console.log("\n== 8. Approve");
   yield* owner.press(approval, "Approve");
   yield* owner.nextEdit("Approve");
   yield* expectText(
@@ -145,51 +191,49 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
     yield* owner.nextMessage("answer after Approve"),
     "Code ran the approved call once."
   );
-  const calls = yield* createCallsOf(run);
+  const calls = yield* callsOf(run, "notion-update-page");
   yield* flowCheck(
     "Approve",
-    calls.length === 1 &&
-      isDeepStrictEqual(calls[0]?.arguments, approvedArguments),
+    calls.length === before.length + 1 &&
+      isDeepStrictEqual(calls.at(-1)?.arguments, approvedArguments),
     `the server got ${JSON.stringify(calls)}`
   );
   yield* Console.log(
-    "The fake Notion server ran notion-create-pages one time with the approved arguments."
+    "The fake Notion server replaced the page one time with the approved arguments."
   );
 });
 
-const createUnderAllowRule = Effect.fnUntraced(function* createUnderAllowRule(
-  run: FlowRun
-) {
+const commentAsks = Effect.fnUntraced(function* commentAsks(run: FlowRun) {
   const { owner } = run;
-  yield* Console.log("\n== 7. Create again under the allow rule");
-  yield* owner.say(`notion create ${secondTitle}`);
-  const reply = yield* owner.nextMessage("second create reply");
+  yield* Console.log("\n== 9. A comment to other people always asks");
+  yield* owner.say(`notion comment ${commentText}`);
+  yield* owner.nextMessage("comment reply");
+  const approval = yield* owner.nextMessage("comment Approval request");
   yield* expectText(
-    "second create reply",
-    reply,
-    `Created page ${secondTitle}.`
+    "comment Approval request",
+    approval,
+    `Notion: comment on page "${fakeNotionPageIds.tripPlan}": "${commentText}"`
   );
-  yield* flowCheck(
-    "second create reply",
-    (reply.buttons ?? []).length === 0,
-    "the second create asked for Approval"
+  yield* owner.press(approval, "Reject");
+  yield* expectText(
+    "Reject of the comment",
+    yield* owner.nextEdit("Reject of the comment"),
+    "Rejected"
   );
-  const calls = yield* createCallsOf(run);
+  const calls = yield* callsOf(run, "notion-create-comment");
   yield* flowCheck(
-    "second create",
-    calls.length === 2,
+    "comment",
+    calls.length === 0,
     `the server got ${JSON.stringify(calls)}`
   );
-  yield* Console.log(
-    "The fake Notion server ran the second notion-create-pages with no Approval."
-  );
+  yield* Console.log("The fake Notion server got no comment.");
 });
 
 const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
   owner,
   observe,
 }: FlowRun) {
-  yield* Console.log("\n== 8. Move a page to Trash");
+  yield* Console.log("\n== 10. Move a page to Trash");
   yield* owner.say(`notion trash ${fakeNotionPageIds.tripPlan}`);
   yield* owner.nextMessage("trash reply");
   const approval = yield* owner.nextMessage("Trash Approval request");
@@ -224,7 +268,7 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
 });
 
 const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
-  yield* Console.log("\n== 9. Disconnect");
+  yield* Console.log("\n== 11. Disconnect");
   yield* owner.say("notion disconnect");
   yield* expectText(
     "disconnect",
@@ -235,7 +279,11 @@ const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
 
 export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   const fakes = yield* startLocalFakes({
-    reviewAnswers: [{ answer: "allow" }, { answer: "allow" }],
+    reviewAnswers: [
+      { answer: "allow" },
+      { answer: "allow" },
+      { answer: "allow" },
+    ],
   });
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({
@@ -276,12 +324,13 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
 
   yield* connect(run);
   yield* findAndRead(run);
+  yield* writeAfterReview(run);
   yield* proposeAndApprove(run);
-  yield* createUnderAllowRule(run);
+  yield* commentAsks(run);
   yield* trashWithOneApproval(run);
   yield* disconnect(run);
 
-  yield* Console.log("\n== 10. Journal");
+  yield* Console.log("\n== 12. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);
