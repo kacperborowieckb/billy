@@ -7,10 +7,8 @@ The repository owner's standing decision on who merges ([decision 0037](../decis
 | Tier | What puts a change here | Gates | Who merges |
 | --- | --- | --- | --- |
 | Low | Docs, tests, and refactors with no behavior change | `Verify` passes | Agent |
-| Medium | A behavior change outside the high list | `Verify` passes, CodeRabbit reviewed with no open threads, proof of the change in Testing | Agent |
+| Medium | A behavior change outside the high list | `Verify` passes, CodeRabbit reviewed with no open threads, proof in Testing: for a change of app behavior in `apps/agent`, control CLI proof (`.agents/skills/control-billy/SKILL.md`); for each other change, a check that shows that the changed part works | Agent |
 | High | Anything on the high list | All medium gates | Repository owner |
-
-**Proof (medium and high):** a change of app behavior in `apps/agent` needs control CLI proof (`.agents/skills/control-billy/SKILL.md`). Each other change needs a check that shows that the changed part works.
 
 **High list:** auth and permissions, Owner proof, Approval, and Trust Level code; data migrations and destructive data changes; spending and billing; deploys, releases, and public publishing; `.github/workflows`, `.github/ship-pr.json`, rulesets, and secrets; decision records and this file.
 
