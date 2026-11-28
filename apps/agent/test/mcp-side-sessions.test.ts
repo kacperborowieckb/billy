@@ -415,11 +415,11 @@ describe(
   multiTurnTimeout,
   () => {
     it.each([
-      [9963, "a Scheduled Task Turn", runScheduledTask],
-      [9964, "the Brief, a Proactive Turn", runBrief],
+      ["a Scheduled Task Turn", 9963, runScheduledTask],
+      ["the Brief, a Proactive Turn", 9964, runBrief],
     ])(
       "is denied in %s after a result of the first Connection, which stays readable",
-      async (telegramUserId, _, run) => {
+      async (_, telegramUserId, run) => {
         const ownerId = await ownerWithConnection(telegramUserId);
         await addSecondConnection(ownerId);
         scriptModel([
