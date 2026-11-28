@@ -3,10 +3,8 @@ import { Effect, Option } from "effect";
 
 import { Redactor } from "../tracing/redactor.ts";
 import { withRecordedToolParts } from "./stored-turn.ts";
+import { stepsNotKeptReason } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
-
-export const stepsNotKeptReason =
-  "Turn progress did not keep the steps of the finished run";
 
 interface FinishedSteps {
   readonly eventId: string;

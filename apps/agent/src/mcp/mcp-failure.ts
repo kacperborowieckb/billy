@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { runLogged } from "../tracing/worker-logs.ts";
 import { isDeadlineError } from "./mcp-deadline-error.ts";
 
 const knownCauses = [
@@ -76,10 +77,10 @@ export interface McpFailure {
 }
 
 export const mcpFailureLog = (failure: McpFailure) =>
-  Effect.logWarning("MCP failure", JSON.stringify(failure));
+  Effect.logWarning("MCP failure").pipe(Effect.annotateLogs({ ...failure }));
 
 export const logMcpFailure = (failure: McpFailure) =>
-  Effect.runPromise(mcpFailureLog(failure));
+  runLogged(mcpFailureLog(failure));
 
 export const toolCopySizeOf = (tools: readonly unknown[]) => ({
   toolCount: tools.length,

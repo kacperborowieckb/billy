@@ -155,6 +155,7 @@ describe("Telegram send", () => {
       _tag: "Failed",
       reason:
         "Part 2 of 2: Telegram refused the message (400): Bad Request: message is too long",
+      httpStatus: 400,
     });
   });
 });
@@ -284,6 +285,7 @@ describe("Telegram reaction", () => {
       _tag: "Failed",
       reason:
         "Telegram refused the reaction (400): Bad Request: REACTION_INVALID",
+      httpStatus: 400,
     });
   });
 
@@ -302,6 +304,7 @@ describe("Telegram reaction", () => {
     expect(unreadable).toEqual({
       _tag: "Unconfirmed",
       reason: "Telegram answered 502 without a result",
+      httpStatus: 502,
     });
   });
 });

@@ -38,6 +38,7 @@ const withEarlierSteps = (
         modelId: error.modelId,
         reasoningEffort: error.reasoningEffort,
         cause: error.cause,
+        errorKind: error.errorKind,
         steps: [...earlier, ...error.steps],
       });
 
@@ -87,6 +88,7 @@ export const unusableReply = (
       modelId: reply.modelId,
       reasoningEffort: reply.reasoningEffort,
       cause: new Error(reason),
+      errorKind: { kind: "invalid_output" },
       steps,
     })
   );

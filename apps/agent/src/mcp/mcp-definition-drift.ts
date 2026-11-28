@@ -46,9 +46,8 @@ const recordMcpDefinitionDrift = Effect.fnUntraced(
       catalogId,
       tool,
     });
-    yield* Effect.logWarning(
-      "MCP tool definition changed",
-      JSON.stringify({ catalogId, tool, fingerprint })
+    yield* Effect.logWarning("MCP tool definition changed").pipe(
+      Effect.annotateLogs({ catalogId, tool, fingerprint })
     );
   }
 );

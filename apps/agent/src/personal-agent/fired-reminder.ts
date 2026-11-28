@@ -7,17 +7,14 @@ import { lateReminderText } from "../schedule/lateness.ts";
 import type { SendText } from "../schedule/schedule-action.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import {
-  fail,
-  recordOutcome,
-  send,
-  unconfirmedSendReason,
-} from "./delivery.ts";
+import { fail, recordOutcome, send } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { replied } from "./stored-turn.ts";
+import { sendFailureOf, unconfirmedSend } from "./turn-failure.ts";
+import type { FailedSend } from "./turn-failure.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 interface ReminderRecord {
@@ -30,7 +27,7 @@ interface ReminderRecord {
 
 type ReminderResult =
   | { readonly _tag: "Delivered"; readonly channelMessageId: string }
-  | { readonly _tag: "Failed"; readonly reason: string };
+  | ({ readonly _tag: "Failed" } & FailedSend);
 
 const recordReminderOutcome = (
   { ownerId, event, text, late, latencyMillis }: ReminderRecord,
@@ -58,6 +55,8 @@ const recordReminderOutcome = (
       ownerId,
       eventId: event.eventId,
       result: result._tag === "Delivered" ? "delivered" : "delivery_failed",
+      failureKind:
+        result._tag === "Delivered" ? undefined : sendFailureOf(result).kind,
       latencyMillis,
     },
   });
@@ -69,10 +68,14 @@ const reminderResultOf = (state: DeliveryState): ReminderResult | undefined => {
     }
     case "SendFailed":
     case "SendFailureRecorded": {
-      return { _tag: "Failed", reason: state.reason };
+      return {
+        _tag: "Failed",
+        reason: state.reason,
+        failureKind: state.failureKind,
+      };
     }
     case "Unconfirmed": {
-      return { _tag: "Failed", reason: unconfirmedSendReason };
+      return { _tag: "Failed", ...unconfirmedSend };
     }
     default: {
       return undefined;
@@ -161,7 +164,7 @@ export const deliverReminder = Effect.fnUntraced(function* deliverReminder({
   yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
   if (delivery._tag === "Failed") {
     yield* recordReminderOutcome(record, delivery);
-    yield* fail(event, delivery.reason);
+    yield* fail(event, "reminder", sendFailureOf(delivery));
     return;
   }
   yield* recordReminderOutcome(record, {

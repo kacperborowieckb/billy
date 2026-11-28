@@ -7,6 +7,8 @@ import {
   mcpCallStatuses,
   mcpConnectionStates,
   approvalRunResults,
+  failedTurnKinds,
+  failureKinds,
   noteChanges,
   openLoopClosedReasons,
   proactiveFoldReasons,
@@ -17,6 +19,7 @@ import {
   profileEntryKinds,
   reviewAnswers,
   reviewFallbacks,
+  sendFailureKinds,
 } from "../personal-agent/storage-values.ts";
 
 export const RestartRecordSchema = Schema.Struct({
@@ -29,13 +32,24 @@ const StoredRiskClassSchema = Schema.Union([
   Schema.Literal("approve").transform("needsApproval"),
 ]);
 
+const TurnFailureRecordSchema = Schema.Struct({
+  kind: Schema.Literals(failureKinds),
+  turnKind: Schema.Literals(failedTurnKinds),
+  httpStatus: Schema.optionalKey(Schema.Int),
+  modelId: Schema.optionalKey(Schema.String),
+});
+
 export const JournalRecordSchema = Schema.TaggedUnion({
   EventReceived: {
     eventId: Schema.String,
     restart: Schema.optionalKey(RestartRecordSchema),
   },
   AnsweredByTurn: { eventId: Schema.String, turnEventId: Schema.String },
-  TurnFailed: { eventId: Schema.String, reason: Schema.String },
+  TurnFailed: {
+    eventId: Schema.String,
+    reason: Schema.String,
+    failure: Schema.optionalKey(TurnFailureRecordSchema),
+  },
   ReplyPlanned: {
     eventId: Schema.String,
     text: Schema.String,
@@ -49,7 +63,12 @@ export const JournalRecordSchema = Schema.TaggedUnion({
   },
   SendStarted: { eventId: Schema.String },
   ReplySent: { eventId: Schema.String, channelMessageId: Schema.String },
-  ReplyFailed: { eventId: Schema.String, reason: Schema.String },
+  ReplyFailed: {
+    eventId: Schema.String,
+    reason: Schema.String,
+    httpStatus: Schema.optionalKey(Schema.Int),
+    failureKind: Schema.optionalKey(Schema.Literals(sendFailureKinds)),
+  },
   StayedSilent: { eventId: Schema.String },
   NoteCaptured: { eventId: Schema.String, noteId: Schema.String },
   NoteUpdated: {

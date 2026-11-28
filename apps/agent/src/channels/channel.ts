@@ -20,13 +20,19 @@ export interface ApprovalMessage {
   readonly channelMessageId: string;
 }
 
+export interface FailedDelivery {
+  readonly _tag: "Failed";
+  readonly reason: string;
+  readonly httpStatus?: number | undefined;
+}
+
 export type ApprovalDelivery =
   | {
       readonly _tag: "Confirmed";
       readonly channelMessageId: string;
       readonly approvalMessages: readonly ApprovalMessage[];
     }
-  | { readonly _tag: "Failed"; readonly reason: string };
+  | FailedDelivery;
 
 export interface OutgoingApprovalMessage {
   readonly conversationId: string;
@@ -72,11 +78,15 @@ export interface OutgoingReaction {
 
 export type Delivery =
   | { readonly _tag: "Confirmed"; readonly channelMessageId: string }
-  | { readonly _tag: "Failed"; readonly reason: string };
+  | FailedDelivery;
 
 export type ReactionDelivery =
   | Delivery
-  | { readonly _tag: "Unconfirmed"; readonly reason: string };
+  | {
+      readonly _tag: "Unconfirmed";
+      readonly reason: string;
+      readonly httpStatus?: number | undefined;
+    };
 
 export class Channel extends Context.Service<
   Channel,

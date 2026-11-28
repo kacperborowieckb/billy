@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { runLogged } from "../tracing/worker-logs.ts";
 import { failureReasonOf, logMcpFailure } from "./mcp-failure.ts";
 import type { McpCallOutcome, McpCallRequest } from "./mcp-hub-contract.ts";
 import { loggedToolNameOf } from "./mcp-logged-name.ts";
@@ -16,10 +17,9 @@ export const logMcpCall = (
   outcome: McpCallOutcome,
   durationMillis: number
 ) =>
-  Effect.runPromise(
-    Effect.logInfo(
-      "MCP call",
-      JSON.stringify({
+  runLogged(
+    Effect.logInfo("MCP call").pipe(
+      Effect.annotateLogs({
         catalogId,
         tool: loggedToolNameOf(tool),
         outcome: outcomeNameOf(outcome),

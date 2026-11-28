@@ -1,5 +1,6 @@
 import { Effect, DateTime } from "effect";
 
+import { runLogged } from "../tracing/worker-logs.ts";
 import type { KeyedQueue } from "./keyed-queue.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type {
@@ -227,7 +228,7 @@ export class McpConnectionHealth {
         phase: "refresh",
         reason: "failed",
       });
-      await Effect.runPromise(
+      await runLogged(
         Effect.logError("The refreshed MCP tokens were not saved", error)
       );
       return unavailable;

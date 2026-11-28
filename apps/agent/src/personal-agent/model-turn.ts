@@ -14,25 +14,27 @@ import {
   sendConnectButtons,
 } from "./connect-buttons.ts";
 import { staySilent } from "./delivery.ts";
-import { keepFinishedSteps, stepsNotKeptReason } from "./kept-steps.ts";
+import { keepFinishedSteps } from "./kept-steps.ts";
 import { recordModelSteps } from "./model-step-metrics.ts";
 import type { ModelTurn } from "./model-turn-kind.ts";
 import { sent, silentResult, superseded } from "./model-turn-result.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { generateWithOutcomeTools } from "./outcome-tools.ts";
 import { failAtStepLimit } from "./step-limit-failure.ts";
-import type { OutcomeKind } from "./storage-values.ts";
+import type { FailureKind, OutcomeKind } from "./storage-values.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import { turnCommitOf } from "./turn-commit.ts";
 import { approvalAskingOf, deliverTurnOutcome } from "./turn-delivery.ts";
+import {
+  modelTurnFailureOf,
+  sendFailureOf,
+  stepsNotKeptReason,
+} from "./turn-failure.ts";
+import type { TurnFailure } from "./turn-failure.ts";
 import { recordTurnMetric } from "./turn-metric.ts";
 import { unpreparedTurn } from "./turn-preparation.ts";
 import { TurnProgress } from "./turn-progress.ts";
-import {
-  modelFailureReason,
-  responseMessagesOf,
-  stepMessagesOfReply,
-} from "./turn-record.ts";
+import { responseMessagesOf, stepMessagesOfReply } from "./turn-record.ts";
 import { recordSuperseded, restartCountForTurn } from "./turn-restart.ts";
 import type { Restart } from "./turn-restart.ts";
 
@@ -59,7 +61,13 @@ export const runModelTurn = <Failure, Requirements>({
     const earlier = yield* progress.completedFor(eventId);
     const stepsLeft = behavior.maxToolSteps - stepsUsed;
     if (stepsLeft <= 0) {
-      return yield* failAtStepLimit({ session, kind, earlier, behavior });
+      return yield* failAtStepLimit({
+        ownerId,
+        session,
+        kind,
+        earlier,
+        behavior,
+      });
     }
     const sessionRequest = yield* session.request({
       eventId,
@@ -133,17 +141,20 @@ export const runModelTurn = <Failure, Requirements>({
       });
     const recordMetric = (
       result: TurnMetricResult,
-      outcomeKind?: OutcomeKind,
-      restartCount = restartsDone
+      details: {
+        readonly outcomeKind?: OutcomeKind;
+        readonly failureKind?: FailureKind;
+        readonly restartCount?: number;
+      } = {}
     ) =>
       recordTurnMetric({
         ownerId,
         eventId,
         outcome,
         result,
-        outcomeKind,
         startedAt,
-        restartCount,
+        restartCount: restartsDone,
+        ...details,
       });
     const restart =
       kind.restartBeforeDelivery === undefined
@@ -163,7 +174,9 @@ export const runModelTurn = <Failure, Requirements>({
         },
         eventId
       );
-      yield* recordMetric("superseded", undefined, restart.value.restartCount);
+      yield* recordMetric("superseded", {
+        restartCount: restart.value.restartCount,
+      });
       return superseded;
     }
     yield* recordTrace(true);
@@ -171,7 +184,7 @@ export const runModelTurn = <Failure, Requirements>({
     const keptSteps = (turnMessages: readonly ModelMessage[]) =>
       keepFinishedSteps({ eventId, earlier, turnMessages });
     const endFailed = Effect.fnUntraced(function* endFailed(
-      reason: string,
+      failure: TurnFailure,
       steps: Option.Option<readonly ModelMessage[]>
     ) {
       yield* dropDraftsOf(eventId);
@@ -181,15 +194,20 @@ export const runModelTurn = <Failure, Requirements>({
           : yield* progress.completedFor(eventId),
         unanswered
       );
-      yield* recordMetric("model_failed");
-      return { _tag: "Failed", reason } satisfies ModelTurnResult;
+      yield* recordMetric("model_failed", { failureKind: failure.kind });
+      return { _tag: "Failed", failure } satisfies ModelTurnResult;
     });
     if (outcome._tag === "ModelFailed") {
       return yield* endFailed(
-        modelFailureReason(outcome.error, redactor),
+        modelTurnFailureOf(outcome.error, redactor),
         yield* keptSteps(responseMessagesOf(outcome))
       );
     }
+    const stepsNotKept: TurnFailure = {
+      kind: "steps_not_kept",
+      reason: stepsNotKeptReason,
+      modelId: outcome.reply.modelId,
+    };
     if (decided.kind === "silent") {
       const stayedSilent = yield* database.transaction(() =>
         keptSteps(responseMessagesOf(outcome)).pipe(
@@ -204,9 +222,9 @@ export const runModelTurn = <Failure, Requirements>({
         )
       );
       if (!stayedSilent) {
-        return yield* endFailed(stepsNotKeptReason, Option.none());
+        return yield* endFailed(stepsNotKept, Option.none());
       }
-      yield* recordMetric("silent", "silent");
+      yield* recordMetric("silent", { outcomeKind: "silent" });
       return silentResult;
     }
     const outcomeKind = decided.reaction === undefined ? "reply" : "reaction";
@@ -216,7 +234,7 @@ export const runModelTurn = <Failure, Requirements>({
         : responseMessagesOf(outcome)
     );
     if (Option.isNone(kept)) {
-      return yield* endFailed(stepsNotKeptReason, Option.none());
+      return yield* endFailed(stepsNotKept, Option.none());
     }
     const steps = kept.value;
     const text = preparation.lateText(
@@ -235,16 +253,19 @@ export const runModelTurn = <Failure, Requirements>({
       if (kind.tracesSendFailure === true) {
         yield* recordTrace(false);
       }
-      yield* recordMetric("send_failed", outcomeKind);
-      return {
-        _tag: "SendFailed",
-        reason: delivery.reason,
-      } satisfies ModelTurnResult;
+      const failure = {
+        ...sendFailureOf(delivery),
+        modelId: outcome.reply.modelId,
+      };
+      yield* recordMetric("send_failed", {
+        outcomeKind,
+        failureKind: failure.kind,
+      });
+      return { _tag: "SendFailed", failure } satisfies ModelTurnResult;
     }
     yield* finished(steps, outcomeKind === "reply" ? replied(text) : reacted);
-    yield* recordMetric(
-      outcomeKind === "reply" ? "replied" : "reacted",
-      outcomeKind
-    );
+    yield* recordMetric(outcomeKind === "reply" ? "replied" : "reacted", {
+      outcomeKind,
+    });
     return sent;
   });

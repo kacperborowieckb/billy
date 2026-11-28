@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { telegramIdentity } from "../directory/channel-identity.ts";
@@ -8,6 +8,7 @@ import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import {
   AddMcpConnectionRequestSchema,
   AddOwnerRequestSchema,
+  ListFailedTurnsRequestSchema,
 } from "./operator-contract.ts";
 import type { AddOwnerResponse } from "./operator-contract.ts";
 import { bearerToken, matchesSecret } from "./secret.ts";
@@ -134,3 +135,41 @@ export const handleRefreshMcpConnection = (request: Request, env: Env) =>
       ? json(502, { error: "The Personal Agent did not answer." })
       : json(200, { ...report, tools: tools.value });
   });
+
+export const handleListFailedTurns = Effect.fnUntraced(
+  function* handleListFailedTurns(request: Request, env: Env) {
+    if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
+      return new Response(null, { status: 401 });
+    }
+    const query = yield* Schema.decodeUnknownEffect(
+      ListFailedTurnsRequestSchema
+    )(Object.fromEntries(new URL(request.url).searchParams)).pipe(
+      Effect.option
+    );
+    if (query._tag === "None") {
+      return json(400, {
+        error:
+          "Send the query ownerId, and since as an ISO 8601 time when you set it.",
+      });
+    }
+    const ownerId = OwnerIdSchema.make(query.value.ownerId);
+    const directory = yield* Directory;
+    if (!(yield* directory.hasOwner(ownerId))) {
+      return json(404, { error: "The Directory has no such Owner." });
+    }
+    const answer = yield* Effect.tryPromise(async () => {
+      const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
+      return await agent.failedTurns(
+        query.value.since === undefined
+          ? undefined
+          : DateTime.formatIso(query.value.since)
+      );
+    }).pipe(
+      Effect.tapError(() => Effect.logError("The failed Turns were not read")),
+      Effect.option
+    );
+    return answer._tag === "None"
+      ? json(502, { error: "The Personal Agent did not answer." })
+      : json(200, answer.value);
+  }
+);

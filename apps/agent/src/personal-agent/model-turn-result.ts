@@ -1,8 +1,10 @@
+import type { TurnFailure } from "./turn-failure.ts";
+
 export type ModelTurnResult =
   | { readonly _tag: "Sent" }
   | { readonly _tag: "Silent" }
-  | { readonly _tag: "Failed"; readonly reason: string }
-  | { readonly _tag: "SendFailed"; readonly reason: string }
+  | { readonly _tag: "Failed"; readonly failure: TurnFailure }
+  | { readonly _tag: "SendFailed"; readonly failure: TurnFailure }
   | { readonly _tag: "Superseded" };
 
 export const sent: ModelTurnResult = { _tag: "Sent" };

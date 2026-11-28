@@ -14,6 +14,13 @@ export const edgeRoutes = [
       "Adds an Owner with a Telegram Channel Identity through the Directory. Registration stays closed.",
   },
   {
+    method: "GET",
+    path: "/operator/failures",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads the TurnFailed Journal Entries of one Owner (query ownerId, and since as an ISO 8601 time), newest first. Each has the Event id, the Turn kind, the failure kind, the HTTP status, the model id, a reason that code wrote, and the Trace ids. It holds no text of the Owner and no error text of a service.",
+  },
+  {
     method: "POST",
     path: "/operator/mcp-connections",
     access: "Operator token as Authorization: Bearer",

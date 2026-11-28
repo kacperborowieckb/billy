@@ -18,6 +18,7 @@ import {
 } from "./doctor.ts";
 import { runEvalCommand } from "./eval/eval-command.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
+import { readFailures, renderFailures } from "./failures.ts";
 import {
   featureMapIsCurrent,
   featureMapPath,
@@ -90,6 +91,38 @@ const owner = Command.make("owner").pipe(
   Command.withSubcommands([ownerAdd])
 );
 
+const failures = Command.make(
+  "failures",
+  {
+    owner: Flag.String("owner").pipe(Flag.withDescription("The Owner Id")),
+    since: Flag.String("since").pipe(
+      Flag.withDescription(
+        "Show only failed Turns recorded at this ISO 8601 time or later, for example 2026-11-28T16:00:00Z"
+      ),
+      Flag.optional
+    ),
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The Worker URL"),
+      Flag.withDefault(localWorkerUrl)
+    ),
+  },
+  ({ owner: ownerId, since, url }) =>
+    Effect.gen(function* failuresCommand() {
+      const token = yield* operatorToken;
+      const answer = yield* readFailures({
+        workerUrl: url,
+        token,
+        ownerId,
+        since: Option.getOrUndefined(since),
+      });
+      yield* Console.log(renderFailures(answer));
+    })
+).pipe(
+  Command.withDescription(
+    "Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
 const request = Command.make(
   "request",
   {
@@ -123,6 +156,12 @@ const request = Command.make(
       ),
       Flag.optional
     ),
+    failures: Flag.Boolean("failures").pipe(
+      Flag.withDescription(
+        "After the messages, print the failed Turns of the Owner through the Operator route, as the failures command does. A message that starts with 'model unavailable: ' makes the fake model answer HTTP 429."
+      ),
+      Flag.withDefault(false)
+    ),
     mcp: Flag.Boolean("mcp").pipe(
       Flag.withDescription(
         "Start a fake MCP server, add the test-only MCP Connection for the Owner through the MCP Hub, and let the fake model find and read its tools. Use it with a message that starts with 'mcp: '."
@@ -130,8 +169,17 @@ const request = Command.make(
       Flag.withDefault(false)
     ),
   },
-  ({ contains, message, waitForLaterMessage, burst, forward, mcp }) =>
+  ({
+    contains,
+    message,
+    waitForLaterMessage,
+    burst,
+    forward,
+    mcp,
+    failures: showFailures,
+  }) =>
     requestReply({
+      failures: showFailures,
       forward: Option.getOrUndefined(forward),
       contains: Option.getOrUndefined(contains),
       waitForLaterMessage,
@@ -229,6 +277,7 @@ const control = Command.make("control").pipe(
     doctor,
     dev,
     owner,
+    failures,
     request,
     mcpFlow,
     mcpFingerprints,

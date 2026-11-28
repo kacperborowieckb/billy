@@ -11,7 +11,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { honestFailureText } from "../src/personal-agent/delivery.ts";
+import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
@@ -434,7 +434,7 @@ describe("Capture a Note", () => {
 
     expect(fakeModel.doGenerateCalls).toHaveLength(0);
     expect(fakeTelegram.sent.map((sent) => sent.body.text)).toEqual([
-      honestFailureText,
+      failureNoticeText("step_limit"),
     ]);
   });
 
@@ -470,7 +470,7 @@ describe("Capture a Note", () => {
 
     expect(fakeModel.doGenerateCalls).toHaveLength(0);
     expect(fakeTelegram.sent.map((sent) => sent.body.text)).toEqual([
-      honestFailureText,
+      failureNoticeText("step_limit"),
     ]);
   });
 

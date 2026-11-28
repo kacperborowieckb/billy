@@ -1,6 +1,7 @@
 import { detectToolDrift } from "ai";
 import { Effect } from "effect";
 
+import { runLogged } from "../tracing/worker-logs.ts";
 import type { KeyedQueue } from "./keyed-queue.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalog } from "./mcp-catalog.ts";
@@ -135,7 +136,7 @@ export class McpToolCopySync {
         )
       );
     } catch (error) {
-      await Effect.runPromise(
+      await runLogged(
         Effect.logWarning("The MCP tool catalog copy was not synced", error)
       );
     }

@@ -204,6 +204,7 @@ describe("One outcome for each Event: a reaction", () => {
         "cost_unknown",
         trace?.eventId,
         "reaction",
+        "",
       ],
     ]);
     const history = await inAgent(

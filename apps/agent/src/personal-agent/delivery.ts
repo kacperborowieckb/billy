@@ -10,15 +10,37 @@ import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { EventTurnTrace } from "../tracing/turn-trace.ts";
 import { lastOf, latestPlanOf, textPlanOf } from "./delivery-plans.ts";
 import { sendPlanned } from "./delivery-send.ts";
+import { logFailedTurn } from "./failed-turn-log.ts";
 import { Inbox } from "./inbox.ts";
 import type { InboxEvent } from "./inbox.ts";
+import type {
+  FailedTurnKind,
+  FailureKind,
+  SendFailureKind,
+} from "./storage-values.ts";
+import { unconfirmedSend } from "./turn-failure.ts";
+import type { TurnFailure } from "./turn-failure.ts";
+import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 export const honestFailureText =
   "Sorry, I could not answer that. Please try again in a moment.";
 
-export const unconfirmedSendReason =
-  "A send started but Telegram did not confirm it, so the agent did not send again";
+const failureHints: Partial<Record<FailureKind, string>> = {
+  model_timeout: "The model did not answer in time.",
+  step_limit: "It needed too many steps, so a smaller request can help.",
+};
+
+export const withFailureHint = (
+  text: string,
+  kind: FailureKind | undefined
+) => {
+  const hint = kind === undefined ? undefined : failureHints[kind];
+  return hint === undefined ? text : `${text} ${hint}`;
+};
+
+export const failureNoticeText = (kind: FailureKind | undefined) =>
+  withFailureHint(honestFailureText, kind);
 
 export type DeliveryState =
   | { readonly _tag: "Unsent" }
@@ -33,6 +55,8 @@ export type DeliveryState =
       readonly _tag: "SendFailed";
       readonly text: string | undefined;
       readonly reason: string;
+      readonly httpStatus?: number | undefined;
+      readonly failureKind?: SendFailureKind | undefined;
     }
   | { readonly _tag: "Unconfirmed"; readonly text: string | undefined }
   | { readonly _tag: "ReactionUnconfirmed"; readonly reaction: Reaction }
@@ -40,8 +64,12 @@ export type DeliveryState =
       readonly _tag: "SendFailureRecorded";
       readonly text: string | undefined;
       readonly reason: string;
+      readonly failureKind?: SendFailureKind | undefined;
     }
-  | { readonly _tag: "FailedNoticePending" }
+  | {
+      readonly _tag: "FailedNoticePending";
+      readonly failureKind?: FailureKind | undefined;
+    }
   | { readonly _tag: "FailedNoticeSent"; readonly text: string }
   | {
       readonly _tag: "FailedNoticeRefused";
@@ -75,10 +103,18 @@ const failedStateOf = (entries: readonly JournalEntry[]): DeliveryState => {
     lastTurnFailed !== undefined &&
     firstPlanned.sequence < lastTurnFailed.sequence
   ) {
-    return { _tag: "SendFailureRecorded", text: planned?.text, reason };
+    return {
+      _tag: "SendFailureRecorded",
+      text: planned?.text,
+      reason,
+      failureKind: sendFailed.failureKind,
+    };
   }
   if (!hasSendStarted && sendFailed === undefined) {
-    return { _tag: "FailedNoticePending" };
+    return {
+      _tag: "FailedNoticePending",
+      failureKind: turnFailed?.failure?.kind,
+    };
   }
   if (sent !== undefined && planned !== undefined) {
     return { _tag: "FailedNoticeSent", text: planned.text };
@@ -116,6 +152,8 @@ export const deliveryStateOfEntries = (
       _tag: "SendFailed",
       text: planned?.text,
       reason: sendFailed.reason,
+      httpStatus: sendFailed.httpStatus,
+      failureKind: sendFailed.failureKind,
     };
   }
   if (!hasTag("SendStarted")) {
@@ -152,18 +190,88 @@ const appendEntry = (record: JournalEntry["record"]) =>
 export const staySilent = (event: InboxEvent) =>
   appendEntry({ _tag: "StayedSilent", eventId: event.eventId });
 
-export const recordFailure = (event: InboxEvent, reason: string) =>
-  appendEntry({ _tag: "TurnFailed", eventId: event.eventId, reason });
+const modelIdOfTrace = (eventId: string) =>
+  TurnTraces.pipe(
+    Effect.flatMap((traces) => traces.readForEvent(eventId)),
+    Effect.map((recorded) =>
+      recorded
+        .flatMap(({ trace }) => ("modelId" in trace ? [trace.modelId] : []))
+        .at(-1)
+    ),
+    Effect.catchCause(() =>
+      Effect.logWarning(
+        "The model id of a failed Turn could not be read from its Traces"
+      ).pipe(Effect.as(undefined))
+    )
+  );
+
+const withModelIdOfTrace = Effect.fnUntraced(function* withModelIdOfTrace(
+  eventId: string,
+  failure: TurnFailure
+) {
+  return failure.modelId === undefined
+    ? { ...failure, modelId: yield* modelIdOfTrace(eventId) }
+    : failure;
+});
+
+export const recordFailure = Effect.fnUntraced(function* recordFailure(
+  event: InboxEvent,
+  turnKind: FailedTurnKind,
+  failure: TurnFailure
+) {
+  const journal = yield* Journal;
+  const { eventId } = event;
+  const { kind, reason, httpStatus, modelId } = yield* withModelIdOfTrace(
+    eventId,
+    failure
+  );
+  const record = {
+    kind,
+    turnKind,
+    ...(httpStatus === undefined ? {} : { httpStatus }),
+    ...(modelId === undefined ? {} : { modelId }),
+  };
+
+  yield* logFailedTurn({ ownerId: journal.ownerId, eventId, ...record });
+  yield* journal.append({
+    _tag: "TurnFailed",
+    eventId,
+    reason,
+    failure: record,
+  });
+});
 
 export const fail = Effect.fnUntraced(function* fail(
   event: InboxEvent,
-  reason: string
+  turnKind: FailedTurnKind,
+  failure: TurnFailure
 ) {
   const inbox = yield* Inbox;
 
-  yield* recordFailure(event, reason);
+  yield* recordFailure(event, turnKind, failure);
   yield* inbox.markFailed([event]);
 });
+
+export const failOutsideModelTurn = Effect.fnUntraced(
+  function* failOutsideModelTurn(
+    event: InboxEvent,
+    turnKind: FailedTurnKind,
+    failure: TurnFailure
+  ) {
+    const { ownerId } = yield* Journal;
+    const { eventId } = event;
+    const resolved = yield* withModelIdOfTrace(eventId, failure);
+    if (turnKind !== "reminder") {
+      yield* recordUnmeasuredTurnFailure({
+        ownerId,
+        eventId,
+        result: "send_failed",
+        failure: resolved,
+      });
+    }
+    yield* fail(event, turnKind, resolved);
+  }
+);
 
 interface FailureNotice {
   readonly event: InboxEvent;
@@ -188,20 +296,22 @@ export const sendFailureNotice = Effect.fnUntraced(function* sendFailureNotice({
 });
 
 interface NoticedFailure extends Omit<FailureNotice, "text"> {
-  readonly reason: string;
+  readonly turnKind: FailedTurnKind;
+  readonly failure: TurnFailure;
 }
 
 export const failWithNotice = Effect.fnUntraced(function* failWithNotice({
   event,
   session,
-  reason,
+  turnKind,
+  failure,
   replyTo,
 }: NoticedFailure) {
-  yield* recordFailure(event, reason);
+  yield* recordFailure(event, turnKind, failure);
   yield* sendFailureNotice({
     event,
     session,
-    text: honestFailureText,
+    text: failureNoticeText(failure.kind),
     replyTo,
   });
 });
@@ -210,7 +320,7 @@ export const recordUnconfirmedSend = (event: InboxEvent) =>
   appendEntry({
     _tag: "ReplyFailed",
     eventId: event.eventId,
-    reason: unconfirmedSendReason,
+    ...unconfirmedSend,
   });
 
 interface EventOutcome {

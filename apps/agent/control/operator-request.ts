@@ -18,7 +18,28 @@ const keepsTokenPrivate = ({ protocol, hostname }: URL) =>
   protocol === "https:" ||
   (protocol === "http:" && loopbackHosts.has(hostname));
 
-export const operatorPost = Effect.fnUntraced(function* operatorPost({
+const operatorFetch = Effect.fnUntraced(function* operatorFetch({
+  url,
+  token,
+  init,
+}: {
+  readonly url: URL;
+  readonly token: string;
+  readonly init: RequestInit;
+}) {
+  if (!keepsTokenPrivate(url)) {
+    return yield* new OperatorUrlRefused({ origin: url.origin });
+  }
+  return yield* Effect.promise(() =>
+    fetch(url, {
+      ...init,
+      redirect: "error",
+      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+    })
+  );
+});
+
+export const operatorPost = ({
   workerUrl,
   path,
   token,
@@ -28,20 +49,29 @@ export const operatorPost = Effect.fnUntraced(function* operatorPost({
   readonly path: string;
   readonly token: string;
   readonly body: unknown;
-}) {
-  const url = new URL(path, workerUrl);
-  if (!keepsTokenPrivate(url)) {
-    return yield* new OperatorUrlRefused({ origin: url.origin });
-  }
-  return yield* Effect.promise(() =>
-    fetch(url, {
+}) =>
+  operatorFetch({
+    url: new URL(path, workerUrl),
+    token,
+    init: {
       method: "POST",
-      redirect: "error",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    })
-  );
-});
+    },
+  });
+
+export const operatorGet = ({
+  workerUrl,
+  path,
+  token,
+  query,
+}: {
+  readonly workerUrl: string;
+  readonly path: string;
+  readonly token: string;
+  readonly query: Readonly<Record<string, string>>;
+}) => {
+  const url = new URL(path, workerUrl);
+  url.search = new URLSearchParams(query).toString();
+  return operatorFetch({ url, token, init: { method: "GET" } });
+};

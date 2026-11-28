@@ -7,6 +7,7 @@ import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import { fakeMcpServer, fakeTelegram, resetFakes } from "./fakes.ts";
+import { logTextOf } from "./log-text.ts";
 import {
   loginOf,
   postConsent,
@@ -60,7 +61,7 @@ describe("a completion for an entry that the Catalog does not hold", () => {
   it("logs the reason and no account name", async () => {
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      lines.push(parts.map(String).join(" "));
+      lines.push(logTextOf(parts));
     });
     const ownerId = await ownerWhoWroteToTheAgent(newTelegramUserId());
 
@@ -86,7 +87,7 @@ describe("the log of a tool catalog copy", () => {
   it("names the tools that differ from the Catalog and their marks, and no description", async () => {
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      lines.push(parts.map(String).join(" "));
+      lines.push(logTextOf(parts));
     });
     fakeMcpServer.useTools([
       ...fakeNotionTools.filter(({ name }) => name !== "notion-get-self"),

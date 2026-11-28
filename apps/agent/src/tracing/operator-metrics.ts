@@ -4,6 +4,7 @@ import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { proactiveOutcomes } from "../personal-agent/storage-values.ts";
 import type {
+  FailureKind,
   OutcomeKind,
   PlannedMiss,
   SessionTask,
@@ -55,6 +56,7 @@ export type OperatorMetric =
       readonly eventId: string;
       readonly result: TurnMetricResult;
       readonly outcome: OutcomeKind | undefined;
+      readonly failureKind: FailureKind | undefined;
       readonly latencyMillis: number;
       readonly modelId: string;
       readonly usage: Usage | undefined;
@@ -67,6 +69,7 @@ export type OperatorMetric =
       readonly ownerId: OwnerId;
       readonly eventId: string;
       readonly result: (typeof reminderMetricResults)[number];
+      readonly failureKind: FailureKind | undefined;
       readonly latencyMillis: number;
     }
   | {
@@ -131,6 +134,15 @@ const modelStepDataPointOf = (
   ],
 });
 
+const outcomeAndFailureBlobs = (metric: OperatorMetric) => {
+  if (metric.kind === "turn") {
+    return [metric.outcome ?? "", metric.failureKind ?? ""];
+  }
+  return metric.kind === "reminder" && metric.failureKind !== undefined
+    ? ["", metric.failureKind]
+    : [];
+};
+
 const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   if (metric.kind === "model_step") {
     return modelStepDataPointOf(metric);
@@ -144,7 +156,7 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
       metric.kind === "turn" ? metric.modelId : "",
       costBlob(usage),
       "eventId" in metric ? metric.eventId : "",
-      ...(metric.kind === "turn" ? [metric.outcome ?? ""] : []),
+      ...outcomeAndFailureBlobs(metric),
     ],
     doubles: [
       metric.latencyMillis,

@@ -7,13 +7,14 @@ import type { OwnerId } from "../owner-id.ts";
 import type { RunPrompt } from "../schedule/schedule-action.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import { fail, recordOutcome, send } from "./delivery.ts";
+import { failOutsideModelTurn, recordOutcome, send } from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
 import { nameOfPrompt } from "./fired-scheduled-task-name.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { scheduledTaskTokensSpentToday } from "./scheduled-task-budget.ts";
 import { replied } from "./stored-turn.ts";
+import { sendFailureOf } from "./turn-failure.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 const scheduledTaskSkipText = (redactedPrompt: string) =>
@@ -44,7 +45,11 @@ const finishSkippedScheduledTask = Effect.fnUntraced(
     yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
     const delivery = yield* send(event, text);
     if (delivery._tag === "Failed") {
-      yield* fail(event, delivery.reason);
+      yield* failOutsideModelTurn(
+        event,
+        "scheduled_task",
+        sendFailureOf(delivery)
+      );
       return;
     }
     yield* session.commit({

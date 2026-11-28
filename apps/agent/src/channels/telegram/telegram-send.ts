@@ -29,14 +29,19 @@ const SendMessageResponseSchema = Schema.Union([
   }),
 ]);
 
-export const failed = (reason: string): Delivery => ({
+export const failed = (reason: string, httpStatus?: number): Delivery => ({
   _tag: "Failed",
   reason,
+  httpStatus,
 });
 
-const approvalsNotSent = (reason: string): ApprovalDelivery => ({
+const approvalsNotSent = (
+  reason: string,
+  httpStatus?: number
+): ApprovalDelivery => ({
   _tag: "Failed",
   reason,
+  httpStatus,
 });
 
 export const telegramTextLimit = 4096;
@@ -101,11 +106,15 @@ const deliveryFrom = (response: Response) =>
         };
       }
       return failed(
-        `Telegram refused the message (${response.status}): ${answer.description ?? "no description"}`
+        `Telegram refused the message (${response.status}): ${answer.description ?? "no description"}`,
+        response.status
       );
     }),
     Effect.orElseSucceed(() =>
-      failed(`Telegram answered ${response.status} without a result`)
+      failed(
+        `Telegram answered ${response.status} without a result`,
+        response.status
+      )
     )
   );
 
@@ -137,7 +146,10 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     sentParts += 1;
   }
   if (delivery._tag === "Failed" && parts.length > 1) {
-    return failed(`Part ${sentParts} of ${parts.length}: ${delivery.reason}`);
+    return failed(
+      `Part ${sentParts} of ${parts.length}: ${delivery.reason}`,
+      delivery.httpStatus
+    );
   }
   return delivery;
 });
@@ -209,7 +221,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     if (textParts.length > 0) {
       const sentText = yield* sendParts(config, textParts);
       if (sentText._tag === "Failed") {
-        return approvalsNotSent(sentText.reason);
+        return approvalsNotSent(sentText.reason, sentText.httpStatus);
       }
     }
     const blocks = approvalBlocksOf(message.approvals, approvalTextLimit);
@@ -232,7 +244,8 @@ export const sendWithApprovals = (config: TelegramConfig) =>
           { discard: true }
         );
         return approvalsNotSent(
-          `Approval message ${index + 1} of ${blocks.length}: ${sent.reason}`
+          `Approval message ${index + 1} of ${blocks.length}: ${sent.reason}`,
+          sent.httpStatus
         );
       }
       ({ channelMessageId } = sent);

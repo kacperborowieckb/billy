@@ -12,9 +12,8 @@ export const mcpToolCatalogLog = (
   const listed = new Set(tools.map(({ name }) => name));
   const namesWhere = (holds: (tool: McpToolCopy) => boolean) =>
     loggedToolNamesOf(tools.filter(holds).map(({ name }) => name));
-  return Effect.logInfo(
-    "MCP tool catalog",
-    JSON.stringify({
+  return Effect.logInfo("MCP tool catalog").pipe(
+    Effect.annotateLogs({
       catalogId: entry.catalogId,
       toolCount: tools.length,
       notInCatalog: namesWhere(
