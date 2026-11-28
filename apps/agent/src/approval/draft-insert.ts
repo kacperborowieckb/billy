@@ -18,6 +18,7 @@ export interface DraftRequest {
   readonly frozenInput: unknown;
   readonly summary: string;
   readonly reviewerReason?: string | undefined;
+  readonly allowRuleFingerprint?: string | undefined;
   readonly trustLevel: TrustLevel;
   readonly expiresAt: DateTime.Utc;
 }
@@ -44,6 +45,7 @@ export const insertDraft = (
         frozenInput: encodeFrozenInput(request.frozenInput),
         summary: request.summary,
         reviewerReason: request.reviewerReason ?? null,
+        allowRuleFingerprint: request.allowRuleFingerprint ?? null,
         trustLevel: request.trustLevel,
         state: "draft",
         createdAt: DateTime.formatIso(yield* DateTime.now),

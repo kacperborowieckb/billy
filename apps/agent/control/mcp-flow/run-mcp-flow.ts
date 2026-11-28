@@ -140,7 +140,11 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   yield* Console.log("\n== 6. Approve");
   yield* owner.press(approval, "Approve");
   yield* owner.nextEdit("Approve");
-  yield* owner.nextMessage("answer after Approve");
+  yield* expectText(
+    "answer after Approve",
+    yield* owner.nextMessage("answer after Approve"),
+    "Code ran the approved call once."
+  );
   const calls = yield* createCallsOf(run);
   yield* flowCheck(
     "Approve",

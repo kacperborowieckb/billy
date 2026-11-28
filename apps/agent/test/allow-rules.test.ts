@@ -85,8 +85,10 @@ const ownerWithConnections = async (telegramUserId: number) => {
 
 const sentTexts = () => fakeTelegram.sent.map((message) => message.body.text);
 
-const waitForText = (text: string) =>
-  vi.waitFor(() => expect(sentTexts()).toContain(text), { timeout: 15_000 });
+const waitForText = (text: string, sentBefore = 0) =>
+  vi.waitFor(() => expect(sentTexts().slice(sentBefore)).toContain(text), {
+    timeout: 15_000,
+  });
 
 const callOf = (
   tool: string,
@@ -109,8 +111,9 @@ interface Request {
 const request = async ({ userId, calls, reviews = [], reply }: Request) => {
   scriptModel([...calls, { say: reply }]);
   scriptReviewer(reviews);
+  const sentBefore = fakeTelegram.sent.length;
   await telegramWebhook(textUpdate({ fromUserId: userId, text: reply }));
-  await waitForText(reply);
+  await waitForText(reply, sentBefore);
 };
 
 const pendingApprovalOf = async (ownerId: string) => {
@@ -554,6 +557,30 @@ describe("an allow rule", multiTurn, () => {
     );
     await approve(9815, ownerId, "Changed done.");
 
+    expect(await rulesOf(ownerId)).toEqual([]);
+  });
+
+  it("does not start for a definition that changed while the Approval waited", async () => {
+    const ownerId = await ownerWithConnections(9819);
+    const refresh = () =>
+      hubOf(ownerId).refreshToolCatalog(
+        testMcpCatalogId,
+        defaultBehaviorConfig.mcpConnectTimeoutMillis
+      );
+    fakeMcpServer.useTools(changedCreatePage());
+    await refresh();
+    await request({
+      userId: 9819,
+      calls: [callOf("create_page", { title: "Changed" })],
+      reply: "This waits.",
+    });
+    await pendingApprovalOf(ownerId);
+    fakeMcpServer.useTools(fakeMcpTools);
+    await refresh();
+
+    await approve(9819, ownerId);
+
+    expect(toolsCalled()).toEqual(["create_page"]);
     expect(await rulesOf(ownerId)).toEqual([]);
   });
 

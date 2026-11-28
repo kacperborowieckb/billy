@@ -7,4 +7,5 @@ CREATE TABLE `allow_rules` (
 	CONSTRAINT `allow_rules_pk` PRIMARY KEY(`catalog_id`, `tool`)
 );
 --> statement-breakpoint
+ALTER TABLE `pending_approvals` ADD `allow_rule_fingerprint` text;--> statement-breakpoint
 CREATE INDEX `allow_rules_expiry` ON `allow_rules` (`expires_at`);

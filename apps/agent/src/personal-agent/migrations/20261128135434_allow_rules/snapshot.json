@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e55f0247-582d-42e9-911e-f915cc7b0177",
+  "id": "364f65ff-1978-4f4e-8887-a81d1e276e58",
   "prevIds": ["280dee80-6fa9-4f44-acf0-d922acfb802a"],
   "ddl": [
     {
@@ -1549,6 +1549,16 @@
     {
       "table": "pending_approvals",
       "name": "reviewer_reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_approvals",
+      "name": "allow_rule_fingerprint",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

@@ -38,7 +38,10 @@ export const applyAnswerToAllowRules = Effect.fnUntraced(
           approval.frozenInput
         )
       : undefined;
-    if (subject === undefined) {
+    if (
+      subject === undefined ||
+      subject.fingerprint !== approval.allowRuleFingerprint
+    ) {
       return;
     }
     yield* allowRules.start({

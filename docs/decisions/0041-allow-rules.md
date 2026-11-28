@@ -24,7 +24,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 - An **allow rule** covers one tool of one Connection for one Owner. It holds the fingerprint of the tool definition (0036, "Pinned tool definitions"), the instant at which it ends, and its id, which is the id of the Pending Approval whose Approve press started it.
 - The rule lasts `allowRuleMillis` of the Behavior Config (first value 30 minutes) from the instant at which the Inbox got the press.
-- An Approve press on an `approve`-class MCP call starts the rule in the transaction that records the answer. It starts also when the approved call then fails. A later Approve of the same tool replaces the rule, so the time starts again.
+- An Approve press on an `approve`-class MCP call starts the rule in the transaction that records the answer. It starts also when the approved call then fails. It starts only when the definition at the press is the one of the draft: the Pending Approval stores the fingerprint that a rule of its call would hold (the column `allow_rule_fingerprint`), and an empty value starts no rule. A later Approve of the same tool replaces the rule, so the time starts again.
 - A Reject of a call of that tool ends the rule. An expired Pending Approval changes no rule.
 - A rule also ends when its time passes (the alarm), when the stored definition of its tool changes or goes away, and when its Connection is removed.
 
@@ -33,11 +33,11 @@ It supersedes these rules. All other rules of the named records stay in force.
 - A tool with `destructiveHint`.
 - A delete or trash call. The MCP Catalog marks it with `deletion`: `Always` for a tool, or `WhenSet` with the name of an argument that makes a call delete content (also nested; every value but `false` counts). The Notion entry marks the page, database, and comment deletes, the calendar cancel, the version restore, the Folder update, the data source update, and a page update with `allow_deleting_content`.
 - A tool that the MCP Catalog does not list. The Catalog cannot say whether it deletes.
-- A tool whose definition differs from its pin. A listed tool with no pin can have a rule, which is bound to the definition of the press.
+- A tool whose definition differs from its pin. A listed tool with no pin can have a rule, which is bound to the definition of the draft and the press.
 
 ### The gate
 
-- The source rule of [0040](0040-source-connections.md) comes first: a call to a Connection that is not a source asks the Owner, with no review.
+- The source rule of [0040](0040-source-connections.md) comes first: in an `untrusted` Turn, a call to a Connection that is not a source asks the Owner, with no review.
 - Then a call that a rule can cover, in a Turn that can ask the Owner, goes to the reviewer when a rule is active for its Connection, tool, and definition. This holds in an `owner` Turn and in an `untrusted` Turn.
 - Only `allow` runs the call, and only when the same rule is still active after the review. Code reads the rule again before the call runs. A call whose rule ended before it ran, for example during the review of a later call of the same model step, becomes a Pending Approval with no new model call, as a call with no rule.
 - Every other answer, also a failed, late, or invalid review and a spent budget, gives the Pending Approval of a call with no rule: no reason of the reviewer, and the same Approval message.
@@ -90,4 +90,4 @@ The tap stays where it protects most: the first write, each delete, each changed
 
 ## Rollback
 
-A version before this decision cannot read the Journal Entries `AllowRuleStarted` and `AllowRuleEnded`, so a rollback to it stops the recovery of an Event that has one and is not settled ([0024](0024-reaction-plan-on-reply-planned.md) and [0025](0025-restart-mid-turn.md) name this risk). The rollback plan: fix forward, or roll back only to a version that reads the Entries. The new table is not read by an earlier version. No production Instance exists ([#190](https://github.com/kacperborowieckb/billy/issues/190)), so no stored Entry can meet an earlier version today.
+A version before this decision cannot read the Journal Entries `AllowRuleStarted` and `AllowRuleEnded`, so a rollback to it stops the recovery of an Event that has one and is not settled ([0024](0024-reaction-plan-on-reply-planned.md) and [0025](0025-restart-mid-turn.md) name this risk). The rollback plan: fix forward, or roll back only to a version that reads the Entries. An earlier version does not read the new table or the new nullable column of `pending_approvals`. No production Instance exists ([#190](https://github.com/kacperborowieckb/billy/issues/190)), so no stored Entry can meet an earlier version today.

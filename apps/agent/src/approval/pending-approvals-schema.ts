@@ -33,6 +33,7 @@ export const pendingApprovals = sqliteTable(
     channelMessageId: text("channel_message_id"),
     result: text("result"),
     reviewerReason: text("reviewer_reason"),
+    allowRuleFingerprint: text("allow_rule_fingerprint"),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),
