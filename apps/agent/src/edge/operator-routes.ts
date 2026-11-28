@@ -165,9 +165,7 @@ export const handleListFailedTurns = Effect.fnUntraced(
           : DateTime.formatIso(query.value.since)
       );
     }).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("The failed Turns were not read", error)
-      ),
+      Effect.tapError(() => Effect.logError("The failed Turns were not read")),
       Effect.option
     );
     return answer._tag === "None"

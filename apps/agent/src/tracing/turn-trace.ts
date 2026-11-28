@@ -242,6 +242,14 @@ const makeTurnTraces = (ownerId: OwnerId) =>
         .orderBy(asc(turnTraces.sequence))
         .pipe(Effect.map((rows) => rows.map(toStoredTrace)));
 
+    const sequencesForEvent = (eventId: string) =>
+      database
+        .select({ sequence: turnTraces.sequence })
+        .from(turnTraces)
+        .where(eq(turnTraces.eventId, eventId))
+        .orderBy(asc(turnTraces.sequence))
+        .pipe(Effect.map((rows) => rows.map((row) => row.sequence)));
+
     const readReplies = read.pipe(
       Effect.map((stored) =>
         stored.flatMap(({ trace, ...rest }) =>
@@ -250,7 +258,14 @@ const makeTurnTraces = (ownerId: OwnerId) =>
       )
     );
 
-    return { record, recordModelTurn, read, readForEvent, readReplies };
+    return {
+      record,
+      recordModelTurn,
+      read,
+      readForEvent,
+      sequencesForEvent,
+      readReplies,
+    };
   });
 
 export class TurnTraces extends Context.Service<

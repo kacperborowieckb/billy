@@ -537,7 +537,7 @@ describe("Failure visibility: each failure kind", () => {
     expect(await stateOfOnlyEvent(ownerId)).toBe("pending");
   });
 
-  it("records the failure with no model id when a Trace of the Event cannot be read", async () => {
+  it("records and lists the failure when a Trace of the Event cannot be read", async () => {
     const ownerId = await addOwner(9717);
     await addStorageTrigger(
       ownerId,
@@ -552,6 +552,12 @@ describe("Failure visibility: each failure kind", () => {
     expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
     expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
     expect(logLines()[0]).not.toHaveProperty("modelId");
+    const answer = await failuresOf(ownerId);
+    expect(answer.failures).toMatchObject([
+      { failureKind: "send_unconfirmed", modelId: null },
+    ]);
+    expect(answer.failures[0]?.traceIds).toHaveLength(1);
+    expect(consoleLines.join(",")).not.toContain("not a Trace");
   });
 
   it("shows the failed send of a Reminder in the reminder metric", async () => {

@@ -33,7 +33,7 @@ const failedTurnOf = Effect.fnUntraced(function* failedTurnOf({
   record: { eventId, failure },
 }: ReturnType<typeof turnFailedEntries>[number]) {
   const traces = yield* TurnTraces;
-  const recorded = yield* traces.readForEvent(eventId);
+  const traceIds = yield* traces.sequencesForEvent(eventId);
   return {
     eventId,
     recordedAt,
@@ -43,7 +43,7 @@ const failedTurnOf = Effect.fnUntraced(function* failedTurnOf({
     modelId: failure?.modelId ?? null,
     reason:
       failure === undefined ? unknownKindReason : operatorReasons[failure.kind],
-    traceIds: recorded.map((stored) => stored.sequence),
+    traceIds,
   } satisfies FailedTurn;
 });
 
