@@ -107,6 +107,18 @@ const connectWithClient = async ({ login }: TestOwner) => {
   return authorization;
 };
 
+const startWithClient = async ({ login }: TestOwner) => {
+  const started = await postConsent(await login(clientTestMcpCatalogId));
+  const authorization = await startedAuthorizationOf(started);
+  return authorization.searchParams.get("state") ?? "";
+};
+
+const changeClient = () => {
+  fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+    client_id: `${clientId}-next`,
+  });
+};
+
 const connectWithApiKey = async ({ login }: TestOwner, key = apiKey) => {
   const response = await submitApiKey(await login(apiKeyTestMcpCatalogId), key);
   expect(response.status).toBe(200);
@@ -307,6 +319,40 @@ describe("a pre-registered OAuth client", () => {
       expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
     }
   );
+
+  it("exchanges no code when the client changed during the sign-in", async () => {
+    const owner = await ownerOf();
+    const state = await startWithClient(owner);
+    changeClient();
+
+    const callback = await goodCallback(state);
+
+    expect(callback.status).toBe(502);
+    expect(oauth.tokenRequests).toEqual([]);
+    expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([]);
+    expect(await statesOf(owner.ownerId)).toEqual([
+      expect.objectContaining({ state: "failed" }),
+    ]);
+  });
+
+  it("deletes the tokens when the client changed before a replay", async () => {
+    const owner = await ownerOf();
+    const state = await startWithClient(owner);
+    fakeMcpServer.beUnavailable(true);
+    await goodCallback(state);
+    fakeMcpServer.beUnavailable(false);
+    changeClient();
+
+    const replayed = await goodCallback(state);
+
+    expect(replayed.status).toBe(502);
+    expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([
+      `client:${clientTestMcpCatalogId}`,
+    ]);
+    expect(await statesOf(owner.ownerId)).toEqual([
+      expect.objectContaining({ state: "failed" }),
+    ]);
+  });
 
   it("replaces a discovered client when the Operator adds a client for the profile", async () => {
     fakeOperatorClients.secret = undefined;

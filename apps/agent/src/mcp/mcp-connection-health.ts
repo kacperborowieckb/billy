@@ -122,6 +122,22 @@ export class McpConnectionHealth {
     return credentialOutcome(await storedCredentialOf(entry, credentials));
   }
 
+  async admitsStoredSignInWhileQueueHeld(
+    entry: McpCatalogEntry,
+    ownerId: string
+  ) {
+    const signIn = await this.signInOf(entry, ownerId);
+    if (signIn._tag === "Replaced") {
+      await this.dropReplacedSignIn(entry, ownerId);
+      return false;
+    }
+    if (signIn._tag === "OperatorClientUnavailable") {
+      await this.reportOperatorClientUnavailable(entry.catalogId);
+      return false;
+    }
+    return true;
+  }
+
   recoverFromRejection(
     entry: McpCatalogEntry,
     ownerId: string,
@@ -186,10 +202,7 @@ export class McpConnectionHealth {
     const signIn = await this.signInOf(entry, ownerId);
     switch (signIn._tag) {
       case "Replaced": {
-        return this.enterNeedsSignIn(entry, ownerId, {
-          phase: "request",
-          reason: "sign_in_changed",
-        });
+        return this.dropReplacedSignIn(entry, ownerId);
       }
       case "OperatorClientUnavailable": {
         return this.reportOperatorClientUnavailable(catalogId);
@@ -212,6 +225,19 @@ export class McpConnectionHealth {
         return signIn satisfies never;
       }
     }
+  }
+
+  private async dropReplacedSignIn(
+    entry: McpCatalogEntry,
+    ownerId: string
+  ): Promise<AccessOutcome> {
+    const outcome = await this.enterNeedsSignIn(entry, ownerId, {
+      phase: "request",
+      reason: "sign_in_changed",
+    });
+    const credentials = await this.dependencies.credentials(ownerId);
+    await credentials.forgetSignIn(entry.catalogId);
+    return outcome;
   }
 
   private async reportOperatorClientUnavailable(

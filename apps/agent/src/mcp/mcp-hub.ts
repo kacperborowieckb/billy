@@ -155,6 +155,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     send: this.guardedSend,
     storage: this.ctx.storage,
     credentials: (ownerId) => this.credentialsOf(ownerId),
+    operatorClients: this.operatorClients,
     isReady: (catalogId) => this.ledger.isReady(catalogId),
     connect: (completion) => this.setup.connectAfterConsent(completion),
     markFailed: async (ownerId, catalogId) => {

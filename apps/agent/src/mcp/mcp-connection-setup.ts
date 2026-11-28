@@ -13,6 +13,7 @@ import {
 import type { McpAddConnectionOutcome } from "./mcp-hub-contract.ts";
 import type { McpCompletion } from "./mcp-oauth-completer.ts";
 import type { McpServerConnector } from "./mcp-server-connector.ts";
+import { McpSignInRequiredError } from "./mcp-sign-in-required-error.ts";
 import type { McpToolCopySync } from "./mcp-tool-copy-sync.ts";
 
 type PersonalAgentStub = Awaited<ReturnType<typeof personalAgentFor>>;
@@ -67,11 +68,16 @@ export class McpConnectionSetup {
     completionId,
     accountLabel,
   }: McpCompletion): Promise<"connected" | "failed"> {
-    const { connector, ledger, toolCopies, agentOf, closeConnection } =
+    const { connector, ledger, toolCopies, agentOf, closeConnection, health } =
       this.dependencies;
     const epoch = connector.epochOf(entry.catalogId);
     let size: ReturnType<typeof toolCopySizeOf> | undefined;
     try {
+      if (!(await health.admitsStoredSignInWhileQueueHeld(entry, ownerId))) {
+        throw new McpSignInRequiredError(
+          "The stored sign-in of the MCP Connection is not current"
+        );
+      }
       if (
         (await connector.ensureConnected(entry, ownerId, {
           timeoutMillis: defaultBehaviorConfig.mcpConnectTimeoutMillis,

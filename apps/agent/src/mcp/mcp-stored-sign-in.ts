@@ -25,6 +25,23 @@ const operatorClientUnavailable: StoredSignIn = {
   _tag: "OperatorClientUnavailable",
 };
 
+const signInOfStanding = (standing: ClientStanding, current: StoredSignIn) => {
+  switch (standing) {
+    case "current": {
+      return current;
+    }
+    case "replaced": {
+      return replaced;
+    }
+    case "operator_client_unavailable": {
+      return operatorClientUnavailable;
+    }
+    default: {
+      return standing satisfies never;
+    }
+  }
+};
+
 const isSameClient = (
   stored: StoredClient,
   lookup: OperatorClientLookup & { readonly _tag: "Configured" }
@@ -33,32 +50,34 @@ const isSameClient = (
   stored.client_id === lookup.client.client_id &&
   stored.client_secret === lookup.client.client_secret;
 
-interface OAuthRecords {
-  readonly tokens: StoredTokens;
-  readonly client: StoredClient | undefined;
-}
+export type ClientStanding =
+  | "current"
+  | "replaced"
+  | "operator_client_unavailable";
 
-const oauthSignInOf = (
+export const clientStandingOf = (
   entry: McpCatalogEntry,
   lookup: OperatorClientLookup,
-  { tokens, client }: OAuthRecords
-): StoredSignIn => {
-  const current: StoredSignIn = { _tag: "OAuth", tokens, client };
+  client: StoredClient | undefined
+): ClientStanding => {
+  if (entry.signIn?._tag === "ApiKey") {
+    return "replaced";
+  }
   const wantsOperatorClient =
     entry.signIn?._tag === "PreRegisteredClient" ||
     client?.registration === "pre_registered";
   if (lookup._tag === "Configured") {
     return client !== undefined && isSameClient(client, lookup)
-      ? current
-      : replaced;
+      ? "current"
+      : "replaced";
   }
   if (lookup._tag === "Unreadable") {
-    return wantsOperatorClient ? operatorClientUnavailable : current;
+    return wantsOperatorClient ? "operator_client_unavailable" : "current";
   }
   if (entry.signIn?._tag === "PreRegisteredClient") {
-    return operatorClientUnavailable;
+    return "operator_client_unavailable";
   }
-  return client?.registration === "pre_registered" ? replaced : current;
+  return client?.registration === "pre_registered" ? "replaced" : "current";
 };
 
 export const storedSignInOf = async (
@@ -78,10 +97,11 @@ export const storedSignInOf = async (
   if (tokens === undefined) {
     return { _tag: "OAuth", tokens, client: undefined };
   }
-  return oauthSignInOf(entry, operatorClients(catalogId), {
-    tokens,
-    client: await credentials.client(catalogId),
-  });
+  const client = await credentials.client(catalogId);
+  return signInOfStanding(
+    clientStandingOf(entry, operatorClients(catalogId), client),
+    { _tag: "OAuth", tokens, client }
+  );
 };
 
 export const storedCredentialOf = async (
