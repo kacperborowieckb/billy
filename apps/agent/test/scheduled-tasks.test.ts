@@ -1052,6 +1052,7 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
                 {
                   _tag: "ScheduleFired",
                   eventId,
+                  sequence: 1,
                   scheduleId: schedule.scheduleId,
                   dueAt: DateTime.formatIso(schedule.nextDueAt),
                   receivedAt: DateTime.formatIso(schedule.nextDueAt),

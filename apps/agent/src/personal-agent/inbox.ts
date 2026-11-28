@@ -15,13 +15,14 @@ import type {
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { makeBurstWaitQueries } from "./burst-wait.ts";
-import { reviewMessagesQueryOf } from "./review-messages.ts";
+import { ownWordsQueryOf } from "./own-words.ts";
 import { inboxEvents } from "./storage-schema.ts";
 import { inboxStates } from "./storage-values.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
 const inboxFields = {
   eventId: Schema.String,
+  sequence: Schema.Number,
   receivedAt: Schema.String,
   state: Schema.Literals(inboxStates),
 };
@@ -240,7 +241,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
     storeEvent,
     pending,
     ownerMessagesWithIds,
-    reviewMessages: reviewMessagesQueryOf(database),
+    ownWords: ownWordsQueryOf(database),
     answeredApprovalIdOf,
     burstIsDue,
     burstGrewSince,

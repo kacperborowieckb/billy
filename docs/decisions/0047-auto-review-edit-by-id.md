@@ -27,7 +27,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 ### The reply Turn after an Approve
 
 - The current messages are the Owner messages of the Burst that started the request: the Burst of the Turn of the Pending Approval. When that Turn was itself a reply Turn after an Approve, code follows the chain to the Burst, as it does for the tools of the Turn.
-- The newest `autoReviewRecentOwnerMessages` other messages with the Owner's own words stay earlier messages, also the messages that the Owner sent between the Burst and the Approve. The list is in arrival order.
+- The newest `autoReviewRecentOwnerMessages` other messages with the Owner's own words are earlier messages. In this reply Turn they include each message that arrived after the Burst, before or after the Approve, up to the review, so the reviewer sees a withdrawal. The list is in arrival order.
 - A current message can ask for several changes, and the reply Turn makes one that comes after the approved call. The instructions say that a planned call makes any one of them, in any order. A later message that takes the request back ends it.
 - A current message that only asks a question, gives thanks, or talks about another thing continues no earlier request.
 - The real reviewer showed the reason for the rule of several changes: without it, it did not allow the second change of a request.

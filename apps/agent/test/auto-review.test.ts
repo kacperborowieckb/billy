@@ -27,6 +27,7 @@ import {
   fakeReviewerModel,
   fakeReviewLimits,
   fakeTelegram,
+  holdModel,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -532,6 +533,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       return approvals;
     });
 
+    const releaseResultTurn = holdModel(3);
     await telegramWebhook(
       pressUpdate({
         fromUserId: 9640,
@@ -539,7 +541,10 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
         messageId: Number(approval?.channel_message_id),
       })
     );
-    await waitForSends(4);
+    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(4));
+    await say(9640, "A message sent after the Approve press");
+    releaseResultTurn();
+    await waitForSends(5);
 
     expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
     expect(
@@ -550,6 +555,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       { current: true, forwarded: true },
       { current: true, text: request },
       { current: false, text: "A message sent while the Approval waits" },
+      { current: false, text: "A message sent after the Approve press" },
     ]);
   });
 
