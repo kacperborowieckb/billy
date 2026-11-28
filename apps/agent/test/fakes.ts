@@ -54,7 +54,7 @@ export interface TelegramPressAnswer {
   readonly text?: string;
 }
 
-export type ChatActionAnswer = "confirm" | "refuse" | "hang" | "hang-first";
+export type ChatActionAnswer = "confirm" | "refuse" | "hang";
 
 export interface TelegramDocument {
   readonly chatId: number;
@@ -132,11 +132,7 @@ const answerChatAction = async (request: Request) => {
   const body = await request.json<{ chat_id: number; action: string }>();
   recorded.chatId = body.chat_id;
   recorded.action = body.action;
-  if (
-    fakeTelegramState.chatActionAnswer === "hang" ||
-    (fakeTelegramState.chatActionAnswer === "hang-first" &&
-      fakeTelegramState.chatActions.length === 1)
-  ) {
+  if (fakeTelegramState.chatActionAnswer === "hang") {
     return Promise.withResolvers<Response>().promise;
   }
   if (fakeTelegramState.chatActionAnswer === "refuse") {

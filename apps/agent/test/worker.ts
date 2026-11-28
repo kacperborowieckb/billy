@@ -34,7 +34,7 @@ import {
 export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
 
-const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
+export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(
     OperatorMetrics.layer(fakeMetrics.dataset),
     Redactor.layer([
