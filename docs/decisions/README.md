@@ -50,3 +50,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0044: An index of decision records stops number collisions](0044-decision-record-index.md)
 - [0045: The Operator sees the kind of a failed Turn](0045-failed-turn-visibility.md)
 - [0046: MCP annotations give the Risk Class, and the allow rule goes away](0046-annotation-risk-classes.md)
+- [0047: Auto-review of an edit by id and of the reply Turn after an Approve](0047-auto-review-edit-by-id.md)

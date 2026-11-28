@@ -1,10 +1,11 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { Journal } from "../journal/journal.ts";
 import type { ReviewedCall } from "../model-gateway/tool-approval.ts";
+import type { Burst } from "../personal-agent/burst.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
+import { originBurstOf } from "../personal-agent/origin-burst.ts";
 import type { OwnWords } from "../personal-agent/own-words.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -39,7 +40,7 @@ interface MessageView {
 
 type SentMessage =
   | OwnWords
-  | Pick<OwnerMessageEvent, "text" | "sentAt" | "forwardOrigin">;
+  | Pick<OwnerMessageEvent, "sequence" | "text" | "sentAt" | "forwardOrigin">;
 
 const reviewedMessageOf = (
   message: SentMessage,
@@ -50,6 +51,48 @@ const reviewedMessageOf = (
     ? { ...sent, forwarded: true }
     : { ...sent, text: redactor.redact(message.text) };
 };
+
+const messagesSinceApprovedRequest = Effect.fnUntraced(
+  function* messagesSinceApprovedRequest(
+    turnEventId: string,
+    [first, ...others]: Burst
+  ) {
+    const inbox = yield* Inbox;
+    if (first.eventId === turnEventId) {
+      return [];
+    }
+    const requestEventIds = new Set(others.map((message) => message.eventId));
+    const since = yield* inbox.allOwnWordsAfter(first.eventId);
+    return since.filter((message) => !requestEventIds.has(message.eventId));
+  }
+);
+
+const reviewedMessagesOf = Effect.fnUntraced(function* reviewedMessagesOf(
+  turnEventId: string,
+  earlierCount: number,
+  view: Omit<MessageView, "current">
+) {
+  const inbox = yield* Inbox;
+  const origin = yield* originBurstOf(turnEventId);
+  const request: readonly OwnerMessageEvent[] = Option.getOrElse(
+    origin,
+    () => []
+  );
+  const before = yield* inbox.ownWordsBefore(
+    request.at(0)?.eventId ?? turnEventId,
+    earlierCount
+  );
+  const since = Option.isSome(origin)
+    ? yield* messagesSinceApprovedRequest(turnEventId, origin.value)
+    : [];
+  const inArrivalOrder = [
+    ...[...before, ...since].map((message) => ({ message, current: false })),
+    ...request.map((message) => ({ message, current: true })),
+  ].toSorted((left, right) => left.message.sequence - right.message.sequence);
+  return inArrivalOrder.map(({ message, current }) =>
+    reviewedMessageOf(message, { ...view, current })
+  );
+});
 
 interface PlannedReview {
   readonly turnEventId: string;
@@ -64,25 +107,15 @@ export const reviewRequestOf = Effect.fnUntraced(function* reviewRequestOf({
   behavior,
   redactor,
 }: PlannedReview) {
-  const journal = yield* Journal;
-  const inbox = yield* Inbox;
   const timeZone = yield* ownerTimeZone(behavior);
-  const current = yield* inbox.ownerMessagesWithIds([
+  const ownerMessages = yield* reviewedMessagesOf(
     turnEventId,
-    ...(yield* journal.eventIdsAnsweredByTurn(turnEventId)),
-  ]);
-  const earlier = yield* inbox.ownWordsBefore(
-    turnEventId,
-    behavior.autoReviewRecentOwnerMessages
+    behavior.autoReviewRecentOwnerMessages,
+    { timeZone, redactor }
   );
-  const viewOf = (isCurrent: boolean) => (message: SentMessage) =>
-    reviewedMessageOf(message, { current: isCurrent, timeZone, redactor });
   return {
     currentTime: currentTimeOf(yield* DateTime.now, timeZone),
-    ownerMessages: [
-      ...earlier.map(viewOf(false)),
-      ...current.map(viewOf(true)),
-    ],
+    ownerMessages,
     plannedCall: { tool: call.toolName, input: call.input },
   } satisfies ReviewRequest;
 });

@@ -27,6 +27,7 @@ import {
   fakeReviewerModel,
   fakeReviewLimits,
   fakeTelegram,
+  holdModel,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -107,6 +108,16 @@ const forward = (userId: number, text = invitation) =>
 const say = (userId: number, text: string) =>
   telegramWebhook(textUpdate({ fromUserId: userId, text }));
 
+const sayInOrder = async (
+  userId: number,
+  [text, ...later]: readonly string[]
+) => {
+  if (text !== undefined) {
+    await say(userId, text);
+    await sayInOrder(userId, later);
+  }
+};
+
 const waitForSends = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
     timeout: 15_000,
@@ -129,6 +140,15 @@ const reminderCall = (text = "Dinner at Osteria") => ({
     ownerAskedForSchedule: true,
   },
 });
+
+const createPageCall = {
+  callTool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "create_page",
+    arguments: { title: "New" },
+  },
+};
 
 const scheduleCallOf = (text: string) => ({
   tool: setScheduleToolName,
@@ -498,23 +518,71 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });
 
+  it("shows the reviewer the Owner messages of the first Turn as current in the reply Turn after an Approve", async () => {
+    const ownerId = await ownerInWarsaw(9640);
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+    const request = "Create a page named New and remind me about this dinner";
+    scriptModel([
+      createPageCall,
+      { say: "This waits for you." },
+      { say: "Noted." },
+      reminderCall(),
+      { say: "Reminder set." },
+    ]);
+    scriptReviewer([{ answer: "allow" }]);
+    await forwardWithRequest(9640, request);
+    await waitForSends(2);
+    await say(9640, "A message sent while the Approval waits");
+    await waitForSends(3);
+    const [approval] = await vi.waitFor(async () => {
+      const approvals = await pendingApprovalsOf(ownerId);
+      expect(approvals).toMatchObject([{ state: "pending" }]);
+      return approvals;
+    });
+
+    const releaseResultTurn = holdModel(3);
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: 9640,
+        data: `approve:${approval?.pending_approval_id}`,
+        messageId: Number(approval?.channel_message_id),
+      })
+    );
+    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(4));
+    const sentAfterThePress = [
+      "A withdrawal sent after the Approve press",
+      ...Array.from(
+        { length: defaultBehaviorConfig.autoReviewRecentOwnerMessages },
+        (_, index) => `A later message ${index + 1}`
+      ),
+    ];
+    await sayInOrder(9640, sentAfterThePress);
+    releaseResultTurn();
+    await waitForSends(5);
+
+    expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
+    expect(
+      reviewedRequest().ownerMessages.map(
+        ({ sentAt: _sentAt, ...message }) => message
+      )
+    ).toEqual([
+      { current: true, forwarded: true },
+      { current: true, text: request },
+      { current: false, text: "A message sent while the Approval waits" },
+      ...sentAfterThePress.map((text) => ({ current: false, text })),
+    ]);
+  });
+
   it("asks the Owner for a needsApproval call without a review", async () => {
     const ownerId = await ownerInWarsaw(9613);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
-    scriptModel([
-      {
-        callTool: callMcpToolToolName,
-        input: {
-          connection: testMcpCatalogId,
-          tool: "create_page",
-          arguments: { title: "New" },
-        },
-      },
-      { say: "This waits for you." },
-    ]);
+    scriptModel([createPageCall, { say: "This waits for you." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9613, "Create a page named New");

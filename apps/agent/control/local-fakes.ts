@@ -26,6 +26,7 @@ import {
   ReplyMarkupSchema,
 } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramButton } from "./fake-telegram-buttons.ts";
+import { fakeNotionFollowUp } from "./mcp-flow/fake-notion-model.ts";
 
 export type { FakeModelCall } from "./fake-model-call.ts";
 
@@ -112,13 +113,17 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     if (isFakeReviewRequest(messages)) {
       return answerReview(messages);
     }
-    return model === fakeJudgeModel
-      ? fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass")
-      : fakeAssistantMessage(
-          lastOwnerText(messages),
-          toolResultOf(messages),
-          instructionsAndContextOf(messages)
-        );
+    if (model === fakeJudgeModel) {
+      return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");
+    }
+    return (
+      fakeNotionFollowUp(messages) ??
+      fakeAssistantMessage(
+        lastOwnerText(messages),
+        toolResultOf(messages),
+        instructionsAndContextOf(messages)
+      )
+    );
   };
 
   const answerChatCompletion = (

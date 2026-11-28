@@ -54,6 +54,7 @@ const burstOf = (forwardOrigin?: string): Burst => [
   {
     _tag: "OwnerMessage",
     eventId: "event-1",
+    sequence: 1,
     receivedAt: "2026-11-21T09:00:00.000Z",
     state: "pending",
     channel: "telegram",

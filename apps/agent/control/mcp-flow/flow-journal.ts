@@ -24,6 +24,8 @@ const expectedLines = [
   '"answer":"approve"',
   'McpToolCalled {"catalogId":"notion","tool":"notion-update-page","riskClass":"needsApproval","status":"done"}',
   '"result":"executed"',
+  'AutoReviewed {"toolName":"call_mcp_tool","answer":"allow"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-update-page","riskClass":"change","status":"done"}',
   "ApprovalPending",
   '"answer":"reject"',
   'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"needsApproval","status":"done"}',

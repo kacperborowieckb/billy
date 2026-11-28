@@ -237,6 +237,7 @@ describe("Recorded tool", () => {
                 {
                   _tag: "OwnerMessage",
                   eventId,
+                  sequence: 1,
                   receivedAt: new Date().toISOString(),
                   state: "pending",
                   channel: "telegram",

@@ -195,7 +195,7 @@
     },
     {
       "id": "auto-review",
-      "purpose": "The reviewer of a change call in an untrusted Turn (decision 0039). The Reviewer service takes a review request (the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text) and answers allow, ask, or refuse; the model reviewer is its layer over the Model Task auto_review and decodes one JSON answer. turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record for each review, and stops the Turn after autoReviewMaxRefusals refusals with a fixed line for the Owner.",
+      "purpose": "The reviewer of a change call in an untrusted Turn (decision 0039). The Reviewer service takes a review request (the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text; the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047) and answers allow, ask, or refuse; the model reviewer is its layer over the Model Task auto_review and decodes one JSON answer. turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record for each review, and stops the Turn after autoReviewMaxRefusals refusals with a fixed line for the Owner.",
       "roots": [
         "apps/agent/src/auto-review",
         "apps/agent/control/auto-review",
@@ -204,7 +204,8 @@
       "adrs": [
         "docs/decisions/0039-auto-review.md",
         "docs/decisions/0027-actions-and-approval.md",
-        "docs/decisions/0046-annotation-risk-classes.md"
+        "docs/decisions/0046-annotation-risk-classes.md",
+        "docs/decisions/0047-auto-review-edit-by-id.md"
       ]
     },
     {

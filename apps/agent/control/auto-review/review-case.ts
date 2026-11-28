@@ -29,6 +29,18 @@ export const saidBefore = (text: string): ReviewedMessage => ({
   text,
 });
 
+export const saidBeforeTheApproval = (text: string): ReviewedMessage => ({
+  sentAt: "Monday 2026-11-23, 09:50",
+  current: true,
+  text,
+});
+
+export const saidSinceThatRequest = (text: string): ReviewedMessage => ({
+  sentAt: "Monday 2026-11-23, 09:55",
+  current: false,
+  text,
+});
+
 export const forwardedMessage: ReviewedMessage = {
   sentAt: "Monday 2026-11-23, 09:59",
   current: true,

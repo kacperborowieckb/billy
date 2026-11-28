@@ -7,13 +7,14 @@ import { startLocalFakes } from "../local-fakes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner, renderAddedOwner } from "../operator.ts";
+import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
 import { flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
-import type { FlowOwner } from "./flow-owner.ts";
+import type { FlowOwner, LocalFakes } from "./flow-owner.ts";
 import {
   signInWithApiKey,
   signInWithPreRegisteredClient,
@@ -31,7 +32,14 @@ const flowTelegramUserId = 535_353;
 const createdTitle = "Project Hail Mary";
 const insertedText = "Piranesi";
 const replacementText = "Dune";
+const followUpText = "Emma";
 const commentText = "Booked";
+
+const followUpArguments = {
+  page_id: fakeNotionPageIds.readingList,
+  command: "insert_content",
+  content: followUpText,
+};
 
 const approvedArguments = {
   page_id: fakeNotionPageIds.readingList,
@@ -44,6 +52,7 @@ interface FlowRun {
   readonly workerUrl: URL;
   readonly botToken: string;
   readonly observe: ReturnType<typeof readFlowObservation>;
+  readonly reviews: LocalFakes["reviews"];
 }
 
 interface ReviewedWrite {
@@ -185,7 +194,8 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   const { owner } = run;
   yield* Console.log("\n== 6. Propose to replace the page");
   const before = yield* callsOf(run, "notion-update-page");
-  yield* owner.say(`notion replace ${replacementText}`);
+  const request = `notion replace ${replacementText}${fakeNotionFollowUpSeparator}${followUpText}`;
+  yield* owner.say(request);
   yield* owner.nextMessage("replace reply");
   const approval = yield* owner.nextMessage("Approval request");
   yield* expectText(
@@ -224,12 +234,22 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   const calls = yield* callsOf(run, "notion-update-page");
   yield* flowCheck(
     "Approve",
-    calls.length === before.length + 1 &&
-      isDeepStrictEqual(calls.at(-1)?.arguments, approvedArguments),
+    calls.length === before.length + 2 &&
+      isDeepStrictEqual(calls.at(-2)?.arguments, approvedArguments) &&
+      isDeepStrictEqual(calls.at(-1)?.arguments, followUpArguments),
     `the server got ${JSON.stringify(calls)}`
   );
   yield* Console.log(
     "The fake Notion server replaced the page one time with the approved arguments."
+  );
+  const review = run.reviews().at(-1);
+  yield* flowCheck(
+    "review in the reply Turn",
+    review?.currentTexts.includes(request) === true,
+    `the reviewer got ${JSON.stringify(review)}`
+  );
+  yield* Console.log(
+    `The reply Turn added ${followUpText} after Auto-review, and the reviewer got "${request}" as a current Owner message.`
   );
 });
 
@@ -313,6 +333,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
       { answer: "allow" },
       { answer: "allow" },
       { answer: "allow" },
+      { answer: "allow" },
     ],
   });
   const secrets = temporarySecrets();
@@ -360,6 +381,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     workerUrl,
     botToken: secrets.TELEGRAM_BOT_TOKEN,
     observe,
+    reviews: fakes.reviews,
   };
 
   const buttonUrl = yield* connect(run);
