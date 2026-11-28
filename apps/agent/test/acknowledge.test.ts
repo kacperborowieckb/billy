@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
@@ -27,7 +26,7 @@ const agentOf = (ownerId: string) =>
 
 const inAgent = async <A, E>(
   ownerId: string,
-  effect: Effect.Effect<A, E, Inbox | Journal | OwnerPreferences | Schedules>
+  effect: Effect.Effect<A, E, Journal | OwnerPreferences | Schedules>
 ) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(effect)
@@ -42,17 +41,16 @@ const journalTagsOf = (ownerId: string) =>
     )
   );
 
+const queuedTurnsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), async (instance) => {
+    const schedules = await instance.listSchedules();
+    return schedules.filter((schedule) => schedule.callback === "runTurn");
+  });
+
 const turnIsDone = (ownerId: string) =>
-  vi.waitFor(
-    async () =>
-      expect(
-        await inAgent(
-          ownerId,
-          Inbox.pipe(Effect.flatMap((inbox) => inbox.pending))
-        )
-      ).toEqual([]),
-    { timeout: 10_000 }
-  );
+  vi.waitFor(async () => expect(await queuedTurnsOf(ownerId)).toEqual([]), {
+    timeout: 10_000,
+  });
 
 const endTurnAfterTest = (
   ownerId: string,
