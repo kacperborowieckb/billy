@@ -44,6 +44,9 @@ export const blockedCallReason =
 export const reviewStoppedReason =
   "A safety check refused several calls in this reply, so code runs no more changes. Do not call a tool again.";
 
+export const endedAllowRuleReason =
+  "The permission to run this tool with no Approval ended before this call ran, so it did not run. Call it again, and the Owner gets Approve and Reject buttons.";
+
 export const untrustedChangeWithoutOwnerReason =
   "This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not try it again. Tell the Owner in your message what you would change.";
 

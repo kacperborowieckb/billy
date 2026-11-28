@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
+import { endedAllowRuleReason } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
@@ -16,9 +17,11 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
   fakeMcpServer,
+  fakeModel,
   fakeReviewerModel,
   fakeReviewLimits,
   fakeTelegram,
+  holdReviewer,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -357,6 +360,37 @@ describe("a tool call under an allow rule", multiTurn, () => {
 
     expect(toolsCalled()).toEqual(["create_page"]);
     expect(await statesOf(ownerId)).toEqual(["executed"]);
+  });
+
+  it("does not run when its rule ends during a review of the same step", async () => {
+    const { ownerId } = await ownerWithRule(9810);
+    const release = holdReviewer(1);
+    scriptModel([
+      {
+        callTools: ["Second", "Third"].map((title) => {
+          const { callTool, input } = callOf("create_page", { title });
+          return { tool: callTool, input };
+        }),
+      },
+      { say: "One waits." },
+    ]);
+    scriptReviewer([{ answer: "allow" }, { answer: "allow" }]);
+    await telegramWebhook(textUpdate({ fromUserId: 9810, text: "do both" }));
+    await vi.waitFor(() =>
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(2)
+    );
+
+    await expireRules(ownerId);
+    release();
+    await waitForText("One waits.");
+
+    expect(toolsCalled()).toEqual(["create_page"]);
+    await vi.waitFor(async () =>
+      expect(await statesOf(ownerId)).toEqual(["executed", "pending"])
+    );
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      endedAllowRuleReason
+    );
   });
 
   it("is not checked in a Side Session", async () => {

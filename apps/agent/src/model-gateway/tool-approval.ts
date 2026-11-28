@@ -5,6 +5,7 @@ import type { AllowRuleSubject } from "../approval/allow-rule.ts";
 import {
   decisionAfterAllowRule,
   decisionAfterReview,
+  endedAllowRuleReason,
   gateDecisionOf,
   reviewStoppedReason,
 } from "../approval/tool-gate.ts";
@@ -31,6 +32,9 @@ export interface ReviewedCall {
 
 export interface CallReview {
   readonly verdictOf: (call: ReviewedCall) => Effect.Effect<ReviewVerdict>;
+  readonly activeRuleFor: (
+    subject: AllowRuleSubject
+  ) => Effect.Effect<Option.Option<string>>;
   readonly allowingRuleOf: (
     call: ReviewedCall,
     subject: AllowRuleSubject
@@ -40,6 +44,7 @@ export interface CallReview {
 
 export const alwaysAskReview: CallReview = {
   verdictOf: () => Effect.succeed({ _tag: "Ask" }),
+  activeRuleFor: () => Effect.succeedNone,
   allowingRuleOf: () => Effect.succeedNone,
   stopsTurn: () => false,
 };
@@ -52,11 +57,21 @@ export interface CallReviewers {
   ) => Promise<Option.Option<string>>;
 }
 
-export type AllowRuleRuns = Map<string, string>;
+export interface AllowRuleRun {
+  readonly allowRuleId: string;
+  readonly subject: AllowRuleSubject;
+}
+
+export type AllowRuleRuns = Map<string, AllowRuleRun>;
 
 const reviewStopped: SettledGateDecision = {
   _tag: "Deny",
   reason: reviewStoppedReason,
+};
+
+const allowRuleEnded: SettledGateDecision = {
+  _tag: "Deny",
+  reason: endedAllowRuleReason,
 };
 
 const turnIsStopped = ({ callReview }: TurnGate) =>
@@ -77,6 +92,25 @@ const decisionOfGate = (
         asksOwnerForApproval: turnGate.asksOwnerForApproval,
       });
 
+const decisionOfAllowRuleRun = (
+  { allowRuleId, subject }: AllowRuleRun,
+  turnGate: TurnGate
+): Effect.Effect<GateDecision> => {
+  if (turnIsStopped(turnGate)) {
+    return Effect.succeed(reviewStopped);
+  }
+  const { callReview = alwaysAskReview } = turnGate;
+  return callReview
+    .activeRuleFor(subject)
+    .pipe(
+      Effect.map((active) =>
+        Option.contains(active, allowRuleId)
+          ? decisionAfterAllowRule(allowRuleId)
+          : allowRuleEnded
+      )
+    );
+};
+
 export const toolExecutionGateOf =
   (
     tool: AgentTool,
@@ -84,13 +118,10 @@ export const toolExecutionGateOf =
     allowRuleRuns: AllowRuleRuns
   ): ToolExecutionGate =>
   ({ toolCallId, input }) => {
-    const allowRuleId = allowRuleRuns.get(toolCallId);
-    if (allowRuleId === undefined) {
-      return decisionOfGate(tool, input, turnGate);
-    }
-    return turnIsStopped(turnGate)
-      ? reviewStopped
-      : decisionAfterAllowRule(allowRuleId);
+    const allowRuleRun = allowRuleRuns.get(toolCallId);
+    return allowRuleRun === undefined
+      ? Effect.sync(() => decisionOfGate(tool, input, turnGate))
+      : decisionOfAllowRuleRun(allowRuleRun, turnGate);
   };
 
 const approvalStatusOfDecision = (
@@ -134,7 +165,10 @@ const settledDecisionOf = async (
     await reviewers.allowingRuleOf(call, decision.subject)
   );
   if (allowRuleId !== undefined) {
-    allowRuleRuns.set(call.toolCallId, allowRuleId);
+    allowRuleRuns.set(call.toolCallId, {
+      allowRuleId,
+      subject: decision.subject,
+    });
   }
   return decisionAfterAllowRule(allowRuleId);
 };

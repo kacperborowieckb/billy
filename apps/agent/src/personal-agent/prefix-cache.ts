@@ -33,10 +33,11 @@ export interface EarlierCall extends RequestPrefix {
 
 const toolNotRun = runToolEffect(Effect.runPromise);
 
-const definitionOnlyGate: ToolExecutionGate = () => ({
-  _tag: "Deny",
-  reason: "Only the tool definition is read",
-});
+const definitionOnlyGate: ToolExecutionGate = () =>
+  Effect.succeed({
+    _tag: "Deny",
+    reason: "Only the tool definition is read",
+  });
 
 const toolDefinitionsText = async (tools: AgentTools) => {
   const definitions = await Promise.all(

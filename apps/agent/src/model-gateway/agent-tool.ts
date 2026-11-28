@@ -35,7 +35,9 @@ export interface ExecutedCall {
   readonly input: unknown;
 }
 
-export type ToolExecutionGate = (call: ExecutedCall) => GateDecision;
+export type ToolExecutionGate = (
+  call: ExecutedCall
+) => Effect.Effect<GateDecision>;
 
 export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
@@ -208,12 +210,11 @@ interface GatedRun<Input> {
   readonly modelStepKey: number;
 }
 
-const gatedRun = <Input, Output>(
+const runAsDecided = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  gate: ToolExecutionGate,
+  decision: GateDecision,
   { input, ...call }: GatedRun<Input>
 ) => {
-  const decision = gate({ toolCallId: call.toolCallId, input });
   if (decision._tag === "Deny") {
     return Effect.fail(new ToolFailed({ message: decision.reason }));
   }
@@ -231,6 +232,15 @@ const gatedRun = <Input, Output>(
     }
   );
 };
+
+const gatedRun = <Input, Output>(
+  definition: AgentToolDefinition<Input, Output>,
+  gate: ToolExecutionGate,
+  run: GatedRun<Input>
+) =>
+  gate({ toolCallId: run.toolCallId, input: run.input }).pipe(
+    Effect.flatMap((decision) => runAsDecided(definition, decision, run))
+  );
 
 export const agentTool = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>

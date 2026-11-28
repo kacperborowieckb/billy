@@ -153,25 +153,38 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   const context =
     yield* Effect.context<Effect.Services<ReturnType<typeof reviewed>>>();
 
-  const allowingRuleOf = Effect.fnUntraced(
-    function* allowingRuleOf(call: ReviewedCall, subject: AllowRuleSubject) {
-      const rule = yield* allowRules.activeRuleFor(subject);
-      if (Option.isNone(rule)) {
-        return Option.none<string>();
-      }
-      const verdict = yield* reviewed(call, rule.value);
-      return verdict._tag === "Allow" ? rule : Option.none<string>();
-    },
-    Effect.catchCause((cause) =>
-      Effect.logError("The allow rule was not checked", cause).pipe(
-        Effect.as(Option.none<string>())
-      )
-    ),
-    Effect.provide(context)
-  );
+  const activeRuleFor = (subject: AllowRuleSubject) =>
+    allowRules
+      .activeRuleFor(subject)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("The allow rule was not read", cause).pipe(
+            Effect.as(Option.none<string>())
+          )
+        )
+      );
+
+  const allowingRuleOf = Effect.fnUntraced(function* allowingRuleOf(
+    call: ReviewedCall,
+    subject: AllowRuleSubject
+  ) {
+    const rule = yield* activeRuleFor(subject);
+    if (Option.isNone(rule)) {
+      return Option.none<string>();
+    }
+    const verdict = yield* reviewed(call, rule.value);
+    if (verdict._tag !== "Allow") {
+      return Option.none<string>();
+    }
+    const stillActive = yield* activeRuleFor(subject);
+    return Option.contains(stillActive, rule.value)
+      ? stillActive
+      : Option.none<string>();
+  }, Effect.provide(context));
 
   return {
     verdictOf: (call) => reviewed(call).pipe(Effect.provide(context)),
+    activeRuleFor,
     allowingRuleOf,
     stopsTurn,
     records: () => [...records],
