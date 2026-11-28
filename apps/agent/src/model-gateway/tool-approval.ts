@@ -62,7 +62,15 @@ export interface AllowRuleRun {
   readonly subject: AllowRuleSubject;
 }
 
-export type AllowRuleRuns = Map<string, AllowRuleRun>;
+export interface AllowRuleRuns {
+  readonly allowed: Map<string, AllowRuleRun>;
+  readonly endedBeforeRun: Set<string>;
+}
+
+export const noAllowRuleRuns = (): AllowRuleRuns => ({
+  allowed: new Map(),
+  endedBeforeRun: new Set(),
+});
 
 const reviewStopped: SettledGateDecision = {
   _tag: "Deny",
@@ -92,36 +100,37 @@ const decisionOfGate = (
         asksOwnerForApproval: turnGate.asksOwnerForApproval,
       });
 
-const decisionOfAllowRuleRun = (
-  { allowRuleId, subject }: AllowRuleRun,
-  turnGate: TurnGate
-): Effect.Effect<GateDecision> => {
-  if (turnIsStopped(turnGate)) {
-    return Effect.succeed(reviewStopped);
+interface ToolCheck {
+  readonly turnGate: TurnGate;
+  readonly allowRuleRuns: AllowRuleRuns;
+}
+
+const decisionOfAllowRuleRun = Effect.fnUntraced(
+  function* decisionOfAllowRuleRun(
+    toolCallId: string,
+    { allowRuleId, subject }: AllowRuleRun,
+    { turnGate, allowRuleRuns }: ToolCheck
+  ) {
+    if (turnIsStopped(turnGate)) {
+      return reviewStopped;
+    }
+    const { callReview = alwaysAskReview } = turnGate;
+    const active = yield* callReview.activeRuleFor(subject);
+    if (Option.contains(active, allowRuleId)) {
+      return decisionAfterAllowRule(allowRuleId);
+    }
+    allowRuleRuns.endedBeforeRun.add(toolCallId);
+    return allowRuleEnded;
   }
-  const { callReview = alwaysAskReview } = turnGate;
-  return callReview
-    .activeRuleFor(subject)
-    .pipe(
-      Effect.map((active) =>
-        Option.contains(active, allowRuleId)
-          ? decisionAfterAllowRule(allowRuleId)
-          : allowRuleEnded
-      )
-    );
-};
+);
 
 export const toolExecutionGateOf =
-  (
-    tool: AgentTool,
-    turnGate: TurnGate,
-    allowRuleRuns: AllowRuleRuns
-  ): ToolExecutionGate =>
+  (tool: AgentTool, check: ToolCheck): ToolExecutionGate =>
   ({ toolCallId, input }) => {
-    const allowRuleRun = allowRuleRuns.get(toolCallId);
-    return allowRuleRun === undefined
-      ? Effect.sync(() => decisionOfGate(tool, input, turnGate))
-      : decisionOfAllowRuleRun(allowRuleRun, turnGate);
+    const run = check.allowRuleRuns.allowed.get(toolCallId);
+    return run === undefined
+      ? Effect.sync(() => decisionOfGate(tool, input, check.turnGate))
+      : decisionOfAllowRuleRun(toolCallId, run, check);
   };
 
 const approvalStatusOfDecision = (
@@ -138,10 +147,8 @@ const approvalStatusOfDecision = (
     : { type: "user-approval", reason: decision.reviewerReason };
 };
 
-interface ApprovalCheck {
-  readonly turnGate: TurnGate;
+interface ApprovalCheck extends ToolCheck {
   readonly reviewers: CallReviewers;
-  readonly allowRuleRuns: AllowRuleRuns;
 }
 
 const settledDecisionOf = async (
@@ -165,7 +172,7 @@ const settledDecisionOf = async (
     await reviewers.allowingRuleOf(call, decision.subject)
   );
   if (allowRuleId !== undefined) {
-    allowRuleRuns.set(call.toolCallId, {
+    allowRuleRuns.allowed.set(call.toolCallId, {
       allowRuleId,
       subject: decision.subject,
     });
@@ -180,7 +187,7 @@ export const approvalStatusOf =
   }: {
     readonly toolCall: ReviewedCall;
   }): Promise<ToolApprovalStatus> => {
-    check.allowRuleRuns.delete(toolCall.toolCallId);
+    check.allowRuleRuns.allowed.delete(toolCall.toolCallId);
     const tool = toolNamed(tools, toolCall.toolName);
     if (tool === undefined) {
       return "not-applicable";

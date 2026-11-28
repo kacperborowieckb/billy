@@ -76,6 +76,23 @@ describe("the time of an allow rule", () => {
     expect(found.reasons).toMatchObject([{ reason: "expired" }]);
   });
 
+  it("is the reason of the end when a later change finds the rule after it", async () => {
+    const ended = await withRules(
+      "allow-rule-ended-late",
+      Effect.gen(function* lateEffect() {
+        const rules = yield* AllowRules;
+        yield* startedNow;
+        yield* TestClock.adjust(defaultBehaviorConfig.allowRuleMillis);
+        yield* rules.endRejected("late-press", subject);
+        return yield* (yield* Journal).readOfKind("AllowRuleEnded");
+      })
+    );
+
+    expect(ended.map(({ record }) => record)).toMatchObject([
+      { eventId: "allow-rule-ended:rule", reason: "expired" },
+    ]);
+  });
+
   it("covers only its Connection, its tool, and its definition", async () => {
     const found = await withRules(
       "allow-rule-scope",

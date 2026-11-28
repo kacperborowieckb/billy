@@ -58,17 +58,21 @@ const makeAllowRules = Effect.gen(function* makeAllowRulesEffect() {
     eventId?: string
   ) =>
     database.transaction(() =>
-      database
-        .delete(allowRules)
-        .where(condition)
-        .returning()
-        .pipe(
-          Effect.flatMap((ended) =>
-            Effect.forEach(ended, (rule) => journalEnd(rule, reason, eventId), {
-              discard: true,
-            })
-          )
-        )
+      Effect.gen(function* endAllowRulesEffect() {
+        const now = DateTime.formatIso(yield* DateTime.now);
+        const ended = yield* database
+          .delete(allowRules)
+          .where(condition)
+          .returning();
+        yield* Effect.forEach(
+          ended,
+          (rule) =>
+            rule.expiresAt <= now
+              ? journalEnd(rule, "expired")
+              : journalEnd(rule, reason, eventId),
+          { discard: true }
+        );
+      })
     );
 
   const start = ({

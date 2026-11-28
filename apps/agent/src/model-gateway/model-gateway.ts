@@ -17,6 +17,7 @@ import {
   approvalRequestedCallsOf,
   modelStepOf,
   pendingToolCallsOf,
+  reopenedCalls,
 } from "./model-step-of.ts";
 import type {
   ApprovalRequestedCall,
@@ -28,6 +29,7 @@ import { StepLimitReached } from "./step-limit-reached.ts";
 import {
   alwaysAskReview,
   approvalStatusOf,
+  noAllowRuleRuns,
   toolExecutionGateOf,
   blockedCallReachingTheGate,
 } from "./tool-approval.ts";
@@ -77,7 +79,7 @@ const aiSdkToolsOf = (
       name,
       agentTool.toAiSdkTool(
         runTool,
-        toolExecutionGateOf(agentTool, turnGate, allowRuleRuns)
+        toolExecutionGateOf(agentTool, { turnGate, allowRuleRuns })
       ),
     ])
   );
@@ -107,6 +109,7 @@ const toolLoopAgentOf = (
     stopWhen: [
       isStepCount(request.stepLimit),
       () => request.callReview?.stopsTurn() === true,
+      () => run.allowRuleRuns.endedBeforeRun.size > 0,
     ],
     maxRetries: 0,
     ...(request.maxOutputTokens === undefined
@@ -196,6 +199,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       const clock = yield* Clock.Clock;
       let callStartedAt = clock.currentTimeMillisUnsafe();
       const callReview = request.callReview ?? alwaysAskReview;
+      const allowRuleRuns = noAllowRuleRuns();
       const agent = toolLoopAgentOf(route, request, {
         runTool,
         reviewers: {
@@ -203,7 +207,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
           allowingRuleOf: (call, subject) =>
             runPromise(callReview.allowingRuleOf(call, subject)),
         },
-        allowRuleRuns: new Map(),
+        allowRuleRuns,
         onCallStarted: () => {
           callStartedAt = clock.currentTimeMillisUnsafe();
         },
@@ -231,14 +235,17 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
         Effect.tapError((error) => recordUsage(request, modelId, error.steps))
       );
 
-      const steps: readonly ModelStep[] = [...finishedSteps];
+      const { endedBeforeRun } = allowRuleRuns;
+      const steps = reopenedCalls(finishedSteps, endedBeforeRun);
       yield* recordUsage(request, modelId, steps);
 
       const lastStep = result.steps.at(-1);
       const endedWith =
         lastStep === undefined ? [] : pendingToolCallsOf(lastStep);
       const awaitingApproval =
-        lastStep === undefined ? [] : approvalRequestedCallsOf(lastStep);
+        lastStep === undefined
+          ? []
+          : approvalRequestedCallsOf(lastStep, endedBeforeRun);
       if (
         !callReview.stopsTurn() &&
         lastStep?.finishReason === "tool-calls" &&

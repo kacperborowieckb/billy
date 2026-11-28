@@ -39,7 +39,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 - The source rule of [0040](0040-source-connections.md) comes first: a call to a Connection that is not a source asks the Owner, with no review.
 - Then a call that a rule can cover, in a Turn that can ask the Owner, goes to the reviewer when a rule is active for its Connection, tool, and definition. This holds in an `owner` Turn and in an `untrusted` Turn.
-- Only `allow` runs the call, and only when the same rule is still active after the review. Code reads the rule again before the call runs. A rule that ended while another call of the step had its review stops the run: the model gets the reason and can call the tool again, which asks the Owner.
+- Only `allow` runs the call, and only when the same rule is still active after the review. Code reads the rule again before the call runs. A call whose rule ended before it ran, for example during the review of a later call of the same model step, becomes a Pending Approval with no new model call, as a call with no rule.
 - Every other answer, also a failed, late, or invalid review and a spent budget, gives the Pending Approval of a call with no rule: no reason of the reviewer, and the same Approval message.
 - These reviews do not count for the refusal limit of 0039, so the reply of the Turn is the same as with no rule. They use the daily token budget of the reviewer.
 - When a Turn reached the refusal limit, no call runs under a rule, also a call of the same model step that the reviewer allowed before.

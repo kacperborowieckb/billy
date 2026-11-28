@@ -3,7 +3,6 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
-import { endedAllowRuleReason } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
@@ -362,8 +361,9 @@ describe("a tool call under an allow rule", multiTurn, () => {
     expect(await statesOf(ownerId)).toEqual(["executed"]);
   });
 
-  it("does not run when its rule ends during a review of the same step", async () => {
+  it("asks for every call of a step whose rule ends during a review, with no new model call", async () => {
     const { ownerId } = await ownerWithRule(9810);
+    const modelCallsBefore = fakeModel.doGenerateCalls.length;
     const release = holdReviewer(1);
     scriptModel([
       {
@@ -372,7 +372,7 @@ describe("a tool call under an allow rule", multiTurn, () => {
           return { tool: callTool, input };
         }),
       },
-      { say: "One waits." },
+      { say: "Both wait." },
     ]);
     scriptReviewer([{ answer: "allow" }, { answer: "allow" }]);
     await telegramWebhook(textUpdate({ fromUserId: 9810, text: "do both" }));
@@ -382,15 +382,23 @@ describe("a tool call under an allow rule", multiTurn, () => {
 
     await expireRules(ownerId);
     release();
-    await waitForText("One waits.");
+    await waitForText("Both wait.");
 
     expect(toolsCalled()).toEqual(["create_page"]);
     await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["executed", "pending"])
+      expect(await statesOf(ownerId)).toEqual([
+        "executed",
+        "pending",
+        "pending",
+      ])
     );
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      endedAllowRuleReason
+    expect(sentTexts().at(-1)).toMatch(
+      /create page "Second"[\s\S]*create page "Third"/u
     );
+    expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore + 2);
+    expect(
+      JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+    ).not.toContain("allow rule");
   });
 
   it("is not checked in a Side Session", async () => {
