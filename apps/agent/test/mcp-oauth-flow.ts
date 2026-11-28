@@ -11,7 +11,7 @@ import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import { parseSealKeyring } from "../src/mcp/token-seal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { fakeTelegram, scriptModel } from "./fakes.ts";
+import { fakeMcpServer, fakeTelegram, scriptModel } from "./fakes.ts";
 import {
   loginOf,
   postConsent,
@@ -72,10 +72,16 @@ export const goodCallback = (state: string) =>
     )
   );
 
+export const approvedCallback = async (authorization: URL) => {
+  const approval = await fakeMcpServer.oauth.answer(new Request(authorization));
+  expect(approval?.status).toBe(302);
+  return sendToEdge(new Request(approval?.headers.get("Location") ?? ""));
+};
+
 export const connectedOwner = async (telegramUserId = newTelegramUserId()) => {
   const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-  const { state } = await startedConsent(telegramUserId, ownerId);
-  const callback = await goodCallback(state);
+  const { location } = await startedConsent(telegramUserId, ownerId);
+  const callback = await approvedCallback(location);
   expect(callback.status).toBe(200);
   return { ownerId, telegramUserId };
 };

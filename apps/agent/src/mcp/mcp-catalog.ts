@@ -3,6 +3,10 @@ import { Schema } from "effect";
 import { riskClasses } from "../approval/risk-class.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
+import {
+  McpAuthorizationRequestSchema,
+  refusedParameterNamesOf,
+} from "./mcp-authorization-request.ts";
 import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
@@ -108,6 +112,7 @@ export const McpCatalogEntrySchema = Schema.Struct({
     Schema.check(Schema.isPattern(/^https?:\/\/\S+$/u))
   ),
   signIn: Schema.optionalKey(McpSignInSchema),
+  authorizationRequest: Schema.optionalKey(McpAuthorizationRequestSchema),
   tools: Schema.Array(McpCatalogToolSchema),
 });
 
@@ -139,6 +144,26 @@ const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {
   return problems;
 };
 
+const authorizationProblemsOf = ({
+  catalogId,
+  signIn,
+  authorizationRequest,
+}: McpCatalogEntry) => {
+  if (authorizationRequest === undefined) {
+    return [];
+  }
+  const problems = refusedParameterNamesOf(authorizationRequest).map(
+    (name) =>
+      `${catalogId} sets the authorization parameter ${name}, which is invalid or which the MCP Hub sets`
+  );
+  if (signIn?._tag === "ApiKey") {
+    problems.push(
+      `${catalogId} declares an authorization request, but it signs in with an API key`
+    );
+  }
+  return problems;
+};
+
 export const mcpCatalogProblems = (entries: readonly unknown[]) => {
   const problems: string[] = [];
   const seen = new Set<string>();
@@ -153,6 +178,7 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       problems.push(`The MCP Catalog lists ${catalogId} twice`);
     }
     seen.add(catalogId);
+    problems.push(...authorizationProblemsOf(decoded.success));
     const names = new Set<string>();
     for (const tool of tools) {
       if (names.has(tool.name)) {

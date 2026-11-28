@@ -2,9 +2,9 @@ import { Console, Effect } from "effect";
 
 import {
   apiKeyTestMcpCatalogId,
+  clientTestMcpCatalogEntry,
   clientTestMcpCatalogId,
 } from "../../src/mcp/mcp-test-catalog.ts";
-import { fakeOAuthSecrets } from "../fake-oauth-server.ts";
 import { flowCheck } from "./flow-checks.ts";
 import type { FlowOwner } from "./flow-owner.ts";
 import {
@@ -14,6 +14,7 @@ import {
   flowTestServerUrl,
 } from "./flow-sign-in-secrets.ts";
 import {
+  approveAtAuthorizationServer,
   continueLinkPattern,
   edgeRequest,
   flowLoginOf,
@@ -78,22 +79,28 @@ export const signInWithPreRegisteredClient = Effect.fnUntraced(
     });
     const link = continueLinkPattern.exec(started.body)?.groups?.["url"];
     const authorization = new URL(link?.replaceAll("&amp;", "&") ?? workerUrl);
+    const requested = clientTestMcpCatalogEntry(flowTestServerUrl);
+    const scope = requested.authorizationRequest?.scopes?.join(" ");
+    const parameters = Object.entries(
+      requested.authorizationRequest?.parameters ?? {}
+    );
     yield* flowCheck(
       "start of OAuth",
       authorization.searchParams.get("client_id") ===
         flowOperatorClient.clientId &&
+        authorization.searchParams.get("scope") === scope &&
+        parameters.every(
+          ([name, value]) => authorization.searchParams.get(name) === value
+        ) &&
         !started.body.includes(flowOperatorClient.clientSecret),
       `${started.status} ${started.body}`
     );
-    const callback = yield* edgeRequest(
-      new URL(
-        `/oauth/callback?${new URLSearchParams({
-          code: fakeOAuthSecrets.authorizationCode,
-          state: authorization.searchParams.get("state") ?? "",
-          iss: serverOrigin,
-        })}`,
-        workerUrl
-      )
+    yield* Console.log(
+      `Edge: the authorization URL holds the entry scopes "${scope}" and ${new URLSearchParams(parameters)}`
+    );
+    const callback = yield* approveAtAuthorizationServer(
+      workerUrl,
+      authorization
     );
     yield* flowCheck(
       "OAuth callback",

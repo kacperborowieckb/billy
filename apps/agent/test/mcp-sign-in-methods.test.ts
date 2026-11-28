@@ -32,6 +32,7 @@ import {
   startedAuthorizationOf,
 } from "./mcp-connect-requests.ts";
 import {
+  approvedCallback,
   everythingStoredFor,
   goodCallback,
   hubOf,
@@ -110,9 +111,7 @@ const credentialKeysStoredFor = async (ownerId: string) => {
 const connectWithClient = async ({ login }: TestOwner) => {
   const started = await postConsent(await login(clientTestMcpCatalogId));
   const authorization = await startedAuthorizationOf(started);
-  const callback = await goodCallback(
-    authorization.searchParams.get("state") ?? ""
-  );
+  const callback = await approvedCallback(authorization);
   expect(callback.status).toBe(200);
   return authorization;
 };

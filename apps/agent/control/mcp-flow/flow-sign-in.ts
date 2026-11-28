@@ -1,11 +1,14 @@
 import { Clock, Console, Effect } from "effect";
 
-import { fakeOAuthSecrets } from "../fake-oauth-server.ts";
+import { answerFakeAuthorization } from "../fake-oauth-authorization.ts";
+import { fakeSupportedScopes } from "../fake-oauth-server.ts";
 import { fakeNotionOrigin } from "./fake-notion.ts";
 import { flowCheck } from "./flow-checks.ts";
 import { signedTelegramLogin } from "./telegram-login-signature.ts";
 
 export const continueLinkPattern = /<a href="(?<url>[^"]+)">Continue to /u;
+
+const flowSupportedScope = fakeSupportedScopes.join(" ");
 
 export interface SignInOptions {
   readonly workerUrl: URL;
@@ -44,6 +47,25 @@ export const flowLoginOf = (
     return login;
   });
 
+export const approveAtAuthorizationServer = Effect.fnUntraced(function* approve(
+  workerUrl: URL,
+  authorization: URL
+) {
+  const approval = answerFakeAuthorization(authorization, {
+    sendsIssuer: true,
+  });
+  const location = approval.headers.get("Location");
+  yield* flowCheck(
+    "approval at the authorization server",
+    approval.status === 302 && location !== null,
+    `${approval.status} ${authorization}`
+  );
+  const returned = new URL(location ?? workerUrl);
+  return yield* edgeRequest(
+    new URL(`${returned.pathname}${returned.search}`, workerUrl)
+  );
+});
+
 export const signInThroughEdge = Effect.fnUntraced(function* signIn(
   options: SignInOptions
 ) {
@@ -74,22 +96,17 @@ export const signInThroughEdge = Effect.fnUntraced(function* signIn(
     started.status === 200 &&
       started.location === null &&
       authorization.origin === fakeNotionOrigin &&
-      authorization.searchParams.get("code_challenge_method") === "S256",
+      authorization.searchParams.get("code_challenge_method") === "S256" &&
+      authorization.searchParams.get("scope") === flowSupportedScope,
     `${started.status} ${started.location ?? started.body}`
   );
   yield* Console.log(
-    `Edge: a page that continues to ${authorization.origin}${authorization.pathname} with PKCE S256, no redirect of the form`
+    `Edge: a page that continues to ${authorization.origin}${authorization.pathname} with PKCE S256 and scope "${flowSupportedScope}" of the resource metadata, no redirect of the form`
   );
 
-  const callback = yield* edgeRequest(
-    new URL(
-      `/oauth/callback?${new URLSearchParams({
-        code: fakeOAuthSecrets.authorizationCode,
-        state: authorization.searchParams.get("state") ?? "",
-        iss: fakeNotionOrigin,
-      })}`,
-      workerUrl
-    )
+  const callback = yield* approveAtAuthorizationServer(
+    workerUrl,
+    authorization
   );
   yield* flowCheck(
     "OAuth callback",
