@@ -103,6 +103,11 @@ const create: Step = (title, toolResult) => {
   );
 };
 
+const trash: Step = (pageId, toolResult) =>
+  toolResult === undefined
+    ? notionCall("notion-trash", "notion-delete-pages", { page_ids: [pageId] })
+    : say("I asked for your Approval.");
+
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {
     return toolCall("notion-disconnect", "disconnect_mcp_connection", {
@@ -118,6 +123,7 @@ const steps: Readonly<Record<string, Step>> = {
   find,
   read,
   create,
+  trash,
   disconnect,
 };
 

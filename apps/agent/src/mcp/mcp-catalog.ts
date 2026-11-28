@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
+import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import { McpDeletionSchema } from "./mcp-deletion.ts";
 import {
   summaryFieldPattern,
@@ -55,12 +56,25 @@ const catalogIdPattern = /^[a-z][a-z0-9_]{0,31}$/u;
 const toolNamePattern = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const maxSummaryTemplateLength = 300;
+const maxModelNoteLength = 300;
 const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 
 const McpCatalogToolSchema = Schema.Struct({
   name: Schema.String.pipe(Schema.check(Schema.isPattern(toolNamePattern))),
   riskClass: Schema.Literals(riskClasses),
   deletion: Schema.optionalKey(McpDeletionSchema),
+  confirmationArgument: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(Schema.isPattern(fieldNamePattern)))
+  ),
+  argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
+  modelNote: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(maxModelNoteLength)
+      )
+    )
+  ),
   fingerprint: Schema.optionalKey(
     Schema.String.pipe(Schema.check(Schema.isPattern(fingerprintPattern)))
   ),

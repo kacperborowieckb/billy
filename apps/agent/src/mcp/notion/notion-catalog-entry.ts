@@ -1,6 +1,7 @@
 import type { McpCatalogEntry, McpCatalogTool } from "../mcp-catalog.ts";
 import { notionAgentSummaries } from "./notion-agent-summaries.ts";
 import { notionCalendarSummaries } from "./notion-calendar-summaries.ts";
+import { notionCallRules } from "./notion-call-rules.ts";
 import { notionCommentSummaries } from "./notion-comment-summaries.ts";
 import { notionDatabaseSummaries } from "./notion-database-summaries.ts";
 import { notionDeletions } from "./notion-deletions.ts";
@@ -50,6 +51,7 @@ const summarizedTools: readonly McpCatalogTool[] = Object.entries({
     riskClass: workspaceReadToolNames.has(name) ? "read" : "approve",
     summary,
     ...(deletion === undefined ? {} : { deletion }),
+    ...notionCallRules[name],
   };
 });
 

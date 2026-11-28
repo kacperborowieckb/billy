@@ -75,16 +75,46 @@ const documentedInputSchemas: Readonly<
     },
     ["pages"]
   ),
+  "notion-delete-pages": objectSchema(
+    { page_ids: texts, user_confirmed: flag },
+    ["page_ids"]
+  ),
+  "notion-delete-databases": objectSchema(
+    { database_ids: texts, user_confirmed: flag },
+    ["database_ids"]
+  ),
+  "notion-restore-version": objectSchema(
+    {
+      page: text,
+      time: text,
+      include_inline_databases: flag,
+      user_confirmed: flag,
+    },
+    ["page", "time"]
+  ),
   "notion-update-page": {
     ...objectSchema(
       {
         page_id: text,
         command: {
           type: "string",
-          enum: ["update_properties", "update_content", "replace_content"],
+          enum: [
+            "update_properties",
+            "update_content",
+            "replace_content",
+            "insert_content",
+            "apply_template",
+            "update_verification",
+          ],
         },
         properties: { type: "object" },
         new_str: text,
+        content: text,
+        template_id: text,
+        verification_status: {
+          type: "string",
+          enum: ["verified", "unverified"],
+        },
         content_updates: {
           type: "array",
           items: { $ref: "#/$defs/contentUpdate" },

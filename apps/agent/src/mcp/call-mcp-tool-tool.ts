@@ -14,6 +14,7 @@ import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
+import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpResultIdsOf } from "./mcp-result-ids.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
 import {
@@ -21,6 +22,7 @@ import {
   connectionDescription,
   entryOrFail,
   mcpCallRiskClass,
+  mcpCopyOf,
   reconnectInstruction,
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
@@ -125,12 +127,19 @@ const outputOf = ({
 
 const serviceReportedErrorReason = "The service reported an error";
 
+const errorTextOf = ({ notice }: McpCallOutput, result: string) =>
+  notice === undefined ? result : `${result}\n${notice}`;
+
 const approvedRunOutcomeOf = (output: McpCallOutput): ApprovalRunOutcome => {
   if (output.status === "done") {
     return { result: "executed", output };
   }
   return output.status === "failed" && output.result !== undefined
-    ? { result: "failed", reason: serviceReportedErrorReason }
+    ? {
+        result: "failed",
+        reason: serviceReportedErrorReason,
+        detailForModel: errorTextOf(output, output.result),
+      }
     : { result: "unconfirmed" };
 };
 
@@ -179,6 +188,25 @@ const approvalSummaryOf = (services: McpToolServices, input: CallInput) => {
     : mcpApprovalSummaryOf(entry, input.tool, input.arguments ?? {});
 };
 
+interface SentCall {
+  readonly entry: McpCatalogEntry;
+  readonly input: CallInput;
+  readonly approvedByOwner: boolean;
+}
+
+const sentArgumentsOf = (
+  services: McpToolServices,
+  { entry, input, approvedByOwner }: SentCall
+) =>
+  argumentsWithOwnerConfirmation({
+    confirmationArgument: mcpCatalogToolOf(entry, input.tool)
+      ?.confirmationArgument,
+    inputSchema: mcpCopyOf(services.copies, input.connection, input.tool)
+      ?.inputSchema,
+    args: input.arguments ?? {},
+    approvedByOwner,
+  });
+
 export type McpCallAccess = "any" | "read";
 
 const accessLimitedClassOf = (
@@ -213,7 +241,7 @@ export const callMcpToolTool = (
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
-      work: (input, { allowRuleId }) =>
+      work: (input, { allowRuleId, approvedByOwner }) =>
         Effect.gen(function* callEffect() {
           const notReady = notReadyOutputOf(services, input);
           if (notReady !== undefined) {
@@ -224,7 +252,11 @@ export const callMcpToolTool = (
           const outcome = yield* services.hub.callTool({
             catalogId: input.connection,
             tool: input.tool,
-            arguments: input.arguments ?? {},
+            arguments: sentArgumentsOf(services, {
+              entry,
+              input,
+              approvedByOwner,
+            }),
             connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
             callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
           });
