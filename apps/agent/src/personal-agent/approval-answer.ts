@@ -51,6 +51,7 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
             content: conversationEntryOf(approval, status.value),
           },
           trustLevel: "owner",
+          sourceConnections: [],
         },
       ],
     });

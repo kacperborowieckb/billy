@@ -10,6 +10,7 @@ import {
   blockedCallReason,
   decisionAfterReview,
   gateDecisionOf,
+  untrustedCallToAnotherConnectionReason,
   untrustedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -97,6 +98,7 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   ...tool,
   marksItsWorkUntrusted: () => false,
   hasCodeWrittenInput,
+  outsideDestinationsOf: () => [],
 });
 
 const WideInput = z.object({ wide: z.boolean() });
@@ -164,6 +166,7 @@ describe("Risk Class", () => {
         tool: gatedTool(tool),
         input: {},
         trustLevel: "owner",
+        sourceConnections: [],
         asksOwnerForApproval: true,
       })
     ).toEqual({
@@ -196,6 +199,7 @@ describe("The gate", () => {
           tool: gatedTool(riskClassified(riskClass)),
           input: {},
           trustLevel,
+          sourceConnections: [],
           asksOwnerForApproval: true,
         });
         expect(decision, `${riskClass} in ${trustLevel}`).toEqual(
@@ -213,9 +217,11 @@ describe("The gate", () => {
       }),
       marksItsWorkUntrusted: () => true,
       hasCodeWrittenInput: false,
+      outsideDestinationsOf: () => [],
     };
     const untrustedCall = {
       tool,
+      sourceConnections: [],
       trustLevel: "untrusted",
       asksOwnerForApproval: true,
     } as const;
@@ -238,6 +244,7 @@ const sideSessionCall = (
   tool: gatedTool(riskClassified("change"), hasCodeWrittenInput),
   input: {},
   trustLevel,
+  sourceConnections: [],
   asksOwnerForApproval: false,
 });
 
@@ -259,6 +266,82 @@ describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
       _tag: "AskReviewer",
     });
   });
+});
+
+interface OutsideCall {
+  readonly riskClass: RiskClass;
+  readonly trustLevel?: "owner" | "untrusted";
+  readonly sourceConnections?: readonly string[];
+  readonly asksOwnerForApproval?: boolean;
+}
+
+const callToB = ({
+  riskClass,
+  trustLevel = "untrusted",
+  sourceConnections = ["connection-a"],
+  asksOwnerForApproval = true,
+}: OutsideCall) => ({
+  tool: {
+    ...gatedTool(riskClassified(riskClass)),
+    outsideDestinationsOf: () => ["connection-b"],
+  },
+  input: {},
+  trustLevel,
+  sourceConnections,
+  asksOwnerForApproval,
+});
+
+describe("The gate for a call that sends data outside", () => {
+  it.each(["read", "change", "approve"] as const)(
+    "asks the Owner for a %s call of an untrusted Turn to a Connection that is not a source",
+    (riskClass) => {
+      expect(gateDecisionOf(callToB({ riskClass }))).toEqual({
+        _tag: "AskOwner",
+      });
+    }
+  );
+
+  it.each(["read", "change", "approve"] as const)(
+    "denies a %s call of an untrusted Turn to a Connection that is not a source, when the Turn cannot ask",
+    (riskClass) => {
+      expect(
+        gateDecisionOf(callToB({ riskClass, asksOwnerForApproval: false }))
+      ).toEqual({
+        _tag: "Deny",
+        reason: untrustedCallToAnotherConnectionReason,
+      });
+    }
+  );
+
+  it("denies a blocked call with the blocked reason", () => {
+    expect(gateDecisionOf(callToB({ riskClass: "blocked" }))).toEqual({
+      _tag: "Deny",
+      reason: blockedCallReason,
+    });
+  });
+
+  it.each(riskClasses)(
+    "decides a %s call to a source Connection as it decides a call that sends nothing outside",
+    (riskClass) => {
+      const call = callToB({
+        riskClass,
+        sourceConnections: ["connection-a", "connection-b"],
+      });
+
+      expect(gateDecisionOf(call)).toEqual(
+        expectedDecision.untrusted[riskClass]
+      );
+    }
+  );
+
+  it.each(riskClasses)(
+    "changes nothing for a %s call of an owner Turn",
+    (riskClass) => {
+      const call = callToB({ riskClass, trustLevel: "owner" });
+
+      expect(gateDecisionOf(call)).toEqual(expectedDecision.owner[riskClass]);
+    }
+  );
 });
 
 describe("The gate after Auto-review", () => {

@@ -74,6 +74,7 @@ const expireWithConversationEntry = Effect.fnUntraced(
               content: conversationEntryOf(approval, expiredStatus),
             },
             trustLevel: "owner",
+            sourceConnections: [],
           },
         ],
       });

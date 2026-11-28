@@ -18,6 +18,10 @@ export const conversationMessages = sqliteTable(
     kind: text("kind", { enum: conversationRowKinds }).notNull(),
     message: text("message").notNull(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
+    sourceConnections: text("source_connections", { mode: "json" })
+      .$type<readonly string[]>()
+      .notNull()
+      .default([]),
     recordedAt: text("recorded_at").notNull(),
     compactedAt: text("compacted_at"),
   },

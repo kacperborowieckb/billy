@@ -24,6 +24,10 @@ export const turnProgress = sqliteTable(
 export const turnContextBlocks = sqliteTable("turn_context_blocks", {
   eventId: text("event_id").primaryKey(),
   text: text("text").notNull(),
+  sourceConnections: text("source_connections", { mode: "json" })
+    .$type<readonly string[]>()
+    .notNull()
+    .default([]),
   recordedAt: text("recorded_at").notNull(),
 });
 

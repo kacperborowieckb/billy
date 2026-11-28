@@ -204,6 +204,8 @@ export const callMcpToolTool = (
       riskClass: "read",
       riskClassOfInput: (input) =>
         accessLimitedClassOf(services, input, access),
+      outsideDestinationsOf: (input) =>
+        callRefusalOf(services, input) === undefined ? [input.connection] : [],
       resolve: (input) => Effect.succeed(input),
       approvalSummary: (input) => approvalSummaryOf(services, input),
       hasExternalEffect: true as const,
