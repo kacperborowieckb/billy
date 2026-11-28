@@ -38,7 +38,7 @@ export const mcpAllowRuleSubjectOf = (
   if (
     listed === undefined ||
     copy === undefined ||
-    mcpCallRiskClass(services, input) !== "approve" ||
+    mcpCallRiskClass(services, input) !== "needsApproval" ||
     copy.annotations.destructiveHint === true ||
     isMcpDeletion(listed.deletion, input.arguments ?? {}) ||
     (listed.fingerprint !== undefined &&

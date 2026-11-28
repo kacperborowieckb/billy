@@ -24,6 +24,11 @@ export const RestartRecordSchema = Schema.Struct({
   newEventIds: Schema.Array(Schema.String),
 });
 
+const StoredRiskClassSchema = Schema.Union([
+  Schema.Literals(riskClasses),
+  Schema.Literal("approve").transform("needsApproval"),
+]);
+
 export const JournalRecordSchema = Schema.TaggedUnion({
   EventReceived: {
     eventId: Schema.String,
@@ -185,7 +190,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     catalogId: Schema.String,
     tool: Schema.String,
-    riskClass: Schema.Literals(riskClasses),
+    riskClass: StoredRiskClassSchema,
     status: Schema.Literals(mcpCallStatuses),
     allowRuleId: Schema.optionalKey(Schema.String),
   },

@@ -119,7 +119,7 @@ describe("the time of an allow rule", () => {
 
 const approveCall = {
   tool: {
-    ...riskClassified("approve"),
+    ...riskClassified("needsApproval"),
     marksItsWorkUntrusted: () => false,
     hasCodeWrittenInput: false,
     outsideDestinationsOf: () => ["test_server"],

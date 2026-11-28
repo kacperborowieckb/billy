@@ -138,7 +138,7 @@ beforeEach(() => {
 });
 
 describe("a pinned MCP tool definition", () => {
-  it("keeps a Turn that only finds tools owner, so a change call runs and an approve call asks", async () => {
+  it("keeps a Turn that only finds tools owner, so a change call runs and a needsApproval call asks", async () => {
     const ownerId = await ownerWithConnection(9970);
     scriptModel([
       find("rename create"),

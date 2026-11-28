@@ -4,7 +4,7 @@ Status: accepted
 
 Partly superseded: [0040](0040-source-connections.md) changes "When the reviewer runs": a call to a Connection that is not a source never goes to the reviewer.
 
-Partly superseded: [0041](0041-allow-rules.md) changes "When the reviewer runs": an `approve`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+Partly superseded: [0041](0041-allow-rules.md) changes "When the reviewer runs": a `needsApproval`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
 
 Date: 2026-11-28
 
@@ -12,7 +12,7 @@ Issue [#140](https://github.com/kacperborowieckb/billy/issues/140), spec [#255](
 
 It supersedes these rules. All other rules of the named records stay in force.
 
-- [0027](0027-actions-and-approval.md), "The gate": a `change` call in an `untrusted` Turn needs Approval. "Temporary paths": no Auto-review, and work on #140 starts only after the first `approve`-class tool exists.
+- [0027](0027-actions-and-approval.md), "The gate": a `change` call in an `untrusted` Turn needs Approval. "Temporary paths": no Auto-review, and work on #140 starts only after the first `needsApproval`-class tool exists.
 - [0029](0029-untrusted-tool-results.md): the same rule for a `change` call after an untrusted tool result.
 - [0034](0034-architecture-review-changes.md), "A Side Session follows its Trust Level": `close_open_loop` is denied in an `untrusted` Side Session.
 - [0036](0036-mcp-connections.md), "Approval" and "`capture_note` in an untrusted Turn": a `change` call, and an edit or a link to an existing Note, need Approval.
@@ -24,8 +24,8 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 - The gate sends a `change` call of an `untrusted` Turn to the reviewer. A call of an `owner` Turn and a `read` call get no review.
 - The two exceptions of the gate come first, so these calls get no review: a call whose tool marks its work `untrusted` (a new Note with no links), and, in a Side Session, a call of a tool with a code-written input (`set_schedule`).
-- An `approve`-class call always asks the Owner. The reviewer never sees it.
-- The Risk Class decides, with no list of tools. So `disconnect_mcp_connection` and an MCP tool of the class `change` can also run after `allow`. The MCP Catalog gives each write to an external service the class `approve`.
+- A `needsApproval`-class call always asks the Owner. The reviewer never sees it.
+- The Risk Class decides, with no list of tools. So `disconnect_mcp_connection` and an MCP tool of the class `change` can also run after `allow`. The MCP Catalog gives each write to an external service the class `needsApproval`.
 
 ### What the reviewer reads
 

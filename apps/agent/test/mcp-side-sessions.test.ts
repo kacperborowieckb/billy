@@ -212,7 +212,7 @@ describe(
   multiTurnTimeout,
   () => {
     it.each([
-      [9953, "an approve tool", callOf("create_page", { title: "Plan" })],
+      [9953, "a needsApproval tool", callOf("create_page", { title: "Plan" })],
       [
         9957,
         "a change tool",
@@ -242,7 +242,7 @@ describe(
       }
     );
 
-    it("denies an approve tool in a Scheduled Task Turn", async () => {
+    it("denies a needsApproval tool in a Scheduled Task Turn", async () => {
       const ownerId = await ownerWithConnection(9954);
       scriptModel([callOf("create_page", { title: "Plan" }), { say: "No" }]);
 

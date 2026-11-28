@@ -50,7 +50,7 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "create_page",
       fingerprint: "g0iB4LPZMqry8Y-dJXYjvHDBa-8nQ4YysXiegPRmjD4",
-      riskClass: "approve",
+      riskClass: "needsApproval",
       summary: "create page {title}",
     },
     {
@@ -62,20 +62,20 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "slow_write",
       fingerprint: "INJqVbXvksu0qbc29fEDXxSywVEmWmI2udiHgiZRHIE",
-      riskClass: "approve",
+      riskClass: "needsApproval",
       summary: "write page {title}",
     },
     {
       name: "trash_page",
       fingerprint: "hOH5zulyYjlqqoEWJaWPbcTDYfqX3bkTTfxt_BENA24",
-      riskClass: "approve",
+      riskClass: "needsApproval",
       deletion: { _tag: "Always" },
       summary: "move page {id} to Trash",
     },
     {
       name: "failing_write",
       fingerprint: "TyhFQYiQaxsLQRyxCj8hiR0umc302vPbNaM2ibAjyB4",
-      riskClass: "approve",
+      riskClass: "needsApproval",
       summary: "write a failing page",
     },
     {

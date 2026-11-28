@@ -89,7 +89,7 @@ describe("the MCP Catalog", () => {
       tools: [
         {
           name: "create_page",
-          riskClass: "approve",
+          riskClass: "needsApproval",
           resultIds: { field: "id", shape: { _tag: "Uuid" } },
         },
       ],
@@ -127,14 +127,14 @@ describe("the Risk Class of an MCP tool", () => {
     slow_read: "read",
     failing_read: "read",
     poisoned_read: "read",
-    archive_page: "approve",
-    create_page: "approve",
-    trash_page: "approve",
+    archive_page: "needsApproval",
+    create_page: "needsApproval",
+    trash_page: "needsApproval",
     wipe_workspace: "blocked",
     rename_page: "change",
-    slow_write: "approve",
-    failing_write: "approve",
-    hidden_new_tool: "approve",
+    slow_write: "needsApproval",
+    failing_write: "needsApproval",
+    hidden_new_tool: "needsApproval",
   };
 
   it("lists every catalog tool and every server tool with its computed class", () => {
@@ -168,8 +168,12 @@ describe("the Risk Class of an MCP tool", () => {
     };
 
     for (const name of ["search", "rename_page"]) {
-      expect(mcpToolRiskClass(entry, { name, ...changed })).toBe("approve");
-      expect(mcpToolRiskClass(withoutPins, serverTool(name))).toBe("approve");
+      expect(mcpToolRiskClass(entry, { name, ...changed })).toBe(
+        "needsApproval"
+      );
+      expect(mcpToolRiskClass(withoutPins, serverTool(name))).toBe(
+        "needsApproval"
+      );
     }
     expect(
       mcpToolRiskClass(entry, { name: "wipe_workspace", ...changed })
@@ -190,7 +194,7 @@ describe("the Risk Class of an MCP tool", () => {
   it("only raises a class for a server annotation and never lowers it", () => {
     expect(
       mcpToolRiskClass(entry, serverTool("search", { destructiveHint: true }))
-    ).toBe("approve");
+    ).toBe("needsApproval");
     expect(
       mcpToolRiskClass(
         entry,
@@ -202,7 +206,7 @@ describe("the Risk Class of an MCP tool", () => {
         entry,
         serverTool("create_page", { readOnlyHint: true } as never)
       )
-    ).toBe("approve");
+    ).toBe("needsApproval");
   });
 });
 
@@ -366,7 +370,7 @@ describe("the Notion entry of the MCP Catalog", () => {
       expect(
         mcpToolRiskClass(pinnedNotionEntry, reviewedNotionTool(name)),
         name
-      ).toBe(readNotionTools.includes(name) ? "read" : "approve");
+      ).toBe(readNotionTools.includes(name) ? "read" : "needsApproval");
     }
     expect(
       notionCatalogEntry.tools.filter((tool) => tool.riskClass === "read")
@@ -392,7 +396,7 @@ describe("the Notion entry of the MCP Catalog", () => {
           reviewedNotionTool(name, destructive)
         ),
         name
-      ).toBe("approve");
+      ).toBe("needsApproval");
     }
     expect(
       mcpApprovalSummaryOf(notionCatalogEntry, "notion-list-recent-pages", {})
@@ -533,7 +537,9 @@ describe("summary templates of the MCP Catalog", () => {
   it("reports a bracket with no partner", () => {
     const withOpenBracket = {
       ...entry,
-      tools: [{ name: "x", riskClass: "approve", summary: "make [ {title}" }],
+      tools: [
+        { name: "x", riskClass: "needsApproval", summary: "make [ {title}" },
+      ],
     };
 
     expect(mcpCatalogProblems([withOpenBracket])).toEqual([
@@ -544,7 +550,9 @@ describe("summary templates of the MCP Catalog", () => {
   it("reports a placeholder that is not a field path", () => {
     const withBadTemplate = {
       ...entry,
-      tools: [{ name: "x", riskClass: "approve", summary: "make {bad path}" }],
+      tools: [
+        { name: "x", riskClass: "needsApproval", summary: "make {bad path}" },
+      ],
     };
 
     expect(mcpCatalogProblems([withBadTemplate])).toEqual([
@@ -656,7 +664,7 @@ const notionSubjectOf = (
   );
 
 describe("a tool that can start an allow rule", () => {
-  it("is a listed approve tool, also one with no pin", () => {
+  it("is a listed needsApproval tool, also one with no pin", () => {
     expect(
       notionSubjectOf("notion-update-page", { page_id: "1" })
     ).toMatchObject({ catalogId: "notion", tool: "notion-update-page" });

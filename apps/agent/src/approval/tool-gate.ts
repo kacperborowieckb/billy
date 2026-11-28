@@ -103,7 +103,7 @@ const changeDecision = (call: GatedCall): GateDecision => {
     : untrustedChangeDecision(call);
 };
 
-const approveDecision = ({
+const needsApprovalDecision = ({
   tool,
   input,
   asksOwnerForApproval,
@@ -119,7 +119,7 @@ const decisionOfClass: Readonly<
 > = {
   read: () => run,
   change: changeDecision,
-  approve: approveDecision,
+  needsApproval: needsApprovalDecision,
   blocked: () => ({ _tag: "Deny", reason: blockedCallReason }),
 };
 

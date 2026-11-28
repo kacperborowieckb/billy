@@ -1,4 +1,9 @@
-export const riskClasses = ["read", "change", "approve", "blocked"] as const;
+export const riskClasses = [
+  "read",
+  "change",
+  "needsApproval",
+  "blocked",
+] as const;
 
 export type RiskClass = (typeof riskClasses)[number];
 

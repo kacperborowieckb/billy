@@ -138,17 +138,17 @@ describe("Risk Class", () => {
   it("can be raised by the input function", () => {
     const tool = riskClassified("read", {
       isInput: isWideInput,
-      of: (input) => (input.wide ? "approve" : "read"),
+      of: (input) => (input.wide ? "needsApproval" : "read"),
     });
 
-    expect(tool.riskClassOf({ wide: true })).toBe("approve");
+    expect(tool.riskClassOf({ wide: true })).toBe("needsApproval");
     expect(tool.riskClassOf({ wide: false })).toBe("read");
   });
 
   it("stays the declared class for an input that does not match the input schema", () => {
     const tool = riskClassified("read", {
       isInput: isWideInput,
-      of: () => "approve",
+      of: () => "needsApproval",
     });
 
     expect(tool.riskClassOf(null)).toBe("read");
@@ -181,13 +181,13 @@ const expectedDecision = {
   owner: {
     read: { _tag: "Run" },
     change: { _tag: "Run" },
-    approve: { _tag: "AskOwner" },
+    needsApproval: { _tag: "AskOwner" },
     blocked: { _tag: "Deny", reason: blockedCallReason },
   },
   untrusted: {
     read: { _tag: "Run" },
     change: { _tag: "AskReviewer" },
-    approve: { _tag: "AskOwner" },
+    needsApproval: { _tag: "AskOwner" },
     blocked: { _tag: "Deny", reason: blockedCallReason },
   },
 } as const;
@@ -214,7 +214,7 @@ describe("The gate", () => {
     const tool = {
       ...riskClassified("change", {
         isInput: isWideInput,
-        of: (input) => (input.wide ? "approve" : "change"),
+        of: (input) => (input.wide ? "needsApproval" : "change"),
       }),
       marksItsWorkUntrusted: () => true,
       hasCodeWrittenInput: false,
@@ -295,7 +295,7 @@ const callToB = ({
 });
 
 describe("The gate for a call that sends data outside", () => {
-  it.each(["read", "change", "approve"] as const)(
+  it.each(["read", "change", "needsApproval"] as const)(
     "asks the Owner for a %s call of an untrusted Turn to a Connection that is not a source",
     (riskClass) => {
       expect(gateDecisionOf(callToB({ riskClass }))).toEqual({
@@ -304,7 +304,7 @@ describe("The gate for a call that sends data outside", () => {
     }
   );
 
-  it.each(["read", "change", "approve"] as const)(
+  it.each(["read", "change", "needsApproval"] as const)(
     "denies a %s call of an untrusted Turn to a Connection that is not a source, when the Turn cannot ask",
     (riskClass) => {
       expect(
