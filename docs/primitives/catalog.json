@@ -327,7 +327,7 @@
     },
     {
       "id": "mcp-flow-proof",
-      "purpose": "pnpm control mcp-flow proves MCP Connections on the local Worker with the Notion entry and no network: connect through the Edge, find, read, propose a create, Details, Approve, disconnect, and the Journal. The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server; the deployed Worker does not include it.",
+      "purpose": "pnpm control mcp-flow proves MCP Connections on the local Worker with the Notion entry and no network: connect through the Edge, find, read, propose a create, Details, Approve, disconnect, and the Journal. The verify script of apps/agent runs it. The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server; the deployed Worker does not include it.",
       "roots": ["apps/agent/mcp-flow", "apps/agent/control/mcp-flow"],
       "adrs": [
         "docs/decisions/0037-agent-merge-and-automations.md",

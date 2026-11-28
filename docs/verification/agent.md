@@ -69,6 +69,7 @@ The workspace `verify` script runs these checks in this order:
 | `pnpm typecheck` | `worker-configuration.d.ts` matches `wrangler.jsonc` (`wrangler types --check`). The Worker code, the tests, and the control CLI type-check. |
 | `pnpm control map --check` | The [Feature Map](agent-feature-map.md) matches the Edge route table in `src/edge/routes.ts`. |
 | `pnpm test` | The behavior tests pass (see below). |
+| `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). |
 | `pnpm control bundle` | The Worker builds with a dry run and is below the Workers size limit. |
 
 After a change to a table schema, run `pnpm --filter @repo/agent migrations:generate` and commit the new migration files.
@@ -297,6 +298,8 @@ Ticket #250, research [`2026-11-28-mcp-library-oauth-flow.md`](../research/2026-
 ## Control CLI
 
 Run the commands from `apps/agent` with `pnpm control <command>`, or from the root with `pnpm --filter @repo/agent control <command>`.
+
+`request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
 
 A command that sends the Operator token (`owner add`, `request --mcp`, `mcp-fingerprints`) refuses a Worker URL that is not `https`, except an `http` URL of a Worker on this machine (`localhost`, `127.0.0.1`, `[::1]`), and it follows no redirect (`control/operator-request.test.ts`).
 
