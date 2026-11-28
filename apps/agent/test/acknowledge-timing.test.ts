@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Clock, Effect, Fiber, Layer } from "effect";
+import { Clock, DateTime, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -190,8 +190,10 @@ describe("Acknowledge: the typing signal of an Owner message Turn", () => {
     const typingRepeatMillis = 7000;
     const signalledAt: number[] = [];
 
+    const messageStoredBy = DateTime.toEpochMillis(DateTime.nowUnsafe());
+
     const turn = Effect.gen(function* turnEffect() {
-      yield* TestClock.setTime(Date.now());
+      yield* TestClock.setTime(messageStoredBy);
       const startedAt = yield* Clock.currentTimeMillis;
       const running = yield* takeTurn(ownerId, {
         ...defaultBehaviorConfig,
