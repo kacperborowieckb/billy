@@ -24,6 +24,14 @@ It reads [`.github/ship-pr.json`](../../.github/ship-pr.json). Add `--merge` whe
 
 CodeRabbit has two names in that file. `coderabbit` is its check, which the medium and high tiers require, because a review with no findings submits no review object. `coderabbitai` is its login, listed under `notHuman` so that its approval never counts as the human approval of a high PR. No tier uses `notHuman`: the pinned tool treats every name under `reviewers` as a bot. Check this again when you upgrade the tool.
 
+The tool also passes a `CodeRabbit` check that ended as skipped or neutral, which is not a review. Merge only when the check on the head commit ended as success with the title `Finished`:
+
+```sh
+gh api "repos/{owner}/{repo}/commits/<head-sha>/check-runs?check_name=CodeRabbit" --jq '.check_runs[] | .conclusion + " " + .output.title'
+```
+
+For another result, comment `@coderabbitai review` on the PR and wait, or hand the PR to the repository owner.
+
 ## After merge
 
 No post-merge check yet: no production Instance exists (#190). Add a running-version check here when one does.
