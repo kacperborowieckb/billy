@@ -12,6 +12,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { withFailureHint } from "../src/personal-agent/delivery.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { handleFiredSchedule } from "../src/personal-agent/fired-schedule.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
@@ -599,7 +600,7 @@ describe("a Scheduled Task that fails", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
       timeout: 10_000,
     });
-    expect(sentTexts()[1]).toBe(failureMessage);
+    expect(sentTexts()[1]).toBe(withFailureHint(failureMessage, "step_limit"));
     expect(await lastTraceOf(ownerId)).toMatchObject({
       result: "scheduled_task_failed",
     });

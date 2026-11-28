@@ -10,7 +10,12 @@ import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
-import { fail, recordFailure, sendFailureNotice } from "./delivery.ts";
+import {
+  fail,
+  recordFailure,
+  sendFailureNotice,
+  withFailureHint,
+} from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { nameOfPrompt } from "./fired-scheduled-task-name.ts";
@@ -23,6 +28,7 @@ import {
   scheduledTaskSection,
 } from "./scheduled-task-section.ts";
 import { scheduledTaskTools } from "./scheduled-task-tools.ts";
+import type { FailureKind } from "./storage-values.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -30,9 +36,15 @@ import { scheduledTaskTraceOf } from "./turn-record.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 export const scheduledTaskFailureText = Effect.fnUntraced(
-  function* scheduledTaskFailureText(prompt: string) {
+  function* scheduledTaskFailureText(
+    prompt: string,
+    kind: FailureKind | undefined
+  ) {
     const redactor = yield* Redactor;
-    return `Your Scheduled Task "${nameOfPrompt(redactor.redact(prompt))}" did not run. I could not finish it this time.`;
+    return withFailureHint(
+      `Your Scheduled Task "${nameOfPrompt(redactor.redact(prompt))}" did not run. I could not finish it this time.`,
+      kind
+    );
   }
 );
 
@@ -56,7 +68,7 @@ const failScheduledTask = Effect.fnUntraced(function* failScheduledTask({
   yield* sendFailureNotice({
     event,
     session,
-    text: yield* scheduledTaskFailureText(action.prompt),
+    text: yield* scheduledTaskFailureText(action.prompt, failure.kind),
   });
 });
 

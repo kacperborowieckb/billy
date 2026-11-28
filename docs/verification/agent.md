@@ -103,7 +103,7 @@ No place below shows text of the Owner. Run the commands in `apps/agent`.
    LIMIT 20
    ```
 
-The Owner gets "Sorry, I could not answer that. Please try again in a moment." For `model_timeout` and `step_limit`, one more sentence of code follows. The message of a failed Scheduled Task does not change.
+The Owner gets "Sorry, I could not answer that. Please try again in a moment.", or for a Scheduled Task the message that names it. For `model_timeout` and `step_limit`, one more sentence of code follows each of them. The log line and the metric are written before the Journal Entry, so a reset can repeat them and does not lose them.
 
 ## Verify a change
 

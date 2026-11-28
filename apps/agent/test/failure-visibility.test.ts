@@ -7,6 +7,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { ListFailedTurnsResponseSchema } from "../src/edge/operator-contract.ts";
 import { Journal } from "../src/journal/journal.ts";
 import type { JournalRecord } from "../src/journal/journal.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   failureNoticeText,
@@ -21,6 +22,7 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
@@ -212,6 +214,43 @@ const interruptedAfter = async (
       })
     );
     await instance.runTurn();
+  });
+};
+
+const ownerSaysHello = async (ownerId: string, userId: number) => {
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: "hello" }));
+  await vi.waitFor(async () =>
+    expect(await stateOfOnlyEvent(ownerId)).toBe("done")
+  );
+};
+
+const fireSchedule = async (ownerId: string, action: ScheduleAction) => {
+  await runInDurableObject(await agentOf(ownerId), async (instance) => {
+    await instance.runtime.runPromise(
+      Effect.gen(function* seedEffect() {
+        const schedules = yield* Schedules;
+        yield* schedules.set({
+          action,
+          setBy: "owner",
+          dueAt: DateTime.subtract(yield* DateTime.now, { seconds: 5 }),
+          sourceEventId: "seed",
+        });
+        yield* storeDueScheduleEvents;
+      })
+    );
+    await instance.runTurn();
+  });
+};
+
+const refuseJournalEntriesOfKind = async (
+  ownerId: string,
+  kind: JournalRecord["_tag"]
+) => {
+  await inAgent(ownerId, Inbox.pipe(Effect.flatMap((inbox) => inbox.pending)));
+  await runInDurableObject(await agentOf(ownerId), (_, state) => {
+    state.storage.sql.exec(
+      `CREATE TRIGGER refuse_entry BEFORE INSERT ON journal_entries WHEN NEW.kind = '${kind}' BEGIN SELECT RAISE(ABORT, 'refused'); END`
+    );
   });
 };
 
@@ -439,28 +478,51 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([failureNoticeText("model_timeout")]);
   });
 
+  it("tells the Owner why a Scheduled Task did not run", async () => {
+    const ownerId = await addOwner(9713);
+    await ownerSaysHello(ownerId, 9713);
+    scriptModel(
+      Array.from({ length: defaultBehaviorConfig.maxToolSteps }, () => ({
+        callTool: searchNotesToolName,
+        input: { query: "plants" },
+      }))
+    );
+
+    await fireSchedule(ownerId, {
+      _tag: "RunPrompt",
+      prompt: "water the plants",
+    });
+
+    expect(sentTexts().at(-1)).toBe(
+      `Your Scheduled Task "water the plants" did not run. I could not finish it this time. It needed too many steps, so a smaller request can help.`
+    );
+    expect(logLines()).toMatchObject([
+      { turnKind: "scheduled_task", failureKind: "step_limit" },
+    ]);
+  });
+
+  it("writes the log line and the metric before the Journal Entry, so a lost Entry loses neither", async () => {
+    const ownerId = await addOwner(9714);
+    await refuseJournalEntriesOfKind(ownerId, "TurnFailed");
+
+    await expect(
+      interruptedAfter(ownerId, 9714, (eventId) => [
+        { _tag: "ReplyPlanned", eventId, text: "an answer" },
+        { _tag: "SendStarted", eventId },
+      ])
+    ).rejects.toThrow();
+
+    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
+    expect(failureBlobs()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
+    expect(await stateOfOnlyEvent(ownerId)).toBe("pending");
+  });
+
   it("shows the failed send of a Reminder in the reminder metric", async () => {
     const ownerId = await addOwner(9712);
-    await telegramWebhook(textUpdate({ fromUserId: 9712, text: "hello" }));
-    await vi.waitFor(async () =>
-      expect(await stateOfOnlyEvent(ownerId)).toBe("done")
-    );
+    await ownerSaysHello(ownerId, 9712);
     fakeTelegram.answerWith("refuse");
-    await runInDurableObject(await agentOf(ownerId), async (instance) => {
-      await instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const schedules = yield* Schedules;
-          yield* schedules.set({
-            action: { _tag: "SendText", text: ownerText },
-            setBy: "owner",
-            dueAt: DateTime.subtract(yield* DateTime.now, { seconds: 5 }),
-            sourceEventId: "seed",
-          });
-          yield* storeDueScheduleEvents;
-        })
-      );
-      await instance.runTurn();
-    });
+
+    await fireSchedule(ownerId, { _tag: "SendText", text: ownerText });
 
     const answer = await failuresOf(ownerId);
     expect(answer.failures).toMatchObject([

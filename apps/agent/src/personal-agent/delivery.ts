@@ -27,12 +27,16 @@ const failureHints: Partial<Record<FailureKind, string>> = {
   step_limit: "It needed too many steps, so a smaller request can help.",
 };
 
-export const failureNoticeText = (kind: FailureKind | undefined) => {
+export const withFailureHint = (
+  text: string,
+  kind: FailureKind | undefined
+) => {
   const hint = kind === undefined ? undefined : failureHints[kind];
-  return hint === undefined
-    ? honestFailureText
-    : `${honestFailureText} ${hint}`;
+  return hint === undefined ? text : `${text} ${hint}`;
 };
+
+export const failureNoticeText = (kind: FailureKind | undefined) =>
+  withFailureHint(honestFailureText, kind);
 
 export type DeliveryState =
   | { readonly _tag: "Unsent" }
@@ -174,14 +178,19 @@ const appendEntry = (record: JournalEntry["record"]) =>
 export const staySilent = (event: InboxEvent) =>
   appendEntry({ _tag: "StayedSilent", eventId: event.eventId });
 
-const modelIdOfTrace = Effect.fnUntraced(function* modelIdOfTrace(
-  eventId: string
+const withModelIdOfTrace = Effect.fnUntraced(function* withModelIdOfTrace(
+  eventId: string,
+  failure: TurnFailure
 ) {
+  if (failure.modelId !== undefined) {
+    return failure;
+  }
   const traces = yield* TurnTraces;
   const recorded = yield* traces.readForEvent(eventId);
-  return recorded
+  const modelId = recorded
     .flatMap(({ trace }) => ("modelId" in trace ? [trace.modelId] : []))
     .at(-1);
+  return { ...failure, modelId };
 });
 
 export const recordFailure = Effect.fnUntraced(function* recordFailure(
@@ -191,8 +200,10 @@ export const recordFailure = Effect.fnUntraced(function* recordFailure(
 ) {
   const journal = yield* Journal;
   const { eventId } = event;
-  const { kind, reason, httpStatus } = failure;
-  const modelId = failure.modelId ?? (yield* modelIdOfTrace(eventId));
+  const { kind, reason, httpStatus, modelId } = yield* withModelIdOfTrace(
+    eventId,
+    failure
+  );
   const record = {
     kind,
     turnKind,
@@ -200,14 +211,13 @@ export const recordFailure = Effect.fnUntraced(function* recordFailure(
     ...(modelId === undefined ? {} : { modelId }),
   };
 
+  yield* logFailedTurn({ ownerId: journal.ownerId, eventId, ...record });
   yield* journal.append({
     _tag: "TurnFailed",
     eventId,
     reason,
     failure: record,
   });
-  yield* logFailedTurn({ ownerId: journal.ownerId, eventId, ...record });
-  return { ...failure, modelId };
 });
 
 export const fail = Effect.fnUntraced(function* fail(
@@ -217,9 +227,8 @@ export const fail = Effect.fnUntraced(function* fail(
 ) {
   const inbox = yield* Inbox;
 
-  const recorded = yield* recordFailure(event, turnKind, failure);
+  yield* recordFailure(event, turnKind, failure);
   yield* inbox.markFailed([event]);
-  return recorded;
 });
 
 export const failOutsideModelTurn = Effect.fnUntraced(
@@ -229,15 +238,17 @@ export const failOutsideModelTurn = Effect.fnUntraced(
     failure: TurnFailure
   ) {
     const { ownerId } = yield* Journal;
-    const recorded = yield* fail(event, turnKind, failure);
+    const { eventId } = event;
+    const resolved = yield* withModelIdOfTrace(eventId, failure);
     if (turnKind !== "reminder") {
       yield* recordUnmeasuredTurnFailure({
         ownerId,
-        eventId: event.eventId,
+        eventId,
         result: "send_failed",
-        failure: recorded,
+        failure: resolved,
       });
     }
+    yield* fail(event, turnKind, resolved);
   }
 );
 

@@ -115,7 +115,7 @@ const failureNoticeTextOf =
     }
     return schedule.value.setBy === "agent"
       ? Effect.succeed<string | undefined>(undefined)
-      : scheduledTaskFailureText(schedule.value.action.prompt);
+      : scheduledTaskFailureText(schedule.value.action.prompt, kind);
   };
 
 interface UnsentRun {

@@ -12,7 +12,8 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
 - **Log line.** Each `TurnFailed` Entry writes one `Failed Turn` log line with the Owner Id, the Event id, the Turn kind, the failure kind, the HTTP status, and the model id.
 - **Metric.** The data point of the failure has the failure kind in `blob7`. It is a Turn data point, or the reminder data point for a Reminder.
 - **Command.** `pnpm control failures` reads an Operator route behind `OPERATOR_TOKEN`. The route gives a reason that code writes for the failure kind, the Event id, and the Trace ids. It never gives the stored reason, also for an Entry with no failure kind.
-- **Owner message.** The fixed failure sentence, plus a sentence that code writes for the kinds `model_timeout` and `step_limit`. The message of a failed Scheduled Task does not change.
+- **Owner message.** The fixed failure sentence of a reply, or the failure message of a Scheduled Task, plus a sentence that code writes for the kinds `model_timeout` and `step_limit`.
+- **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them and does not lose them.
 - **Not built.** A Trace viewer and a dashboard.
 
 ## Why
