@@ -9,11 +9,7 @@ import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
 import { mcpArgumentProblemOf } from "./mcp-arguments.ts";
-import {
-  mcpCatalogToolOf,
-  mcpEntryOf,
-  mcpToolRiskClass,
-} from "./mcp-catalog.ts";
+import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type {
   McpCatalog,
   McpCatalogEntry,
@@ -21,6 +17,7 @@ import type {
 } from "./mcp-catalog.ts";
 import type { McpConnections } from "./mcp-connections.ts";
 import type { McpHubPort, McpRevocation } from "./mcp-hub-contract.ts";
+import { mcpRiskClassOf } from "./mcp-risk-class.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { findMcpToolsToolName } from "./mcp-tool-names.ts";
 
@@ -157,5 +154,5 @@ export const mcpCallRiskClass = (
   ) {
     return "read";
   }
-  return mcpToolRiskClass(entry, copy);
+  return mcpRiskClassOf(entry, { tool: copy, args: input.arguments ?? {} });
 };

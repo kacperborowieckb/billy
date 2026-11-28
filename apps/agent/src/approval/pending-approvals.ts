@@ -31,7 +31,6 @@ export const PendingApprovalSchema = Schema.Struct({
   channelMessageId: Schema.NullOr(Schema.String),
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
-  allowRuleFingerprint: Schema.NullOr(Schema.String),
 });
 
 export type PendingApproval = typeof PendingApprovalSchema.Type;

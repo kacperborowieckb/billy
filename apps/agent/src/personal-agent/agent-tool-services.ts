@@ -1,6 +1,5 @@
 import { Context, Effect } from "effect";
 
-import { AllowRules } from "../approval/allow-rules.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
@@ -21,7 +20,6 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   const connections = yield* McpConnections;
   const removalServices = Context.empty().pipe(
     Context.add(AgentStorage, yield* AgentStorage),
-    Context.add(AllowRules, yield* AllowRules),
     Context.add(Journal, yield* Journal),
     Context.add(McpConnections, connections),
     Context.add(Schedules, yield* Schedules)

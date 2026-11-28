@@ -1,12 +1,10 @@
 import type { TrustLevel } from "../notes/note.ts";
-import type { AllowRuleSubject } from "./allow-rule.ts";
 import type { RiskClass, RiskClassified } from "./risk-class.ts";
 
 export interface GatedTool extends RiskClassified {
   readonly marksItsWorkUntrusted: (input: unknown) => boolean;
   readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
-  readonly allowRuleSubjectOf: (input: unknown) => AllowRuleSubject | undefined;
 }
 
 export interface GatedCall {
@@ -21,17 +19,12 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunCodeWrittenInput" }
   | { readonly _tag: "RunMarkedUntrusted" }
-  | { readonly _tag: "RunUnderAllowRule"; readonly allowRuleId: string }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | { readonly _tag: "Deny"; readonly reason: string };
 
 export type GateDecision =
   | SettledGateDecision
-  | { readonly _tag: "AskReviewer" }
-  | {
-      readonly _tag: "CheckAllowRule";
-      readonly subject: AllowRuleSubject;
-    };
+  | { readonly _tag: "AskReviewer" };
 
 export type ReviewVerdict =
   | { readonly _tag: "Allow" }
@@ -43,9 +36,6 @@ export const blockedCallReason =
 
 export const reviewStoppedReason =
   "A safety check refused several calls in this reply, so code runs no more changes. Do not call a tool again.";
-
-export const endedAllowRuleReason =
-  "The allow rule of this call ended before it ran, so it waits for the Owner's Approval.";
 
 export const untrustedChangeWithoutOwnerReason =
   "This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not try it again. Tell the Owner in your message what you would change.";
@@ -103,23 +93,12 @@ const changeDecision = (call: GatedCall): GateDecision => {
     : untrustedChangeDecision(call);
 };
 
-const needsApprovalDecision = ({
-  tool,
-  input,
-  asksOwnerForApproval,
-}: GatedCall): GateDecision => {
-  const subject = asksOwnerForApproval
-    ? tool.allowRuleSubjectOf(input)
-    : undefined;
-  return subject === undefined ? askOwner : { _tag: "CheckAllowRule", subject };
-};
-
 const decisionOfClass: Readonly<
   Record<RiskClass, (call: GatedCall) => GateDecision>
 > = {
   read: () => run,
   change: changeDecision,
-  needsApproval: needsApprovalDecision,
+  needsApproval: () => askOwner,
   blocked: () => ({ _tag: "Deny", reason: blockedCallReason }),
 };
 
@@ -152,10 +131,3 @@ export const decisionAfterReview = (
       }
     : { _tag: "Deny", reason: verdict.reason };
 };
-
-export const decisionAfterAllowRule = (
-  allowRuleId: string | undefined
-): SettledGateDecision =>
-  allowRuleId === undefined
-    ? askOwner
-    : { _tag: "RunUnderAllowRule", allowRuleId };

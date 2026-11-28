@@ -40,7 +40,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Usage metering for each Owner.
 - Reliability base: a Trace for every Turn and a starter Eval set measured as pass^k.
 - Approval: a Risk Class for each tool, the Trust Level of a Turn, one gate in code, and Pending Approvals with Channel buttons ([0027](../decisions/0027-actions-and-approval.md)).
-- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat, with an MCP Hub, sealed tokens, and Approval for each call that changes a service ([#150](https://github.com/kacperborowieckb/billy/issues/150)).
+- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat, with an MCP Hub, sealed tokens, and Approval for each call that needs it by its Risk Class ([#150](https://github.com/kacperborowieckb/billy/issues/150), [0046](../decisions/0046-annotation-risk-classes.md)).
 - Workflows: repeated personal work such as a habit tracker or a gym log, built from general primitives and not as one feature for each workflow ([#187](https://github.com/kacperborowieckb/billy/issues/187), spec first).
 - Setup: `packages/create-billy`, one command that creates resources, writes config, and asks for secrets, plus a "Deploy to Cloudflare" button.
 

@@ -205,6 +205,26 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
     const writeBacks = await writeBacksOf(ownerId);
     expect(writeBacks.map((row) => row.trust_level)).toEqual(["untrusted"]);
   });
+
+  it("runs in the Brief for a tool that no profile lists and the server marks read only", async () => {
+    fakeMcpServer.useTools(
+      fakeMcpTools.map((tool) =>
+        tool.name === "hidden_new_tool"
+          ? { ...tool, annotations: { readOnlyHint: true } }
+          : tool
+      )
+    );
+    fakeMcpServer.listHiddenTools();
+    const ownerId = await ownerWithConnection(9988);
+    scriptModel([callOf("hidden_new_tool"), { say: "Your day" }]);
+
+    await runBrief(ownerId);
+
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "hidden_new_tool", arguments: {} },
+    ]);
+    expect(await pendingApprovalCount(ownerId)).toBe(0);
+  });
 });
 
 describe(
@@ -220,7 +240,7 @@ describe(
       ],
       [
         9958,
-        "a read tool that the server marks destructive",
+        "a tool with no profile class that the server marks destructive",
         callOf("archive_page", { id: "1" }),
       ],
       [9959, "a blocked tool", callOf("wipe_workspace")],

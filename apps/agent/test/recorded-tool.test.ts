@@ -37,9 +37,9 @@ const call = (
     try: () =>
       Promise.resolve(
         tool
-          .toAiSdkTool(runToolEffect(Effect.runPromise), () =>
-            Effect.succeed({ _tag: "Run" })
-          )
+          .toAiSdkTool(runToolEffect(Effect.runPromise), () => ({
+            _tag: "Run",
+          }))
           .execute?.(input, { toolCallId, messages: [], context: {} })
       ),
     catch: (error) =>

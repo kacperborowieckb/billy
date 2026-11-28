@@ -7,9 +7,11 @@ import { untrustedContentOpening } from "../src/notes/note.ts";
 import {
   fakeMcpServer,
   fakeModel,
+  fakeReviewerModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
+  scriptReviewer,
 } from "./fakes.ts";
 import {
   approvalsOf,
@@ -134,19 +136,80 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
     }
   );
 
-  it("that inserts text shows the text in the Approval line", async () => {
+  const insertion = {
+    page_id: "page-1",
+    command: "insert_content",
+    content: "Buy milk",
+  };
+
+  it("that may delete content shows the inserted text in the Approval line", async () => {
     const { approval } = await askForCall(
       9620,
       notionCallOf("notion-update-page", {
-        page_id: "page-1",
-        command: "insert_content",
-        content: "Buy milk",
+        ...insertion,
+        allow_deleting_content: true,
       })
     );
 
     expect(approval.summary).toBe(
-      'Notion: update page "page-1": "insert_content", inserted text "Buy milk"'
+      'Notion: update page "page-1": "insert_content", inserted text "Buy milk", may delete content: true'
     );
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Buy milk");
+  });
+
+  it("that only inserts text runs with no Approval and no review in an owner Turn", async () => {
+    const ownerId = await ownerWithConnection(
+      9621,
+      notionCatalogEntry.catalogId
+    );
+    scriptModel([
+      notionCallOf("notion-update-page", insertion),
+      { say: "I added it." },
+    ]);
+
+    await say(9621, "add milk to my list", 0);
+
+    await vi.waitFor(() =>
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "notion-update-page", arguments: insertion },
+      ])
+    );
+    expect(await approvalsOf(ownerId)).toEqual([]);
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+  });
+
+  it("that only inserts text runs after Auto-review allows it in an untrusted Turn, and a replace waits for the Owner", async () => {
+    const ownerId = await ownerWithConnection(
+      9622,
+      notionCatalogEntry.catalogId
+    );
+    const replacement = {
+      page_id: "page-1",
+      command: "replace_content",
+      new_str: "Only milk",
+    };
+    scriptReviewer([{ answer: "allow" }]);
+    scriptModel([
+      notionCallOf("notion-fetch", { id: "page-1" }),
+      notionCallOf("notion-update-page", insertion),
+      notionCallOf("notion-update-page", replacement),
+      { say: "The replacement waits." },
+    ]);
+
+    await say(9622, "add milk to my list, then keep only milk", 0);
+
+    await vi.waitFor(async () =>
+      expect(await approvalsOf(ownerId)).toEqual([
+        expect.objectContaining({
+          summary:
+            'Notion: update page "page-1": "replace_content", text "Only milk"',
+        }),
+      ])
+    );
+    expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+    expect(fakeMcpServer.calls.map((call) => call.arguments)).toEqual([
+      { id: "page-1" },
+      insertion,
+    ]);
   });
 });

@@ -8,7 +8,7 @@ Partly superseded: [0040](0040-source-connections.md) changes "Approval" and "Si
 
 Partly superseded: [0039](0039-auto-review.md) sends a `change` call of an `untrusted` Turn, also an edit or a link to an existing Note, to a reviewer model, which can allow it with no Approval.
 
-Partly superseded: [0041](0041-allow-rules.md) changes "Approval": a `needsApproval`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+Partly superseded: [0046](0046-annotation-risk-classes.md) changes "Approval", "Fixed tools", "Pinned tool definitions", and "The Notion entry": the annotations of the server give the class of a call, the MCP Catalog can set it higher or lower, and a definition that is not pinned no longer needs Approval by itself. It also removes the allow rule of [0041](0041-allow-rules.md).
 
 Partly superseded: [0042](0042-confirmed-calls-and-failed-call-text.md) changes "Answer after an approved call (#158, #242)": the reply Turn of a failed call also gets the error text of the service. It also adds the confirmation argument of a tool, which code sets at the Approve press, and the arguments that a command needs.
 

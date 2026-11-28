@@ -44,7 +44,6 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "archive_page",
       fingerprint: "0BnTaquk3cqU_f3PgNkLkwAC9l1VacNV8hlhM-wf2Fo",
-      riskClass: "read",
       summary: "archive page {id}",
     },
     {

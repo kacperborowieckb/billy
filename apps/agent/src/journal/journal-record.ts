@@ -2,7 +2,6 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import {
-  allowRuleEndReasons,
   approvalAnswers,
   mcpCallStatuses,
   mcpConnectionStates,
@@ -19,6 +18,7 @@ import {
   profileEntryKinds,
   reviewAnswers,
   reviewFallbacks,
+  retiredAllowRuleEndReasons,
   sendFailureKinds,
 } from "../personal-agent/storage-values.ts";
 
@@ -38,6 +38,23 @@ const TurnFailureRecordSchema = Schema.Struct({
   httpStatus: Schema.optionalKey(Schema.Int),
   modelId: Schema.optionalKey(Schema.String),
 });
+
+const retiredAllowRuleRecords = {
+  AllowRuleStarted: {
+    eventId: Schema.String,
+    allowRuleId: Schema.String,
+    catalogId: Schema.String,
+    tool: Schema.String,
+    expiresAt: Schema.String,
+  },
+  AllowRuleEnded: {
+    eventId: Schema.String,
+    allowRuleId: Schema.String,
+    catalogId: Schema.String,
+    tool: Schema.String,
+    reason: Schema.Literals(retiredAllowRuleEndReasons),
+  },
+};
 
 export const JournalRecordSchema = Schema.TaggedUnion({
   EventReceived: {
@@ -169,22 +186,8 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     toolName: Schema.String,
     answer: Schema.Literals(reviewAnswers),
     fallback: Schema.optionalKey(Schema.Literals(reviewFallbacks)),
-    allowRuleId: Schema.optionalKey(Schema.String),
   },
-  AllowRuleStarted: {
-    eventId: Schema.String,
-    allowRuleId: Schema.String,
-    catalogId: Schema.String,
-    tool: Schema.String,
-    expiresAt: Schema.String,
-  },
-  AllowRuleEnded: {
-    eventId: Schema.String,
-    allowRuleId: Schema.String,
-    catalogId: Schema.String,
-    tool: Schema.String,
-    reason: Schema.Literals(allowRuleEndReasons),
-  },
+  ...retiredAllowRuleRecords,
   ApprovalPending: {
     eventId: Schema.String,
     pendingApprovalId: Schema.String,
@@ -211,7 +214,6 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     tool: Schema.String,
     riskClass: StoredRiskClassSchema,
     status: Schema.Literals(mcpCallStatuses),
-    allowRuleId: Schema.optionalKey(Schema.String),
   },
   McpConnectionAdded: {
     eventId: Schema.String,

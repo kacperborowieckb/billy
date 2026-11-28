@@ -132,7 +132,7 @@ describe("Approval for an MCP call that changes a service", () => {
     );
   });
 
-  it("needs Approval for a read tool that the server marks destructive", async () => {
+  it("needs Approval for a tool with no profile class that the server marks destructive", async () => {
     await askFor(9954, "archive_page", { id: "1" });
 
     expect(fakeMcpServer.calls).toEqual([]);

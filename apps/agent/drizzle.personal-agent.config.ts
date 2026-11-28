@@ -12,7 +12,6 @@ export default defineConfig({
     "./src/proactive/proactive-schema.ts",
     "./src/schedule/schedule-open-loops-schema.ts",
     "./src/approval/pending-approvals-schema.ts",
-    "./src/approval/allow-rules-schema.ts",
     "./src/mcp/mcp-schema.ts",
     "./src/tracing/trace-storage-schema.ts",
   ],

@@ -1,10 +1,10 @@
 import type { McpCatalogEntry, McpCatalogTool } from "../mcp-catalog.ts";
 import { notionAgentSummaries } from "./notion-agent-summaries.ts";
+import { notionAlwaysAskMarks } from "./notion-always-ask-marks.ts";
 import { notionCalendarSummaries } from "./notion-calendar-summaries.ts";
 import { notionCallRules } from "./notion-call-rules.ts";
 import { notionCommentSummaries } from "./notion-comment-summaries.ts";
 import { notionDatabaseSummaries } from "./notion-database-summaries.ts";
-import { notionDeletions } from "./notion-deletions.ts";
 import { notionPageSummaries } from "./notion-page-summaries.ts";
 import { notionPins } from "./notion-pins.ts";
 import { notionWorkspaceSummaries } from "./notion-workspace-summaries.ts";
@@ -44,16 +44,13 @@ const summarizedTools: readonly McpCatalogTool[] = Object.entries({
   ...notionWorkspaceSummaries,
   ...notionAgentSummaries,
   ...notionCalendarSummaries,
-}).map(([name, summary]) => {
-  const deletion = notionDeletions[name];
-  return {
-    name,
-    riskClass: workspaceReadToolNames.has(name) ? "read" : "needsApproval",
-    summary,
-    ...(deletion === undefined ? {} : { deletion }),
-    ...notionCallRules[name],
-  };
-});
+}).map(([name, summary]) => ({
+  name,
+  summary,
+  ...(workspaceReadToolNames.has(name) ? { riskClass: "read" as const } : {}),
+  ...notionAlwaysAskMarks[name],
+  ...notionCallRules[name],
+}));
 
 const withReviewedPin = (tool: McpCatalogTool): McpCatalogTool => {
   const fingerprint = notionPins[tool.name];

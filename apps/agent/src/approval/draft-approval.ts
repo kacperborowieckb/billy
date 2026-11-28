@@ -109,7 +109,6 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
     frozenInput: call.input,
     summary: shownSummary,
     reviewerReason: call.reviewerReason,
-    allowRuleFingerprint: tool.allowRuleSubjectOf(call.input)?.fingerprint,
     trustLevel,
     expiresAt: DateTime.addDuration(
       now,

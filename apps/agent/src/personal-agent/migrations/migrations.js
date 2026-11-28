@@ -44,6 +44,7 @@ import m0042 from "./20261128110537_auto_review/migration.sql";
 import m0043 from "./20261128110721_conversation_row_trust/migration.sql";
 import m0044 from "./20261128123838_source_connections/migration.sql";
 import m0045 from "./20261128135434_allow_rules/migration.sql";
+import m0046 from "./20261128211906_remove_allow_rules/migration.sql";
 
 export default {
   migrations: {
@@ -93,5 +94,6 @@ export default {
     "20261128110721_conversation_row_trust": m0043,
     "20261128123838_source_connections": m0044,
     "20261128135434_allow_rules": m0045,
+    "20261128211906_remove_allow_rules": m0046,
   },
 };
