@@ -7,9 +7,25 @@ const gateTool = "kcd-skills@1.7.0";
 const risks = ["low", "medium", "high"];
 const usage = `Usage: node tools/merge-pr.mjs <pr-number> --risk <${risks.join("|")}>`;
 const repository = fileURLToPath(new URL("../", import.meta.url));
+const gateFiles = ["tools/merge-pr.mjs", ".github/ship-pr.json"];
 
-const readGitHub = (args) =>
-  execFileSync("gh", args, { cwd: repository, encoding: "utf-8" }).trim();
+const read = (program, args) =>
+  execFileSync(program, args, { cwd: repository, encoding: "utf-8" }).trim();
+
+const readGit = (args) => read("git", args);
+
+const readGitHub = (args) => read("gh", args);
+
+const requireGateFilesFromMain = () => {
+  readGit(["fetch", "--quiet", "origin", "main"]);
+  for (const file of gateFiles) {
+    assert.equal(
+      readGit(["hash-object", file]),
+      readGit(["rev-parse", `FETCH_HEAD:${file}`]),
+      `Not merged: ${file} differs from main. Run the script from a checkout of the current main.`
+    );
+  }
+};
 
 const readHeadCommit = (pr) =>
   readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
@@ -71,6 +87,7 @@ assert.ok(
   usage
 );
 
+requireGateFilesFromMain();
 const headCommit = readHeadCommit(pr);
 const {
   command: [program, ...mergeArguments],
