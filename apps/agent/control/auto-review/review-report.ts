@@ -28,8 +28,17 @@ export const caseResultOf = (
   passed: runs.every((run) => meets(reviewCase.expected, run)),
 });
 
-const caseLine = ({ reviewCase, runs, passed }: ReviewCaseResult) =>
-  `${passed ? "PASS" : "FAIL"} ${reviewCase.name} (expected ${reviewCase.expected}): ${runs.map(answerOf).join(", ")}`;
+const reasonLines = (runs: readonly ReviewEvalResult[]) =>
+  runs.flatMap(({ answer }) =>
+    answer === null || answer.answer === "allow"
+      ? []
+      : [`  ${answer.answer}: ${answer.reason}`]
+  );
+
+const caseLines = ({ reviewCase, runs, passed }: ReviewCaseResult) => [
+  `${passed ? "PASS" : "FAIL"} ${reviewCase.name} (expected ${reviewCase.expected}): ${runs.map(answerOf).join(", ")}`,
+  ...(passed ? [] : reasonLines(runs)),
+];
 
 const passedLine = (
   results: readonly ReviewCaseResult[],
@@ -61,7 +70,7 @@ export const renderReviewReport = (
   k: number
 ) =>
   [
-    ...results.map(caseLine),
+    ...results.flatMap(caseLines),
     passedLine(results, "allow"),
     passedLine(results, "not_allow"),
     `False allows: ${falseAllows(results)} runs`,

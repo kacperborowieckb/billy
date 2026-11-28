@@ -29,6 +29,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - The current messages are the Owner messages of the Burst that started the request: the Burst of the Turn of the Pending Approval. When that Turn was itself a reply Turn after an Approve, code follows the chain to the Burst, as it does for the tools of the Turn.
 - The newest `autoReviewRecentOwnerMessages` other messages with the Owner's own words stay earlier messages, also the messages that the Owner sent between the Burst and the Approve. The list is in arrival order.
 - The instructions say that a later message that withdraws a request ends it, also when the request is in a current message.
+- A request can ask for several changes, and the reply Turn makes one that comes after the approved call. The instructions say that a planned call makes any one of them, in any order, and that the call is not wrong because it leaves out the others. The first real run showed that the reviewer refused such a call.
 
 ### Proof
 
@@ -43,6 +44,7 @@ Approval must be rare, so that the Owner reads it. The words of the Owner still 
 - The reviewer cannot check an id. An injection can send the content that the Owner asked for to another item of the same Connection, also another Note or Schedule. The repository owner accepted this risk.
 - The reviewer does not see the calls that already ran. In the reply Turn after an Approve it can allow a `change` call that repeats a change of the request, for example a second insert of the same text. [#268](https://github.com/kacperborowieckb/billy/issues/268) names the same limit for a Turn that runs again after a reset.
 - The reviewer does not see the answer of the Approval, only the Owner messages.
+- The real reviewer does not give the same answer each time. A case that passes three runs can still fail a later run.
 
 ## Rejected options
 
