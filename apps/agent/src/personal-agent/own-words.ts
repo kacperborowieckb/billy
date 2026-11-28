@@ -1,5 +1,5 @@
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
-import { Effect, Option, Schema } from "effect";
+import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
+import { Effect, Schema } from "effect";
 
 import type { AgentStorage } from "./agent-storage.ts";
 import { inboxEvents } from "./storage-schema.ts";
@@ -17,50 +17,46 @@ export type OwnWords = typeof OwnWordsSchema.Type;
 
 const decodeOwnWords = Schema.decodeUnknownSync(OwnWordsSchema);
 
-interface OwnWordsQuery {
-  readonly beforeEventId: Option.Option<string>;
-  readonly exceptEventIds: readonly string[];
-  readonly count: number;
-}
+const columns = {
+  eventId: inboxEvents.eventId,
+  sequence: inboxEvents.sequence,
+  text: inboxEvents.text,
+  sentAt: inboxEvents.sentAt,
+};
 
-export const ownWordsQueryOf =
-  (database: Database) =>
-  ({ beforeEventId, exceptEventIds, count }: OwnWordsQuery) =>
+const isOwnWords = and(
+  eq(inboxEvents.kind, "OwnerMessage"),
+  isNull(inboxEvents.forwardOrigin)
+);
+
+const sequenceOf = (database: Database, eventId: string) =>
+  database
+    .select({ sequence: inboxEvents.sequence })
+    .from(inboxEvents)
+    .where(eq(inboxEvents.eventId, eventId));
+
+export const ownWordsQueriesOf = (database: Database) => ({
+  ownWordsBefore: (eventId: string, count: number) =>
     database
-      .select({
-        eventId: inboxEvents.eventId,
-        sequence: inboxEvents.sequence,
-        text: inboxEvents.text,
-        sentAt: inboxEvents.sentAt,
-      })
+      .select(columns)
       .from(inboxEvents)
       .where(
-        and(
-          eq(inboxEvents.kind, "OwnerMessage"),
-          isNull(inboxEvents.forwardOrigin),
-          beforeEventId.pipe(
-            Option.map((eventId) =>
-              lt(
-                inboxEvents.sequence,
-                database
-                  .select({ sequence: inboxEvents.sequence })
-                  .from(inboxEvents)
-                  .where(eq(inboxEvents.eventId, eventId))
-              )
-            ),
-            Option.getOrUndefined
-          )
-        )
+        and(isOwnWords, lt(inboxEvents.sequence, sequenceOf(database, eventId)))
       )
       .orderBy(desc(inboxEvents.sequence))
-      .limit(count + exceptEventIds.length)
+      .limit(count)
       .pipe(
-        Effect.map((rows) => {
-          const excepted = new Set(exceptEventIds);
-          return rows
-            .filter((row) => !excepted.has(row.eventId))
-            .slice(0, count)
-            .toReversed()
-            .map((row) => decodeOwnWords(row));
-        })
-      );
+        Effect.map((rows) =>
+          rows.toReversed().map((row) => decodeOwnWords(row))
+        )
+      ),
+  allOwnWordsAfter: (eventId: string) =>
+    database
+      .select(columns)
+      .from(inboxEvents)
+      .where(
+        and(isOwnWords, gt(inboxEvents.sequence, sequenceOf(database, eventId)))
+      )
+      .orderBy(asc(inboxEvents.sequence))
+      .pipe(Effect.map((rows) => rows.map((row) => decodeOwnWords(row)))),
+});

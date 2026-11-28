@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ReviewedCall } from "../model-gateway/tool-approval.ts";
+import type { Burst } from "../personal-agent/burst.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import { originBurstOf } from "../personal-agent/origin-burst.ts";
@@ -51,6 +52,21 @@ const reviewedMessageOf = (
     : { ...sent, text: redactor.redact(message.text) };
 };
 
+const messagesSinceApprovedRequest = Effect.fnUntraced(
+  function* messagesSinceApprovedRequest(
+    turnEventId: string,
+    [first, ...others]: Burst
+  ) {
+    const inbox = yield* Inbox;
+    if (first.eventId === turnEventId) {
+      return [];
+    }
+    const requestEventIds = new Set(others.map((message) => message.eventId));
+    const since = yield* inbox.allOwnWordsAfter(first.eventId);
+    return since.filter((message) => !requestEventIds.has(message.eventId));
+  }
+);
+
 const reviewedMessagesOf = Effect.fnUntraced(function* reviewedMessagesOf(
   turnEventId: string,
   earlierCount: number,
@@ -58,21 +74,19 @@ const reviewedMessagesOf = Effect.fnUntraced(function* reviewedMessagesOf(
 ) {
   const inbox = yield* Inbox;
   const origin = yield* originBurstOf(turnEventId);
-  const answersApproval = Option.exists(
-    origin,
-    ([first]) => first.eventId !== turnEventId
-  );
   const request: readonly OwnerMessageEvent[] = Option.getOrElse(
     origin,
     () => []
   );
-  const earlier = yield* inbox.ownWords({
-    beforeEventId: answersApproval ? Option.none() : Option.some(turnEventId),
-    exceptEventIds: request.map((message) => message.eventId),
-    count: earlierCount,
-  });
+  const before = yield* inbox.ownWordsBefore(
+    request.at(0)?.eventId ?? turnEventId,
+    earlierCount
+  );
+  const since = Option.isSome(origin)
+    ? yield* messagesSinceApprovedRequest(turnEventId, origin.value)
+    : [];
   const inArrivalOrder = [
-    ...earlier.map((message) => ({ message, current: false })),
+    ...[...before, ...since].map((message) => ({ message, current: false })),
     ...request.map((message) => ({ message, current: true })),
   ].toSorted((left, right) => left.message.sequence - right.message.sequence);
   return inArrivalOrder.map(({ message, current }) =>

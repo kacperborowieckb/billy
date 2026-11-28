@@ -108,6 +108,16 @@ const forward = (userId: number, text = invitation) =>
 const say = (userId: number, text: string) =>
   telegramWebhook(textUpdate({ fromUserId: userId, text }));
 
+const sayInOrder = async (
+  userId: number,
+  [text, ...later]: readonly string[]
+) => {
+  if (text !== undefined) {
+    await say(userId, text);
+    await sayInOrder(userId, later);
+  }
+};
+
 const waitForSends = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
     timeout: 15_000,
@@ -542,7 +552,14 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       })
     );
     await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(4));
-    await say(9640, "A message sent after the Approve press");
+    const sentAfterThePress = [
+      "A withdrawal sent after the Approve press",
+      ...Array.from(
+        { length: defaultBehaviorConfig.autoReviewRecentOwnerMessages },
+        (_, index) => `A later message ${index + 1}`
+      ),
+    ];
+    await sayInOrder(9640, sentAfterThePress);
     releaseResultTurn();
     await waitForSends(5);
 
@@ -555,7 +572,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       { current: true, forwarded: true },
       { current: true, text: request },
       { current: false, text: "A message sent while the Approval waits" },
-      { current: false, text: "A message sent after the Approve press" },
+      ...sentAfterThePress.map((text) => ({ current: false, text })),
     ]);
   });
 

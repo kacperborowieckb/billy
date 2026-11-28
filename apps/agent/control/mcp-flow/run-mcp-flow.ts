@@ -35,6 +35,12 @@ const replacementText = "Dune";
 const followUpText = "Emma";
 const commentText = "Booked";
 
+const followUpArguments = {
+  page_id: fakeNotionPageIds.readingList,
+  command: "insert_content",
+  content: followUpText,
+};
+
 const approvedArguments = {
   page_id: fakeNotionPageIds.readingList,
   command: "replace_content",
@@ -229,7 +235,8 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   yield* flowCheck(
     "Approve",
     calls.length === before.length + 2 &&
-      isDeepStrictEqual(calls.at(-2)?.arguments, approvedArguments),
+      isDeepStrictEqual(calls.at(-2)?.arguments, approvedArguments) &&
+      isDeepStrictEqual(calls.at(-1)?.arguments, followUpArguments),
     `the server got ${JSON.stringify(calls)}`
   );
   yield* Console.log(
