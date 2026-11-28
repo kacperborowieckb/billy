@@ -45,9 +45,9 @@ describe("the queue flag of the authorized fetch", () => {
     let queueWaits = false;
     const recover = vi.fn();
     const health = {
-      accessTokenFor: () => {
+      credentialFor: () => {
         queueWaits = true;
-        return Promise.resolve({ _tag: "Token", accessToken: "t1" });
+        return Promise.resolve({ _tag: "Credential", credential: "t1" });
       },
       recoverFromRejection: recover,
     } as unknown as McpConnectionHealth;
@@ -63,6 +63,39 @@ describe("the queue flag of the authorized fetch", () => {
       fetchWithRecovery("https://mcp.test.example/mcp", { method: "POST" })
     ).rejects.toBeInstanceOf(McpRefreshUnavailableError);
     expect(recover).not.toHaveBeenCalled();
+  });
+});
+
+describe("the header of an API key", () => {
+  it.each([
+    [undefined, "Authorization", "Bearer key-1"],
+    [{ name: "X-Api-Key", valuePrefix: "" }, "X-Api-Key", "key-1"],
+  ])("sends the key as the profile %o says", async (header, name, value) => {
+    const sent: Headers[] = [];
+    const health = {
+      credentialFor: () =>
+        Promise.resolve({ _tag: "Credential", credential: "key-1" }),
+    } as unknown as McpConnectionHealth;
+    const fetchWithKey = authorizedFetch({
+      send: (input) => {
+        sent.push(new Request(input).headers);
+        return Promise.resolve(new Response(null, { status: 200 }));
+      },
+      entry: {
+        catalogId: "c",
+        signIn: {
+          _tag: "ApiKey",
+          ...(header === undefined ? {} : { header }),
+        },
+      } as never,
+      ownerId: "owner",
+      health,
+      queueWaitsOnConnect: () => false,
+    });
+
+    await fetchWithKey("https://mcp.test.example/mcp", { method: "POST" });
+
+    expect(sent.map((headers) => headers.get(name))).toEqual([value]);
   });
 });
 

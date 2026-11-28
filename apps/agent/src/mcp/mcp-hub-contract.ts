@@ -1,6 +1,7 @@
 import { Context } from "effect";
 import type { Effect } from "effect";
 
+import type { OAuthClientMode } from "./oauth-discovery.ts";
 import type { McpLastError } from "./oauth-storage-keys.ts";
 
 export interface McpCallRequest {
@@ -59,7 +60,12 @@ export type McpConsentOutcome =
       readonly outcome: "ready_to_consent";
       readonly serverName: string;
       readonly authorizationServer: string;
-      readonly clientMode: "CIMD" | "DCR";
+      readonly clientMode: OAuthClientMode;
+    }
+  | {
+      readonly outcome: "ready_for_api_key";
+      readonly serverName: string;
+      readonly serverOrigin: string;
     }
   | {
       readonly outcome:
@@ -79,6 +85,26 @@ export type McpOAuthStartOutcome =
         | "unknown_catalog_entry"
         | "already_connected"
         | "proof_used"
+        | "unavailable";
+    };
+
+export interface McpApiKeyRequest {
+  readonly catalogId: string;
+  readonly proofId: string;
+  readonly apiKey: string;
+}
+
+export type McpApiKeyOutcome =
+  | {
+      readonly outcome: "connected" | "failed";
+      readonly serverName: string;
+    }
+  | {
+      readonly outcome:
+        | "unknown_catalog_entry"
+        | "already_connected"
+        | "proof_used"
+        | "invalid_api_key"
         | "unavailable";
     };
 
@@ -104,6 +130,9 @@ export interface McpHubRpc {
   readonly startOAuth: (
     request: McpOAuthRequest
   ) => Promise<McpOAuthStartOutcome>;
+  readonly connectWithApiKey: (
+    request: McpApiKeyRequest
+  ) => Promise<McpApiKeyOutcome>;
   readonly completeOAuth: (
     callback: McpOAuthCallback
   ) => Promise<McpCallbackOutcome>;

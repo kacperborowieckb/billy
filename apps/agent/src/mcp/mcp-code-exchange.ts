@@ -2,7 +2,9 @@ import { DateTime } from "effect";
 
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { failureReasonOf, logMcpFailure } from "./mcp-failure.ts";
+import type { OperatorClients } from "./mcp-operator-clients.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
+import { clientStandingOf } from "./mcp-stored-sign-in.ts";
 import type { PendingOAuth } from "./oauth-start.ts";
 import {
   latestExchangeKey,
@@ -12,7 +14,7 @@ import {
   exchangeCode,
   TokenExchangeFailedError,
 } from "./oauth-token-exchange.ts";
-import type { SealedCredentials } from "./sealed-credentials.ts";
+import type { SealedCredentials, StoredClient } from "./sealed-credentials.ts";
 
 const settledLifetimeMillis = 15 * 60 * 1000;
 
@@ -20,6 +22,7 @@ export interface CodeExchangeDependencies {
   readonly send: FetchFunction;
   readonly storage: DurableObjectStorage;
   readonly credentials: (ownerId: string) => Promise<SealedCredentials>;
+  readonly operatorClients: OperatorClients;
 }
 
 export type CodeExchangeOutcome =
@@ -47,18 +50,39 @@ export const exchangeAndStore = async (
             nonce,
             pending.sealedClientSecret
           );
+    const client: StoredClient = {
+      client_id: pending.clientId,
+      ...(clientSecret === undefined
+        ? {}
+        : {
+            client_secret: clientSecret,
+            client_auth_method: pending.clientAuthMethod ?? "basic",
+          }),
+      ...(pending.clientRegistration === undefined
+        ? {}
+        : { registration: pending.clientRegistration }),
+      issuer: pending.issuer,
+      ...(pending.registeredAuthMethod === undefined
+        ? {}
+        : { registered_auth_method: pending.registeredAuthMethod }),
+      redirectUrl: pending.redirectUrl,
+      tokenEndpoint: pending.tokenEndpoint,
+      ...(pending.revocationEndpoint === undefined
+        ? {}
+        : { revocationEndpoint: pending.revocationEndpoint }),
+    };
+    const standing = clientStandingOf(
+      entry,
+      dependencies.operatorClients(entry.catalogId),
+      client
+    );
+    if (standing !== "current") {
+      throw new TokenExchangeFailedError(standing);
+    }
     const exchanged = await exchangeCode({
       send: dependencies.send,
       tokenEndpoint: pending.tokenEndpoint,
-      clientId: pending.clientId,
-      clientAuthentication:
-        clientSecret === undefined
-          ? undefined
-          : {
-              method: pending.clientAuthMethod ?? "basic",
-              secret: clientSecret,
-            },
-      redirectUrl: pending.redirectUrl,
+      client,
       serverUrl: entry.serverUrl,
       code,
       codeVerifier: await credentials.openVerifier(
@@ -67,21 +91,14 @@ export const exchangeAndStore = async (
         pending.sealedCodeVerifier
       ),
     });
+    const sealed = await credentials.sealedEntries(
+      entry.catalogId,
+      exchanged.tokens,
+      client
+    );
+    await credentials.forgetApiKey(entry.catalogId);
     await dependencies.storage.put({
-      ...(await credentials.sealedEntries(entry.catalogId, exchanged.tokens, {
-        client_id: pending.clientId,
-        ...(clientSecret === undefined
-          ? {}
-          : {
-              client_secret: clientSecret,
-              client_auth_method: pending.clientAuthMethod ?? "basic",
-            }),
-        redirectUrl: pending.redirectUrl,
-        tokenEndpoint: pending.tokenEndpoint,
-        ...(pending.revocationEndpoint === undefined
-          ? {}
-          : { revocationEndpoint: pending.revocationEndpoint }),
-      })),
+      ...sealed,
       [latestExchangeKey(entry.catalogId)]: nonce,
       [`${settledOAuthKeyPrefix}${nonce}`]: {
         ownerId: pending.ownerId,

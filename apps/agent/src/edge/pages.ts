@@ -54,6 +54,27 @@ export const notAvailablePage = () =>
     "<p>The service could not be reached. Try again later.</p>"
   );
 
+export const connectedPage = (serverName: string) =>
+  page(
+    200,
+    `Connected ${serverName}`,
+    `<p>${escapeHtml(serverName)} is connected. Go back to your chat with Billy.</p>`
+  );
+
+export const apiKeyFailedPage = (serverName: string) =>
+  page(
+    502,
+    "Not connected",
+    `<p>Billy could not connect to ${escapeHtml(serverName)} with this API key. Check the key, then ask Billy to connect it again.</p>`
+  );
+
+export const invalidApiKeyPage = () =>
+  page(
+    400,
+    "This is not an API key",
+    "<p>An API key has no spaces or line breaks. Go back and paste it again.</p>"
+  );
+
 export const alreadyConnectedPage = () =>
   page(200, "Already connected", "<p>This service is already connected.</p>");
 

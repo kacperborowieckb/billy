@@ -1,3 +1,5 @@
+import { authenticatesFakeClient } from "./fake-oauth-client.ts";
+import type { FakeRegisteredClient } from "./fake-oauth-client.ts";
 import { identityFieldsOf } from "./fake-oauth-identity.ts";
 import { createFakeRefreshGrant } from "./fake-oauth-refresh.ts";
 import { answerFakeRegistration } from "./fake-oauth-registration.ts";
@@ -28,6 +30,8 @@ export const createFakeOAuthServer = () => {
     freshTokens: false,
     exchanges: 0,
     registeredMethod: "client_secret_post" as string,
+    preRegistered: undefined as FakeRegisteredClient | undefined,
+    authMethods: undefined as readonly string[] | undefined,
     tokenHold: Promise.resolve(undefined) as Promise<undefined>,
     metadataHold: Promise.resolve(undefined) as Promise<undefined>,
     heldMetadata: 0,
@@ -48,6 +52,9 @@ export const createFakeOAuthServer = () => {
     issuer,
     authorization_endpoint: `${issuer}/authorize`,
     registration_endpoint: `${issuer}/register`,
+    ...(state.authMethods === undefined
+      ? {}
+      : { token_endpoint_auth_methods_supported: state.authMethods }),
     token_endpoint: state.tokenEndpoint ?? `${issuer}/token`,
     ...revocation.metadataOf(issuer),
     authorization_response_iss_parameter_supported: state.sendsIssuer,
@@ -67,11 +74,18 @@ export const createFakeOAuthServer = () => {
         `Basic ${btoa(`fake-dcr-client:${fakeOAuthSecrets.clientSecret}`)}`
       : form.get("client_secret") === fakeOAuthSecrets.clientSecret;
 
+  const refusesClient = (request: Request, form: URLSearchParams) => {
+    if (state.preRegistered !== undefined) {
+      return !authenticatesFakeClient(state.preRegistered, request, form);
+    }
+    return state.requiresClientSecret && !hasClientSecret(request, form);
+  };
+
   const answerToken = async (request: Request) => {
     const form = new URLSearchParams(await request.text());
     tokenRequests.push(Object.fromEntries(form));
     await state.tokenHold;
-    if (state.requiresClientSecret && !hasClientSecret(request, form)) {
+    if (refusesClient(request, form)) {
       return Response.json({ error: "invalid_client" }, { status: 401 });
     }
     if (form.get("grant_type") === "refresh_token") {
@@ -82,7 +96,6 @@ export const createFakeOAuthServer = () => {
     }
     if (
       state.tokenLoginRefused ||
-      (state.requiresClientSecret && !hasClientSecret(request, form)) ||
       form.get("grant_type") !== "authorization_code" ||
       form.get("code") !== fakeOAuthSecrets.authorizationCode
     ) {
@@ -191,6 +204,13 @@ export const createFakeOAuthServer = () => {
       state.tokenHold = promise;
       return () => resolve(undefined);
     },
+    acceptOnlyClient: (client: FakeRegisteredClient | undefined) => {
+      state.preRegistered = client;
+      state.authMethods = client === undefined ? undefined : [client.method];
+    },
+    advertiseAuthMethods: (methods: readonly string[]) => {
+      state.authMethods = methods;
+    },
     registerWithMethod: (method: string) => {
       state.registeredMethod = method;
     },
@@ -237,6 +257,8 @@ export const createFakeOAuthServer = () => {
       state.freshTokens = false;
       state.exchanges = 0;
       state.registeredMethod = "client_secret_post";
+      state.preRegistered = undefined;
+      state.authMethods = undefined;
       state.tokenHold = Promise.resolve(undefined);
       state.metadataHold = Promise.resolve(undefined);
       state.withRefreshToken = true;

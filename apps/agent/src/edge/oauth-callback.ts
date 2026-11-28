@@ -4,6 +4,7 @@ import { failureReasonOf, mcpFailureLog } from "../mcp/mcp-failure.ts";
 import type { McpCallbackOutcome } from "../mcp/mcp-hub-contract.ts";
 import {
   alreadyConnectedPage,
+  connectedPage,
   connectRefusedPage,
   escapeHtml,
   notAvailablePage,
@@ -36,11 +37,7 @@ const hubOf = (env: Env, routingId: string) => {
 const pageFor = (outcome: McpCallbackOutcome) => {
   switch (outcome.outcome) {
     case "connected": {
-      return page(
-        200,
-        `Connected ${outcome.serverName}`,
-        `<p>${escapeHtml(outcome.serverName)} is connected. Go back to your chat with Billy.</p>`
-      );
+      return connectedPage(outcome.serverName);
     }
     case "denied": {
       return page(

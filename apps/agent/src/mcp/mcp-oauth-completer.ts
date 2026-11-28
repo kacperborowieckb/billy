@@ -9,6 +9,7 @@ import type {
   McpCallbackOutcome,
   McpOAuthCallback,
 } from "./mcp-hub-contract.ts";
+import type { OperatorClients } from "./mcp-operator-clients.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { pendingOAuthOf } from "./oauth-start.ts";
 import type { PendingOAuth } from "./oauth-start.ts";
@@ -35,6 +36,7 @@ export interface McpOAuthCompleterDependencies {
   readonly storage: DurableObjectStorage;
   readonly entryQueue: KeyedQueue;
   readonly credentials: (ownerId: string) => Promise<SealedCredentials>;
+  readonly operatorClients: OperatorClients;
   readonly isReady: (catalogId: string) => Promise<boolean>;
   readonly connect: (
     completion: McpCompletion

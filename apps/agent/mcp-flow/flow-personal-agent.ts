@@ -1,9 +1,14 @@
 import { Effect } from "effect";
 
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
+import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { Journal } from "../src/journal/journal.ts";
 import type { McpCatalog } from "../src/mcp/mcp-catalog.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
+import {
+  apiKeyTestMcpCatalogEntry,
+  clientTestMcpCatalogEntry,
+} from "../src/mcp/mcp-test-catalog.ts";
 import { mcpFingerprintsOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import type { OwnerId } from "../src/owner-id.ts";
@@ -16,7 +21,7 @@ const reviewedFingerprints = await mcpFingerprintsOf(
   fakeNotionTools.map(toolCopyOf)
 );
 
-const pinnedFakeNotionCatalog: McpCatalog = [
+const flowCatalog: McpCatalog = [
   {
     ...notionCatalogEntry,
     tools: notionCatalogEntry.tools.map((tool) => ({
@@ -24,10 +29,12 @@ const pinnedFakeNotionCatalog: McpCatalog = [
       fingerprint: reviewedFingerprints[tool.name] ?? "",
     })),
   },
+  clientTestMcpCatalogEntry(flowTestServerUrl),
+  apiKeyTestMcpCatalogEntry(flowTestServerUrl),
 ];
 
 export class FlowPersonalAgent extends PersonalAgent {
-  protected override readonly mcpCatalog = pinnedFakeNotionCatalog;
+  protected override readonly mcpCatalog = flowCatalog;
 
   journal(): Promise<string> {
     return this.runtime.runPromise(

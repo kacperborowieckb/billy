@@ -1,5 +1,6 @@
 import { Option } from "effect";
 
+import { secretScrubberOf } from "../tracing/redactor.ts";
 import type { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import type { AdmittedCall } from "./mcp-admitted-call.ts";
 import { logMcpCallError } from "./mcp-call-log.ts";
@@ -41,6 +42,11 @@ export class McpServerConnector {
 
   private readonly servers: McpSdkServers;
 
+  private readonly apiKeyScrubbers = new Map<
+    string,
+    ReturnType<typeof secretScrubberOf>
+  >();
+
   constructor(dependencies: McpServerConnectorDependencies) {
     this.dependencies = dependencies;
     this.servers = new McpSdkServers(
@@ -72,6 +78,15 @@ export class McpServerConnector {
     const whileCurrent = <Value>(step: () => Promise<Value>) =>
       this.servers.whileCurrent(catalogId, epoch, step);
     const sealedCredentials = await whileCurrent(() => credentials(ownerId));
+    if (entry.signIn?._tag === "ApiKey") {
+      const apiKey = await whileCurrent(() =>
+        sealedCredentials.apiKey(catalogId)
+      );
+      this.apiKeyScrubbers.set(
+        catalogId,
+        secretScrubberOf(apiKey === undefined ? [] : [apiKey])
+      );
+    }
     await whileCurrent(() => this.servers.dropStale(catalogId, sdkId));
     await whileCurrent(() => this.servers.track(catalogId, sdkId));
     await whileCurrent(() =>
@@ -208,10 +223,20 @@ export class McpServerConnector {
     await this.closeWhileQueueHeld(catalogId, closedEpoch, deadlineMillis);
   }
 
+  private withoutApiKey<Value>(catalogId: string, value: Value) {
+    const scrubber = this.apiKeyScrubbers.get(catalogId);
+    return scrubber === undefined
+      ? value
+      : (scrubber.redactDeep(value) as Value);
+  }
+
   toolCopiesOf(catalogId: string, epoch: number) {
-    return this.dependencies.manager
-      .listTools({ serverId: sdkIdOf(catalogId, epoch) })
-      .map(toolCopyOf);
+    return this.withoutApiKey(
+      catalogId,
+      this.dependencies.manager
+        .listTools({ serverId: sdkIdOf(catalogId, epoch) })
+        .map(toolCopyOf)
+    );
   }
 
   async callTool(
@@ -262,7 +287,9 @@ export class McpServerConnector {
         this.servers.retire(request.catalogId, calledSdkId);
         return { _tag: "Failed", reason: "timed_out" };
       }
-      return resultOutcomeOf(result.value);
+      return resultOutcomeOf(
+        this.withoutApiKey(request.catalogId, result.value)
+      );
     } catch (error) {
       this.retireAtDeadline(request.catalogId, calledSdkId, error);
       await logMcpCallError(request, error);

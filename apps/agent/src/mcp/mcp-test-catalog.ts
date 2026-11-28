@@ -4,6 +4,10 @@ export const testMcpCatalogId = "test_server";
 
 export const secondTestMcpCatalogId = "second_test_server";
 
+export const clientTestMcpCatalogId = "client_test_server";
+
+export const apiKeyTestMcpCatalogId = "api_key_test_server";
+
 export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
   catalogId: testMcpCatalogId,
   displayName: "Test server",
@@ -92,4 +96,24 @@ export const secondTestMcpCatalogEntry = (
   catalogId: secondTestMcpCatalogId,
   displayName: "Second test server",
   description: "A second test-only MCP server with the same fake pages.",
+});
+
+export const clientTestMcpCatalogEntry = (
+  serverUrl: string
+): McpCatalogEntry => ({
+  ...testMcpCatalogEntry(`${serverUrl}/client`),
+  catalogId: clientTestMcpCatalogId,
+  displayName: "Client test server",
+  description: "A test-only MCP server that needs a pre-registered client.",
+  signIn: { _tag: "PreRegisteredClient" },
+});
+
+export const apiKeyTestMcpCatalogEntry = (
+  serverUrl: string
+): McpCatalogEntry => ({
+  ...testMcpCatalogEntry(`${serverUrl}/api-key`),
+  catalogId: apiKeyTestMcpCatalogId,
+  displayName: "API key test server",
+  description: "A test-only MCP server that needs an API key.",
+  signIn: { _tag: "ApiKey" },
 });

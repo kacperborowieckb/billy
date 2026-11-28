@@ -4,6 +4,7 @@ import { riskClasses } from "../approval/risk-class.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
+import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
   summaryFieldPattern,
   summaryOptionalPartPattern,
@@ -106,6 +107,7 @@ export const McpCatalogEntrySchema = Schema.Struct({
   serverUrl: Schema.String.pipe(
     Schema.check(Schema.isPattern(/^https?:\/\/\S+$/u))
   ),
+  signIn: Schema.optionalKey(McpSignInSchema),
   tools: Schema.Array(McpCatalogToolSchema),
 });
 
