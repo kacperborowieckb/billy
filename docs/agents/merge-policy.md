@@ -22,6 +22,8 @@ npx kcd-skills@1.7.0 autopilot ship-pr <pr> --risk <low|medium|high>
 
 It reads [`.github/ship-pr.json`](../../.github/ship-pr.json). Add `--merge` when it prints `ready-to-merge`. Upgrade the pinned version only in its own PR, which is high tier.
 
+CodeRabbit has two names in that file. `coderabbit` is its check, which the medium and high tiers require, because a review with no findings submits no review object. `coderabbitai` is its login, listed under `notHuman` so that its approval never counts as the human approval of a high PR. No tier uses `notHuman`: the pinned tool treats every name under `reviewers` as a bot. Check this again when you upgrade the tool.
+
 ## After merge
 
 No post-merge check yet: no production Instance exists (#190). Add a running-version check here when one does.
