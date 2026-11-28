@@ -129,6 +129,14 @@ const changeClient = () => {
   });
 };
 
+const useClientWithMethod = (method?: string) => {
+  fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+    client_id: clientId,
+    client_secret: clientSecret,
+    ...(method === undefined ? {} : { token_endpoint_auth_method: method }),
+  });
+};
+
 const connectWithApiKey = async ({ login }: TestOwner, key = apiKey) => {
   const response = await submitApiKey(await login(apiKeyTestMcpCatalogId), key);
   expect(response.status).toBe(200);
@@ -302,6 +310,29 @@ describe("a pre-registered OAuth client", () => {
       ]);
     }
   );
+
+  it("removes the tokens after the Operator removes the named method", async () => {
+    useClientWithMethod("client_secret_basic");
+    const owner = await ownerOf();
+    await connectWithClient(owner);
+    useClientWithMethod();
+
+    const refused = await callOf(owner.ownerId, clientTestMcpCatalogId);
+
+    expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
+  });
+
+  it("exchanges no code after the Operator removes the named method", async () => {
+    useClientWithMethod("client_secret_basic");
+    const owner = await ownerOf();
+    const state = await startWithClient(owner);
+    useClientWithMethod();
+
+    const callback = await goodCallback(state);
+
+    expect(callback.status).toBe(502);
+    expect(oauth.tokenRequests).toEqual([]);
+  });
 
   it("sends no client authentication for a client with no secret", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {

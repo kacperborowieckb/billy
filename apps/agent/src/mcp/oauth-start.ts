@@ -5,6 +5,8 @@ import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
 import { OAuthDiscoveryFailedError } from "./oauth-discovery.ts";
 import type { OAuthDiscovery } from "./oauth-discovery.ts";
+import { secretMethodNames } from "./oauth-secret-method.ts";
+import type { SecretMethodName } from "./oauth-secret-method.ts";
 
 const RegistrationSchema = Schema.Struct({
   client_id: Schema.String,
@@ -34,6 +36,7 @@ export const PendingOAuthSchema = Schema.Struct({
   sealedClientSecret: Schema.optionalKey(Schema.String),
   clientAuthMethod: Schema.optionalKey(ClientAuthMethodSchema),
   clientRegistration: Schema.optionalKey(Schema.Literal("pre_registered")),
+  registeredAuthMethod: Schema.optionalKey(Schema.Literals(secretMethodNames)),
   redirectUrl: Schema.String,
   issuer: Schema.String,
   issuerIsRequired: Schema.Boolean,
@@ -83,6 +86,7 @@ interface RegisteredClient {
   readonly clientSecret: string | undefined;
   readonly clientAuthMethod: "basic" | "post" | undefined;
   readonly clientRegistration?: "pre_registered";
+  readonly registeredAuthMethod?: SecretMethodName | undefined;
 }
 
 const dynamicallyRegisteredClient = async (
@@ -129,6 +133,7 @@ const registeredClient = async (
         clientSecret: client.secret?.value,
         clientAuthMethod: client.secret?.method,
         clientRegistration: "pre_registered",
+        registeredAuthMethod: client.registeredMethod,
       };
     }
     case "CIMD": {
@@ -159,8 +164,13 @@ export interface StartedOAuth {
 export const startOAuth = async (
   input: OAuthStartInput
 ): Promise<StartedOAuth> => {
-  const { clientId, clientSecret, clientAuthMethod, clientRegistration } =
-    await registeredClient(input);
+  const {
+    clientId,
+    clientSecret,
+    clientAuthMethod,
+    clientRegistration,
+    registeredAuthMethod,
+  } = await registeredClient(input);
   const codeVerifier = randomToken();
   const nonce = randomToken();
   const url = new URL(input.discovery.server.authorization_endpoint);
@@ -180,6 +190,7 @@ export const startOAuth = async (
       sealedCodeVerifier: await input.sealVerifier(nonce, codeVerifier),
       clientId,
       ...(clientRegistration === undefined ? {} : { clientRegistration }),
+      ...(registeredAuthMethod === undefined ? {} : { registeredAuthMethod }),
       ...(clientSecret === undefined || clientAuthMethod === undefined
         ? {}
         : {

@@ -538,7 +538,7 @@ Some authorization servers register no client by themselves. For a catalog entry
 
 1. **Register.** At the provider, create a web OAuth client with the redirect URI `https://<Edge domain>/oauth/callback`.
 2. **Set.** Store the secret `MCP_OAUTH_CLIENTS` with one JSON object that maps each catalog id to its client: `{"<catalog id>": {"issuer": "...", "client_id": "...", "client_secret": "..."}}`. The `issuer` is the `issuer` value of the authorization server metadata, character for character (for example `https://accounts.google.com`). Leave out `client_secret` for a public client. When the provider registered the client for one method only, add `"token_endpoint_auth_method"` with `client_secret_basic` or `client_secret_post`. Use no other key. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and paste the whole object, because the command replaces the value. Setting a secret needs the repository owner's approval (decision 0037).
-3. **Change.** A new issuer, client id, secret, or method moves each Connection of that entry to `needs sign-in` at its next request, so each Owner signs in again.
+3. **Change.** A new, changed, or removed value of one of these four fields moves each Connection of that entry to `needs sign-in` at its next request, so each Owner signs in again.
 
 An entry with `signIn` `ApiKey` needs no Operator step. The Owner enters the key on the consent page.
 

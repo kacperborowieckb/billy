@@ -45,6 +45,7 @@ export type OAuthClientSource =
       readonly mode: "PreRegistered";
       readonly clientId: string;
       readonly secret: ClientSecret | undefined;
+      readonly registeredMethod: SecretMethodName | undefined;
     }
   | { readonly mode: "CIMD"; readonly clientId: string }
   | { readonly mode: "DCR"; readonly registrationEndpoint: string };
@@ -197,6 +198,7 @@ const preRegisteredSourceOf = (
   return {
     mode: "PreRegistered",
     clientId,
+    registeredMethod: registered,
     secret:
       secret === undefined
         ? undefined

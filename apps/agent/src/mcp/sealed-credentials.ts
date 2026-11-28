@@ -1,5 +1,6 @@
 import { DateTime, Schema } from "effect";
 
+import { secretMethodNames } from "./oauth-secret-method.ts";
 import { open, seal, sealingContextOf } from "./token-seal.ts";
 import type { SealKeyring } from "./token-seal.ts";
 
@@ -20,6 +21,9 @@ export const StoredClientSchema = Schema.Struct({
   client_auth_method: Schema.optionalKey(Schema.Literals(["basic", "post"])),
   registration: Schema.optionalKey(Schema.Literal("pre_registered")),
   issuer: Schema.optionalKey(Schema.String),
+  registered_auth_method: Schema.optionalKey(
+    Schema.Literals(secretMethodNames)
+  ),
   redirectUrl: Schema.String,
   tokenEndpoint: Schema.optionalKey(Schema.String),
   revocationEndpoint: Schema.optionalKey(Schema.String),

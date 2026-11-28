@@ -4,7 +4,6 @@ import type {
   OperatorClientLookup,
   OperatorClients,
 } from "./mcp-operator-clients.ts";
-import { secretMethodOfName } from "./oauth-secret-method.ts";
 import type {
   SealedCredentials,
   StoredClient,
@@ -44,19 +43,12 @@ const signInOfStanding = (standing: ClientStanding, current: StoredSignIn) => {
   }
 };
 
-const usesRegisteredMethod = (
-  stored: StoredClient,
-  { token_endpoint_auth_method: registered }: OperatorClient
-) =>
-  registered === undefined ||
-  stored.client_auth_method === secretMethodOfName(registered);
-
 const isSameClient = (stored: StoredClient, client: OperatorClient) =>
   stored.registration === "pre_registered" &&
   stored.issuer === client.issuer &&
   stored.client_id === client.client_id &&
   stored.client_secret === client.client_secret &&
-  usesRegisteredMethod(stored, client);
+  stored.registered_auth_method === client.token_endpoint_auth_method;
 
 export type ClientStanding =
   | "current"
