@@ -28,15 +28,14 @@ export interface LocalWorkerOptions {
   readonly secrets: LocalWorkerSecrets;
 }
 
-const configOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
+const workerInputOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
   const { rawConfig } = experimental_readRawConfig({
     config: wranglerConfigPath,
   });
-  const { secrets: _requiredSecrets, ...config } = rawConfig;
   return {
-    ...config,
-    ...(main === undefined ? {} : { main }),
-    vars: { ...config.vars, ...vars, ...secrets },
+    config: { ...rawConfig, ...(main === undefined ? {} : { main }) },
+    vars: { ...rawConfig.vars, ...vars },
+    secrets: { ...secrets },
   };
 };
 
@@ -45,7 +44,7 @@ export const startLocalWorker = (options: LocalWorkerOptions) =>
     Effect.promise(async () => {
       const harness = createTestHarness({
         root: agentRoot,
-        workers: [{ config: configOf(options) }],
+        workers: [workerInputOf(options)],
       });
       const { url } = await harness.listen();
       await harness.getWorker().applyD1Migrations("DIRECTORY");
