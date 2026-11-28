@@ -432,8 +432,8 @@ For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never 
 Cloudflare does not show the value of a Worker secret after you set it. Keep a private copy of the `OPERATOR_TOKEN` of each deployed Instance.
 
 1. **Create.** Run `openssl rand -base64 32`. Save the output in a password manager.
-2. **Set.** A new Worker gets it in the `--secrets-file` of its first deploy. For a deployed Worker, run `pnpm exec wrangler secret put OPERATOR_TOKEN` in `apps/agent` and paste the value at the prompt. The command deploys a new version of the Worker at once.
-3. **Use.** `owner add` and `mcp-fingerprints` read the token from the environment, or else from `.dev.vars`. For a deployed Instance, run `read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN`, paste the value, and press Enter. This keeps the value out of the shell history. Run the command with `--url`, and then run `unset OPERATOR_TOKEN`. Keep `.dev.vars` for the local token.
+2. **Set.** A new Worker gets it in the `--secrets-file` of its first deploy. For a deployed Worker, run `pnpm exec wrangler secret put OPERATOR_TOKEN` in `apps/agent` and enter the value at the hidden prompt. The command deploys a new version of the Worker at once.
+3. **Use.** `owner add` and `mcp-fingerprints` read the token from the environment, or else from `.dev.vars`. For a deployed Instance, run `read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN`. The shell shows no prompt and hides the input. Enter the value. This keeps the value out of the shell history. Run the command with `--url`, and then run `unset OPERATOR_TOKEN`. Keep `.dev.vars` for the local token.
 4. **Replace.** When the copy is lost, or another person can have the value, do steps 1 and 2 again. The new version accepts only the new token. The Worker stores no data that depends on the old one.
 
 ## Set up MCP Connections
