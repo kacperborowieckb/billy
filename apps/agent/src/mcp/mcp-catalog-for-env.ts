@@ -1,6 +1,9 @@
 import type { McpCatalog } from "./mcp-catalog.ts";
 import { mcpCatalogProblems } from "./mcp-catalog.ts";
-import { testMcpCatalogEntry } from "./mcp-test-catalog.ts";
+import {
+  secondTestMcpCatalogEntry,
+  testMcpCatalogEntry,
+} from "./mcp-test-catalog.ts";
 import { notionCatalogEntry } from "./notion/notion-catalog-entry.ts";
 
 export const productionMcpCatalog: McpCatalog = [notionCatalogEntry];
@@ -11,7 +14,11 @@ export const mcpCatalogFor = (env: {
   const catalog =
     env.MCP_TEST_SERVER_URL === ""
       ? productionMcpCatalog
-      : [...productionMcpCatalog, testMcpCatalogEntry(env.MCP_TEST_SERVER_URL)];
+      : [
+          ...productionMcpCatalog,
+          testMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
+          secondTestMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
+        ];
   const problems = mcpCatalogProblems(catalog);
   if (problems.length > 0) {
     throw new Error(`The MCP Catalog is invalid: ${problems.join("; ")}`);

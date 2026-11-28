@@ -4,12 +4,14 @@ import type { RiskClass, RiskClassified } from "./risk-class.ts";
 export interface GatedTool extends RiskClassified {
   readonly marksItsWorkUntrusted: (input: unknown) => boolean;
   readonly hasCodeWrittenInput: boolean;
+  readonly outsideDestinationsOf: (input: unknown) => readonly string[];
 }
 
 export interface GatedCall {
   readonly tool: GatedTool;
   readonly input: unknown;
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
   readonly asksOwnerForApproval: boolean;
 }
 
@@ -38,6 +40,9 @@ export const reviewStoppedReason =
 export const untrustedChangeWithoutOwnerReason =
   "This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not try it again. Tell the Owner in your message what you would change.";
 
+export const untrustedCallToAnotherConnectionReason =
+  "This run read text from outside, and this call sends data to a connected service that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
+
 const run: SettledGateDecision = { _tag: "Run" };
 
 const runCodeWrittenInput: SettledGateDecision = {
@@ -54,6 +59,22 @@ const untrustedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedChangeWithoutOwnerReason,
 };
+
+const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
+  _tag: "Deny",
+  reason: untrustedCallToAnotherConnectionReason,
+};
+
+const sendsUntrustedDataElsewhere = ({
+  tool,
+  input,
+  trustLevel,
+  sourceConnections,
+}: GatedCall) =>
+  trustLevel === "untrusted" &&
+  tool
+    .outsideDestinationsOf(input)
+    .some((destination) => !sourceConnections.includes(destination));
 
 const untrustedChangeDecision = ({
   tool,
@@ -81,8 +102,15 @@ const decisionOfClass: Readonly<
   blocked: () => ({ _tag: "Deny", reason: blockedCallReason }),
 };
 
-export const gateDecisionOf = (call: GatedCall): GateDecision =>
-  decisionOfClass[call.tool.riskClassOf(call.input)](call);
+export const gateDecisionOf = (call: GatedCall): GateDecision => {
+  const riskClass = call.tool.riskClassOf(call.input);
+  if (riskClass !== "blocked" && sendsUntrustedDataElsewhere(call)) {
+    return call.asksOwnerForApproval
+      ? askOwner
+      : callToAnotherConnectionWithoutOwner;
+  }
+  return decisionOfClass[riskClass](call);
+};
 
 export const decisionAfterReview = (
   verdict: ReviewVerdict,

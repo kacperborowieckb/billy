@@ -1,6 +1,10 @@
 import { Clock, Data, Effect, Option } from "effect";
 
 import {
+  secondTestMcpCatalogId,
+  testMcpCatalogId,
+} from "../src/mcp/mcp-test-catalog.ts";
+import {
   answeredWithoutText,
   renderAnswerWithoutText,
   renderChatActions,
@@ -113,14 +117,16 @@ export const requestReply = ({
     });
     lines.push(renderAddedOwner(owner));
     if (fakeMcp !== undefined) {
-      lines.push(
-        yield* addMcpConnection({
-          workerUrl: url.origin,
-          token: secrets.OPERATOR_TOKEN,
-          ownerId: owner.ownerId,
-          catalogId: "test_server",
-        })
-      );
+      for (const catalogId of [testMcpCatalogId, secondTestMcpCatalogId]) {
+        lines.push(
+          yield* addMcpConnection({
+            workerUrl: url.origin,
+            token: secrets.OPERATOR_TOKEN,
+            ownerId: owner.ownerId,
+            catalogId,
+          })
+        );
+      }
     }
 
     let replyParts: readonly string[] = [];

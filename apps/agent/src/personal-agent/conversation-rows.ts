@@ -16,6 +16,7 @@ export const decodedRows = (
     readonly kind: ConversationRowKind;
     readonly message: string;
     readonly trustLevel: TrustLevel;
+    readonly sourceConnections: readonly string[];
   }[]
 ) =>
   Effect.all(
@@ -49,6 +50,7 @@ export const storedRowsOf = (
           eventId: row.eventId,
           kind: row.kind,
           trustLevel: row.trustLevel,
+          sourceConnections: row.sourceConnections,
           message,
         }))
       )

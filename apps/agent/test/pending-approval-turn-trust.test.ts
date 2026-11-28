@@ -9,6 +9,7 @@ const ownerMessageTurn = {
   trustLevel: "owner",
   historyTrustLevel: "owner",
   turnContext: "No marker here.",
+  requestSourceConnections: [],
 } as const;
 
 const ownerBurst: readonly ModelMessage[] = [

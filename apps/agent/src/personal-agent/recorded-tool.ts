@@ -56,6 +56,7 @@ export type RecordedToolDefinition<
   readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
   readonly recordedInput?: (input: Input) => JSONValue;
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
+  readonly outsideDestinationsOf?: (input: Input) => readonly string[];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -159,6 +160,14 @@ export const recordedTool = <
           marksItsWorkUntrusted: {
             isInput: Schema.is(definition.inputSchema),
             holds: definition.marksItsWorkUntrusted,
+          },
+        }),
+    ...(definition.outsideDestinationsOf === undefined
+      ? {}
+      : {
+          outsideDestinations: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.outsideDestinationsOf,
           },
         }),
     inputSchema: effectInputSchema(definition.inputSchema),

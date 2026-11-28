@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0038](0038-conversation-tool-history.md) changes "Stub": the Stub of an MCP call is the result of a tool pair, and it names the catalog id and the catalog tool name from the checked input of the call.
 
+Partly superseded: [0040](0040-source-connections.md) changes "Approval" and "Side Sessions (#153)": in an `untrusted` Turn, a call to a Connection that is not a source asks the Owner, also a `read` call, and a Side Session denies it. It also adds a second test-only entry, `second_test_server`.
+
 Partly superseded: [0039](0039-auto-review.md) sends a `change` call of an `untrusted` Turn, also an edit or a link to an existing Note, to a reviewer model, which can allow it with no Approval.
 
 Date: 2026-11-26

@@ -409,7 +409,10 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
       ownerId,
       TurnProgress.pipe(
         Effect.flatMap((progress) =>
-          progress.recordTurnContext(fired?.event_id ?? "", recordedRunBlock)
+          progress.recordTurnContext(fired?.event_id ?? "", {
+            text: recordedRunBlock,
+            sourceConnections: [],
+          })
         )
       )
     );

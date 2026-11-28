@@ -2,6 +2,8 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 
 export const testMcpCatalogId = "test_server";
 
+export const secondTestMcpCatalogId = "second_test_server";
+
 export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
   catalogId: testMcpCatalogId,
   displayName: "Test server",
@@ -75,4 +77,13 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       riskClass: "blocked",
     },
   ],
+});
+
+export const secondTestMcpCatalogEntry = (
+  serverUrl: string
+): McpCatalogEntry => ({
+  ...testMcpCatalogEntry(`${serverUrl}/second`),
+  catalogId: secondTestMcpCatalogId,
+  displayName: "Second test server",
+  description: "A second test-only MCP server with the same fake pages.",
 });

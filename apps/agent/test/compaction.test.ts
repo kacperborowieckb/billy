@@ -337,6 +337,7 @@ const storedRow = (
   eventId: `event-${sequence}`,
   kind,
   trustLevel,
+  sourceConnections: [] as readonly string[],
   message: { role: "user", content: kind } as const,
 });
 
@@ -435,12 +436,18 @@ describe("Compaction", () => {
     ).toEqual([{ tool_name: setScheduleToolName }]);
   });
 
-  it("keeps a Summary untrusted when an untrusted earlier Summary goes into the next one with owner rows", () => {
+  it("keeps a Summary untrusted, with its source Connections, when an untrusted earlier Summary goes into the next one with owner rows", () => {
     const block = compactionBlockOf(
       {
         rows: [
-          storedRow(3, "summary", "untrusted"),
-          storedRow(1, "input", "owner"),
+          {
+            ...storedRow(3, "summary", "untrusted"),
+            sourceConnections: ["notion"],
+          },
+          {
+            ...storedRow(1, "input", "untrusted"),
+            sourceConnections: ["test_server"],
+          },
           storedRow(2, "input", "owner"),
         ],
         stepsSinceSummary: [
@@ -455,6 +462,9 @@ describe("Compaction", () => {
     expect(block.pipe(Option.map(({ trustLevel }) => trustLevel))).toEqual(
       Option.some("untrusted")
     );
+    expect(
+      block.pipe(Option.map(({ sourceConnections }) => sourceConnections))
+    ).toEqual(Option.some(["notion", "test_server"]));
   });
 
   it("sends no compacted row in a later request, and keeps the newest part word for word after the Summary", async () => {

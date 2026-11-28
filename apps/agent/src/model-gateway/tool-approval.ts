@@ -51,6 +51,7 @@ export const toolInputGateOf =
           tool,
           input,
           trustLevel: turnGate.trust.current(),
+          sourceConnections: turnGate.trust.sourceConnections(),
           asksOwnerForApproval: turnGate.asksOwnerForApproval,
         });
 

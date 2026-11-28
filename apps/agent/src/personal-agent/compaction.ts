@@ -231,6 +231,7 @@ export const compactWhenOverLimit = Effect.fnUntraced(
       lastCompactedSequence: block.value.lastCompactedSequence,
       message: summaryMessage(attempts.summary, openItems),
       trustLevel: block.value.trustLevel,
+      sourceConnections: block.value.sourceConnections,
     });
     return "Compacted" satisfies CompactionResult;
   }

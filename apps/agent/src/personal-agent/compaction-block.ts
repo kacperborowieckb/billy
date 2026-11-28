@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Option } from "effect";
 
+import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ReportedStep } from "../model-gateway/usage-ledger.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
@@ -11,6 +12,7 @@ export interface CompactionBlock {
   readonly previousSummary: Option.Option<ModelMessage>;
   readonly messages: readonly ModelMessage[];
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
   readonly lastCompactedSequence: number;
 }
 
@@ -113,6 +115,10 @@ export const compactionBlockOf = (
             previousSummary: Option.fromNullishOr(summaryRows[0]?.message),
             messages: blockRows.map((row) => row.message),
             trustLevel: trustLevelOfParts([...summaryRows, ...blockRows]),
+            sourceConnections: sourceConnectionsOfRows([
+              ...summaryRows,
+              ...blockRows,
+            ]),
             lastCompactedSequence: lastRow.sequence,
           });
     })

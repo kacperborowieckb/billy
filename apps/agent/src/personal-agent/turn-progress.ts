@@ -49,6 +49,11 @@ const messagesOfToolCall = (
   },
 ];
 
+export interface RecordedTurnContext {
+  readonly text: string;
+  readonly sourceConnections: readonly string[];
+}
+
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
 
@@ -159,22 +164,31 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
 
   const recordTurnContext = Effect.fnUntraced(function* recordTurnContext(
     eventId: string,
-    text: string
+    { text, sourceConnections }: RecordedTurnContext
   ) {
-    const row = { text, recordedAt: DateTime.formatIso(yield* DateTime.now) };
+    const row = {
+      text,
+      sourceConnections,
+      recordedAt: DateTime.formatIso(yield* DateTime.now),
+    };
     yield* database
       .insert(turnContextBlocks)
       .values({ eventId, ...row })
       .onConflictDoUpdate({ target: turnContextBlocks.eventId, set: row });
   });
 
-  const turnContextFor = (eventId: string) =>
+  const turnContextFor = (
+    eventId: string
+  ): Effect.Effect<RecordedTurnContext | undefined> =>
     database
-      .select({ text: turnContextBlocks.text })
+      .select({
+        text: turnContextBlocks.text,
+        sourceConnections: turnContextBlocks.sourceConnections,
+      })
       .from(turnContextBlocks)
       .where(eq(turnContextBlocks.eventId, eventId))
       .pipe(
-        Effect.map(([row]) => row?.text),
+        Effect.map(([row]) => row),
         Effect.orDie
       );
 

@@ -74,15 +74,14 @@ export const runModelTurn = <Failure, Requirements>({
       inputs: kind.inputs,
       earlier,
     });
-    const { system, ownerContext, turnContext, messages, historyTrustLevel } =
-      sessionRequest;
+    const { system, ownerContext, turnContext, messages } = sessionRequest;
     const tracedRequest = yield* tracedRequestOf(
       { ...sessionRequest, task: kind.task, tools: kind.tools },
       redactor
     );
     const turn = { eventId, turnContext, inputs: kind.inputs };
     const trust = turnTrustGiven(
-      { ...kind, ...preparation, ...turn, historyTrustLevel },
+      { ...kind, ...preparation, ...sessionRequest, ...turn },
       earlier
     );
     const finished = turnCommitOf(session, turn, trust);

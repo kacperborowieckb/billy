@@ -1,6 +1,11 @@
 import type { AssistantContent, ModelMessage, ToolContent } from "ai";
 import { Effect } from "effect";
 
+import {
+  mergedSourceConnections,
+  sourceConnectionsOfResults,
+  toolResultsOf,
+} from "../approval/source-connections.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { leastTrusted, trustLevelOfContent } from "../notes/note.ts";
@@ -16,6 +21,8 @@ import type { StoredFormLimitValues } from "./conversation-stubs.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
 import { withTurnContext } from "./turn-context.ts";
+import { TurnProgress } from "./turn-progress.ts";
+import type { RecordedTurnContext } from "./turn-progress.ts";
 
 export type TurnEnding =
   | { readonly _tag: "Replied"; readonly text: string }
@@ -102,16 +109,25 @@ export interface FinishedTurn {
   readonly trustLevel: TrustLevel;
 }
 
+export const sourceConnectionsOfRun = (
+  recorded: RecordedTurnContext | undefined,
+  steps: readonly ModelMessage[]
+) =>
+  mergedSourceConnections([
+    recorded?.sourceConnections ?? [],
+    sourceConnectionsOfResults(toolResultsOf(steps)),
+  ]);
+
 const endingRowsOf = (
   ending: TurnEnding,
-  trustLevel: TrustLevel
+  provenance: Pick<ConversationRow, "trustLevel" | "sourceConnections">
 ): readonly ConversationRow[] =>
   ending._tag === "Replied"
     ? [
         {
           kind: "reply",
           message: { role: "assistant", content: ending.text },
-          trustLevel,
+          ...provenance,
         },
       ]
     : [];
@@ -120,7 +136,12 @@ const ownerTrustRowsOf = (
   kind: "input" | "step",
   messages: readonly ModelMessage[]
 ): readonly ConversationRow[] =>
-  messages.map((message) => ({ kind, message, trustLevel: "owner" }));
+  messages.map((message) => ({
+    kind,
+    message,
+    trustLevel: "owner",
+    sourceConnections: [],
+  }));
 
 interface StoredForm {
   readonly rows: readonly ConversationRow[];
@@ -135,6 +156,7 @@ export interface StoredFormRules {
 
 export interface TurnInConversation extends FinishedTurn {
   readonly uncompactedTrustLevel: TrustLevel;
+  readonly recordedContext: RecordedTurnContext | undefined;
 }
 
 const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
@@ -146,6 +168,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     ending,
     trustLevel: runTrustLevel,
     uncompactedTrustLevel,
+    recordedContext,
   }: TurnInConversation,
   { redactor, limits, mcpCatalog }: StoredFormRules
 ) {
@@ -171,7 +194,10 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     rows: [
       ...ownerTrustRowsOf("input", storedInputs),
       ...ownerTrustRowsOf("step", storedSteps),
-      ...endingRowsOf(ending, trustLevel),
+      ...endingRowsOf(ending, {
+        trustLevel,
+        sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
+      }),
     ],
     withStub:
       JSON.stringify([storedInputs, storedSteps]) !==
@@ -192,6 +218,9 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
     {
       ...turn,
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
+      recordedContext: yield* (yield* TurnProgress).turnContextFor(
+        turn.eventId
+      ),
     },
     {
       redactor: yield* Redactor,

@@ -95,6 +95,18 @@ export type ToolApproval<Input> =
       readonly approvalExpiryMillis?: number;
     };
 
+export interface InputDestinations<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => readonly string[];
+}
+
+const destinationsOf =
+  <Input>(destinations: InputDestinations<Input> | undefined) =>
+  (input: unknown) =>
+    destinations !== undefined && destinations.isInput(input)
+      ? destinations.of(input)
+      : [];
+
 export interface ToolCall {
   readonly toolCallId: string;
   readonly modelStepKey: number;
@@ -105,6 +117,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly description: string;
   readonly inputSchema: FlexibleSchema<Input>;
   readonly marksItsWorkUntrusted?: InputCheck<Input>;
+  readonly outsideDestinations?: InputDestinations<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -204,6 +217,7 @@ export const agentTool = <Input, Output>(
     ...classified,
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
+    outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),

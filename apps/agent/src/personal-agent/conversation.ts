@@ -32,6 +32,7 @@ export interface ConversationRow {
   readonly kind: ConversationRowKind;
   readonly message: ModelMessage;
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
 }
 
 export interface StoredConversationRow extends ConversationRow {
@@ -44,6 +45,7 @@ export interface NewSummary {
   readonly lastCompactedSequence: number;
   readonly message: ModelMessage;
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
 }
 
 const chatTextRowKinds: readonly ConversationRowKind[] = [
@@ -154,6 +156,7 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     lastCompactedSequence,
     message,
     trustLevel,
+    sourceConnections,
   }: NewSummary) =>
     database.transaction(() =>
       Effect.gen(function* replaceWithSummaryEffect() {
@@ -177,7 +180,7 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
             )
           );
         yield* writeRows(compactionId, [
-          { kind: "summary", message, trustLevel },
+          { kind: "summary", message, trustLevel, sourceConnections },
         ]);
         yield* breakMainConversationPrefix(database, "compaction");
       })
@@ -212,6 +215,7 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
         kind: conversationMessages.kind,
         message: conversationMessages.message,
         trustLevel: conversationMessages.trustLevel,
+        sourceConnections: conversationMessages.sourceConnections,
       })
       .from(conversationMessages)
       .where(

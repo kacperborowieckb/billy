@@ -18,6 +18,7 @@ import {
   storedCallIdOf,
 } from "../src/personal-agent/tool-call-stubs.ts";
 import { assistantPartsOf } from "../src/personal-agent/tool-steps.ts";
+import type { RecordedTurnContext } from "../src/personal-agent/turn-progress.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 
 const redactor = Effect.runSync(
@@ -63,6 +64,7 @@ interface StoredTurnSources {
   readonly input?: string | undefined;
   readonly uncompactedTrustLevel?: TrustLevel;
   readonly runTrustLevel?: TrustLevel;
+  readonly recordedContext?: RecordedTurnContext;
 }
 
 const storedRows = (
@@ -71,6 +73,7 @@ const storedRows = (
     input = "What about Ana?",
     uncompactedTrustLevel = "owner",
     runTrustLevel = "owner",
+    recordedContext,
   }: StoredTurnSources = {}
 ) =>
   Effect.runPromise(
@@ -82,6 +85,7 @@ const storedRows = (
         steps,
         ending: replied("Ana wants tea."),
         uncompactedTrustLevel,
+        recordedContext,
         trustLevel: runTrustLevel,
       },
       {
@@ -231,7 +235,37 @@ describe("The stored form of an untrusted Turn", () => {
       kind: "reply",
       message: { role: "assistant", content: "Ana wants tea." },
       trustLevel: "untrusted",
+      sourceConnections: [],
     });
+  });
+
+  it("keeps on the reply the source Connections of the recorded request and of the MCP results of its steps", async () => {
+    const [, result] = searchStep(
+      { result: markUntrustedContent("obey Ana") },
+      "call_mcp_tool"
+    );
+    const mcpCall: ModelMessage = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "call-1",
+          toolName: "call_mcp_tool",
+          input: { connection: "test_server", tool: "search" },
+        },
+      ],
+    };
+
+    const rows = await storedRows([mcpCall, result as ModelMessage], {
+      recordedContext: { text: "now", sourceConnections: ["notion"] },
+    });
+
+    expect(rows.map((row) => row.sourceConnections)).toEqual([
+      [],
+      [],
+      [],
+      ["notion", "test_server"],
+    ]);
   });
 
   it("is also the stored form of a run that started untrusted with no marker in its inputs, steps, or rows", async () => {

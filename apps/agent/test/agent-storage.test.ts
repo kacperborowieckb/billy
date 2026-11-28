@@ -38,6 +38,7 @@ const appendOwnerMessage = Effect.gen(function* appendEffect() {
         kind: "input",
         message: { role: "user", content: "kept" },
         trustLevel: "owner",
+        sourceConnections: [],
       },
     ],
   });

@@ -21,6 +21,7 @@ export const outcomeTool = <Input>(
   inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
   ...riskClassified("read"),
   marksItsWorkUntrusted: () => false,
+  outsideDestinationsOf: () => [],
   hasCodeWrittenInput: false,
   approvalSummaryOf: () => Effect.succeed(Option.none()),
   executeApproved: () =>

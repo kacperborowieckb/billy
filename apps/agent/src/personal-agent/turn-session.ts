@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import {
@@ -17,11 +18,12 @@ import {
 import { Conversation } from "./conversation.ts";
 import type { StoredConversationRow } from "./conversation.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
-import { storeFinishedTurn } from "./stored-turn.ts";
+import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
 import { ownerContextBlock, systemPrompt } from "./system-prompt.ts";
 import { runBlock, turnContextBlock, withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
+import type { RecordedTurnContext } from "./turn-progress.ts";
 import { writeBackMessageOf } from "./write-back.ts";
 import type { WriteBackMarker } from "./write-back.ts";
 
@@ -39,6 +41,7 @@ interface SessionRequestParts {
   readonly turnContext: string;
   readonly ownerContext: ModelMessage;
   readonly rows: readonly StoredConversationRow[];
+  readonly requestSourceConnections: readonly string[];
   readonly tail: readonly ModelMessage[];
 }
 
@@ -87,12 +90,17 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
     yield* ownerCurrentTimeText(behavior),
     situation
   );
-  yield* (yield* TurnProgress).recordTurnContext(eventId, turnContext);
+  const requestSourceConnections = sourceConnectionsOfRows(rows);
+  yield* (yield* TurnProgress).recordTurnContext(eventId, {
+    text: turnContext,
+    sourceConnections: requestSourceConnections,
+  });
   return sessionRequestOf({
     system: systemPrompt({ behavior, instructions }),
     turnContext,
     ownerContext,
     rows,
+    requestSourceConnections,
     tail: [...withTurnContext(turnContext, inputs), ...earlier],
   });
 });
@@ -105,16 +113,22 @@ const newRunBlock = Effect.fnUntraced(function* newRunBlock(
   const recentChat = yield* conversation.recentTextRows(
     behavior.sideSessionRecentChatMessages
   );
-  return runBlock(yield* ownerCurrentTimeText(behavior), [
-    recentChatSection(recentChat),
-    ...situation,
-  ]);
+  return {
+    text: runBlock(yield* ownerCurrentTimeText(behavior), [
+      recentChatSection(recentChat),
+      ...situation,
+    ]),
+    sourceConnections: sourceConnectionsOfRows(recentChat),
+  } satisfies RecordedTurnContext;
 });
 
 const recordedRunBlockOr = Effect.fnUntraced(function* recordedRunBlockOr<
   Failure,
   Requirements,
->(eventId: string, build: Effect.Effect<string, Failure, Requirements>) {
+>(
+  eventId: string,
+  build: Effect.Effect<RecordedTurnContext, Failure, Requirements>
+) {
   const progress = yield* TurnProgress;
   const recorded = yield* progress.turnContextFor(eventId);
   if (recorded !== undefined) {
@@ -141,10 +155,11 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     );
     return sessionRequestOf({
       system: systemPrompt({ behavior, instructions }),
-      turnContext: block,
+      turnContext: block.text,
       ownerContext,
       rows: [],
-      tail: [...withTurnContext(block, inputs), ...earlier],
+      requestSourceConnections: block.sourceConnections,
+      tail: [...withTurnContext(block.text, inputs), ...earlier],
     });
   }
 );
@@ -171,6 +186,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   trustLevel,
 }: SentRun) {
   const conversation = yield* Conversation;
+  const recordedContext = yield* (yield* TurnProgress).turnContextFor(eventId);
   yield* conversation.append({
     eventId,
     recordedAs,
@@ -182,6 +198,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           trustLevel,
           trustLevelOfContent([turnContext, inputs, steps, text]),
         ]),
+        sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
       },
     ],
   });
@@ -214,7 +231,7 @@ const failureNoticeWriteBackOf = Effect.fnUntraced(
       marker,
       eventId,
       recordedAs: `${eventId}:failure-notice`,
-      turnContext: yield* progress.turnContextFor(eventId),
+      turnContext: (yield* progress.turnContextFor(eventId))?.text,
       inputs: [],
       steps: yield* progress.completedFor(eventId),
       text,

@@ -28,7 +28,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
   const { eventId } = kind.event;
   yield* session.commit({
     eventId,
-    turnContext: yield* (yield* TurnProgress).turnContextFor(eventId),
+    turnContext: (yield* (yield* TurnProgress).turnContextFor(eventId))?.text,
     inputs: kind.inputs,
     steps: earlier,
     ending: unanswered,

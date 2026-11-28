@@ -5,12 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeMcpInjection, fakeMcpTools } from "../control/fake-mcp-server.ts";
 import {
   blockedCallReason,
+  untrustedCallToAnotherConnectionReason,
   untrustedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
-import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import {
+  secondTestMcpCatalogId,
+  testMcpCatalogId,
+} from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -375,6 +379,99 @@ describe(
       const [writeBack] = await writeBacksOf(ownerId);
       expect(writeBack?.trust_level).toBe("owner");
       expect(writeBack?.message).not.toContain("Test server");
+    });
+  }
+);
+
+const addSecondConnection = async (ownerId: string) =>
+  expect(
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      secondTestMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    )
+  ).toEqual({ outcome: "added" });
+
+const searchOfSecondConnection = (query: string) => ({
+  callTool: callMcpToolToolName,
+  input: {
+    connection: secondTestMcpCatalogId,
+    tool: "search",
+    arguments: { query },
+  },
+});
+
+const deniedCallToAnotherConnection = {
+  type: "execution-denied",
+  reason: untrustedCallToAnotherConnectionReason,
+};
+
+const outputsOfCalls = () =>
+  (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+    .flatMap((message) => (message.role === "tool" ? message.content : []))
+    .flatMap((part) => (part.type === "tool-result" ? [part.output] : []));
+
+describe(
+  "a read MCP call to another Connection in a Side Session",
+  multiTurnTimeout,
+  () => {
+    it.each([
+      [9963, "a Scheduled Task Turn", runScheduledTask],
+      [9964, "the Brief, a Proactive Turn", runBrief],
+    ])(
+      "is denied in %s after a result of the first Connection, which stays readable",
+      async (telegramUserId, _, run) => {
+        const ownerId = await ownerWithConnection(telegramUserId);
+        await addSecondConnection(ownerId);
+        scriptModel([
+          callOf("search", { query: "first" }),
+          searchOfSecondConnection("to the other one"),
+          callOf("search", { query: "again" }),
+          { say: "Three pages" },
+        ]);
+
+        await run(ownerId);
+
+        expect(fakeMcpServer.calls).toEqual([
+          { tool: "search", arguments: { query: "first" } },
+          { tool: "search", arguments: { query: "again" } },
+        ]);
+        expect(outputsOfCalls()).toContainEqual(deniedCallToAnotherConnection);
+        expect(await pendingApprovalCount(ownerId)).toBe(0);
+        expect(fakeTelegram.sent[1]?.body.text).toBe("Three pages");
+      }
+    );
+
+    it("is denied when the Run block quotes a reply that came from the first Connection, which stays readable", async () => {
+      const ownerId = await ownerWithConnection(9965);
+      await addSecondConnection(ownerId);
+      scriptModel([
+        callOf("search", { query: "in the chat" }),
+        { say: "Found pages" },
+      ]);
+      await telegramWebhook(
+        textUpdate({ fromUserId: 9965, text: "search my pages" })
+      );
+      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+      scriptModel([
+        searchOfSecondConnection("to the other one"),
+        callOf("search", { query: "in the task" }),
+        { say: "Three pages" },
+      ]);
+
+      await dueSchedule(ownerId, { _tag: "RunPrompt", prompt: taskPrompt });
+      await fire(ownerId, 3);
+
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "search", arguments: { query: "in the chat" } },
+        { tool: "search", arguments: { query: "in the task" } },
+      ]);
+      expect(outputsOfCalls()).toContainEqual(deniedCallToAnotherConnection);
+      expect(
+        await rowsOf<{ source_connections: string }>(
+          ownerId,
+          "SELECT source_connections FROM conversation_messages WHERE kind = 'write_back'"
+        )
+      ).toEqual([{ source_connections: JSON.stringify([testMcpCatalogId]) }]);
     });
   }
 );
