@@ -1,6 +1,7 @@
 node_modules/
 .turbo/
 .autopilot/
+.scratch/
 dist/
 coverage/
 .wrangler/
