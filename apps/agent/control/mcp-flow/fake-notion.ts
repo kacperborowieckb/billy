@@ -54,6 +54,14 @@ const answerNotionTool = (name: string, args: Record<string, unknown>) => {
     case "notion-create-pages": {
       return textResult(JSON.stringify({ pages: [created] }));
     }
+    case "notion-delete-pages": {
+      return args["user_confirmed"] === true
+        ? textResult(JSON.stringify({ trashed: args["page_ids"] }))
+        : textResult(
+            "Nothing was moved to Trash without a confirmation.",
+            true
+          );
+    }
     default: {
       return textResult(`ran ${name}`);
     }

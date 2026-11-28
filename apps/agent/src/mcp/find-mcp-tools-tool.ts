@@ -7,6 +7,7 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpToolCopy } from "./mcp-tool-copy.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
+import { mcpToolNotesOf } from "./mcp-tool-notes.ts";
 import {
   connectionDescription,
   entryOrFail,
@@ -74,6 +75,14 @@ const splitByPin = (
   unpinned: tools.filter((tool) => !isPinnedMcpTool(entry, tool)),
 });
 
+const notesOf = (
+  entry: McpCatalogEntry,
+  shown: readonly FingerprintedMcpToolCopy[]
+) => {
+  const notes = mcpToolNotesOf(entry, shown);
+  return notes.length === 0 ? {} : { notes };
+};
+
 const detailsOf = (
   entry: McpCatalogEntry,
   matches: readonly FingerprintedMcpToolCopy[]
@@ -88,6 +97,7 @@ const detailsOf = (
             JSON.stringify(unpinned.map(toolDetails))
           ),
         }),
+    ...notesOf(entry, matches),
   };
 };
 
@@ -95,10 +105,8 @@ const indexOf = (
   entry: McpCatalogEntry,
   matches: readonly FingerprintedMcpToolCopy[]
 ) => {
-  const { pinned, unpinned } = splitByPin(
-    entry,
-    matches.slice(0, maxIndexedMcpTools)
-  );
+  const shown = matches.slice(0, maxIndexedMcpTools);
+  const { pinned, unpinned } = splitByPin(entry, shown);
   return {
     index: pinned.map(toolIndexLine).join("\n"),
     ...(unpinned.length === 0
@@ -108,6 +116,7 @@ const indexOf = (
             unpinned.map(toolIndexLine).join("\n")
           ),
         }),
+    ...notesOf(entry, shown),
     notice:
       "There are many matches. Search again with more specific keywords to get the input schema of a tool.",
   };

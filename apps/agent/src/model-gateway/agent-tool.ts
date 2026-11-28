@@ -134,6 +134,7 @@ export interface ToolCall {
   readonly toolCallId: string;
   readonly modelStepKey: number;
   readonly markedUntrusted: boolean;
+  readonly approvedByOwner: boolean;
   readonly allowRuleId?: string | undefined;
 }
 
@@ -200,6 +201,7 @@ const executeApprovedOf =
               toolCallId,
               modelStepKey: 0,
               markedUntrusted: false,
+              approvedByOwner: true,
             })
           )
         );
@@ -226,6 +228,7 @@ const runAsDecided = <Input, Output>(
     {
       ...call,
       markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      approvedByOwner: false,
       ...(decision._tag === "RunUnderAllowRule"
         ? { allowRuleId: decision.allowRuleId }
         : {}),

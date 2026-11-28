@@ -21,6 +21,7 @@ const expectedLines = [
   'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"approve","status":"done"}',
   '"result":"executed"',
   '"allowRuleId":',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"approve","status":"done"}',
   "AllowRuleEnded",
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
 ];

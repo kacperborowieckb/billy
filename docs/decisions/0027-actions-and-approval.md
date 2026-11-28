@@ -10,6 +10,8 @@ Partly superseded: [0031](0031-gated-tools-resolve-their-input.md) changes the l
 
 Partly superseded: [0041](0041-allow-rules.md) changes "The gate": an `approve`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
 
+Partly superseded: [0042](0042-confirmed-calls-and-failed-call-text.md) changes "Running an approved call" and "Answer after an approved call": an approved MCP call also sends the confirmation argument of its tool, and the reply Turn of a failed call also gets the error text of the service.
+
 Changed on 2026-11-28 by [#242](https://github.com/kacperborowieckb/billy/issues/242): an approved call that settles now gets one Model Turn that answers the Owner from its outcome. See "Answer after an approved call". This meets the first "Revisit if" item.
 
 Date: 2026-11-21

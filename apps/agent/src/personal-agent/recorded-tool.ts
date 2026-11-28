@@ -17,7 +17,10 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
-type WorkCall = Pick<ToolCall, "markedUntrusted" | "allowRuleId">;
+type WorkCall = Pick<
+  ToolCall,
+  "markedUntrusted" | "approvedByOwner" | "allowRuleId"
+>;
 
 export interface RecordedToolServices {
   readonly eventId: string;
@@ -186,7 +189,7 @@ export const recordedTool = <
     execute: Effect.fnUntraced(
       function* recordedToolEffect(
         input,
-        { toolCallId, modelStepKey, markedUntrusted, allowRuleId }
+        { toolCallId, modelStepKey, ...workCall }
       ) {
         yield* progress.markModelStep(eventId, modelStepKey);
         const call = {
@@ -197,11 +200,9 @@ export const recordedTool = <
           redactor,
         };
         return yield* progress
-          .recordingToolCall(
-            call,
-            workOf(definition, input, { markedUntrusted, allowRuleId }),
-            { runsOutsideTransaction: definition.hasExternalEffect === true }
-          )
+          .recordingToolCall(call, workOf(definition, input, workCall), {
+            runsOutsideTransaction: definition.hasExternalEffect === true,
+          })
           .pipe(
             Effect.catchCause((cause) => {
               const failure = toolFailedFrom(

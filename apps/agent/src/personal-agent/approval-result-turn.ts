@@ -35,16 +35,21 @@ const ranOnApproval: ReadonlySet<PendingApproval["state"]> = new Set([
 export const failedApprovedCallMessage = (reason: string) =>
   `The approved call failed: ${reason}. Tell the Owner that it failed, and never say that it is done.`;
 
+const failedRunText = ({
+  reason,
+  detailForModel,
+}: Extract<ApprovalRunOutcome, { readonly result: "failed" }>) =>
+  detailForModel === undefined
+    ? failedApprovedCallMessage(reason)
+    : `${failedApprovedCallMessage(reason)}\n${detailForModel}`;
+
 const outputOfRun = (outcome: ApprovalRunOutcome): ToolResultPart["output"] => {
   switch (outcome.result) {
     case "executed": {
       return { type: "json", value: outcome.output as JSONValue };
     }
     case "failed": {
-      return {
-        type: "error-text",
-        value: failedApprovedCallMessage(outcome.reason),
-      };
+      return { type: "error-text", value: failedRunText(outcome) };
     }
     case "unconfirmed": {
       return { type: "error-text", value: unconfirmedToolMessage };

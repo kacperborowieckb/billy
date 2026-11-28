@@ -41,7 +41,7 @@ interface FlowRun {
 
 const expectText = (
   step: string,
-  message: FakeTelegramMessage,
+  message: Pick<FakeTelegramMessage, "text">,
   wanted: string
 ) =>
   flowCheck(
@@ -185,8 +185,46 @@ const createUnderAllowRule = Effect.fnUntraced(function* createUnderAllowRule(
   );
 });
 
+const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
+  owner,
+  observe,
+}: FlowRun) {
+  yield* Console.log("\n== 8. Move a page to Trash");
+  yield* owner.say(`notion trash ${fakeNotionPageIds.tripPlan}`);
+  yield* owner.nextMessage("trash reply");
+  const approval = yield* owner.nextMessage("Trash Approval request");
+  yield* expectText(
+    "Trash Approval request",
+    approval,
+    `Notion: move to Trash: "${fakeNotionPageIds.tripPlan}"`
+  );
+  yield* owner.press(approval, "Approve");
+  yield* expectText(
+    "Approve of the Trash call",
+    yield* owner.nextEdit("Approve of the Trash call"),
+    "Approved, done"
+  );
+  yield* owner.nextMessage("answer after the Trash call");
+  const { serverCalls } = yield* observe;
+  const calls = serverCalls.filter(
+    ({ tool }) => tool === "notion-delete-pages"
+  );
+  yield* flowCheck(
+    "Trash",
+    calls.length === 1 &&
+      isDeepStrictEqual(calls[0]?.arguments, {
+        page_ids: [fakeNotionPageIds.tripPlan],
+        user_confirmed: true,
+      }),
+    `the server got ${JSON.stringify(calls)}`
+  );
+  yield* Console.log(
+    "The fake Notion server moved the page to Trash with user_confirmed, which the Approve press set."
+  );
+});
+
 const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
-  yield* Console.log("\n== 8. Disconnect");
+  yield* Console.log("\n== 9. Disconnect");
   yield* owner.say("notion disconnect");
   yield* expectText(
     "disconnect",
@@ -240,9 +278,10 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* findAndRead(run);
   yield* proposeAndApprove(run);
   yield* createUnderAllowRule(run);
+  yield* trashWithOneApproval(run);
   yield* disconnect(run);
 
-  yield* Console.log("\n== 9. Journal");
+  yield* Console.log("\n== 10. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

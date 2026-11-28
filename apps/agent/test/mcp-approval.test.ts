@@ -1,6 +1,5 @@
 import {
   abortAllDurableObjects,
-  env,
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
@@ -8,14 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpInjection } from "../control/fake-mcp-server.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { truncatedNotice } from "../src/mcp/mcp-call-output.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { untrustedContentOpening } from "../src/notes/note.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
+import {
+  untrustedContentClosing,
+  untrustedContentOpening,
+} from "../src/notes/note.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { unconfirmedToolMessage } from "../src/personal-agent/recorded-tool.ts";
 import {
   fakeMcpLimits,
@@ -29,86 +29,25 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import {
-  addOwner,
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+  agentOf,
+  approvalsOf,
+  askForCall,
+  mcpCallOf,
+  ownerWithConnection,
+  press,
+  pressApprove,
+  say,
+  statesOf,
+  toolOutputOf,
+  waitForSentAfter,
+} from "./mcp-approval-flow.ts";
+import type { ApprovalRow } from "./mcp-approval-flow.ts";
 
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+const callOf = (tool: string, args: Record<string, unknown> = {}) =>
+  mcpCallOf(testMcpCatalogId, tool, args);
 
-interface ApprovalRow extends Record<string, SqlStorageValue> {
-  pending_approval_id: string;
-  tool_name: string;
-  summary: string;
-  state: string;
-  channel_message_id: string | null;
-}
-
-const approvalsOf = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql
-      .exec<ApprovalRow>("SELECT * FROM pending_approvals ORDER BY position")
-      .toArray()
-  );
-
-const statesOf = async (ownerId: string) => {
-  const rows = await approvalsOf(ownerId);
-  return rows.map((row) => row.state);
-};
-
-const ownerWithConnection = async (telegramUserId: number) => {
-  const ownerId = await addOwner(telegramUserId);
-  await env.MCP_HUB.getByName(ownerId).addConnection(
-    testMcpCatalogId,
-    defaultBehaviorConfig.mcpConnectTimeoutMillis
-  );
-  return ownerId;
-};
-
-const say = async (telegramUserId: number, text: string, sentSoFar: number) => {
-  await telegramWebhook(textUpdate({ fromUserId: telegramUserId, text }));
-  await vi.waitFor(() =>
-    expect(fakeTelegram.sent.length).toBeGreaterThan(sentSoFar)
-  );
-};
-
-const callOf = (tool: string, args: Record<string, unknown> = {}) => ({
-  callTool: callMcpToolToolName,
-  input: { connection: testMcpCatalogId, tool, arguments: args },
-});
-
-const toolOutputOf = () => {
-  const prompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-  const part = prompt
-    .flatMap((message) => (message.role === "tool" ? message.content : []))
-    .findLast(
-      (candidate) =>
-        candidate.type === "tool-result" &&
-        candidate.toolName === callMcpToolToolName
-    );
-  return JSON.stringify(part?.type === "tool-result" ? part.output : undefined);
-};
-
-const askFor = async (
-  userId: number,
-  tool: string,
-  args: Record<string, unknown>
-) => {
-  const ownerId = await ownerWithConnection(userId);
-  scriptModel([callOf(tool, args), { say: "This waits for your Approval." }]);
-  await say(userId, `run ${tool}`, 0);
-  const [approval] = await vi.waitFor(async () => {
-    const rows = await approvalsOf(ownerId);
-    expect(rows.filter((row) => row.state === "pending")).toHaveLength(1);
-    return rows;
-  });
-  return { ownerId, approval: approval as ApprovalRow };
-};
-
-const press = (userId: number, data: string, messageId: number) =>
-  telegramWebhook(pressUpdate({ fromUserId: userId, data, messageId }));
+const askFor = (userId: number, tool: string, args: Record<string, unknown>) =>
+  askForCall(userId, callOf(tool, args));
 
 beforeEach(() => {
   resetFakes();
@@ -398,18 +337,6 @@ const lastToolResultIdOf = (
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
 
-const pressApprove = (userId: number, approval: ApprovalRow) =>
-  press(
-    userId,
-    `approve:${approval.pending_approval_id}`,
-    Number(approval.channel_message_id)
-  );
-
-const waitForSentAfter = (sentBefore: number, count = 1) =>
-  vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(sentBefore + count), {
-    timeout: 10_000,
-  });
-
 describe("A Turn after an MCP Turn", { timeout: 40_000 }, () => {
   it("sends the offer of that Turn again, so a Yes drafts one Pending Approval for a change that an owner Turn would run at once, after a review that never reads the offer", async () => {
     const offer = "Page 1 is the Reading list. Should I rename it to Books?";
@@ -533,8 +460,8 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Renamed.");
   });
 
-  it("gives the model the failure of an approved call, never a done result", async () => {
-    const { approval } = await askFor(9973, "failing_write", {});
+  it("gives the model the failure of an approved call with the error text of the service, never a done result", async () => {
+    const { ownerId, approval } = await askFor(9973, "failing_write", {});
     scriptModel([{ say: "The write failed." }]);
 
     const sentBefore = fakeTelegram.sent.length;
@@ -545,7 +472,53 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
       failedApprovedCallMessage("The service reported an error")
     );
     expect(toolOutputOf()).toContain("error-text");
+    expect(toolOutputOf()).toContain(
+      `${untrustedContentOpening}\\nThe page cannot be written\\n${untrustedContentClosing}`
+    );
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("The write failed.");
+    expect(fakeTelegram.edits.at(-1)?.body.text).not.toContain(
+      "The page cannot be written"
+    );
+    await vi.waitFor(async () => {
+      const rows = await conversationOf(ownerId);
+      expect(rows.at(-1)).toMatchObject({ kind: "reply" });
+    });
+    expect(JSON.stringify(await conversationOf(ownerId))).not.toContain(
+      "The page cannot be written"
+    );
+  });
+
+  it("cuts the error text of a failed approved call at the size limit of a result", async () => {
+    fakeMcpLimits.resultMaxCharacters = 8;
+    const { approval } = await askFor(9979, "failing_write", {});
+    scriptModel([{ say: "The write failed." }]);
+
+    const sentBefore = fakeTelegram.sent.length;
+    await pressApprove(9979, approval);
+    await waitForSentAfter(sentBefore);
+
+    expect(toolOutputOf()).toContain("The page");
+    expect(toolOutputOf()).not.toContain("cannot be written");
+    expect(toolOutputOf()).toContain(truncatedNotice(8));
+  });
+
+  it("makes the Turn that answers a failed call untrusted, so a change call from the error text waits for a tap", async () => {
+    const { ownerId, approval } = await askFor(9983, "failing_write", {});
+    scriptModel([
+      callOf("rename_page", { id: "1", title: "Books" }),
+      { say: "The rename waits for your Approval." },
+    ]);
+
+    const sentBefore = fakeTelegram.sent.length;
+    await pressApprove(9983, approval);
+    await waitForSentAfter(sentBefore, 2);
+
+    await vi.waitFor(async () =>
+      expect(await statesOf(ownerId)).toEqual(["failed", "pending"])
+    );
+    expect(fakeMcpServer.calls.map((call) => call.tool)).toEqual([
+      "failing_write",
+    ]);
   });
 
   it("gives the model the unconfirmed outcome of an approved call that timed out", async () => {
