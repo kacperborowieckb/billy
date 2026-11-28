@@ -34,6 +34,7 @@ const ToolOutputSchema = Schema.fromJsonString(
       Schema.Array(Schema.Struct({ id: Schema.String }))
     ),
     notice: Schema.optionalKey(Schema.String),
+    status: Schema.optionalKey(Schema.String),
   })
 );
 
@@ -82,18 +83,25 @@ const read: Step = (query, toolResult) => {
   return say(`Read page ${String(page["title"])}: ${String(page["text"])}`);
 };
 
-const create: Step = (title, toolResult) =>
-  toolResult === undefined
-    ? notionCall("notion-create", "notion-create-pages", {
-        parent: { page_id: fakeNotionPageIds.readingList },
-        pages: [
-          {
-            properties: { title },
-            content: `Notes about ${title}`,
-          },
-        ],
-      })
-    : say("I asked for your Approval.");
+const create: Step = (title, toolResult) => {
+  if (toolResult === undefined) {
+    return notionCall("notion-create", "notion-create-pages", {
+      parent: { page_id: fakeNotionPageIds.readingList },
+      pages: [
+        {
+          properties: { title },
+          content: `Notes about ${title}`,
+        },
+      ],
+    });
+  }
+  const output = Option.getOrUndefined(decodeOutput(toolResult));
+  return say(
+    output?.status === "done"
+      ? `Created page ${title}.`
+      : "I asked for your Approval."
+  );
+};
 
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {

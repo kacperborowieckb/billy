@@ -2,6 +2,7 @@ import { asSchema, jsonSchema, tool } from "ai";
 import type { FlexibleSchema, JSONSchema7, Tool } from "ai";
 import { Data, Effect, Result, Schema } from "effect";
 
+import type { AllowRuleSubject } from "../approval/allow-rule.ts";
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalSummaryOf } from "../approval/approval-summary.ts";
@@ -29,7 +30,14 @@ export type RunToolEffect = <Output>(
   effect: Effect.Effect<Output, ToolFailed>
 ) => Promise<Output>;
 
-export type ToolInputGate = (input: unknown) => GateDecision;
+export interface ExecutedCall {
+  readonly toolCallId: string;
+  readonly input: unknown;
+}
+
+export type ToolExecutionGate = (
+  call: ExecutedCall
+) => Effect.Effect<GateDecision>;
 
 export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
@@ -44,7 +52,10 @@ export interface AgentTool extends GatedTool {
     frozenInput: unknown,
     toolCallId: string
   ) => Effect.Effect<unknown, ToolFailed>;
-  readonly toAiSdkTool: (runEffect: RunToolEffect, gate: ToolInputGate) => Tool;
+  readonly toAiSdkTool: (
+    runEffect: RunToolEffect,
+    gate: ToolExecutionGate
+  ) => Tool;
 }
 
 export type AgentTools = Readonly<Record<string, AgentTool>>;
@@ -107,10 +118,23 @@ const destinationsOf =
       ? destinations.of(input)
       : [];
 
+export interface InputAllowRuleSubject<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => AllowRuleSubject | undefined;
+}
+
+const allowRuleSubjectOf =
+  <Input>(subject: InputAllowRuleSubject<Input> | undefined) =>
+  (input: unknown) =>
+    subject !== undefined && subject.isInput(input)
+      ? subject.of(input)
+      : undefined;
+
 export interface ToolCall {
   readonly toolCallId: string;
   readonly modelStepKey: number;
   readonly markedUntrusted: boolean;
+  readonly allowRuleId?: string | undefined;
 }
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
@@ -118,6 +142,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly inputSchema: FlexibleSchema<Input>;
   readonly marksItsWorkUntrusted?: InputCheck<Input>;
   readonly outsideDestinations?: InputDestinations<Input>;
+  readonly allowRuleSubject?: InputAllowRuleSubject<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -185,12 +210,11 @@ interface GatedRun<Input> {
   readonly modelStepKey: number;
 }
 
-const gatedRun = <Input, Output>(
+const runAsDecided = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  gate: ToolInputGate,
+  decision: GateDecision,
   { input, ...call }: GatedRun<Input>
 ) => {
-  const decision = gate(input);
   if (decision._tag === "Deny") {
     return Effect.fail(new ToolFailed({ message: decision.reason }));
   }
@@ -199,9 +223,24 @@ const gatedRun = <Input, Output>(
     codeWrittenInput !== undefined && decision._tag === "RunCodeWrittenInput"
       ? codeWrittenInput(input)
       : input,
-    { ...call, markedUntrusted: decision._tag === "RunMarkedUntrusted" }
+    {
+      ...call,
+      markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      ...(decision._tag === "RunUnderAllowRule"
+        ? { allowRuleId: decision.allowRuleId }
+        : {}),
+    }
   );
 };
+
+const gatedRun = <Input, Output>(
+  definition: AgentToolDefinition<Input, Output>,
+  gate: ToolExecutionGate,
+  run: GatedRun<Input>
+) =>
+  gate({ toolCallId: run.toolCallId, input: run.input }).pipe(
+    Effect.flatMap((decision) => runAsDecided(definition, decision, run))
+  );
 
 export const agentTool = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>
@@ -218,6 +257,7 @@ export const agentTool = <Input, Output>(
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
+    allowRuleSubjectOf: allowRuleSubjectOf(definition.allowRuleSubject),
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),

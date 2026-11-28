@@ -3,6 +3,7 @@ import { notionAgentSummaries } from "./notion-agent-summaries.ts";
 import { notionCalendarSummaries } from "./notion-calendar-summaries.ts";
 import { notionCommentSummaries } from "./notion-comment-summaries.ts";
 import { notionDatabaseSummaries } from "./notion-database-summaries.ts";
+import { notionDeletions } from "./notion-deletions.ts";
 import { notionPageSummaries } from "./notion-page-summaries.ts";
 import { notionWorkspaceSummaries } from "./notion-workspace-summaries.ts";
 
@@ -41,11 +42,15 @@ const summarizedTools: readonly McpCatalogTool[] = Object.entries({
   ...notionWorkspaceSummaries,
   ...notionAgentSummaries,
   ...notionCalendarSummaries,
-}).map(([name, summary]) => ({
-  name,
-  riskClass: workspaceReadToolNames.has(name) ? "read" : "approve",
-  summary,
-}));
+}).map(([name, summary]) => {
+  const deletion = notionDeletions[name];
+  return {
+    name,
+    riskClass: workspaceReadToolNames.has(name) ? "read" : "approve",
+    summary,
+    ...(deletion === undefined ? {} : { deletion }),
+  };
+});
 
 export const notionCatalogEntry: McpCatalogEntry = {
   catalogId: "notion",

@@ -1,5 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
+import type { AllowRuleSubject } from "../approval/allow-rule.ts";
+import { AllowRules } from "../approval/allow-rules.ts";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { ReviewVerdict } from "../approval/tool-gate.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -100,41 +102,47 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   behavior: BehaviorConfig
 ) {
   const journal = yield* Journal;
+  const allowRules = yield* AllowRules;
   const records: ReviewRecord[] = [];
   const stopsTurn = () =>
-    records.filter((record) => record.answer === "refuse").length >=
-    behavior.autoReviewMaxRefusals;
+    records.filter(
+      (record) => record.answer === "refuse" && record.allowRuleId === undefined
+    ).length >= behavior.autoReviewMaxRefusals;
 
   const recorded = Effect.fnUntraced(function* recorded(
     { toolCallId, toolName }: ReviewedCall,
-    { answer, reason, fallback }: Reviewed
+    { answer, reason, fallback }: Reviewed,
+    allowRuleId: string | undefined
   ) {
-    const fallbackField = fallback === undefined ? {} : { fallback };
+    const causeFields = {
+      ...(fallback === undefined ? {} : { fallback }),
+      ...(allowRuleId === undefined ? {} : { allowRuleId }),
+    };
     yield* journal.append({
       _tag: "AutoReviewed",
       eventId,
       toolName,
       answer,
-      ...fallbackField,
+      ...causeFields,
     });
     records.push({
       toolCallId,
       toolName,
       answer,
       ...(reason === undefined ? {} : { reason }),
-      ...fallbackField,
+      ...causeFields,
     });
     return verdictOfReviewed({ answer, reason });
   });
 
-  const reviewed = (call: ReviewedCall) =>
+  const reviewed = (call: ReviewedCall, allowRuleId?: string) =>
     reviewByReviewer(eventId, behavior, call).pipe(
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review did not run", cause).pipe(
           Effect.as(askBecause("review_failed"))
         )
       ),
-      Effect.flatMap((outcome) => recorded(call, outcome)),
+      Effect.flatMap((outcome) => recorded(call, outcome, allowRuleId)),
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review was not recorded", cause).pipe(
           Effect.as<ReviewVerdict>({ _tag: "Ask" })
@@ -145,8 +153,39 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   const context =
     yield* Effect.context<Effect.Services<ReturnType<typeof reviewed>>>();
 
+  const activeRuleFor = (subject: AllowRuleSubject) =>
+    allowRules
+      .activeRuleFor(subject)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("The allow rule was not read", cause).pipe(
+            Effect.as(Option.none<string>())
+          )
+        )
+      );
+
+  const allowingRuleOf = Effect.fnUntraced(function* allowingRuleOf(
+    call: ReviewedCall,
+    subject: AllowRuleSubject
+  ) {
+    const rule = yield* activeRuleFor(subject);
+    if (Option.isNone(rule)) {
+      return Option.none<string>();
+    }
+    const verdict = yield* reviewed(call, rule.value);
+    if (verdict._tag !== "Allow") {
+      return Option.none<string>();
+    }
+    const stillActive = yield* activeRuleFor(subject);
+    return Option.contains(stillActive, rule.value)
+      ? stillActive
+      : Option.none<string>();
+  }, Effect.provide(context));
+
   return {
     verdictOf: (call) => reviewed(call).pipe(Effect.provide(context)),
+    activeRuleFor,
+    allowingRuleOf,
     stopsTurn,
     records: () => [...records],
     shownText: (replyText) => (stopsTurn() ? reviewStoppedNotice : replyText),

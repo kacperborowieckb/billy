@@ -1,6 +1,6 @@
 import { asSchema, jsonSchema, tool } from "ai";
 import type { FlexibleSchema } from "ai";
-import { Effect, Option } from "effect";
+import { Effect, Function, Option } from "effect";
 
 import { riskClassified } from "../approval/risk-class.ts";
 import { ToolFailed } from "./agent-tool.ts";
@@ -22,6 +22,7 @@ export const outcomeTool = <Input>(
   ...riskClassified("read"),
   marksItsWorkUntrusted: () => false,
   outsideDestinationsOf: () => [],
+  allowRuleSubjectOf: Function.constUndefined,
   hasCodeWrittenInput: false,
   approvalSummaryOf: () => Effect.succeed(Option.none()),
   executeApproved: () =>

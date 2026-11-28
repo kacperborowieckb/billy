@@ -575,10 +575,23 @@ const reviewTextOf = (review: ScriptedReview | undefined) => {
   return "text" in review ? review.text : JSON.stringify(review);
 };
 
+let releaseReviewer = Promise.resolve();
+let reviewsBeforeHold = 0;
+
+export const holdReviewer = (answeredReviews = 0) => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  releaseReviewer = promise;
+  reviewsBeforeHold = answeredReviews;
+  return () => resolve(undefined);
+};
+
 export const fakeReviewerModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-reviewer-model",
   doGenerate: async (options) => {
+    if (fakeReviewerModel.doGenerateCalls.length > reviewsBeforeHold) {
+      await releaseReviewer;
+    }
     const scripted = reviewScript.shift();
     if (scripted !== undefined && "error" in scripted) {
       throw new Error(scripted.error);
@@ -687,6 +700,8 @@ export const resetFakes = () => {
   Object.assign(fakeReviewLimits, defaultReviewLimits);
   releaseModel = Promise.resolve();
   callsBeforeHold = 0;
+  releaseReviewer = Promise.resolve();
+  reviewsBeforeHold = 0;
 };
 
 export const burstInputTexts = (...texts: readonly string[]) =>

@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 
+import { AllowRules } from "../approval/allow-rules.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
@@ -57,6 +58,7 @@ export const personalAgentLayer = (
     OwnerPreferences.layer.pipe(Layer.provide(journal)),
     ProactiveMessages.layer.pipe(Layer.provide(journal)),
     PendingApprovals.layer.pipe(Layer.provide(journal)),
+    AllowRules.layer.pipe(Layer.provide(journal)),
     Conversation.layer,
     PrefixCacheSessions.layer,
     StoredFormLimits.layer(storedFormLimits),

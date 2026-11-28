@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
+import { earliestAllowRuleExpiryAt } from "../approval/allow-rules.ts";
 import { earliestApprovalExpiryAt } from "../approval/approval-expiry.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -168,9 +169,13 @@ export const makeScheduleQueries = Effect.fnUntraced(
       earliestUnfiredDueAt,
       earliestOutcomeAlarmAt,
       earliestApprovalExpiryAt(database),
+      earliestAllowRuleExpiryAt(database),
     ]).pipe(
-      Effect.map(([dueAt, outcomeAt, expiryAt]) =>
-        earlierOf(earlierOf(dueAt, outcomeAt), expiryAt)
+      Effect.map(([dueAt, outcomeAt, approvalAt, allowRuleAt]) =>
+        earlierOf(
+          earlierOf(dueAt, outcomeAt),
+          earlierOf(approvalAt, allowRuleAt)
+        )
       )
     );
 

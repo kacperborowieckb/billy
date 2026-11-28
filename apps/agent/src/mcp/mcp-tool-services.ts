@@ -77,19 +77,22 @@ export const stateOrFail = (
     : Effect.succeed(state);
 };
 
-const copyOf = (
+export const mcpCopyOf = (
   copies: McpToolServices["copies"],
   catalogId: string,
   toolName: string
 ) => copies.get(catalogId)?.find((tool) => tool.name === toolName);
 
-interface McpCallInput {
+export interface McpCallInput {
   readonly connection: string;
   readonly tool: string;
   readonly arguments?: Readonly<Record<string, unknown>> | undefined;
 }
 
-type CallServices = Pick<McpToolServices, "catalog" | "copies" | "states">;
+export type CallServices = Pick<
+  McpToolServices,
+  "catalog" | "copies" | "states"
+>;
 
 export const callRefusalOf = (
   services: CallServices,
@@ -106,7 +109,7 @@ export const callRefusalOf = (
   if (state !== "ready") {
     return `${entry.displayName} is ${stateText[state]}. ${reconnectInstruction}`;
   }
-  const copy = copyOf(services.copies, input.connection, input.tool);
+  const copy = mcpCopyOf(services.copies, input.connection, input.tool);
   if (copy === undefined) {
     return `${entry.displayName} has no tool named ${JSON.stringify(input.tool)}. Use ${findMcpToolsToolName}.`;
   }
@@ -121,7 +124,7 @@ export const mcpCallRiskClass = (
   input: McpCallInput
 ): RiskClass => {
   const entry = mcpEntryOf(services.catalog, input.connection);
-  const copy = copyOf(services.copies, input.connection, input.tool);
+  const copy = mcpCopyOf(services.copies, input.connection, input.tool);
   if (
     entry === undefined ||
     copy === undefined ||

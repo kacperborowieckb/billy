@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
+import { McpDeletionSchema } from "./mcp-deletion.ts";
 import {
   summaryFieldPattern,
   summaryOptionalPartPattern,
@@ -59,6 +60,7 @@ const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 const McpCatalogToolSchema = Schema.Struct({
   name: Schema.String.pipe(Schema.check(Schema.isPattern(toolNamePattern))),
   riskClass: Schema.Literals(riskClasses),
+  deletion: Schema.optionalKey(McpDeletionSchema),
   fingerprint: Schema.optionalKey(
     Schema.String.pipe(Schema.check(Schema.isPattern(fingerprintPattern)))
   ),

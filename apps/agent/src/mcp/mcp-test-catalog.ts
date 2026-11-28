@@ -66,6 +66,13 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       summary: "write page {title}",
     },
     {
+      name: "trash_page",
+      fingerprint: "hOH5zulyYjlqqoEWJaWPbcTDYfqX3bkTTfxt_BENA24",
+      riskClass: "approve",
+      deletion: { _tag: "Always" },
+      summary: "move page {id} to Trash",
+    },
+    {
       name: "failing_write",
       fingerprint: "TyhFQYiQaxsLQRyxCj8hiR0umc302vPbNaM2ibAjyB4",
       riskClass: "approve",

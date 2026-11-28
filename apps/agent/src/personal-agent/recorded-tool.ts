@@ -1,6 +1,7 @@
 import type { JSONValue } from "ai";
 import { Cause, Effect, Option, Schema } from "effect";
 
+import type { AllowRuleSubject } from "../approval/allow-rule.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import {
@@ -16,6 +17,8 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
+type WorkCall = Pick<ToolCall, "markedUntrusted" | "allowRuleId">;
+
 export interface RecordedToolServices {
   readonly eventId: string;
   readonly progress: TurnProgress["Service"];
@@ -30,7 +33,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly approvalSummary?: undefined;
       readonly work: (
         input: Input,
-        call: Pick<ToolCall, "markedUntrusted">
+        call: WorkCall
       ) => Effect.Effect<Output, Failure>;
     }
   | {
@@ -40,7 +43,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly approvalSummary: (target: Target) => string;
       readonly work: (
         target: Target,
-        call: Pick<ToolCall, "markedUntrusted">
+        call: WorkCall
       ) => Effect.Effect<Output, Failure>;
     };
 
@@ -57,6 +60,7 @@ export type RecordedToolDefinition<
   readonly recordedInput?: (input: Input) => JSONValue;
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
+  readonly allowRuleSubjectOf?: (input: Input) => AllowRuleSubject | undefined;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -125,7 +129,7 @@ const workOf = <
 >(
   definition: RecordedToolDefinition<Input, Output, Failure, Target>,
   input: Input,
-  call: Pick<ToolCall, "markedUntrusted">
+  call: WorkCall
 ) =>
   definition.resolve === undefined
     ? definition.work(input, call)
@@ -170,11 +174,19 @@ export const recordedTool = <
             of: definition.outsideDestinationsOf,
           },
         }),
+    ...(definition.allowRuleSubjectOf === undefined
+      ? {}
+      : {
+          allowRuleSubject: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.allowRuleSubjectOf,
+          },
+        }),
     inputSchema: effectInputSchema(definition.inputSchema),
     execute: Effect.fnUntraced(
       function* recordedToolEffect(
         input,
-        { toolCallId, modelStepKey, markedUntrusted }
+        { toolCallId, modelStepKey, markedUntrusted, allowRuleId }
       ) {
         yield* progress.markModelStep(eventId, modelStepKey);
         const call = {
@@ -187,7 +199,7 @@ export const recordedTool = <
         return yield* progress
           .recordingToolCall(
             call,
-            workOf(definition, input, { markedUntrusted }),
+            workOf(definition, input, { markedUntrusted, allowRuleId }),
             { runsOutsideTransaction: definition.hasExternalEffect === true }
           )
           .pipe(
