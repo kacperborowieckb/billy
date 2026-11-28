@@ -1,4 +1,8 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import {
+  abortAllDurableObjects,
+  env,
+  runInDurableObject,
+} from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -353,6 +357,34 @@ describe("a pre-registered OAuth client", () => {
       expect.objectContaining({ state: "failed" }),
     ]);
   });
+
+  it.each([
+    ["is missing", undefined],
+    ["is unreadable", "not json"],
+  ])(
+    "sends no token at an Operator add while the client %s",
+    async (_name, secret) => {
+      const owner = await ownerOf();
+      await connectWithClient(owner);
+      await abortAllDurableObjects();
+      const configured = fakeOperatorClients.secret;
+      fakeOperatorClients.secret = secret;
+      const { requests } = fakeMcpServer;
+
+      const added = await hubOf(owner.ownerId).addConnection(
+        clientTestMcpCatalogId,
+        defaultBehaviorConfig.mcpConnectTimeoutMillis
+      );
+      const requestsOfAdd = fakeMcpServer.requests - requests;
+      const states = await statesOf(owner.ownerId);
+      fakeOperatorClients.secret = configured;
+
+      expect(added).toEqual({ outcome: "failed" });
+      expect(requestsOfAdd).toBe(0);
+      expect(states).toEqual([expect.objectContaining({ state: "ready" })]);
+      expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
+    }
+  );
 
   it("replaces a discovered client when the Operator adds a client for the profile", async () => {
     fakeOperatorClients.secret = undefined;

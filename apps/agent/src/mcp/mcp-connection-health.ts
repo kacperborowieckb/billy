@@ -59,6 +59,10 @@ const credentialOutcome = (credential: string | undefined): AccessOutcome => ({
   credential,
 });
 
+const credentialOf = (
+  signIn: Extract<StoredSignIn, { readonly _tag: "ApiKey" | "OAuth" }>
+) => (signIn._tag === "ApiKey" ? signIn.apiKey : signIn.tokens?.access_token);
+
 const signInRequired: AccessOutcome = { _tag: "SignInRequired" };
 
 const notConnected: AccessOutcome = { _tag: "NotConnected" };
@@ -96,11 +100,7 @@ export class McpConnectionHealth {
       const state = await this.dependencies.ledger.stateOf(entry.catalogId);
       return state === "needs_sign_in"
         ? signInRequired
-        : credentialOutcome(
-            signIn._tag === "ApiKey"
-              ? signIn.apiKey
-              : signIn.tokens?.access_token
-          );
+        : credentialOutcome(credentialOf(signIn));
     }
     return this.dependencies.entryQueue.run(entry.catalogId, () =>
       this.refreshInQueue(entry, ownerId, undefined)
@@ -118,8 +118,18 @@ export class McpConnectionHealth {
     entry: McpCatalogEntry,
     ownerId: string
   ): Promise<AccessOutcome> {
-    const credentials = await this.dependencies.credentials(ownerId);
-    return credentialOutcome(await storedCredentialOf(entry, credentials));
+    const signIn = await this.signInOf(entry, ownerId);
+    switch (signIn._tag) {
+      case "Replaced": {
+        return signInRequired;
+      }
+      case "OperatorClientUnavailable": {
+        return unavailable;
+      }
+      default: {
+        return credentialOutcome(credentialOf(signIn));
+      }
+    }
   }
 
   async admitsStoredSignInWhileQueueHeld(

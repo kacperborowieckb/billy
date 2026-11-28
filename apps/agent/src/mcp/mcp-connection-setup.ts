@@ -135,6 +135,10 @@ export class McpConnectionSetup {
       await logConnectFailure(catalogId, "not_open_to_a_connection");
       return { outcome: "failed" };
     }
+    if (!(await health.admitsStoredSignInWhileQueueHeld(entry, ownerId()))) {
+      await logConnectFailure(catalogId, "sign_in_not_current");
+      return { outcome: "failed" };
+    }
     const fresh = await health.refreshWhileQueueHeld(entry, ownerId());
     if (fresh._tag === "SignInRequired") {
       await logConnectFailure(catalogId, "sign_in_required");
