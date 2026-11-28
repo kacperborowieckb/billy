@@ -373,6 +373,15 @@ describe("the Notion entry of the MCP Catalog", () => {
     ).toHaveLength(readNotionTools.length);
   });
 
+  it("pins the reviewed definitions of exactly the reads", () => {
+    expect(
+      notionCatalogEntry.tools
+        .filter((tool) => tool.fingerprint !== undefined)
+        .map((tool) => tool.name)
+        .toSorted()
+    ).toEqual(readNotionTools.toSorted());
+  });
+
   it("asks for Approval, with its line, when the server marks a read destructive", () => {
     const destructive = { destructiveHint: true };
 
