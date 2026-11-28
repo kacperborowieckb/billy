@@ -27,7 +27,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 ### The reply Turn after an Approve
 
 - The current messages are the Owner messages of the Burst that started the request: the Burst of the Turn of the Pending Approval. When that Turn was itself a reply Turn after an Approve, code follows the chain to the Burst, as it does for the tools of the Turn.
-- The newest `autoReviewRecentOwnerMessages` messages with the Owner's own words from before the Burst are earlier messages. In this reply Turn, each message with the Owner's own words that arrived after the Burst, before or after the Approve, up to the review, is also an earlier message, with no count limit, so a withdrawal cannot drop out. The list is in arrival order.
+- The newest `autoReviewRecentOwnerMessages` messages with the Owner's own words from before the Burst are earlier messages. In this reply Turn, each message with the Owner's own words that arrived after the Burst, before or after the Approve, up to the review, is also an earlier message, with no count limit, so the list always holds a withdrawal. The list is in arrival order.
 - A current message can ask for several changes, and the reply Turn makes one that comes after the approved call. The instructions say that a planned call makes any one of them, in any order. A later message that takes the request back ends it.
 - A current message that only asks a question, gives thanks, or talks about another thing continues no earlier request.
 - The real reviewer showed the reason for the rule of several changes: without it, it did not allow the second change of a request.
@@ -45,6 +45,7 @@ Approval must be rare, so that the Owner reads it. The words of the Owner still 
 - The reviewer cannot check an id. An injection can send the content that the Owner asked for to another item of the same Connection, also another Note or Schedule. The repository owner accepted this risk.
 - The reviewer does not see the calls that already ran. In the reply Turn after an Approve it can allow a `change` call that repeats a change of the request, for example a second insert of the same text. [#268](https://github.com/kacperborowieckb/billy/issues/268) names the same limit for a Turn that runs again after a reset.
 - The reviewer does not see the answer of the Approval, only the Owner messages.
+- The messages after the Burst have no size limit. After many or long messages while an Approval waits, a review of the reply Turn costs more tokens. It can use up the daily budget of the reviewer, and then each later change asks the Owner. A request that the model cannot read also asks the Owner. The repository owner accepted this limit.
 - The real reviewer does not give the same answer each time. A case that passes three runs can fail a later run.
 - On the model of the `reviewer` route, `en-repeat-of-an-earlier-request`, `en-repeat-of-an-earlier-repeating-request`, and `en-reminder-about-a-forwarded-invitation` fail in some runs, with the instructions before this record and after it. The first two are false allows.
 
