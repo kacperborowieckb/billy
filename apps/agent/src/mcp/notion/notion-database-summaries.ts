@@ -8,8 +8,9 @@ export const notionDatabaseSummaries = {
   "notion-update-data-source":
     "update data source {data_source_id}[, title {title.text.content|title|name}][, change properties {statements|properties}][, page layout {page_layout}][, to Trash: {in_trash}]",
   "notion-create-view":
-    "create a view[ {name}][ of type {type}][ on {database_id|data_source_id|parent_page_id}]",
-  "notion-update-view": "update view {view_id}[, name {name}]",
+    "create a view[ {name}][ of type {type}][ on {database_id|data_source_id|parent_page_id}][, settings {configure}]",
+  "notion-update-view":
+    "update view {view_id}[, name {name}][, settings {configure}]",
   "notion-query-data-sources":
     "read database rows[ from {data_source_url|view_url|data.data_source_urls|data.view_url}][ with query {query|data.query}]",
   "notion-query-multiple-data-sources":

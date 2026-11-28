@@ -8,7 +8,7 @@ Partly superseded: [0039](0039-auto-review.md) builds Auto-review. A `change` ca
 
 Partly superseded: [0031](0031-gated-tools-resolve-their-input.md) changes the list of `read` tools under "Risk Class": `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change.
 
-Partly superseded: [0041](0041-allow-rules.md) changes "The gate": a `needsApproval`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+Partly superseded: [0046](0046-annotation-risk-classes.md) removes the allow rule of [0041](0041-allow-rules.md), so every `needsApproval` call needs Approval again.
 
 Partly superseded: [0042](0042-confirmed-calls-and-failed-call-text.md) changes "Running an approved call" and "Answer after an approved call": an approved MCP call also sends the confirmation argument of its tool, and the reply Turn of a failed call also gets the error text of the service.
 

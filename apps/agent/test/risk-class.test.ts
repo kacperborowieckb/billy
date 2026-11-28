@@ -1,6 +1,6 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect, Function, Predicate } from "effect";
+import { Effect, Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -99,7 +99,6 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   marksItsWorkUntrusted: () => false,
   hasCodeWrittenInput,
   outsideDestinationsOf: () => [],
-  allowRuleSubjectOf: Function.constUndefined,
 });
 
 const WideInput = z.object({ wide: z.boolean() });
@@ -219,7 +218,6 @@ describe("The gate", () => {
       marksItsWorkUntrusted: () => true,
       hasCodeWrittenInput: false,
       outsideDestinationsOf: () => [],
-      allowRuleSubjectOf: Function.constUndefined,
     };
     const untrustedCall = {
       tool,
@@ -286,7 +284,6 @@ const callToB = ({
   tool: {
     ...gatedTool(riskClassified(riskClass)),
     outsideDestinationsOf: () => ["connection-b"],
-    allowRuleSubjectOf: Function.constUndefined,
   },
   input: {},
   trustLevel,

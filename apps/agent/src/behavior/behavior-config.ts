@@ -29,7 +29,6 @@ export interface BehaviorConfig {
   readonly autoReviewTimeoutMillis: number;
   readonly autoReviewMaxRefusals: number;
   readonly autoReviewDailyTokenBudget: number;
-  readonly allowRuleMillis: number;
   readonly compactionHistoryTokenLimit: number;
   readonly compactionKeptTokens: number;
   readonly maxSummaryTokens: number;
@@ -67,7 +66,6 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   autoReviewTimeoutMillis: 45_000,
   autoReviewMaxRefusals: 3,
   autoReviewDailyTokenBudget: 200_000,
-  allowRuleMillis: 30 * 60 * 1000,
   compactionHistoryTokenLimit: 30_000,
   compactionKeptTokens: 8000,
   maxSummaryTokens: 1500,

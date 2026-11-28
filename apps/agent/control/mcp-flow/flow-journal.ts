@@ -7,7 +7,7 @@ import { flowSignInSecrets } from "./flow-sign-in-secrets.ts";
 
 type JournalEntry = FlowObservation["journal"][number];
 
-const shownTags = /^(?:Mcp|Approval|AllowRule)/u;
+const shownTags = /^(?:Mcp|Approval|AutoReviewed)/u;
 
 const lineOf = ({ _tag, eventId: _eventId, ...fields }: JournalEntry) =>
   `${String(_tag)} ${JSON.stringify(fields)}`;
@@ -16,14 +16,17 @@ const expectedLines = [
   'McpConnectionAdded {"catalogId":"notion"}',
   'McpToolCalled {"catalogId":"notion","tool":"notion-search","riskClass":"read","status":"done"}',
   'McpToolCalled {"catalogId":"notion","tool":"notion-fetch","riskClass":"read","status":"done"}',
+  'AutoReviewed {"toolName":"call_mcp_tool","answer":"allow"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"change","status":"done"}',
+  'AutoReviewed {"toolName":"call_mcp_tool","answer":"allow"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-update-page","riskClass":"change","status":"done"}',
   "ApprovalPending",
   '"answer":"approve"',
-  "AllowRuleStarted",
-  'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"needsApproval","status":"done"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-update-page","riskClass":"needsApproval","status":"done"}',
   '"result":"executed"',
-  '"allowRuleId":',
+  "ApprovalPending",
+  '"answer":"reject"',
   'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"needsApproval","status":"done"}',
-  "AllowRuleEnded",
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
   'McpConnectionAdded {"catalogId":"client_test_server"}',
   'McpConnectionAdded {"catalogId":"api_key_test_server"}',
@@ -51,7 +54,7 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
     .map(lineOf);
   yield* Console.log(
     [
-      `Journal (${observation.journal.length} entries, MCP, Approval, and allow rule entries shown):`,
+      `Journal (${observation.journal.length} entries, MCP, Approval, and Auto-review entries shown):`,
       ...lines.map((line) => `  ${line}`),
     ].join("\n")
   );

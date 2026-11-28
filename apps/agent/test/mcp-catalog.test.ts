@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
-import { mcpAllowRuleSubjectOf } from "../src/mcp/mcp-allow-rule.ts";
+import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
 import { mcpArgumentProblemOf } from "../src/mcp/mcp-arguments.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
 import {
   matchesMcpIdShape,
   mcpCatalogProblems,
-  mcpToolRiskClass,
 } from "../src/mcp/mcp-catalog.ts";
-import type { McpClassifiedTool } from "../src/mcp/mcp-catalog.ts";
+import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
 import { mcpResultIdsOf } from "../src/mcp/mcp-result-ids.ts";
+import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
+import type { McpClassifiedTool } from "../src/mcp/mcp-risk-class.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
@@ -46,10 +47,42 @@ const pinnedNotionEntry = {
   })),
 };
 
-const reviewedNotionTool = (
+const notionAnnotationsOf = (name: string) =>
+  toolCopyOf(
+    fakeNotionTools.find((tool) => tool.name === name) ?? {
+      name,
+      description: "",
+      inputSchema: {},
+    }
+  ).annotations;
+
+const notionClassOf = (
   name: string,
-  annotations: McpClassifiedTool["annotations"] = {}
-) => ({ name, fingerprint: reviewedFingerprint, annotations });
+  args: Record<string, unknown> = {},
+  fingerprint = reviewedFingerprint
+) =>
+  mcpRiskClassOf(pinnedNotionEntry, {
+    tool: { name, fingerprint, annotations: notionAnnotationsOf(name) },
+    args,
+  });
+
+const classOf = (
+  catalogEntry: typeof entry,
+  tool: McpClassifiedTool,
+  args: Record<string, unknown> = {}
+) => mcpRiskClassOf(catalogEntry, { tool, args });
+
+const profileOf = (listed: Omit<McpCatalogTool, "name">) => ({
+  ...entry,
+  tools: [{ name: "tool", ...listed }],
+});
+
+const annotatedTool = (
+  annotations: McpClassifiedTool["annotations"] = {},
+  fingerprint = reviewedFingerprint
+): McpClassifiedTool => ({ name: "tool", fingerprint, annotations });
+
+const changedFingerprint = "B".repeat(43);
 
 describe("the MCP Catalog", () => {
   it("has no problems in production or in the test-only entry", () => {
@@ -146,7 +179,7 @@ describe("the Risk Class of an MCP tool", () => {
       Object.keys(expectedClasses).toSorted()
     );
     for (const name of names) {
-      expect(mcpToolRiskClass(entry, serverTool(name)), name).toBe(
+      expect(classOf(entry, serverTool(name)), name).toBe(
         expectedClasses[name]
       );
     }
@@ -160,24 +193,115 @@ describe("the Risk Class of an MCP tool", () => {
     );
   });
 
-  it("asks for Approval for a definition with no pin or another pin, and keeps a blocked tool blocked", () => {
-    const changed = { fingerprint: reviewedFingerprint, annotations: {} };
-    const withoutPins = {
-      ...entry,
-      tools: entry.tools.map(({ name, riskClass }) => ({ name, riskClass })),
-    };
-
-    for (const name of ["search", "rename_page"]) {
-      expect(mcpToolRiskClass(entry, { name, ...changed })).toBe(
-        "needsApproval"
-      );
-      expect(mcpToolRiskClass(withoutPins, serverTool(name))).toBe(
-        "needsApproval"
-      );
+  it.each([
+    { annotations: { readOnlyHint: true }, expected: "read" },
+    {
+      annotations: { readOnlyHint: true, destructiveHint: true },
+      expected: "read",
+    },
+    { annotations: { destructiveHint: false }, expected: "change" },
+    {
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      expected: "change",
+    },
+    { annotations: {}, expected: "needsApproval" },
+    { annotations: { readOnlyHint: false }, expected: "needsApproval" },
+    { annotations: { destructiveHint: true }, expected: "needsApproval" },
+  ])(
+    "takes $expected from the annotations $annotations for a tool that the profile does not list or classify",
+    ({ annotations, expected }) => {
+      expect(classOf(entry, annotatedTool(annotations))).toBe(expected);
+      expect(classOf(profileOf({}), annotatedTool(annotations))).toBe(expected);
     }
+  );
+
+  it("lets a profile raise or lower the class of the annotations", () => {
     expect(
-      mcpToolRiskClass(entry, { name: "wipe_workspace", ...changed })
+      classOf(
+        profileOf({ riskClass: "change" }),
+        annotatedTool({ destructiveHint: true })
+      )
+    ).toBe("change");
+    expect(
+      classOf(
+        profileOf({ riskClass: "needsApproval" }),
+        annotatedTool({ readOnlyHint: true })
+      )
+    ).toBe("needsApproval");
+    expect(
+      classOf(
+        profileOf({ riskClass: "blocked" }),
+        annotatedTool({ readOnlyHint: true })
+      )
     ).toBe("blocked");
+  });
+
+  it("keeps a raise of the profile but no lowering after the reviewed definition changed", () => {
+    const changed = annotatedTool(
+      { destructiveHint: true },
+      changedFingerprint
+    );
+    const pinned = { fingerprint: reviewedFingerprint };
+
+    expect(classOf(profileOf({ ...pinned, riskClass: "read" }), changed)).toBe(
+      "needsApproval"
+    );
+    expect(
+      classOf(
+        profileOf({ ...pinned, riskClass: "blocked" }),
+        annotatedTool({ readOnlyHint: true }, changedFingerprint)
+      )
+    ).toBe("blocked");
+    expect(
+      classOf(
+        profileOf({ ...pinned, riskClass: "read" }),
+        annotatedTool({ destructiveHint: false }, changedFingerprint)
+      )
+    ).toBe("change");
+  });
+
+  it.each(["deletion", "send", "permissionChange", "payment"] as const)(
+    "asks for a call with the %s mark, whatever the annotations and the profile class say",
+    (mark) => {
+      const always = profileOf({
+        riskClass: "change",
+        [mark]: { _tag: "Always" },
+      });
+      const whenSet = profileOf({
+        [mark]: { _tag: "WhenSet", argument: "notify" },
+      });
+      const readOnly = annotatedTool({ readOnlyHint: true });
+
+      expect(classOf(always, readOnly)).toBe("needsApproval");
+      expect(classOf(whenSet, readOnly, { data: { notify: true } })).toBe(
+        "needsApproval"
+      );
+      expect(classOf(whenSet, readOnly, { notify: false })).toBe("read");
+      expect(
+        classOf(
+          profileOf({ riskClass: "blocked", [mark]: { _tag: "Always" } }),
+          readOnly
+        )
+      ).toBe("blocked");
+    }
+  );
+
+  it("takes the class of the selected value of an argument, else the class of the annotations", () => {
+    const selected = profileOf({
+      riskClassBySelection: { selector: "command", classes: { add: "change" } },
+    });
+    const destructive = annotatedTool({ destructiveHint: true });
+
+    expect(classOf(selected, destructive, { command: "add" })).toBe("change");
+    expect(classOf(selected, destructive, { command: "remove" })).toBe(
+      "needsApproval"
+    );
+    expect(classOf(selected, destructive, { command: ["add"] })).toBe(
+      "needsApproval"
+    );
+    expect(classOf(selected, destructive, { command: "toString" })).toBe(
+      "needsApproval"
+    );
   });
 
   it("refuses a fingerprint that is not a digest", () => {
@@ -189,24 +313,6 @@ describe("the Risk Class of an MCP tool", () => {
         },
       ])
     ).toHaveLength(1);
-  });
-
-  it("only raises a class for a server annotation and never lowers it", () => {
-    expect(
-      mcpToolRiskClass(entry, serverTool("search", { destructiveHint: true }))
-    ).toBe("needsApproval");
-    expect(
-      mcpToolRiskClass(
-        entry,
-        serverTool("wipe_workspace", { destructiveHint: false })
-      )
-    ).toBe("blocked");
-    expect(
-      mcpToolRiskClass(
-        entry,
-        serverTool("create_page", { readOnlyHint: true } as never)
-      )
-    ).toBe("needsApproval");
   });
 });
 
@@ -333,6 +439,7 @@ const documentedNotionTools = [
   "notion-update-enabled-skills",
   "notion-update-folder",
   "notion-update-page",
+  "notion-update-skill-settings",
   "notion-update-view",
   "notion-upload-skill",
   "notion-view-version",
@@ -360,24 +467,84 @@ const readNotionTools: readonly string[] = [
   "notion-query-multiple-data-sources",
 ];
 
+const changeNotionTools: ReadonlySet<string> = new Set([
+  "notion-convert-page-to-skill",
+  "notion-convert-to-meetings-database",
+  "notion-create-attachment",
+  "notion-create-database",
+  "notion-create-file-upload",
+  "notion-create-folder",
+  "notion-create-meeting-note",
+  "notion-create-pages",
+  "notion-create-view",
+  "notion-duplicate-page",
+  "notion-link-meeting-note-to-calendar-event",
+  "notion-restore-pages",
+  "notion-set-discussion-resolved",
+  "notion-update-enabled-skills",
+  "notion-update-view",
+]);
+
+const askingNotionTools: ReadonlySet<string> = new Set([
+  "notion-calendar-cancel-events",
+  "notion-calendar-create-events",
+  "notion-calendar-update-events",
+  "notion-create-comment",
+  "notion-create-suggested-edit",
+  "notion-delete-comment",
+  "notion-delete-databases",
+  "notion-delete-pages",
+  "notion-move-pages",
+  "notion-resolve-suggested-edit",
+  "notion-restore-version",
+  "notion-send-message-to-session",
+  "notion-set-comment-reaction",
+  "notion-spawn-session",
+  "notion-stop-session",
+  "notion-update-comment",
+  "notion-update-data-source",
+  "notion-update-folder",
+  "notion-update-page",
+  "notion-update-skill-settings",
+  "notion-upload-skill",
+]);
+
+const expectedNotionClassOf = (name: string) => {
+  if (askingNotionTools.has(name)) {
+    return "needsApproval";
+  }
+  return changeNotionTools.has(name) ? "change" : "read";
+};
+
+const pageUpdateClassOf = (
+  command: string,
+  extra: Record<string, unknown> = {}
+) =>
+  notionClassOf("notion-update-page", {
+    page_id: "page-1",
+    command,
+    ...extra,
+  });
+
 describe("the Notion entry of the MCP Catalog", () => {
-  it("lists every documented Notion tool, with read only for search, fetch, and the workspace reads", () => {
+  it("lists every known Notion tool and gives each its class from the annotations and the profile", () => {
     expect(notionCatalogEntry.serverUrl).toBe("https://mcp.notion.com/mcp");
     expect(
       notionCatalogEntry.tools.map((tool) => tool.name).toSorted()
     ).toEqual([...documentedNotionTools].toSorted());
     for (const name of documentedNotionTools) {
-      expect(
-        mcpToolRiskClass(pinnedNotionEntry, reviewedNotionTool(name)),
-        name
-      ).toBe(readNotionTools.includes(name) ? "read" : "needsApproval");
+      expect(notionClassOf(name), name).toBe(expectedNotionClassOf(name));
     }
     expect(
-      notionCatalogEntry.tools.filter((tool) => tool.riskClass === "read")
-    ).toHaveLength(readNotionTools.length);
+      notionCatalogEntry.tools.filter((tool) => tool.riskClass !== undefined)
+    ).toEqual(
+      notionCatalogEntry.tools.filter((tool) =>
+        readNotionTools.includes(tool.name)
+      )
+    );
   });
 
-  it("pins the reviewed definitions of exactly the reads", () => {
+  it("pins the reviewed definitions of exactly the reviewed reads", () => {
     expect(
       notionCatalogEntry.tools
         .filter((tool) => tool.fingerprint !== undefined)
@@ -386,15 +553,24 @@ describe("the Notion entry of the MCP Catalog", () => {
     ).toEqual(readNotionTools.toSorted());
   });
 
-  it("asks for Approval, with its line, when the server marks a read destructive", () => {
+  it("keeps a reviewed read that the server marks destructive, and asks for it after its definition changed", () => {
     const destructive = { destructiveHint: true };
 
     for (const name of readNotionTools) {
+      const reviewed = {
+        name,
+        fingerprint: reviewedFingerprint,
+        annotations: destructive,
+      };
       expect(
-        mcpToolRiskClass(
-          pinnedNotionEntry,
-          reviewedNotionTool(name, destructive)
-        ),
+        mcpRiskClassOf(pinnedNotionEntry, { tool: reviewed, args: {} }),
+        name
+      ).toBe("read");
+      expect(
+        mcpRiskClassOf(pinnedNotionEntry, {
+          tool: { ...reviewed, fingerprint: changedFingerprint },
+          args: {},
+        }),
         name
       ).toBe("needsApproval");
     }
@@ -403,12 +579,95 @@ describe("the Notion entry of the MCP Catalog", () => {
     ).toBe("Notion: list recent pages");
   });
 
-  it("has a summary template for every tool that needs Approval", () => {
-    const withoutTemplate = notionCatalogEntry.tools.filter(
-      (tool) => tool.riskClass !== "read" && tool.summary === undefined
-    );
+  it("lets a page update run with no Approval only when it adds content and cannot delete any", () => {
+    expect(pageUpdateClassOf("insert_content")).toBe("change");
+    expect(
+      pageUpdateClassOf("insert_content", { allow_deleting_content: false })
+    ).toBe("change");
+    expect(
+      pageUpdateClassOf("insert_content", { allow_deleting_content: true })
+    ).toBe("needsApproval");
+    for (const command of [
+      "update_properties",
+      "update_content",
+      "replace_content",
+      "apply_template",
+      "update_verification",
+    ]) {
+      expect(pageUpdateClassOf(command), command).toBe("needsApproval");
+    }
+  });
 
-    expect(withoutTemplate).toEqual([]);
+  it.each([
+    '<mention-user url="user://1f2e">Ana</mention-user>',
+    '<mention url="USER://1f2e" />',
+    "space_permission_group-141083e9",
+  ])("asks for a page write that mentions people: %s", (mention) => {
+    expect(
+      pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
+    ).toBe("needsApproval");
+    for (const name of [
+      "notion-create-pages",
+      "notion-create-meeting-note",
+      "notion-create-database",
+    ]) {
+      expect(
+        notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
+        name
+      ).toBe("needsApproval");
+    }
+  });
+
+  it.each([
+    ["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"],
+    ["9F8B1C3E5D2A4C7B9E1F6A4D2B8C0E13"],
+    '["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"]',
+  ])(
+    "asks for a page whose property holds an id, which can name a person: %j",
+    (assignee) => {
+      expect(
+        notionClassOf("notion-create-pages", {
+          pages: [{ properties: { title: "Task", Assignee: assignee } }],
+        })
+      ).toBe("needsApproval");
+    }
+  );
+
+  it("keeps a database page with no id in its properties as change", () => {
+    expect(
+      notionClassOf("notion-create-pages", {
+        parent: { data_source_id: "9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13" },
+        pages: [{ properties: { title: "Task", Priority: "High" } }],
+      })
+    ).toBe("change");
+  });
+
+  it("keeps a page write that mentions only a page as change", () => {
+    const content =
+      '<mention-page url="https://www.notion.so/1f2e">Plan</mention-page>';
+
+    expect(pageUpdateClassOf("insert_content", { content })).toBe("change");
+    expect(notionClassOf("notion-create-pages", { pages: [{ content }] })).toBe(
+      "change"
+    );
+  });
+
+  it.each(["notion-create-view", "notion-update-view"])(
+    "asks for %s when it sets the view settings, which can change who may use a form",
+    (name) => {
+      expect(
+        notionClassOf(name, { configure: "FORM PERMISSIONS editor" })
+      ).toBe("needsApproval");
+      expect(notionClassOf(name, { name: "Board" })).toBe("change");
+    }
+  );
+
+  it("has a summary template for every tool except search and fetch", () => {
+    const withoutTemplate = notionCatalogEntry.tools
+      .filter((tool) => tool.summary === undefined)
+      .map((tool) => tool.name);
+
+    expect(withoutTemplate).toEqual(["notion-search", "notion-fetch"]);
   });
 
   it.each([
@@ -633,70 +892,5 @@ describe("the check of MCP arguments", () => {
 
     expect(problem).not.toContain("IGNORE");
     expect(problem).toContain("fails");
-  });
-});
-
-const notionSubjectOf = (
-  tool: string,
-  args: Record<string, unknown> = {},
-  annotations: { readonly destructiveHint?: boolean } = {}
-) =>
-  mcpAllowRuleSubjectOf(
-    {
-      catalog: [notionCatalogEntry],
-      states: new Map([["notion", "ready" as const]]),
-      copies: new Map([
-        [
-          "notion",
-          [
-            {
-              name: tool,
-              description: "A Notion tool",
-              inputSchema: { type: "object" },
-              annotations,
-              fingerprint: reviewedFingerprint,
-            },
-          ],
-        ],
-      ]),
-    },
-    { connection: "notion", tool, arguments: args }
-  );
-
-describe("a tool that can start an allow rule", () => {
-  it("is a listed needsApproval tool, also one with no pin", () => {
-    expect(
-      notionSubjectOf("notion-update-page", { page_id: "1" })
-    ).toMatchObject({ catalogId: "notion", tool: "notion-update-page" });
-    expect(
-      notionSubjectOf("notion-update-page", { allow_deleting_content: false })
-    ).toBeDefined();
-  });
-
-  it.each([
-    "notion-delete-pages",
-    "notion-delete-databases",
-    "notion-delete-comment",
-    "notion-calendar-cancel-events",
-    "notion-restore-version",
-    "notion-update-folder",
-    "notion-update-data-source",
-  ])("is never the delete or trash tool %s", (tool) => {
-    expect(notionSubjectOf(tool)).toBeUndefined();
-  });
-
-  it("is no call that can delete content, no destructive tool, and no tool that the catalog does not list", () => {
-    expect(
-      notionSubjectOf("notion-update-page", { allow_deleting_content: true })
-    ).toBeUndefined();
-    expect(
-      notionSubjectOf("notion-update-page", {
-        data: { allow_deleting_content: true },
-      })
-    ).toBeUndefined();
-    expect(
-      notionSubjectOf("notion-update-page", {}, { destructiveHint: true })
-    ).toBeUndefined();
-    expect(notionSubjectOf("notion-new-tool")).toBeUndefined();
   });
 });

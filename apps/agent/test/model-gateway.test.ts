@@ -604,7 +604,7 @@ describe("The gate in the Model Gateway", () => {
     const kept: string[] = [];
     const { execute } = keepWordTool(kept, "blocked").toAiSdkTool(
       runToolEffect(Effect.runPromise),
-      () => Effect.succeed({ _tag: "Run" })
+      () => ({ _tag: "Run" })
     );
 
     await expect(

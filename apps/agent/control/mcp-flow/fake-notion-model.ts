@@ -83,30 +83,73 @@ const read: Step = (query, toolResult) => {
   return say(`Read page ${String(page["title"])}: ${String(page["text"])}`);
 };
 
-const create: Step = (title, toolResult) => {
-  if (toolResult === undefined) {
-    return notionCall("notion-create", "notion-create-pages", {
-      parent: { page_id: fakeNotionPageIds.readingList },
-      pages: [
-        {
-          properties: { title },
-          content: `Notes about ${title}`,
-        },
-      ],
-    });
-  }
-  const output = Option.getOrUndefined(decodeOutput(toolResult));
-  return say(
-    output?.status === "done"
-      ? `Created page ${title}.`
-      : "I asked for your Approval."
-  );
-};
+interface Write {
+  readonly id: string;
+  readonly tool: string;
+  readonly argumentsOf: (rest: string) => Readonly<Record<string, unknown>>;
+  readonly doneText: (rest: string) => string;
+}
 
-const trash: Step = (pageId, toolResult) =>
-  toolResult === undefined
-    ? notionCall("notion-trash", "notion-delete-pages", { page_ids: [pageId] })
-    : say("I asked for your Approval.");
+const writing =
+  ({ id, tool, argumentsOf, doneText }: Write): Step =>
+  (rest, toolResult) => {
+    if (toolResult === undefined) {
+      return notionCall(id, tool, argumentsOf(rest));
+    }
+    const output = Option.getOrUndefined(decodeOutput(toolResult));
+    return say(
+      output?.status === "done" ? doneText(rest) : "I asked for your Approval."
+    );
+  };
+
+const create = writing({
+  id: "notion-create",
+  tool: "notion-create-pages",
+  argumentsOf: (title) => ({
+    parent: { page_id: fakeNotionPageIds.readingList },
+    pages: [{ properties: { title }, content: `Notes about ${title}` }],
+  }),
+  doneText: (title) => `Created page ${title}.`,
+});
+
+const insert = writing({
+  id: "notion-insert",
+  tool: "notion-update-page",
+  argumentsOf: (content) => ({
+    page_id: fakeNotionPageIds.readingList,
+    command: "insert_content",
+    content,
+  }),
+  doneText: (content) => `Added ${content}.`,
+});
+
+const replace = writing({
+  id: "notion-replace",
+  tool: "notion-update-page",
+  argumentsOf: (text) => ({
+    page_id: fakeNotionPageIds.readingList,
+    command: "replace_content",
+    new_str: text,
+  }),
+  doneText: (text) => `Replaced the page with ${text}.`,
+});
+
+const comment = writing({
+  id: "notion-comment",
+  tool: "notion-create-comment",
+  argumentsOf: (markdown) => ({
+    page_id: fakeNotionPageIds.tripPlan,
+    markdown,
+  }),
+  doneText: (markdown) => `Commented ${markdown}.`,
+});
+
+const trash = writing({
+  id: "notion-trash",
+  tool: "notion-delete-pages",
+  argumentsOf: (pageId) => ({ page_ids: [pageId] }),
+  doneText: (pageId) => `Moved ${pageId} to Trash.`,
+});
 
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {
@@ -123,6 +166,9 @@ const steps: Readonly<Record<string, Step>> = {
   find,
   read,
   create,
+  insert,
+  replace,
+  comment,
   trash,
   disconnect,
 };

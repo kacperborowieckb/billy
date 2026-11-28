@@ -75,6 +75,9 @@ const documentedInputSchemas: Readonly<
     },
     ["pages"]
   ),
+  "notion-create-comment": objectSchema({ page_id: text, markdown: text }, [
+    "page_id",
+  ]),
   "notion-delete-pages": objectSchema(
     { page_ids: texts, user_confirmed: flag },
     ["page_ids"]
@@ -137,10 +140,56 @@ const documentedInputSchemas: Readonly<
   },
 };
 
-const readOnlyTools: ReadonlySet<string> = new Set([
-  "notion-search",
-  "notion-fetch",
+const destructiveWriteTools: ReadonlySet<string> = new Set([
+  "notion-calendar-cancel-events",
+  "notion-calendar-create-events",
+  "notion-calendar-update-events",
+  "notion-delete-comment",
+  "notion-delete-databases",
+  "notion-delete-pages",
+  "notion-move-pages",
+  "notion-resolve-suggested-edit",
+  "notion-restore-version",
+  "notion-send-message-to-session",
+  "notion-spawn-session",
+  "notion-stop-session",
+  "notion-update-comment",
+  "notion-update-data-source",
+  "notion-update-folder",
+  "notion-update-page",
+  "notion-upload-skill",
 ]);
+
+const otherWriteTools: ReadonlySet<string> = new Set([
+  "notion-convert-page-to-skill",
+  "notion-convert-to-meetings-database",
+  "notion-create-attachment",
+  "notion-create-comment",
+  "notion-create-database",
+  "notion-create-file-upload",
+  "notion-create-folder",
+  "notion-create-meeting-note",
+  "notion-create-pages",
+  "notion-create-suggested-edit",
+  "notion-create-view",
+  "notion-duplicate-page",
+  "notion-link-meeting-note-to-calendar-event",
+  "notion-restore-pages",
+  "notion-set-comment-reaction",
+  "notion-set-discussion-resolved",
+  "notion-update-enabled-skills",
+  "notion-update-skill-settings",
+  "notion-update-view",
+]);
+
+const annotationsOf = (name: string) => {
+  if (destructiveWriteTools.has(name)) {
+    return { readOnlyHint: false, destructiveHint: true };
+  }
+  return otherWriteTools.has(name)
+    ? { readOnlyHint: false, destructiveHint: false }
+    : { readOnlyHint: true, destructiveHint: false };
+};
 
 const descriptionOf = (name: string) => {
   const sentence = `${name.replaceAll("-", " ")}: reads or changes the Notion workspace of the signed-in user. `;
@@ -156,5 +205,5 @@ export const fakeNotionTools: readonly FakeMcpTool[] =
     inputSchema:
       documentedInputSchemas[name] ??
       objectSchema({ page_id: text, query: text }, []),
-    ...(readOnlyTools.has(name) ? { annotations: { readOnlyHint: true } } : {}),
+    annotations: annotationsOf(name),
   }));

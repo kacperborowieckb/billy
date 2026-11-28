@@ -97,44 +97,24 @@ const ownerApprovalRequestOf = (part: StepContentPart) =>
     ? part
     : undefined;
 
-const requestedCallOf = (
-  part: StepContentPart,
-  reopenedCallIds: ReadonlySet<string>
-): readonly ApprovalRequestedCall[] => {
-  if (part.type === "tool-call" && reopenedCallIds.has(part.toolCallId)) {
-    return [
-      { callId: part.toolCallId, name: part.toolName, input: part.input },
-    ];
-  }
-  const request = ownerApprovalRequestOf(part);
-  return request === undefined
-    ? []
-    : [
-        {
-          callId: request.toolCall.toolCallId,
-          name: request.toolCall.toolName,
-          input: request.toolCall.input,
-          ...(request.reason === undefined
-            ? {}
-            : { reviewerReason: request.reason }),
-        },
-      ];
-};
-
 export const approvalRequestedCallsOf = (
-  step: StepResult<ToolSet>,
-  reopenedCallIds: ReadonlySet<string>
-): readonly ApprovalRequestedCall[] => {
-  const callOrder = step.content.flatMap((part) =>
-    part.type === "tool-call" ? [part.toolCallId] : []
-  );
-  return step.content
-    .flatMap((part) => requestedCallOf(part, reopenedCallIds))
-    .toSorted(
-      (left, right) =>
-        callOrder.indexOf(left.callId) - callOrder.indexOf(right.callId)
-    );
-};
+  step: StepResult<ToolSet>
+): readonly ApprovalRequestedCall[] =>
+  step.content.flatMap((part) => {
+    const request = ownerApprovalRequestOf(part);
+    return request === undefined
+      ? []
+      : [
+          {
+            callId: request.toolCall.toolCallId,
+            name: request.toolCall.toolName,
+            input: request.toolCall.input,
+            ...(request.reason === undefined
+              ? {}
+              : { reviewerReason: request.reason }),
+          },
+        ];
+  });
 
 export const pendingToolCallsOf = (
   step: StepResult<ToolSet>
@@ -156,39 +136,6 @@ export const pendingToolCallsOf = (
         ]
       : []
   );
-};
-
-const withoutResultsOf = (
-  message: ModelMessage,
-  callIds: ReadonlySet<string>
-): readonly ModelMessage[] => {
-  if (message.role !== "tool") {
-    return [message];
-  }
-  const content = message.content.filter(
-    (part) => part.type !== "tool-result" || !callIds.has(part.toolCallId)
-  );
-  return content.length === 0 ? [] : [{ ...message, content }];
-};
-
-export const reopenedCalls = (
-  steps: readonly ModelStep[],
-  callIds: ReadonlySet<string>
-): readonly ModelStep[] => {
-  const last = steps.at(-1);
-  if (last === undefined || callIds.size === 0) {
-    return steps;
-  }
-  return [
-    ...steps.slice(0, -1),
-    {
-      ...last,
-      toolCalls: last.toolCalls.filter(({ callId }) => !callIds.has(callId)),
-      responseMessages: last.responseMessages.flatMap((message) =>
-        withoutResultsOf(message, callIds)
-      ),
-    },
-  ];
 };
 
 export const modelStepOf = (

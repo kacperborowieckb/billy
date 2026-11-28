@@ -59,7 +59,6 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   channelMessageId: "message-1",
   result: null,
   reviewerReason: null,
-  allowRuleFingerprint: null,
 });
 
 const nothingOpen: OpenItems = {

@@ -23,9 +23,11 @@ import {
   fakeMcpServer,
   fakeMcpServerUrl,
   fakeModel,
+  fakeReviewerModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
+  scriptReviewer,
 } from "./fakes.ts";
 import { logTextOf } from "./log-text.ts";
 import {
@@ -200,7 +202,7 @@ describe("a pinned MCP tool definition", () => {
 });
 
 describe("a changed MCP tool definition", () => {
-  it("comes inside the marker, and its read call waits for Approval", async () => {
+  it("comes inside the marker, and its read call still runs when the server marks it read only", async () => {
     fakeMcpServer.useTools(
       toolsWith("search", { description: changedDescription })
     );
@@ -208,17 +210,15 @@ describe("a changed MCP tool definition", () => {
     scriptModel([
       find("search fetch"),
       callOf("search", { query: "pages" }),
-      { say: "The search waits." },
+      { say: "Found the pages." },
     ]);
 
     await say(9973, "search my pages");
 
-    await vi.waitFor(async () =>
-      expect(await pendingApprovalsOf(ownerId)).toEqual([
-        expect.objectContaining({ trust_level: "untrusted" }),
-      ])
+    await vi.waitFor(() =>
+      expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["search"])
     );
-    expect(fakeMcpServer.calls).toEqual([]);
+    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     const output = JSON.parse(toolOutputOf(findMcpToolsToolName)) as {
       readonly value: {
         readonly tools: readonly { readonly name: string }[];
@@ -230,13 +230,14 @@ describe("a changed MCP tool definition", () => {
     expect(output.value.unpinnedTools).toContain(changedDescription);
   });
 
-  it("asks for Approval for a read call also with no search before it", async () => {
+  it("loses the class of the profile, so a read with no mark of the server waits for Approval", async () => {
     fakeMcpServer.useTools(
       toolsWith("search", {
         inputSchema: {
           type: "object",
           properties: { query: { type: "string" }, notes: { type: "string" } },
         },
+        annotations: {},
       })
     );
     const ownerId = await ownerWithConnection(9974);
@@ -252,6 +253,39 @@ describe("a changed MCP tool definition", () => {
     );
     expect(fakeMcpServer.calls).toEqual([]);
   });
+
+  it.each([
+    { userId: 9978, answer: "allow" as const, calls: 1, approvals: 0 },
+    { userId: 9979, answer: "ask" as const, calls: 0, approvals: 1 },
+  ])(
+    "makes the Turn untrusted, so Auto-review decides a change call: $answer",
+    async ({ userId, answer, calls, approvals }) => {
+      fakeMcpServer.useTools(
+        toolsWith("hidden_new_tool", {
+          annotations: { destructiveHint: false },
+        })
+      );
+      fakeMcpServer.listHiddenTools();
+      const ownerId = await ownerWithConnection(userId);
+      scriptReviewer([
+        answer === "allow" ? { answer } : { answer, reason: "Not asked" },
+      ]);
+      scriptModel([
+        find("hidden"),
+        callOf("hidden_new_tool"),
+        { say: "Done." },
+      ]);
+
+      await say(userId, "run the new tool");
+
+      await vi.waitFor(async () =>
+        expect(await storedConversationOf(ownerId)).toContain("Done.")
+      );
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+      expect(fakeMcpServer.calls).toHaveLength(calls);
+      expect(await pendingApprovalsOf(ownerId)).toHaveLength(approvals);
+    }
+  );
 
   it("splits the short index by pin", async () => {
     fakeMcpServer.listHiddenTools();

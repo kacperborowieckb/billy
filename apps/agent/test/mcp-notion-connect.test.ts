@@ -103,12 +103,13 @@ describe("the log of a tool catalog copy", () => {
     log.mockRestore();
 
     const logged = lines.find((line) => line.includes("MCP tool catalog"));
-    expect(logged).toContain('"toolCount":74');
+    expect(logged).toContain('"toolCount":75');
     expect(logged).toContain('"notInCatalog":["notion-new-tool"]');
     expect(logged).toContain('"catalogToolsNotListed":["notion-get-self"]');
-    expect(logged).toContain(
-      '"markedReadOnly":["notion-search","notion-fetch","notion-new-tool"]'
+    expect(logged).toMatch(
+      /"markedReadOnly":\["notion-search","notion-fetch",[^\]]*"notion-new-tool"\]/u
     );
+    expect(logged).toMatch(/"markedDestructive":\[[^\]]*"notion-update-page"/u);
     expect(logged).not.toContain("private description");
   });
 });

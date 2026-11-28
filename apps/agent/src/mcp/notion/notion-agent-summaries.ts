@@ -15,6 +15,8 @@ export const notionAgentSummaries = {
     "start an agent session[ with {agent_url|agent|agent_id}][: {message|prompt|instructions}]",
   "notion-send-message-to-session":
     "send {message|prompt} to session {session_url}",
+  "notion-update-skill-settings":
+    "change settings of Skill {skill_url}[, enabled: {settings.enabled}][, use by connected agents: {settings.use_in_connected_agents}]",
   "notion-get-session-status": "check session {session_url}",
   "notion-wait-session": "wait for session {session_url}",
   "notion-stop-session": "stop session {session_url}",

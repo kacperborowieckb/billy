@@ -1,6 +1,6 @@
 # 0041: An Approve allows the same tool for 30 minutes
 
-Status: accepted
+Status: superseded by [0046](0046-annotation-risk-classes.md)
 
 Date: 2026-11-28
 

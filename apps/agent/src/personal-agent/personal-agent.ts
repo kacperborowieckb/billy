@@ -1,7 +1,6 @@
 import { Agent, getAgentByName } from "agents";
 import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 
-import { AllowRules } from "../approval/allow-rules.ts";
 import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -183,14 +182,6 @@ export class PersonalAgent extends Agent<Env> {
         Effect.provide(this.turnServices(this.env, this.ownerId)),
         Effect.catchCause((cause) =>
           Effect.logError("The due Pending Approvals did not expire", cause)
-        )
-      )
-    );
-    await this.runtime.runPromise(
-      AllowRules.pipe(
-        Effect.flatMap((allowRules) => allowRules.endExpired),
-        Effect.catchCause((cause) =>
-          Effect.logError("The expired allow rules did not end", cause)
         )
       )
     );

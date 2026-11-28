@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
+import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
-import { McpDeletionSchema } from "./mcp-deletion.ts";
+import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
   summaryFieldPattern,
@@ -62,8 +62,9 @@ const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 
 const McpCatalogToolSchema = Schema.Struct({
   name: Schema.String.pipe(Schema.check(Schema.isPattern(toolNamePattern))),
-  riskClass: Schema.Literals(riskClasses),
-  deletion: Schema.optionalKey(McpDeletionSchema),
+  riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
+  riskClassBySelection: Schema.optionalKey(McpSelectedRiskClassSchema),
+  ...mcpAlwaysAskFields,
   confirmationArgument: Schema.optionalKey(
     Schema.String.pipe(Schema.check(Schema.isPattern(fieldNamePattern)))
   ),
@@ -182,39 +183,7 @@ export const mcpPinsOf = (entry: McpCatalogEntry) =>
     )
   );
 
-export interface McpClassifiedTool {
-  readonly name: string;
-  readonly fingerprint: string;
-  readonly annotations: {
-    readonly destructiveHint?: boolean | undefined;
-  };
-}
-
 export const isPinnedMcpTool = (
   entry: McpCatalogEntry,
-  { name, fingerprint }: Pick<McpClassifiedTool, "name" | "fingerprint">
+  { name, fingerprint }: { readonly name: string; readonly fingerprint: string }
 ) => mcpCatalogToolOf(entry, name)?.fingerprint === fingerprint;
-
-const raisedBy = (
-  declared: RiskClass,
-  entry: McpCatalogEntry,
-  tool: McpClassifiedTool
-) => {
-  if (declared === "blocked") {
-    return declared;
-  }
-  return tool.annotations.destructiveHint === true ||
-    !isPinnedMcpTool(entry, tool)
-    ? "needsApproval"
-    : declared;
-};
-
-export const mcpToolRiskClass = (
-  entry: McpCatalogEntry,
-  tool: McpClassifiedTool
-): RiskClass =>
-  raisedBy(
-    mcpCatalogToolOf(entry, tool.name)?.riskClass ?? "needsApproval",
-    entry,
-    tool
-  );

@@ -4,7 +4,7 @@ Status: accepted
 
 Partly superseded: [0040](0040-source-connections.md) changes "When the reviewer runs": a call to a Connection that is not a source never goes to the reviewer.
 
-Partly superseded: [0041](0041-allow-rules.md) changes "When the reviewer runs": a `needsApproval`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+Partly superseded: [0046](0046-annotation-risk-classes.md) changes "When the reviewer runs": a write to an external service can be `change`, so Auto-review can allow it. It also removes the allow rule of [0041](0041-allow-rules.md).
 
 Date: 2026-11-28
 
