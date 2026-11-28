@@ -57,6 +57,7 @@ const operatorClientsOf = (
     readonly client_id: string;
     readonly client_secret?: string;
     readonly issuer?: string;
+    readonly token_endpoint_auth_method?: string;
   }
 ) => JSON.stringify({ [catalogId]: { issuer, ...client } });
 
@@ -257,6 +258,51 @@ describe("a pre-registered OAuth client", () => {
     );
   });
 
+  it("authenticates with the method that the client is registered for", async () => {
+    fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+      client_id: clientId,
+      client_secret: clientSecret,
+      token_endpoint_auth_method: "client_secret_post",
+    });
+    oauth.acceptOnlyClient({
+      clientId,
+      clientSecret,
+      method: "client_secret_post",
+    });
+    oauth.advertiseAuthMethods(["client_secret_basic", "client_secret_post"]);
+    const owner = await ownerOf();
+
+    await connectWithClient(owner);
+
+    expect(
+      oauth.tokenRequests.map((request) => request["client_secret"])
+    ).toEqual([clientSecret]);
+    expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
+  });
+
+  it.each([
+    ["issuer", { issuer: "https://login.other.example" }],
+    ["registered method", { token_endpoint_auth_method: "client_secret_post" }],
+  ])(
+    "removes the tokens after a change of the %s of the client",
+    async (_name, change) => {
+      const owner = await ownerOf();
+      await connectWithClient(owner);
+      fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+        client_id: clientId,
+        client_secret: clientSecret,
+        ...change,
+      });
+
+      const refused = await callOf(owner.ownerId, clientTestMcpCatalogId);
+
+      expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
+      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([
+        `client:${clientTestMcpCatalogId}`,
+      ]);
+    }
+  );
+
   it("sends no client authentication for a client with no secret", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
       client_id: clientId,
@@ -292,6 +338,17 @@ describe("a pre-registered OAuth client", () => {
           client_id: clientId,
           client_secret: clientSecret,
           issuer: "https://login.other.example",
+        });
+      },
+    ],
+    [
+      "has a client registered for a method that the server does not support",
+      () => {
+        oauth.advertiseAuthMethods(["client_secret_basic"]);
+        fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+          client_id: clientId,
+          client_secret: clientSecret,
+          token_endpoint_auth_method: "client_secret_post",
         });
       },
     ],

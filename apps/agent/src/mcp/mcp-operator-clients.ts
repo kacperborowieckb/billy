@@ -1,9 +1,14 @@
 import { Option, Schema } from "effect";
 
+import { secretMethodNames } from "./oauth-secret-method.ts";
+
 const OperatorClientSchema = Schema.Struct({
   issuer: Schema.NonEmptyString,
   client_id: Schema.NonEmptyString,
   client_secret: Schema.optionalKey(Schema.NonEmptyString),
+  token_endpoint_auth_method: Schema.optionalKey(
+    Schema.Literals(secretMethodNames)
+  ),
 });
 
 export type OperatorClient = typeof OperatorClientSchema.Type;

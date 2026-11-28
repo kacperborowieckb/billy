@@ -1,8 +1,10 @@
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type {
+  OperatorClient,
   OperatorClientLookup,
   OperatorClients,
 } from "./mcp-operator-clients.ts";
+import { secretMethodOfName } from "./oauth-secret-method.ts";
 import type {
   SealedCredentials,
   StoredClient,
@@ -42,14 +44,19 @@ const signInOfStanding = (standing: ClientStanding, current: StoredSignIn) => {
   }
 };
 
-const isSameClient = (
+const usesRegisteredMethod = (
   stored: StoredClient,
-  lookup: OperatorClientLookup & { readonly _tag: "Configured" }
+  { token_endpoint_auth_method: registered }: OperatorClient
 ) =>
+  registered === undefined ||
+  stored.client_auth_method === secretMethodOfName(registered);
+
+const isSameClient = (stored: StoredClient, client: OperatorClient) =>
   stored.registration === "pre_registered" &&
-  stored.issuer === lookup.client.issuer &&
-  stored.client_id === lookup.client.client_id &&
-  stored.client_secret === lookup.client.client_secret;
+  stored.issuer === client.issuer &&
+  stored.client_id === client.client_id &&
+  stored.client_secret === client.client_secret &&
+  usesRegisteredMethod(stored, client);
 
 export type ClientStanding =
   | "current"
@@ -68,7 +75,7 @@ export const clientStandingOf = (
     entry.signIn?._tag === "PreRegisteredClient" ||
     client?.registration === "pre_registered";
   if (lookup._tag === "Configured") {
-    return client !== undefined && isSameClient(client, lookup)
+    return client !== undefined && isSameClient(client, lookup.client)
       ? "current"
       : "replaced";
   }

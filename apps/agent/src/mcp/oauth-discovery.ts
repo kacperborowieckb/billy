@@ -5,6 +5,11 @@ import type { OperatorClient } from "./mcp-operator-clients.ts";
 import { refusedReasonOf } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
+import {
+  secretMethodNames,
+  secretMethodOfName,
+} from "./oauth-secret-method.ts";
+import type { SecretMethodName } from "./oauth-secret-method.ts";
 
 const ProtectedResourceSchema = Schema.Struct({
   authorization_servers: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -158,24 +163,31 @@ const matchingMetadata = async (
 const isHttps = (value: string) =>
   URL.canParse(value) && new URL(value).protocol === "https:";
 
-const secretMethodOf = (server: AuthorizationServer) => {
+const secretMethodOf = (
+  server: AuthorizationServer,
+  registered: SecretMethodName | undefined
+) => {
   const supported = server.token_endpoint_auth_methods_supported ?? [
     "client_secret_basic",
   ];
-  if (supported.includes("client_secret_basic")) {
-    return "basic";
+  const usable = registered === undefined ? secretMethodNames : [registered];
+  const name = usable.find((candidate) => supported.includes(candidate));
+  if (name === undefined) {
+    throw new OAuthDiscoveryFailedError(
+      "The authorization server needs a client authentication method that is not supported"
+    );
   }
-  if (supported.includes("client_secret_post")) {
-    return "post";
-  }
-  throw new OAuthDiscoveryFailedError(
-    "The authorization server needs a client authentication method that is not supported"
-  );
+  return secretMethodOfName(name);
 };
 
 const preRegisteredSourceOf = (
   server: AuthorizationServer,
-  { issuer, client_id: clientId, client_secret: secret }: OperatorClient
+  {
+    issuer,
+    client_id: clientId,
+    client_secret: secret,
+    token_endpoint_auth_method: registered,
+  }: OperatorClient
 ): OAuthClientSource => {
   if (server.issuer !== issuer) {
     throw new McpOperatorClientIssuerError(
@@ -188,7 +200,7 @@ const preRegisteredSourceOf = (
     secret:
       secret === undefined
         ? undefined
-        : { value: secret, method: secretMethodOf(server) },
+        : { value: secret, method: secretMethodOf(server, registered) },
   };
 };
 
