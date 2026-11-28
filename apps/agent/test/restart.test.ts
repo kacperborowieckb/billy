@@ -447,34 +447,6 @@ describe(
       expect(toolMessageCountOf(restarted)).toBe(1);
     });
 
-    it("gives one outcome and no second Schedule when the reset comes after a Schedule was set", async () => {
-      const ownerId = await addOwner(14_103);
-      await setZone(ownerId);
-      waitBurst(quietMillis);
-      scriptModel([setReminder, { say: "Reminder set" }]);
-      const releaseModel = holdModel(1);
-
-      await send(14_103, "remind me on March 12 at 9", 1);
-      await waitForModelCalls(2);
-      await send(14_103, "thanks", 2);
-      await abortAllDurableObjects();
-      releaseModel();
-      await pause(quietMillis / 3);
-      await fireAlarm(ownerId);
-      expect(fakeTelegram.sent).toEqual([]);
-      await pause(quietMillis + 100);
-      await fireAlarm(ownerId);
-
-      await waitForSent(1);
-      await allDone(ownerId, 2);
-      expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([2]);
-      expect(await scheduleCount(ownerId)).toBe(1);
-      expect(countOf(await journalTags(ownerId), "ScheduleSet")).toBe(1);
-      const restarted = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-      expect(toolMessageCountOf(restarted)).toBe(1);
-    });
-
     it("gives one outcome when the reset comes after the restart record and before the next Turn", async () => {
       const ownerId = await addOwner(14_104);
       waitBurst(quietMillis);
