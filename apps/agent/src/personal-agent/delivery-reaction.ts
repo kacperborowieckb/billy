@@ -2,7 +2,6 @@ import { Effect } from "effect";
 
 import { Channel } from "../channels/channel.ts";
 import type {
-  FailedDelivery,
   OutgoingReaction,
   ReactionDelivery,
 } from "../channels/channel.ts";
@@ -10,13 +9,14 @@ import { Journal } from "../journal/journal.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { recordSend } from "./delivery-send.ts";
 import type { InboxEvent } from "./inbox.ts";
+import type { FailedSend } from "./turn-failure.ts";
 
 export const noReactionTargetReason =
   "The Turn has no Owner message to react to";
 
 const recordReactionFailure = Effect.fnUntraced(function* recordReactionFailure(
   event: InboxEvent,
-  { reason, httpStatus }: Omit<FailedDelivery, "_tag">
+  { reason, httpStatus, failureKind }: FailedSend
 ) {
   const journal = yield* Journal;
   const redactor = yield* Redactor;
@@ -27,8 +27,14 @@ const recordReactionFailure = Effect.fnUntraced(function* recordReactionFailure(
     eventId: event.eventId,
     reason: redacted,
     ...(httpStatus === undefined ? {} : { httpStatus }),
+    ...(failureKind === undefined ? {} : { failureKind }),
   });
-  return { _tag: "Failed", reason: redacted, httpStatus } as const;
+  return {
+    _tag: "Failed",
+    reason: redacted,
+    httpStatus,
+    failureKind,
+  } as const;
 });
 
 const attemptReaction = Effect.fnUntraced(function* attemptReaction(
@@ -41,7 +47,10 @@ const attemptReaction = Effect.fnUntraced(function* attemptReaction(
 
 const settledReaction = (event: InboxEvent, delivery: ReactionDelivery) =>
   delivery._tag === "Unconfirmed"
-    ? recordReactionFailure(event, delivery)
+    ? recordReactionFailure(event, {
+        ...delivery,
+        failureKind: "send_unconfirmed",
+      })
     : Effect.succeed(delivery);
 
 export const sendReaction = Effect.fnUntraced(function* sendReaction(

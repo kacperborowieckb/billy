@@ -13,8 +13,12 @@ import { sendPlanned } from "./delivery-send.ts";
 import { logFailedTurn } from "./failed-turn-log.ts";
 import { Inbox } from "./inbox.ts";
 import type { InboxEvent } from "./inbox.ts";
-import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
-import { unconfirmedSendReason } from "./turn-failure.ts";
+import type {
+  FailedTurnKind,
+  FailureKind,
+  SendFailureKind,
+} from "./storage-values.ts";
+import { unconfirmedSend } from "./turn-failure.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
 import type { TurnSession } from "./turn-session.ts";
@@ -52,6 +56,7 @@ export type DeliveryState =
       readonly text: string | undefined;
       readonly reason: string;
       readonly httpStatus?: number | undefined;
+      readonly failureKind?: SendFailureKind | undefined;
     }
   | { readonly _tag: "Unconfirmed"; readonly text: string | undefined }
   | { readonly _tag: "ReactionUnconfirmed"; readonly reaction: Reaction }
@@ -59,6 +64,7 @@ export type DeliveryState =
       readonly _tag: "SendFailureRecorded";
       readonly text: string | undefined;
       readonly reason: string;
+      readonly failureKind?: SendFailureKind | undefined;
     }
   | {
       readonly _tag: "FailedNoticePending";
@@ -97,7 +103,12 @@ const failedStateOf = (entries: readonly JournalEntry[]): DeliveryState => {
     lastTurnFailed !== undefined &&
     firstPlanned.sequence < lastTurnFailed.sequence
   ) {
-    return { _tag: "SendFailureRecorded", text: planned?.text, reason };
+    return {
+      _tag: "SendFailureRecorded",
+      text: planned?.text,
+      reason,
+      failureKind: sendFailed.failureKind,
+    };
   }
   if (!hasSendStarted && sendFailed === undefined) {
     return {
@@ -142,6 +153,7 @@ export const deliveryStateOfEntries = (
       text: planned?.text,
       reason: sendFailed.reason,
       httpStatus: sendFailed.httpStatus,
+      failureKind: sendFailed.failureKind,
     };
   }
   if (!hasTag("SendStarted")) {
@@ -299,7 +311,7 @@ export const recordUnconfirmedSend = (event: InboxEvent) =>
   appendEntry({
     _tag: "ReplyFailed",
     eventId: event.eventId,
-    reason: unconfirmedSendReason,
+    ...unconfirmedSend,
   });
 
 interface EventOutcome {

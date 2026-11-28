@@ -79,16 +79,15 @@ const makeDirectory = (database: D1Database) => {
       return Option.fromNullishOr(owner);
     });
 
-  const hasOwner = (ownerId: OwnerId) =>
-    Effect.gen(function* hasOwnerEffect() {
-      const db = yield* openDatabase(database.withSession("first-primary"));
-      const rows = yield* db
-        .select({ ownerId: owners.ownerId })
-        .from(owners)
-        .where(eq(owners.ownerId, ownerId))
-        .pipe(Effect.mapError(unavailable));
-      return rows.length > 0;
-    });
+  const hasOwner = Effect.fnUntraced(function* hasOwner(ownerId: OwnerId) {
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    const rows = yield* db
+      .select({ ownerId: owners.ownerId })
+      .from(owners)
+      .where(eq(owners.ownerId, ownerId))
+      .pipe(Effect.mapError(unavailable));
+    return rows.length > 0;
+  });
 
   const addOwner = (channelIdentity: ChannelIdentity) =>
     Effect.gen(function* addOwnerEffect() {

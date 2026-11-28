@@ -22,7 +22,7 @@ import type { InboxEvent } from "./inbox.ts";
 import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import type { TurnEnding } from "./stored-turn.ts";
-import { sendFailureOf, unconfirmedSendReason } from "./turn-failure.ts";
+import { sendFailureOf, unconfirmedSend } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { mainConversation } from "./turn-session.ts";
 import type { TurnSession } from "./turn-session.ts";
@@ -159,7 +159,7 @@ const settleState = Effect.fnUntraced(function* settleState<
       yield* failOutsideModelTurn(
         event,
         recovery.turnKind,
-        sendFailureOf({ reason: unconfirmedSendReason })
+        sendFailureOf(unconfirmedSend)
       );
       return "settled" as const;
     }

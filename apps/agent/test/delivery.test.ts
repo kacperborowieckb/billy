@@ -30,6 +30,7 @@ import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-co
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   sendFailureOf,
+  unconfirmedSend,
   unconfirmedSendReason,
 } from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
@@ -361,11 +362,7 @@ describe("Delivery through its interface", () => {
         yield* send(event, "the reply").pipe(Effect.timeoutOption("20 millis"));
         const unconfirmed = yield* deliveryStateOf(event.eventId);
         yield* recordUnconfirmedSend(event);
-        yield* fail(
-          event,
-          "reply",
-          sendFailureOf({ reason: unconfirmedSendReason })
-        );
+        yield* fail(event, "reply", sendFailureOf(unconfirmedSend));
         return { unconfirmed, settled: yield* deliveryStateOf(event.eventId) };
       })
     );

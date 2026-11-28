@@ -136,8 +136,8 @@ export const handleRefreshMcpConnection = (request: Request, env: Env) =>
       : json(200, { ...report, tools: tools.value });
   });
 
-export const handleListFailedTurns = (request: Request, env: Env) =>
-  Effect.gen(function* handleListFailedTurnsEffect() {
+export const handleListFailedTurns = Effect.fnUntraced(
+  function* handleListFailedTurns(request: Request, env: Env) {
     if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
       return new Response(null, { status: 401 });
     }
@@ -173,4 +173,5 @@ export const handleListFailedTurns = (request: Request, env: Env) =>
     return answer._tag === "None"
       ? json(502, { error: "The Personal Agent did not answer." })
       : json(200, answer.value);
-  });
+  }
+);

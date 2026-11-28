@@ -1,5 +1,5 @@
 import type { Redactor } from "../tracing/redactor.ts";
-import type { FailureKind } from "./storage-values.ts";
+import type { FailureKind, SendFailureKind } from "./storage-values.ts";
 import { modelFailureReason } from "./turn-record.ts";
 import type { ModelFailure } from "./turn-record.ts";
 
@@ -27,16 +27,19 @@ export const modelTurnFailureOf = (
   modelId: error.modelId,
 });
 
-interface FailedSend {
+export interface FailedSend {
   readonly reason: string;
   readonly httpStatus?: number | undefined;
+  readonly failureKind?: SendFailureKind | undefined;
 }
+
+export const unconfirmedSend = {
+  reason: unconfirmedSendReason,
+  failureKind: "send_unconfirmed",
+} as const satisfies FailedSend;
 
 export const sendFailureOf = ({
   reason,
   httpStatus,
-}: FailedSend): TurnFailure => ({
-  kind: reason === unconfirmedSendReason ? "send_unconfirmed" : "send_failed",
-  reason,
-  httpStatus,
-});
+  failureKind = "send_failed",
+}: FailedSend): TurnFailure => ({ kind: failureKind, reason, httpStatus });

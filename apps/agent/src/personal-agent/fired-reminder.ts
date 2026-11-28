@@ -1,7 +1,6 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import type { FailedDelivery } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { lateReminderText } from "../schedule/lateness.ts";
@@ -14,7 +13,8 @@ import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { replied } from "./stored-turn.ts";
-import { sendFailureOf, unconfirmedSendReason } from "./turn-failure.ts";
+import { sendFailureOf, unconfirmedSend } from "./turn-failure.ts";
+import type { FailedSend } from "./turn-failure.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 interface ReminderRecord {
@@ -27,7 +27,7 @@ interface ReminderRecord {
 
 type ReminderResult =
   | { readonly _tag: "Delivered"; readonly channelMessageId: string }
-  | FailedDelivery;
+  | ({ readonly _tag: "Failed" } & FailedSend);
 
 const recordReminderOutcome = (
   { ownerId, event, text, late, latencyMillis }: ReminderRecord,
@@ -68,10 +68,14 @@ const reminderResultOf = (state: DeliveryState): ReminderResult | undefined => {
     }
     case "SendFailed":
     case "SendFailureRecorded": {
-      return { _tag: "Failed", reason: state.reason };
+      return {
+        _tag: "Failed",
+        reason: state.reason,
+        failureKind: state.failureKind,
+      };
     }
     case "Unconfirmed": {
-      return { _tag: "Failed", reason: unconfirmedSendReason };
+      return { _tag: "Failed", ...unconfirmedSend };
     }
     default: {
       return undefined;

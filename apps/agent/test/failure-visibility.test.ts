@@ -20,7 +20,9 @@ import {
 } from "../src/personal-agent/failed-turns.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
+import { unconfirmedSend } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -205,7 +207,7 @@ const interruptedAfter = async (
           conversationId: String(telegramUserId),
           channelMessageId: "71",
           text: ownerText,
-          sentAt: new Date().toISOString(),
+          sentAt: DateTime.formatIso(yield* DateTime.now),
         });
         const [event] = yield* inbox.pending;
         for (const record of records(event?.eventId ?? "")) {
@@ -381,7 +383,7 @@ describe("Failure visibility: each failure kind", () => {
             conversationId: "9707",
             channelMessageId: "71",
             text: ownerText,
-            sentAt: new Date().toISOString(),
+            sentAt: DateTime.formatIso(yield* DateTime.now),
           });
           const [event] = yield* inbox.pending;
           for (
@@ -440,6 +442,31 @@ describe("Failure visibility: each failure kind", () => {
       result: "send_failed",
     });
     expect(sentTexts()).toHaveLength(1);
+  });
+
+  it("shows send_unconfirmed for a reaction that Telegram never confirms", async () => {
+    const ownerId = await addOwner(9715);
+    fakeTelegram.answerWith("lose-confirmation");
+    scriptModel([{ callTool: reactToolName, input: { emoji: "👍" } }]);
+
+    await ownerSays(ownerId, 9715);
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "send_unconfirmed",
+      result: "send_failed",
+    });
+    expect(sentTexts()).toEqual([]);
+  });
+
+  it("keeps send_unconfirmed when a reset comes after the unconfirmed record", async () => {
+    const ownerId = await addOwner(9716);
+    await interruptedAfter(ownerId, 9716, (eventId) => [
+      { _tag: "ReplyPlanned", eventId, text: "an answer" },
+      { _tag: "SendStarted", eventId },
+      { _tag: "ReplyFailed", eventId, ...unconfirmedSend },
+    ]);
+
+    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
   });
 
   it("shows send_unconfirmed, with the model of the Trace, when a reset left a send open", async () => {
@@ -604,12 +631,24 @@ describe("Failure visibility: the Operator route", () => {
     await seedEarlierFailures(ownerId, ["first"]);
     const { failures } = await failuresOf(ownerId);
     const [first] = failures;
-    const later = new Date(Date.parse(first?.recordedAt ?? "") + 1);
-    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(later.getTime()));
+    const justAfterFirst = DateTime.add(
+      DateTime.makeUnsafe(first?.recordedAt ?? ""),
+      { milliseconds: 1 }
+    );
+    await vi.waitFor(async () =>
+      expect(
+        DateTime.isGreaterThan(
+          await Effect.runPromise(DateTime.now),
+          justAfterFirst
+        )
+      ).toBe(true)
+    );
     await seedEarlierFailures(ownerId, ["second"]);
-    const withOffset = `${new Date(later.getTime() + 3_600_000)
-      .toISOString()
-      .slice(0, -1)}+01:00`;
+    const withOffset = DateTime.formatIsoOffset(
+      DateTime.makeZonedUnsafe(justAfterFirst, {
+        timeZone: DateTime.zoneMakeOffset(3_600_000),
+      })
+    );
 
     const answer = await failuresOf(ownerId, withOffset);
 

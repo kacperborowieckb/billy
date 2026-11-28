@@ -106,6 +106,10 @@ export const failedTurnKinds = [...turnModelTasks, "reminder"] as const;
 
 export type FailedTurnKind = (typeof failedTurnKinds)[number];
 
+export const sendFailureKinds = ["send_failed", "send_unconfirmed"] as const;
+
+export type SendFailureKind = (typeof sendFailureKinds)[number];
+
 export const failureKinds = [
   "model_timeout",
   "gateway_error",
@@ -113,8 +117,7 @@ export const failureKinds = [
   "invalid_output",
   "step_limit",
   "steps_not_kept",
-  "send_failed",
-  "send_unconfirmed",
+  ...sendFailureKinds,
 ] as const;
 
 export type FailureKind = (typeof failureKinds)[number];

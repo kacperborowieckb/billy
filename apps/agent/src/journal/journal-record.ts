@@ -19,6 +19,7 @@ import {
   profileEntryKinds,
   reviewAnswers,
   reviewFallbacks,
+  sendFailureKinds,
 } from "../personal-agent/storage-values.ts";
 
 export const RestartRecordSchema = Schema.Struct({
@@ -66,6 +67,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     reason: Schema.String,
     httpStatus: Schema.optionalKey(Schema.Int),
+    failureKind: Schema.optionalKey(Schema.Literals(sendFailureKinds)),
   },
   StayedSilent: { eventId: Schema.String },
   NoteCaptured: { eventId: Schema.String, noteId: Schema.String },

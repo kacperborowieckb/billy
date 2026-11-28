@@ -73,7 +73,7 @@ Decision [0045](../decisions/0045-failed-turn-visibility.md). Each failed Turn h
 | `step_limit` | No final answer within the step limit |
 | `steps_not_kept` | Turn progress did not keep the steps of the finished run |
 | `send_failed` | The send to the Owner failed. The HTTP status is the one from Telegram when Telegram answered. |
-| `send_unconfirmed` | A reset left a send with no confirmation, and code did not send again |
+| `send_unconfirmed` | Telegram did not confirm a send: a reset left it open and code did not send again, or a reaction got no confirmation twice |
 
 No place below shows text of the Owner. Run the commands in `apps/agent`.
 
