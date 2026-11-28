@@ -4,7 +4,10 @@ import { eq } from "drizzle-orm";
 import { Context, Effect, Layer, Option } from "effect";
 
 import { runToolEffect } from "../model-gateway/agent-tool.ts";
-import type { AgentTools, ToolInputGate } from "../model-gateway/agent-tool.ts";
+import type {
+  AgentTools,
+  ToolExecutionGate,
+} from "../model-gateway/agent-tool.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { cacheLifetimeMinutes } from "../tracing/hit-rate-values.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -30,7 +33,7 @@ export interface EarlierCall extends RequestPrefix {
 
 const toolNotRun = runToolEffect(Effect.runPromise);
 
-const definitionOnlyGate: ToolInputGate = () => ({
+const definitionOnlyGate: ToolExecutionGate = () => ({
   _tag: "Deny",
   reason: "Only the tool definition is read",
 });

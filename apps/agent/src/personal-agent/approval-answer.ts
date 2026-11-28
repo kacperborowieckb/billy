@@ -14,6 +14,8 @@ import { Journal } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { applyAnswerToAllowRules } from "./approval-allow-rule.ts";
+import type { AnsweredApproval } from "./approval-allow-rule.ts";
 import {
   channelAnswerTimeoutMillis,
   editApprovalMessage,
@@ -59,15 +61,24 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
 });
 
 const answerPending = Effect.fnUntraced(function* answerPending(
-  event: ApprovalAnsweredEvent,
-  approval: PendingApproval
+  answeredApproval: AnsweredApproval
 ) {
+  const { event, approval } = answeredApproval;
   const pendingApprovals = yield* PendingApprovals;
-  return yield* pendingApprovals.answerPending({
+  const answered = yield* pendingApprovals.answerPending({
     eventId: event.eventId,
     pendingApprovalId: approval.pendingApprovalId,
     answer: event.answer,
   });
+  if (!answered) {
+    yield* approvalPathLog({
+      pendingApprovalId: approval.pendingApprovalId,
+      step: "answer_lost_to_another_press",
+    });
+    return false;
+  }
+  yield* applyAnswerToAllowRules(answeredApproval);
+  return true;
 });
 
 const recordRunAndStatus = Effect.fnUntraced(function* recordRunAndStatus(
@@ -88,14 +99,10 @@ const recordRunAndStatus = Effect.fnUntraced(function* recordRunAndStatus(
 const answerAndRunInOneTransaction = Effect.fnUntraced(
   function* answerAndRunInOneTransaction(
     settings: ApprovalAnswerSettings,
-    event: ApprovalAnsweredEvent,
-    approval: PendingApproval
+    answeredApproval: AnsweredApproval
   ) {
-    if (!(yield* answerPending(event, approval))) {
-      yield* approvalPathLog({
-        pendingApprovalId: approval.pendingApprovalId,
-        step: "answer_lost_to_another_press",
-      });
+    const { event, approval } = answeredApproval;
+    if (!(yield* answerPending(answeredApproval))) {
       return;
     }
     if (event.answer === "approve") {
@@ -110,32 +117,21 @@ const answerAndRunInOneTransaction = Effect.fnUntraced(
   }
 );
 
-const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
-  settings: ApprovalAnswerSettings,
-  approval: PendingApproval
-) {
-  const turnTools = yield* turnToolsOf(settings, approval);
-  return (
-    Option.isSome(turnTools) &&
-    toolNamed(turnTools.value, approval.toolName)?.hasExternalEffect === true
-  );
-});
+const hasExternalEffect = ({ turnTools, approval }: AnsweredApproval) =>
+  Option.isSome(turnTools) &&
+  toolNamed(turnTools.value, approval.toolName)?.hasExternalEffect === true;
 
 const answerThenRunOutsideTransaction = Effect.fnUntraced(
   function* answerThenRunOutsideTransaction(
     settings: ApprovalAnswerSettings,
-    event: ApprovalAnsweredEvent,
-    approval: PendingApproval
+    answeredApproval: AnsweredApproval
   ) {
+    const { event, approval } = answeredApproval;
     const { database } = yield* AgentStorage;
     const answered = yield* database.transaction(() =>
-      answerPending(event, approval)
+      answerPending(answeredApproval)
     );
     if (!answered) {
-      yield* approvalPathLog({
-        pendingApprovalId: approval.pendingApprovalId,
-        step: "answer_lost_to_another_press",
-      });
       return;
     }
     const startedAt = yield* DateTime.now;
@@ -161,14 +157,20 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
   approval: PendingApproval
 ) {
   const { database } = yield* AgentStorage;
-  if (
-    event.answer === "approve" &&
-    (yield* hasExternalEffect(settings, approval))
-  ) {
-    return yield* answerThenRunOutsideTransaction(settings, event, approval);
+  const answeredApproval: AnsweredApproval = {
+    event,
+    approval,
+    turnTools:
+      event.answer === "approve"
+        ? yield* turnToolsOf(settings, approval)
+        : Option.none(),
+    allowRuleMillis: settings.behavior.allowRuleMillis,
+  };
+  if (hasExternalEffect(answeredApproval)) {
+    return yield* answerThenRunOutsideTransaction(settings, answeredApproval);
   }
   return yield* database.transaction(() =>
-    answerAndRunInOneTransaction(settings, event, approval)
+    answerAndRunInOneTransaction(settings, answeredApproval)
   );
 });
 

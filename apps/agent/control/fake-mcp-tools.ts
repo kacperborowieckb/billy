@@ -69,6 +69,11 @@ export const fakeMcpTools: readonly FakeMcpTool[] = [
     },
   },
   {
+    name: "trash_page",
+    description: "Move a page to the trash",
+    inputSchema: objectSchema({ id: { type: "string" } }),
+  },
+  {
     name: "failing_write",
     description: "Write a page that always fails",
     inputSchema: objectSchema({}),

@@ -1,5 +1,6 @@
 import { Cause, Effect, Schema } from "effect";
 
+import { AllowRules } from "../approval/allow-rules.ts";
 import { Channel } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -7,12 +8,13 @@ import { OwnerChannelConversation } from "../personal-agent/owner-channel-conver
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
-import type { McpCatalog } from "./mcp-catalog.ts";
+import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
 import { McpConnections, McpConnectionStateSchema } from "./mcp-connections.ts";
 import {
   mcpDefinitionDriftsOf,
   recordMcpDefinitionDrifts,
 } from "./mcp-definition-drift.ts";
+import type { McpDefinitionDrift } from "./mcp-definition-drift.ts";
 import { makeApprovalsOfConnectionDue } from "./mcp-disconnect-approvals.ts";
 import {
   failureReasonOf,
@@ -24,6 +26,36 @@ import type { McpRevocation } from "./mcp-hub-contract.ts";
 import { mcpToolCatalogLog } from "./mcp-tool-catalog-log.ts";
 import { McpToolCatalogCopySchema } from "./mcp-tool-copy.ts";
 import type { McpToolCopy } from "./mcp-tool-copy.ts";
+import { mcpFingerprintsOf } from "./mcp-tool-fingerprint.ts";
+
+const copyChangesOf = (entry: McpCatalogEntry, copy: readonly McpToolCopy[]) =>
+  Effect.promise(async () => ({
+    copy,
+    drifts: await mcpDefinitionDriftsOf(entry, copy),
+    definitions: Object.entries(await mcpFingerprintsOf(copy)).map(
+      ([tool, fingerprint]) => ({ tool, fingerprint })
+    ),
+  }));
+
+interface McpCopyChanges {
+  readonly copy: readonly McpToolCopy[];
+  readonly drifts: readonly McpDefinitionDrift[];
+  readonly definitions: readonly {
+    readonly tool: string;
+    readonly fingerprint: string;
+  }[];
+}
+
+const storeCopy = Effect.fnUntraced(function* storeCopy(
+  catalogId: string,
+  { copy, drifts, definitions }: McpCopyChanges
+) {
+  const connections = yield* McpConnections;
+  const allowRules = yield* AllowRules;
+  yield* connections.replaceTools(catalogId, copy);
+  yield* recordMcpDefinitionDrifts(drifts);
+  yield* allowRules.endOfChangedDefinitions(catalogId, definitions);
+});
 
 export const receiveMcpToolCatalog = (
   catalog: McpCatalog,
@@ -37,16 +69,9 @@ export const receiveMcpToolCatalog = (
         const copy = yield* Schema.decodeUnknownEffect(
           McpToolCatalogCopySchema
         )(tools);
-        const drifts = yield* Effect.promise(() =>
-          mcpDefinitionDriftsOf(entry, copy)
-        );
+        const changes = yield* copyChangesOf(entry, copy);
         const { database } = yield* AgentStorage;
-        const connections = yield* McpConnections;
-        yield* database.transaction(() =>
-          connections
-            .replaceTools(catalogId, copy)
-            .pipe(Effect.andThen(recordMcpDefinitionDrifts(drifts)))
-        );
+        yield* database.transaction(() => storeCopy(catalogId, changes));
         yield* mcpToolCatalogLog(entry, copy);
       }).pipe(Effect.orDie);
 };
@@ -147,12 +172,9 @@ export const receiveMcpConnected = Effect.fnUntraced(
       });
       return;
     }
-    const drifts = yield* Effect.promise(() =>
-      mcpDefinitionDriftsOf(entry, tools)
-    );
+    const changes = yield* copyChangesOf(entry, tools);
     const { database } = yield* AgentStorage;
     const journal = yield* Journal;
-    const connections = yield* McpConnections;
     const eventId = `mcp-connection-added:${completionId}`;
     const isFirstTime = yield* database
       .transaction(() =>
@@ -161,8 +183,7 @@ export const receiveMcpConnected = Effect.fnUntraced(
             yield* changeMcpConnectionState(catalogId, "ready");
             return false;
           }
-          yield* connections.replaceTools(catalogId, tools);
-          yield* recordMcpDefinitionDrifts(drifts);
+          yield* storeCopy(catalogId, changes);
           yield* changeMcpConnectionState(catalogId, "ready");
           yield* journal.append({
             _tag: "McpConnectionAdded",
@@ -195,11 +216,13 @@ export const removeMcpConnection = Effect.fnUntraced(
     const { database } = yield* AgentStorage;
     const journal = yield* Journal;
     const connections = yield* McpConnections;
+    const allowRules = yield* AllowRules;
     const schedules = yield* Schedules;
     yield* database.transaction(() =>
       Effect.gen(function* recordRemoval() {
         const existed = yield* connections.remove(catalogId);
         yield* makeApprovalsOfConnectionDue(catalogId);
+        yield* allowRules.endOfConnection(catalogId);
         if (existed) {
           yield* journal.append({
             _tag: "McpConnectionRemoved",

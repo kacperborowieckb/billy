@@ -8,6 +8,8 @@ Partly superseded: [0039](0039-auto-review.md) builds Auto-review. A `change` ca
 
 Partly superseded: [0031](0031-gated-tools-resolve-their-input.md) changes the list of `read` tools under "Risk Class": `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change.
 
+Partly superseded: [0041](0041-allow-rules.md) changes "The gate": an `approve`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+
 Changed on 2026-11-28 by [#242](https://github.com/kacperborowieckb/billy/issues/242): an approved call that settles now gets one Model Turn that answers the Owner from its outcome. See "Answer after an approved call". This meets the first "Revisit if" item.
 
 Date: 2026-11-21

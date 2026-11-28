@@ -20,6 +20,7 @@ const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
 
 const createdTitle = "Project Hail Mary";
+const secondTitle = "Piranesi";
 
 const approvedArguments = {
   parent: { page_id: fakeNotionPageIds.readingList },
@@ -139,6 +140,7 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   yield* Console.log("\n== 6. Approve");
   yield* owner.press(approval, "Approve");
   yield* owner.nextEdit("Approve");
+  yield* owner.nextMessage("answer after Approve");
   const calls = yield* createCallsOf(run);
   yield* flowCheck(
     "Approve",
@@ -151,8 +153,36 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   );
 });
 
+const createUnderAllowRule = Effect.fnUntraced(function* createUnderAllowRule(
+  run: FlowRun
+) {
+  const { owner } = run;
+  yield* Console.log("\n== 7. Create again under the allow rule");
+  yield* owner.say(`notion create ${secondTitle}`);
+  const reply = yield* owner.nextMessage("second create reply");
+  yield* expectText(
+    "second create reply",
+    reply,
+    `Created page ${secondTitle}.`
+  );
+  yield* flowCheck(
+    "second create reply",
+    (reply.buttons ?? []).length === 0,
+    "the second create asked for Approval"
+  );
+  const calls = yield* createCallsOf(run);
+  yield* flowCheck(
+    "second create",
+    calls.length === 2,
+    `the server got ${JSON.stringify(calls)}`
+  );
+  yield* Console.log(
+    "The fake Notion server ran the second notion-create-pages with no Approval."
+  );
+});
+
 const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
-  yield* Console.log("\n== 7. Disconnect");
+  yield* Console.log("\n== 8. Disconnect");
   yield* owner.say("notion disconnect");
   yield* expectText(
     "disconnect",
@@ -162,7 +192,9 @@ const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
 });
 
 export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
-  const fakes = yield* startLocalFakes();
+  const fakes = yield* startLocalFakes({
+    reviewAnswers: [{ answer: "allow" }, { answer: "allow" }],
+  });
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({
     main: flowWorkerMain,
@@ -203,9 +235,10 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* connect(run);
   yield* findAndRead(run);
   yield* proposeAndApprove(run);
+  yield* createUnderAllowRule(run);
   yield* disconnect(run);
 
-  yield* Console.log("\n== 8. Journal");
+  yield* Console.log("\n== 9. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

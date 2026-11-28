@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
+import { mcpAllowRuleSubjectOf } from "../src/mcp/mcp-allow-rule.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
 import { mcpArgumentProblemOf } from "../src/mcp/mcp-arguments.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
@@ -128,6 +129,7 @@ describe("the Risk Class of an MCP tool", () => {
     poisoned_read: "read",
     archive_page: "approve",
     create_page: "approve",
+    trash_page: "approve",
     wipe_workspace: "blocked",
     rename_page: "change",
     slow_write: "approve",
@@ -614,5 +616,70 @@ describe("the check of MCP arguments", () => {
 
     expect(problem).not.toContain("IGNORE");
     expect(problem).toContain("fails");
+  });
+});
+
+const notionSubjectOf = (
+  tool: string,
+  args: Record<string, unknown> = {},
+  annotations: { readonly destructiveHint?: boolean } = {}
+) =>
+  mcpAllowRuleSubjectOf(
+    {
+      catalog: [notionCatalogEntry],
+      states: new Map([["notion", "ready" as const]]),
+      copies: new Map([
+        [
+          "notion",
+          [
+            {
+              name: tool,
+              description: "A Notion tool",
+              inputSchema: { type: "object" },
+              annotations,
+              fingerprint: reviewedFingerprint,
+            },
+          ],
+        ],
+      ]),
+    },
+    { connection: "notion", tool, arguments: args }
+  );
+
+describe("a tool that can start an allow rule", () => {
+  it("is a listed approve tool, also one with no pin", () => {
+    expect(
+      notionSubjectOf("notion-update-page", { page_id: "1" })
+    ).toMatchObject({ catalogId: "notion", tool: "notion-update-page" });
+    expect(
+      notionSubjectOf("notion-update-page", { allow_deleting_content: false })
+    ).toBeDefined();
+  });
+
+  it.each([
+    "notion-delete-pages",
+    "notion-delete-databases",
+    "notion-delete-comment",
+    "notion-calendar-cancel-events",
+    "notion-restore-version",
+    "notion-update-folder",
+    "notion-update-data-source",
+  ])("is never the delete or trash tool %s", (tool) => {
+    expect(notionSubjectOf(tool)).toBeUndefined();
+  });
+
+  it("is no call that can delete content, no destructive tool, and no tool that the catalog does not list", () => {
+    expect(
+      notionSubjectOf("notion-update-page", { allow_deleting_content: true })
+    ).toBeUndefined();
+    expect(
+      notionSubjectOf("notion-update-page", {
+        data: { allow_deleting_content: true },
+      })
+    ).toBeUndefined();
+    expect(
+      notionSubjectOf("notion-update-page", {}, { destructiveHint: true })
+    ).toBeUndefined();
+    expect(notionSubjectOf("notion-new-tool")).toBeUndefined();
   });
 });

@@ -6,7 +6,7 @@ import { flowCheck } from "./flow-checks.ts";
 
 type JournalEntry = FlowObservation["journal"][number];
 
-const shownTags = /^(?:Mcp|Approval)/u;
+const shownTags = /^(?:Mcp|Approval|AllowRule)/u;
 
 const lineOf = ({ _tag, eventId: _eventId, ...fields }: JournalEntry) =>
   `${String(_tag)} ${JSON.stringify(fields)}`;
@@ -17,8 +17,11 @@ const expectedLines = [
   'McpToolCalled {"catalogId":"notion","tool":"notion-fetch","riskClass":"read","status":"done"}',
   "ApprovalPending",
   '"answer":"approve"',
+  "AllowRuleStarted",
   'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"approve","status":"done"}',
   '"result":"executed"',
+  '"allowRuleId":',
+  "AllowRuleEnded",
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
 ];
 
@@ -44,7 +47,7 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
     .map(lineOf);
   yield* Console.log(
     [
-      `Journal (${observation.journal.length} entries, MCP and Approval entries shown):`,
+      `Journal (${observation.journal.length} entries, MCP, Approval, and allow rule entries shown):`,
       ...lines.map((line) => `  ${line}`),
     ].join("\n")
   );

@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import {
+  allowRuleEndReasons,
   approvalAnswers,
   mcpCallStatuses,
   mcpConnectionStates,
@@ -144,6 +145,21 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     toolName: Schema.String,
     answer: Schema.Literals(reviewAnswers),
     fallback: Schema.optionalKey(Schema.Literals(reviewFallbacks)),
+    allowRuleId: Schema.optionalKey(Schema.String),
+  },
+  AllowRuleStarted: {
+    eventId: Schema.String,
+    allowRuleId: Schema.String,
+    catalogId: Schema.String,
+    tool: Schema.String,
+    expiresAt: Schema.String,
+  },
+  AllowRuleEnded: {
+    eventId: Schema.String,
+    allowRuleId: Schema.String,
+    catalogId: Schema.String,
+    tool: Schema.String,
+    reason: Schema.Literals(allowRuleEndReasons),
   },
   ApprovalPending: {
     eventId: Schema.String,
@@ -171,6 +187,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     tool: Schema.String,
     riskClass: Schema.Literals(riskClasses),
     status: Schema.Literals(mcpCallStatuses),
+    allowRuleId: Schema.optionalKey(Schema.String),
   },
   McpConnectionAdded: {
     eventId: Schema.String,

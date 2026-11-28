@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0040](0040-source-connections.md) changes "When the reviewer runs": a call to a Connection that is not a source never goes to the reviewer.
 
+Partly superseded: [0041](0041-allow-rules.md) changes "When the reviewer runs": an `approve`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+
 Date: 2026-11-28
 
 Issue [#140](https://github.com/kacperborowieckb/billy/issues/140), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). This record extends [0027](0027-actions-and-approval.md) and replaces the rule of the grilling of [#139](https://github.com/kacperborowieckb/billy/issues/139) that the reviewer can never approve.
