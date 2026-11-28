@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import { Directory } from "../directory/directory.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
+import { runLogged } from "../tracing/worker-logs.ts";
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
 import {
@@ -39,7 +40,7 @@ const handleRequest: ExportedHandlerFetchHandler<Env> = (request, env) => {
   if (!isRouteKey(key)) {
     return new Response("Not Found", { status: 404 });
   }
-  return Effect.runPromise(
+  return runLogged(
     handlers[key](request, env).pipe(
       Effect.provide(Directory.layer(env.DIRECTORY)),
       Effect.provide(OperatorMetrics.layer(env.OPERATOR_METRICS)),

@@ -36,6 +36,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { logTextOf } from "./log-text.ts";
 import {
   addOwner,
   sendToEdge,
@@ -86,9 +87,17 @@ const consoleLines: string[] = [];
 const failedTurnLines = () =>
   consoleLines.filter((line) => line.includes("Failed Turn"));
 
+const FailedTurnLineSchema = Schema.fromJsonString(
+  Schema.Struct({
+    message: Schema.Literal("Failed Turn"),
+    level: Schema.Literal("ERROR"),
+    annotations: Schema.Record(Schema.String, Schema.Unknown),
+  })
+);
+
 const logLines = () =>
-  failedTurnLines().map((line): unknown =>
-    JSON.parse(line.slice(line.indexOf("{"), line.lastIndexOf("}") + 1))
+  failedTurnLines().map(
+    (line) => Schema.decodeUnknownSync(FailedTurnLineSchema)(line).annotations
   );
 
 const failureBlobs = () =>
@@ -256,7 +265,7 @@ beforeEach(() => {
   consoleLines.length = 0;
   for (const method of ["log", "info", "warn", "error"] as const) {
     vi.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
-      consoleLines.push(parts.map(String).join(" "));
+      consoleLines.push(logTextOf(parts));
     });
   }
 });

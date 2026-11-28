@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { OwnerIdSchema } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
+import { runLogged } from "../tracing/worker-logs.ts";
 import { KeyedQueue } from "./keyed-queue.ts";
 import { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import { allowedOriginsOf } from "./mcp-allowed-origins.ts";
@@ -188,7 +189,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
       );
     } catch (error) {
       this.keyring = undefined;
-      await Effect.runPromise(
+      await runLogged(
         Effect.logError("The MCP sealing key is missing or invalid")
       );
       throw error;
@@ -219,7 +220,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     try {
       await this.tellState(ownerId, catalogId, state);
     } catch (error) {
-      await Effect.runPromise(
+      await runLogged(
         Effect.logWarning("The Personal Agent did not get the MCP state", error)
       );
     }
@@ -229,7 +230,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     try {
       await this.connector.close(catalogId, epoch);
     } catch (error) {
-      await Effect.runPromise(
+      await runLogged(
         Effect.logWarning("The MCP connection did not close", error)
       );
     }

@@ -28,6 +28,7 @@ import {
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
+import { logTextOf } from "./log-text.ts";
 import {
   agentOf,
   approvalsOf,
@@ -264,7 +265,7 @@ describe("Approval for an MCP call that changes a service", () => {
     });
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      lines.push(parts.map(String).join(" "));
+      lines.push(logTextOf(parts));
     });
 
     await press(

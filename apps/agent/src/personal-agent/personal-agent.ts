@@ -1,6 +1,5 @@
 import { Agent, getAgentByName } from "agents";
-import type { Layer } from "effect";
-import { DateTime, Effect, ManagedRuntime, Option } from "effect";
+import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 
 import { AllowRules } from "../approval/allow-rules.ts";
 import type { Reviewer } from "../auto-review/reviewer.ts";
@@ -33,6 +32,7 @@ import {
   retentionRetryAfterFailure,
   runTraceRetentionWhenDue,
 } from "../tracing/trace-retention.ts";
+import { workerLogs } from "../tracing/worker-logs.ts";
 import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
@@ -78,16 +78,19 @@ export class PersonalAgent extends Agent<Env> {
   };
 
   readonly runtime = ManagedRuntime.make(
-    personalAgentLayer(this.ctx.storage, this.ownerId, {
-      clock: this.alarmClock,
-      burstWait: () => burstWaitOf(this.behavior),
-      traceRetention: () => ({
-        days: this.behavior.traceRetentionDays,
-        retryNotBefore: this.traceRetentionRetryNotBefore,
-      }),
-      storedFormLimits: () => this.behavior,
-      mcpCatalog: () => this.mcpCatalog,
-    })
+    Layer.merge(
+      workerLogs,
+      personalAgentLayer(this.ctx.storage, this.ownerId, {
+        clock: this.alarmClock,
+        burstWait: () => burstWaitOf(this.behavior),
+        traceRetention: () => ({
+          days: this.behavior.traceRetentionDays,
+          retryNotBefore: this.traceRetentionRetryNotBefore,
+        }),
+        storedFormLimits: () => this.behavior,
+        mcpCatalog: () => this.mcpCatalog,
+      })
+    )
   );
 
   async receive(event: Event): Promise<StoreConfirmation> {

@@ -27,6 +27,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { logTextOf } from "./log-text.ts";
 import {
   addOwner,
   sendToEdge,
@@ -274,7 +275,7 @@ describe("a changed MCP tool definition", () => {
   it("writes one Journal Entry and one log line for each changed definition", async () => {
     const warnings: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      warnings.push(parts.join(" "));
+      warnings.push(logTextOf(parts));
     });
     const ownerId = await ownerWithConnection(9976);
     const changed = toolsWith("search", { description: changedDescription });

@@ -18,4 +18,4 @@ export interface ApprovalPathStep {
 }
 
 export const approvalPathLog = (step: ApprovalPathStep) =>
-  Effect.logInfo("Approval path", JSON.stringify(step));
+  Effect.logInfo("Approval path").pipe(Effect.annotateLogs({ ...step }));

@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
+import { runLogged } from "../tracing/worker-logs.ts";
 import type { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import { within } from "./mcp-within.ts";
 
@@ -132,7 +133,7 @@ export class McpSdkServers {
       await this.manager.removeServer(sdkId);
       await this.update(catalogId, (ids) => ids.filter((id) => id !== sdkId));
     } catch (error) {
-      await Effect.runPromise(
+      await runLogged(
         Effect.logWarning("The MCP server record was not removed", error)
       );
     } finally {
@@ -159,7 +160,7 @@ export class McpSdkServers {
     try {
       await within(this.retire(catalogId, sdkId), deadlineMillis);
     } catch {
-      await Effect.runPromise(
+      await runLogged(
         Effect.logWarning("The MCP connection did not close cleanly")
       );
     }

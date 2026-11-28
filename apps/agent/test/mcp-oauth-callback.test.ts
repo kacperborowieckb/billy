@@ -17,6 +17,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { logTextOf } from "./log-text.ts";
 import {
   loginOf,
   nowSeconds,
@@ -167,7 +168,7 @@ beforeEach(() => {
   logged.lines = [];
   for (const method of ["log", "info", "warn", "error", "debug"] as const) {
     vi.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
-      logged.lines.push(parts.map(String).join(" "));
+      logged.lines.push(logTextOf(parts));
     });
   }
 });
@@ -471,7 +472,7 @@ describe("a callback that fails after the nonce is used", () => {
   it("logs the phase and the HTTP status of a refused code, with no secret", async () => {
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      lines.push(parts.map(String).join(" "));
+      lines.push(logTextOf(parts));
     });
     fakeMcpServer.oauth.refuseCodes(true);
     const telegramUserId = newTelegramUserId();

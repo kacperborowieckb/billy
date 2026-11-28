@@ -78,7 +78,7 @@ Decision [0045](../decisions/0045-failed-turn-visibility.md). Each failed Turn h
 No place below shows text of the Owner. Run the commands in `apps/agent`.
 
 1. **Command.** For a deployed Instance, set `OPERATOR_TOKEN` as [Operator token](#operator-token) says, and run `pnpm control failures --owner <Owner Id> --url <Worker URL>`. Add `--since 2026-11-28T16:00:00Z` for later failures only (ISO 8601; a time with no offset is UTC). It prints the newest 100 at most, newest first: the time, the Event id, the Turn kind, the failure kind, the HTTP status, the model id, a reason that code writes, and the Trace ids. An Entry of an earlier version has no failure kind. The Trace ids are empty after the Trace retention period.
-2. **Log.** Run `pnpm exec wrangler tail` while the failure happens. Each failed Turn writes one line `Failed Turn` with `ownerId`, `eventId`, `turnKind`, `failureKind`, `httpStatus`, and `modelId`.
+2. **Log.** Run `pnpm exec wrangler tail` while the failure happens. Each failed Turn writes one log object with the message `Failed Turn` and the annotations `ownerId`, `eventId`, `turnKind`, `failureKind`, `httpStatus`, and `modelId`. The Worker writes each of its log lines with the structured console logger of Effect (`src/tracing/worker-logs.ts`): an object with `message`, `level`, `timestamp`, `cause`, and `annotations`. Put the fields of a new log line in annotations. The console method is `log` for each level, so filter on `level`.
 3. **Count by kind.** Send this query to the Analytics Engine SQL API (`POST https://api.cloudflare.com/client/v4/accounts/<account id>/analytics_engine/sql`, a token with Account Analytics Read). The dataset name is the one of the `OPERATOR_METRICS` binding in `wrangler.jsonc`.
 
    ```sql

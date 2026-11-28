@@ -13,7 +13,6 @@ export interface FailedTurnLogLine {
 }
 
 export const logFailedTurn = ({ kind, ...line }: FailedTurnLogLine) =>
-  Effect.logError(
-    "Failed Turn",
-    JSON.stringify({ ...line, failureKind: kind })
+  Effect.logError("Failed Turn").pipe(
+    Effect.annotateLogs({ ...line, failureKind: kind })
   );
