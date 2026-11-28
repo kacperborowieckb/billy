@@ -102,6 +102,23 @@ export const turnModelTasks = ["reply", "scheduled_task", "proactive"] as const;
 
 export type TurnModelTask = (typeof turnModelTasks)[number];
 
+export const failedTurnKinds = [...turnModelTasks, "reminder"] as const;
+
+export type FailedTurnKind = (typeof failedTurnKinds)[number];
+
+export const failureKinds = [
+  "model_timeout",
+  "gateway_error",
+  "model_error",
+  "invalid_output",
+  "step_limit",
+  "steps_not_kept",
+  "send_failed",
+  "send_unconfirmed",
+] as const;
+
+export type FailureKind = (typeof failureKinds)[number];
+
 export const sessionTasks = [...turnModelTasks, "compaction"] as const;
 
 export type SessionTask = (typeof sessionTasks)[number];

@@ -5,12 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Journal } from "../src/journal/journal.ts";
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import {
-  honestFailureText,
-  unconfirmedSendReason,
-} from "../src/personal-agent/delivery.ts";
+import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
 import {
   failModel,
   fakeModel,

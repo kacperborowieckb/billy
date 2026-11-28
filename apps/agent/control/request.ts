@@ -10,6 +10,7 @@ import {
   renderChatActions,
 } from "./answer-without-text.ts";
 import { checkBurstSend } from "./burst-split.ts";
+import { readFailures, renderFailures } from "./failures.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 import { startLocalFakes } from "./local-fakes.ts";
@@ -79,12 +80,27 @@ const sendMessages = Effect.fnUntraced(function* sendMessages(
   return lines;
 });
 
+const failedTurnLines = Effect.fnUntraced(function* failedTurnLines({
+  shown,
+  ...owner
+}: {
+  readonly shown: boolean;
+  readonly workerUrl: string;
+  readonly token: string;
+  readonly ownerId: string;
+}) {
+  return shown
+    ? [renderFailures(yield* readFailures({ ...owner, since: undefined }))]
+    : [];
+});
+
 export const requestReply = ({
   messages,
   contains,
   waitForLaterMessage,
   burst = false,
   mcp = false,
+  failures = false,
   forward,
 }: {
   readonly messages: readonly string[];
@@ -92,6 +108,7 @@ export const requestReply = ({
   readonly waitForLaterMessage: boolean;
   readonly burst?: boolean;
   readonly mcp?: boolean;
+  readonly failures?: boolean;
   readonly forward?: string | undefined;
 }) =>
   Effect.gen(function* requestReplyEffect() {
@@ -192,6 +209,14 @@ export const requestReply = ({
         `Fake MCP server tool calls: ${fakeMcp.calls().join(", ")}`
       );
     }
+    lines.push(
+      ...(yield* failedTurnLines({
+        shown: failures,
+        workerUrl: url.origin,
+        token: secrets.OPERATOR_TOKEN,
+        ownerId: owner.ownerId,
+      }))
+    );
     for (const review of fakes.reviews()) {
       lines.push(`Auto-review of ${review.tool}: ${review.answer}`);
     }

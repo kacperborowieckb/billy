@@ -58,6 +58,7 @@ const headerValue = (request: IncomingMessage, name: string) => {
 
 const sendMessagePath = /^\/telegram\/bot[^/]+\/sendMessage$/u;
 const chatCompletionsPath = "/ai-gateway/chat/completions";
+const unavailableModelPrefix = "model unavailable: ";
 
 export interface LocalFakesOptions {
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
@@ -126,6 +127,12 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
+    if (lastOwnerText(completion.messages).startsWith(unavailableModelPrefix)) {
+      sendJson(response, 429, {
+        error: { message: "The fake model is unavailable for this message" },
+      });
+      return;
+    }
     const message = answerOf(completion);
     modelCalls.push({
       model: completion.model,

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import { Channel } from "../channels/channel.ts";
 import type {
+  FailedDelivery,
   OutgoingReaction,
   ReactionDelivery,
 } from "../channels/channel.ts";
@@ -15,7 +16,7 @@ export const noReactionTargetReason =
 
 const recordReactionFailure = Effect.fnUntraced(function* recordReactionFailure(
   event: InboxEvent,
-  reason: string
+  { reason, httpStatus }: Omit<FailedDelivery, "_tag">
 ) {
   const journal = yield* Journal;
   const redactor = yield* Redactor;
@@ -25,8 +26,9 @@ const recordReactionFailure = Effect.fnUntraced(function* recordReactionFailure(
     _tag: "ReplyFailed",
     eventId: event.eventId,
     reason: redacted,
+    ...(httpStatus === undefined ? {} : { httpStatus }),
   });
-  return { _tag: "Failed", reason: redacted } as const;
+  return { _tag: "Failed", reason: redacted, httpStatus } as const;
 });
 
 const attemptReaction = Effect.fnUntraced(function* attemptReaction(
@@ -39,7 +41,7 @@ const attemptReaction = Effect.fnUntraced(function* attemptReaction(
 
 const settledReaction = (event: InboxEvent, delivery: ReactionDelivery) =>
   delivery._tag === "Unconfirmed"
-    ? recordReactionFailure(event, delivery.reason)
+    ? recordReactionFailure(event, delivery)
     : Effect.succeed(delivery);
 
 export const sendReaction = Effect.fnUntraced(function* sendReaction(
@@ -58,7 +60,9 @@ export const react = Effect.fnUntraced(function* react(
   const journal = yield* Journal;
 
   if (replyTo._tag !== "OwnerMessage") {
-    return yield* recordReactionFailure(event, noReactionTargetReason);
+    return yield* recordReactionFailure(event, {
+      reason: noReactionTargetReason,
+    });
   }
   const reaction = {
     conversationId: replyTo.conversationId,

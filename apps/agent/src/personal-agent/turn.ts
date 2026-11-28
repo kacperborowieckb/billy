@@ -95,13 +95,14 @@ const settleAnswer = Effect.fnUntraced(function* settleAnswer(
       yield* failWithNotice({
         event,
         session: mainConversation,
-        reason: result.reason,
+        turnKind: "reply",
+        failure: result.failure,
         replyTo: newestEventOf(burst),
       });
       break;
     }
     case "SendFailed": {
-      yield* fail(event, result.reason);
+      yield* fail(event, "reply", result.failure);
       break;
     }
     case "Superseded": {

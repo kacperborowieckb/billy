@@ -6,7 +6,7 @@ import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
-import { deliveryStateOf, honestFailureText } from "./delivery.ts";
+import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
@@ -23,6 +23,7 @@ import {
 } from "./fired-scheduled-task.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
+import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { sideSession } from "./turn-session.ts";
@@ -97,14 +98,25 @@ const recover = Effect.fnUntraced(function* recover({
   }
 });
 
-const failureNoticeTextOf = (schedule: Option.Option<Schedule>) => {
-  if (Option.isNone(schedule) || schedule.value.action._tag !== "RunPrompt") {
-    return Effect.succeed<string | undefined>(honestFailureText);
+const turnKindOf = (schedule: Option.Option<Schedule>): FailedTurnKind => {
+  if (Option.isNone(schedule)) {
+    return "scheduled_task";
   }
-  return schedule.value.setBy === "agent"
-    ? Effect.succeed<string | undefined>(undefined)
-    : scheduledTaskFailureText(schedule.value.action.prompt);
+  if (schedule.value.action._tag === "SendText") {
+    return "reminder";
+  }
+  return schedule.value.setBy === "agent" ? "proactive" : "scheduled_task";
 };
+
+const failureNoticeTextOf =
+  (schedule: Option.Option<Schedule>) => (kind: FailureKind | undefined) => {
+    if (Option.isNone(schedule) || schedule.value.action._tag !== "RunPrompt") {
+      return Effect.succeed<string | undefined>(failureNoticeText(kind));
+    }
+    return schedule.value.setBy === "agent"
+      ? Effect.succeed<string | undefined>(undefined)
+      : scheduledTaskFailureText(schedule.value.action.prompt);
+  };
 
 interface UnsentRun {
   readonly ownerId: OwnerId;
@@ -151,6 +163,7 @@ export const handleFiredSchedule = Effect.fnUntraced(
 
     yield* recover({ ownerId, behavior, event, schedule });
     const outcome = yield* settleFromJournal(event, {
+      turnKind: turnKindOf(schedule),
       resumeUnsent: resumeUnsentFor({ ownerId, event, schedule, session }),
       failureNoticeText: failureNoticeTextOf(schedule),
       session,

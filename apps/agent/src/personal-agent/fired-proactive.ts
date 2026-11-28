@@ -25,6 +25,7 @@ import {
 } from "./proactive-section.ts";
 import { proactiveTools } from "./proactive-tools.ts";
 import { tokensSpentToday } from "./scheduled-task-budget.ts";
+import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
 import type { TurnSession } from "./turn-session.ts";
@@ -161,13 +162,13 @@ const finishSentProactiveMessage = Effect.fnUntraced(
 const endUnsentProactiveMessage = Effect.fnUntraced(
   function* endUnsentProactiveMessage(
     event: ScheduleFiredEvent,
-    reason: string
+    failure: TurnFailure
   ) {
     const schedules = yield* Schedules;
 
     yield* completeMergedSchedules(event.eventId);
     yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
-    yield* fail(event, reason);
+    yield* fail(event, "proactive", failure);
   }
 );
 
@@ -236,7 +237,7 @@ export const runProactiveMessage = Effect.fnUntraced(
       }
       case "Failed":
       case "SendFailed": {
-        yield* endUnsentProactiveMessage(event, result.reason);
+        yield* endUnsentProactiveMessage(event, result.failure);
         break;
       }
       case "Superseded": {

@@ -8,6 +8,7 @@ import { telegramChannel } from "../src/channels/telegram/telegram-channel.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
+import { ModelAttemptTimeout } from "../src/model-gateway/model-call-policy.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { OwnerId } from "../src/owner-id.ts";
@@ -21,6 +22,7 @@ import {
   fakeMcpLimits,
   fakeMetrics,
   fakeModel,
+  fakeModelLimits,
   fakeReviewerModel,
   fakeReviewLimits,
   fakeTelegram,
@@ -51,6 +53,12 @@ const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
     }),
     modelReviewerLayer.pipe(
       Layer.provideMerge(ModelGateway.layer),
+      Layer.provide(
+        Layer.sync(
+          ModelAttemptTimeout,
+          () => fakeModelLimits.attemptTimeoutMillis
+        )
+      ),
       Layer.provide(
         Layer.succeed(ModelProvider, {
           route: (task) => ({

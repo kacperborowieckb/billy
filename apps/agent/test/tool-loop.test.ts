@@ -12,7 +12,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import type { AgentMigrations } from "../src/personal-agent/agent-storage.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
-import { honestFailureText } from "../src/personal-agent/delivery.ts";
+import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -211,7 +211,9 @@ describe("Tool loop", () => {
     await telegramWebhook(textUpdate({ fromUserId: 9004, text: "keep" }));
     await waitForReplies(1);
 
-    expect(fakeTelegram.sent[0]?.body.text).toBe(honestFailureText);
+    expect(fakeTelegram.sent[0]?.body.text).toBe(
+      failureNoticeText("step_limit")
+    );
     expect(fakeModel.doGenerateCalls).toHaveLength(
       defaultBehaviorConfig.maxToolSteps
     );
@@ -278,7 +280,7 @@ describe("Tool loop", () => {
     });
 
     expect(fakeTelegram.sent.map((call) => call.body.text)).toEqual([
-      honestFailureText,
+      failureNoticeText("step_limit"),
     ]);
     expect(fakeModel.doGenerateCalls).toHaveLength(0);
     const journal = await inPersonalAgent(

@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
+import {
+  failedTurnKinds,
+  failureKinds,
+} from "../personal-agent/storage-values.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
   telegramUserId: Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))),
@@ -24,3 +28,28 @@ export const RefreshMcpConnectionResponseSchema = Schema.Struct({
   lastError: Schema.Unknown,
   tools: Schema.optionalKey(Schema.Array(McpToolDefinitionSchema)),
 });
+
+export const ListFailedTurnsRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  since: Schema.optionalKey(Schema.DateTimeUtcFromString),
+});
+
+const FailedTurnSchema = Schema.Struct({
+  eventId: Schema.String,
+  recordedAt: Schema.String,
+  turnKind: Schema.NullOr(Schema.Literals(failedTurnKinds)),
+  failureKind: Schema.NullOr(Schema.Literals(failureKinds)),
+  httpStatus: Schema.NullOr(Schema.Int),
+  modelId: Schema.NullOr(Schema.String),
+  reason: Schema.String,
+  traceIds: Schema.Array(Schema.Int),
+});
+
+export type FailedTurn = typeof FailedTurnSchema.Type;
+
+export const ListFailedTurnsResponseSchema = Schema.Struct({
+  failures: Schema.Array(FailedTurnSchema),
+  truncated: Schema.Boolean,
+});
+
+export type ListFailedTurnsResponse = typeof ListFailedTurnsResponseSchema.Type;

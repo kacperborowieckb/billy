@@ -39,6 +39,7 @@ import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
+import { failedTurnsSince } from "./failed-turns.ts";
 import { Inbox } from "./inbox.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
@@ -146,6 +147,10 @@ export class PersonalAgent extends Agent<Env> {
     await this.runtime.runPromise(
       receiveMcpConnectionState(this.mcpCatalog, catalogId, state)
     );
+  }
+
+  async failedTurns(since: string | undefined) {
+    return await this.runtime.runPromise(failedTurnsSince(since));
   }
 
   async fireDueSchedules(): Promise<void> {

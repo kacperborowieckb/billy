@@ -23,6 +23,7 @@ import {
   scheduledTaskSection,
 } from "./scheduled-task-section.ts";
 import { scheduledTaskTools } from "./scheduled-task-tools.ts";
+import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { scheduledTaskTraceOf } from "./turn-record.ts";
@@ -39,18 +40,18 @@ interface ScheduledTaskFailure {
   readonly event: ScheduleFiredEvent;
   readonly action: RunPrompt;
   readonly session: TurnSession;
-  readonly reason: string;
+  readonly failure: TurnFailure;
 }
 
 const failScheduledTask = Effect.fnUntraced(function* failScheduledTask({
   event,
   action,
   session,
-  reason,
+  failure,
 }: ScheduledTaskFailure) {
   const schedules = yield* Schedules;
 
-  yield* recordFailure(event, reason);
+  yield* recordFailure(event, "scheduled_task", failure);
   yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
   yield* sendFailureNotice({
     event,
@@ -154,12 +155,12 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
         event,
         action,
         session,
-        reason: result.reason,
+        failure: result.failure,
       });
       break;
     }
     case "SendFailed": {
-      yield* fail(event, result.reason);
+      yield* fail(event, "scheduled_task", result.failure);
       break;
     }
     default: {

@@ -6,7 +6,9 @@ import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
-import { attemptTimeoutMillis, modelAttempts } from "./model-call-policy.ts";
+import { ModelAttemptTimeout, modelAttempts } from "./model-call-policy.ts";
+import { attemptTimedOut, modelCallErrorKindOf } from "./model-error-kind.ts";
+import type { ModelErrorKind } from "./model-error-kind.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type {
   ModelTask,
@@ -66,7 +68,6 @@ export interface ModelReply {
   readonly reachedOutputLimit: boolean;
 }
 
-const attemptTimeout = `${attemptTimeoutMillis} millis` as const;
 const firstRetryDelay = "1 second";
 
 const aiSdkToolsOf = (
@@ -84,11 +85,17 @@ const aiSdkToolsOf = (
     ])
   );
 
+interface ModelCallObserver {
+  readonly attemptTimeoutMillis: number;
+  readonly onCallStarted: () => void;
+  readonly onCallFailed: (cause: unknown) => void;
+}
+
 interface AgentRun {
   readonly runTool: RunToolEffect;
   readonly reviewers: CallReviewers;
   readonly allowRuleRuns: AllowRuleRuns;
-  readonly onCallStarted: () => void;
+  readonly modelCalls: ModelCallObserver;
 }
 
 const toolLoopAgentOf = (
@@ -97,7 +104,7 @@ const toolLoopAgentOf = (
   run: AgentRun
 ) =>
   new ToolLoopAgent({
-    model: retryingModelCalls(route.model, run.onCallStarted),
+    model: retryingModelCalls(route.model, run.modelCalls),
     instructions: request.system,
     tools: aiSdkToolsOf(request.tools ?? noTools, request, run),
     toolApproval: approvalStatusOf(request.tools ?? noTools, {
@@ -119,7 +126,7 @@ const toolLoopAgentOf = (
 
 const retryingModelCalls = (
   model: ResolvedRoute["model"],
-  onCallStarted: () => void
+  { attemptTimeoutMillis, onCallStarted, onCallFailed }: ModelCallObserver
 ): ResolvedRoute["model"] =>
   wrapLanguageModel({
     model,
@@ -133,9 +140,9 @@ const retryingModelCalls = (
           catch: (cause) => new ModelCallFailed({ cause }),
         }).pipe(
           Effect.timeoutOrElse({
-            duration: attemptTimeout,
+            duration: `${attemptTimeoutMillis} millis`,
             orElse: () =>
-              Effect.fail(new ModelCallFailed({ cause: "timeout" })),
+              Effect.fail(new ModelCallFailed({ cause: attemptTimedOut })),
           }),
           Effect.retry({
             times: modelAttempts - 1,
@@ -152,6 +159,7 @@ const retryingModelCalls = (
           { signal: params.abortSignal }
         );
         if (outcome._tag === "Failed") {
+          onCallFailed(outcome.cause);
           throw outcome.cause;
         }
         return outcome.result;
@@ -177,6 +185,7 @@ const replyOf = (
 const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
   const provider = yield* ModelProvider;
   const ledger = yield* UsageLedger;
+  const attemptTimeoutMillis = yield* ModelAttemptTimeout;
 
   const recordUsage = (
     request: ModelRequest,
@@ -200,6 +209,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       let callStartedAt = clock.currentTimeMillisUnsafe();
       const callReview = request.callReview ?? alwaysAskReview;
       const allowRuleRuns = noAllowRuleRuns();
+      let failedCall: ModelErrorKind | undefined;
       const agent = toolLoopAgentOf(route, request, {
         runTool,
         reviewers: {
@@ -208,8 +218,15 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             runPromise(callReview.allowingRuleOf(call, subject)),
         },
         allowRuleRuns,
-        onCallStarted: () => {
-          callStartedAt = clock.currentTimeMillisUnsafe();
+        modelCalls: {
+          attemptTimeoutMillis,
+          onCallStarted: () => {
+            failedCall = undefined;
+            callStartedAt = clock.currentTimeMillisUnsafe();
+          },
+          onCallFailed: (cause) => {
+            failedCall = modelCallErrorKindOf(cause);
+          },
         },
       });
       const finishedSteps: ModelStep[] = [];
@@ -229,6 +246,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             modelId,
             reasoningEffort,
             cause,
+            errorKind: failedCall ?? { kind: "model_error" },
             steps: [...finishedSteps],
           }),
       }).pipe(
@@ -267,7 +285,9 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       } satisfies ModelReply;
     });
 
-  return { generate };
+  const modelIdOf = (task: ModelTask) => provider.route(task).model.modelId;
+
+  return { generate, modelIdOf };
 });
 
 export class ModelGateway extends Context.Service<

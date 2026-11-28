@@ -84,12 +84,14 @@ const reactionDeliveryFrom = (response: Response, reaction: OutgoingReaction) =>
       answer.ok
         ? { _tag: "Confirmed", channelMessageId: reaction.channelMessageId }
         : failed(
-            `Telegram refused the reaction (${response.status}): ${answer.description ?? "no description"}`
+            `Telegram refused the reaction (${response.status}): ${answer.description ?? "no description"}`,
+            response.status
           )
     ),
     Effect.orElseSucceed((): ReactionDelivery => ({
       _tag: "Unconfirmed",
       reason: `Telegram answered ${response.status} without a result`,
+      httpStatus: response.status,
     }))
   );
 

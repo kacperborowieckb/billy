@@ -23,12 +23,15 @@ import {
   recordOutcome,
   recordUnconfirmedSend,
   send,
-  unconfirmedSendReason,
 } from "../src/personal-agent/delivery.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  sendFailureOf,
+  unconfirmedSendReason,
+} from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { mainConversation } from "../src/personal-agent/turn-session.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -358,7 +361,11 @@ describe("Delivery through its interface", () => {
         yield* send(event, "the reply").pipe(Effect.timeoutOption("20 millis"));
         const unconfirmed = yield* deliveryStateOf(event.eventId);
         yield* recordUnconfirmedSend(event);
-        yield* fail(event, unconfirmedSendReason);
+        yield* fail(
+          event,
+          "reply",
+          sendFailureOf({ reason: unconfirmedSendReason })
+        );
         return { unconfirmed, settled: yield* deliveryStateOf(event.eventId) };
       })
     );
@@ -381,7 +388,8 @@ describe("Delivery through its interface", () => {
         yield* failWithNotice({
           event,
           session: mainConversation,
-          reason: "model down",
+          turnKind: "reply",
+          failure: { kind: "model_error", reason: "model down" },
         });
         return yield* deliveryStateOf(event.eventId);
       })
@@ -399,12 +407,15 @@ describe("Delivery through its interface", () => {
       "delivery-no-notice",
       Effect.gen(function* scenario() {
         const event = yield* storeOwnerMessage;
-        yield* fail(event, "send failed");
+        yield* fail(event, "reply", sendFailureOf({ reason: "send failed" }));
         return yield* deliveryStateOf(event.eventId);
       })
     );
 
-    expect(state).toEqual({ _tag: "FailedNoticePending" });
+    expect(state).toEqual({
+      _tag: "FailedNoticePending",
+      failureKind: "send_failed",
+    });
     expect(sentTexts).toEqual([]);
   });
 
@@ -460,6 +471,7 @@ describe("Delivery through its interface", () => {
             ownerId: OwnerIdSchema.make("delivery-outcome"),
             eventId,
             result: "delivered",
+            failureKind: undefined,
             latencyMillis: 0,
           },
         });

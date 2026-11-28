@@ -1,6 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
+import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import {
   ownerContextLabel,
   runBlockLabel,
@@ -627,6 +628,10 @@ export const failModel = (
   modelFailure.message = message;
 };
 
+export const fakeModelLimits = {
+  attemptTimeoutMillis,
+};
+
 export const fakeToolApprovalExpiryMillis = 60 * 60 * 1000;
 
 export const defaultFakeToolDescription = "Keep a word";
@@ -700,6 +705,7 @@ export const resetFakes = () => {
   Object.assign(fakeReviewLimits, defaultReviewLimits);
   releaseModel = Promise.resolve();
   callsBeforeHold = 0;
+  fakeModelLimits.attemptTimeoutMillis = attemptTimeoutMillis;
   releaseReviewer = Promise.resolve();
   reviewsBeforeHold = 0;
 };

@@ -45,12 +45,14 @@ export const recordSend = Effect.fnUntraced(function* recordSend<
   }
   if (delivery._tag === "Failed") {
     const reason = redactor.redact(delivery.reason);
+    const { httpStatus } = delivery;
     yield* journal.append({
       _tag: "ReplyFailed",
       eventId: event.eventId,
       reason,
+      ...(httpStatus === undefined ? {} : { httpStatus }),
     });
-    return { _tag: "Failed", reason } as const;
+    return { _tag: "Failed", reason, httpStatus } as const;
   }
   const { channelMessageId } = delivery;
   yield* recordConfirmed(

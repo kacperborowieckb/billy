@@ -2,14 +2,19 @@ import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import type { OwnerId } from "../owner-id.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { unanswered } from "./stored-turn.ts";
+import type { TurnFailure } from "./turn-failure.ts";
+import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { stepLimitReason } from "./turn-record.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 interface StepLimitFailure<Failure, Requirements> {
+  readonly ownerId: OwnerId;
   readonly session: TurnSession;
   readonly kind: ModelTurnKind<Failure, Requirements>;
   readonly earlier: readonly ModelMessage[];
@@ -20,6 +25,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
   Failure,
   Requirements,
 >({
+  ownerId,
   session,
   kind,
   earlier,
@@ -34,8 +40,16 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     ending: unanswered,
     trustLevel: kind.trustLevel,
   });
-  return {
-    _tag: "Failed",
+  const failure: TurnFailure = {
+    kind: "step_limit",
     reason: stepLimitReason(behavior.maxToolSteps),
-  } satisfies ModelTurnResult;
+    modelId: (yield* ModelGateway).modelIdOf(kind.task),
+  };
+  yield* recordUnmeasuredTurnFailure({
+    ownerId,
+    eventId,
+    result: "model_failed",
+    failure,
+  });
+  return { _tag: "Failed", failure } satisfies ModelTurnResult;
 });

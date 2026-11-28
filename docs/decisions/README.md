@@ -48,3 +48,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0042: The Approve press confirms a call, and a failed call gives its error text](0042-confirmed-calls-and-failed-call-text.md)
 - [0043: Expo for the mobile app and its widgets and Live Activities](0043-mobile-app-stack.md)
 - [0044: An index of decision records stops number collisions](0044-decision-record-index.md)
+- [0045: The Operator sees the kind of a failed Turn](0045-failed-turn-visibility.md)

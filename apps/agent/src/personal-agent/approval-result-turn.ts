@@ -11,7 +11,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { toolsOfTurn } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
-import { fail, failWithNotice, honestFailureText } from "./delivery.ts";
+import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
@@ -20,6 +20,7 @@ import { openApprovalsSection } from "./open-approvals-section.ts";
 import { reactSection } from "./react-tool.ts";
 import { unconfirmedToolMessage } from "./recorded-tool.ts";
 import { staySilentSection } from "./stay-silent-tool.ts";
+import type { FailureKind } from "./storage-values.ts";
 import { storedToolNameOf } from "./tool-steps.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
@@ -143,8 +144,10 @@ export const approvalRunOf = Effect.fnUntraced(function* approvalRunOf(
 });
 
 const approvalResultRecovery = (approval: PendingApproval) => ({
+  turnKind: "reply" as const,
   resumeUnsent: () => Effect.succeed("unanswered" as const),
-  failureNoticeText: Effect.succeed(honestFailureText),
+  failureNoticeText: (kind: FailureKind | undefined) =>
+    Effect.succeed(failureNoticeText(kind)),
   session: mainConversation,
   trustLevel: approval.trustLevel,
   inputs: [approvalResultInput(approval)],
@@ -166,12 +169,13 @@ const settleResultTurn = Effect.fnUntraced(function* settleResultTurn(
       yield* failWithNotice({
         event,
         session: mainConversation,
-        reason: result.reason,
+        turnKind: "reply",
+        failure: result.failure,
       });
       break;
     }
     case "SendFailed": {
-      yield* fail(event, result.reason);
+      yield* fail(event, "reply", result.failure);
       break;
     }
     default: {

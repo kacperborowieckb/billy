@@ -7,6 +7,7 @@ import { handleOAuthCallback } from "./oauth-callback.ts";
 import {
   handleAddMcpConnection,
   handleAddOwner,
+  handleListFailedTurns,
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
 import type { EdgeRouteKey } from "./routes.ts";
@@ -21,6 +22,7 @@ const handlers: Record<
 > = {
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
+  "GET /operator/failures": handleListFailedTurns,
   "POST /operator/mcp-connections": handleAddMcpConnection,
   "POST /operator/mcp-connections/refresh": handleRefreshMcpConnection,
   "GET /mcp/connect": handleMcpConnect,

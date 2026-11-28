@@ -10,18 +10,19 @@ import type { Burst } from "./burst.ts";
 import { sendReaction } from "./delivery-reaction.ts";
 import {
   deliveryStateOfEntries,
-  fail,
-  honestFailureText,
+  failOutsideModelTurn,
+  failureNoticeText,
   recordUnconfirmedSend,
   sendFailureNotice,
-  unconfirmedSendReason,
 } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { inputMessageOf } from "./event-message.ts";
 import { Inbox } from "./inbox.ts";
 import type { InboxEvent } from "./inbox.ts";
+import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import type { TurnEnding } from "./stored-turn.ts";
+import { sendFailureOf, unconfirmedSendReason } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { mainConversation } from "./turn-session.ts";
 import type { TurnSession } from "./turn-session.ts";
@@ -77,20 +78,21 @@ export interface Recovery<
   UnsentRequirements,
   NoticeRequirements,
 > extends RecoveredTurn {
+  readonly turnKind: FailedTurnKind;
   readonly resumeUnsent: (
     skipped: SkippedScheduledTask | undefined
   ) => Effect.Effect<"settled" | "unanswered", unknown, UnsentRequirements>;
-  readonly failureNoticeText: Effect.Effect<
-    string | undefined,
-    unknown,
-    NoticeRequirements
-  >;
+  readonly failureNoticeText: (
+    kind: FailureKind | undefined
+  ) => Effect.Effect<string | undefined, unknown, NoticeRequirements>;
   readonly replyTo?: InboxEvent;
 }
 
 export const ownerMessageRecovery = (burst: Burst) => ({
+  turnKind: "reply" as const,
   resumeUnsent: () => Effect.succeed("unanswered" as const),
-  failureNoticeText: Effect.succeed(honestFailureText),
+  failureNoticeText: (kind: FailureKind | undefined) =>
+    Effect.succeed(failureNoticeText(kind)),
   session: mainConversation,
   trustLevel: trustLevelOfBurst(burst),
   inputs: burstInputs(burst),
@@ -134,23 +136,35 @@ const settleState = Effect.fnUntraced(function* settleState<
       return "settled" as const;
     }
     case "SendFailed": {
-      yield* fail(event, state.reason);
+      yield* failOutsideModelTurn(
+        event,
+        recovery.turnKind,
+        sendFailureOf(state)
+      );
       return "settled" as const;
     }
     case "ReactionUnconfirmed": {
       const delivery = yield* sendReaction(event, state.reaction);
       yield* delivery._tag === "Failed"
-        ? fail(event, delivery.reason)
+        ? failOutsideModelTurn(
+            event,
+            recovery.turnKind,
+            sendFailureOf(delivery)
+          )
         : inbox.markDone([event]);
       return "settled" as const;
     }
     case "Unconfirmed": {
       yield* recordUnconfirmedSend(event);
-      yield* fail(event, unconfirmedSendReason);
+      yield* failOutsideModelTurn(
+        event,
+        recovery.turnKind,
+        sendFailureOf({ reason: unconfirmedSendReason })
+      );
       return "settled" as const;
     }
     case "FailedNoticePending": {
-      const noticeText = yield* recovery.failureNoticeText;
+      const noticeText = yield* recovery.failureNoticeText(state.failureKind);
       yield* noticeText === undefined
         ? inbox.markFailed([event])
         : sendFailureNotice({

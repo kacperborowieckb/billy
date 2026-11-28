@@ -13,10 +13,7 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
-import {
-  honestFailureText,
-  unconfirmedSendReason,
-} from "../src/personal-agent/delivery.ts";
+import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -24,6 +21,7 @@ import {
   silenceAfterFailureMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
+import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -357,6 +355,7 @@ describe("One outcome for each Event: silence", () => {
         "cost_unknown",
         trace?.eventId,
         "silent",
+        "",
       ],
     ]);
   });
