@@ -5,6 +5,7 @@ import { notionCommentSummaries } from "./notion-comment-summaries.ts";
 import { notionDatabaseSummaries } from "./notion-database-summaries.ts";
 import { notionDeletions } from "./notion-deletions.ts";
 import { notionPageSummaries } from "./notion-page-summaries.ts";
+import { notionPins } from "./notion-pins.ts";
 import { notionWorkspaceSummaries } from "./notion-workspace-summaries.ts";
 
 const workspaceReadToolNames: ReadonlySet<string> = new Set([
@@ -52,11 +53,16 @@ const summarizedTools: readonly McpCatalogTool[] = Object.entries({
   };
 });
 
+const withReviewedPin = (tool: McpCatalogTool): McpCatalogTool => {
+  const fingerprint = notionPins[tool.name];
+  return fingerprint === undefined ? tool : { ...tool, fingerprint };
+};
+
 export const notionCatalogEntry: McpCatalogEntry = {
   catalogId: "notion",
   displayName: "Notion",
   description:
     "The Owner's Notion workspace: pages, databases, comments, and calendar.",
   serverUrl: "https://mcp.notion.com/mcp",
-  tools: [...searchAndFetchTools, ...summarizedTools],
+  tools: [...searchAndFetchTools, ...summarizedTools].map(withReviewedPin),
 };
