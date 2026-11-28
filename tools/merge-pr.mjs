@@ -36,6 +36,14 @@ const requireReadyToMerge = (pr, risk) => {
   return decision;
 };
 
+const isFinishedReview = (check) =>
+  check.conclusion === "success" && check.output.title === "Finished";
+
+const describeChecks = (checks) =>
+  checks
+    .map((check) => `${check.conclusion} ${check.output.title}`)
+    .join(", ") || "no check";
+
 const requireFinishedReview = (commit) => {
   const checks = JSON.parse(
     readGitHub([
@@ -45,13 +53,9 @@ const requireFinishedReview = (commit) => {
       ".check_runs",
     ])
   ).filter((check) => check.app.slug === "coderabbitai");
-  const results = checks.map(
-    (check) => `${check.conclusion} ${check.output.title}`
-  );
   assert.ok(
-    results.length > 0 &&
-      results.every((result) => result === "success Finished"),
-    `Not merged: CodeRabbit did not finish on ${commit} (${results.join(", ") || "no check"}). Comment "@coderabbitai review" on the PR and wait, or hand the PR to the repository owner.`
+    checks.length > 0 && checks.every(isFinishedReview),
+    `Not merged: CodeRabbit did not finish on ${commit} (${describeChecks(checks)}). Comment "@coderabbitai review" on the PR and wait, or hand the PR to the repository owner.`
   );
 };
 
