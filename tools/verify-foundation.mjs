@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 
 const repository = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 
-const readJson = (path) =>
-  JSON.parse(readFileSync(nodePath.resolve(repository, path), "utf-8"));
+const readText = (path) =>
+  readFileSync(nodePath.resolve(repository, path), "utf-8");
+
+const readJson = (path) => JSON.parse(readText(path));
 
 const requireText = (value, label) => {
   assert.ok(
@@ -84,23 +86,46 @@ for (const primitive of primitives) {
   }
 }
 
-const decisionNumbersSharedBeforeTheCheck = new Set(["0025"]);
+const decisionIndex = "docs/decisions/README.md";
 
-const decisionNumbers = readdirSync(
+const decisionIndexLines = readdirSync(
   nodePath.resolve(repository, "docs/decisions")
 )
-  .filter((file) => file.endsWith(".md"))
-  .map((file) => {
+  .filter((file) => file.endsWith(".md") && file !== "README.md")
+  .toSorted()
+  .map((file, position, files) => {
     const number = file.match(/^(?<number>\d{4})-/u)?.groups?.number;
     assert.ok(number, `Decision file needs a four-digit number: ${file}`);
-    return number;
+    assert.ok(
+      !files[position - 1]?.startsWith(`${number}-`),
+      `Duplicate decision number: ${number}`
+    );
+    const heading = readText(`docs/decisions/${file}`).match(
+      /^# (?<heading>.+)$/mu
+    )?.groups?.heading;
+    assert.ok(
+      heading?.startsWith(`${number}: `),
+      `Decision heading must start with "# ${number}: ": ${file}`
+    );
+    return `- [${heading}](${file})`;
   });
 
-for (const number of new Set(decisionNumbers)) {
-  const count = decisionNumbers.filter((other) => other === number).length;
-  const allowed = decisionNumbersSharedBeforeTheCheck.has(number) ? 2 : 1;
-  assert.ok(count <= allowed, `Duplicate decision number: ${number}`);
+const listedLines = readText(decisionIndex)
+  .split("\n")
+  .filter((line) => line.startsWith("- "));
+
+for (const [position, indexLine] of decisionIndexLines.entries()) {
+  assert.equal(
+    listedLines[position],
+    indexLine,
+    `${decisionIndex} needs this line next, in number order: ${indexLine}`
+  );
 }
+assert.equal(
+  listedLines.length,
+  decisionIndexLines.length,
+  `${decisionIndex} lists more records than exist`
+);
 
 const { targets } = readJson("docs/verification/targets.json");
 assert.ok(Array.isArray(targets), "Verification must contain a targets array");

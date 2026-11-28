@@ -16,7 +16,7 @@ For tool configuration problems, run `pnpm exec ultracite doctor`.
 
 Create each workspace only at its stage, as [repository foundation](docs/decisions/0001-repository-foundation.md) describes. Read [repository foundation](docs/decisions/0001-repository-foundation.md) before changing the toolchain and [agent merge and automations](docs/decisions/0037-agent-merge-and-automations.md) before taking an external action.
 
-Add a short decision record for a choice that affects several PRs. Include the decision, reason, and a concrete condition for review. Supersede accepted records instead of changing their history.
+Add a short decision record for a choice that affects several PRs. Include the decision, reason, and a concrete condition for review. Supersede accepted records instead of changing their history. Number and list each record as the [decision records index](docs/decisions/README.md) describes.
 
 ## Pull requests
 

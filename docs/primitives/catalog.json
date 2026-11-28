@@ -15,7 +15,7 @@
       "roots": ["packages/tokens"],
       "adrs": [
         "docs/decisions/0001-repository-foundation.md",
-        "docs/decisions/0025-mobile-app-stack.md",
+        "docs/decisions/0043-mobile-app-stack.md",
         "docs/decisions/0026-marketing-site-stack.md"
       ]
     },

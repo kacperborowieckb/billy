@@ -1,8 +1,10 @@
-# 0025: Expo for the mobile app and its widgets and Live Activities
+# 0043: Expo for the mobile app and its widgets and Live Activities
 
 Status: accepted
 
 Date: 2026-11-21
+
+This record had the number 0025 until [#261](https://github.com/kacperborowieckb/billy/issues/261). Earlier issues and PRs use that number.
 
 This records how `apps/mobile` will be built. It does not start the mobile phase: the [MVP](../product/mvp.md) still leaves the mobile app out of scope, and the Mobile Channel stays later work ([architecture](../product/architecture.md)). Builds on [0001](0001-repository-foundation.md) and the [design direction](../product/design-direction.md).
 
