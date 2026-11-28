@@ -1,9 +1,11 @@
 import { Schema } from "effect";
 
+import { secretScrubberOf } from "../tracing/redactor.ts";
 import { failureReasonOf } from "./mcp-failure.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
+import { clientAuthenticationOf } from "./oauth-client-authentication.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
-import type { StoredTokens } from "./sealed-credentials.ts";
+import type { StoredClient, StoredTokens } from "./sealed-credentials.ts";
 
 export const TokenResponseSchema = Schema.Struct({
   access_token: Schema.NonEmptyString,
@@ -35,11 +37,7 @@ export class TokenExchangeFailedError extends Error {
 export interface TokenExchangeInput {
   readonly send: FetchFunction;
   readonly tokenEndpoint: string;
-  readonly clientId: string;
-  readonly clientAuthentication:
-    | { readonly method: "basic" | "post"; readonly secret: string }
-    | undefined;
-  readonly redirectUrl: string;
+  readonly client: StoredClient;
   readonly serverUrl: string;
   readonly code: string;
   readonly codeVerifier: string;
@@ -52,11 +50,15 @@ export interface TokenExchangeResult {
 
 const maxAccountLabelCharacters = 80;
 
-const accountLabelOf = (...candidates: readonly (string | undefined)[]) => {
+const withPlainSpaces = (text: string) =>
+  text.replaceAll(/[\p{C}\p{Z}]+/gu, " ").trim();
+
+const accountLabelOf = (
+  candidates: readonly (string | undefined)[],
+  redact: (text: string) => string
+) => {
   const label = candidates
-    .map((candidate) =>
-      (candidate ?? "").replaceAll(/[\p{C}\p{Z}]+/gu, " ").trim()
-    )
+    .map((candidate) => redact(withPlainSpaces(redact(candidate ?? ""))))
     .find((candidate) => candidate.length > 0);
   return label?.slice(0, maxAccountLabelCharacters);
 };
@@ -64,34 +66,27 @@ const accountLabelOf = (...candidates: readonly (string | undefined)[]) => {
 export const exchangeCode = async ({
   send,
   tokenEndpoint,
-  clientId,
-  clientAuthentication,
-  redirectUrl,
+  client,
   serverUrl,
   code,
   codeVerifier,
 }: TokenExchangeInput): Promise<TokenExchangeResult> => {
   try {
+    const authentication = clientAuthenticationOf(client);
     const answered = await withinDeadline(async (signal) => {
       const answer = await send(tokenEndpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           Accept: "application/json",
-          ...(clientAuthentication?.method === "basic"
-            ? {
-                Authorization: `Basic ${btoa(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientAuthentication.secret)}`)}`,
-              }
-            : {}),
+          ...authentication.headers,
         },
         body: new URLSearchParams({
           grant_type: "authorization_code",
           code,
-          redirect_uri: redirectUrl,
-          client_id: clientId,
-          ...(clientAuthentication?.method === "post"
-            ? { client_secret: clientAuthentication.secret }
-            : {}),
+          redirect_uri: client.redirectUrl,
+          client_id: client.client_id,
+          ...authentication.fields,
           code_verifier: codeVerifier,
           resource: serverUrl,
         }),
@@ -116,9 +111,18 @@ export const exchangeCode = async ({
       token_type: _tokenType,
       ...granted
     } = response;
+    const { redact } = secretScrubberOf(
+      [
+        client.client_secret,
+        granted.access_token,
+        granted.refresh_token,
+        code,
+        codeVerifier,
+      ].filter((secret) => secret !== undefined)
+    );
     return {
       tokens: { ...granted, token_type: "Bearer" },
-      accountLabel: accountLabelOf(accountName, workspaceName),
+      accountLabel: accountLabelOf([accountName, workspaceName], redact),
     };
   } catch (error) {
     throw error instanceof TokenExchangeFailedError

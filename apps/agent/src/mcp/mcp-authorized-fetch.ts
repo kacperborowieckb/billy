@@ -7,6 +7,8 @@ import { McpConnectionRemovedError } from "./mcp-connection-removed-error.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { McpRefreshUnavailableError } from "./mcp-refresh-unavailable-error.ts";
 import { McpSignInRequiredError } from "./mcp-sign-in-required-error.ts";
+import { credentialHeaderOf } from "./mcp-sign-in.ts";
+import type { McpSignIn } from "./mcp-sign-in.ts";
 
 export const mcpRequestDeadlineMillis = 120_000;
 
@@ -35,7 +37,7 @@ export const isInsufficientScope = (response: Response) =>
     );
   });
 
-const tokenFrom = (outcome: AccessOutcome) => {
+const credentialFrom = (outcome: AccessOutcome) => {
   if (outcome._tag === "SignInRequired") {
     throw new McpSignInRequiredError("The MCP Connection needs a new sign-in");
   }
@@ -43,19 +45,25 @@ const tokenFrom = (outcome: AccessOutcome) => {
     throw new McpConnectionRemovedError("The MCP Connection was removed");
   }
   if (outcome._tag === "Unavailable") {
-    throw new McpRefreshUnavailableError("The MCP token refresh failed");
+    throw new McpRefreshUnavailableError("The MCP sign-in is unavailable");
   }
-  return outcome.accessToken;
+  return outcome.credential;
 };
+
+interface Attempt {
+  readonly base: Request;
+  readonly signIn: McpSignIn | undefined;
+  readonly credential: string | undefined;
+}
 
 const attemptOf = (
   send: FetchFunction,
-  base: Request,
-  accessToken: string | undefined
+  { base, signIn, credential }: Attempt
 ) => {
   const headers = new Headers(base.headers);
-  if (accessToken !== undefined) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
+  if (credential !== undefined) {
+    const { name, valuePrefix } = credentialHeaderOf(signIn);
+    headers.set(name, `${valuePrefix}${credential}`);
   }
   const deadline =
     base.method === "GET"
@@ -96,41 +104,48 @@ export const authorizedFetch =
   async (input, init) => {
     const base = new Request(input, init);
     const holdsQueue = queueWaitsOnConnect();
-    const used = tokenFrom(
+    const used = credentialFrom(
       holdsQueue
-        ? await health.storedAccessToken(entry, ownerId)
-        : await health.accessTokenFor(entry, ownerId)
+        ? await health.storedCredential(entry, ownerId)
+        : await health.credentialFor(entry, ownerId)
     );
-    const first = await attemptOf(send, base, used);
+    const { signIn } = entry;
+    const first = await attemptOf(send, { base, signIn, credential: used });
     const firstRefusal = refusedNote(first);
     if (firstRefusal === undefined) {
       return first;
     }
     await first.body?.cancel();
     if (queueWaitsOnConnect()) {
-      throw new McpRefreshUnavailableError("The MCP server refused the tokens");
+      throw new McpRefreshUnavailableError(
+        "The MCP server refused the sign-in"
+      );
     }
-    const recovered = tokenFrom(
+    const recovered = credentialFrom(
       firstRefusal.reason === "unauthorized"
         ? await health.recoverFromRejection(entry, ownerId, used)
         : await health.confirmRejection({
             entry,
             ownerId,
-            rejectedAccessToken: used,
+            rejectedCredential: used,
             note: { phase: "request", ...firstRefusal },
           })
     );
-    const second = await attemptOf(send, base, recovered);
+    const second = await attemptOf(send, {
+      base,
+      signIn,
+      credential: recovered,
+    });
     const secondRefusal = refusedNote(second);
     if (secondRefusal === undefined) {
       return second;
     }
     await second.body?.cancel();
-    tokenFrom(
+    credentialFrom(
       await health.confirmRejection({
         entry,
         ownerId,
-        rejectedAccessToken: recovered,
+        rejectedCredential: recovered,
         note: { phase: "request", ...secondRefusal },
       })
     );

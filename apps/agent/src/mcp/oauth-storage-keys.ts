@@ -51,6 +51,8 @@ export const McpLastErrorSchema = Schema.Struct({
     "no_token_endpoint",
     "unauthorized",
     "insufficient_scope",
+    "sign_in_changed",
+    "operator_client_unavailable",
     "unavailable",
     "failed",
   ]),

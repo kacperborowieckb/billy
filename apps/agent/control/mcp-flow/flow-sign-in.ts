@@ -5,7 +5,7 @@ import { fakeNotionOrigin } from "./fake-notion.ts";
 import { flowCheck } from "./flow-checks.ts";
 import { signedTelegramLogin } from "./telegram-login-signature.ts";
 
-const continueLinkPattern = /<a href="(?<url>[^"]+)">Continue to /u;
+export const continueLinkPattern = /<a href="(?<url>[^"]+)">Continue to /u;
 
 export interface SignInOptions {
   readonly workerUrl: URL;
@@ -14,7 +14,7 @@ export interface SignInOptions {
   readonly buttonUrl: URL;
 }
 
-const request = (url: URL, init?: RequestInit) =>
+export const edgeRequest = (url: URL, init?: RequestInit) =>
   Effect.promise(async () => {
     const response = await fetch(url, { ...init, redirect: "manual" });
     return {
@@ -24,13 +24,16 @@ const request = (url: URL, init?: RequestInit) =>
     };
   });
 
-const loginOf = ({ buttonUrl, botToken, telegramUserId }: SignInOptions) =>
+export const flowLoginOf = (
+  { buttonUrl, botToken, telegramUserId }: SignInOptions,
+  firstName = "Owner"
+) =>
   Effect.gen(function* loginEffect() {
     const nowSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1000);
     const login = signedTelegramLogin(
       {
         id: String(telegramUserId),
-        first_name: "Owner",
+        first_name: firstName,
         auth_date: String(nowSeconds),
       },
       botToken
@@ -45,9 +48,9 @@ export const signInThroughEdge = Effect.fnUntraced(function* signIn(
   options: SignInOptions
 ) {
   const { workerUrl, buttonUrl } = options;
-  const login = yield* loginOf(options);
+  const login = yield* flowLoginOf(options);
   const consentUrl = new URL(`${buttonUrl.pathname}?${login}`, workerUrl);
-  const consent = yield* request(consentUrl);
+  const consent = yield* edgeRequest(consentUrl);
   yield* flowCheck(
     "consent page",
     consent.status === 200 &&
@@ -60,7 +63,7 @@ export const signInThroughEdge = Effect.fnUntraced(function* signIn(
     `Edge: consent page for Notion, sign-in at ${fakeNotionOrigin}, client mode DCR`
   );
 
-  const started = yield* request(new URL(buttonUrl.pathname, workerUrl), {
+  const started = yield* edgeRequest(new URL(buttonUrl.pathname, workerUrl), {
     method: "POST",
     body: login,
   });
@@ -78,7 +81,7 @@ export const signInThroughEdge = Effect.fnUntraced(function* signIn(
     `Edge: a page that continues to ${authorization.origin}${authorization.pathname} with PKCE S256, no redirect of the form`
   );
 
-  const callback = yield* request(
+  const callback = yield* edgeRequest(
     new URL(
       `/oauth/callback?${new URLSearchParams({
         code: fakeOAuthSecrets.authorizationCode,

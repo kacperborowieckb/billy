@@ -1,6 +1,8 @@
 import type { McpCatalog } from "./mcp-catalog.ts";
 import { mcpCatalogProblems } from "./mcp-catalog.ts";
 import {
+  apiKeyTestMcpCatalogEntry,
+  clientTestMcpCatalogEntry,
   secondTestMcpCatalogEntry,
   testMcpCatalogEntry,
 } from "./mcp-test-catalog.ts";
@@ -18,6 +20,8 @@ export const mcpCatalogFor = (env: {
           ...productionMcpCatalog,
           testMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
           secondTestMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
+          clientTestMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
+          apiKeyTestMcpCatalogEntry(env.MCP_TEST_SERVER_URL),
         ];
   const problems = mcpCatalogProblems(catalog);
   if (problems.length > 0) {

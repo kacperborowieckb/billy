@@ -27,7 +27,13 @@ const DisconnectOutputSchema = Schema.Struct({
 
 type DisconnectOutput = typeof DisconnectOutputSchema.Type;
 
-const noticeOf = (displayName: string, revocation: McpRevocation) => {
+const noticeOf = (
+  { displayName, signIn }: McpCatalogEntry,
+  revocation: McpRevocation
+) => {
+  if (signIn?._tag === "ApiKey") {
+    return `${displayName} is disconnected. The agent has no access to it now, and its API key is deleted here. The key still works at the service until the Owner deletes it in the settings of ${displayName}.`;
+  }
   const base = `${displayName} is disconnected. The agent has no access to it now, and its tokens are deleted here.`;
   if (revocation === "failed") {
     return `${base} The service did not confirm that it revoked the token. Tell the Owner that they can remove Billy in the settings of ${displayName}.`;
@@ -83,7 +89,7 @@ export const disconnectMcpConnectionTool = (
         return {
           connection: entry.displayName,
           status: "disconnected" as const,
-          notice: noticeOf(entry.displayName, outcome.revocation),
+          notice: noticeOf(entry, outcome.revocation),
         };
       }),
     }

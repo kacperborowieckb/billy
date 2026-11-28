@@ -12,6 +12,7 @@ export interface LocalWorkerSecrets {
   readonly AI_GATEWAY_TOKEN: string;
   readonly OPERATOR_TOKEN: string;
   readonly MCP_SEALING_KEYS: string;
+  readonly MCP_OAUTH_CLIENTS?: string;
 }
 
 export const temporarySecrets = (): LocalWorkerSecrets => ({

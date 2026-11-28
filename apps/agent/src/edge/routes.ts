@@ -48,7 +48,7 @@ export const edgeRoutes = [
     access:
       "The same Telegram login data, in the form that the consent page sends",
     purpose:
-      "Asks the Owner's MCP Hub to start OAuth with PKCE and answers with a page that goes on to the authorization server.",
+      "Asks the Owner's MCP Hub to start OAuth with PKCE and answers with a page that goes on to the authorization server. For an entry that signs in with an API key, it gives the key from the form to the hub, which seals it and connects.",
   },
   {
     method: "GET",
