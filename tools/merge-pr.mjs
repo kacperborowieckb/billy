@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+const gateTool = "kcd-skills@1.7.0";
+const risks = ["low", "medium", "high"];
+const usage = `Usage: node tools/merge-pr.mjs <pr-number> --risk <${risks.join("|")}>`;
+const repository = fileURLToPath(new URL("../", import.meta.url));
+
+const readGitHub = (args) =>
+  execFileSync("gh", args, { cwd: repository, encoding: "utf-8" }).trim();
+
+const readHeadCommit = (pr) =>
+  readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
+
+const requireReadyToMerge = (pr, risk) => {
+  const gate = spawnSync(
+    "npx",
+    ["--yes", gateTool, "autopilot", "ship-pr", pr, "--risk", risk, "--json"],
+    {
+      cwd: repository,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "inherit"],
+    }
+  );
+  assert.ifError(gate.error);
+  process.stdout.write(gate.stdout);
+  assert.equal(gate.status, 0, `Not merged: the gate tool did not pass #${pr}`);
+  const decision = JSON.parse(gate.stdout.trim().split("\n").at(-1));
+  assert.equal(
+    decision.step,
+    "ready-to-merge",
+    `Not merged: the gate tool did not print ready-to-merge for #${pr}`
+  );
+  return decision;
+};
+
+const requireFinishedReview = (commit) => {
+  const checks = JSON.parse(
+    readGitHub([
+      "api",
+      `repos/{owner}/{repo}/commits/${commit}/check-runs?check_name=CodeRabbit`,
+      "--jq",
+      ".check_runs",
+    ])
+  ).filter((check) => check.app.slug === "coderabbitai");
+  const results = checks.map(
+    (check) => `${check.conclusion} ${check.output.title}`
+  );
+  assert.ok(
+    results.length > 0 &&
+      results.every((result) => result === "success Finished"),
+    `Not merged: CodeRabbit did not finish on ${commit} (${results.join(", ") || "no check"}). Comment "@coderabbitai review" on the PR and wait, or hand the PR to the repository owner.`
+  );
+};
+
+const {
+  positionals: [pr, ...extraArguments],
+  values: { risk },
+} = parseArgs({
+  allowPositionals: true,
+  options: { risk: { type: "string" } },
+});
+assert.ok(
+  /^\d+$/u.test(pr) && extraArguments.length === 0 && risks.includes(risk),
+  usage
+);
+
+const headCommit = readHeadCommit(pr);
+const {
+  command: [program, ...mergeArguments],
+} = requireReadyToMerge(pr, risk);
+if (risk !== "low") {
+  requireFinishedReview(headCommit);
+}
+execFileSync(program, [...mergeArguments, "--match-head-commit", headCommit], {
+  cwd: repository,
+  stdio: "inherit",
+});
