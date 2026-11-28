@@ -1,12 +1,26 @@
-import { Clock, Effect, Layer } from "effect";
+import { env, runInDurableObject } from "cloudflare:test";
+import { Clock, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { TypingNotShown } from "../src/channels/typing-not-shown.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
 import { whileAcknowledging } from "../src/personal-agent/acknowledge.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { takeTurn } from "../src/personal-agent/turn.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import {
+  fakeBurstWait,
+  fakeModel,
+  fakeTelegram,
+  holdModel,
+  resetFakes,
+} from "./fakes.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { fakeTurnServicesOf } from "./worker.ts";
 
 const repeatMillis = 4000;
 const conversationId = "1";
@@ -29,11 +43,10 @@ const withRecordedTyping = <A>(
   const channel = Layer.succeed(
     Channel,
     Channel.of({
-      showTyping: () =>
-        Effect.gen(function* recordSignal() {
-          signalledAt.push(yield* Clock.currentTimeMillis);
-          yield* answers[signalledAt.length - 1] ?? Effect.void;
-        }),
+      showTyping: Effect.fnUntraced(function* recordSignal() {
+        signalledAt.push(yield* Clock.currentTimeMillis);
+        yield* answers[signalledAt.length - 1] ?? Effect.void;
+      }),
       send: () => confirmedAfterFiveIntervals,
       sendWithApprovals: () =>
         confirmedAfterFiveIntervals.pipe(
@@ -161,4 +174,61 @@ describe("Acknowledge: the time of the typing signal", () => {
       expect(times).toEqual([0, 4000]);
     }
   );
+});
+
+describe("Acknowledge: the typing signal of an Owner message Turn", () => {
+  beforeEach(() => {
+    resetFakes();
+    fakeBurstWait.quietMillis = 60_000;
+    fakeBurstWait.maxWaitMillis = 60_000;
+  });
+
+  it("shows typing with no wait, repeats it at the interval of its Behavior Config, and stops at the reply", async () => {
+    const ownerId = OwnerIdSchema.make(await addOwner(12_201));
+    const releaseModel = holdModel();
+    await telegramWebhook(textUpdate({ fromUserId: 12_201, text: "slow one" }));
+    const typingRepeatMillis = 7000;
+    const signalledAt: number[] = [];
+
+    const turn = Effect.gen(function* turnEffect() {
+      yield* TestClock.setTime(Date.now());
+      const startedAt = yield* Clock.currentTimeMillis;
+      const running = yield* takeTurn(ownerId, {
+        ...defaultBehaviorConfig,
+        burstQuietMillis: 0,
+        typingRepeatMillis,
+      }).pipe(
+        Effect.updateService(Channel, (channel) =>
+          Channel.of({
+            ...channel,
+            showTyping: Effect.fnUntraced(function* recordSignal() {
+              signalledAt.push((yield* Clock.currentTimeMillis) - startedAt);
+            }),
+          })
+        ),
+        Effect.forkChild
+      );
+      yield* Effect.promise(() =>
+        vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1))
+      );
+      yield* TestClock.adjust(typingRepeatMillis);
+      releaseModel();
+      yield* Fiber.join(running);
+      yield* TestClock.adjust(5 * typingRepeatMillis);
+    });
+    await runInDurableObject(
+      await personalAgentFor(env.PERSONAL_AGENT, ownerId),
+      (instance) =>
+        instance.runtime.runPromise(
+          turn.pipe(
+            Effect.provide(
+              Layer.merge(fakeTurnServicesOf(ownerId), TestClock.layer())
+            )
+          )
+        )
+    );
+
+    expect(signalledAt).toEqual([0, typingRepeatMillis]);
+    expect(fakeTelegram.sent).toHaveLength(1);
+  });
 });

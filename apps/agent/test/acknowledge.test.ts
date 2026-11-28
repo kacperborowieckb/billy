@@ -105,14 +105,14 @@ describe("Acknowledge: typing while the agent works", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
   });
 
-  it("repeats typing while the model is held and stops after the reply is delivered", async () => {
+  it("shows typing while the model is held and none after the reply is delivered", async () => {
     const ownerId = await addOwner(12_102);
     const releaseModel = holdModel();
     endTurnAfterTest(ownerId, releaseModel);
 
     await telegramWebhook(textUpdate({ fromUserId: 12_102, text: "slow one" }));
     await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(2)
+      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
     );
     expect(fakeTelegram.sent).toEqual([]);
 
@@ -134,7 +134,7 @@ describe("Acknowledge: typing while the agent works", () => {
     expect(fakeTelegram.sent).toHaveLength(1);
   });
 
-  it("repeats typing while the model decides and stops after the Turn stays silent", async () => {
+  it("shows typing while the model decides and none after the Turn stays silent", async () => {
     const ownerId = await addOwner(12_109);
     scriptModel([{ callTool: staySilentToolName, input: {} }]);
     const releaseModel = holdModel();
@@ -142,7 +142,7 @@ describe("Acknowledge: typing while the agent works", () => {
 
     await telegramWebhook(textUpdate({ fromUserId: 12_109, text: "ok" }));
     await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(2)
+      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
     );
 
     releaseModel();
@@ -163,7 +163,7 @@ describe("Acknowledge: typing while the agent works", () => {
 
     await telegramWebhook(textUpdate({ fromUserId: 12_106, text: "stop me" }));
     await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(2)
+      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
     );
     releaseModel();
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
@@ -187,7 +187,7 @@ describe("Acknowledge: typing while the agent works", () => {
 
     await telegramWebhook(textUpdate({ fromUserId: 12_107, text: "fail me" }));
     await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(2)
+      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
     );
     releaseModel();
     await turnIsDone(ownerId);
@@ -199,22 +199,6 @@ describe("Acknowledge: typing while the agent works", () => {
       fakeTelegram.chatActionsAtSends[0] ?? -1
     );
   }, 20_000);
-
-  it("keeps repeating when one typing signal gets no answer", async () => {
-    const ownerId = await addOwner(12_108);
-    fakeTelegram.answerChatActionsWith("hang-first");
-    const releaseModel = holdModel();
-    endTurnAfterTest(ownerId, releaseModel);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 12_108, text: "unanswered" })
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(2)
-    );
-    releaseModel();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-  });
 
   it("keeps the Turn's outcome when Telegram refuses the typing signal", async () => {
     const ownerId = await addOwner(12_103);
