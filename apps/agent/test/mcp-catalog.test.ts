@@ -598,6 +598,32 @@ describe("the Notion entry of the MCP Catalog", () => {
     }
   });
 
+  it.each([
+    '<mention-user url="user://1f2e">Ana</mention-user>',
+    '<mention url="USER://1f2e" />',
+    "space_permission_group-141083e9",
+  ])("asks for a page write that mentions people: %s", (mention) => {
+    expect(
+      pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
+    ).toBe("needsApproval");
+    for (const name of ["notion-create-pages", "notion-create-meeting-note"]) {
+      expect(
+        notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
+        name
+      ).toBe("needsApproval");
+    }
+  });
+
+  it("keeps a page write that mentions only a page as change", () => {
+    const content =
+      '<mention-page url="https://www.notion.so/1f2e">Plan</mention-page>';
+
+    expect(pageUpdateClassOf("insert_content", { content })).toBe("change");
+    expect(notionClassOf("notion-create-pages", { pages: [{ content }] })).toBe(
+      "change"
+    );
+  });
+
   it.each(["notion-create-view", "notion-update-view"])(
     "asks for %s when it sets the view settings, which can change who may use a form",
     (name) => {

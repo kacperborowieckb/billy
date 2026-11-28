@@ -63,11 +63,18 @@ const answerPending = Effect.fnUntraced(function* answerPending(
   approval: PendingApproval
 ) {
   const pendingApprovals = yield* PendingApprovals;
-  return yield* pendingApprovals.answerPending({
+  const answered = yield* pendingApprovals.answerPending({
     eventId: event.eventId,
     pendingApprovalId: approval.pendingApprovalId,
     answer: event.answer,
   });
+  if (!answered) {
+    yield* approvalPathLog({
+      pendingApprovalId: approval.pendingApprovalId,
+      step: "answer_lost_to_another_press",
+    });
+  }
+  return answered;
 });
 
 const recordRunAndStatus = Effect.fnUntraced(function* recordRunAndStatus(
@@ -92,10 +99,6 @@ const answerAndRunInOneTransaction = Effect.fnUntraced(
     approval: PendingApproval
   ) {
     if (!(yield* answerPending(event, approval))) {
-      yield* approvalPathLog({
-        pendingApprovalId: approval.pendingApprovalId,
-        step: "answer_lost_to_another_press",
-      });
       return;
     }
     if (event.answer === "approve") {
@@ -132,10 +135,6 @@ const answerThenRunOutsideTransaction = Effect.fnUntraced(
       answerPending(event, approval)
     );
     if (!answered) {
-      yield* approvalPathLog({
-        pendingApprovalId: approval.pendingApprovalId,
-        step: "answer_lost_to_another_press",
-      });
       return;
     }
     const startedAt = yield* DateTime.now;

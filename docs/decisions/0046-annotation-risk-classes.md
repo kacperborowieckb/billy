@@ -33,7 +33,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 ### Calls that always ask
 
 - A call that sends something to other people (a message, a comment, an invitation, a share), changes permissions, makes a payment, or deletes or trashes is `needsApproval`, whatever the annotations and the class of the profile say. A `blocked` tool stays `blocked`.
-- A Reviewed Profile marks such tools with `send`, `permissionChange`, `payment`, or `deletion`. A mark covers every call of the tool, or only a call that sets one argument.
+- A Reviewed Profile marks such tools with `send`, `permissionChange`, `payment`, or `deletion`. A mark covers every call of the tool, only a call that sets one argument, or only a call whose text holds one of the named parts.
 - A server that nobody reviewed has no marks. The annotations decide.
 
 ### The Notion profile
@@ -41,6 +41,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - The entry sets no class for a write. It keeps `read` for the 18 reviewed reads.
 - `notion-update-page` is `change` for the command `insert_content`. A call that sets `allow_deleting_content` always asks.
 - `send`: the comment tools (create, update, reaction), the suggested edit, the calendar event create and update, and the Custom Agent session start and message.
+- `send` also covers a page create, a page update, and a meeting note create whose text mentions a person or a group (`user://`, `<mention-user`, or `space_permission_group`), because the mention can notify them.
 - `permissionChange`: the page move, the Skill settings, and a view create or update that sets `configure`, because the view settings can set who may use a form.
 - `deletion`: as before. Notion has no payment tool.
 
@@ -60,7 +61,7 @@ The allow rule only covered a `needsApproval` tool that was not destructive. Und
 - A server that nobody reviewed can mark a send, a payment, or a delete as not destructive. Then the call runs with no button in an `owner` Turn, and after Auto-review in an `untrusted` Turn.
 - A new tool of a reviewed server has no marks until the Operator adds them.
 - A pin does not cover the annotations. A server can change a hint of a pinned tool, and the call follows it unless the profile sets a class or a mark.
-- A mention of a person in page content can notify that person. Page writes that are `change` have no mark for it.
+- A person property that holds only a bare user id does not match the mention mark, so a page create in a database can assign a person as `change`. The mark reads only the text of the arguments.
 - `notion-create-attachment` with a source URL makes Notion request that URL. It is `change`.
 - The reviewer instructions say to ask for a change that names its data only by an id, so an `untrusted` Turn can still ask for a Notion page edit. [#273](https://github.com/kacperborowieckb/billy/issues/273) changes that rule.
 - The real reviewer did not run the MCP cases of the fixed set.

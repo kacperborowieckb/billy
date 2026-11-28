@@ -1,12 +1,17 @@
 import { Predicate, Schema } from "effect";
 
-const ArgumentNameSchema = Schema.String.pipe(
+const NonEmptyTextSchema = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1))
 );
 
 export const McpCallScopeSchema = Schema.TaggedUnion({
   Always: {},
-  WhenSet: { argument: ArgumentNameSchema },
+  WhenSet: { argument: NonEmptyTextSchema },
+  WhenTextHolds: {
+    markers: Schema.Array(NonEmptyTextSchema).pipe(
+      Schema.check(Schema.isMinLength(1))
+    ),
+  },
 });
 
 export type McpCallScope = typeof McpCallScopeSchema.Type;
@@ -35,11 +40,38 @@ const setsArgument = (value: unknown, argument: string): boolean => {
   );
 };
 
+const holdsText = (value: unknown, markers: readonly string[]): boolean => {
+  if (typeof value === "string") {
+    const text = value.toLowerCase();
+    return markers.some((marker) => text.includes(marker.toLowerCase()));
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => holdsText(item, markers));
+  }
+  return (
+    Predicate.isObject(value) &&
+    Object.values(value).some((item) => holdsText(item, markers))
+  );
+};
+
 const coversCall = (scope: McpCallScope | undefined, args: unknown) => {
   if (scope === undefined) {
     return false;
   }
-  return scope._tag === "Always" || setsArgument(args, scope.argument);
+  switch (scope._tag) {
+    case "Always": {
+      return true;
+    }
+    case "WhenSet": {
+      return setsArgument(args, scope.argument);
+    }
+    case "WhenTextHolds": {
+      return holdsText(args, scope.markers);
+    }
+    default: {
+      return scope satisfies never;
+    }
+  }
 };
 
 export const mcpCallAlwaysAsks = (
