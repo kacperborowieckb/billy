@@ -8,9 +8,9 @@ Issue [#253](https://github.com/kacperborowieckb/billy/issues/253), spec [#255](
 
 It supersedes these rules. All other rules of the named records stay in force.
 
-- [0027](0027-actions-and-approval.md), "The gate": an `approve` call always needs Approval.
-- [0036](0036-mcp-connections.md), "Approval": `approve` always asks.
-- [0039](0039-auto-review.md), "When the reviewer runs": an `approve`-class call always asks the Owner, and the reviewer never sees it.
+- [0027](0027-actions-and-approval.md), "The gate": a `needsApproval` call always needs Approval.
+- [0036](0036-mcp-connections.md), "Approval": `needsApproval` always asks.
+- [0039](0039-auto-review.md), "When the reviewer runs": a `needsApproval`-class call always asks the Owner, and the reviewer never sees it.
 
 ## Facts that the decision uses
 
@@ -24,7 +24,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 - An **allow rule** covers one tool of one Connection for one Owner. It holds the fingerprint of the tool definition (0036, "Pinned tool definitions"), the instant at which it ends, and its id, which is the id of the Pending Approval whose Approve press started it.
 - The rule lasts `allowRuleMillis` of the Behavior Config (first value 30 minutes) from the instant at which the Inbox got the press.
-- An Approve press on an `approve`-class MCP call starts the rule in the transaction that records the answer. It starts also when the approved call then fails. It starts only when the definition at the press is the one of the draft: the Pending Approval stores the fingerprint that a rule of its call would hold (the column `allow_rule_fingerprint`), and an empty value starts no rule. A later Approve of the same tool replaces the rule, so the time starts again.
+- An Approve press on a `needsApproval`-class MCP call starts the rule in the transaction that records the answer. It starts also when the approved call then fails. It starts only when the definition at the press is the one of the draft: the Pending Approval stores the fingerprint that a rule of its call would hold (the column `allow_rule_fingerprint`), and an empty value starts no rule. A later Approve of the same tool replaces the rule, so the time starts again.
 - A Reject of a call of that tool ends the rule. An expired Pending Approval changes no rule.
 - A rule also ends when its time passes (the alarm), when the stored definition of its tool changes or goes away, and when its Connection is removed.
 

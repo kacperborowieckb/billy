@@ -203,7 +203,7 @@ const raisedBy = (
   }
   return tool.annotations.destructiveHint === true ||
     !isPinnedMcpTool(entry, tool)
-    ? "approve"
+    ? "needsApproval"
     : declared;
 };
 
@@ -212,7 +212,7 @@ export const mcpToolRiskClass = (
   tool: McpClassifiedTool
 ): RiskClass =>
   raisedBy(
-    mcpCatalogToolOf(entry, tool.name)?.riskClass ?? "approve",
+    mcpCatalogToolOf(entry, tool.name)?.riskClass ?? "needsApproval",
     entry,
     tool
   );

@@ -18,10 +18,10 @@ const expectedLines = [
   "ApprovalPending",
   '"answer":"approve"',
   "AllowRuleStarted",
-  'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"approve","status":"done"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-create-pages","riskClass":"needsApproval","status":"done"}',
   '"result":"executed"',
   '"allowRuleId":',
-  'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"approve","status":"done"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"needsApproval","status":"done"}',
   "AllowRuleEnded",
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
 ];

@@ -498,7 +498,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });
 
-  it("asks the Owner for an approve call without a review", async () => {
+  it("asks the Owner for a needsApproval call without a review", async () => {
     const ownerId = await ownerInWarsaw(9613);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,

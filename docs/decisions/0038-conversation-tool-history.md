@@ -70,14 +70,14 @@ The rule of [0032](0032-pending-approval-keeps-its-trust.md) and the `capture_no
 ## What follows from the mark
 
 - The main Conversation does not go back to `owner`. After the first `untrusted` reply, each later Turn is `untrusted`, so its reply is too, and each Compaction passes the mark to the Summary. No rule ends this today.
-- Each `change` call of an Owner message Turn after that point goes to Auto-review (0039). It runs with no tap only when the reviewer allows it, and each `approve` call waits for a tap. `capture_note` of a new Note with no link still runs with no review, and code marks the Note `untrusted`.
+- Each `change` call of an Owner message Turn after that point goes to Auto-review (0039). It runs with no tap only when the reviewer allows it, and each `needsApproval` call waits for a tap. `capture_note` of a new Note with no link still runs with no review, and code marks the Note `untrusted`.
 - Each later tool call is stored with a removed input and a Stub as its result, also a call that read only data of the Owner. The agent reads the data again when it needs it.
 - In a Side Session whose Run block quotes an `untrusted` reply or Write-back, code writes the prompt of a follow-up, and every other change, for example a close of an Open Loop, runs only when Auto-review allows it. Its own Write-back is `untrusted`.
 - The fixed line of a Turn that stops at the refusal limit of Auto-review (0039) is stored as the reply of that Turn, so its row is `untrusted`. No text of the model of that step is stored.
 
 ## The generic Stub of `call_mcp_tool`
 
-In the real run of #243, the Stub of `call_mcp_tool` was the generic form with no Connection and no tool name. Cause: code built the MCP form only from a result of type `json` that decodes as an MCP call output. A call has such a result only when it ran. A call that waits for Approval has a text result. A call that code refused (wrong arguments, an unknown tool, a Connection that is not ready, a blocked call) has an error result. In the Notion entry each write is of the class `approve`, so each change request gave the generic form. This reading comes from the code. The stored rows of the real chat were not read.
+In the real run of #243, the Stub of `call_mcp_tool` was the generic form with no Connection and no tool name. Cause: code built the MCP form only from a result of type `json` that decodes as an MCP call output. A call has such a result only when it ran. A call that waits for Approval has a text result. A call that code refused (wrong arguments, an unknown tool, a Connection that is not ready, a blocked call) has an error result. In the Notion entry each write is of the class `needsApproval`, so each change request gave the generic form. This reading comes from the code. The stored rows of the real chat were not read.
 
 Fix: the Stub names the Connection and the tool from the input of the call, which every call has, and reads only counts and ids from the result.
 
@@ -90,7 +90,7 @@ Fix: the Stub names the Connection and the tool from the input of the call, whic
 
 A model reads assistant text as words that it said, and copies their form. A tool result is data that code or a tool wrote. With pairs, the history shows that a call ran and what it returned, in the form that the model knows, and the removal is in the place where a model expects data. The reply guard is the second layer, because a prompt cannot promise that a model never writes such a line.
 
-Billy keeps its replies because a short answer such as "Yes" refers to the last reply. With the reply removed, the agent did not know its own offer, and the Owner had to name the same page four times. A confirmation for each change is also a safety problem, because an Owner who confirms everything stops reading. The control against an instruction in a kept reply is code: the mark, and the gate that reads it. An `approve` call always asks the Owner, and a `blocked` call never runs.
+Billy keeps its replies because a short answer such as "Yes" refers to the last reply. With the reply removed, the agent did not know its own offer, and the Owner had to name the same page four times. A confirmation for each change is also a safety problem, because an Owner who confirms everything stops reading. The control against an instruction in a kept reply is code: the mark, and the gate that reads it. A `needsApproval` call always asks the Owner, and a `blocked` call never runs.
 
 ## Rejected options
 

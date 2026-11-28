@@ -8,11 +8,13 @@ Partly superseded: [0039](0039-auto-review.md) builds Auto-review. A `change` ca
 
 Partly superseded: [0031](0031-gated-tools-resolve-their-input.md) changes the list of `read` tools under "Risk Class": `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change.
 
-Partly superseded: [0041](0041-allow-rules.md) changes "The gate": an `approve`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
+Partly superseded: [0041](0041-allow-rules.md) changes "The gate": a `needsApproval`-class MCP call can run with no Approval under an allow rule, when Auto-review allows it.
 
 Partly superseded: [0042](0042-confirmed-calls-and-failed-call-text.md) changes "Running an approved call" and "Answer after an approved call": an approved MCP call also sends the confirmation argument of its tool, and the reply Turn of a failed call also gets the error text of the service.
 
 Changed on 2026-11-28 by [#242](https://github.com/kacperborowieckb/billy/issues/242): an approved call that settles now gets one Model Turn that answers the Owner from its outcome. See "Answer after an approved call". This meets the first "Revisit if" item.
+
+Changed on 2026-11-28 by [#286](https://github.com/kacperborowieckb/billy/issues/286): the Risk Class `approve` has the name `needsApproval`. The accepted records use the new name. A Journal Entry that holds the old name decodes as `needsApproval`.
 
 Date: 2026-11-21
 
@@ -26,10 +28,10 @@ This feature does not use the word "Action". In `CONTEXT.md`, an Action stays th
 
 ### Risk Class
 
-- Each agent tool declares a Risk Class: `read`, `change`, `approve`, or `blocked`. The type makes it required, and a test lists every tool of every tool set and fails when a tool has no Risk Class.
+- Each agent tool declares a Risk Class: `read`, `change`, `needsApproval`, or `blocked`. The type makes it required, and a test lists every tool of every tool set and fails when a tool has no Risk Class.
 - A tool can also give a function from its decoded input to a Risk Class. The class of a call is the higher of the two, so the function can raise the class and never lower it. The function runs only on an input that matches the input schema of the tool. Any other input keeps the declared class, because the tool cannot run with it.
 - The model never sets or sees the class.
-- `read` for `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, and the outcome tools (`stay_silent`, `react`). `change` for every other tool. No tool is `approve` or `blocked` yet.
+- `read` for `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, and the outcome tools (`stay_silent`, `react`). `change` for every other tool. No tool is `needsApproval` or `blocked` yet.
 
 ### Trust Level of a Turn
 
@@ -44,7 +46,7 @@ This feature does not use the word "Action". In `CONTEXT.md`, an Action stays th
   - `read`: runs.
   - `change` in an `owner` Turn: runs.
   - `change` in an `untrusted` Turn: needs Approval. One exception: `capture_note` of a new Note runs, because code marks that Note `untrusted`. An edit of an existing Note needs Approval.
-  - `approve`: always needs Approval.
+  - `needsApproval`: always needs Approval.
   - `blocked`: the gate denies the call. The model gets the reason as the tool result, and the call counts as a failed changing call for the outcome-refusal rules. The stored history keeps the tool call and its `execution-denied` result, and code removes the native `tool-approval-request` and `tool-approval-response` parts.
 - Auto-review, when it exists, runs in the gate after the code rules and before the Owner sees the call. This decision does not build Auto-review.
 - The SDK calls the gate only for a call whose input parses as JSON and matches the input schema of the tool. The SDK reads an empty or whitespace-only input as the JSON text `{}`. A tool declared `blocked` never runs its work: its execute function only returns the denial reason as a failure. So its schema accepts any JSON. When its input does not parse as JSON, the Model Gateway replaces that input with the JSON text `{}`. Every call to a tool declared `blocked` therefore reaches the gate, and the model gets the denial reason. For a tool of another declared class, the tool does not run when its input is malformed. An input that does not parse as JSON gives the model the parse error. An input that does not match the schema gives the model the validation error.
@@ -98,7 +100,7 @@ This feature does not use the word "Action". In `CONTEXT.md`, an Action stays th
 ### Temporary paths
 
 - No Eval Cases for Approval. They come with the Eval work, as in [0019](0019-proactivity.md).
-- No Auto-review. Issue [#140](https://github.com/kacperborowieckb/billy/issues/140) tracks it. Work on #140 starts only after the first `approve`-class tool exists.
+- No Auto-review. Issue [#140](https://github.com/kacperborowieckb/billy/issues/140) tracks it. Work on #140 starts only after the first `needsApproval`-class tool exists.
 
 ## Why
 

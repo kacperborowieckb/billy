@@ -48,7 +48,7 @@ const summarizedTools: readonly McpCatalogTool[] = Object.entries({
   const deletion = notionDeletions[name];
   return {
     name,
-    riskClass: workspaceReadToolNames.has(name) ? "read" : "approve",
+    riskClass: workspaceReadToolNames.has(name) ? "read" : "needsApproval",
     summary,
     ...(deletion === undefined ? {} : { deletion }),
     ...notionCallRules[name],
