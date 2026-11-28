@@ -41,9 +41,9 @@ describe("a Journal Entry that an allow rule left", () => {
       toolName: "call_mcp_tool",
       answer: "allow",
     },
-  ])("reads $_tag of a call that ran under a rule", (current) => {
-    expect(
-      decode(JSON.stringify({ ...current, allowRuleId: "approval-1" }))
-    ).toEqual(current);
+  ])("keeps the rule of a $_tag call that ran under one", (current) => {
+    const stored = { ...current, allowRuleId: "approval-1" };
+
+    expect(decode(JSON.stringify(stored))).toEqual(stored);
   });
 });

@@ -47,7 +47,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 ### The allow rule
 
-The allow rule of 0041 is removed: the gate step, the rule store, the Behavior Config value `allowRuleMillis`, the table `allow_rules`, and the column `allow_rule_fingerprint`. The Journal still reads `AllowRuleStarted` and `AllowRuleEnded` Entries.
+The allow rule of 0041 is removed: the gate step, the rule store, the Behavior Config value `allowRuleMillis`, the table `allow_rules`, and the column `allow_rule_fingerprint`. The Journal still reads `AllowRuleStarted` and `AllowRuleEnded` Entries, and the rule of a call that ran under one.
 
 ## Why
 

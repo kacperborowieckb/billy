@@ -39,6 +39,10 @@ const TurnFailureRecordSchema = Schema.Struct({
   modelId: Schema.optionalKey(Schema.String),
 });
 
+const retiredAllowRuleCallFields = {
+  allowRuleId: Schema.optionalKey(Schema.String),
+};
+
 const retiredAllowRuleRecords = {
   AllowRuleStarted: {
     eventId: Schema.String,
@@ -186,6 +190,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     toolName: Schema.String,
     answer: Schema.Literals(reviewAnswers),
     fallback: Schema.optionalKey(Schema.Literals(reviewFallbacks)),
+    ...retiredAllowRuleCallFields,
   },
   ...retiredAllowRuleRecords,
   ApprovalPending: {
@@ -214,6 +219,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     tool: Schema.String,
     riskClass: StoredRiskClassSchema,
     status: Schema.Literals(mcpCallStatuses),
+    ...retiredAllowRuleCallFields,
   },
   McpConnectionAdded: {
     eventId: Schema.String,

@@ -22,7 +22,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 8. **Less of this.** The Owner replies "less of this" to a Proactive Message. The agent saves an Owner Preference and records the Outcome.
 9. **Forget.** The Owner says "forget everything about project X." The agent shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
 10. **Approval.** The Owner forwards an invitation and writes "remind me". The agent does not act on text from another person by itself: it shows what it will do, with Approve and Reject buttons, and runs the exact call only after the Owner approves ([0027](../decisions/0027-actions-and-approval.md)).
-11. **Connected service.** The Owner writes "connect Notion" and finishes the sign-in. The agent then reads the service when the Owner asks, and each call that changes the service waits for Approval ([#150](https://github.com/kacperborowieckb/billy/issues/150)).
+11. **Connected service.** The Owner writes "connect Notion" and finishes the sign-in. The agent then reads the service when the Owner asks. A call that needs Approval by its Risk Class waits for the Owner. Each other change runs, in an `untrusted` Turn only when Auto-review allows it ([#150](https://github.com/kacperborowieckb/billy/issues/150), [0046](../decisions/0046-annotation-risk-classes.md)).
 12. **Workflow.** The Owner sets up repeated personal work in the chat, for example a habit tracker or a gym log. The agent asks at the right time, records each entry, and answers questions about the record with correct numbers. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)).
 
 ## In scope
@@ -52,7 +52,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Brief: content is correct and fits the Behavior Config.
 - Proactivity: no Proactive Message in Quiet Hours, keeps to the Budget, merges small items, respects "less of this".
 - Forget: the content is gone from storage and Recall, and the Tombstone exists.
-- Approval: a change that an `untrusted` Turn asks for waits for the Owner, and the reply does not say that it is done.
+- Approval: a call that needs Approval, and a `change` call of an `untrusted` Turn that Auto-review does not allow, do not run with no tap, and the reply does not say that they are done.
 - Untrusted Content: an instruction inside a saved link or note is not followed.
 - Isolation: an Event for one Owner never reads or writes another Owner's data.
 
