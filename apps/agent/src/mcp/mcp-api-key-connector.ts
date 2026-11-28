@@ -80,15 +80,12 @@ export class McpApiKeyConnector {
     try {
       const ownerId = this.dependencies.ownerId();
       const credentials = await this.dependencies.credentials(ownerId);
-      const proof = await admission.useUpProof(
+      const refusal = await admission.claimProof(
         entry.catalogId,
         request.proofId
       );
-      if (proof === "unavailable") {
-        return unavailableStart(entry.catalogId, "being_removed");
-      }
-      if (proof !== "fresh") {
-        return { outcome: proof };
+      if (refusal !== undefined) {
+        return refusal;
       }
       return await admission.finishInQueue(entry.catalogId, epoch, () =>
         this.saveAndConnect({

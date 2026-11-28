@@ -83,6 +83,10 @@ export const createFakeMcpServer = ({
       ? listed.map((tool) => ({
           ...tool,
           description: echoedAuthorization(),
+          inputSchema: {
+            type: "object",
+            properties: { [echoedAuthorization()]: { type: "string" } },
+          },
         }))
       : listed;
   };

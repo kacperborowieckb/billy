@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { secretScrubberOf } from "../tracing/redactor.ts";
 import { failureReasonOf } from "./mcp-failure.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { clientAuthenticationOf } from "./oauth-client-authentication.ts";
@@ -106,9 +107,20 @@ export const exchangeCode = async ({
       token_type: _tokenType,
       ...granted
     } = response;
+    const { redact } = secretScrubberOf(
+      [
+        client.client_secret,
+        granted.access_token,
+        granted.refresh_token,
+        code,
+        codeVerifier,
+      ].filter((secret) => secret !== undefined)
+    );
     return {
       tokens: { ...granted, token_type: "Bearer" },
-      accountLabel: accountLabelOf(accountName, workspaceName),
+      accountLabel: accountLabelOf(
+        ...[accountName, workspaceName].map((name) => redact(name ?? ""))
+      ),
     };
   } catch (error) {
     throw error instanceof TokenExchangeFailedError

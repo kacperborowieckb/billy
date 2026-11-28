@@ -107,15 +107,12 @@ export class McpOAuthStarter {
       const discovery = await this.discover(entry, request);
       const ownerId = this.dependencies.ownerId();
       const credentials = await this.dependencies.credentials(ownerId);
-      const proof = await admission.useUpProof(
+      const refusal = await admission.claimProof(
         entry.catalogId,
         request.proofId
       );
-      if (proof === "unavailable") {
-        return unavailableStart(entry.catalogId, "being_removed");
-      }
-      if (proof !== "fresh") {
-        return { outcome: proof };
+      if (refusal !== undefined) {
+        return refusal;
       }
       const started = await startOAuth({
         send: this.dependencies.send,

@@ -54,7 +54,15 @@ export class McpConsentAdmission {
     return this.dependencies.entryEpochOf(catalogId);
   }
 
-  useUpProof(catalogId: string, proofId: string) {
+  async claimProof(catalogId: string, proofId: string) {
+    const proof = await this.useUpProof(catalogId, proofId);
+    if (proof === "unavailable") {
+      return unavailableStart(catalogId, "being_removed");
+    }
+    return proof === "fresh" ? undefined : { outcome: proof };
+  }
+
+  private useUpProof(catalogId: string, proofId: string) {
     const { storage, entryQueue, isBeingRemoved } = this.dependencies;
     const key = `${usedProofKeyPrefix}${proofId}`;
     return entryQueue.run(

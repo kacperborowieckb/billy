@@ -190,6 +190,23 @@ describe("a pre-registered OAuth client", () => {
     }
   );
 
+  it("removes a client secret that the authorization server gives as the account name", async () => {
+    oauth.sendAccountName(false);
+    oauth.sendWorkspaceName(`Workspace ${clientSecret}`);
+    const owner = await ownerOf();
+
+    await connectWithClient(owner);
+    await vi.waitFor(() =>
+      expect(JSON.stringify(fakeTelegram.sent)).toContain(
+        "(account Workspace [redacted])"
+      )
+    );
+
+    expect(await everythingThatLeftOrStayed(owner.ownerId)).not.toContain(
+      clientSecret
+    );
+  });
+
   it("sends no client authentication for a client with no secret", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
       client_id: clientId,

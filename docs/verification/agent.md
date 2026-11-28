@@ -280,7 +280,7 @@ Decision [0036](../decisions/0036-mcp-connections.md), ticket #291. The test-onl
 - A server with no supported method, a missing client, and an unreadable secret start nothing.
 - A changed client deletes the tokens and moves the Connection to `needs sign-in`, and the next sign-in uses the new client. A client that the Operator adds for a discovery entry does the same. A missing or unreadable secret keeps the tokens and records `operator_client_unavailable`.
 - The consent page of an API key entry has a password field and a GET sends nothing to the server. The key connects, goes on every request, and opens only for its Owner and Connection. A bad format keeps the login, a refused key is deleted, a later 401 deletes the key and takes a new one, a disconnect deletes it, and a login works once.
-- No page, hub key, hub or Personal Agent table, Journal Entry, Telegram message, model request, or console line has the client secret or the API key. A server that repeats the key gets it replaced in tool definitions and results.
+- No page, hub key, hub or Personal Agent table, Journal Entry, Telegram message, model request, or console line has the client secret or the API key. A server that repeats the key gets it replaced in tool definitions, property names included, and in results. A client secret that comes back as the account name is replaced too.
 
 `test/mcp-refresh-units.test.ts` checks the default and a custom header of an API key. Known limit: no test uses a real authorization server or a real API key service.
 

@@ -23,7 +23,10 @@ export const secretScrubberOf = (secrets: readonly string[]) => {
     }
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, entry]) => [key, redactDeep(entry)])
+        Object.entries(value).map(([key, entry]) => [
+          redact(key),
+          redactDeep(entry),
+        ])
       );
     }
     return value;
