@@ -47,6 +47,7 @@ const isSameClient = (
   lookup: OperatorClientLookup & { readonly _tag: "Configured" }
 ) =>
   stored.registration === "pre_registered" &&
+  stored.issuer === lookup.client.issuer &&
   stored.client_id === lookup.client.client_id &&
   stored.client_secret === lookup.client.client_secret;
 

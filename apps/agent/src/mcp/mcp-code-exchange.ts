@@ -61,6 +61,7 @@ export const exchangeAndStore = async (
       ...(pending.clientRegistration === undefined
         ? {}
         : { registration: pending.clientRegistration }),
+      issuer: pending.issuer,
       redirectUrl: pending.redirectUrl,
       tokenEndpoint: pending.tokenEndpoint,
       ...(pending.revocationEndpoint === undefined

@@ -110,9 +110,9 @@ const signInWithTheOtherMethods = Effect.fnUntraced(
       telegramUserId: flowTelegramUserId,
       buttonUrl,
     };
-    yield* Console.log("\n== 10. Connect with a pre-registered client");
+    yield* Console.log("\n== 12. Connect with a pre-registered client");
     yield* signInWithPreRegisteredClient(run);
-    yield* Console.log("\n== 11. Connect with an API key");
+    yield* Console.log("\n== 13. Connect with an API key");
     yield* signInWithApiKey(run);
   }
 );
@@ -328,6 +328,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
       ...secrets,
       MCP_OAUTH_CLIENTS: JSON.stringify({
         [clientTestMcpCatalogId]: {
+          issuer: new URL(flowTestServerUrl).origin,
           client_id: flowOperatorClient.clientId,
           client_secret: flowOperatorClient.clientSecret,
         },
@@ -370,7 +371,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* disconnect(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);
 
-  yield* Console.log("\n== 12. Journal");
+  yield* Console.log("\n== 14. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

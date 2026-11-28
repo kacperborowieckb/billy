@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { McpOperatorClientIssuerError } from "./mcp-operator-client-issuer-error.ts";
 import type { OperatorClient } from "./mcp-operator-clients.ts";
 import { refusedReasonOf } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
@@ -174,15 +175,22 @@ const secretMethodOf = (server: AuthorizationServer) => {
 
 const preRegisteredSourceOf = (
   server: AuthorizationServer,
-  { client_id: clientId, client_secret: secret }: OperatorClient
-): OAuthClientSource => ({
-  mode: "PreRegistered",
-  clientId,
-  secret:
-    secret === undefined
-      ? undefined
-      : { value: secret, method: secretMethodOf(server) },
-});
+  { issuer, client_id: clientId, client_secret: secret }: OperatorClient
+): OAuthClientSource => {
+  if (server.issuer !== issuer) {
+    throw new McpOperatorClientIssuerError(
+      "The Operator client belongs to another authorization server"
+    );
+  }
+  return {
+    mode: "PreRegistered",
+    clientId,
+    secret:
+      secret === undefined
+        ? undefined
+        : { value: secret, method: secretMethodOf(server) },
+  };
+};
 
 const clientSourceOf = (
   server: AuthorizationServer,

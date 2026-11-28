@@ -50,11 +50,15 @@ export interface TokenExchangeResult {
 
 const maxAccountLabelCharacters = 80;
 
-const accountLabelOf = (...candidates: readonly (string | undefined)[]) => {
+const withPlainSpaces = (text: string) =>
+  text.replaceAll(/[\p{C}\p{Z}]+/gu, " ").trim();
+
+const accountLabelOf = (
+  candidates: readonly (string | undefined)[],
+  redact: (text: string) => string
+) => {
   const label = candidates
-    .map((candidate) =>
-      (candidate ?? "").replaceAll(/[\p{C}\p{Z}]+/gu, " ").trim()
-    )
+    .map((candidate) => redact(withPlainSpaces(redact(candidate ?? ""))))
     .find((candidate) => candidate.length > 0);
   return label?.slice(0, maxAccountLabelCharacters);
 };
@@ -118,9 +122,7 @@ export const exchangeCode = async ({
     );
     return {
       tokens: { ...granted, token_type: "Bearer" },
-      accountLabel: accountLabelOf(
-        ...[accountName, workspaceName].map((name) => redact(name ?? ""))
-      ),
+      accountLabel: accountLabelOf([accountName, workspaceName], redact),
     };
   } catch (error) {
     throw error instanceof TokenExchangeFailedError

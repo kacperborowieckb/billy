@@ -19,6 +19,7 @@ export const StoredClientSchema = Schema.Struct({
   client_secret: Schema.optionalKey(Schema.String),
   client_auth_method: Schema.optionalKey(Schema.Literals(["basic", "post"])),
   registration: Schema.optionalKey(Schema.Literal("pre_registered")),
+  issuer: Schema.optionalKey(Schema.String),
   redirectUrl: Schema.String,
   tokenEndpoint: Schema.optionalKey(Schema.String),
   revocationEndpoint: Schema.optionalKey(Schema.String),

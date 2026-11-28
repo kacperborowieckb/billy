@@ -35,6 +35,7 @@ import {
   everythingStoredFor,
   goodCallback,
   hubOf,
+  issuer,
   journalOf,
   newTelegramUserId,
   ownerWhoWroteToTheAgent,
@@ -52,8 +53,12 @@ const nextApiKey = "owner-api-key-next-e804";
 
 const operatorClientsOf = (
   catalogId: string,
-  client: { readonly client_id: string; readonly client_secret?: string }
-) => JSON.stringify({ [catalogId]: client });
+  client: {
+    readonly client_id: string;
+    readonly client_secret?: string;
+    readonly issuer?: string;
+  }
+) => JSON.stringify({ [catalogId]: { issuer, ...client } });
 
 const ownerOf = async () => {
   const telegramUserId = newTelegramUserId();
@@ -223,6 +228,35 @@ describe("a pre-registered OAuth client", () => {
     );
   });
 
+  it("removes a client secret that comes back with another kind of space", async () => {
+    const spacedSecret = "operator client secret 44af";
+    fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+      client_id: clientId,
+      client_secret: spacedSecret,
+    });
+    oauth.acceptOnlyClient({
+      clientId,
+      clientSecret: spacedSecret,
+      method: "client_secret_post",
+    });
+    oauth.sendAccountName(false);
+    oauth.sendWorkspaceName(
+      `Workspace ${spacedSecret.replaceAll(" ", "\u00A0")}`
+    );
+    const owner = await ownerOf();
+
+    await connectWithClient(owner);
+    await vi.waitFor(() =>
+      expect(JSON.stringify(fakeTelegram.sent)).toContain(
+        "(account Workspace [redacted])"
+      )
+    );
+
+    expect(await everythingThatLeftOrStayed(owner.ownerId)).not.toContain(
+      spacedSecret
+    );
+  });
+
   it("sends no client authentication for a client with no secret", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
       client_id: clientId,
@@ -249,6 +283,16 @@ describe("a pre-registered OAuth client", () => {
       "has no client from the Operator",
       () => {
         fakeOperatorClients.secret = undefined;
+      },
+    ],
+    [
+      "has a client of another authorization server",
+      () => {
+        fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
+          client_id: clientId,
+          client_secret: clientSecret,
+          issuer: "https://login.other.example",
+        });
       },
     ],
     [

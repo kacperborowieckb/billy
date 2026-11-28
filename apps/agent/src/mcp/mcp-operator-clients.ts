@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 const OperatorClientSchema = Schema.Struct({
+  issuer: Schema.NonEmptyString,
   client_id: Schema.NonEmptyString,
   client_secret: Schema.optionalKey(Schema.NonEmptyString),
 });

@@ -67,7 +67,8 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
   const everything = [JSON.stringify(observation.journal), ...seenTexts].join(
     "\n"
   );
-  const leaked = Object.entries({ ...fakeOAuthSecrets, ...flowSignInSecrets })
+  const leaked = [fakeOAuthSecrets, flowSignInSecrets]
+    .flatMap((secrets) => Object.entries(secrets))
     .filter(([, value]) => everything.includes(value))
     .map(([name]) => name);
   yield* flowCheck(
