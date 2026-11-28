@@ -4,11 +4,18 @@ const NonEmptyTextSchema = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1))
 );
 
+const McpTextRuleSchema = Schema.Struct({
+  pattern: NonEmptyTextSchema,
+  under: Schema.optionalKey(NonEmptyTextSchema),
+});
+
+type McpTextRule = typeof McpTextRuleSchema.Type;
+
 export const McpCallScopeSchema = Schema.TaggedUnion({
   Always: {},
   WhenSet: { argument: NonEmptyTextSchema },
-  WhenTextHolds: {
-    markers: Schema.Array(NonEmptyTextSchema).pipe(
+  WhenTextMatches: {
+    rules: Schema.Array(McpTextRuleSchema).pipe(
       Schema.check(Schema.isMinLength(1))
     ),
   },
@@ -27,30 +34,31 @@ export type McpAlwaysAskMarks = {
   readonly [Mark in keyof typeof mcpAlwaysAskFields]?: McpCallScope;
 };
 
-const setsArgument = (value: unknown, argument: string): boolean => {
+const valuesNamed = (value: unknown, name: string): readonly unknown[] => {
   if (Array.isArray(value)) {
-    return value.some((item) => setsArgument(item, argument));
+    return value.flatMap((item) => valuesNamed(item, name));
   }
-  return (
-    Predicate.isObject(value) &&
-    Object.entries(value).some(
-      ([name, item]) =>
-        (name === argument && item !== false) || setsArgument(item, argument)
-    )
-  );
+  return Predicate.isObject(value)
+    ? Object.entries(value).flatMap(([key, item]) =>
+        key === name ? [item] : valuesNamed(item, name)
+      )
+    : [];
 };
 
-const holdsText = (value: unknown, markers: readonly string[]): boolean => {
-  if (typeof value === "string") {
-    const text = value.toLowerCase();
-    return markers.some((marker) => text.includes(marker.toLowerCase()));
+const textsIn = (value: unknown): readonly string[] => {
+  if (Predicate.isString(value)) {
+    return [value];
   }
   if (Array.isArray(value)) {
-    return value.some((item) => holdsText(item, markers));
+    return value.flatMap(textsIn);
   }
-  return (
-    Predicate.isObject(value) &&
-    Object.values(value).some((item) => holdsText(item, markers))
+  return Predicate.isObject(value) ? Object.values(value).flatMap(textsIn) : [];
+};
+
+const textRuleMatches = ({ pattern, under }: McpTextRule, args: unknown) => {
+  const expression = new RegExp(pattern, "iu");
+  return textsIn(under === undefined ? args : valuesNamed(args, under)).some(
+    (text) => expression.test(text)
   );
 };
 
@@ -63,10 +71,10 @@ const coversCall = (scope: McpCallScope | undefined, args: unknown) => {
       return true;
     }
     case "WhenSet": {
-      return setsArgument(args, scope.argument);
+      return valuesNamed(args, scope.argument).some((value) => value !== false);
     }
-    case "WhenTextHolds": {
-      return holdsText(args, scope.markers);
+    case "WhenTextMatches": {
+      return scope.rules.some((rule) => textRuleMatches(rule, args));
     }
     default: {
       return scope satisfies never;

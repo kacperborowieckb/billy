@@ -11,12 +11,17 @@ const deletion: McpAlwaysAskMarks = { deletion: always };
 
 const send: McpAlwaysAskMarks = { send: always };
 
-const personMention: McpCallScope = {
-  _tag: "WhenTextHolds",
-  markers: ["user://", "<mention-user", "space_permission_group"],
-};
+const notionId = "[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}";
 
-const pageText: McpAlwaysAskMarks = { send: personMention };
+const reachesPeople: McpAlwaysAskMarks = {
+  send: {
+    _tag: "WhenTextMatches",
+    rules: [
+      { pattern: "user://|<mention-user|space_permission_group" },
+      { pattern: notionId, under: "properties" },
+    ],
+  },
+};
 
 const viewSettings: McpAlwaysAskMarks = {
   permissionChange: whenSet("configure"),
@@ -32,11 +37,12 @@ export const notionAlwaysAskMarks: Readonly<Record<string, McpAlwaysAskMarks>> =
     "notion-update-folder": deletion,
     "notion-update-data-source": deletion,
     "notion-update-page": {
-      ...pageText,
+      ...reachesPeople,
       deletion: whenSet("allow_deleting_content"),
     },
-    "notion-create-pages": pageText,
-    "notion-create-meeting-note": pageText,
+    "notion-create-pages": reachesPeople,
+    "notion-create-meeting-note": reachesPeople,
+    "notion-create-database": reachesPeople,
     "notion-create-comment": send,
     "notion-update-comment": send,
     "notion-set-comment-reaction": send,

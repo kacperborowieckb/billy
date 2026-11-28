@@ -606,12 +606,40 @@ describe("the Notion entry of the MCP Catalog", () => {
     expect(
       pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
     ).toBe("needsApproval");
-    for (const name of ["notion-create-pages", "notion-create-meeting-note"]) {
+    for (const name of [
+      "notion-create-pages",
+      "notion-create-meeting-note",
+      "notion-create-database",
+    ]) {
       expect(
         notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
         name
       ).toBe("needsApproval");
     }
+  });
+
+  it.each([
+    ["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"],
+    ["9F8B1C3E5D2A4C7B9E1F6A4D2B8C0E13"],
+    '["9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13"]',
+  ])(
+    "asks for a page whose property holds an id, which can name a person: %j",
+    (assignee) => {
+      expect(
+        notionClassOf("notion-create-pages", {
+          pages: [{ properties: { title: "Task", Assignee: assignee } }],
+        })
+      ).toBe("needsApproval");
+    }
+  );
+
+  it("keeps a database page with no id in its properties as change", () => {
+    expect(
+      notionClassOf("notion-create-pages", {
+        parent: { data_source_id: "9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13" },
+        pages: [{ properties: { title: "Task", Priority: "High" } }],
+      })
+    ).toBe("change");
   });
 
   it("keeps a page write that mentions only a page as change", () => {
