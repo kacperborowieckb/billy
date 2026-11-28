@@ -1,8 +1,17 @@
 import { Option, Schema } from "effect";
 
+import { textAfterContextBlock } from "../../src/personal-agent/context-labels.ts";
+import { lastOwnerText } from "../fake-completion.ts";
+import type { ChatCompletionBodySchema } from "../fake-completion.ts";
 import { fakeNotionPageIds } from "./fake-notion.ts";
 
 export const fakeNotionPrefix = "notion ";
+
+export const fakeNotionFollowUpSeparator = " then add ";
+
+const approvalResultPrefix = "The Owner approved ";
+
+type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
 const connection = "notion";
 
@@ -123,15 +132,18 @@ const insert = writing({
   doneText: (content) => `Added ${content}.`,
 });
 
+const replacementOf = (rest: string) =>
+  rest.split(fakeNotionFollowUpSeparator)[0] ?? rest;
+
 const replace = writing({
   id: "notion-replace",
   tool: "notion-update-page",
-  argumentsOf: (text) => ({
+  argumentsOf: (rest) => ({
     page_id: fakeNotionPageIds.readingList,
     command: "replace_content",
-    new_str: text,
+    new_str: replacementOf(rest),
   }),
-  doneText: (text) => `Replaced the page with ${text}.`,
+  doneText: (rest) => `Replaced the page with ${replacementOf(rest)}.`,
 });
 
 const comment = writing({
@@ -195,4 +207,32 @@ export const fakeNotionMessage = (
   return step === undefined
     ? say("Unknown Notion command.")
     : step(rest, toolResult);
+};
+
+const followUpOf = (messages: ChatMessages) =>
+  messages
+    .flatMap(({ role, content }) =>
+      role === "user" && typeof content === "string"
+        ? [textAfterContextBlock(content)]
+        : []
+    )
+    .findLast((text) => text.startsWith(`${fakeNotionPrefix}replace `))
+    ?.split(fakeNotionFollowUpSeparator)[1];
+
+const isApprovedReplace = (ownerText: string) =>
+  ownerText.startsWith(approvalResultPrefix) &&
+  ownerText.includes("replace_content");
+
+export const fakeNotionFollowUp = (messages: ChatMessages) => {
+  if (!isApprovedReplace(lastOwnerText(messages))) {
+    return;
+  }
+  const followUp = followUpOf(messages);
+  const sinceApproval = messages.slice(
+    messages.findLastIndex(({ role }) => role === "user")
+  );
+  const ranCalls = sinceApproval.filter(({ role }) => role === "tool").length;
+  return followUp === undefined || ranCalls !== 1
+    ? undefined
+    : insert(followUp, undefined);
 };

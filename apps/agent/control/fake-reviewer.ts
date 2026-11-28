@@ -12,6 +12,7 @@ type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 export interface FakeReview {
   readonly tool: string;
   readonly answer: ReviewAnswer["answer"];
+  readonly currentTexts: readonly string[];
 }
 
 export const fakeAskReason = "Your messages do not ask for this change.";
@@ -69,6 +70,9 @@ export const fakeReviewOf = (
     review: {
       tool: request.plannedCall.tool,
       answer: answer.answer,
+      currentTexts: request.ownerMessages.flatMap((owner) =>
+        owner.current && "text" in owner ? [owner.text] : []
+      ),
     } satisfies FakeReview,
     message: { role: "assistant", content: JSON.stringify(answer) },
   };

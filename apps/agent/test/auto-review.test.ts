@@ -130,6 +130,15 @@ const reminderCall = (text = "Dinner at Osteria") => ({
   },
 });
 
+const createPageCall = {
+  callTool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "create_page",
+    arguments: { title: "New" },
+  },
+};
+
 const scheduleCallOf = (text: string) => ({
   tool: setScheduleToolName,
   input: reminderCall(text).input,
@@ -498,23 +507,59 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });
 
+  it("shows the reviewer the Owner messages of the first Turn as current in the reply Turn after an Approve", async () => {
+    const ownerId = await ownerInWarsaw(9640);
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+    const request = "Create a page named New and remind me about this dinner";
+    scriptModel([
+      createPageCall,
+      { say: "This waits for you." },
+      { say: "Noted." },
+      reminderCall(),
+      { say: "Reminder set." },
+    ]);
+    scriptReviewer([{ answer: "allow" }]);
+    await forwardWithRequest(9640, request);
+    await waitForSends(2);
+    await say(9640, "A message sent while the Approval waits");
+    await waitForSends(3);
+    const [approval] = await vi.waitFor(async () => {
+      const approvals = await pendingApprovalsOf(ownerId);
+      expect(approvals).toMatchObject([{ state: "pending" }]);
+      return approvals;
+    });
+
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: 9640,
+        data: `approve:${approval?.pending_approval_id}`,
+        messageId: Number(approval?.channel_message_id),
+      })
+    );
+    await waitForSends(4);
+
+    expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
+    expect(
+      reviewedRequest().ownerMessages.map(
+        ({ sentAt: _sentAt, ...message }) => message
+      )
+    ).toEqual([
+      { current: true, forwarded: true },
+      { current: true, text: request },
+      { current: false, text: "A message sent while the Approval waits" },
+    ]);
+  });
+
   it("asks the Owner for a needsApproval call without a review", async () => {
     const ownerId = await ownerInWarsaw(9613);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
-    scriptModel([
-      {
-        callTool: callMcpToolToolName,
-        input: {
-          connection: testMcpCatalogId,
-          tool: "create_page",
-          arguments: { title: "New" },
-        },
-      },
-      { say: "This waits for you." },
-    ]);
+    scriptModel([createPageCall, { say: "This waits for you." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9613, "Create a page named New");

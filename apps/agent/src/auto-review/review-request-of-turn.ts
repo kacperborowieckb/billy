@@ -1,11 +1,10 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { Journal } from "../journal/journal.ts";
 import type { ReviewedCall } from "../model-gateway/tool-approval.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
-import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
-import type { OwnWords } from "../personal-agent/own-words.ts";
+import { originBurstOf } from "../personal-agent/origin-burst.ts";
+import type { ReviewMessage } from "../personal-agent/review-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -32,23 +31,18 @@ const currentTimeOf = (
   });
 
 interface MessageView {
-  readonly current: boolean;
   readonly timeZone: Option.Option<DateTime.TimeZone>;
   readonly redactor: Redactor["Service"];
 }
 
-type SentMessage =
-  | OwnWords
-  | Pick<OwnerMessageEvent, "text" | "sentAt" | "forwardOrigin">;
-
 const reviewedMessageOf = (
-  message: SentMessage,
-  { current, timeZone, redactor }: MessageView
+  { sentAt, current, text, forwardOrigin }: ReviewMessage,
+  { timeZone, redactor }: MessageView
 ): ReviewedMessage => {
-  const sent = { sentAt: sentAtText(message.sentAt, timeZone), current };
-  return "forwardOrigin" in message && message.forwardOrigin !== undefined
-    ? { ...sent, forwarded: true }
-    : { ...sent, text: redactor.redact(message.text) };
+  const sent = { sentAt: sentAtText(sentAt, timeZone), current };
+  return forwardOrigin === null
+    ? { ...sent, text: redactor.redact(text) }
+    : { ...sent, forwarded: true };
 };
 
 interface PlannedReview {
@@ -64,25 +58,22 @@ export const reviewRequestOf = Effect.fnUntraced(function* reviewRequestOf({
   behavior,
   redactor,
 }: PlannedReview) {
-  const journal = yield* Journal;
   const inbox = yield* Inbox;
   const timeZone = yield* ownerTimeZone(behavior);
-  const current = yield* inbox.ownerMessagesWithIds([
+  const burst = yield* originBurstOf(turnEventId);
+  const messages = yield* inbox.reviewMessages({
     turnEventId,
-    ...(yield* journal.eventIdsAnsweredByTurn(turnEventId)),
-  ]);
-  const earlier = yield* inbox.ownWordsBefore(
-    turnEventId,
-    behavior.autoReviewRecentOwnerMessages
-  );
-  const viewOf = (isCurrent: boolean) => (message: SentMessage) =>
-    reviewedMessageOf(message, { current: isCurrent, timeZone, redactor });
+    currentEventIds: Option.match(burst, {
+      onNone: () => [],
+      onSome: (events) => events.map((event) => event.eventId),
+    }),
+    earlierCount: behavior.autoReviewRecentOwnerMessages,
+  });
   return {
     currentTime: currentTimeOf(yield* DateTime.now, timeZone),
-    ownerMessages: [
-      ...earlier.map(viewOf(false)),
-      ...current.map(viewOf(true)),
-    ],
+    ownerMessages: messages.map((message) =>
+      reviewedMessageOf(message, { timeZone, redactor })
+    ),
     plannedCall: { tool: call.toolName, input: call.input },
   } satisfies ReviewRequest;
 });
