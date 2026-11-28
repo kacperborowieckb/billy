@@ -18,6 +18,7 @@ export const StoredClientSchema = Schema.Struct({
   client_id: Schema.String,
   client_secret: Schema.optionalKey(Schema.String),
   client_auth_method: Schema.optionalKey(Schema.Literals(["basic", "post"])),
+  registration: Schema.optionalKey(Schema.Literal("pre_registered")),
   redirectUrl: Schema.String,
   tokenEndpoint: Schema.optionalKey(Schema.String),
   revocationEndpoint: Schema.optionalKey(Schema.String),
@@ -48,9 +49,12 @@ const withExpiry = (tokens: StoredTokens): StoredTokens => {
 const tokensKey = (catalogId: string) => `tokens:${catalogId}`;
 const clientKey = (catalogId: string) => `client:${catalogId}`;
 
+const apiKeyKey = (catalogId: string) => `api-key:${catalogId}`;
+
 export const credentialKeysOf = (catalogId: string) => [
   tokensKey(catalogId),
   clientKey(catalogId),
+  apiKeyKey(catalogId),
 ];
 
 export class SealedCredentials {
@@ -163,7 +167,30 @@ export class SealedCredentials {
     );
   }
 
-  forgetTokens(catalogId: string) {
-    return this.storage.delete(tokensKey(catalogId));
+  async apiKey(catalogId: string): Promise<string | undefined> {
+    const sealed = await this.storage.get<string>(apiKeyKey(catalogId));
+    return sealed === undefined
+      ? undefined
+      : open(this.keyring, sealed, this.contextOf(catalogId, "api-key"));
+  }
+
+  async replaceWithApiKey(catalogId: string, apiKey: string) {
+    const sealed = await seal(
+      this.keyring,
+      apiKey,
+      this.contextOf(catalogId, "api-key")
+    );
+    await Promise.all([
+      this.storage.delete([tokensKey(catalogId), clientKey(catalogId)]),
+      this.storage.put(apiKeyKey(catalogId), sealed),
+    ]);
+  }
+
+  forgetApiKey(catalogId: string) {
+    return this.storage.delete(apiKeyKey(catalogId));
+  }
+
+  forgetSignIn(catalogId: string) {
+    return this.storage.delete([tokensKey(catalogId), apiKeyKey(catalogId)]);
   }
 }

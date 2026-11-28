@@ -5,7 +5,7 @@ import { ModelMessageSchema } from "../model-gateway/model-message-schema.ts";
 
 export const redactedMark = "[redacted]";
 
-const makeRedactor = (secrets: readonly string[]) => {
+export const secretScrubberOf = (secrets: readonly string[]) => {
   const present = secrets.filter((secret) => secret.length > 0);
   const redact = (text: string) => {
     let clean = text;
@@ -28,6 +28,11 @@ const makeRedactor = (secrets: readonly string[]) => {
     }
     return value;
   };
+  return { redact, redactDeep };
+};
+
+const makeRedactor = (secrets: readonly string[]) => {
+  const { redact, redactDeep } = secretScrubberOf(secrets);
   const redactMessage = (message: ModelMessage): ModelMessage =>
     Schema.decodeUnknownSync(ModelMessageSchema)(redactDeep(message));
   return { redact, redactMessage };

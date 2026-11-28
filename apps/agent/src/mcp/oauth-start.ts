@@ -33,6 +33,7 @@ export const PendingOAuthSchema = Schema.Struct({
   clientId: Schema.String,
   sealedClientSecret: Schema.optionalKey(Schema.String),
   clientAuthMethod: Schema.optionalKey(ClientAuthMethodSchema),
+  clientRegistration: Schema.optionalKey(Schema.Literal("pre_registered")),
   redirectUrl: Schema.String,
   issuer: Schema.String,
   issuerIsRequired: Schema.Boolean,
@@ -52,7 +53,6 @@ export interface OAuthStartInput {
   readonly catalogId: string;
   readonly serverUrl: string;
   readonly redirectUrl: string;
-  readonly clientMetadataUrl: string | undefined;
   readonly clientName: string;
   readonly ownerId: string;
   readonly routingId: string;
@@ -82,29 +82,14 @@ interface RegisteredClient {
   readonly clientId: string;
   readonly clientSecret: string | undefined;
   readonly clientAuthMethod: "basic" | "post" | undefined;
+  readonly clientRegistration?: "pre_registered";
 }
 
-const registeredClient = async ({
-  send,
-  discovery,
-  redirectUrl,
-  clientName,
-  clientMetadataUrl,
-}: OAuthStartInput): Promise<RegisteredClient> => {
-  if (discovery.clientMode === "CIMD" && clientMetadataUrl !== undefined) {
-    return {
-      clientId: clientMetadataUrl,
-      clientSecret: undefined,
-      clientAuthMethod: undefined,
-    };
-  }
-  const endpoint = discovery.server.registration_endpoint;
-  if (endpoint === undefined) {
-    throw new OAuthDiscoveryFailedError(
-      "The authorization server accepts no client"
-    );
-  }
-  return await withinDeadline(async (signal) => {
+const dynamicallyRegisteredClient = async (
+  { send, redirectUrl, clientName }: OAuthStartInput,
+  endpoint: string
+): Promise<RegisteredClient> =>
+  await withinDeadline(async (signal) => {
     const response = await send(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -132,6 +117,37 @@ const registeredClient = async ({
           : authMethodOf(registration.token_endpoint_auth_method),
     };
   });
+
+const registeredClient = async (
+  input: OAuthStartInput
+): Promise<RegisteredClient> => {
+  const { client } = input.discovery;
+  switch (client.mode) {
+    case "PreRegistered": {
+      return {
+        clientId: client.clientId,
+        clientSecret: client.secret?.value,
+        clientAuthMethod: client.secret?.method,
+        clientRegistration: "pre_registered",
+      };
+    }
+    case "CIMD": {
+      return {
+        clientId: client.clientId,
+        clientSecret: undefined,
+        clientAuthMethod: undefined,
+      };
+    }
+    case "DCR": {
+      return await dynamicallyRegisteredClient(
+        input,
+        client.registrationEndpoint
+      );
+    }
+    default: {
+      return client satisfies never;
+    }
+  }
 };
 
 export interface StartedOAuth {
@@ -143,7 +159,7 @@ export interface StartedOAuth {
 export const startOAuth = async (
   input: OAuthStartInput
 ): Promise<StartedOAuth> => {
-  const { clientId, clientSecret, clientAuthMethod } =
+  const { clientId, clientSecret, clientAuthMethod, clientRegistration } =
     await registeredClient(input);
   const codeVerifier = randomToken();
   const nonce = randomToken();
@@ -163,6 +179,7 @@ export const startOAuth = async (
       catalogId: input.catalogId,
       sealedCodeVerifier: await input.sealVerifier(nonce, codeVerifier),
       clientId,
+      ...(clientRegistration === undefined ? {} : { clientRegistration }),
       ...(clientSecret === undefined || clientAuthMethod === undefined
         ? {}
         : {

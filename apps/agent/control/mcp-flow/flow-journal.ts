@@ -3,6 +3,7 @@ import { Console, Effect } from "effect";
 import type { FlowObservation } from "../../mcp-flow/flow-contract.ts";
 import { fakeOAuthSecrets } from "../fake-oauth-server.ts";
 import { flowCheck } from "./flow-checks.ts";
+import { flowSignInSecrets } from "./flow-sign-in-secrets.ts";
 
 type JournalEntry = FlowObservation["journal"][number];
 
@@ -24,6 +25,8 @@ const expectedLines = [
   'McpToolCalled {"catalogId":"notion","tool":"notion-delete-pages","riskClass":"needsApproval","status":"done"}',
   "AllowRuleEnded",
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
+  'McpConnectionAdded {"catalogId":"client_test_server"}',
+  'McpConnectionAdded {"catalogId":"api_key_test_server"}',
 ];
 
 const firstMissingInOrder = (
@@ -61,7 +64,7 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
   const everything = [JSON.stringify(observation.journal), ...seenTexts].join(
     "\n"
   );
-  const leaked = Object.entries(fakeOAuthSecrets)
+  const leaked = Object.entries({ ...fakeOAuthSecrets, ...flowSignInSecrets })
     .filter(([, value]) => everything.includes(value))
     .map(([name]) => name);
   yield* flowCheck(
@@ -70,6 +73,6 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
     `found ${leaked.join(", ")} in the Journal or in the chat`
   );
   yield* Console.log(
-    "No OAuth token, code, or client secret is in the Journal or in the chat."
+    "No OAuth token, code, client secret, or API key is in the Journal or in the chat."
   );
 });

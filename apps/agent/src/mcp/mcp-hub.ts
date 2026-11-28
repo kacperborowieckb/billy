@@ -9,6 +9,10 @@ import { runLogged } from "../tracing/worker-logs.ts";
 import { KeyedQueue } from "./keyed-queue.ts";
 import { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import { allowedOriginsOf } from "./mcp-allowed-origins.ts";
+import {
+  apiKeyConsentOf,
+  McpApiKeyConnector,
+} from "./mcp-api-key-connector.ts";
 import { McpCallGateway } from "./mcp-call-gateway.ts";
 import { mcpCatalogFor } from "./mcp-catalog-for-env.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
@@ -16,9 +20,12 @@ import type { McpCatalog } from "./mcp-catalog.ts";
 import { McpConnectionHealth } from "./mcp-connection-health.ts";
 import { McpConnectionLedger } from "./mcp-connection-ledger.ts";
 import { McpConnectionSetup } from "./mcp-connection-setup.ts";
+import { McpConsentAdmission } from "./mcp-consent-admission.ts";
 import { McpDisconnector } from "./mcp-disconnector.ts";
 import type {
   McpAddConnectionOutcome,
+  McpApiKeyOutcome,
+  McpApiKeyRequest,
   McpCallbackOutcome,
   McpCallOutcome,
   McpCallRequest,
@@ -31,6 +38,8 @@ import type {
 } from "./mcp-hub-contract.ts";
 import { McpOAuthCompleter } from "./mcp-oauth-completer.ts";
 import { McpOAuthStarter } from "./mcp-oauth-starter.ts";
+import { operatorClientOf } from "./mcp-operator-clients.ts";
+import type { OperatorClients } from "./mcp-operator-clients.ts";
 import { guardedFetch } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { McpServerConnector } from "./mcp-server-connector.ts";
@@ -39,6 +48,8 @@ import type { McpLastError } from "./oauth-storage-keys.ts";
 import { SealedCredentials } from "./sealed-credentials.ts";
 import { parseSealKeyring } from "./token-seal.ts";
 import type { SealKeyring } from "./token-seal.ts";
+
+const apiKeyCloseDeadlineMillis = 3000;
 
 const sendFromWorker: FetchFunction = (input, init) => fetch(input, init);
 
@@ -52,6 +63,12 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
   private readonly manager = new LazyMcpClientManager("billy-mcp-hub", "1.0.0");
 
   readonly lifecycle = Lifecycle.install(this).use(this.manager);
+
+  protected readonly operatorClientsSecret = (): string | undefined =>
+    this.env.MCP_OAUTH_CLIENTS;
+
+  private readonly operatorClients: OperatorClients = (catalogId) =>
+    operatorClientOf(this.operatorClientsSecret(), catalogId);
 
   private keyring: Promise<SealKeyring> | undefined;
 
@@ -67,6 +84,7 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     ledger: this.ledger,
     send: this.guardedSend,
     credentials: (ownerId) => this.credentialsOf(ownerId),
+    operatorClients: this.operatorClients,
     tellNeedsSignIn: (ownerId, catalogId) =>
       this.tellStateQuietly(ownerId, catalogId, "needs_sign_in"),
   });
@@ -106,18 +124,24 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     void this.toolCopies.onServerStateChanged();
   });
 
-  private readonly oauth = new McpOAuthStarter({
-    entryQueue: this.entryQueue,
+  private readonly admission = new McpConsentAdmission({
     catalog: this.catalog,
+    storage: this.ctx.storage,
+    entryQueue: this.entryQueue,
+    isReady: (catalogId) => this.ledger.isReady(catalogId),
+    isBeingRemoved: (catalogId) => this.ledger.isBeingRemoved(catalogId),
+    entryEpochOf: (catalogId) => this.connector.epochOf(catalogId),
+  });
+
+  private readonly oauth = new McpOAuthStarter({
+    admission: this.admission,
+    operatorClients: this.operatorClients,
     send: this.guardedSend,
     allowedOrigins: this.allowedOrigins,
     storage: this.ctx.storage,
     routingId: this.ctx.id.toString(),
     ownerId: () => this.ownerName(),
     credentials: (ownerId) => this.credentialsOf(ownerId),
-    isReady: (catalogId) => this.ledger.isReady(catalogId),
-    isBeingRemoved: (catalogId) => this.ledger.isBeingRemoved(catalogId),
-    entryEpochOf: (catalogId) => this.connector.epochOf(catalogId),
     markAuthenticating: async (catalogId) => {
       if ((await this.ledger.stateOf(catalogId)) === undefined) {
         await this.tellState(this.ownerName(), catalogId, "authenticating");
@@ -162,6 +186,16 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     ownerId: () => this.ownerName(),
     agentOf: (ownerId) => this.agentOf(ownerId),
     closeConnection: (catalogId, epoch) => this.closeQuietly(catalogId, epoch),
+  });
+
+  private readonly apiKeys = new McpApiKeyConnector({
+    admission: this.admission,
+    storage: this.ctx.storage,
+    ownerId: () => this.ownerName(),
+    credentials: (ownerId) => this.credentialsOf(ownerId),
+    closeLive: (catalogId) =>
+      this.connector.forget(catalogId, apiKeyCloseDeadlineMillis),
+    connect: (completion) => this.setup.connectAfterConsent(completion),
   });
 
   private readonly disconnector = new McpDisconnector({
@@ -236,12 +270,22 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     }
   }
 
-  describeConsent(request: McpOAuthRequest): Promise<McpConsentOutcome> {
-    return this.oauth.describeConsent(request);
+  async describeConsent(request: McpOAuthRequest): Promise<McpConsentOutcome> {
+    const checked = await this.admission.check(request.catalogId);
+    if (checked._tag === "Refused") {
+      return { outcome: checked.outcome };
+    }
+    return checked.entry.signIn?._tag === "ApiKey"
+      ? apiKeyConsentOf(checked.entry)
+      : this.oauth.describeConsent(checked.entry, request);
   }
 
   startOAuth(request: McpOAuthRequest): Promise<McpOAuthStartOutcome> {
     return this.oauth.startOAuth(request);
+  }
+
+  connectWithApiKey(request: McpApiKeyRequest): Promise<McpApiKeyOutcome> {
+    return this.apiKeys.connect(request);
   }
 
   completeOAuth(returned: McpOAuthCallback): Promise<McpCallbackOutcome> {

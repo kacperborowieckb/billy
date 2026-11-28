@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Console, Effect } from "effect";
 
+import { clientTestMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
 import { startLocalFakes } from "../local-fakes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
@@ -13,6 +14,14 @@ import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
 import type { FlowOwner } from "./flow-owner.ts";
+import {
+  signInWithApiKey,
+  signInWithPreRegisteredClient,
+} from "./flow-sign-in-methods.ts";
+import {
+  flowOperatorClient,
+  flowTestServerUrl,
+} from "./flow-sign-in-secrets.ts";
 import { signInThroughEdge } from "./flow-sign-in.ts";
 
 const flowWorkerMain = "mcp-flow/worker.ts";
@@ -69,11 +78,12 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
     loginUrl?.startsWith(`${flowEdgePublicUrl}/mcp/connect?c=notion`) === true,
     `no login_url button: ${invitation.text}`
   );
+  const buttonUrl = new URL(loginUrl ?? flowEdgePublicUrl);
   yield* signInThroughEdge({
     workerUrl,
     botToken,
     telegramUserId: flowTelegramUserId,
-    buttonUrl: new URL(loginUrl ?? flowEdgePublicUrl),
+    buttonUrl,
   });
   const connected = yield* owner.nextMessage("connected message");
   yield* expectText(
@@ -81,7 +91,27 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
     connected,
     `Connected Notion (account ${fakeNotionWorkspaceName})`
   );
+  return buttonUrl;
 });
+
+const signInWithTheOtherMethods = Effect.fnUntraced(
+  function* signInWithTheOtherMethods(
+    { owner, workerUrl, botToken }: FlowRun,
+    buttonUrl: URL
+  ) {
+    const run = {
+      owner,
+      workerUrl,
+      botToken,
+      telegramUserId: flowTelegramUserId,
+      buttonUrl,
+    };
+    yield* Console.log("\n== 10. Connect with a pre-registered client");
+    yield* signInWithPreRegisteredClient(run);
+    yield* Console.log("\n== 11. Connect with an API key");
+    yield* signInWithApiKey(run);
+  }
+);
 
 const findAndRead = Effect.fnUntraced(function* findAndRead({
   owner,
@@ -244,8 +274,17 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
       TELEGRAM_API_URL: fakes.telegramApiUrl,
       AI_GATEWAY_URL: fakes.aiGatewayUrl,
       EDGE_PUBLIC_URL: flowEdgePublicUrl,
+      MCP_TEST_SERVER_URL: flowTestServerUrl,
     },
-    secrets,
+    secrets: {
+      ...secrets,
+      MCP_OAUTH_CLIENTS: JSON.stringify({
+        [clientTestMcpCatalogId]: {
+          client_id: flowOperatorClient.clientId,
+          client_secret: flowOperatorClient.clientSecret,
+        },
+      }),
+    },
   });
   yield* Console.log(
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, fake Notion, no network)`
@@ -274,14 +313,15 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     observe,
   };
 
-  yield* connect(run);
+  const buttonUrl = yield* connect(run);
   yield* findAndRead(run);
   yield* proposeAndApprove(run);
   yield* createUnderAllowRule(run);
   yield* trashWithOneApproval(run);
   yield* disconnect(run);
+  yield* signInWithTheOtherMethods(run, buttonUrl);
 
-  yield* Console.log("\n== 10. Journal");
+  yield* Console.log("\n== 12. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

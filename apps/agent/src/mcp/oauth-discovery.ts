@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { OperatorClient } from "./mcp-operator-clients.ts";
 import { refusedReasonOf } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
@@ -21,15 +22,32 @@ const AuthorizationServerSchema = Schema.Struct({
     Schema.Array(Schema.String)
   ),
   client_id_metadata_document_supported: Schema.optionalKey(Schema.Boolean),
+  token_endpoint_auth_methods_supported: Schema.optionalKey(
+    Schema.Array(Schema.String)
+  ),
 });
 
 export type AuthorizationServer = typeof AuthorizationServerSchema.Type;
 
-export type OAuthClientMode = "CIMD" | "DCR";
+export interface ClientSecret {
+  readonly value: string;
+  readonly method: "basic" | "post";
+}
+
+export type OAuthClientSource =
+  | {
+      readonly mode: "PreRegistered";
+      readonly clientId: string;
+      readonly secret: ClientSecret | undefined;
+    }
+  | { readonly mode: "CIMD"; readonly clientId: string }
+  | { readonly mode: "DCR"; readonly registrationEndpoint: string };
+
+export type OAuthClientMode = OAuthClientSource["mode"];
 
 export interface OAuthDiscovery {
   readonly server: AuthorizationServer;
-  readonly clientMode: OAuthClientMode;
+  readonly client: OAuthClientSource;
   readonly revocationEndpoint: string | undefined;
 }
 
@@ -139,20 +157,56 @@ const matchingMetadata = async (
 const isHttps = (value: string) =>
   URL.canParse(value) && new URL(value).protocol === "https:";
 
-const modeFor = (
+const secretMethodOf = (server: AuthorizationServer) => {
+  const supported = server.token_endpoint_auth_methods_supported ?? [
+    "client_secret_basic",
+  ];
+  if (supported.includes("client_secret_basic")) {
+    return "basic";
+  }
+  if (supported.includes("client_secret_post")) {
+    return "post";
+  }
+  throw new OAuthDiscoveryFailedError(
+    "The authorization server needs a client authentication method that is not supported"
+  );
+};
+
+const preRegisteredSourceOf = (
   server: AuthorizationServer,
-  clientMetadataUrl: string | undefined
-): Option.Option<OAuthClientMode> => {
+  { client_id: clientId, client_secret: secret }: OperatorClient
+): OAuthClientSource => ({
+  mode: "PreRegistered",
+  clientId,
+  secret:
+    secret === undefined
+      ? undefined
+      : { value: secret, method: secretMethodOf(server) },
+});
+
+const clientSourceOf = (
+  server: AuthorizationServer,
+  {
+    operatorClient,
+    clientMetadataUrl,
+  }: Pick<OAuthDiscoveryInput, "operatorClient" | "clientMetadataUrl">
+): OAuthClientSource => {
+  if (operatorClient !== undefined) {
+    return preRegisteredSourceOf(server, operatorClient);
+  }
   if (
     server.client_id_metadata_document_supported === true &&
     clientMetadataUrl !== undefined &&
     isHttps(clientMetadataUrl)
   ) {
-    return Option.some("CIMD");
+    return { mode: "CIMD", clientId: clientMetadataUrl };
   }
-  return server.registration_endpoint === undefined
-    ? Option.none()
-    : Option.some("DCR");
+  if (server.registration_endpoint === undefined) {
+    throw new OAuthDiscoveryFailedError(
+      "The authorization server accepts no client"
+    );
+  }
+  return { mode: "DCR", registrationEndpoint: server.registration_endpoint };
 };
 
 export interface OAuthDiscoveryInput {
@@ -160,6 +214,7 @@ export interface OAuthDiscoveryInput {
   readonly allowedOrigins: readonly string[];
   readonly serverUrl: string;
   readonly clientMetadataUrl: string | undefined;
+  readonly operatorClient: OperatorClient | undefined;
 }
 
 export const discoverOAuth = async ({
@@ -167,6 +222,7 @@ export const discoverOAuth = async ({
   allowedOrigins,
   serverUrl,
   clientMetadataUrl,
+  operatorClient,
 }: OAuthDiscoveryInput): Promise<OAuthDiscovery> => {
   const issuerText = await issuerOf(send, new URL(serverUrl));
   const issuer = new URL(issuerText);
@@ -207,12 +263,10 @@ export const discoverOAuth = async ({
       "An endpoint of the authorization server is not a public HTTPS address"
     );
   }
-  const clientMode = modeFor(server.value, clientMetadataUrl);
-  if (Option.isNone(clientMode)) {
-    throw new OAuthDiscoveryFailedError(
-      "The authorization server accepts no client"
-    );
-  }
+  const client = clientSourceOf(server.value, {
+    operatorClient,
+    clientMetadataUrl,
+  });
   const revocation = server.value.revocation_endpoint;
   const revocationEndpoint =
     revocation !== undefined &&
@@ -222,7 +276,7 @@ export const discoverOAuth = async ({
       : undefined;
   return {
     server: server.value,
-    clientMode: clientMode.value,
+    client,
     revocationEndpoint,
   };
 };

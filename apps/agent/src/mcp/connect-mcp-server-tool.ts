@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { connectMcpServerToolName } from "./mcp-tool-names.ts";
 import { entryOrFail } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
@@ -14,6 +15,11 @@ const ConnectMcpServerInput = Schema.Struct({
     })
   ),
 });
+
+const nextStepOf = ({ displayName, signIn }: McpCatalogEntry) =>
+  signIn?._tag === "ApiKey"
+    ? `enter the API key of ${displayName} on the page that opens, never in the chat`
+    : `agree at ${displayName}`;
 
 export const connectMcpServerTool = (
   services: McpToolServices,
@@ -47,7 +53,7 @@ export const connectMcpServerTool = (
         yield* services.requestConnect(eventId, entry.catalogId);
         return {
           connection: entry.displayName,
-          notice: `Code sends a Connect button for ${entry.displayName} after your reply. Tell the Owner to tap it and agree at ${entry.displayName}. Do not write a link.`,
+          notice: `Code sends a Connect button for ${entry.displayName} after your reply. Tell the Owner to tap it and ${nextStepOf(entry)}. Do not write a link.`,
         };
       }),
     }

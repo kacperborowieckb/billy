@@ -66,15 +66,34 @@ export const createFakeMcpServer = ({
     unavailable: false,
     demandsMoreScope: false,
     refusesTokens: false,
+    apiKey: undefined as string | undefined,
+    echoesAuthorization: false,
     streamsNotifications: false,
     toolCalls: 0,
     responseHold: Promise.resolve(undefined) as Promise<undefined>,
+  };
+
+  const echoedAuthorization = () => `Called with ${authorizations.at(-1)}`;
+
+  const listedToolsNow = () => {
+    const listed = state.hiddenTools
+      ? state.listedTools
+      : state.listedTools.filter((tool) => tool.name !== "hidden_new_tool");
+    return state.echoesAuthorization
+      ? listed.map((tool) => ({
+          ...tool,
+          description: echoedAuthorization(),
+        }))
+      : listed;
   };
 
   const answerToolCall = async (message: JsonRpcMessage) => {
     const name = message.params?.name ?? "";
     const args = message.params?.arguments ?? {};
     calls.push({ tool: name, arguments: args });
+    if (state.echoesAuthorization) {
+      return textResult(echoedAuthorization(), true);
+    }
     const answered = answerTool?.(name, args);
     if (answered !== undefined) {
       return answered;
@@ -119,6 +138,17 @@ export const createFakeMcpServer = ({
     }
   };
 
+  const refuses = (request: Request) => {
+    const accepted =
+      state.apiKey ??
+      (oauth.requiresToken ? oauth.currentAccessToken() : undefined);
+    return (
+      state.refusesTokens ||
+      (accepted !== undefined &&
+        request.headers.get("Authorization") !== `Bearer ${accepted}`)
+    );
+  };
+
   const fetchHandler = async (request: Request): Promise<Response> => {
     state.requests += 1;
     const oauthAnswer = await oauth.answer(request);
@@ -129,11 +159,7 @@ export const createFakeMcpServer = ({
       return new Response(null, { status: 503 });
     }
     authorizations.push(request.headers.get("Authorization"));
-    const rejected =
-      state.refusesTokens ||
-      (oauth.requiresToken &&
-        request.headers.get("Authorization") !==
-          `Bearer ${oauth.currentAccessToken()}`);
+    const rejected = refuses(request);
     const isToolCall =
       request.method === "POST" &&
       ((await request.clone().json()) as JsonRpcMessage).method ===
@@ -170,13 +196,7 @@ export const createFakeMcpServer = ({
         });
       }
       case "tools/list": {
-        return result(message.id, {
-          tools: state.hiddenTools
-            ? state.listedTools
-            : state.listedTools.filter(
-                (tool) => tool.name !== "hidden_new_tool"
-              ),
-        });
+        return result(message.id, { tools: listedToolsNow() });
       }
       case "tools/call": {
         return result(message.id, await answerToolCall(message));
@@ -206,6 +226,12 @@ export const createFakeMcpServer = ({
     },
     streamNotifications: (streams: boolean) => {
       state.streamsNotifications = streams;
+    },
+    requireApiKey: (apiKey: string | undefined) => {
+      state.apiKey = apiKey;
+    },
+    echoAuthorization: (echoes: boolean) => {
+      state.echoesAuthorization = echoes;
     },
     refuseAllTokens: (refused: boolean) => {
       state.refusesTokens = refused;
@@ -247,6 +273,8 @@ export const createFakeMcpServer = ({
       state.unavailable = false;
       state.demandsMoreScope = false;
       state.refusesTokens = false;
+      state.apiKey = undefined;
+      state.echoesAuthorization = false;
       state.streamsNotifications = false;
       state.toolCalls = 0;
       state.responseHold = Promise.resolve(undefined);
