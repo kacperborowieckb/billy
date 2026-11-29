@@ -200,6 +200,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
       {
         chat_id: 7301,
         message_id: messageId,
+        link_preview_options: { is_disabled: true },
         text: `This waits for your Approval:\n${reminderSummary}\n${expiredStatus}`,
         reply_markup: { inline_keyboard: [] },
       },
@@ -231,6 +232,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits[1]?.body).toEqual({
       chat_id: 7311,
       message_id: messageId,
+      link_preview_options: { is_disabled: true },
       text: `This waits for your Approval:\n${reminderSummary}\n${expiredStatus}`,
       reply_markup: { inline_keyboard: [] },
     });
@@ -279,6 +281,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits[0]?.body).toEqual({
       chat_id: 7303,
       message_id: Number(reminder?.channel_message_id),
+      link_preview_options: { is_disabled: true },
       text: `These wait for your Approval:\n1. ${reminderSummary}\n2. ${wordSummary}\n${expiredStatus}`,
       reply_markup: {
         inline_keyboard: [

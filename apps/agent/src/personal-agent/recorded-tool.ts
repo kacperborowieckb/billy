@@ -2,6 +2,7 @@ import type { JSONValue } from "ai";
 import { Cause, Effect, Option, Schema } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
+import type { InputOwnerSummary } from "../approval/approval-summary.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import {
   agentTool,
@@ -60,6 +61,7 @@ export type RecordedToolDefinition<
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
   readonly expectedFingerprintOf?: (input: Input) => string | undefined;
+  readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -179,6 +181,14 @@ export const recordedTool = <
           expectedFingerprint: {
             isInput: Schema.is(definition.inputSchema),
             of: definition.expectedFingerprintOf,
+          },
+        }),
+    ...(definition.ownerSummaryOf === undefined
+      ? {}
+      : {
+          ownerSummary: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.ownerSummaryOf,
           },
         }),
     inputSchema: effectInputSchema(definition.inputSchema),

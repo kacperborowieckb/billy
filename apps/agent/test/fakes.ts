@@ -713,6 +713,7 @@ export const fakeCatalogServer = {
 };
 
 const defaultFakeMcpLimits = {
+  approvalReadTimeoutMillis: 15_000,
   callTimeoutMillis: 30_000,
   resultMaxCharacters: 8000,
 };

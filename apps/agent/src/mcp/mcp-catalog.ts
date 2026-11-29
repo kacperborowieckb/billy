@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { riskClasses } from "../approval/risk-class.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
 import { mcpAnnotationRiskClasses } from "./mcp-annotation-risk-class.ts";
+import { McpApprovalReadSchema } from "./mcp-approval-read.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import {
   McpAuthorizationRequestSchema,
@@ -111,6 +112,7 @@ const McpCatalogToolSchema = Schema.Struct({
       )
     )
   ),
+  approvalRead: Schema.optionalKey(McpApprovalReadSchema),
   resultIds: Schema.optionalKey(
     Schema.Struct({
       field: Schema.String.pipe(
@@ -193,6 +195,21 @@ const authorizationProblemsOf = ({
   return problems;
 };
 
+const approvalReadProblemsOf = (
+  { catalogId, tools }: McpCatalogEntry,
+  { name, approvalRead }: McpCatalogTool
+) => {
+  if (approvalRead === undefined) {
+    return [];
+  }
+  const read = tools.find((tool) => tool.name === approvalRead.readTool);
+  return read?.riskClass === "read" && read.fingerprint !== undefined
+    ? []
+    : [
+        `${catalogId} declares an approval read for ${name} with ${approvalRead.readTool}, which is not a pinned read tool`,
+      ];
+};
+
 export const mcpCatalogProblems = (entries: readonly unknown[]) => {
   const problems: string[] = [];
   const seen = new Set<string>();
@@ -214,7 +231,10 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         problems.push(`${catalogId} lists the tool ${tool.name} twice`);
       }
       names.add(tool.name);
-      problems.push(...summaryProblemsOf(catalogId, tool));
+      problems.push(
+        ...summaryProblemsOf(catalogId, tool),
+        ...approvalReadProblemsOf(decoded.success, tool)
+      );
       if (tool.resultIds !== undefined && tool.riskClass !== "read") {
         problems.push(
           `${catalogId} declares result ids for ${tool.name}, which is not a read tool`

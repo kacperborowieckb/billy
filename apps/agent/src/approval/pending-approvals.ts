@@ -24,6 +24,7 @@ export const PendingApprovalSchema = Schema.Struct({
   toolName: Schema.String,
   frozenInput: Schema.fromJsonString(Schema.Unknown),
   summary: Schema.String,
+  ownerSummary: Schema.NullOr(Schema.String),
   trustLevel: Schema.Literals(trustLevels),
   state: Schema.Literals(pendingApprovalStates),
   createdAt: Schema.String,
@@ -55,6 +56,7 @@ export interface SentDrafts {
 export interface DraftApproval {
   readonly pendingApprovalId: string;
   readonly summary: string;
+  readonly ownerSummary?: string | undefined;
   readonly reviewerReason?: string | undefined;
 }
 
@@ -88,6 +90,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     return {
       pendingApprovalId,
       summary: request.summary,
+      ownerSummary: request.ownerSummary,
       reviewerReason: request.reviewerReason,
     } satisfies DraftApproval;
   });

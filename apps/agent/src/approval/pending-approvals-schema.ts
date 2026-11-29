@@ -34,6 +34,7 @@ export const pendingApprovals = sqliteTable(
     result: text("result"),
     reviewerReason: text("reviewer_reason"),
     expectedFingerprint: text("expected_fingerprint"),
+    ownerSummary: text("owner_summary"),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),

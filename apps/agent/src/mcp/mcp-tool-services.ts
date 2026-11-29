@@ -37,6 +37,7 @@ export interface McpToolServices {
   readonly redactor: Redactor["Service"];
   readonly behavior: Pick<
     BehaviorConfig,
+    | "mcpApprovalReadTimeoutMillis"
     | "mcpCallTimeoutMillis"
     | "mcpConnectTimeoutMillis"
     | "mcpResultMaxCharacters"

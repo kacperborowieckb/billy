@@ -114,6 +114,16 @@
         "_tag": "Always"
       },
       "confirmationArgument": "user_confirmed",
+      "approvalRead": {
+        "_tag": "Titles",
+        "readTool": "notion-fetch",
+        "idsArgument": "page_ids",
+        "readArgument": "id",
+        "titleField": "title",
+        "action": "move to Trash",
+        "one": "page",
+        "many": "pages"
+      },
       "drafted": {
         "annotationRiskClass": "needsApproval",
         "fingerprint": "Q0H9PvmOB4R841sWyeH832-bD2aNQZkdVHNpWmL0p0c"
@@ -253,6 +263,16 @@
         "_tag": "Always"
       },
       "confirmationArgument": "user_confirmed",
+      "approvalRead": {
+        "_tag": "Titles",
+        "readTool": "notion-fetch",
+        "idsArgument": "database_ids",
+        "readArgument": "id",
+        "titleField": "title",
+        "action": "move to Trash",
+        "one": "database",
+        "many": "databases"
+      },
       "drafted": {
         "annotationRiskClass": "needsApproval",
         "fingerprint": "zXS6CTwpP9X7wgHz-VVlZFN_8Hcu-UQZrPaIOQfuW-o"
@@ -428,6 +448,12 @@
       },
       "confirmationArgument": "user_confirmed",
       "modelNote": "Before you call this tool, call notion-get-version-changes for the same page, from the restore time to now. In the reply that asks for the Approval, list the changes that the restore undoes.",
+      "approvalRead": {
+        "_tag": "Changes",
+        "readTool": "notion-get-version-changes",
+        "readArgumentOf": { "page": "page", "time": "start_time" },
+        "note": "The restore undoes every edit after that time, also the edits of other people, and removes later comments. This line shows no comments and no changes inside inline databases."
+      },
       "drafted": {
         "annotationRiskClass": "needsApproval",
         "fingerprint": "38Je2HPMhSGduvWTbbH1Ykqe8CbQaNlc_isIbJhDF7g"

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0049](0049-owner-summary-from-service-reads.md) changes "Known limits": code reads the titles of a delete and the changes of a restore, and the line of the Owner shows them.
+
 Date: 2026-11-28
 
 Issue [#280](https://github.com/kacperborowieckb/billy/issues/280). The repository owner decided on 2026-11-28 that the Approve press is the confirmation of a call. This record extends [0027](0027-actions-and-approval.md), [0036](0036-mcp-connections.md), and [0041](0041-allow-rules.md).

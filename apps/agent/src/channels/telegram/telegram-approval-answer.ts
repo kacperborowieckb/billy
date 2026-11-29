@@ -7,7 +7,7 @@ import type {
   OutgoingDocument,
 } from "../channel.ts";
 import { editedApprovalBlockOf } from "./approval-keyboard.ts";
-import { failed, telegramTextLimit } from "./telegram-send.ts";
+import { failed, noLinkPreview, telegramTextLimit } from "./telegram-send.ts";
 import type { TelegramConfig } from "./telegram-send.ts";
 
 const telegramRequest = (
@@ -58,6 +58,7 @@ export const editApprovalMessage =
             chat_id: Number(edit.conversationId),
             message_id: Number(edit.channelMessageId),
             text: block.text,
+            ...noLinkPreview,
             reply_markup: { inline_keyboard: block.keyboard },
           }),
           { signal }

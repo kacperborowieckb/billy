@@ -2,9 +2,11 @@ import { env } from "cloudflare:workers";
 import { Effect, Layer } from "effect";
 import { z } from "zod";
 
+import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { telegramChannel } from "../src/channels/telegram/telegram-channel.ts";
+import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
@@ -97,6 +99,11 @@ const fakeTools: AgentTools = {
   },
 };
 
+const notionWithFakeReadPins = pinnedToFakeNotion([
+  "notion-fetch",
+  "notion-get-version-changes",
+]);
+
 const useFakeTurnServices = (_env: Env, ownerId: OwnerId) =>
   fakeTurnServicesOf(ownerId);
 
@@ -117,6 +124,12 @@ export class PersonalAgent extends LivePersonalAgent {
 
   protected override readonly turnServices = useFakeTurnServices;
   protected override readonly turnTools = fakeTools;
+  protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
+    (entry) =>
+      entry.catalogId === notionWithFakeReadPins.catalogId
+        ? notionWithFakeReadPins
+        : entry
+  );
 
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
@@ -135,6 +148,9 @@ export class PersonalAgent extends LivePersonalAgent {
     },
     get autoReviewDailyTokenBudget() {
       return fakeReviewLimits.dailyTokenBudget;
+    },
+    get mcpApprovalReadTimeoutMillis() {
+      return fakeMcpLimits.approvalReadTimeoutMillis;
     },
     get mcpCallTimeoutMillis() {
       return fakeMcpLimits.callTimeoutMillis;

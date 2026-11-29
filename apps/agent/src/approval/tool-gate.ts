@@ -65,12 +65,12 @@ const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   reason: untrustedCallToAnotherConnectionReason,
 };
 
-const sendsUntrustedDataElsewhere = ({
+export const sendsUntrustedDataElsewhere = ({
   tool,
   input,
   trustLevel,
   sourceConnections,
-}: GatedCall) =>
+}: Pick<GatedCall, "tool" | "input" | "trustLevel" | "sourceConnections">) =>
   trustLevel === "untrusted" &&
   tool
     .outsideDestinationsOf(input)

@@ -70,8 +70,13 @@ const hasText = (part: string) => part.trim().length > 0;
 export const telegramParts = (text: string): readonly string[] =>
   splitAtLimit(text).filter(hasText);
 
+export const noLinkPreview = {
+  link_preview_options: { is_disabled: true },
+} as const;
+
 interface TelegramPart extends OutgoingMessage {
   readonly keyboard?: InlineKeyboard;
+  readonly withoutLinkPreview?: true;
 }
 
 const sendMessageRequest = (config: TelegramConfig, message: TelegramPart) =>
@@ -92,6 +97,7 @@ const sendMessageRequest = (config: TelegramConfig, message: TelegramPart) =>
       ...(message.keyboard === undefined
         ? {}
         : { reply_markup: { inline_keyboard: message.keyboard } }),
+      ...(message.withoutLinkPreview === true ? noLinkPreview : {}),
     }),
   });
 
@@ -202,6 +208,7 @@ const editMessageTextRequest = (
       chat_id: Number(message.conversationId),
       message_id: Number(message.channelMessageId),
       text: `${message.text}${statusLineSeparator}${approvalNotSentStatus}`,
+      ...noLinkPreview,
     }),
   });
 
@@ -236,6 +243,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
           : { inReplyTo: message.inReplyTo }),
         text: block.text,
         keyboard: block.keyboard,
+        withoutLinkPreview: true,
       });
       if (sent._tag === "Failed") {
         yield* Effect.forEach(

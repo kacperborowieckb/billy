@@ -86,6 +86,10 @@ const documentedInputSchemas: Readonly<
     { database_ids: texts, user_confirmed: flag },
     ["database_ids"]
   ),
+  "notion-get-version-changes": objectSchema(
+    { page: text, start_time: text, end_time: text },
+    ["page"]
+  ),
   "notion-restore-version": objectSchema(
     {
       page: text,

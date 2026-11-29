@@ -245,6 +245,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       {
         chat_id: 9201,
         message_id: messageId,
+        link_preview_options: { is_disabled: true },
         text: `This waits for your Approval:\n${reminderSummary}\n${doneStatus}`,
         reply_markup: { inline_keyboard: [] },
       },
@@ -448,6 +449,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits[0]?.body).toEqual({
       chat_id: 9207,
       message_id: messageId,
+      link_preview_options: { is_disabled: true },
       text: `These wait for your Approval:\n1. ${reminderSummary}\n${doneStatus}\n2. ${wordSummary}`,
       reply_markup: {
         inline_keyboard: [
@@ -477,6 +479,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits[1]?.body).toEqual({
       chat_id: 9207,
       message_id: messageId,
+      link_preview_options: { is_disabled: true },
       text: `These wait for your Approval:\n1. ${reminderSummary}\n${doneStatus}\n2. ${wordSummary}\n${rejectedStatus}`,
       reply_markup: { inline_keyboard: [] },
     });

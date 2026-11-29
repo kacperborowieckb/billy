@@ -25,6 +25,7 @@ export const outcomeTool = <Input>(
   expectedFingerprintOf: noExpectedFingerprint,
   hasCodeWrittenInput: false,
   approvalSummaryOf: () => Effect.succeed(Option.none()),
+  ownerSummaryOf: () => Effect.succeedNone,
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   toAiSdkTool: () =>

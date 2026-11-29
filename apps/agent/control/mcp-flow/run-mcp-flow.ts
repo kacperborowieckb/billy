@@ -14,6 +14,7 @@ import { detailsShowTheCall } from "./flow-details.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
+import { restoreShowsItsChanges } from "./flow-restore.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 import {
@@ -266,7 +267,7 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
   yield* expectText(
     "Trash Approval request",
     approval,
-    `Notion: move to Trash: "${fakeNotionPageIds.tripPlan}"`
+    'Notion: move to Trash the page "Trip plan" (title from Notion)'
   );
   yield* owner.press(approval, "Approve");
   yield* expectText(
@@ -373,6 +374,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* proposeAndApprove(run);
   yield* commentAsks(run);
   yield* trashWithOneApproval(run);
+  yield* restoreShowsItsChanges(run);
   yield* changedToolsRunNothing(run);
   yield* disconnect(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);

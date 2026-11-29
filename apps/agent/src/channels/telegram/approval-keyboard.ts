@@ -171,14 +171,19 @@ type AnsweredShape = (approval: ShownApproval) => ShownApproval;
 
 const asSent: AnsweredShape = (approval) => approval;
 
+const shortenedSummary = (
+  { summary, codeSummary }: ShownApproval,
+  length: number
+) => shortened(codeSummary ?? summary, length);
+
 const withShortSummary: AnsweredShape = (approval) => ({
   ...approval,
-  summary: shortened(approval.summary, answeredSummaryLength),
+  summary: shortenedSummary(approval, answeredSummaryLength),
 });
 
 const compact: AnsweredShape = (approval) => ({
   ...approval,
-  summary: shortened(approval.summary, compactSummaryLength),
+  summary: shortenedSummary(approval, compactSummaryLength),
   ...(approval.status === undefined
     ? {}
     : { status: shortened(approval.status, compactStatusLength) }),

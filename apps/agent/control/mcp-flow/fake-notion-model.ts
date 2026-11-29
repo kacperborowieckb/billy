@@ -9,6 +9,8 @@ export const fakeNotionPrefix = "notion ";
 
 export const fakeNotionFollowUpSeparator = " then add ";
 
+export const fakeNotionRestoreTime = "2026-11-01T10:00:00Z";
+
 const approvalResultPrefix = "The Owner approved ";
 
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
@@ -166,6 +168,13 @@ const trash = writing({
   doneText: (pageId) => `Moved ${pageId} to Trash.`,
 });
 
+const restore = writing({
+  id: "notion-restore",
+  tool: "notion-restore-version",
+  argumentsOf: (page) => ({ page, time: fakeNotionRestoreTime }),
+  doneText: (page) => `Restored ${page}.`,
+});
+
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {
     return toolCall("notion-disconnect", "disconnect_mcp_connection", {
@@ -185,6 +194,7 @@ const steps: Readonly<Record<string, Step>> = {
   replace,
   comment,
   trash,
+  restore,
   disconnect,
 };
 
