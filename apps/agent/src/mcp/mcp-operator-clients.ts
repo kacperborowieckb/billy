@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { secretMethodNames } from "./oauth-secret-method.ts";
 
 const OperatorClientSchema = Schema.Struct({
@@ -45,3 +46,10 @@ export const operatorClientOf = (
 };
 
 export type OperatorClients = (catalogId: string) => OperatorClientLookup;
+
+export const isMcpEntrySetUp = (
+  entry: McpCatalogEntry,
+  operatorClients: OperatorClients
+) =>
+  entry.signIn?._tag !== "PreRegisteredClient" ||
+  operatorClients(entry.catalogId)._tag === "Configured";

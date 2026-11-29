@@ -25,6 +25,7 @@ import {
   fakeMetrics,
   fakeModel,
   fakeModelLimits,
+  fakeOperatorClients,
   fakeReviewerModel,
   fakeReviewLimits,
   fakeTelegram,
@@ -104,6 +105,8 @@ const notionWithFakeReadPins = pinnedToFakeNotion([
   "notion-get-version-changes",
 ]);
 
+const operatorClientsOfFakes = () => fakeOperatorClients.secret;
+
 const useFakeTurnServices = (_env: Env, ownerId: OwnerId) =>
   fakeTurnServicesOf(ownerId);
 
@@ -123,6 +126,7 @@ export class PersonalAgent extends LivePersonalAgent {
   }
 
   protected override readonly turnServices = useFakeTurnServices;
+  protected override readonly operatorClientsSecret = operatorClientsOfFakes;
   protected override readonly turnTools = fakeTools;
   protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
     (entry) =>

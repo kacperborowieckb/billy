@@ -1,0 +1,129 @@
+{
+  "catalogId": "google_calendar",
+  "displayName": "Google Calendar",
+  "description": "The Owner's Google Calendar: calendars, events, free time, and replies to invitations.",
+  "serverUrl": "https://calendarmcp.googleapis.com/mcp/v1",
+  "signIn": {
+    "_tag": "PreRegisteredClient"
+  },
+  "authorizationRequest": {
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.events.freebusy",
+      "https://www.googleapis.com/auth/calendar.events.readonly",
+      "https://www.googleapis.com/auth/calendar.events"
+    ],
+    "parameters": {
+      "access_type": "offline",
+      "prompt": "consent"
+    }
+  },
+  "tools": [
+    {
+      "name": "create_event",
+      "summary": "create event {summary} from {startTime} to {endTime}[ on calendar {calendarId}][, invites {attendees.email|attendeeEmails}][, notifications: {notificationLevel}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "\\S",
+            "under": "attendees"
+          },
+          {
+            "pattern": "\\S",
+            "under": "attendeeEmails"
+          }
+        ]
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "6Zb45yuPPdYeR19ByHEHCAZluaQLu-KP3Mh8TCUJAb0"
+      }
+    },
+    {
+      "name": "delete_event",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "BlPXIVSw8sAEpi_faRmxQZ6YNsDlKwp8JrNveODgYaQ"
+      }
+    },
+    {
+      "name": "get_event",
+      "fingerprint": "gURW2E_BgLOgfTxyUxLLmwrjemmM6iIcUjBdeOZsSck",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "gURW2E_BgLOgfTxyUxLLmwrjemmM6iIcUjBdeOZsSck"
+      }
+    },
+    {
+      "name": "list_calendars",
+      "fingerprint": "wwVwPBJKklJPtN7YxQ8E2RfMEN68dftr0rA8MsoBPbY",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "wwVwPBJKklJPtN7YxQ8E2RfMEN68dftr0rA8MsoBPbY"
+      }
+    },
+    {
+      "name": "list_events",
+      "fingerprint": "8GG1UQqUj-DcroJUhdlGfknfuv0h3I9PucMSEdX5f2s",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "8GG1UQqUj-DcroJUhdlGfknfuv0h3I9PucMSEdX5f2s"
+      }
+    },
+    {
+      "name": "respond_to_event",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "glwj1dubLT7YLGXkVsR8Oqa_ZdDGgqx1w4y4aVJa6Bs"
+      }
+    },
+    {
+      "name": "search_events",
+      "fingerprint": "KG9ualncFgp1KxdX3S_SIi2rVzBnQs6LbfL2t5vN1aA",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "KG9ualncFgp1KxdX3S_SIi2rVzBnQs6LbfL2t5vN1aA"
+      }
+    },
+    {
+      "name": "suggest_time",
+      "fingerprint": "ORqIptfEHNzcBOS_Fs_QWT1qQz8wpyXV8wpem1TtCpE",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "ORqIptfEHNzcBOS_Fs_QWT1qQz8wpyXV8wpem1TtCpE"
+      }
+    },
+    {
+      "name": "update_event",
+      "summary": "update event {eventId}[ on calendar {calendarId}][, title {summary}][, start {startTime}][, end {endTime}][, invites {addedAttendees.email|addedAttendeeEmails}][, removes {removedAttendeeEmails}][, notifications: {notificationLevel}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "\\S",
+            "under": "addedAttendees"
+          },
+          {
+            "pattern": "\\S",
+            "under": "addedAttendeeEmails"
+          },
+          {
+            "pattern": "\\S",
+            "under": "removedAttendeeEmails"
+          }
+        ]
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "htNOXmP6WMz0Axx93M3RZ57iO7KDny2qykj-vQLORPU"
+      }
+    }
+  ]
+}

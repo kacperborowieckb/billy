@@ -4,7 +4,9 @@ import { Context, DateTime, Effect, Layer, Schema } from "effect";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { mcpConnectionStates } from "../personal-agent/storage-values.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
-import type { McpCatalog } from "./mcp-catalog.ts";
+import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
+import { isMcpEntrySetUp } from "./mcp-operator-clients.ts";
+import type { OperatorClients } from "./mcp-operator-clients.ts";
 import { mcpConnectRequests, mcpConnections, mcpTools } from "./mcp-schema.ts";
 import { McpToolCopySchema } from "./mcp-tool-copy.ts";
 import type { McpToolCopy } from "./mcp-tool-copy.ts";
@@ -29,8 +31,13 @@ const decodeInputSchema = Schema.decodeUnknownEffect(InputSchemaJsonSchema);
 const encodeAnnotations = Schema.encodeSync(AnnotationsJsonSchema);
 const encodeInputSchema = Schema.encodeSync(InputSchemaJsonSchema);
 
-const makeMcpConnections = (catalogOf: () => McpCatalog) =>
-  Effect.gen(function* makeMcpConnectionsEffect() {
+const makeMcpConnections = (
+  catalogOf: () => McpCatalog,
+  operatorClients: OperatorClients
+) => {
+  const isSetUp = (entry: McpCatalogEntry) =>
+    isMcpEntrySetUp(entry, operatorClients);
+  return Effect.gen(function* makeMcpConnectionsEffect() {
     const catalog = catalogOf();
     const { database } = yield* AgentStorage;
 
@@ -139,6 +146,7 @@ const makeMcpConnections = (catalogOf: () => McpCatalog) =>
 
     return {
       catalog,
+      isSetUp,
       remove,
       states,
       stateOf,
@@ -150,11 +158,18 @@ const makeMcpConnections = (catalogOf: () => McpCatalog) =>
       settleConnectRequests,
     };
   });
+};
 
 export class McpConnections extends Context.Service<
   McpConnections,
   Effect.Success<ReturnType<typeof makeMcpConnections>>
 >()("McpConnections") {
-  static readonly layer = (catalogOf: () => McpCatalog) =>
-    Layer.effect(McpConnections, makeMcpConnections(catalogOf));
+  static readonly layer = (
+    catalogOf: () => McpCatalog,
+    operatorClients: OperatorClients
+  ) =>
+    Layer.effect(
+      McpConnections,
+      makeMcpConnections(catalogOf, operatorClients)
+    );
 }

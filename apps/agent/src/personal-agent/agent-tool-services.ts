@@ -46,6 +46,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   }
   return {
     catalog: connections.catalog,
+    isSetUp: connections.isSetUp,
     states,
     copies,
     hub: yield* McpHubPort,
