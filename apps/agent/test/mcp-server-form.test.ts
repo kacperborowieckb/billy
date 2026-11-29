@@ -132,6 +132,16 @@ describe("The shape check of a service question", () => {
     ],
     ["an empty enum", formOf({ choice: { type: "string", enum: [] } })],
     [
+      "two labels that first differ after the shown length",
+      formOf({
+        choice: {
+          type: "string",
+          enum: ["ONCE", "ALWAYS"],
+          enumNames: [`${"a".repeat(120)} once`, `${"a".repeat(120)} always`],
+        },
+      }),
+    ],
+    [
       "a required field that the form does not show",
       formOf(
         { confirmed: { type: "boolean" } },

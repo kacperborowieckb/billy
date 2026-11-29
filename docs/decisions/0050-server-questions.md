@@ -32,7 +32,7 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 
 ### Supported forms
 
-- Supported: exactly one input request, which is a form-mode `elicitation/create` whose schema has exactly one field. The field is a single-select enum (`enum` with optional `enumNames` of the same length, or `oneOf` with `const` and `title`) with 1 to 10 values, or a boolean. A `required` list can name only that field.
+- Supported: exactly one input request, which is a form-mode `elicitation/create` whose schema has exactly one field. The field is a single-select enum (`enum` with optional `enumNames` of the same length, or `oneOf` with `const` and `title`) with 1 to 10 values, or a boolean. A `required` list can name only that field. Two labels must differ in their first 120 characters (the length that the message lists), so the Owner can always tell the choices apart.
 - Every other shape is unsupported: several requests, several fields, a text or number field, a multi-select, sampling, roots, URL mode, or a `requestState` with no request. The Hub sends nothing again, no Server Question is made, and the model gets a fixed reason.
 
 ### The Server Question

@@ -1,5 +1,6 @@
 import type { ShownServerQuestion } from "../channels/channel.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
+import { maxListedLabelCharacters } from "./mcp-server-form.ts";
 import type { ServerQuestion } from "./mcp-server-question.ts";
 
 const maxQuestionCharacters = 600;
@@ -34,8 +35,6 @@ export const serverChoiceLabelOf = (label: string) => {
 };
 
 export const declineLabel = "Decline";
-
-const maxListedLabelCharacters = 120;
 
 const looksAlike = (labels: readonly string[]) => {
   const keys = labels.map((label) => label.toLowerCase());

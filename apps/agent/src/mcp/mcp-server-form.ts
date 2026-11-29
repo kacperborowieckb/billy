@@ -29,6 +29,15 @@ export const booleanNoLabel = "No";
 
 const maxChoices = 10;
 
+export const maxListedLabelCharacters = 120;
+
+const shownKeyOf = (label: string) =>
+  [...label].slice(0, maxListedLabelCharacters).join("").toLowerCase();
+
+const labelsDiffer = (choices: Choices) =>
+  new Set(choices.map(({ label }) => shownKeyOf(label))).size ===
+  choices.length;
+
 type Choices = ServerQuestionForm["choices"];
 
 const BooleanFieldSchema = Schema.Struct({ type: Schema.Literal("boolean") });
@@ -84,7 +93,7 @@ const booleanChoices: Choices = [
 ];
 
 const withinLimit = (choices: Choices) =>
-  choices.length <= maxChoices ? choices : undefined;
+  choices.length <= maxChoices && labelsDiffer(choices) ? choices : undefined;
 
 const choicesOf = (field: Field): Choices | undefined => {
   if ("oneOf" in field) {
