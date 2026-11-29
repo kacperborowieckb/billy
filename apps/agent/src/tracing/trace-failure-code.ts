@@ -7,6 +7,10 @@ import {
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { definitionChangedNotice } from "../mcp/call-mcp-tool-tool.ts";
 import {
+  manyConnectionsHaveToolText,
+  noConnectionHasToolText,
+} from "../mcp/mcp-call-connection.ts";
+import {
   serverQuestionSecretReason,
   tooManyServerQuestionsReason,
   unsupportedInputReason,
@@ -53,6 +57,8 @@ const failureCodes = [
   ["unknown_arguments", "has no argument named"],
   ["invalid_tool_input", "Invalid input for tool"],
   ["no_ready_connection", "No MCP Connection is ready"],
+  ["no_connection_has_tool", noConnectionHasToolText],
+  ["many_connections_have_tool", manyConnectionsHaveToolText],
 ] as const;
 
 export type TraceFailureCode =
