@@ -31,14 +31,22 @@ const ownerIds = async () => {
 const isDurableObjectReset = (error: unknown) =>
   String(error).includes("abortAllDurableObjects");
 
-const ring = async (ownerId: string) => {
-  ringingOwners.add(ownerId);
+const unlessReset = async <Value>(work: Promise<Value>) => {
   try {
-    await runDurableObjectAlarm(env.PERSONAL_AGENT.getByName(ownerId));
+    return await work;
   } catch (error) {
     if (!isDurableObjectReset(error)) {
       throw error;
     }
+  }
+};
+
+const ring = async (ownerId: string) => {
+  ringingOwners.add(ownerId);
+  try {
+    await unlessReset(
+      runDurableObjectAlarm(env.PERSONAL_AGENT.getByName(ownerId))
+    );
   } finally {
     ringingOwners.delete(ownerId);
   }
@@ -56,9 +64,8 @@ const isDueBetweenRuns = async (_: unknown, state: DurableObjectState) => {
 };
 
 const ringWhenDue = async (ownerId: string) => {
-  const isDue = await runInDurableObject(
-    env.PERSONAL_AGENT.getByName(ownerId),
-    isDueBetweenRuns
+  const isDue = await unlessReset(
+    runInDurableObject(env.PERSONAL_AGENT.getByName(ownerId), isDueBetweenRuns)
   );
   if (isDue && !ringingOwners.has(ownerId)) {
     void ring(ownerId);
@@ -94,8 +101,11 @@ export const useFakeClock = () => {
     const ringing = ringDueAlarmsUntil(stop.signal);
     return async () => {
       stop.abort();
-      await ringing;
-      uninstallFakeTimers();
+      try {
+        await ringing;
+      } finally {
+        uninstallFakeTimers();
+      }
     };
   });
 };
