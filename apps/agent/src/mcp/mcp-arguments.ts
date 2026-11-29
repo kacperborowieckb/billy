@@ -103,6 +103,13 @@ const ClosedObjectSchema = Schema.Struct({
   properties: Schema.Record(Schema.String, Schema.Unknown),
   additionalProperties: Schema.optionalKey(Schema.Literal(false)),
   patternProperties: Schema.optionalKey(Schema.Never),
+  allOf: Schema.optionalKey(Schema.Never),
+  anyOf: Schema.optionalKey(Schema.Never),
+  oneOf: Schema.optionalKey(Schema.Never),
+  $ref: Schema.optionalKey(Schema.Never),
+  if: Schema.optionalKey(Schema.Never),
+  dependentSchemas: Schema.optionalKey(Schema.Never),
+  unevaluatedProperties: Schema.optionalKey(Schema.Never),
 });
 
 const decodeClosedObject = Schema.decodeUnknownOption(ClosedObjectSchema);

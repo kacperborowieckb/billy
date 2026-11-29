@@ -238,7 +238,8 @@ Tool use for a service with many tools ([#349](https://github.com/kacperborowiec
 
 - a query that matches more than 5 tools gives the input schemas of the best 5 and an index of the others;
 - a query that is a tool name puts that tool first, and a call with no query lists the tools;
-- an argument name that the input schema does not declare is refused with the declared names, and nothing reaches the fake server;
+- an argument name that the input schema does not declare is refused, and nothing reaches the fake server;
+- the refusal names the declared arguments only for a pinned definition, and a composed schema skips the check (`test/mcp-catalog.test.ts`);
 - a JSON-RPC error of the server (`rejecting_read` answers `-32602`) comes back as a failed result with its message inside Untrusted Content, not as an outage.
 
 After a deploy, read the Traces of real Turns with `pnpm control trace`. A Turn that loops shows `too_many_matches`, `unknown_arguments`, or a failed status again and again.

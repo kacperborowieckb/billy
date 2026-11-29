@@ -14,7 +14,12 @@ import {
   mcpArgumentProblemOf,
   unknownMcpArgumentsOf,
 } from "./mcp-arguments.ts";
-import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
+import type { UnknownMcpArguments } from "./mcp-arguments.ts";
+import {
+  isPinnedMcpTool,
+  mcpCatalogToolOf,
+  mcpEntryOf,
+} from "./mcp-catalog.ts";
 import type {
   McpCatalog,
   McpCatalogEntry,
@@ -120,14 +125,28 @@ export const expectedMcpFingerprintOf = (
   return copy === undefined ? undefined : mcpCallFingerprintOf(copy);
 };
 
-const argumentRefusalOf = (
-  listed: McpCatalogTool | undefined,
+const unknownArgumentsRefusalOf = (
   copy: FingerprintedMcpToolCopy,
-  args: Readonly<Record<string, unknown>>
+  { unknown, declared }: UnknownMcpArguments,
+  reviewed: boolean
 ) => {
+  const refused = `${copy.name} has no argument named ${unknown.join(", ")}, so the call was refused.`;
+  return reviewed
+    ? `${refused} Its arguments are: ${declared.join(", ") || "none"}. Use only these names and try again.`
+    : `${refused} Call ${findMcpToolsToolName} with the exact tool name as the query to get its input schema, then use only the names in it.`;
+};
+
+interface ArgumentCheck {
+  readonly listed: McpCatalogTool | undefined;
+  readonly copy: FingerprintedMcpToolCopy;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly reviewed: boolean;
+}
+
+const argumentRefusalOf = ({ listed, copy, args, reviewed }: ArgumentCheck) => {
   const unknown = unknownMcpArgumentsOf(copy.inputSchema, args);
   if (unknown !== undefined) {
-    return `${copy.name} has no argument named ${unknown.unknown.join(", ")}, so the call was refused. Its arguments are: ${unknown.declared.join(", ") || "none"}. Use only these names and try again.`;
+    return unknownArgumentsRefusalOf(copy, unknown, reviewed);
   }
   const problem = mcpArgumentProblemOf(copy.inputSchema, args);
   if (problem !== undefined) {
@@ -158,11 +177,12 @@ export const callRefusalOf = (
   if (copy === undefined) {
     return `${entry.displayName} has no tool named ${JSON.stringify(input.tool)}. Use ${findMcpToolsToolName}.`;
   }
-  return argumentRefusalOf(
-    mcpCatalogToolOf(entry, input.tool),
+  return argumentRefusalOf({
+    listed: mcpCatalogToolOf(entry, input.tool),
     copy,
-    input.arguments ?? {}
-  );
+    args: input.arguments ?? {},
+    reviewed: isPinnedMcpTool(entry, copy),
+  });
 };
 
 export const mcpCallRiskClass = (
