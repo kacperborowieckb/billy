@@ -5,7 +5,11 @@ import { logMcpCall } from "./mcp-call-log.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalog } from "./mcp-catalog.ts";
 import type { McpConnectionLedger } from "./mcp-connection-ledger.ts";
-import type { McpCallOutcome, McpCallRequest } from "./mcp-hub-contract.ts";
+import type {
+  McpCallOutcome,
+  McpCallRequest,
+  McpInputAnswer,
+} from "./mcp-hub-contract.ts";
 import type { McpServerConnector } from "./mcp-server-connector.ts";
 
 export interface McpCallGatewayDependencies {
@@ -49,19 +53,27 @@ export class McpCallGateway {
     });
   }
 
-  async callTool(request: McpCallRequest): Promise<McpCallOutcome> {
+  async callTool(
+    request: McpCallRequest,
+    answer?: McpInputAnswer
+  ): Promise<McpCallOutcome> {
     const startedAt = DateTime.nowUnsafe();
-    const outcome = await this.run(request);
-    await logMcpCall(
+    const outcome = await this.run(request, answer);
+    await logMcpCall({
       request,
       outcome,
-      DateTime.toEpochMillis(DateTime.nowUnsafe()) -
-        DateTime.toEpochMillis(startedAt)
-    );
+      durationMillis:
+        DateTime.toEpochMillis(DateTime.nowUnsafe()) -
+        DateTime.toEpochMillis(startedAt),
+      isRetry: answer !== undefined,
+    });
     return outcome;
   }
 
-  private async run(request: McpCallRequest): Promise<McpCallOutcome> {
+  private async run(
+    request: McpCallRequest,
+    answer: McpInputAnswer | undefined
+  ): Promise<McpCallOutcome> {
     const { catalog, ledger, connector, ownerId } = this.dependencies;
     const epoch = connector.epochOf(request.catalogId);
     const entry = mcpEntryOf(catalog, request.catalogId);
@@ -76,8 +88,9 @@ export class McpCallGateway {
     const outcome = await connector.callTool(entry, ownerId(), {
       request,
       epoch,
+      answer,
     });
-    if (outcome._tag === "Result") {
+    if (outcome._tag !== "Failed") {
       return outcome;
     }
     if (outcome.reason === "definition_changed") {

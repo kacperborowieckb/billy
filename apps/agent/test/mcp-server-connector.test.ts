@@ -79,6 +79,7 @@ const fakeSdkManager = ({
       return { success: true };
     },
     listTools: () => [listedSearchTool],
+    speaksModernEra: () => false,
     relistTools: async (id: string) =>
       (await relistOf?.(id)) ?? [listedSearchTool],
     callTool: async ({ serverId }: { serverId: string }) => {

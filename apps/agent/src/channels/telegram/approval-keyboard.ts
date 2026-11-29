@@ -1,7 +1,13 @@
-import { maxStatusLength } from "../../approval/approval-status.ts";
+import {
+  maxServerQuestionStatusLength,
+  maxStatusLength,
+} from "../../approval/approval-status.ts";
 import type { ApprovalAnswer } from "../../event.ts";
-import { approvalAnswers } from "../../personal-agent/storage-values.ts";
-import type { ApprovalRequest, ShownApproval } from "../channel.ts";
+import type {
+  ApprovalRequest,
+  ShownApproval,
+  ShownServerQuestion,
+} from "../channel.ts";
 
 export type InlineKeyboardButton =
   | { readonly text: string; readonly callback_data: string }
@@ -20,44 +26,88 @@ export const approvalCallbackData = (
 export const detailsCallbackData = (pendingApprovalId: string) =>
   `details:${pendingApprovalId}`;
 
+export const choiceCallbackData = (choice: number, pendingApprovalId: string) =>
+  `choose${choice}:${pendingApprovalId}`;
+
+export const declineCallbackData = (pendingApprovalId: string) =>
+  `decline:${pendingApprovalId}`;
+
+export const declineLabel = "Decline";
+
 export const reviewerReasonLabel = "Why this asks: ";
 
-const headerOf = (approvals: readonly ApprovalRequest[]) =>
-  approvals.length > 1
-    ? "These wait for your Approval:"
-    : "This waits for your Approval:";
+const headerOf = (approvals: readonly ApprovalRequest[]) => {
+  const waitsFor = approvals.every(
+    ({ serverQuestion }) => serverQuestion !== undefined
+  )
+    ? "your answer"
+    : "your Approval";
+  return approvals.length > 1
+    ? `These wait for ${waitsFor}:`
+    : `This waits for ${waitsFor}:`;
+};
 
 const lineOf = (
-  { summary, reviewerReason }: ApprovalRequest,
+  { summary, reviewerReason, serverQuestion }: ApprovalRequest,
   index: number,
   approvals: readonly ApprovalRequest[]
 ) => {
-  const line = approvals.length > 1 ? `${index + 1}. ${summary}` : summary;
+  const numbered = approvals.length > 1 ? `${index + 1}. ${summary}` : summary;
+  const line =
+    serverQuestion === undefined
+      ? numbered
+      : `${numbered}\n${serverQuestion.line}`;
   return reviewerReason === undefined
     ? line
     : `${line}\n${reviewerReasonLabel}${reviewerReason}`;
 };
 
-const rowOf = (
-  { pendingApprovalId }: ApprovalRequest,
+type KeyboardRows = readonly (readonly InlineKeyboardButton[])[];
+
+const serverQuestionRowsOf = (
+  { choiceLabels }: ShownServerQuestion,
+  pendingApprovalId: string,
+  label: (answer: string) => string
+): KeyboardRows => [
+  ...choiceLabels.map((choiceLabel, choice) => [
+    {
+      text: label(choiceLabel),
+      callback_data: choiceCallbackData(choice, pendingApprovalId),
+    },
+  ]),
+  [
+    {
+      text: label(declineLabel),
+      callback_data: declineCallbackData(pendingApprovalId),
+    },
+  ],
+];
+
+const rowsOf = (
+  { pendingApprovalId, serverQuestion }: ApprovalRequest,
   index: number,
   approvals: readonly ApprovalRequest[]
-): readonly InlineKeyboardButton[] => {
+): KeyboardRows => {
   const label = (answer: string) =>
     approvals.length > 1 ? `${answer} ${index + 1}` : answer;
+  if (serverQuestion !== undefined) {
+    return serverQuestionRowsOf(serverQuestion, pendingApprovalId, label);
+  }
   return [
-    {
-      text: label("Approve"),
-      callback_data: approvalCallbackData("approve", pendingApprovalId),
-    },
-    {
-      text: label("Reject"),
-      callback_data: approvalCallbackData("reject", pendingApprovalId),
-    },
-    {
-      text: label("Details"),
-      callback_data: detailsCallbackData(pendingApprovalId),
-    },
+    [
+      {
+        text: label("Approve"),
+        callback_data: approvalCallbackData("approve", pendingApprovalId),
+      },
+      {
+        text: label("Reject"),
+        callback_data: approvalCallbackData("reject", pendingApprovalId),
+      },
+      {
+        text: label("Details"),
+        callback_data: detailsCallbackData(pendingApprovalId),
+      },
+    ],
   ];
 };
 
@@ -69,21 +119,30 @@ export interface ApprovalBlock {
 
 interface ApprovalRow {
   readonly line: string;
-  readonly buttons: readonly InlineKeyboardButton[];
+  readonly buttons: KeyboardRows;
   readonly pendingApprovalId: string;
+  readonly statusRoom: number;
 }
 
-const statusLineRoom = 1 + maxStatusLength;
+const statusRoomOf = ({ serverQuestion }: ApprovalRequest) =>
+  1 +
+  (serverQuestion === undefined
+    ? maxStatusLength
+    : maxServerQuestionStatusLength);
 
-const textWithRoomForStatuses = (block: ApprovalBlock) =>
-  block.text.length + block.pendingApprovalIds.length * statusLineRoom;
+const textWithRoomForStatuses = (
+  header: readonly string[],
+  rows: readonly ApprovalRow[]
+) =>
+  blockOf(header, rows).text.length +
+  rows.reduce((room, row) => room + row.statusRoom, 0);
 
 const blockOf = (
   header: readonly string[],
   rows: readonly ApprovalRow[]
 ): ApprovalBlock => ({
   text: [...header, ...rows.map(({ line }) => line)].join("\n"),
-  keyboard: rows.map(({ buttons }) => buttons),
+  keyboard: rows.flatMap(({ buttons }) => buttons),
   pendingApprovalIds: rows.map(({ pendingApprovalId }) => pendingApprovalId),
 });
 
@@ -93,15 +152,18 @@ export const approvalBlocksOf = (
 ): readonly ApprovalBlock[] => {
   const rows = approvals.map((approval, index): ApprovalRow => ({
     line: lineOf(approval, index, approvals),
-    buttons: rowOf(approval, index, approvals),
+    buttons: rowsOf(approval, index, approvals),
     pendingApprovalId: approval.pendingApprovalId,
+    statusRoom: statusRoomOf(approval),
   }));
   const blocks: ApprovalBlock[] = [];
   let header: readonly string[] = [headerOf(approvals)];
   let open: readonly ApprovalRow[] = [];
   for (const row of rows) {
-    const grown = blockOf(header, [...open, row]);
-    if (open.length > 0 && textWithRoomForStatuses(grown) > textLimit) {
+    if (
+      open.length > 0 &&
+      textWithRoomForStatuses(header, [...open, row]) > textLimit
+    ) {
       blocks.push(blockOf(header, open));
       header = [];
       open = [];
@@ -112,10 +174,8 @@ export const approvalBlocksOf = (
   return blocks;
 };
 
-const callbackDataPattern = new RegExp(
-  `^(${approvalAnswers.join("|")}):([A-Za-z0-9_-]{12})$`,
-  "u"
-);
+const callbackDataPattern =
+  /^(?<answer>approve|reject|decline|choose(?<choice>\d)):(?<id>[A-Za-z0-9_-]{12})$/u;
 
 const detailsPattern = /^details:(?<id>[A-Za-z0-9_-]{12})$/u;
 
@@ -125,20 +185,38 @@ export const detailsPressDataOf = (data: string) =>
 export interface ApprovalPressData {
   readonly answer: ApprovalAnswer;
   readonly pendingApprovalId: string;
+  readonly choice?: number;
 }
 
-const isApprovalAnswer = (value: string): value is ApprovalAnswer =>
-  approvalAnswers.some((answer) => answer === value);
+const answerOfPress = (answer: string): ApprovalAnswer | undefined => {
+  switch (answer) {
+    case "approve":
+    case "reject":
+    case "decline": {
+      return answer;
+    }
+    default: {
+      return answer.startsWith("choose") ? "choose" : undefined;
+    }
+  }
+};
 
 export const approvalPressDataOf = (
   data: string
 ): ApprovalPressData | undefined => {
-  const [, answer, pendingApprovalId] = callbackDataPattern.exec(data) ?? [];
-  return answer !== undefined &&
-    pendingApprovalId !== undefined &&
-    isApprovalAnswer(answer)
+  const groups = callbackDataPattern.exec(data)?.groups;
+  const answer =
+    groups?.["answer"] === undefined
+      ? undefined
+      : answerOfPress(groups["answer"]);
+  const pendingApprovalId = groups?.["id"];
+  if (answer === undefined || pendingApprovalId === undefined) {
+    return undefined;
+  }
+  const choice = groups?.["choice"];
+  return choice === undefined
     ? { answer, pendingApprovalId }
-    : undefined;
+    : { answer, pendingApprovalId, choice: Number(choice) };
 };
 
 const answeredSummaryLength = 100;
@@ -233,7 +311,7 @@ export const editedApprovalBlockOf = (
     text: fitting,
     keyboard: shown
       .filter(({ approval }) => approval.status === undefined)
-      .map(({ approval, index }) => rowOf(approval, index, turnApprovals)),
+      .flatMap(({ approval, index }) => rowsOf(approval, index, turnApprovals)),
     pendingApprovalIds: shown.map(({ approval }) => approval.pendingApprovalId),
   };
 };

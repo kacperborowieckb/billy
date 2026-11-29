@@ -1,5 +1,6 @@
 import { textResult } from "../fake-mcp-options.ts";
 import { createFakeMcpServer } from "../fake-mcp-server.ts";
+import type { FakeMcpCallParams } from "../fake-mcp-server.ts";
 import { fakeNotionTools } from "./fake-notion-tools.ts";
 
 export const fakeNotionOrigin = "https://mcp.notion.com";
@@ -54,10 +55,67 @@ const created = {
   url: urlOf("4c1d7f90-8a3b-4e62-b5d1-2f9a6c0b7e44"),
 };
 
+export const fakeNotionSharedQuery = "shared";
+
+export const fakeNotionQuestionState = "notion-question-state";
+
+const sharedSearchQuestion = {
+  resultType: "input_required",
+  inputRequests: {
+    share: {
+      method: "elicitation/create",
+      params: {
+        mode: "form",
+        message: `**Share** the search results with _${fakeNotionWorkspaceName}_?`,
+        requestedSchema: {
+          type: "object",
+          properties: {
+            approval_choice: {
+              type: "string",
+              enum: ["ALLOW_ONCE", "DENY_ONCE"],
+              enumNames: ["Allow once", "Deny"],
+            },
+          },
+          required: ["approval_choice"],
+        },
+      },
+    },
+  },
+  requestState: fakeNotionQuestionState,
+};
+
+const answerSharedSearch = ({
+  inputResponses,
+  requestState,
+}: FakeMcpCallParams) => {
+  if (inputResponses === undefined) {
+    return sharedSearchQuestion;
+  }
+  const allowed =
+    requestState === fakeNotionQuestionState &&
+    JSON.stringify(inputResponses) ===
+      JSON.stringify({
+        share: {
+          action: "accept",
+          content: { approval_choice: "ALLOW_ONCE" },
+        },
+      });
+  return allowed
+    ? textResult(JSON.stringify({ results: [] }))
+    : textResult(
+        "Action canceled. The user declined the confirmation request.",
+        true
+      );
+};
+
 export const answerNotionTool = (
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  params: FakeMcpCallParams
 ) => {
+  if (name === "notion-search" && args["query"] === fakeNotionSharedQuery) {
+    return answerSharedSearch(params);
+  }
   switch (name) {
     case "notion-search": {
       return textResult(
@@ -111,5 +169,6 @@ export const createFakeNotion = () => {
   server.oauth.sendWorkspaceName(fakeNotionWorkspaceName);
   server.oauth.revokeAtTokenEndpoint(true);
   server.oauth.registerWithMethod("none");
+  server.speakModernEra(true);
   return server;
 };

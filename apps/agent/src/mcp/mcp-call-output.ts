@@ -9,6 +9,7 @@ export const McpCallOutputSchema = Schema.Struct({
   result: Schema.optionalKey(Schema.String),
   truncated: Schema.optionalKey(Schema.Literal(true)),
   notice: Schema.optionalKey(Schema.String),
+  pendingApprovalId: Schema.optionalKey(Schema.String),
   resultCount: Schema.optionalKey(Schema.Int),
   omittedIds: Schema.optionalKey(Schema.Int),
   resultIds: Schema.optionalKey(

@@ -24,6 +24,7 @@ export const approvalAnsweredFields = {
   channelMessageId: Schema.String,
   pendingApprovalId: Schema.String,
   answer: Schema.Literals(approvalAnswers),
+  choice: Schema.optionalKey(Schema.Int),
 };
 
 export const EventSchema = Schema.TaggedUnion({

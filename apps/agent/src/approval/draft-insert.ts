@@ -1,6 +1,8 @@
 import { max } from "drizzle-orm";
 import { DateTime, Effect, Schema } from "effect";
 
+import { encodeServerQuestion } from "../mcp/mcp-server-question.ts";
+import type { ServerQuestion } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
@@ -22,6 +24,7 @@ export interface DraftRequest {
   readonly expectedFingerprint?: string | undefined;
   readonly trustLevel: TrustLevel;
   readonly expiresAt: DateTime.Utc;
+  readonly serverQuestion?: ServerQuestion | undefined;
 }
 
 const nextPosition = (database: Database) =>
@@ -39,6 +42,12 @@ export const insertDraft = (
     Effect.gen(function* insertDraftEffect() {
       yield* database.insert(pendingApprovals).values({
         pendingApprovalId,
+        kind:
+          request.serverQuestion === undefined ? "approval" : "server_question",
+        serverQuestion:
+          request.serverQuestion === undefined
+            ? null
+            : encodeServerQuestion(request.serverQuestion),
         position: yield* nextPosition(database),
         turnEventId: request.turnEventId,
         toolCallId: request.toolCallId,

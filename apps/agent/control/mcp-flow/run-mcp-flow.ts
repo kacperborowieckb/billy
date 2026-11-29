@@ -17,6 +17,7 @@ import { flowOwner } from "./flow-owner.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
+import { serverQuestionAsksTheOwner } from "./flow-server-question.ts";
 import {
   signInWithApiKey,
   signInWithPreRegisteredClient,
@@ -375,6 +376,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* commentAsks(run);
   yield* trashWithOneApproval(run);
   yield* restoreShowsItsChanges(run);
+  yield* serverQuestionAsksTheOwner(run);
   yield* changedToolsRunNothing(run);
   yield* disconnect(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);

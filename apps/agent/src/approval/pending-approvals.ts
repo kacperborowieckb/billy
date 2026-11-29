@@ -1,10 +1,22 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, ne, notInArray } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import type { ApprovalMessage } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
+import {
+  encodeServerAnswer,
+  ServerAnswerSchema,
+  ServerQuestionSchema,
+  valueCodeOf,
+} from "../mcp/mcp-server-question.ts";
+import type {
+  ServerAnswer,
+  ServerQuestion,
+} from "../mcp/mcp-server-question.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
+  pendingApprovalKinds,
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
@@ -19,6 +31,9 @@ import { pendingApprovals } from "./pending-approvals-schema.ts";
 
 export const PendingApprovalSchema = Schema.Struct({
   pendingApprovalId: Schema.String,
+  kind: Schema.Literals(pendingApprovalKinds),
+  serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
+  serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
   turnEventId: Schema.String,
   toolCallId: Schema.String,
   toolName: Schema.String,
@@ -45,8 +60,25 @@ const decodeOpened = Schema.decodeUnknownSync(
   PendingApprovalSchema.mapFields((fields) => ({
     pendingApprovalId: fields.pendingApprovalId,
     toolName: fields.toolName,
+    serverQuestion: fields.serverQuestion,
   }))
 );
+
+const openedColumns = {
+  pendingApprovalId: pendingApprovals.pendingApprovalId,
+  toolName: pendingApprovals.toolName,
+  serverQuestion: pendingApprovals.serverQuestion,
+};
+
+const journalFieldsOf = ({
+  catalogId,
+  tool,
+  form,
+}: Pick<ServerQuestion, "catalogId" | "tool" | "form">) => ({
+  catalogId,
+  tool,
+  field: form.field,
+});
 
 export interface SentDrafts {
   readonly turnEventId: string;
@@ -58,7 +90,24 @@ export interface DraftApproval {
   readonly summary: string;
   readonly ownerSummary?: string | undefined;
   readonly reviewerReason?: string | undefined;
+  readonly serverQuestion?: ServerQuestion | undefined;
 }
+
+export interface ApprovalAnswerRequest extends ApprovalAnswering {
+  readonly serverAnswer?: ServerAnswer | undefined;
+}
+
+const draftApprovalOf = (row: PendingApproval): DraftApproval => ({
+  pendingApprovalId: row.pendingApprovalId,
+  summary: row.summary,
+  ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
+  ...(row.reviewerReason === null
+    ? {}
+    : { reviewerReason: row.reviewerReason }),
+  ...(row.serverQuestion === null
+    ? {}
+    : { serverQuestion: row.serverQuestion }),
+});
 
 const draftsOfTurn = (turnEventId: string) =>
   and(
@@ -92,6 +141,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       summary: request.summary,
       ownerSummary: request.ownerSummary,
       reviewerReason: request.reviewerReason,
+      serverQuestion: request.serverQuestion,
     } satisfies DraftApproval;
   });
 
@@ -115,6 +165,9 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         eventId: turnEventId,
         pendingApprovalId: row.pendingApprovalId,
         toolName: row.toolName,
+        ...(row.serverQuestion === null
+          ? {}
+          : { serverQuestion: journalFieldsOf(row.serverQuestion) }),
       });
     }
   });
@@ -133,10 +186,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           eq(pendingApprovals.pendingApprovalId, pendingApprovalId)
         )
       )
-      .returning({
-        pendingApprovalId: pendingApprovals.pendingApprovalId,
-        toolName: pendingApprovals.toolName,
-      });
+      .returning(openedColumns);
     yield* journalOpened(turnEventId, opened);
   });
 
@@ -150,10 +200,17 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const openDrafts = (sent: SentDrafts) =>
     database.transaction(() => openSentDrafts(sent));
 
-  const dropDrafts = (turnEventId: string) =>
+  const dropDrafts = (turnEventId: string, keptToolCallId?: string) =>
     database
       .delete(pendingApprovals)
-      .where(draftsOfTurn(turnEventId))
+      .where(
+        keptToolCallId === undefined
+          ? draftsOfTurn(turnEventId)
+          : and(
+              draftsOfTurn(turnEventId),
+              ne(pendingApprovals.toolCallId, keptToolCallId)
+            )
+      )
       .pipe(Effect.asVoid);
 
   const openUnconfirmedDrafts = (turnEventId: string) =>
@@ -163,10 +220,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           .update(pendingApprovals)
           .set({ state: "pending" })
           .where(draftsOfTurn(turnEventId))
-          .returning({
-            pendingApprovalId: pendingApprovals.pendingApprovalId,
-            toolName: pendingApprovals.toolName,
-          });
+          .returning(openedColumns);
         yield* journalOpened(turnEventId, opened);
       })
     );
@@ -188,20 +242,30 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     eventId,
     pendingApprovalId,
     answer,
-  }: ApprovalAnswering) {
+    serverAnswer,
+  }: ApprovalAnswerRequest) {
     const now = DateTime.formatIso(yield* DateTime.now);
     const answered = yield* database
       .update(pendingApprovals)
-      .set({ state: answer === "approve" ? "approved" : "rejected" })
+      .set({
+        state: answer === "reject" ? "rejected" : "approved",
+        serverAnswer:
+          serverAnswer === undefined ? null : encodeServerAnswer(serverAnswer),
+      })
       .where(
         and(
           eq(pendingApprovals.pendingApprovalId, pendingApprovalId),
+          eq(
+            pendingApprovals.kind,
+            serverAnswer === undefined ? "approval" : "server_question"
+          ),
           eq(pendingApprovals.state, "pending"),
           gt(pendingApprovals.expiresAt, now)
         )
       )
-      .returning({ pendingApprovalId: pendingApprovals.pendingApprovalId });
-    if (answered.length === 0) {
+      .returning(openedColumns);
+    const [row] = answered.map((returned) => decodeOpened(returned));
+    if (row === undefined) {
       return false;
     }
     yield* journal.append({
@@ -209,8 +273,40 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       eventId,
       pendingApprovalId,
       answer,
+      ...(row.serverQuestion === null || serverAnswer === undefined
+        ? {}
+        : {
+            serverQuestion: {
+              ...journalFieldsOf(row.serverQuestion),
+              value: valueCodeOf(serverAnswer),
+            },
+          }),
     });
     return true;
+  });
+
+  const adoptServerQuestions = Effect.fnUntraced(function* adoptServerQuestions(
+    turnEventId: string,
+    trustLevel: TrustLevel,
+    adoptedIds: readonly string[]
+  ) {
+    const adopted = yield* database
+      .update(pendingApprovals)
+      .set({ trustLevel })
+      .where(
+        and(
+          draftsOfTurn(turnEventId),
+          eq(pendingApprovals.kind, "server_question"),
+          notInArray(pendingApprovals.pendingApprovalId, [...adoptedIds])
+        )
+      )
+      .returning();
+    return adopted
+      .map((row) => decodePendingApproval(row))
+      .toSorted((first, second) =>
+        first.createdAt.localeCompare(second.createdAt)
+      )
+      .map(draftApprovalOf);
   });
 
   const recordRun = Effect.fnUntraced(function* recordRun({
@@ -247,6 +343,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     openUnconfirmedDrafts,
     byId,
     answerPending,
+    adoptServerQuestions,
     recordRun,
   };
 });

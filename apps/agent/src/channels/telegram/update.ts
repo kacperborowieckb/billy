@@ -157,6 +157,7 @@ export const approvalPressFrom = (
           channelMessageId: String(press.message.message_id),
           pendingApprovalId: data.pendingApprovalId,
           answer: data.answer,
+          ...(data.choice === undefined ? {} : { choice: data.choice }),
         },
       });
     })

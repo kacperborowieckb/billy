@@ -6,6 +6,10 @@ export class LazyMcpClientManager extends MCPClientManager {
     return Promise.resolve();
   }
 
+  speaksModernEra(serverId: string) {
+    return this.mcpConnections[serverId]?.client.getProtocolEra() === "modern";
+  }
+
   async relistTools(serverId: string, timeoutMillis: number) {
     const connection = this.mcpConnections[serverId];
     if (connection === undefined) {

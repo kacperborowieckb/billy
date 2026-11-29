@@ -47,6 +47,7 @@ import m0045 from "./20261128135434_allow_rules/migration.sql";
 import m0046 from "./20261128211906_remove_allow_rules/migration.sql";
 import m0047 from "./20261129010336_approval_expected_fingerprint/migration.sql";
 import m0048 from "./20261129025011_approval_owner_summary/migration.sql";
+import m0049 from "./20261129104848_server_questions/migration.sql";
 
 export default {
   migrations: {
@@ -99,5 +100,6 @@ export default {
     "20261128211906_remove_allow_rules": m0046,
     "20261129010336_approval_expected_fingerprint": m0047,
     "20261129025011_approval_owner_summary": m0048,
+    "20261129104848_server_questions": m0049,
   },
 };

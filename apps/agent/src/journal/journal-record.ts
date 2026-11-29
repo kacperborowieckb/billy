@@ -22,6 +22,12 @@ import {
   sendFailureKinds,
 } from "../personal-agent/storage-values.ts";
 
+const ServerQuestionJournalFields = Schema.Struct({
+  catalogId: Schema.String,
+  tool: Schema.String,
+  field: Schema.String,
+});
+
 export const RestartRecordSchema = Schema.Struct({
   coveredEventIds: Schema.Array(Schema.String),
   newEventIds: Schema.Array(Schema.String),
@@ -197,11 +203,18 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     pendingApprovalId: Schema.String,
     toolName: Schema.String,
+    serverQuestion: Schema.optionalKey(ServerQuestionJournalFields),
   },
   ApprovalAnswered: {
     eventId: Schema.String,
     pendingApprovalId: Schema.String,
     answer: Schema.Literals(approvalAnswers),
+    serverQuestion: Schema.optionalKey(
+      Schema.Struct({
+        ...ServerQuestionJournalFields.fields,
+        value: Schema.String,
+      })
+    ),
   },
   ApprovalExpired: {
     eventId: Schema.String,

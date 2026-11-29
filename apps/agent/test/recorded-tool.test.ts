@@ -326,7 +326,11 @@ describe("a recorded tool with an external effect", () => {
       lostRecordToolOf(progress, redactor)
         .executeApproved(
           { word: "x" },
-          { toolCallId: "approval-x", expectedFingerprint: undefined }
+          {
+            toolCallId: "approval-x",
+            expectedFingerprint: undefined,
+            questionTurn: { turnEventId: "turn-x", trustLevel: "owner" },
+          }
         )
         .pipe(Effect.flip)
     );

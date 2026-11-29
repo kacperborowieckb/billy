@@ -4,11 +4,12 @@ import { secretScrubberOf } from "../tracing/redactor.ts";
 import type { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import type { AdmittedCall } from "./mcp-admitted-call.ts";
 import { logMcpCallError } from "./mcp-call-log.ts";
+import { callOutcomeOf, definitionForCallOf } from "./mcp-call-outcome.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpConnectionHealth } from "./mcp-connection-health.ts";
 import { isDeadlineError } from "./mcp-deadline-error.ts";
-import type { McpCallOutcome } from "./mcp-hub-contract.ts";
-import { resultOutcomeOf, toolCopyOf } from "./mcp-hub-results.ts";
+import type { McpCallOutcome, McpInputAnswer } from "./mcp-hub-contract.ts";
+import { toolCopyOf } from "./mcp-hub-results.ts";
 import { listsExpectedMcpTool } from "./mcp-live-tool.ts";
 import { guardedFetch } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
@@ -19,6 +20,28 @@ import { within } from "./mcp-within.ts";
 import type { SealedCredentials } from "./sealed-credentials.ts";
 
 const closeDeadlineMillis = 3000;
+
+const formElicitationCapability = {
+  "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+};
+
+type CallParams = Parameters<LazyMcpClientManager["callTool"]>[0];
+
+type ListedTool = Awaited<
+  ReturnType<LazyMcpClientManager["relistTools"]>
+>[number];
+
+const retryFieldsOf = ({
+  inputKey,
+  requestState,
+  response,
+}: McpInputAnswer) => ({
+  inputResponses: { [inputKey]: response },
+  ...(requestState === undefined ? {} : { requestState }),
+});
+
+const refusedWith = (outcome: McpCallOutcome) =>
+  ({ _tag: "Refused", outcome }) as const;
 
 export interface McpServerConnectorDependencies {
   readonly manager: LazyMcpClientManager;
@@ -250,7 +273,7 @@ export class McpServerConnector {
   async callTool(
     entry: McpCatalogEntry,
     ownerId: string,
-    { request, epoch }: AdmittedCall
+    { request, epoch, answer }: AdmittedCall
   ): Promise<McpCallOutcome> {
     const calledSdkId = sdkIdOf(request.catalogId, epoch);
     if (this.epochOf(request.catalogId) !== epoch) {
@@ -269,20 +292,26 @@ export class McpServerConnector {
       await logMcpCallError(request, error);
       return { _tag: "Failed", reason: "failed" };
     }
-    const refused = await this.refusalByLiveTools({ request, epoch });
-    if (refused !== undefined) {
-      return refused;
+    const checked = await this.liveToolOf({ request, epoch });
+    if (checked._tag === "Refused") {
+      return checked.outcome;
     }
     if (this.epochOf(request.catalogId) !== epoch) {
       return { _tag: "Failed", reason: "not_connected" };
     }
-    return this.callConnected(request, calledSdkId);
+    return this.callConnected(
+      { request, epoch, answer },
+      { sdkId: calledSdkId, liveTool: checked.liveTool }
+    );
   }
 
-  private async refusalByLiveTools({
+  private async liveToolOf({
     request,
     epoch,
-  }: AdmittedCall): Promise<McpCallOutcome | undefined> {
+  }: AdmittedCall): Promise<
+    | { readonly _tag: "Refused"; readonly outcome: McpCallOutcome }
+    | { readonly _tag: "Expected"; readonly liveTool: ListedTool | undefined }
+  > {
     const sdkId = sdkIdOf(request.catalogId, epoch);
     try {
       const listed = await within(
@@ -294,44 +323,72 @@ export class McpServerConnector {
       );
       if (Option.isNone(listed)) {
         this.servers.retire(request.catalogId, sdkId);
-        return { _tag: "Failed", reason: "timed_out" };
+        return refusedWith({ _tag: "Failed", reason: "timed_out" });
       }
       const expected = await listsExpectedMcpTool(
         this.copiesOfListed(request.catalogId, listed.value),
         request
       );
       return expected
-        ? undefined
-        : { _tag: "Failed", reason: "definition_changed" };
+        ? {
+            _tag: "Expected",
+            liveTool: listed.value.find(({ name }) => name === request.tool),
+          }
+        : refusedWith({ _tag: "Failed", reason: "definition_changed" });
     } catch (error) {
       this.retireAtDeadline(request.catalogId, sdkId, error);
       await logMcpCallError(request, error);
-      return { _tag: "Failed", reason: "failed" };
+      return refusedWith({ _tag: "Failed", reason: "failed" });
     }
   }
 
+  private callParamsOf(
+    { request, answer }: AdmittedCall,
+    sdkId: string
+  ): CallParams | undefined {
+    const speaksModernEra = this.dependencies.manager.speaksModernEra(sdkId);
+    if (answer !== undefined && !speaksModernEra) {
+      return undefined;
+    }
+    return {
+      serverId: sdkId,
+      name: request.tool,
+      arguments: { ...request.arguments },
+      ...(speaksModernEra ? { _meta: formElicitationCapability } : {}),
+      ...(answer === undefined ? {} : retryFieldsOf(answer)),
+    };
+  }
+
   private async callConnected(
-    request: AdmittedCall["request"],
-    calledSdkId: string
+    call: AdmittedCall,
+    {
+      sdkId: calledSdkId,
+      liveTool,
+    }: { readonly sdkId: string; readonly liveTool: ListedTool | undefined }
   ): Promise<McpCallOutcome> {
+    const { request } = call;
+    const params = this.callParamsOf(call, calledSdkId);
+    if (params === undefined) {
+      return { _tag: "Failed", reason: "failed" };
+    }
     try {
       const result = await within(
-        this.dependencies.manager.callTool(
-          {
-            serverId: calledSdkId,
-            name: request.tool,
-            arguments: { ...request.arguments },
-          },
-          { timeout: request.callTimeoutMillis }
-        ),
+        this.dependencies.manager.callTool(params, {
+          timeout: request.callTimeoutMillis,
+          allowInputRequired: true,
+          ...(liveTool === undefined
+            ? {}
+            : { toolDefinition: definitionForCallOf(liveTool) }),
+        }),
         request.callTimeoutMillis
       );
       if (Option.isNone(result)) {
         this.servers.retire(request.catalogId, calledSdkId);
         return { _tag: "Failed", reason: "timed_out" };
       }
-      return resultOutcomeOf(
-        this.withoutApiKey(request.catalogId, result.value)
+      return callOutcomeOf(
+        this.withoutApiKey(request.catalogId, result.value),
+        request.arguments
       );
     } catch (error) {
       this.retireAtDeadline(request.catalogId, calledSdkId, error);

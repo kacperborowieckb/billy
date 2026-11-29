@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { reviewStoppedReason } from "../approval/tool-gate.ts";
 import { Channel } from "../channels/channel.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -64,6 +65,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
   }: OutcomeGeneration) {
     const modelGateway = yield* ModelGateway;
     const channel = yield* Channel;
+    const pendingApprovals = yield* PendingApprovals;
     let earlier: readonly ModelStep[] = [];
     const records: OutcomeRecords = {
       refusedOutcomeTools: [],
@@ -97,6 +99,15 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       if (generated._tag === "ModelFailed") {
         return failedModelCall(records, generated.error, earlier);
       }
+      drafts.push(
+        ...(yield* pendingApprovals
+          .adoptServerQuestions(
+            eventId,
+            request.trust.current(),
+            drafts.map(({ pendingApprovalId }) => pendingApprovalId)
+          )
+          .pipe(Effect.orDie))
+      );
       const { reply } = generated;
       const steps = [...earlier, ...reply.steps];
       const replied = (

@@ -22,6 +22,11 @@ import type {
 } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
+import type {
+  ServerAnswer,
+  ServerQuestion,
+} from "../mcp/mcp-server-question.ts";
+import type { TrustLevel } from "../notes/note.ts";
 
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{
   readonly message: string;
@@ -128,8 +133,20 @@ const fingerprintOf =
 
 export const noExpectedFingerprint = fingerprintOf<unknown>(undefined);
 
+export interface QuestionTurn {
+  readonly turnEventId: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface AnsweredServerQuestion {
+  readonly question: ServerQuestion;
+  readonly answer: ServerAnswer;
+}
+
 export interface OwnerApproval {
   readonly expectedFingerprint: string | undefined;
+  readonly questionTurn: QuestionTurn;
+  readonly serverAnswer?: AnsweredServerQuestion | undefined;
 }
 
 export interface ApprovedCall extends OwnerApproval {
@@ -198,7 +215,7 @@ const executeApprovedOf =
     definition: AgentToolDefinition<Input, Output>,
     { riskClassOf }: RiskClassified
   ) =>
-  (frozenInput: unknown, { toolCallId, expectedFingerprint }: ApprovedCall) =>
+  (frozenInput: unknown, { toolCallId, ...ownerApproval }: ApprovedCall) =>
     riskClassOf(frozenInput) === "blocked"
       ? Effect.fail(new ToolFailed({ message: blockedCallReason }))
       : validatedInput(definition.inputSchema, frozenInput).pipe(
@@ -207,7 +224,7 @@ const executeApprovedOf =
               toolCallId,
               modelStepKey: 0,
               markedUntrusted: false,
-              ownerApproval: { expectedFingerprint },
+              ownerApproval,
             })
           )
         );

@@ -53,3 +53,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0047: Auto-review of an edit by id and of the reply Turn after an Approve](0047-auto-review-edit-by-id.md)
 - [0048: A Reviewed Profile is one data file that a command drafts](0048-reviewed-profile-data-files.md)
 - [0049: Code reads a Notion title or change list for the Owner before an Approval](0049-owner-summary-from-service-reads.md)
+- [0050: Server Questions (MCP form elicitation)](0050-server-questions.md)

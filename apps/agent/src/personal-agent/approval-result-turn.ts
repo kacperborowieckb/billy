@@ -5,6 +5,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { PendingApproval } from "../approval/pending-approvals.ts";
+import { valueCodeOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -31,6 +32,7 @@ const ranOnApproval: ReadonlySet<PendingApproval["state"]> = new Set([
   "executed",
   "failed",
   "unconfirmed",
+  "asked",
 ]);
 
 export const failedApprovedCallMessage = (reason: string) =>
@@ -46,7 +48,8 @@ const failedRunText = ({
 
 const outputOfRun = (outcome: ApprovalRunOutcome): ToolResultPart["output"] => {
   switch (outcome.result) {
-    case "executed": {
+    case "executed":
+    case "asked": {
       return { type: "json", value: outcome.output as JSONValue };
     }
     case "failed": {
@@ -116,17 +119,34 @@ const summaryForModel = ({
 }: Pick<PendingApproval, "summary" | "trustLevel">) =>
   trustLevel === "untrusted" ? markUntrustedContent(summary) : summary;
 
+export const serverAnswerResultLine =
+  "Code sent the call to the service again once, with this answer. The call and its outcome follow. Tell the Owner what happened, from that outcome only. If the service reports that the Owner denied it, do not try the action again with another write tool.";
+
+const openingOf = (
+  approval: Pick<
+    PendingApproval,
+    "pendingApprovalId" | "toolName" | "serverAnswer"
+  >
+) => {
+  const tool = storedToolNameOf(approval.toolName);
+  return approval.serverAnswer === null
+    ? `The Owner approved Approval ${approval.pendingApprovalId} (${tool}):`
+    : `The Owner answered Server Question ${approval.pendingApprovalId} (${tool}) with ${valueCodeOf(approval.serverAnswer)}:`;
+};
+
 export const approvalResultInput = (
   approval: Pick<
     PendingApproval,
-    "pendingApprovalId" | "toolName" | "summary" | "trustLevel"
+    "pendingApprovalId" | "toolName" | "summary" | "trustLevel" | "serverAnswer"
   >
 ): ModelMessage => ({
   role: "user",
   content: [
-    `The Owner approved Approval ${approval.pendingApprovalId} (${storedToolNameOf(approval.toolName)}):`,
+    openingOf(approval),
     summaryForModel(approval),
-    "Code ran the approved call once. The call and its outcome follow. Tell the Owner what happened, from that outcome only.",
+    approval.serverAnswer === null
+      ? "Code ran the approved call once. The call and its outcome follow. Tell the Owner what happened, from that outcome only."
+      : serverAnswerResultLine,
   ].join("\n"),
 });
 
@@ -135,7 +155,7 @@ export const approvalRunOf = Effect.fnUntraced(function* approvalRunOf(
   answeredByEvent: boolean
 ) {
   const pendingApprovals = yield* PendingApprovals;
-  if (!answeredByEvent || event.answer !== "approve") {
+  if (!answeredByEvent || event.answer === "reject") {
     return Option.none<PendingApproval>();
   }
   return (yield* pendingApprovals.byId(event.pendingApprovalId)).pipe(
@@ -151,6 +171,7 @@ const approvalResultRecovery = (approval: PendingApproval) => ({
   session: mainConversation,
   trustLevel: approval.trustLevel,
   inputs: [approvalResultInput(approval)],
+  keepsDraftsOfToolCall: approval.pendingApprovalId,
 });
 
 const settleResultTurn = Effect.fnUntraced(function* settleResultTurn(

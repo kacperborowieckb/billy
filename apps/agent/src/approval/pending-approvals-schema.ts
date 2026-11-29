@@ -10,6 +10,7 @@ import {
 
 import { valueIn } from "../check-values.ts";
 import {
+  pendingApprovalKinds,
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
@@ -18,6 +19,9 @@ export const pendingApprovals = sqliteTable(
   "pending_approvals",
   {
     pendingApprovalId: text("pending_approval_id").primaryKey(),
+    kind: text("kind", { enum: pendingApprovalKinds })
+      .notNull()
+      .default("approval"),
     position: integer("position").notNull(),
     turnEventId: text("turn_event_id").notNull(),
     toolCallId: text("tool_call_id").notNull(),
@@ -35,6 +39,8 @@ export const pendingApprovals = sqliteTable(
     reviewerReason: text("reviewer_reason"),
     expectedFingerprint: text("expected_fingerprint"),
     ownerSummary: text("owner_summary"),
+    serverQuestion: text("server_question"),
+    serverAnswer: text("server_answer"),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),
@@ -43,6 +49,14 @@ export const pendingApprovals = sqliteTable(
     check(
       "pending_approvals_state_check",
       valueIn(table.state, pendingApprovalStates)
+    ),
+    check(
+      "pending_approvals_kind_check",
+      valueIn(table.kind, pendingApprovalKinds)
+    ),
+    check(
+      "pending_approvals_server_question_check",
+      sql`(${table.kind} = 'server_question') = (${table.serverQuestion} IS NOT NULL) AND (${table.kind} = 'server_question' OR ${table.serverAnswer} IS NULL)`
     ),
     check(
       "pending_approvals_trust_level_check",
