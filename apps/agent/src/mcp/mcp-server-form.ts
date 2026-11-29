@@ -31,10 +31,12 @@ export const booleanNoLabel = "No";
 
 const maxChoices = 10;
 
-export const maxListedLabelCharacters = 120;
+const maxListedLabelCharacters = 120;
 
-const shownKeyOf = (label: string) =>
-  (quotedServiceText(label, maxListedLabelCharacters) ?? "").toLowerCase();
+export const listedLabelOf = (label: string) =>
+  quotedServiceText(label, maxListedLabelCharacters) ?? "?";
+
+const shownKeyOf = (label: string) => listedLabelOf(label).toLowerCase();
 
 const labelsDiffer = (choices: Choices) =>
   new Set(choices.map(({ label }) => shownKeyOf(label))).size ===

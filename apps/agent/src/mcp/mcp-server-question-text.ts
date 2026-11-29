@@ -1,6 +1,6 @@
 import type { ShownServerQuestion } from "../channels/channel.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
-import { maxListedLabelCharacters } from "./mcp-server-form.ts";
+import { listedLabelOf } from "./mcp-server-form.ts";
 import type { ServerQuestion } from "./mcp-server-question.ts";
 
 const maxQuestionCharacters = 600;
@@ -55,8 +55,8 @@ const looksAlike = (labels: readonly string[]) => {
   );
 };
 
-const listedLabelOf = (label: string, index: number) =>
-  `${index + 1}. ${quotedServiceText(label, maxListedLabelCharacters) ?? "?"}`;
+const numberedLabelOf = (label: string, index: number) =>
+  `${index + 1}. ${listedLabelOf(label)}`;
 
 export const shownServerQuestionOf = ({
   serviceName,
@@ -70,7 +70,7 @@ export const shownServerQuestionOf = ({
   return {
     line: [
       line,
-      ...form.choices.map(({ label }, index) => listedLabelOf(label, index)),
+      ...form.choices.map(({ label }, index) => numberedLabelOf(label, index)),
     ].join("\n"),
     choiceLabels: labels.map((label, index) => `${index + 1}. ${label}`),
   };
