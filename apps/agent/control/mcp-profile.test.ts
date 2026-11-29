@@ -40,11 +40,14 @@ const header = {
   serverUrl: "https://mcp.test.example/mcp",
 };
 
-const profileFolder = (tools: readonly unknown[] = []) => {
+const profileFolder = (
+  tools: readonly unknown[] = [],
+  settings: Readonly<Record<string, unknown>> = {}
+) => {
   const directory = mkdtempSync(nodePath.join(tmpdir(), "mcp-profile-"));
   writeFileSync(
     mcpProfilePath(directory, catalogId),
-    JSON.stringify({ ...header, tools })
+    JSON.stringify({ ...header, ...settings, tools })
   );
   return directory;
 };
@@ -339,6 +342,25 @@ describe("the draft of an MCP profile", () => {
     });
     expect(writtenText(directory)).toBe(before);
     expect(readdirSync(directory)).toEqual([`${catalogId}.json`]);
+  });
+
+  it("keeps the authorization request of a profile, and refuses a key that it does not know", async () => {
+    const authorizationRequest = {
+      scopes: ["pages.read"],
+      parameters: { access_type: "offline" },
+    };
+    const directory = profileFolder([], { authorizationRequest });
+
+    await draft(directory);
+
+    expect(
+      mcpCatalogEntryOf(JSON.parse(writtenText(directory))).authorizationRequest
+    ).toEqual(authorizationRequest);
+    await expect(
+      draft(
+        profileFolder([], { authorizationRequest: { scope: ["pages.read"] } })
+      )
+    ).rejects.toThrow("scope");
   });
 
   it("refuses a profile with a key that the profile does not know", async () => {
