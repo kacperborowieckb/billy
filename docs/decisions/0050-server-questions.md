@@ -28,6 +28,7 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 - The retry takes the same Hub path as a call: the connection state checks and the Call Fingerprint check against the live tool (0036). A retry on a connection that is not in the modern era sends nothing and fails.
 - The Hub gives the SDK the live tool definition with no `outputSchema`. The SDK then does not check `structuredContent` against the output schema, which it cannot do for an `input_required` result. Billy treats each result as Untrusted Content and does not use that check.
 - The MCP call log names the outcome `input_required` and marks a retry. It holds no form text.
+- On an API-key connection, code removes the key from the server message and the labels only. The `requestState`, the input key, the field, and the values go back to the server, so code never changes them. When one of them holds the key, the question is unsupported and code sends nothing, so the key is never stored with the question.
 
 ### Supported forms
 

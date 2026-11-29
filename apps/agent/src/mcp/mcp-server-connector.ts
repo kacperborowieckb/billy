@@ -4,7 +4,11 @@ import { secretScrubberOf } from "../tracing/redactor.ts";
 import type { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import type { AdmittedCall } from "./mcp-admitted-call.ts";
 import { logMcpCallError } from "./mcp-call-log.ts";
-import { callOutcomeOf, definitionForCallOf } from "./mcp-call-outcome.ts";
+import {
+  callOutcomeOf,
+  definitionForCallOf,
+  outcomeWithoutSecret,
+} from "./mcp-call-outcome.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpConnectionHealth } from "./mcp-connection-health.ts";
 import { isDeadlineError } from "./mcp-deadline-error.ts";
@@ -254,6 +258,12 @@ export class McpServerConnector {
       : (scrubber.redactDeep(value) as Value);
   }
 
+  private outcomeWithoutApiKey(catalogId: string, outcome: McpCallOutcome) {
+    return outcomeWithoutSecret(outcome, (value) =>
+      this.withoutApiKey(catalogId, value)
+    );
+  }
+
   private copiesOfListed(
     catalogId: string,
     tools: readonly Parameters<typeof toolCopyOf>[0][]
@@ -386,9 +396,9 @@ export class McpServerConnector {
         this.servers.retire(request.catalogId, calledSdkId);
         return { _tag: "Failed", reason: "timed_out" };
       }
-      return callOutcomeOf(
-        this.withoutApiKey(request.catalogId, result.value),
-        request.arguments
+      return this.outcomeWithoutApiKey(
+        request.catalogId,
+        callOutcomeOf(result.value, request.arguments)
       );
     } catch (error) {
       this.retireAtDeadline(request.catalogId, calledSdkId, error);

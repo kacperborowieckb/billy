@@ -1,6 +1,7 @@
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { resultOutcomeOf } from "./mcp-hub-results.ts";
 import { serverQuestionFormOf } from "./mcp-server-form.ts";
+import type { ServerQuestionChoice } from "./mcp-server-form.ts";
 
 export const definitionForCallOf = <
   Tool extends { readonly outputSchema?: unknown },
@@ -39,3 +40,48 @@ export const callOutcomeOf = (
   isInputRequired(result)
     ? inputRequiredOutcomeOf(result, sentArguments)
     : resultOutcomeOf(result);
+
+type Scrub = <Value>(value: Value) => Value;
+
+type InputRequiredOutcome = Extract<
+  McpCallOutcome,
+  { readonly _tag: "InputRequired" }
+>;
+
+const sentBackPartsOf = ({ requestState, form }: InputRequiredOutcome) => ({
+  requestState,
+  inputKey: form.inputKey,
+  field: form.field,
+  values: form.choices.map(({ value }) => value),
+});
+
+const questionWithoutSecret = (
+  outcome: InputRequiredOutcome,
+  scrub: Scrub
+): McpCallOutcome => {
+  const sentBack = sentBackPartsOf(outcome);
+  if (JSON.stringify(scrub(sentBack)) !== JSON.stringify(sentBack)) {
+    return { _tag: "Failed", reason: "input_unsupported" };
+  }
+  const shownChoice = ({ value, label }: ServerQuestionChoice) => ({
+    value,
+    label: scrub(label),
+  });
+  const [first, ...rest] = outcome.form.choices;
+  return {
+    ...outcome,
+    form: {
+      ...outcome.form,
+      message: scrub(outcome.form.message),
+      choices: [shownChoice(first), ...rest.map(shownChoice)],
+    },
+  };
+};
+
+export const outcomeWithoutSecret = (
+  outcome: McpCallOutcome,
+  scrub: Scrub
+): McpCallOutcome =>
+  outcome._tag === "InputRequired"
+    ? questionWithoutSecret(outcome, scrub)
+    : scrub(outcome);
