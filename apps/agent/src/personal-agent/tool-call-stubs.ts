@@ -5,6 +5,7 @@ import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
 import type { McpCallOutput } from "../mcp/mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
+import { foundConnectionsOf } from "../mcp/mcp-connection-of-call.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -63,17 +64,32 @@ const mcpTargetText = (input: unknown, catalog: McpCatalog) =>
     })
   );
 
-const subjectOf = (
-  { toolName, input }: StubbedCall["call"],
+const foundConnectionsText = (
+  output: ToolOutput | undefined,
   catalog: McpCatalog
 ) => {
-  const name = storedToolNameOf(toolName);
-  return mcpToolNames.has(toolName)
-    ? mcpTargetText(input, catalog).pipe(
-        Option.map((target) => `${name} on ${target}`),
-        Option.getOrElse(() => name)
-      )
-    : name;
+  const ids = foundConnectionsOf(jsonValueOf(output))
+    .map(({ connection }) => mcpEntryOf(catalog, connection)?.catalogId)
+    .filter((id) => id !== undefined);
+  return ids.length === 0
+    ? Option.none<string>()
+    : Option.some(`connections ${ids.join(", ")}`);
+};
+
+const subjectOf = ({ call, output }: StubbedCall, catalog: McpCatalog) => {
+  const name = storedToolNameOf(call.toolName);
+  if (!mcpToolNames.has(call.toolName)) {
+    return name;
+  }
+  return mcpTargetText(call.input, catalog).pipe(
+    Option.orElse(() =>
+      call.toolName === findMcpToolsToolName
+        ? foundConnectionsText(output, catalog)
+        : Option.none()
+    ),
+    Option.map((target) => `${name} on ${target}`),
+    Option.getOrElse(() => name)
+  );
 };
 
 const mcpStatusTexts: Readonly<Record<McpCallOutput["status"], string>> = {
@@ -150,7 +166,7 @@ export const resultStubOf = ({
   const status = statusOf(output);
   return {
     type: failedStatuses.has(status) ? "error-text" : "text",
-    value: `[${removed} removed from the history. ${subjectOf(call, source.mcpCatalog)}: ${status}.${factsOf({ call, output })} Full record: Trace of Turn ${source.turnEventId}. When you need the data, call a tool that reads it yourself, and do not ask the Owner for data that a tool can read. Never repeat a change because of this note]`,
+    value: `[${removed} removed from the history. ${subjectOf({ call, output }, source.mcpCatalog)}: ${status}.${factsOf({ call, output })} Full record: Trace of Turn ${source.turnEventId}. When you need the data, call a tool that reads it yourself, and do not ask the Owner for data that a tool can read. Never repeat a change because of this note]`,
   };
 };
 

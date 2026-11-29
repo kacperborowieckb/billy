@@ -52,6 +52,7 @@ const failureCodes = [
   ["too_many_matches", "More tools match"],
   ["unknown_arguments", "has no argument named"],
   ["invalid_tool_input", "Invalid input for tool"],
+  ["no_ready_connection", "No MCP Connection is ready"],
 ] as const;
 
 export type TraceFailureCode =

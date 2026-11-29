@@ -3,6 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
+import { untrustedFoundConnectionsOf } from "../mcp/mcp-connection-of-call.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -90,9 +91,10 @@ const connectionsReadBy = ({ call, output }: SucceededCall): string[] => {
   }
   if (call.toolName === findMcpToolsToolName) {
     const found = decodeFoundMcpToolsOutput(output.value);
-    return found._tag === "Some" && holdsUntrustedContent(output.value)
-      ? [found.value.connection]
-      : [];
+    if (found._tag === "None") {
+      return untrustedFoundConnectionsOf(output.value).map(({ name }) => name);
+    }
+    return holdsUntrustedContent(output.value) ? [found.value.connection] : [];
   }
   if (call.toolName !== callMcpToolToolName) {
     return [];

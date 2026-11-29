@@ -23,7 +23,7 @@ const decodeToolDefinitions = Schema.decodeUnknownOption(
   ToolDefinitionsJsonSchema
 );
 
-const offeredToolNamesOf = Effect.fnUntraced(function* offeredToolNamesOf({
+const offeredToolsOf = Effect.fnUntraced(function* offeredToolsOf({
   trace,
 }: StoredTurnTrace) {
   if (
@@ -32,7 +32,7 @@ const offeredToolNamesOf = Effect.fnUntraced(function* offeredToolNamesOf({
       trace.task !== "proactive") ||
     trace.request.kind !== "pointer"
   ) {
-    return new Set<string>();
+    return new Map<string, ReadonlySet<string>>();
   }
   const { database } = yield* AgentStorage;
   const [part] = yield* database
@@ -49,8 +49,27 @@ const offeredToolNamesOf = Effect.fnUntraced(function* offeredToolNamesOf({
     decodeToolDefinitions(part?.content),
     () => []
   );
-  return new Set(definitions.map(({ name }) => name));
+  return new Map(
+    definitions.map(({ name, inputSchema }) => [
+      name,
+      propertyNamesOf(inputSchema),
+    ])
+  );
 });
+
+const PropertiesSchema = Schema.Struct({
+  properties: Schema.Record(Schema.String, Schema.Unknown),
+});
+
+const decodeProperties = Schema.decodeUnknownOption(PropertiesSchema);
+
+const propertyNamesOf = (inputSchema: unknown): ReadonlySet<string> =>
+  new Set(
+    Option.match(decodeProperties(inputSchema), {
+      onNone: () => [],
+      onSome: ({ properties }) => Object.keys(properties),
+    })
+  );
 
 const inputPropertyNamesOf = (copy: FingerprintedMcpToolCopy | undefined) => {
   const properties = copy?.inputSchema["properties"];
@@ -121,6 +140,7 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
 ) {
   const { catalog } = yield* McpConnections;
   const copies = yield* reviewedCopiesOf();
+  const offeredTools = yield* offeredToolsOf(stored);
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
     const entry = mcpEntryOf(catalog, catalogId);
     if (entry === undefined) {
@@ -138,7 +158,8 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
     };
   };
   return {
-    offeredToolNames: yield* offeredToolNamesOf(stored),
+    offeredToolNames: new Set(offeredTools.keys()),
+    inputFieldsOf: (tool) => offeredTools.get(tool) ?? new Set(),
     connectionOf,
     ...(yield* journalFactsOf(stored.trace.eventId, connectionOf)),
   } satisfies TraceSkeletonContext;

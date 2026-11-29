@@ -25,6 +25,7 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
 
   Any other name shows as `unknown`. The route never gives the Owner's text, an input value, a result, or a text of a service. A name that the model chose can hold Owner text, so code checks each name against a trusted set. A failure text can quote a value without quotes, so the route gives no failure text at all. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns. Their failure kind did not show why the model looped.
 
+- **A failed input (#352).** For an input that does not decode, the skeleton names the field and the problem, `missing` or `invalid`. A problem inside a field, for example a missing key in `arguments`, makes that field `invalid`. It names a field only when the input schema of that tool, as the Turn offered it, has it, else `unknown`. The AI SDK error text holds the input, so the skeleton shows no other part of it.
 - **Not built.** A full Trace viewer and a dashboard.
 
 ## Why

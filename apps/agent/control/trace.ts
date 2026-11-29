@@ -61,6 +61,9 @@ const renderToolCall = (call: ToolCallSkeleton) =>
     `    ${call.name}${mcpPartOf(call)}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
     ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
     ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),
+    ...(call.invalidFields ?? []).map(
+      ({ field, problem }) => `      field ${field}: ${problem}`
+    ),
   ].join("\n");
 
 export const renderTrace = (trace: TraceSkeletonAnswer) =>

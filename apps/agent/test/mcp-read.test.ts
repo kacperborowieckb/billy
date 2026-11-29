@@ -212,6 +212,35 @@ describe("reading a connected MCP server", () => {
     ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
   });
 
+  it("searches every ready Connection when the call names no connection", async () => {
+    await ownerWithConnection(9907);
+    scriptModel([
+      { callTool: findMcpToolsToolName, input: { query: "create_page" } },
+      { say: "Found it" },
+    ]);
+
+    await say(9907, "find the create tool anywhere", 0);
+
+    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
+    expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
+    expect(output).toContain('"name":"create_page"');
+    expect(output).toContain("inputSchema");
+  });
+
+  it("says that no Connection is ready when the call names none and nothing is connected", async () => {
+    await addOwner(9908);
+    scriptModel([
+      { callTool: findMcpToolsToolName, input: { query: "page" } },
+      { say: "Nothing" },
+    ]);
+
+    await say(9908, "find a page tool", 0);
+
+    expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
+      "No MCP Connection is ready"
+    );
+  });
+
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {
     const ownerId = await ownerWithConnection(9903);
     scriptModel([

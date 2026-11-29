@@ -1,5 +1,7 @@
+import type { JSONValue } from "ai";
 import { Effect, Schema } from "effect";
 
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { isPinnedMcpTool } from "./mcp-catalog.ts";
@@ -21,8 +23,12 @@ const maxIndexedMcpTools = 40;
 const indexedDescriptionCharacters = 80;
 
 const FindMcpToolsInput = Schema.Struct({
-  connection: Schema.String.pipe(
-    Schema.annotate({ description: connectionDescription })
+  connection: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.annotate({
+        description: `${connectionDescription} Leave it out to search every ready Connection.`,
+      })
+    )
   ),
   query: Schema.optionalKey(
     Schema.String.pipe(
@@ -54,24 +60,29 @@ const scoreOf = (
     : wordScore;
 };
 
-const matchingTools = (
+interface ScoredTool {
+  readonly tool: FingerprintedMcpToolCopy;
+  readonly score: number;
+}
+
+const scoredMatches = (
   query: string,
   tools: readonly FingerprintedMcpToolCopy[]
-) => {
+): readonly ScoredTool[] => {
   const queryWords = words(query);
   if (queryWords.length === 0) {
     const exactName = query.trim().toLowerCase();
-    return tools.toSorted(
-      (left, right) =>
-        Number(right.name.toLowerCase() === exactName) -
-        Number(left.name.toLowerCase() === exactName)
-    );
+    return tools
+      .map((tool) => ({
+        tool,
+        score: tool.name.toLowerCase() === exactName ? exactNameScore : 0,
+      }))
+      .toSorted((left, right) => right.score - left.score);
   }
   return tools
     .map((tool) => ({ tool, score: scoreOf(query, queryWords, tool) }))
     .filter(({ score }) => score > 0)
-    .toSorted((left, right) => right.score - left.score)
-    .map(({ tool }) => tool);
+    .toSorted((left, right) => right.score - left.score);
 };
 
 const toolDetails = (tool: McpToolCopy) => ({
@@ -130,8 +141,102 @@ const indexOf = (
             unpinned.map(toolIndexLine).join("\n")
           ),
         }),
-    notice: `More tools match. Code gives the input schemas of the best ${maxFoundMcpToolDetails} matches and an index of the others. To get the input schema of a tool in the index, search again with its exact name.`,
   };
+};
+
+const manyMatchesNotice = `More tools match. Code gives the input schemas of the best ${maxFoundMcpToolDetails} matches and an index of the others. To get the input schema of a tool in the index, search again with its exact name.`;
+
+const shownPartsOf = <Match extends ScoredTool>(matches: readonly Match[]) => ({
+  detailed: matches.slice(0, maxFoundMcpToolDetails),
+  indexed: matches.slice(
+    maxFoundMcpToolDetails,
+    maxFoundMcpToolDetails + maxIndexedMcpTools
+  ),
+});
+
+interface ShownParts {
+  readonly detailed: readonly ScoredTool[];
+  readonly indexed: readonly ScoredTool[];
+}
+
+const answerOf = (
+  entry: McpCatalogEntry,
+  { detailed, indexed }: ShownParts
+) => {
+  const detailedTools = detailed.map(({ tool }) => tool);
+  const indexedTools = indexed.map(({ tool }) => tool);
+  return {
+    ...detailsOf(entry, detailedTools),
+    ...(indexedTools.length === 0 ? {} : indexOf(entry, indexedTools)),
+    ...notesOf(entry, [...detailedTools, ...indexedTools]),
+  };
+};
+
+const noticeOf = (matchCount: number) =>
+  matchCount > maxFoundMcpToolDetails ? { notice: manyMatchesNotice } : {};
+
+type FindAnswer = JSONValue;
+
+const oneConnectionAnswer = Effect.fnUntraced(function* oneConnectionAnswer(
+  services: McpToolServices,
+  connection: string,
+  query: string
+): Effect.fn.Return<FindAnswer, ToolFailed> {
+  const entry = yield* entryOrFail(services.catalog, connection);
+  const state = yield* stateOrFail(services, entry);
+  const matches = scoredMatches(
+    query,
+    services.copies.get(entry.catalogId) ?? []
+  );
+  return {
+    connection: entry.displayName,
+    state: stateText[state],
+    matchCount: matches.length,
+    ...answerOf(entry, shownPartsOf(matches)),
+    ...noticeOf(matches.length),
+  };
+});
+
+const noReadyConnection =
+  "No MCP Connection is ready. Tell the Owner that no service is connected.";
+
+const allConnectionsAnswer = (
+  services: McpToolServices,
+  query: string
+): Effect.Effect<FindAnswer, ToolFailed> => {
+  const ready = services.catalog.filter(
+    (entry) => services.states.get(entry.catalogId) === "ready"
+  );
+  if (ready.length === 0) {
+    return Effect.fail(new ToolFailed({ message: noReadyConnection }));
+  }
+  const matches = ready
+    .flatMap((entry) =>
+      scoredMatches(query, services.copies.get(entry.catalogId) ?? []).map(
+        (match) => ({ ...match, entry })
+      )
+    )
+    .toSorted((left, right) => right.score - left.score);
+  const { detailed, indexed } = shownPartsOf(matches);
+  return Effect.succeed({
+    matchCount: matches.length,
+    connections: ready.flatMap((entry) => {
+      const ofEntry = {
+        detailed: detailed.filter((match) => match.entry === entry),
+        indexed: indexed.filter((match) => match.entry === entry),
+      };
+      return ofEntry.detailed.length + ofEntry.indexed.length === 0
+        ? []
+        : [
+            {
+              connection: entry.catalogId,
+              name: entry.displayName,
+              ...answerOf(entry, ofEntry),
+            },
+          ];
+    }),
+    ...noticeOf(matches.length),
+  });
 };
 
 export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
@@ -144,29 +249,8 @@ export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
       riskClass: "read",
       failureMessage: "The tools could not be listed.",
       work: ({ connection, query = "" }) =>
-        Effect.gen(function* findEffect() {
-          const entry = yield* entryOrFail(services.catalog, connection);
-          const state = yield* stateOrFail(services, entry);
-          const matches = matchingTools(
-            query,
-            services.copies.get(entry.catalogId) ?? []
-          );
-          const header = {
-            connection: entry.displayName,
-            state: stateText[state],
-            matchCount: matches.length,
-          };
-          const detailed = matches.slice(0, maxFoundMcpToolDetails);
-          const indexed = matches.slice(
-            maxFoundMcpToolDetails,
-            maxFoundMcpToolDetails + maxIndexedMcpTools
-          );
-          return {
-            ...header,
-            ...detailsOf(entry, detailed),
-            ...(indexed.length === 0 ? {} : indexOf(entry, indexed)),
-            ...notesOf(entry, [...detailed, ...indexed]),
-          };
-        }),
+        connection === undefined
+          ? allConnectionsAnswer(services, query)
+          : oneConnectionAnswer(services, connection, query),
     }
   );

@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TraceSkeletonSchema } from "../src/edge/operator-contract.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import {
+  callMcpToolToolName,
+  findMcpToolsToolName,
+} from "../src/mcp/mcp-tool-names.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -174,6 +177,7 @@ describe("the names of a Trace skeleton", () => {
       ]),
       {
         offeredToolNames: new Set([callMcpToolToolName]),
+        inputFieldsOf: () => new Set(),
         connectionOf: (catalogId) =>
           catalogId === "google_calendar"
             ? {
@@ -202,6 +206,82 @@ describe("the names of a Trace skeleton", () => {
       ],
     });
     expect(JSON.stringify(skeleton)).not.toContain(privateName);
+  });
+});
+
+describe("an input that does not decode", () => {
+  it("names the field and the problem, never the value", () => {
+    const output =
+      'AI_InvalidToolInputError: Invalid input for tool find_mcp_tools: AI_TypeValidationError: Type validation failed: Value: {"query":"my private words"}.\nError message: Error: SchemaError(Missing key\n  at ["connection"])';
+    const stored = storedTraceWithCalls([
+      { name: findMcpToolsToolName, input: { query: "my private words" } },
+    ]);
+    const { steps } = stored.trace as unknown as {
+      steps: { toolCalls: { output: string; failed: boolean }[] }[];
+    };
+    const [call] = steps[0]?.toolCalls ?? [];
+    if (call !== undefined) {
+      call.output = output;
+      call.failed = true;
+    }
+
+    const skeleton = traceSkeletonOf(stored, {
+      offeredToolNames: new Set([findMcpToolsToolName]),
+      inputFieldsOf: () => new Set(["connection", "query"]),
+      connectionOf: () => {},
+      failureKind: undefined,
+      mcpCalls: [],
+    });
+
+    expect(skeleton).toMatchObject({
+      steps: [
+        {
+          toolCalls: [
+            {
+              name: findMcpToolsToolName,
+              failure: "invalid_tool_input",
+              invalidFields: [{ field: "connection", problem: "missing" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(skeleton)).not.toContain("my private words");
+  });
+
+  it("calls a field with a missing key inside it invalid, not missing", () => {
+    const stored = storedTraceWithCalls([
+      { name: callMcpToolToolName, input: { arguments: {} } },
+    ]);
+    const [call] =
+      (
+        stored.trace as unknown as {
+          steps: { toolCalls: { output: string; failed: boolean }[] }[];
+        }
+      ).steps[0]?.toolCalls ?? [];
+    if (call !== undefined) {
+      call.output =
+        'AI_InvalidToolInputError: Invalid input for tool call_mcp_tool: SchemaError(Missing key\n  at ["arguments"]["x"])';
+      call.failed = true;
+    }
+
+    expect(
+      traceSkeletonOf(stored, {
+        offeredToolNames: new Set([callMcpToolToolName]),
+        inputFieldsOf: () => new Set(["connection", "tool", "arguments"]),
+        connectionOf: () => {},
+        failureKind: undefined,
+        mcpCalls: [],
+      })
+    ).toMatchObject({
+      steps: [
+        {
+          toolCalls: [
+            { invalidFields: [{ field: "arguments", problem: "invalid" }] },
+          ],
+        },
+      ],
+    });
   });
 });
 
