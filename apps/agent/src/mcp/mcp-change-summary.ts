@@ -39,17 +39,16 @@ const decodeContributors = Schema.decodeUnknownOption(
 
 const isChange = Schema.is(ChangeSchema);
 
-const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
-  Predicate.isObject(value);
-
-const changeListsIn = (value: Schema.Json): readonly Schema.Json[] => {
+const changeListsIn = (value: unknown): readonly unknown[] => {
   if (Array.isArray(value)) {
     return value.some(isChange) ? value : value.flatMap(changeListsIn);
   }
-  return isJsonObject(value) ? Object.values(value).flatMap(changeListsIn) : [];
+  return Predicate.isObject(value)
+    ? Object.values(value).flatMap(changeListsIn)
+    : [];
 };
 
-const textsIn = (value: Schema.Json): readonly string[] => {
+const textsIn = (value: unknown): readonly string[] => {
   if (Predicate.isString(value)) {
     return [value];
   }
@@ -59,17 +58,17 @@ const textsIn = (value: Schema.Json): readonly string[] => {
   if (Array.isArray(value)) {
     return value.flatMap(textsIn);
   }
-  return isJsonObject(value)
+  return Predicate.isObject(value)
     ? Object.entries(value).flatMap(([key, member]) =>
         keysThatHoldNoText.test(key) ? [] : textsIn(member)
       )
     : [];
 };
 
-const quotedTextOf = (value: Schema.Json | undefined, maxCharacters: number) =>
-  quotedServiceText(textsIn(value ?? null).join(" "), maxCharacters);
+const quotedTextOf = (value: unknown, maxCharacters: number) =>
+  quotedServiceText(textsIn(value).join(" "), maxCharacters);
 
-const contributorsText = (contributors: Schema.Json | undefined) => {
+const contributorsText = (contributors: unknown) => {
   const names = Option.getOrElse(
     decodeContributors(contributors),
     () => []
@@ -96,7 +95,7 @@ const effectText = (before: string | undefined, after: string | undefined) => {
 
 const unshownChange = "a change that code cannot show";
 
-const shownChangeOf = (entry: Schema.Json) =>
+const shownChangeOf = (entry: unknown) =>
   decodeChange(entry).pipe(
     Option.flatMap(({ before, after, contributors }) =>
       Option.fromNullishOr(
