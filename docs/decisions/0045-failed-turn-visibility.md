@@ -18,7 +18,8 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
   - a tool name that the Turn offered (from the stored tool definitions of its Trace);
   - a catalog id or an MCP tool that the reviewed profile lists;
   - an argument name of a stored tool copy whose definition is the one that the Operator reviewed (its pin or its last draft);
-  - a fixed code: an MCP status, `failed`, or a failure code from a closed list that code matches against its own failure texts, else `other`.
+  - a fixed code: an MCP status, `failed`, or a failure code;
+  - a failure code comes from a closed list. Code matches the list against its own failure texts. Any other text gives `other`.
 
   A tool copy comes from the server, so its other names are not trusted. The skeleton also lists the `McpToolCalled` Journal Entries of the Event, with the Risk Class and the status that code recorded at the time of the call.
 
