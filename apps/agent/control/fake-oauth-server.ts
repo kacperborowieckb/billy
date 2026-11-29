@@ -46,6 +46,7 @@ export const createFakeOAuthServer = () => {
     workspaceName: undefined as string | undefined,
     requiresToken: false,
     tokenEndpoint: undefined as string | undefined,
+    authorizationQuery: "",
     supportedScopes: fakeSupportedScopes as unknown,
     challengedScope: undefined as string | undefined,
     layout: "root" as
@@ -58,7 +59,7 @@ export const createFakeOAuthServer = () => {
 
   const metadataOf = (issuer: string) => ({
     issuer,
-    authorization_endpoint: `${issuer}/authorize`,
+    authorization_endpoint: `${issuer}/authorize${state.authorizationQuery}`,
     registration_endpoint: `${issuer}/register`,
     ...(state.authMethods === undefined
       ? {}
@@ -195,6 +196,9 @@ export const createFakeOAuthServer = () => {
     useTokenEndpoint: (endpoint: string) => {
       state.tokenEndpoint = endpoint;
     },
+    useAuthorizationQuery: (query: string) => {
+      state.authorizationQuery = query;
+    },
     sendIssuer: (sent: boolean) => {
       state.sendsIssuer = sent;
     },
@@ -286,6 +290,7 @@ export const createFakeOAuthServer = () => {
       state.workspaceName = undefined;
       state.requiresToken = false;
       state.tokenEndpoint = undefined;
+      state.authorizationQuery = "";
       state.supportedScopes = fakeSupportedScopes;
       state.challengedScope = undefined;
       registrations.length = 0;

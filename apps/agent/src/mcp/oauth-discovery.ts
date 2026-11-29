@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { bearerParameterOf } from "./bearer-challenge.ts";
 import { scopeOf } from "./mcp-authorization-request.ts";
 import { McpOperatorClientIssuerError } from "./mcp-operator-client-issuer-error.ts";
 import type { OperatorClient } from "./mcp-operator-clients.ts";
@@ -102,7 +103,6 @@ const fetchJson = async (send: FetchFunction, url: string) => {
 };
 
 const resourceMetadataPattern = /resource_metadata="(?<url>[^"]+)"/iu;
-const challengedScopePattern = /(?<![\w-])scope="(?<scope>[^"]*)"/iu;
 
 const initializeBody = JSON.stringify({
   jsonrpc: "2.0",
@@ -125,7 +125,7 @@ const noChallenge: InitialChallenge = { metadataUrls: [], scope: undefined };
 const challengeOfResponse = (response: Response): InitialChallenge => {
   const challenge = response.headers.get("WWW-Authenticate") ?? "";
   const url = resourceMetadataPattern.exec(challenge)?.groups?.["url"];
-  const scope = challengedScopePattern.exec(challenge)?.groups?.["scope"];
+  const scope = bearerParameterOf(challenge, "scope");
   return {
     metadataUrls: url !== undefined && URL.canParse(url) ? [url] : [],
     scope: scopeOf(scope?.split(" ")),

@@ -169,6 +169,7 @@ const authorizationEndpointOf = ({
     url.searchParams.set(name, value);
   }
   const scope = scopeOf(authorizationRequest?.scopes) ?? discovery.serverScope;
+  url.searchParams.delete("scope");
   if (scope !== undefined) {
     url.searchParams.set("scope", scope);
   }

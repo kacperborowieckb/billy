@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { bearerParameterOf } from "../src/mcp/bearer-challenge.ts";
 import {
   clientTestMcpCatalogId,
   testMcpCatalogId,
@@ -97,6 +98,47 @@ describe("the scope of the authorization request", () => {
       expect(await answer?.json()).toEqual({ error: "invalid_scope" });
     }
   );
+});
+
+describe("a scope in the query of the authorization endpoint", () => {
+  it.each([
+    ["is removed when no source names a scope", undefined, null],
+    ["is replaced by the selected scope", ["pages.read"], "pages.read"],
+  ])("%s", async (_name, scopes, sent) => {
+    oauth.useAuthorizationQuery("?scope=admin&tenant=one");
+    oauth.advertiseScopes(scopes);
+
+    const { authorization } = await startedSignIn(testMcpCatalogId);
+
+    expect(authorization.searchParams.get("scope")).toBe(sent);
+    expect(authorization.searchParams.get("tenant")).toBe("one");
+  });
+});
+
+describe("the scope of a WWW-Authenticate header", () => {
+  it.each([
+    ['Bearer scope="files:read"', "files:read"],
+    ['Bearer scope = "files:read"', "files:read"],
+    ["bearer SCOPE=files:read", "files:read"],
+    [
+      'Bearer realm="OAuth", resource_metadata="https://a.example/prm", scope="a b"',
+      "a b",
+    ],
+    [
+      'Basic realm="scope=", scope="basic-only", Bearer scope="files:read"',
+      "files:read",
+    ],
+    ['Basic dXNlcg==, Bearer scope="files:read"', "files:read"],
+    ['Bearer error_description="no \\"scope=x\\" here", scope="real"', "real"],
+    ['Bearer scope="files:read", Basic scope="basic-only"', "files:read"],
+    ['Basic scope="basic-only"', undefined],
+    ['scope="no-scheme"', undefined],
+    ['Bearer error_description="scope=hidden"', undefined],
+    ['Bearer insufficient_scope="other"', undefined],
+    ["", undefined],
+  ])("is read from %s", (header, scope) => {
+    expect(bearerParameterOf(header, "scope")).toBe(scope);
+  });
 });
 
 describe("the authorization parameters of a catalog entry", () => {
