@@ -183,9 +183,14 @@ const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
   };
 };
 
+const originWithEmptyPathSlash = /^https?:\/\/[^/?#]+\/$/u;
+
+const withoutEmptyPathSlash = (issuer: string) =>
+  originWithEmptyPathSlash.test(issuer) ? issuer.slice(0, -1) : issuer;
+
 const isSameIssuer = (metadataIssuer: string, selectedIssuer: string) =>
-  URL.canParse(metadataIssuer) &&
-  new URL(metadataIssuer).href === new URL(selectedIssuer).href;
+  withoutEmptyPathSlash(metadataIssuer) ===
+  withoutEmptyPathSlash(selectedIssuer);
 
 const matchingMetadata = async (
   send: FetchFunction,
