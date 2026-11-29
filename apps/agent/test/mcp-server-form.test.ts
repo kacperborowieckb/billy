@@ -8,6 +8,8 @@ import { maxServerQuestionSummaryLength } from "../src/mcp/mcp-server-question-c
 import {
   serverChoiceLabelOf,
   serverQuestionLineOf,
+  fitsOneMessage,
+  maxServerQuestionLineLength,
   shownServerQuestionOf,
 } from "../src/mcp/mcp-server-question-text.ts";
 
@@ -242,28 +244,16 @@ describe("The text of a service question for the Owner", () => {
     });
   });
 
-  it("keeps the largest Server Question message within the Telegram limit with room for its status", () => {
-    const shown = shownServerQuestionOf({
-      serviceName: "N".repeat(3000),
-      form: {
-        inputKey: "confirm",
-        message: "m".repeat(5000),
-        field: "choice",
-        choices: [
-          { value: "A", label: `0 ${"L".repeat(300)}` },
-          ...Array.from({ length: 9 }, (_, index) => ({
-            value: `V${index}`,
-            label: `${index + 1} ${"L".repeat(300)}`,
-          })),
-        ],
-      },
-    });
+  it("keeps the largest message that fits within the Telegram limit with room for its status", () => {
     const [block, ...more] = approvalBlocksOf(
       [
         {
           pendingApprovalId: "q1",
-          summary: "s".repeat(maxServerQuestionSummaryLength),
-          serverQuestion: shown,
+          summary: "\u{1F600}".repeat(maxServerQuestionSummaryLength / 2),
+          serverQuestion: {
+            line: "\u{1F600}".repeat(maxServerQuestionLineLength / 2),
+            choiceLabels: ["1", "2"],
+          },
         },
       ],
       approvalTextLimit
@@ -274,6 +264,33 @@ describe("The text of a service question for the Owner", () => {
       (block?.text.length ?? Infinity) + 1 + maxServerQuestionStatusLength
     ).toBeLessThanOrEqual(approvalTextLimit);
   });
+
+  it.each([
+    { kind: "ascii", text: "L", fits: true },
+    { kind: "emoji", text: "\u{1F600}", fits: false },
+  ])(
+    "decides if the largest $kind question fits one message",
+    ({ text, fits }) => {
+      const [label, message, name] = [text, text, text];
+      const shown = shownServerQuestionOf({
+        serviceName: name.repeat(3000),
+        form: {
+          inputKey: "confirm",
+          message: message.repeat(5000),
+          field: "choice",
+          choices: [
+            { value: "A", label: `0 ${label.repeat(300)}` },
+            ...Array.from({ length: 9 }, (_, index) => ({
+              value: `V${index}`,
+              label: `${index + 1} ${label.repeat(300)}`,
+            })),
+          ],
+        },
+      });
+
+      expect(fitsOneMessage(shown)).toBe(fits);
+    }
+  );
 
   it("lists the full labels when a button label is cut", () => {
     expect(

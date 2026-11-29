@@ -75,3 +75,8 @@ export const shownServerQuestionOf = ({
     choiceLabels: labels.map((label, index) => `${index + 1}. ${label}`),
   };
 };
+
+export const maxServerQuestionLineLength = 2000;
+
+export const fitsOneMessage = ({ line }: ShownServerQuestion) =>
+  line.length <= maxServerQuestionLineLength;

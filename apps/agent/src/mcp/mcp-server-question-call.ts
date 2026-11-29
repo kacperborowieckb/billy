@@ -8,7 +8,9 @@ import type { McpCallOutput } from "./mcp-call-output.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import {
+  fitsOneMessage,
   serverChoiceLabelOf,
+  shownServerQuestionOf,
   shownServiceNameOf,
 } from "./mcp-server-question-text.ts";
 import { maxServerQuestionRounds } from "./mcp-server-question.ts";
@@ -96,6 +98,10 @@ export const askOwner = Effect.fnUntraced(function* askOwner(
   if (holdsOperatorSecret(services.redactor, asked.outcome.sentArguments)) {
     return yield* refusal(serverQuestionSecretReason);
   }
+  const serverQuestion = serverQuestionOf(asked);
+  if (!fitsOneMessage(shownServerQuestionOf(serverQuestion))) {
+    return yield* refusal(unsupportedInputReason);
+  }
   const now = yield* DateTime.now;
   const draft = yield* services.draftServerQuestion({
     turnEventId: asked.questionTurn.turnEventId,
@@ -113,7 +119,7 @@ export const askOwner = Effect.fnUntraced(function* askOwner(
       now,
       Duration.millis(services.behavior.pendingApprovalExpiryMillis)
     ),
-    serverQuestion: serverQuestionOf(asked),
+    serverQuestion,
   });
   return {
     connection: entry.displayName,
