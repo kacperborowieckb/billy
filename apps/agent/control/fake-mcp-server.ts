@@ -62,6 +62,16 @@ const result = (id: number | string | undefined, value: unknown) =>
 const modernResult = (id: number | string | undefined, value: object) =>
   result(id, { resultType: "complete", ...value });
 
+export const fakeMcpRefusal =
+  "Invalid argument: attendees is not a field of this tool";
+
+const invalidParams = (id: number | string | undefined) =>
+  Response.json({
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32_602, message: fakeMcpRefusal },
+  });
+
 const methodNotFound = (id: number | string | undefined) =>
   Response.json({
     jsonrpc: "2.0",
@@ -209,7 +219,9 @@ export const createFakeMcpServer = ({
         });
       }
       case "tools/call": {
-        return eraResult(message.id, await answerToolCall(message));
+        return message.params?.name === "rejecting_read"
+          ? invalidParams(message.id)
+          : eraResult(message.id, await answerToolCall(message));
       }
       case "ping": {
         return result(message.id, {});

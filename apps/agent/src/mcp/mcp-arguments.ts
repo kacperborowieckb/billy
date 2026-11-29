@@ -95,3 +95,49 @@ export const mcpArgumentProblemOf = (
     return cannotCheck;
   }
 };
+
+const shownArgumentNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+
+const declaredArgumentNamesOf = (
+  inputSchema: Readonly<Record<string, unknown>>
+) => {
+  const { properties, additionalProperties, patternProperties } = inputSchema;
+  if (
+    typeof properties !== "object" ||
+    properties === null ||
+    Array.isArray(properties) ||
+    patternProperties !== undefined ||
+    (additionalProperties !== undefined && additionalProperties !== false)
+  ) {
+    return;
+  }
+  return Object.keys(properties);
+};
+
+export interface UnknownMcpArguments {
+  readonly unknown: readonly string[];
+  readonly declared: readonly string[];
+}
+
+export const unknownMcpArgumentsOf = (
+  inputSchema: Readonly<Record<string, unknown>>,
+  args: Readonly<Record<string, unknown>>
+): UnknownMcpArguments | undefined => {
+  const declared = declaredArgumentNamesOf(inputSchema);
+  if (declared === undefined) {
+    return undefined;
+  }
+  const unknown = Object.keys(args).filter((name) => !declared.includes(name));
+  return unknown.length === 0
+    ? undefined
+    : {
+        unknown: unknown.map((name) =>
+          shownArgumentNamePattern.test(name)
+            ? name
+            : "(a name that code does not show)"
+        ),
+        declared: declared.filter((name) =>
+          shownArgumentNamePattern.test(name)
+        ),
+      };
+};

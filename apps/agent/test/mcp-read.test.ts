@@ -10,6 +10,7 @@ import {
   fakeMcpBigResultCharacters,
   fakeMcpInjection,
   fakeMcpPages,
+  fakeMcpRefusal,
 } from "../control/fake-mcp-server.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
@@ -124,6 +125,54 @@ describe("reading a connected MCP server", () => {
     );
   });
 
+  it("gives the input schemas of the best matches and an index of the others when many tools match", async () => {
+    await ownerWithConnection(9905);
+    scriptModel([
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId, query: "page" },
+      },
+      { say: "Found them" },
+    ]);
+
+    await say(9905, "find the page tools", 0);
+
+    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
+    expect(output).toContain("inputSchema");
+    expect(output).toContain("index");
+    expect(output).toContain("More tools match");
+  });
+
+  it("puts the tool with the exact name first, and lists every tool with no query", async () => {
+    await ownerWithConnection(9906);
+    scriptModel([
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId, query: "create_page" },
+      },
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId },
+      },
+      { say: "Found them" },
+    ]);
+
+    await say(9906, "find the create tool", 0);
+
+    const outputs = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+      .flatMap((message) => (message.role === "tool" ? message.content : []))
+      .flatMap((part) =>
+        part.type === "tool-result" && part.toolName === findMcpToolsToolName
+          ? [JSON.stringify(part.output)]
+          : []
+      );
+    expect(outputs).toHaveLength(2);
+    expect(outputs[0]?.indexOf("create_page")).toBeLessThan(
+      outputs[0]?.indexOf("archive_page") ?? 0
+    );
+    expect(outputs[1]).toContain("matchCount");
+  });
+
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {
     const ownerId = await ownerWithConnection(9903);
     scriptModel([
@@ -234,6 +283,37 @@ describe("the results of an MCP call", () => {
     expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
       '"status":"failed"'
     );
+  });
+
+  it("returns a refusal of the service as a failed result with its message inside Untrusted Content, not as an outage", async () => {
+    await ownerWithConnection(9918);
+    scriptModel([
+      callOf("rejecting_read", { id: "page-1" }),
+      { say: "Refused" },
+    ]);
+
+    await say(9918, "read the page", 0);
+
+    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
+    expect(output).toContain(fakeMcpRefusal);
+    expect(output).toContain(untrustedContentOpening);
+    expect(output).toContain('"status":"failed"');
+    expect(output).not.toContain("could not reach the service");
+  });
+
+  it("refuses an argument that the input schema does not declare, names the declared ones, and sends nothing", async () => {
+    await ownerWithConnection(9919);
+    scriptModel([
+      callOf("fetch", { id: "page-1", attendees: ["ana@example.com"] }),
+      { say: "Refused" },
+    ]);
+
+    await say(9919, "fetch the page", 0);
+
+    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
+    expect(output).toContain("fetch has no argument named attendees");
+    expect(output).toContain("Its arguments are: id.");
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 
   it("returns a timeout to the model and journals it", async () => {

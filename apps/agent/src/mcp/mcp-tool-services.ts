@@ -10,7 +10,10 @@ import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
-import { mcpArgumentProblemOf } from "./mcp-arguments.ts";
+import {
+  mcpArgumentProblemOf,
+  unknownMcpArgumentsOf,
+} from "./mcp-arguments.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type {
   McpCatalog,
@@ -122,6 +125,10 @@ const argumentRefusalOf = (
   copy: FingerprintedMcpToolCopy,
   args: Readonly<Record<string, unknown>>
 ) => {
+  const unknown = unknownMcpArgumentsOf(copy.inputSchema, args);
+  if (unknown !== undefined) {
+    return `${copy.name} has no argument named ${unknown.unknown.join(", ")}, so the call was refused. Its arguments are: ${unknown.declared.join(", ") || "none"}. Use only these names and try again.`;
+  }
   const problem = mcpArgumentProblemOf(copy.inputSchema, args);
   if (problem !== undefined) {
     return `The arguments do not match the input schema of ${copy.name}, so the call was refused: ${problem}. Fix the arguments and try again.`;

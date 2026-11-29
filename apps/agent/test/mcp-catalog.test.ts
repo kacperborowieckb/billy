@@ -280,6 +280,7 @@ describe("the Risk Class of an MCP tool", () => {
     big_dump: "read",
     slow_read: "read",
     failing_read: "read",
+    rejecting_read: "read",
     poisoned_read: "read",
     archive_page: "needsApproval",
     create_page: "needsApproval",

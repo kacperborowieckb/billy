@@ -41,6 +41,11 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       riskClass: "read",
     },
     {
+      name: "rejecting_read",
+      fingerprint: "OZvNxu6714gfmtBdesrmkPvAlZihXSQdTaFbJ9GNysc",
+      riskClass: "read",
+    },
+    {
       name: "poisoned_read",
       fingerprint: "9XpLBnLs2Johlvh2jGeKpY6B0P0UDJKRjuVkJIcoM3s",
       riskClass: "read",

@@ -24,11 +24,13 @@ const FindMcpToolsInput = Schema.Struct({
   connection: Schema.String.pipe(
     Schema.annotate({ description: connectionDescription })
   ),
-  query: Schema.String.pipe(
-    Schema.annotate({
-      description:
-        "A few keywords for the tool that you need, for example search or page. Leave it empty to list the tools.",
-    })
+  query: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "A few keywords for the tool that you need, or its exact name. Leave it out to list the tools.",
+      })
+    )
   ),
 });
 
@@ -38,9 +40,18 @@ const words = (text: string) =>
     .split(/[^a-z0-9]+/u)
     .filter((word) => word.length >= 2);
 
-const scoreOf = (queryWords: readonly string[], tool: McpToolCopy) => {
+const exactNameScore = 1000;
+
+const scoreOf = (
+  query: string,
+  queryWords: readonly string[],
+  tool: McpToolCopy
+) => {
   const haystack = `${tool.name} ${tool.description}`.toLowerCase();
-  return queryWords.filter((word) => haystack.includes(word)).length;
+  const wordScore = queryWords.filter((word) => haystack.includes(word)).length;
+  return tool.name.toLowerCase() === query.trim().toLowerCase()
+    ? exactNameScore + wordScore
+    : wordScore;
 };
 
 const matchingTools = (
@@ -52,7 +63,7 @@ const matchingTools = (
     return tools;
   }
   return tools
-    .map((tool) => ({ tool, score: scoreOf(queryWords, tool) }))
+    .map((tool) => ({ tool, score: scoreOf(query, queryWords, tool) }))
     .filter(({ score }) => score > 0)
     .toSorted((left, right) => right.score - left.score)
     .map(({ tool }) => tool);
@@ -97,16 +108,14 @@ const detailsOf = (
             JSON.stringify(unpinned.map(toolDetails))
           ),
         }),
-    ...notesOf(entry, matches),
   };
 };
 
 const indexOf = (
   entry: McpCatalogEntry,
-  matches: readonly FingerprintedMcpToolCopy[]
+  indexed: readonly FingerprintedMcpToolCopy[]
 ) => {
-  const shown = matches.slice(0, maxIndexedMcpTools);
-  const { pinned, unpinned } = splitByPin(entry, shown);
+  const { pinned, unpinned } = splitByPin(entry, indexed);
   return {
     index: pinned.map(toolIndexLine).join("\n"),
     ...(unpinned.length === 0
@@ -116,9 +125,7 @@ const indexOf = (
             unpinned.map(toolIndexLine).join("\n")
           ),
         }),
-    ...notesOf(entry, shown),
-    notice:
-      "There are many matches. Search again with more specific keywords to get the input schema of a tool.",
+    notice: `More tools match. Code gives the input schemas of the best ${maxFoundMcpToolDetails} matches and an index of the others. To get the input schema of a tool in the index, search again with its exact name.`,
   };
 };
 
@@ -127,11 +134,11 @@ export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: findMcpToolsToolName,
-      description: `Find the tools of a connected service (an MCP Connection) from the copy that code keeps. Returns the best matches with their descriptions and input schemas, or a short index when the query is broad. A definition that the Operator did not pin comes as Untrusted Content. Call it before ${callMcpToolToolName}. It makes no request to the service.`,
+      description: `Find the tools of a connected service (an MCP Connection) from the copy that code keeps. Returns the best matches with their descriptions and input schemas, and a short index of the other matches when the query is broad. A definition that the Operator did not pin comes as Untrusted Content. Call it before ${callMcpToolToolName}. It makes no request to the service.`,
       inputSchema: FindMcpToolsInput,
       riskClass: "read",
       failureMessage: "The tools could not be listed.",
-      work: ({ connection, query }) =>
+      work: ({ connection, query = "" }) =>
         Effect.gen(function* findEffect() {
           const entry = yield* entryOrFail(services.catalog, connection);
           const state = yield* stateOrFail(services, entry);
@@ -144,11 +151,16 @@ export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
             state: stateText[state],
             matchCount: matches.length,
           };
+          const detailed = matches.slice(0, maxFoundMcpToolDetails);
+          const indexed = matches.slice(
+            maxFoundMcpToolDetails,
+            maxFoundMcpToolDetails + maxIndexedMcpTools
+          );
           return {
             ...header,
-            ...(matches.length <= maxFoundMcpToolDetails
-              ? detailsOf(entry, matches)
-              : indexOf(entry, matches)),
+            ...detailsOf(entry, detailed),
+            ...(indexed.length === 0 ? {} : indexOf(entry, indexed)),
+            ...notesOf(entry, [...detailed, ...indexed]),
           };
         }),
     }
