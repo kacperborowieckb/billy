@@ -167,7 +167,7 @@
     },
     {
       "name": "notion-link-meeting-note-to-calendar-event",
-      "summary": "link a meeting note to a calendar event[: {url|meeting_note_url|meetingNoteUrl}][ and {calendarEvent|calendarEvent.eventId}]",
+      "summary": "link meeting note {meetingNote} to calendar event {calendarEvent|calendarEvent.eventId}",
       "drafted": {
         "annotationRiskClass": "change",
         "fingerprint": "7iwdSPeZ5bSmP70RsPZ2HZQLCgkHS7w4bqATLE_S5Xk"
@@ -195,7 +195,7 @@
     },
     {
       "name": "notion-convert-to-meetings-database",
-      "summary": "turn database {database_id|database_url|url} into a meetings database",
+      "summary": "turn database {databaseUrl} into a meetings database[, date property {dateProperty}][, attendees property {attendeesProperty}]",
       "drafted": {
         "annotationRiskClass": "change",
         "fingerprint": "vZ5WVpqiQRek39soxS9j-AII9bPV9fD0ElcaTHIJnI8"
@@ -640,7 +640,7 @@
     },
     {
       "name": "notion-search-sessions",
-      "summary": "search agent sessions[ for {query}]",
+      "summary": "search agent sessions[ for {question}][, lookback {lookback}]",
       "drafted": {
         "annotationRiskClass": "read",
         "fingerprint": "k4HdXa1FeIcHMRWAzw7PrEtz9EqK7-A3noqHkAruvFI"
@@ -648,7 +648,7 @@
     },
     {
       "name": "notion-spawn-session",
-      "summary": "start an agent session[ with {agent_url|agent|agent_id}][: {message|prompt|instructions}]",
+      "summary": "start an agent session[ with {agent_url}][: {initial_message}]",
       "send": {
         "_tag": "Always"
       },
@@ -745,7 +745,6 @@
     },
     {
       "name": "notion-calendar-list-calendar-resources",
-      "summary": "find rooms and calendar resources[ from {timeMin}][ to {timeMax}]",
       "drafted": {
         "annotationRiskClass": "read",
         "fingerprint": "qNYondJtG1iEpxaIbywPyfcJ29EsXdytxaVTw1_z9Gw"
@@ -753,7 +752,7 @@
     },
     {
       "name": "notion-calendar-list-contacts",
-      "summary": "find contacts[ matching {query}]",
+      "summary": "find contacts[ matching {queries}]",
       "drafted": {
         "annotationRiskClass": "read",
         "fingerprint": "PLLarZm42R94XVSe8NwaN3yOfVBDgQMXTd9cnRXsiPY"

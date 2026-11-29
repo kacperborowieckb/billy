@@ -720,6 +720,7 @@ describe("the Notion entry of the MCP Catalog", () => {
     expect(withoutTemplate).toEqual([
       "notion-search",
       "notion-fetch",
+      "notion-calendar-list-calendar-resources",
       "notion-complete-mcp-setup",
       "notion-get-setup-guide",
       "notion-get-sidebar-tabs",
@@ -852,6 +853,47 @@ describe("the Notion entry of the MCP Catalog", () => {
       tool: "notion-update-sidebar-tabs",
       args: { tabs: [{ name: "Home" }, { name: "Work" }] },
       line: 'Notion: replace the whole sidebar tab list with the tabs "Home" and 1 more',
+    },
+    {
+      tool: "notion-spawn-session",
+      args: {
+        agent_url: "agent://space-1/agent-1",
+        initial_message: "Plan the offsite",
+      },
+      line: 'Notion: start an agent session with "agent://space-1/agent-1": "Plan the offsite"',
+    },
+    {
+      tool: "notion-link-meeting-note-to-calendar-event",
+      args: { meetingNote: "page-1", calendarEvent: { eventId: "event-1" } },
+      line: 'Notion: link meeting note "page-1" to calendar event "event-1"',
+    },
+    {
+      tool: "notion-convert-to-meetings-database",
+      args: {
+        databaseUrl: "database-1",
+        dateProperty: "When",
+        attendeesProperty: "Who",
+      },
+      line: 'Notion: turn database "database-1" into a meetings database, date property "When", attendees property "Who"',
+    },
+    {
+      tool: "notion-search-sessions",
+      args: { question: "offsite plan", lookback: "7d" },
+      line: 'Notion: search agent sessions for "offsite plan", lookback "7d"',
+    },
+    {
+      tool: "notion-calendar-list-calendar-resources",
+      args: {
+        calendar: "work",
+        timeSlots: [{ start: "2026-12-01T10:00:00Z" }],
+        timeZone: "Europe/Warsaw",
+      },
+      line: 'Notion: notion calendar list calendar resources (calendar: "work", timeZone: "Europe/Warsaw")',
+    },
+    {
+      tool: "notion-calendar-list-contacts",
+      args: { queries: ["eve", "bob"] },
+      line: 'Notion: find contacts matching "eve" and 1 more',
     },
     {
       tool: "notion-complete-mcp-setup",
