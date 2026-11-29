@@ -52,6 +52,9 @@ export interface AgentTool extends GatedTool {
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
   readonly expectedFingerprintOf: (input: unknown) => string | undefined;
+  readonly chosenInputOf?: (
+    input: unknown
+  ) => Effect.Effect<unknown, ToolFailed>;
   readonly executeApproved: (
     frozenInput: unknown,
     approved: ApprovedCall
@@ -133,6 +136,16 @@ const fingerprintOf =
 
 export const noExpectedFingerprint = fingerprintOf<unknown>(undefined);
 
+export interface InputChoice<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => Effect.Effect<Input, ToolFailed>;
+}
+
+const chosenInputOf =
+  <Input>({ isInput, of }: InputChoice<Input>) =>
+  (input: unknown): Effect.Effect<unknown, ToolFailed> =>
+    isInput(input) ? of(input) : Effect.succeed(input);
+
 export interface QuestionTurn {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
@@ -166,6 +179,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly marksItsWorkUntrusted?: InputCheck<Input>;
   readonly outsideDestinations?: InputDestinations<Input>;
   readonly expectedFingerprint?: InputFingerprint<Input>;
+  readonly chosenInput?: InputChoice<Input>;
   readonly ownerSummary?: InputOwnerSummary<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
@@ -273,6 +287,9 @@ export const agentTool = <Input, Output>(
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
+    ...(definition.chosenInput === undefined
+      ? {}
+      : { chosenInputOf: chosenInputOf(definition.chosenInput) }),
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),

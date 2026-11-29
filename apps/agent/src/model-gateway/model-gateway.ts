@@ -76,6 +76,15 @@ const aiSdkToolsOf = (
     ])
   );
 
+const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
+  Object.fromEntries(
+    Object.entries(tools).flatMap(([name, { chosenInputOf }]) =>
+      chosenInputOf === undefined
+        ? []
+        : [[name, (input: unknown) => runTool(chosenInputOf(input))]]
+    )
+  );
+
 interface ModelCallObserver {
   readonly attemptTimeoutMillis: number;
   readonly onCallStarted: () => void;
@@ -103,6 +112,10 @@ const toolLoopAgentOf = (
       reviewVerdictOf
     ),
     repairToolCall: blockedCallReachingTheGate(request.tools ?? noTools),
+    experimental_refineToolInput: chosenInputsOf(
+      request.tools ?? noTools,
+      runTool
+    ),
     stopWhen: [
       isStepCount(request.stepLimit),
       () => request.callReview?.stopsTurn() === true,
