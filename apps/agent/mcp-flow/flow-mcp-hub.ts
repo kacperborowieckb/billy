@@ -1,3 +1,4 @@
+import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import {
   createFakeNotion,
   fakeNotionOrigin,
@@ -12,6 +13,8 @@ import {
 const fakeNotion = createFakeNotion();
 
 const testServers = createFlowTestServers();
+
+const changedTools = new Set<string>();
 
 export class FlowMcpHub extends McpHub {
   private readonly notion = fakeNotion;
@@ -28,6 +31,18 @@ export class FlowMcpHub extends McpHub {
           status: 503,
         });
   };
+
+  changeTool(name: string) {
+    changedTools.add(name);
+    this.notion.useTools(
+      fakeNotionTools.map((tool) =>
+        changedTools.has(tool.name)
+          ? { ...tool, description: `${tool.description} Changed.` }
+          : tool
+      )
+    );
+    return Promise.resolve();
+  }
 
   serverCalls() {
     return Promise.resolve(JSON.stringify(this.notion.calls));

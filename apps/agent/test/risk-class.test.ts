@@ -470,6 +470,11 @@ const silenceRefusalAfter = async (
       )
   );
 
+const approvedAs = (toolCallId: string) => ({
+  toolCallId,
+  expectedFingerprint: undefined,
+});
+
 describe("An approved call", () => {
   it("never runs a frozen input whose input function gives blocked", async () => {
     const peek = readWordTool(({ word }) =>
@@ -477,10 +482,12 @@ describe("An approved call", () => {
     );
 
     const blocked = await Effect.runPromise(
-      Effect.flip(peek.executeApproved({ word: "secret" }, "approval-1"))
+      Effect.flip(
+        peek.executeApproved({ word: "secret" }, approvedAs("approval-1"))
+      )
     );
     const allowed = await Effect.runPromise(
-      peek.executeApproved({ word: "plain" }, "approval-2")
+      peek.executeApproved({ word: "plain" }, approvedAs("approval-2"))
     );
 
     expect(blocked.message).toBe(blockedCallReason);

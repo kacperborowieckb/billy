@@ -17,6 +17,7 @@ import {
   postConsent,
   startedAuthorizationOf,
 } from "./mcp-connect-requests.ts";
+import { fakeSearchFingerprint } from "./mcp-fake-fingerprint.ts";
 import {
   addOwner,
   sendToEdge,
@@ -93,6 +94,7 @@ export const searchOf = (ownerId: string) =>
     catalogId: testMcpCatalogId,
     tool: "search",
     arguments: { query: "reading" },
+    expectedFingerprint: fakeSearchFingerprint,
     connectTimeoutMillis: defaultBehaviorConfig.mcpConnectTimeoutMillis,
     callTimeoutMillis: defaultBehaviorConfig.mcpCallTimeoutMillis,
   });

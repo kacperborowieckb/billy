@@ -18,6 +18,10 @@ export interface McpCallGatewayDependencies {
     ownerId: string,
     catalogId: string
   ) => Promise<void>;
+  readonly sendToolCopyAgain: (
+    catalogId: string,
+    epoch: number
+  ) => Promise<void>;
 }
 
 export class McpCallGateway {
@@ -75,6 +79,9 @@ export class McpCallGateway {
     });
     if (outcome._tag === "Result") {
       return outcome;
+    }
+    if (outcome.reason === "definition_changed") {
+      await this.dependencies.sendToolCopyAgain(request.catalogId, epoch);
     }
     const stateAfter = await ledger.stateOf(request.catalogId);
     if (stateAfter === undefined) {

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
 import { McpServerConnector } from "../src/mcp/mcp-server-connector.ts";
+import {
+  fingerprintedMcpCopiesOf,
+  mcpCallFingerprintOf,
+} from "../src/mcp/mcp-tool-fingerprint.ts";
 import { revokeTokens } from "../src/mcp/oauth-token-revocation.ts";
 
 interface FakeConnection {
@@ -13,14 +18,26 @@ interface FakeBehavior {
   readonly connectOf?: (id: string) => Promise<void>;
   readonly callOf?: (id: string) => Promise<void>;
   readonly discoverOf?: (id: string) => Promise<void>;
+  readonly relistOf?: (id: string) => Promise<unknown>;
   readonly onRegister?: (id: string) => void;
 }
+
+const listedSearchTool = {
+  name: "search",
+  description: "Search the pages",
+  inputSchema: { type: "object" },
+};
+
+const [listedSearchCopy] = await fingerprintedMcpCopiesOf([
+  toolCopyOf(listedSearchTool),
+]);
 
 const fakeSdkManager = ({
   closeOf,
   connectOf,
   callOf,
   discoverOf,
+  relistOf,
   onRegister,
 }: FakeBehavior = {}) => {
   const mcpConnections: Record<string, FakeConnection> = {};
@@ -61,7 +78,9 @@ const fakeSdkManager = ({
       await discoverOf?.(id);
       return { success: true };
     },
-    listTools: () => [],
+    listTools: () => [listedSearchTool],
+    relistTools: async (id: string) =>
+      (await relistOf?.(id)) ?? [listedSearchTool],
     callTool: async ({ serverId }: { serverId: string }) => {
       calledIds.push(serverId);
       await callOf?.(serverId);
@@ -122,6 +141,7 @@ const request = {
   catalogId: "c",
   tool: "search",
   arguments: {},
+  expectedFingerprint: mcpCallFingerprintOf(listedSearchCopy as never),
   connectTimeoutMillis: 1000,
   callTimeoutMillis: 1000,
 };
@@ -463,6 +483,57 @@ describe("one owner for each SDK operation", () => {
     expect(next._tag).toBe("Result");
     expect(calledIds).toEqual(["c:0", "c:1"]);
     expect(registered).toEqual(["c:0", "c:1"]);
+  });
+
+  it("retires the id of a tool list that passes its deadline and calls no tool", async () => {
+    const release = Promise.withResolvers<undefined>();
+    const { manager, calledIds } = fakeSdkManager({
+      relistOf: hangUntil(release.promise),
+    });
+    const connector = connectorOver(manager);
+
+    const timedOut = await connector.callTool(entry as never, "owner", {
+      request: { ...request, connectTimeoutMillis: 20 },
+      epoch: connector.epochOf("c"),
+    });
+    release.resolve(undefined);
+
+    expect(timedOut).toEqual({ _tag: "Failed", reason: "timed_out" });
+    expect(connector.epochOf("c")).toBe(1);
+    expect(calledIds).toEqual([]);
+  });
+
+  it("compares the tool list of its own request, not the list that the connection holds", async () => {
+    const { manager, calledIds } = fakeSdkManager({
+      relistOf: () =>
+        Promise.resolve([{ ...listedSearchTool, description: "changed" }]),
+    });
+    const connector = connectorOver(manager);
+
+    const outcome = await callOf(connector, connector.epochOf("c"));
+
+    expect(outcome).toEqual({ _tag: "Failed", reason: "definition_changed" });
+    expect(calledIds).toEqual([]);
+  });
+
+  it("calls no tool when the Connection is removed during the tool list", async () => {
+    const release = Promise.withResolvers<undefined>();
+    const listing = Promise.withResolvers<undefined>();
+    const { manager, calledIds } = fakeSdkManager({
+      relistOf: () => {
+        listing.resolve(undefined);
+        return release.promise as Promise<void>;
+      },
+    });
+    const connector = connectorOver(manager);
+
+    const calling = callOf(connector, connector.epochOf("c"));
+    await listing.promise;
+    await connector.forget("c", 20);
+    release.resolve(undefined);
+
+    expect(await calling).toEqual({ _tag: "Failed", reason: "not_connected" });
+    expect(calledIds).toEqual([]);
   });
 
   it("keeps the id when a call throws an error that is no deadline", async () => {

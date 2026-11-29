@@ -8,6 +8,7 @@ export interface McpCallRequest {
   readonly catalogId: string;
   readonly tool: string;
   readonly arguments: Readonly<Record<string, unknown>>;
+  readonly expectedFingerprint: string;
   readonly connectTimeoutMillis: number;
   readonly callTimeoutMillis: number;
 }
@@ -26,7 +27,8 @@ export type McpCallOutcome =
         | "failed"
         | "not_connected"
         | "needs_sign_in"
-        | "insufficient_scope";
+        | "insufficient_scope"
+        | "definition_changed";
     };
 
 export interface McpAddConnectionOutcome {

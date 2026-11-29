@@ -4,17 +4,18 @@ import { Console, Effect } from "effect";
 
 import { clientTestMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
 import { startLocalFakes } from "../local-fakes.ts";
-import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner, renderAddedOwner } from "../operator.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
-import { flowCheck } from "./flow-checks.ts";
+import { changedToolsRunNothing } from "./flow-changed-tools.ts";
+import { expectText, flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
-import type { FlowOwner, LocalFakes } from "./flow-owner.ts";
+import { callsOf } from "./flow-run.ts";
+import type { FlowRun } from "./flow-run.ts";
 import {
   signInWithApiKey,
   signInWithPreRegisteredClient,
@@ -24,6 +25,7 @@ import {
   flowTestServerUrl,
 } from "./flow-sign-in-secrets.ts";
 import { signInThroughEdge } from "./flow-sign-in.ts";
+import { changeFlowTool } from "./flow-tool-change.ts";
 
 const flowWorkerMain = "mcp-flow/worker.ts";
 const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
@@ -47,37 +49,11 @@ const approvedArguments = {
   new_str: replacementText,
 };
 
-interface FlowRun {
-  readonly owner: FlowOwner;
-  readonly workerUrl: URL;
-  readonly botToken: string;
-  readonly observe: ReturnType<typeof readFlowObservation>;
-  readonly reviews: LocalFakes["reviews"];
-}
-
 interface ReviewedWrite {
   readonly say: string;
   readonly tool: string;
   readonly done: string;
 }
-
-const expectText = (
-  step: string,
-  message: Pick<FakeTelegramMessage, "text">,
-  wanted: string
-) =>
-  flowCheck(
-    step,
-    message.text.includes(wanted),
-    `the message does not contain "${wanted}": ${message.text}`
-  );
-
-const callsOf = ({ observe }: FlowRun, name: string) =>
-  observe.pipe(
-    Effect.map(({ serverCalls }) =>
-      serverCalls.filter(({ tool }) => tool === name)
-    )
-  );
 
 const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
   const { owner, workerUrl, botToken } = run;
@@ -119,9 +95,9 @@ const signInWithTheOtherMethods = Effect.fnUntraced(
       telegramUserId: flowTelegramUserId,
       buttonUrl,
     };
-    yield* Console.log("\n== 12. Connect with a pre-registered client");
+    yield* Console.log("\n== 13. Connect with a pre-registered client");
     yield* signInWithPreRegisteredClient(run);
-    yield* Console.log("\n== 13. Connect with an API key");
+    yield* Console.log("\n== 14. Connect with an API key");
     yield* signInWithApiKey(run);
   }
 );
@@ -318,7 +294,7 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
 });
 
 const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
-  yield* Console.log("\n== 11. Disconnect");
+  yield* Console.log("\n== 12. Disconnect");
   yield* owner.say("notion disconnect");
   yield* expectText(
     "disconnect",
@@ -382,6 +358,13 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     botToken: secrets.TELEGRAM_BOT_TOKEN,
     observe,
     reviews: fakes.reviews,
+    changeTool: (tool) =>
+      changeFlowTool({
+        workerUrl,
+        token: secrets.OPERATOR_TOKEN,
+        ownerId: added.ownerId,
+        tool,
+      }),
   };
 
   const buttonUrl = yield* connect(run);
@@ -390,10 +373,11 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* proposeAndApprove(run);
   yield* commentAsks(run);
   yield* trashWithOneApproval(run);
+  yield* changedToolsRunNothing(run);
   yield* disconnect(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);
 
-  yield* Console.log("\n== 14. Journal");
+  yield* Console.log("\n== 15. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

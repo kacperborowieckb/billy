@@ -75,7 +75,10 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     return failedRun(toolGoneReason);
   }
   return yield* tool
-    .executeApproved(approval.frozenInput, approval.pendingApprovalId)
+    .executeApproved(approval.frozenInput, {
+      toolCallId: approval.pendingApprovalId,
+      expectedFingerprint: approval.expectedFingerprint ?? undefined,
+    })
     .pipe(
       Effect.map(
         (output): ApprovalRunOutcome =>

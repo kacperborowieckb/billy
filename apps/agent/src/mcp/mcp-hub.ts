@@ -175,6 +175,8 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     ownerId: () => this.ownerName(),
     tellNeedsSignIn: (ownerId, catalogId) =>
       this.tellStateQuietly(ownerId, catalogId, "needs_sign_in"),
+    sendToolCopyAgain: (catalogId, epoch) =>
+      this.sendToolCopyAgainQuietly(catalogId, epoch),
   });
 
   private readonly setup = new McpConnectionSetup({
@@ -257,6 +259,19 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
     } catch (error) {
       await runLogged(
         Effect.logWarning("The Personal Agent did not get the MCP state", error)
+      );
+    }
+  }
+
+  private async sendToolCopyAgainQuietly(catalogId: string, epoch: number) {
+    try {
+      await this.toolCopies.sendAgain(catalogId, epoch);
+    } catch (error) {
+      await runLogged(
+        Effect.logWarning(
+          "The Personal Agent did not get the MCP tool copy",
+          error
+        )
       );
     }
   }

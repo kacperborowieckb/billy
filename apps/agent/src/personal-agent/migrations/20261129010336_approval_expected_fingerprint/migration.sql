@@ -1,0 +1,1 @@
+ALTER TABLE `pending_approvals` ADD `expected_fingerprint` text;

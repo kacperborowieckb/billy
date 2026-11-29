@@ -11,6 +11,7 @@ import {
   clientTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
+import { mcpCallFingerprintOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import { parseSealKeyring } from "../src/mcp/token-seal.ts";
@@ -31,7 +32,9 @@ import {
   postConsent,
   startedAuthorizationOf,
 } from "./mcp-connect-requests.ts";
+import { fakeSearchFingerprint } from "./mcp-fake-fingerprint.ts";
 import {
+  agentOf,
   approvedCallback,
   everythingStoredFor,
   goodCallback,
@@ -83,11 +86,29 @@ const submitApiKey = (login: URLSearchParams, key: string) => {
   return postConsent(form);
 };
 
-const callOf = (ownerId: string, catalogId: string) =>
+const storedSearchFingerprintOf = async (
+  ownerId: string,
+  catalogId: string
+) => {
+  const agent = await agentOf(ownerId);
+  const definitions = await agent.mcpToolDefinitions(catalogId);
+  const search = definitions.find(({ name }) => name === "search");
+  if (search === undefined) {
+    throw new Error("The stored tool copy has no search tool");
+  }
+  return mcpCallFingerprintOf(search);
+};
+
+const callOf = (
+  ownerId: string,
+  catalogId: string,
+  expectedFingerprint = fakeSearchFingerprint
+) =>
   hubOf(ownerId).callTool({
     catalogId,
     tool: "search",
     arguments: { query: "reading" },
+    expectedFingerprint,
     connectTimeoutMillis: defaultBehaviorConfig.mcpConnectTimeoutMillis,
     callTimeoutMillis: defaultBehaviorConfig.mcpCallTimeoutMillis,
   });
@@ -596,7 +617,11 @@ describe("an API key", () => {
     const owner = await ownerOf();
 
     await connectWithApiKey(owner);
-    const outcome = await callOf(owner.ownerId, apiKeyTestMcpCatalogId);
+    const outcome = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      await storedSearchFingerprintOf(owner.ownerId, apiKeyTestMcpCatalogId)
+    );
 
     expect(outcome).toMatchObject({
       _tag: "Result",

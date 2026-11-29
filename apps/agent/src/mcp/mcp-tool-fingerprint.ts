@@ -30,3 +30,9 @@ export const fingerprintedMcpCopiesOf = async (
     fingerprint: fingerprints[tool.name] ?? "",
   }));
 };
+
+export const mcpCallFingerprintOf = ({
+  fingerprint,
+  annotations: { readOnlyHint, destructiveHint },
+}: Pick<FingerprintedMcpToolCopy, "fingerprint" | "annotations">) =>
+  JSON.stringify([fingerprint, readOnlyHint ?? null, destructiveHint ?? null]);
