@@ -96,6 +96,11 @@ describe("the failure code of a Trace skeleton", () => {
     expect(traceFailureCodeOf(markUntrustedContent(serviceText))).toBe(
       "service_error"
     );
+    expect(
+      traceFailureCodeOf(
+        "There are many matches. Search again with more specific keywords to get the input schema of a tool."
+      )
+    ).toBe("too_many_matches");
     expect(traceFailureCodeOf(`Rejected \`${ownerText}\` «${ownerText}»`)).toBe(
       "other"
     );

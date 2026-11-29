@@ -46,6 +46,7 @@ const failureCodes = [
     "disconnect_unconfirmed",
     "did not finish. Tell the Owner that it is not confirmed",
   ],
+  ["too_many_matches", "There are many matches"],
   ["service_error", untrustedContentOpening],
 ] as const;
 

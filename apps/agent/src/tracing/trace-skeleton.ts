@@ -101,9 +101,9 @@ const mcpFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) => {
           argumentNames: Object.keys(target.arguments).map((name) =>
             argumentNames.has(name) ? name : "unknown"
           ),
-          ...(call.failed ? {} : mcpOutputFieldsOf(call.output)),
         }
       : {}),
+    ...(call.failed ? {} : mcpOutputFieldsOf(call.output)),
   };
 };
 
