@@ -35,6 +35,10 @@
           }
         ]
       },
+      "permissionChange": {
+        "_tag": "WhenAnySet",
+        "arguments": ["visibility", "guestPermissions"]
+      },
       "drafted": {
         "annotationRiskClass": "change",
         "fingerprint": "6Zb45yuPPdYeR19ByHEHCAZluaQLu-KP3Mh8TCUJAb0"
@@ -119,6 +123,10 @@
             "under": "removedAttendeeEmails"
           }
         ]
+      },
+      "permissionChange": {
+        "_tag": "WhenAnySet",
+        "arguments": ["visibility", "guestPermissions"]
       },
       "drafted": {
         "annotationRiskClass": "change",

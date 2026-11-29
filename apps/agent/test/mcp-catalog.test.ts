@@ -84,6 +84,85 @@ const annotatedTool = (
 
 const changedFingerprint = "B".repeat(43);
 
+const googleCalendarEntry = productionMcpCatalog.find(
+  (catalogEntry) => catalogEntry.catalogId === "google_calendar"
+);
+
+const writeAnnotations = { destructiveHint: false, readOnlyHint: false };
+
+const googleCalendarClassOf = (
+  name: string,
+  args: Record<string, unknown>,
+  annotations: McpClassifiedTool["annotations"] = writeAnnotations
+) => {
+  if (googleCalendarEntry === undefined) {
+    throw new Error("The production catalog has no Google Calendar entry");
+  }
+  return mcpRiskClassOf(googleCalendarEntry, {
+    tool: { name, fingerprint: changedFingerprint, annotations },
+    args,
+  });
+};
+
+describe("the Google Calendar profile", () => {
+  it("lets a move or a new title of an event follow the annotations", () => {
+    expect(
+      googleCalendarClassOf("update_event", {
+        eventId: "e1",
+        startTime: "2026-12-01T10:00:00",
+      })
+    ).toBe("change");
+    expect(
+      googleCalendarClassOf("update_event", { eventId: "e1", summary: "Lunch" })
+    ).toBe("change");
+    expect(
+      googleCalendarClassOf("create_event", {
+        summary: "Lunch",
+        startTime: "2026-12-01T12:00:00",
+        endTime: "2026-12-01T13:00:00",
+      })
+    ).toBe("change");
+  });
+
+  it.each([
+    ["update_event", { eventId: "e1", visibility: "public" }],
+    [
+      "update_event",
+      { eventId: "e1", guestPermissions: { guestsCanModify: true } },
+    ],
+    [
+      "update_event",
+      { eventId: "e1", addedAttendees: [{ email: "ana@example.com" }] },
+    ],
+    [
+      "update_event",
+      { eventId: "e1", removedAttendeeEmails: ["ana@example.com"] },
+    ],
+    ["create_event", { summary: "Lunch", visibility: "public" }],
+    [
+      "create_event",
+      { summary: "Lunch", guestPermissions: { guestsCanInviteOthers: true } },
+    ],
+    [
+      "create_event",
+      { summary: "Lunch", attendees: [{ email: "ana@example.com" }] },
+    ],
+    ["respond_to_event", { eventId: "e1", responseStatus: "accepted" }],
+  ] as const)("always asks for %s with %j", (name, args) => {
+    expect(googleCalendarClassOf(name, args)).toBe("needsApproval");
+  });
+
+  it("always asks for a delete", () => {
+    expect(
+      googleCalendarClassOf(
+        "delete_event",
+        { eventId: "e1" },
+        { destructiveHint: true, readOnlyHint: false }
+      )
+    ).toBe("needsApproval");
+  });
+});
+
 describe("the MCP Catalog", () => {
   it("has no problems in production or in the test-only entry", () => {
     expect(mcpCatalogProblems(productionMcpCatalog)).toEqual([]);
@@ -319,6 +398,16 @@ describe("the Risk Class of an MCP tool", () => {
         "needsApproval"
       );
       expect(classOf(whenSet, readOnly, { notify: false })).toBe("read");
+      const whenAnySet = profileOf({
+        [mark]: { _tag: "WhenAnySet", arguments: ["visibility", "share"] },
+      });
+      expect(classOf(whenAnySet, readOnly, { visibility: "public" })).toBe(
+        "needsApproval"
+      );
+      expect(classOf(whenAnySet, readOnly, { share: { edit: true } })).toBe(
+        "needsApproval"
+      );
+      expect(classOf(whenAnySet, readOnly, { title: "Lunch" })).toBe("read");
       expect(
         classOf(
           profileOf({ riskClass: "blocked", [mark]: { _tag: "Always" } }),
