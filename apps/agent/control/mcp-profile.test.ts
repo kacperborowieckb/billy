@@ -159,7 +159,7 @@ describe("the draft of an MCP profile", () => {
         .map(({ name }) => name)
     );
     expect(report).toContain(
-      "search: new, class from the annotations read; pin proposed"
+      "search: no earlier draft record, class from the annotations read; pin proposed"
     );
     expect(report).toContain("Search the pages by keywords");
   });
@@ -179,7 +179,12 @@ describe("the draft of an MCP profile", () => {
 
   it("shows only the changed tool, updates the pin of a read, and keeps the decisions of the Operator", async () => {
     const directory = profileFolder([
-      { name: "search", riskClass: "read", summary: "search {query}" },
+      {
+        name: "search",
+        riskClass: "read",
+        summary: "search {query}",
+        fingerprint: serverTool("search").fingerprint,
+      },
     ]);
     await draft(directory);
 
@@ -203,7 +208,13 @@ describe("the draft of an MCP profile", () => {
   });
 
   it("keeps the old pin of a tool that is no longer a read", async () => {
-    const directory = profileFolder([{ name: "search", riskClass: "read" }]);
+    const directory = profileFolder([
+      {
+        name: "search",
+        riskClass: "read",
+        fingerprint: serverTool("search").fingerprint,
+      },
+    ]);
     await draft(directory);
 
     const report = await draft(
@@ -245,6 +256,39 @@ describe("the draft of an MCP profile", () => {
     });
     expect(report).toContain("search: the server no longer lists it");
     expect(second).toContain("No change");
+  });
+
+  it("does not restore a removed pin when a read comes back after an absence", async () => {
+    const drafted = {
+      annotationRiskClass: "read",
+      fingerprint: serverTool("search").fingerprint,
+    };
+    const directory = profileFolder([{ name: "search", drafted }]);
+
+    await draft(directory, []);
+    const report = await draft(directory);
+
+    expect(writtenTool(directory, "search")).toEqual({
+      name: "search",
+      drafted,
+    });
+    expect(report).toContain(
+      "search: no earlier draft record, class from the annotations read; not pinned"
+    );
+  });
+
+  it("proposes a pin when a tool becomes a read", async () => {
+    const drafted = {
+      annotationRiskClass: "change",
+      fingerprint: serverTool("search").fingerprint,
+    };
+    const directory = profileFolder([{ name: "search", drafted }]);
+
+    await draft(directory);
+
+    expect(writtenTool(directory, "search")?.fingerprint).toBe(
+      serverTool("search").fingerprint
+    );
   });
 
   it("leaves out a name that a profile cannot list, shows its hidden characters, and reports no change", async () => {

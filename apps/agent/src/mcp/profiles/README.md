@@ -45,9 +45,10 @@ The command fetches the tool list again, updates the data file, and prints only 
 The draft:
 
 - adds each new tool with its `drafted` record, and a pin when the tool is a `read` tool
-- proposes a pin again when a tool becomes a `read` tool, and moves the pin of a `read` tool whose definition changed
+- proposes a pin when a tool that was not a `read` tool at the last draft becomes one, and moves the pin of a `read` tool whose definition changed
+- adds no pin to a tool that the file lists without a `drafted` record, for example one that comes back after the server dropped it. Add that pin by hand after the review
 - keeps the old pin of a tool that is not a `read` tool, so the profile can only raise its class until you change the pin
-- does not pin again a `read` tool whose pin you removed, while it stays a `read` tool
+- does not pin again a `read` tool whose pin you removed, while it stays a `read` tool, also after the server dropped it and lists it again
 - removes the `drafted` record of a tool that the server no longer lists, and keeps the rest of the tool
 - never writes or changes a Risk Class, a mark, or a summary template
 

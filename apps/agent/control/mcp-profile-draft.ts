@@ -51,7 +51,9 @@ const differencesOf = (
   facts: DraftedFacts
 ) => {
   if (drafted === undefined) {
-    return [`new, class from the annotations ${facts.annotationRiskClass}`];
+    return [
+      `no earlier draft record, class from the annotations ${facts.annotationRiskClass}`,
+    ];
   }
   const differences =
     drafted.fingerprint === facts.fingerprint ? [] : ["definition changed"];
@@ -65,18 +67,22 @@ const differencesOf = (
   return differences;
 };
 
+const wasNotARead = ({ drafted }: McpCatalogTool) =>
+  drafted !== undefined && drafted.annotationRiskClass !== "read";
+
 const draftedToolOf = (
   listed: McpCatalogTool,
-  tool: FingerprintedMcpToolCopy
+  tool: FingerprintedMcpToolCopy,
+  { isNewEntry }: { readonly isNewEntry: boolean }
 ): DraftedTool => {
   const facts = draftedFactsOf(tool);
   const differences = differencesOf(listed, facts);
   if (differences.length === 0) {
     return { listed };
   }
-  const isRead = facts.annotationRiskClass === "read";
-  const becameRead = isRead && listed.drafted?.annotationRiskClass !== "read";
-  const pins = becameRead || (isRead && listed.fingerprint !== undefined);
+  const pins =
+    facts.annotationRiskClass === "read" &&
+    (isNewEntry || wasNotARead(listed) || listed.fingerprint !== undefined);
   const { reasonToKeep: _noLongerAbsent, ...kept } = listed;
   const after: McpCatalogTool = {
     ...kept,
@@ -112,12 +118,14 @@ export const draftMcpProfile = (
       const tool = served.get(listed.name);
       return tool === undefined
         ? absentToolOf(listed)
-        : draftedToolOf(listed, tool);
+        : draftedToolOf(listed, tool, { isNewEntry: false });
     }),
     ...listable
       .filter(({ name }) => !listedNames.has(name))
       .toSorted((left, right) => (left.name < right.name ? -1 : 1))
-      .map((tool) => draftedToolOf({ name: tool.name }, tool)),
+      .map((tool) =>
+        draftedToolOf({ name: tool.name }, tool, { isNewEntry: true })
+      ),
   ];
   return {
     profile: { ...profile, tools: drafted.map(({ listed }) => listed) },
