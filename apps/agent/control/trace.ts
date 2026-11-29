@@ -47,18 +47,20 @@ const mcpPartOf = ({
   connection,
   tool,
   argumentNames,
+  riskClass,
   status,
 }: ToolCallSkeleton) =>
   [
     connection === undefined ? "" : ` ${connection}`,
     tool === undefined ? "" : `/${tool}`,
     argumentNames === undefined ? "" : `(${argumentNames.join(", ")})`,
+    riskClass === undefined ? "" : ` [${riskClass}]`,
     status === undefined ? "" : ` -> ${status}`,
   ].join("");
 
 const renderToolCall = (call: ToolCallSkeleton) =>
   [
-    `    ${call.name}${mcpPartOf(call)}${call.failed ? " FAILED" : ""}`,
+    `    ${call.name}${mcpPartOf(call)}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
     ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
     ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),
   ].join("\n");
@@ -66,7 +68,7 @@ const renderToolCall = (call: ToolCallSkeleton) =>
 export const renderTrace = (trace: TraceSkeletonAnswer) =>
   [
     `Trace ${trace.sequence}  ${trace.recordedAt}  Event ${trace.eventId}`,
-    `  Turn kind: ${trace.task}, result: ${trace.result}, model: ${trace.modelId ?? "none"}, replied: ${trace.replied ?? "n/a"}, outcome: ${trace.outcome ?? "none"}, error: ${trace.failedWithError ?? "n/a"}`,
+    `  Turn kind: ${trace.task}, result: ${trace.result}, model: ${trace.modelId ?? "none"}, replied: ${trace.replied ?? "n/a"}, outcome: ${trace.outcome ?? "none"}, failure kind: ${trace.failureKind ?? "none"}`,
     ...(trace.untrustedAfterTool === undefined
       ? []
       : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),

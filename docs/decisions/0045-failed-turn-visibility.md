@@ -14,7 +14,13 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
 - **Command.** `pnpm control failures` reads an Operator route behind `OPERATOR_TOKEN`. The route gives a reason that code writes for the failure kind, the Event id, and the Trace ids. It never gives the stored reason, also for an Entry with no failure kind.
 - **Owner message.** The fixed failure sentence of a reply, or the failure message of a Scheduled Task, plus a sentence that code writes for the kinds `model_timeout` and `step_limit`.
 - **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them and does not lose them.
-- **Trace skeleton (#346).** `pnpm control trace` reads one Trace through the Operator route `GET /operator/traces`. It gives what the Turn did, with values that code writes only: the Turn kind, the result, the model id, the outcome kind, the trust change, and each step with its tool calls. A tool call has its name and `failed`. An MCP call also has the catalog id, the MCP tool, the argument names, the status, and the code notice. A failed call has the text that code wrote. Code removes each Untrusted Content block from that text, shows each quoted value as `"…"`, and cuts it at 300 characters. The route never gives the Owner's text, an input value, a result, or a text of a service. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns, and the failure kind did not show why the model looped.
+- **Trace skeleton (#346).** `pnpm control trace` reads one Trace through the Operator route `GET /operator/traces`. It shows what the Turn did. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, and each step with its tool calls. Each value is one of these:
+  - a tool name that the Turn offered (from the stored tool definitions of its Trace);
+  - a catalog id, an MCP tool, or an argument name that the MCP Catalog or the stored tool copy has;
+  - a fixed code: a Risk Class, an MCP status, `failed`, or a failure code from a closed list that code matches against its own failure texts, else `other`.
+
+  Any other name shows as `unknown`. The route never gives the Owner's text, an input value, a result, or a text of a service. A name that the model chose can hold Owner text, so code checks each name against a trusted set. A failure text can quote a value without quotes, so the route gives no failure text at all. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns. Their failure kind did not show why the model looped.
+
 - **Not built.** A full Trace viewer and a dashboard.
 
 ## Why

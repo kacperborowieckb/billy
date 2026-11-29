@@ -32,8 +32,6 @@ import {
   retentionRetryAfterFailure,
   runTraceRetentionWhenDue,
 } from "../tracing/trace-retention.ts";
-import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";
-import { TurnTraces } from "../tracing/turn-trace.ts";
 import { workerLogs } from "../tracing/worker-logs.ts";
 import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
@@ -47,6 +45,7 @@ import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { receiveEvent } from "./receive-event.ts";
 import type { McpConnectionState } from "./storage-values.ts";
+import { traceSkeletonFor } from "./trace-skeleton-read.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn } from "./turn.ts";
 
@@ -160,14 +159,7 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async traceSkeleton(sequence: number) {
-    return await this.runtime.runPromise(
-      TurnTraces.pipe(
-        Effect.flatMap((traces) => traces.readSequence(sequence)),
-        Effect.map((stored) =>
-          stored === undefined ? null : traceSkeletonOf(stored)
-        )
-      )
-    );
+    return await this.runtime.runPromise(traceSkeletonFor(sequence));
   }
 
   async failedTurns(since: string | undefined) {
