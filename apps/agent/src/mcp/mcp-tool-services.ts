@@ -133,7 +133,7 @@ const unknownArgumentsRefusalOf = (
   const refused = `${copy.name} has no argument named ${unknown.join(", ")}, so the call was refused.`;
   return reviewed
     ? `${refused} Its arguments are: ${declared.join(", ") || "none"}. Use only these names and try again.`
-    : `${refused} Call ${findMcpToolsToolName} with the exact tool name as the query to get its input schema, then use only the names in it.`;
+    : `${refused} Call ${findMcpToolsToolName} with the exact tool name as the query to get its input schema. Then use only the names in it.`;
 };
 
 interface ArgumentCheck {
