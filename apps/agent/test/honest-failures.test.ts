@@ -9,6 +9,7 @@ import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeModel,
@@ -81,6 +82,8 @@ const interruptedWith = async (
   );
 };
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -91,9 +94,8 @@ describe("Honest failures", () => {
     failModel(3);
 
     await telegramWebhook(textUpdate({ fromUserId: 7001, text: "hello" }));
-    await vi.waitFor(
-      async () => expect(await stateOfOnlyEvent(ownerId)).toBe("failed"),
-      { timeout: 10_000 }
+    await advanceUntil(async () =>
+      expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
     );
 
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
@@ -118,9 +120,8 @@ describe("Honest failures", () => {
     failModel(2);
 
     await telegramWebhook(textUpdate({ fromUserId: 7002, text: "retry" }));
-    await vi.waitFor(
-      async () => expect(await stateOfOnlyEvent(ownerId)).toBe("done"),
-      { timeout: 10_000 }
+    await advanceUntil(async () =>
+      expect(await stateOfOnlyEvent(ownerId)).toBe("done")
     );
 
     expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
@@ -134,9 +135,8 @@ describe("Honest failures", () => {
     fakeTelegram.answerWith("refuse");
 
     await telegramWebhook(textUpdate({ fromUserId: 7003, text: "refused" }));
-    await vi.waitFor(
-      async () => expect(await stateOfOnlyEvent(ownerId)).toBe("failed"),
-      { timeout: 10_000 }
+    await advanceUntil(async () =>
+      expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
     );
 
     expect(fakeTelegram.sent).toHaveLength(1);

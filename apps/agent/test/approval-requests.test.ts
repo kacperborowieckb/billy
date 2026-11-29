@@ -34,6 +34,7 @@ import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts"
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -210,6 +211,8 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
       )
     )
   );
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -668,12 +671,12 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
           forwardOrigin: forwardedFromAna,
         })
       );
-      await waitForDrafts(ownerId, 1);
+      await advanceWhile(waitForDrafts(ownerId, 1));
       await telegramWebhook(
         textUpdate({ fromUserId: 9120, text: "never mind", messageId: 2 })
       );
       releaseModel();
-      await waitForSends(1);
+      await advanceWhile(waitForSends(1));
       await waitForEventStates(ownerId, ["done", "done"]);
 
       expect(await pendingApprovalsOf(ownerId)).toEqual([]);

@@ -19,6 +19,7 @@ import {
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceWhile, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -161,6 +162,8 @@ const plannedReaction = (
 const runTurn = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) => instance.runTurn());
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -173,7 +176,7 @@ describe("One outcome for each Event: a reaction", () => {
       reactWith("✍"),
     ]);
 
-    const ownerId = await ownerSays(6201, "buy milk");
+    const ownerId = await advanceWhile(ownerSays(6201, "buy milk"));
 
     expect(fakeTelegram.sent).toEqual([]);
     expect(fakeTelegram.reactions).toMatchObject([
@@ -181,7 +184,7 @@ describe("One outcome for each Event: a reaction", () => {
     ]);
     const [reaction] = fakeTelegram.reactions;
     expect(reaction?.chatActionsBefore).toBeGreaterThan(0);
-    await scheduler.wait(3 * testTypingRepeatMillis);
+    await passTime(3 * testTypingRepeatMillis);
     expect(fakeTelegram.chatActions).toHaveLength(
       reaction?.chatActionsBefore ?? -1
     );

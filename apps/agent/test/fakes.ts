@@ -1,4 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test";
+import { Effect } from "effect";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
@@ -158,7 +159,7 @@ const answerReaction = async (request: Request) => {
     chatActionsBefore: fakeTelegramState.chatActions.length,
   });
   if (fakeTelegramState.sendDelayMillis > 0) {
-    await scheduler.wait(fakeTelegramState.sendDelayMillis);
+    await Effect.runPromise(Effect.sleep(fakeTelegramState.sendDelayMillis));
   }
   if (
     fakeTelegramState.answer === "lose-confirmation" ||
@@ -259,7 +260,7 @@ export const fakeTelegram = {
       body: await request.json(),
     });
     if (fakeTelegramState.sendDelayMillis > 0) {
-      await scheduler.wait(fakeTelegramState.sendDelayMillis);
+      await Effect.runPromise(Effect.sleep(fakeTelegramState.sendDelayMillis));
     }
     await fakeTelegramState.sendHold;
     if (fakeTelegramState.answer === "lose-confirmation") {

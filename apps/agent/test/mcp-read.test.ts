@@ -27,6 +27,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { removedInputStub } from "../src/personal-agent/tool-call-stubs.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpLimits,
   fakeMcpServer,
@@ -74,6 +75,8 @@ const toolOutputOf = (toolName: string) => {
     );
   return part?.type === "tool-result" ? part.output : undefined;
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -238,7 +241,7 @@ describe("the results of an MCP call", () => {
     fakeMcpLimits.callTimeoutMillis = 100;
     scriptModel([callOf("slow_read"), { say: "It timed out" }]);
 
-    await say(9913, "read the slow page", 0);
+    await advanceWhile(say(9913, "read the slow page", 0));
 
     expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
       "The call timed out"

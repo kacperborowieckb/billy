@@ -16,6 +16,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -221,6 +222,8 @@ const press = (
     })
   );
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -340,7 +343,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     fakeTelegram.refuseNextEdits(1);
 
     await press(9215, `approve:${id}`, { messageId });
-    await waitForEdits(2);
+    await advanceWhile(waitForEdits(2));
     await waitForInboxDone(ownerId);
 
     expect(fakeTelegram.edits[1]?.body).toEqual(fakeTelegram.edits[0]?.body);
@@ -353,7 +356,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     fakeTelegram.refuseNextEdits(10);
 
     await press(9216, `approve:${id}`, { messageId });
-    await waitForEdits(3);
+    await advanceWhile(waitForEdits(3));
     await waitForInboxDone(ownerId);
 
     expect(fakeTelegram.edits).toHaveLength(3);
@@ -493,7 +496,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     const releasePressAnswer = fakeTelegram.holdPressAnswers();
 
     await press(9210, `approve:${id}`, { messageId });
-    await waitForEdits(1);
+    await advanceWhile(waitForEdits(1));
     await waitForInboxDone(ownerId);
     releasePressAnswer();
 

@@ -20,6 +20,7 @@ import {
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { unconfirmedToolMessage } from "../src/personal-agent/recorded-tool.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpLimits,
   fakeMcpServer,
@@ -53,6 +54,8 @@ const callOf = (tool: string, args: Record<string, unknown> = {}) =>
 
 const askFor = (userId: number, tool: string, args: Record<string, unknown>) =>
   askForCall(userId, callOf(tool, args));
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -251,7 +254,7 @@ describe("Approval for an MCP call that changes a service", () => {
       Number(approval.channel_message_id)
     );
 
-    await vi.waitFor(async () =>
+    await advanceUntil(async () =>
       expect(await statesOf(ownerId)).toEqual(["unconfirmed"])
     );
     expect(fakeMcpServer.calls).toHaveLength(1);
@@ -277,8 +280,11 @@ describe("Approval for an MCP call that changes a service", () => {
       `approve:${approval.pending_approval_id}`,
       Number(approval.channel_message_id)
     );
-    await vi.waitFor(async () =>
+    await advanceUntil(async () =>
       expect(await statesOf(ownerId)).toEqual(["unconfirmed"])
+    );
+    await advanceUntil(() =>
+      expect(lines.join("\n")).toContain('"step":"run_finished"')
     );
     log.mockRestore();
 
@@ -533,7 +539,7 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
 
     const sentBefore = fakeTelegram.sent.length;
     await pressApprove(9974, approval);
-    await waitForSentAfter(sentBefore);
+    await advanceWhile(waitForSentAfter(sentBefore));
 
     expect(toolOutputOf()).toContain(unconfirmedToolMessage);
     expect(toolOutputOf()).not.toContain('"status":"done"');

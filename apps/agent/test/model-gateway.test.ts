@@ -24,6 +24,7 @@ import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
 
 const chatCompletion = {
@@ -40,6 +41,8 @@ const chatCompletion = {
   ],
   usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
 };
+
+useFakeClock();
 
 describe("Model Gateway transport", () => {
   it("calls the model through the AI Gateway with the Owner Id metadata and no stored bodies", async () => {
@@ -259,19 +262,21 @@ describe("Model Gateway transport", () => {
       },
     });
 
-    const reply = await Effect.runPromise(
-      ModelGateway.pipe(
-        Effect.flatMap((models) =>
-          models.generate({
-            task: "reply",
-            system: "Be brief.",
-            messages: [{ role: "user", content: "Hi" }],
-            trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
-            stepLimit: 1,
-          })
-        ),
-        Effect.provide(gatewayWith(slowModel))
+    const reply = await advanceWhile(
+      Effect.runPromise(
+        ModelGateway.pipe(
+          Effect.flatMap((models) =>
+            models.generate({
+              task: "reply",
+              system: "Be brief.",
+              messages: [{ role: "user", content: "Hi" }],
+              trust: fixedTurnTrust("owner"),
+              asksOwnerForApproval: true,
+              stepLimit: 1,
+            })
+          ),
+          Effect.provide(gatewayWith(slowModel))
+        )
       )
     );
     const finishedAt = Date.now();
@@ -309,19 +314,21 @@ describe("Model Gateway transport", () => {
       },
     });
 
-    const reply = await Effect.runPromise(
-      ModelGateway.pipe(
-        Effect.flatMap((models) =>
-          models.generate({
-            task: "reply",
-            system: "Be brief.",
-            messages: [{ role: "user", content: "Hi" }],
-            trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
-            stepLimit: 1,
-          })
-        ),
-        Effect.provide(gatewayWith(flakyModel))
+    const reply = await advanceWhile(
+      Effect.runPromise(
+        ModelGateway.pipe(
+          Effect.flatMap((models) =>
+            models.generate({
+              task: "reply",
+              system: "Be brief.",
+              messages: [{ role: "user", content: "Hi" }],
+              trust: fixedTurnTrust("owner"),
+              asksOwnerForApproval: true,
+              stepLimit: 1,
+            })
+          ),
+          Effect.provide(gatewayWith(flakyModel))
+        )
       )
     );
 

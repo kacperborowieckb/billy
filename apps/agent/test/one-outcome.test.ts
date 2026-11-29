@@ -25,6 +25,7 @@ import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeMetrics,
@@ -104,6 +105,8 @@ const interruptedAfter = async (
     expect(await stateOfOnlyEvent(ownerId)).not.toBe("pending")
   );
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -455,7 +458,7 @@ describe("One outcome for each Event: silence", () => {
   it("still sends the honest failure text when the model call fails", async () => {
     failModel(3);
 
-    const ownerId = await ownerSays(6107, "ok");
+    const ownerId = await advanceWhile(ownerSays(6107, "ok"));
 
     expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
       honestFailureText,
@@ -472,7 +475,7 @@ describe("One outcome for each Event: silence", () => {
       { error: "down" },
     ]);
 
-    const ownerId = await ownerSays(6108, "buy milk");
+    const ownerId = await advanceWhile(ownerSays(6108, "buy milk"));
 
     expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
       honestFailureText,

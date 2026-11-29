@@ -19,6 +19,10 @@ export const NonEmptyString = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1))
 );
 
+export const EvalWorkerVarsSchema = Schema.Struct({
+  EVAL_BURST_QUIET_MILLIS: Schema.optionalKey(Schema.FiniteFromString),
+});
+
 export const SeedNoteSchema = Schema.Struct({
   text: NonEmptyString,
   url: Schema.optionalKey(NonEmptyString),

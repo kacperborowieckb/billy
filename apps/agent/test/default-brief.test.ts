@@ -21,6 +21,7 @@ import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeMetrics,
@@ -168,6 +169,8 @@ const lastModelCall = () => {
   }
   return call;
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -372,10 +375,8 @@ describe("a Brief that fires", () => {
 
     await makeBriefDue(ownerId);
 
-    await vi.waitFor(
-      async () =>
-        expect(await firstScheduleDueAt(ownerId)).toSatisfy(isInTheFuture),
-      { timeout: 10_000 }
+    await advanceUntil(async () =>
+      expect(await firstScheduleDueAt(ownerId)).toSatisfy(isInTheFuture)
     );
     expect(fakeTelegram.sent).toHaveLength(1);
     const traces = await inAgent(

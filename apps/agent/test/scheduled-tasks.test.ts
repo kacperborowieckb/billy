@@ -26,6 +26,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeMetrics,
@@ -127,6 +128,8 @@ const lastModelCall = () => {
   }
   return call;
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -280,15 +283,13 @@ describe("the Conversation history of a skipped or failed Scheduled Task", () =>
     failModel(3);
     await seedScheduledTask(ownerId);
     await fireTheAlarm(ownerId);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-      timeout: 10_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
 
     await telegramWebhook(
       textUpdate({ fromUserId: 9451, text: "what happened?" })
     );
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(3));
     expect(JSON.stringify(lastModelCall().prompt)).toContain(
       jsonTextOf(failureMessage)
     );
@@ -545,9 +546,7 @@ describe("a Scheduled Task that fails", () => {
     await fireTheAlarm(ownerId);
     await fireTheAlarm(ownerId);
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-      timeout: 10_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(sentTexts()[1]).toBe(failureMessage);
     expect(fakeTelegram.sent[1]?.body.reply_parameters).toBeUndefined();
     const [row] = await schedulesOf(ownerId);
@@ -578,9 +577,7 @@ describe("a Scheduled Task that fails", () => {
 
     await fireTheAlarm(ownerId);
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-      timeout: 10_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     const [row] = await schedulesOf(ownerId);
     expect(row?.state).toBe("done");
   });
@@ -626,9 +623,7 @@ describe("a Scheduled Task that fails", () => {
 
     await fireTheAlarm(ownerId);
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-      timeout: 10_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(sentTexts()[1]).toBe(
       `Your Scheduled Task "${"a".repeat(80)}..." did not run. I could not finish it this time.`
     );
@@ -789,9 +784,7 @@ describe("the failure message of a Scheduled Task with a secret in its prompt", 
 
     await fireTheAlarm(ownerId);
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-      timeout: 10_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(sentTexts()[1]).toBe(redactedFailureMessage);
     expect(JSON.stringify(await journalOf(ownerId))).not.toContain(
       env.TELEGRAM_BOT_TOKEN
@@ -885,9 +878,9 @@ describe("the saved Conversation of a Scheduled Task with a secret in its prompt
 
     await fireTheAlarm(ownerId);
 
-    expect(await conversationTextOnceRedacted(ownerId)).not.toContain(
-      env.TELEGRAM_BOT_TOKEN
-    );
+    expect(
+      await advanceWhile(conversationTextOnceRedacted(ownerId))
+    ).not.toContain(env.TELEGRAM_BOT_TOKEN);
   });
 
   it("saves nothing when the send fails after a tool step and a model reply", async () => {

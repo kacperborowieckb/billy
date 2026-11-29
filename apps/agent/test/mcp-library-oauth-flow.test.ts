@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeOAuthSecrets } from "../control/fake-oauth-server.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeMcpServer, resetFakes } from "./fakes.ts";
 import {
   callbackUrl,
@@ -16,6 +17,8 @@ const issuer = "https://mcp.test.example";
 const shortDeadline: HostOptions = { oauthDeadlineMillis: 200 };
 
 const slowTest = 30_000;
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -182,11 +185,11 @@ describe("a refresh by the library", () => {
         await connected(host);
         oauth.expireAccessToken();
         oauth.cutRefreshResponseBodies(true);
-        await expect(host.search()).rejects.toEqual(unauthorized);
+        await expect(advanceWhile(host.search())).rejects.toEqual(unauthorized);
         expect(await host.storedTokens()).toHaveProperty("refresh_token");
 
         oauth.cutRefreshResponseBodies(false);
-        await expect(host.search()).rejects.toEqual(unauthorized);
+        await expect(advanceWhile(host.search())).rejects.toEqual(unauthorized);
         expect(await host.storedTokens()).toBeUndefined();
       }, shortDeadline);
     },

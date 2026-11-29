@@ -9,6 +9,7 @@ import { textAfterContextBlock } from "../src/personal-agent/context-labels.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeReplyPrefix,
@@ -55,6 +56,8 @@ const allSecrets = [
   env.TELEGRAM_WEBHOOK_SECRET,
   env.OPERATOR_TOKEN,
 ];
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -117,7 +120,7 @@ describe("Replayable Traces", () => {
     failModel(3, `Provider refused ${allSecrets.join(" and ")}`);
 
     await telegramWebhook(textUpdate({ fromUserId: 8003, text: "Hello" }));
-    await waitForTraces(ownerId, 1);
+    await advanceWhile(waitForTraces(ownerId, 1));
 
     const [stored] = await tracesOf(ownerId);
     expect(stored?.trace).toMatchObject({

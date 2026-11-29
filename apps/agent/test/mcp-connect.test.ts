@@ -7,6 +7,7 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -39,6 +40,8 @@ const statesOf = async (ownerId: string) =>
         McpConnections.pipe(Effect.flatMap((connections) => connections.states))
       )
   );
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -213,7 +216,9 @@ describe("discovering the authorization server", () => {
     const ownerId = await addOwner(9966);
     fakeMcpServer.oauth.useLayout("hanging_metadata");
 
-    const response = await postConsent(await loginOf(9966, ownerId));
+    const response = await advanceWhile(
+      postConsent(await loginOf(9966, ownerId))
+    );
 
     const location = await startedAuthorizationOf(response);
     expect(location.pathname).toBe("/authorize");

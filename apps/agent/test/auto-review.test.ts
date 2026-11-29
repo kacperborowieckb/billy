@@ -21,6 +21,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -175,6 +176,8 @@ const reviewedRequest = () => {
   return decodeRequest(part?.type === "text" ? part.text : "");
 };
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -186,7 +189,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9601, ownerRequest);
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
@@ -282,7 +285,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9603, ownerRequest);
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(
       reviewedRequest().ownerMessages.map(
@@ -342,7 +345,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       scriptReviewer(reviews);
 
       await forwardWithRequest(userId, ownerRequest);
-      await waitForSends(2);
+      await advanceWhile(waitForSends(2));
 
       expect(await scheduleTextsOf(ownerId)).toEqual([]);
       await vi.waitFor(async () =>
@@ -366,7 +369,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     ]);
 
     await forwardWithRequest(9609, ownerRequest);
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
 
     const shown = fakeTelegram.sent[1]?.body.text ?? "";
     const reasonLine = shown.split("\n").at(-1) ?? "";
@@ -389,7 +392,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
         messageId: Number(approval?.channel_message_id),
       })
     );
-    await vi.waitFor(() => expect(fakeTelegram.edits).toHaveLength(1));
+    await advanceUntil(() => expect(fakeTelegram.edits).toHaveLength(1));
 
     expect(fakeTelegram.edits[0]?.body.text).toContain("Rejected");
     expect(fakeTelegram.edits[0]?.body.text).not.toContain("Why this asks");
@@ -401,7 +404,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "refuse", reason: "You did not ask for it." }]);
 
     await forwardWithRequest(9610, "What is this about?");
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
@@ -427,7 +430,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer(Array.from({ length: limit + 1 }, () => refusal));
 
     await forwardWithRequest(9611, "What is this about?");
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
     expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
@@ -453,7 +456,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }, refusal, refusal, refusal]);
 
     await forwardWithRequest(9618, ownerRequest);
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
@@ -480,7 +483,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       scriptReviewer([refusal, refusal, refusal]);
 
       await forwardWithRequest(userId, "What is this about?");
-      await waitForSends(1);
+      await advanceWhile(waitForSends(1));
 
       expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
@@ -512,7 +515,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([refusal, refusal, refusal]);
 
     await forwardWithRequest(9612, "What is this about?");
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
@@ -534,9 +537,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     ]);
     scriptReviewer([{ answer: "allow" }]);
     await forwardWithRequest(9640, request);
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
     await say(9640, "A message sent while the Approval waits");
-    await waitForSends(3);
+    await advanceWhile(waitForSends(3));
     const [approval] = await vi.waitFor(async () => {
       const approvals = await pendingApprovalsOf(ownerId);
       expect(approvals).toMatchObject([{ state: "pending" }]);
@@ -561,7 +564,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     ];
     await sayInOrder(9640, sentAfterThePress);
     releaseResultTurn();
-    await waitForSends(5);
+    await advanceWhile(waitForSends(5));
 
     expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
     expect(
@@ -586,7 +589,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9613, "Create a page named New");
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
 
     await vi.waitFor(async () =>
       expect(await pendingApprovalsOf(ownerId)).toMatchObject([
@@ -614,7 +617,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9615, ownerRequest);
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
 
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
@@ -652,7 +655,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9617, ownerRequest);
-    await waitForSends(1);
+    await advanceWhile(waitForSends(1));
 
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await scheduleTextsOf(ownerId)).toEqual([]);

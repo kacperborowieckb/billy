@@ -10,6 +10,7 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { advanceWhile, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeReplyPrefix,
@@ -64,8 +65,7 @@ const endTurnAfterTest = (
   });
 };
 
-const giveStrayTypingTimeToArrive = () =>
-  scheduler.wait(testTypingRepeatMillis * 5);
+const giveStrayTypingTimeToArrive = () => passTime(testTypingRepeatMillis * 5);
 
 const warsawName = "Europe/Warsaw";
 const warsaw = DateTime.zoneMakeNamedUnsafe(warsawName);
@@ -74,6 +74,8 @@ const localClock = (instant: DateTime.Utc) => {
   const { hour, minute } = DateTime.toParts(DateTime.setZone(instant, warsaw));
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -188,7 +190,7 @@ describe("Acknowledge: typing while the agent works", () => {
       expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
     );
     releaseModel();
-    await turnIsDone(ownerId);
+    await advanceWhile(turnIsDone(ownerId));
     await giveStrayTypingTimeToArrive();
 
     expect(await journalTagsOf(ownerId)).toContain("TurnFailed");

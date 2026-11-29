@@ -16,6 +16,7 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeModel,
@@ -217,6 +218,8 @@ const modelCalls = () => fakeModel.doGenerateCalls.length;
 
 vi.setConfig({ testTimeout: 30_000 });
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -406,12 +409,13 @@ describe("follow-ups held by Quiet Hours", () => {
     expect(fakeTelegram.sent).toHaveLength(1);
 
     await storeQuietHours(ownerId, 2, 3);
+    await passTime(1000);
     await makeDue(ownerId, "night-a");
     await makeDue(ownerId, "night-b");
     scriptModel([{ say: "Both of them" }]);
     await fireAlarm(ownerId);
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     await vi.waitFor(async () => {
       expect(await stateOf(ownerId, "night-a")).toBe("done");
       expect(await stateOf(ownerId, "night-b")).toBe("done");
@@ -513,9 +517,8 @@ describe("a merge whose model call fails", () => {
     await makeDue(ownerId, "fail-a");
     await fireAlarm(ownerId);
 
-    await vi.waitFor(
-      async () => expect(await stateOf(ownerId, "fail-b")).toBe("done"),
-      { timeout: 10_000 }
+    await advanceUntil(async () =>
+      expect(await stateOf(ownerId, "fail-b")).toBe("done")
     );
     expect(await stateOf(ownerId, "fail-a")).toBe("done");
     expect(fakeTelegram.sent).toHaveLength(1);

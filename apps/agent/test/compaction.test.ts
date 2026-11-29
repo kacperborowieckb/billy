@@ -30,6 +30,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeMetrics,
@@ -323,6 +324,15 @@ const insertApproval = Effect.fnUntraced(function* insertApproval({
   );
 });
 
+const queuedTurnsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), async (instance) => {
+    const schedules = await instance.listSchedules();
+    return schedules.filter((schedule) => schedule.callback === "runTurn");
+  });
+
+const waitForTurnsToEnd = (ownerId: string) =>
+  advanceUntil(async () => expect(await queuedTurnsOf(ownerId)).toEqual([]));
+
 const waitForModelCalls = (count: number) =>
   vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(count), {
     timeout: 10_000,
@@ -340,6 +350,8 @@ const storedRow = (
   sourceConnections: [] as readonly string[],
   message: { role: "user", content: kind } as const,
 });
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -628,7 +640,7 @@ describe("Compaction", () => {
     await telegramWebhook(
       textUpdate({ fromUserId: 8804, text: "fifth message" })
     );
-    await waitForModelCalls(6);
+    await advanceWhile(waitForModelCalls(6));
     const rowsAfterStop = await conversationRows(ownerId);
     const usageAfterStop = await compactionUsageRows(ownerId);
     releaseModel();
@@ -671,12 +683,9 @@ describe("Compaction", () => {
     await waitForModelCalls(5);
     failModel(3);
     releaseModel();
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(7), {
-      timeout: 20_000,
-    });
-    await vi.waitFor(async () =>
-      expect(await conversationRows(ownerId)).toHaveLength(8)
-    );
+    await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(7));
+    await waitForTurnsToEnd(ownerId);
+    expect(await conversationRows(ownerId)).toHaveLength(8);
     expect(await compactedOrSummaryRows(ownerId)).toEqual([]);
 
     await ownerSays(8805, "fifth message", 5);
@@ -803,7 +812,7 @@ describe("Compaction", () => {
     await telegramWebhook(
       textUpdate({ fromUserId: 8814, text: "fifth message" })
     );
-    await waitForModelCalls(7);
+    await advanceWhile(waitForModelCalls(7));
     const refusedAfterStop = await refusedBlockRows(ownerId);
     releaseModel();
     await waitForSummaries(ownerId, 1);

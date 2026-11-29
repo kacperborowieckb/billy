@@ -28,6 +28,12 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import {
+  advanceUntil,
+  advanceWhile,
+  passTime,
+  useFakeClock,
+} from "./fake-clock.ts";
+import {
   failModel,
   fakeModel,
   holdModel,
@@ -93,9 +99,7 @@ const lastSequenceOf = async (ownerId: string) => {
 };
 
 const waitForSends = (count: number) =>
-  vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
-    timeout: 10_000,
-  });
+  advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(count));
 
 const waitForNoPendingEvent = (ownerId: string) =>
   vi.waitFor(
@@ -229,6 +233,8 @@ const messageOf = (row: StoredRow | undefined) =>
 
 const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -318,7 +324,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     await makeBriefDue(ownerId);
     failModel(3);
     await fireTheAlarm(ownerId);
-    await waitForNoPendingEvent(ownerId);
+    await advanceWhile(waitForNoPendingEvent(ownerId));
     const afterBrief = await conversationRowsAfter(ownerId, before);
 
     const task = await seedOwnerSchedule(ownerId, {
@@ -327,7 +333,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     });
     failModel(3);
     await fireTheAlarm(ownerId);
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
     await waitForNoPendingEvent(ownerId);
 
     expect(afterBrief).toEqual([]);
@@ -357,7 +363,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     ]);
 
     await fireTheAlarm(ownerId);
-    await waitForSends(2);
+    await advanceWhile(waitForSends(2));
     await waitForNoPendingEvent(ownerId);
 
     const rows = await conversationRowsAfter(ownerId, before);
@@ -527,6 +533,7 @@ describe("The request of a Side Session", { timeout: 30_000 }, () => {
       await waitForSends(sends);
       await waitForNoPendingEvent(ownerId);
       const first = lastCall();
+      await passTime(1000);
       await fire();
       await waitForSends(sends + 1);
       await waitForNoPendingEvent(ownerId);

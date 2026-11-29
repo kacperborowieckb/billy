@@ -9,6 +9,7 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import { parseSealKeyring } from "../src/mcp/token-seal.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -41,6 +42,8 @@ import {
 const { oauth } = fakeMcpServer;
 
 const slowTest = 30_000;
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -203,14 +206,14 @@ describe("the refresh token", () => {
       oauth.expireAccessToken();
       oauth.cutRefreshResponseBodies(true);
 
-      expect(await searchOf(ownerId)).toEqual({
+      expect(await advanceWhile(searchOf(ownerId))).toEqual({
         _tag: "Failed",
         reason: "failed",
       });
       expect(await stateOf(ownerId)).toBe("ready");
 
       oauth.cutRefreshResponseBodies(false);
-      expect(await searchOf(ownerId)).toEqual({
+      expect(await advanceWhile(searchOf(ownerId))).toEqual({
         _tag: "Failed",
         reason: "needs_sign_in",
       });
@@ -596,10 +599,8 @@ describe("the catalog copy follows the server", () => {
         fakeMcpServer.notifyToolsListChanged();
       });
 
-      await vi.waitFor(
-        async () =>
-          expect(await toolNamesOf(ownerId)).toContain("hidden_new_tool"),
-        { timeout: 10_000 }
+      await advanceUntil(async () =>
+        expect(await toolNamesOf(ownerId)).toContain("hidden_new_tool")
       );
     },
     slowTest

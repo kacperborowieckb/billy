@@ -67,9 +67,11 @@ export const startLocalEvalAgent = Effect.fnUntraced(
   function* startLocalEvalAgent({
     telegram,
     model,
+    burstQuietMillis,
   }: {
     readonly telegram: FakeTelegramApi;
     readonly model: ModelAccess;
+    readonly burstQuietMillis?: number | undefined;
   }) {
     const secrets = {
       ...temporarySecrets(),
@@ -81,6 +83,9 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         ...(model.modelRoutes === undefined
           ? {}
           : { MODEL_ROUTES: model.modelRoutes }),
+        ...(burstQuietMillis === undefined
+          ? {}
+          : { EVAL_BURST_QUIET_MILLIS: String(burstQuietMillis) }),
         TELEGRAM_API_URL: telegram.telegramApiUrl,
         AI_GATEWAY_URL: model.aiGatewayUrl,
       },
