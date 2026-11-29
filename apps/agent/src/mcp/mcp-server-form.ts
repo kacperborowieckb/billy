@@ -1,5 +1,7 @@
 import { Array as Arr, Option, pipe, Schema } from "effect";
 
+import { quotedServiceText } from "./mcp-line-text.ts";
+
 export const ServerQuestionValueSchema = Schema.Union([
   Schema.String,
   Schema.Boolean,
@@ -32,7 +34,7 @@ const maxChoices = 10;
 export const maxListedLabelCharacters = 120;
 
 const shownKeyOf = (label: string) =>
-  [...label].slice(0, maxListedLabelCharacters).join("").toLowerCase();
+  (quotedServiceText(label, maxListedLabelCharacters) ?? "").toLowerCase();
 
 const labelsDiffer = (choices: Choices) =>
   new Set(choices.map(({ label }) => shownKeyOf(label))).size ===

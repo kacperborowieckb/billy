@@ -19,20 +19,31 @@ export const plainTextOfMarkdown = (markdown: string) =>
     .replaceAll(markdownLineMarks, "")
     .replaceAll(markdownInlineMarks, "");
 
+const maxServiceNameCharacters = 64;
+
+const unquotedTextOf = (text: string, maxCharacters: number) => {
+  const quoted = quotedServiceText(text, maxCharacters);
+  return quoted === undefined ? "?" : quoted.slice(1, -1);
+};
+
+export const shownServiceNameOf = (serviceName: string) =>
+  unquotedTextOf(serviceName, maxServiceNameCharacters);
+
 export const serverQuestionLineOf = (serviceName: string, message: string) => {
+  const name = shownServiceNameOf(serviceName);
   const quoted = quotedServiceText(
     plainTextOfMarkdown(message),
     maxQuestionCharacters
   );
   return quoted === undefined
-    ? `${serviceName} asks you to choose.`
-    : `${serviceName} asks: ${quoted}`;
+    ? `${name} asks you to choose.`
+    : `${name} asks: ${quoted}`;
 };
 
-export const serverChoiceLabelOf = (label: string) => {
-  const quoted = quotedServiceText(label, maxButtonLabelCharacters);
-  return quoted === undefined ? "?" : quoted.slice(1, -1);
-};
+export const serverChoiceLabelOf = (label: string) =>
+  unquotedTextOf(label, maxButtonLabelCharacters);
+
+const isCut = (label: string) => [...label].length > maxButtonLabelCharacters;
 
 export const declineLabel = "Decline";
 
@@ -53,7 +64,7 @@ export const shownServerQuestionOf = ({
 }: Pick<ServerQuestion, "serviceName" | "form">): ShownServerQuestion => {
   const line = serverQuestionLineOf(serviceName, form.message);
   const labels = form.choices.map(({ label }) => serverChoiceLabelOf(label));
-  if (!looksAlike(labels)) {
+  if (!looksAlike(labels) && !form.choices.some(({ label }) => isCut(label))) {
     return { line, choiceLabels: labels };
   }
   return {

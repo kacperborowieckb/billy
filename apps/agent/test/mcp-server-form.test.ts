@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { maxServerQuestionStatusLength } from "../src/approval/approval-status.ts";
+import { approvalBlocksOf } from "../src/channels/telegram/approval-keyboard.ts";
+import { approvalTextLimit } from "../src/channels/telegram/telegram-send.ts";
 import { serverQuestionFormOf } from "../src/mcp/mcp-server-form.ts";
+import { maxServerQuestionSummaryLength } from "../src/mcp/mcp-server-question-call.ts";
 import {
   serverChoiceLabelOf,
   serverQuestionLineOf,
@@ -132,6 +136,16 @@ describe("The shape check of a service question", () => {
     ],
     ["an empty enum", formOf({ choice: { type: "string", enum: [] } })],
     [
+      "two labels that look the same after cleaning",
+      formOf({
+        choice: {
+          type: "string",
+          enum: ["A", "B"],
+          enumNames: ["Allow", " Allow"],
+        },
+      }),
+    ],
+    [
       "two labels that first differ after the shown length",
       formOf({
         choice: {
@@ -213,6 +227,58 @@ describe("The text of a service question for the Owner", () => {
         "3. decline",
       ],
     });
+  });
+
+  it("keeps the largest Server Question message within the Telegram limit with room for its status", () => {
+    const shown = shownServerQuestionOf({
+      serviceName: "N".repeat(3000),
+      form: {
+        inputKey: "confirm",
+        message: "m".repeat(5000),
+        field: "choice",
+        choices: [
+          { value: "A", label: `0 ${"L".repeat(300)}` },
+          ...Array.from({ length: 9 }, (_, index) => ({
+            value: `V${index}`,
+            label: `${index + 1} ${"L".repeat(300)}`,
+          })),
+        ],
+      },
+    });
+    const [block, ...more] = approvalBlocksOf(
+      [
+        {
+          pendingApprovalId: "q1",
+          summary: "s".repeat(maxServerQuestionSummaryLength),
+          serverQuestion: shown,
+        },
+      ],
+      approvalTextLimit
+    );
+
+    expect(more).toEqual([]);
+    expect(
+      (block?.text.length ?? Infinity) + 1 + maxServerQuestionStatusLength
+    ).toBeLessThanOrEqual(approvalTextLimit);
+  });
+
+  it("lists the full labels when a button label is cut", () => {
+    expect(
+      shownServerQuestionOf({
+        serviceName: "Calendar",
+        form: {
+          inputKey: "confirm",
+          message: "Choose",
+          field: "choice",
+          choices: [
+            { value: "A", label: `Allow for ${"a".repeat(40)}` },
+            { value: "B", label: "Deny" },
+          ],
+        },
+      }).line
+    ).toBe(
+      `Calendar asks: "Choose"\n1. "Allow for ${"a".repeat(40)}"\n2. "Deny"`
+    );
   });
 
   it("cuts a button label at the limit", () => {

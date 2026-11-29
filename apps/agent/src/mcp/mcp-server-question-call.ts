@@ -7,6 +7,10 @@ import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
+import {
+  serverChoiceLabelOf,
+  shownServiceNameOf,
+} from "./mcp-server-question-text.ts";
 import { maxServerQuestionRounds } from "./mcp-server-question.ts";
 import type { ServerQuestion } from "./mcp-server-question.ts";
 import { callMcpToolToolName } from "./mcp-tool-names.ts";
@@ -32,7 +36,7 @@ export const serverQuestionNotice = (
 ) =>
   `${serviceName} asks the Owner to confirm ${tool}. This call did not run. It waits for the Owner's answer to the service, id ${pendingApprovalId}. The Owner gets the question of the service with buttons with your reply. Tell the Owner what waits for their answer, and never say that it is done. If the service later reports that the Owner denied it, do not try the action again with another write tool.`;
 
-export const maxServerQuestionSummaryLength = 2000;
+export const maxServerQuestionSummaryLength = 1500;
 
 export const unsupportedInputReason =
   "The service asked for input that Billy cannot show yet, so the call was not made";
@@ -58,7 +62,7 @@ const questionSummaryOf = (
   );
   return summary.length <= maxServerQuestionSummaryLength
     ? summary
-    : `${entry.displayName}: ${tool}`;
+    : `${shownServiceNameOf(entry.displayName)}: ${serverChoiceLabelOf(tool)}`;
 };
 
 const serverQuestionOf = ({
