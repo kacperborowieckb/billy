@@ -79,19 +79,14 @@ const boundTo = (
 const tokensKey = (catalogId: string) => `tokens:${catalogId}`;
 const clientKey = (catalogId: string) => `client:${catalogId}`;
 
-const unboundApiKeyKey = (catalogId: string) => `api-key:${catalogId}`;
+const apiKeyKey = (catalogId: string) => `api-key:${catalogId}`;
 
-const boundApiKeyKey = (catalogId: string) => `bound-api-key:${catalogId}`;
-
-const apiKeyKeys = (catalogId: string) => [
-  unboundApiKeyKey(catalogId),
-  boundApiKeyKey(catalogId),
-];
+const boundApiKeyPrefix = "origin-bound:";
 
 export const credentialKeysOf = (catalogId: string) => [
   tokensKey(catalogId),
   clientKey(catalogId),
-  ...apiKeyKeys(catalogId),
+  apiKeyKey(catalogId),
 ];
 
 export class SealedCredentials {
@@ -210,26 +205,26 @@ export class SealedCredentials {
   }
 
   async apiKey(catalogId: string): Promise<StoredApiKey | undefined> {
-    const bound = await this.storage.get<string>(boundApiKeyKey(catalogId));
-    if (bound !== undefined) {
-      return decodeApiKey(
-        await open(
-          this.keyring,
-          bound,
-          this.contextOf(catalogId, "bound-api-key")
-        )
-      );
+    const stored = await this.storage.get<string>(apiKeyKey(catalogId));
+    if (stored === undefined) {
+      return undefined;
     }
-    const unbound = await this.storage.get<string>(unboundApiKeyKey(catalogId));
-    return unbound === undefined
-      ? undefined
-      : {
-          api_key: await open(
-            this.keyring,
-            unbound,
-            this.contextOf(catalogId, "api-key")
-          ),
-        };
+    if (!stored.startsWith(boundApiKeyPrefix)) {
+      return {
+        api_key: await open(
+          this.keyring,
+          stored,
+          this.contextOf(catalogId, "api-key")
+        ),
+      };
+    }
+    return decodeApiKey(
+      await open(
+        this.keyring,
+        stored.slice(boundApiKeyPrefix.length),
+        this.contextOf(catalogId, "bound-api-key")
+      )
+    );
   }
 
   async replaceWithApiKey(catalogId: string, apiKey: BoundApiKey) {
@@ -239,23 +234,16 @@ export class SealedCredentials {
       this.contextOf(catalogId, "bound-api-key")
     );
     await Promise.all([
-      this.storage.delete([
-        tokensKey(catalogId),
-        clientKey(catalogId),
-        unboundApiKeyKey(catalogId),
-      ]),
-      this.storage.put(boundApiKeyKey(catalogId), sealed),
+      this.storage.delete([tokensKey(catalogId), clientKey(catalogId)]),
+      this.storage.put(apiKeyKey(catalogId), `${boundApiKeyPrefix}${sealed}`),
     ]);
   }
 
   forgetApiKey(catalogId: string) {
-    return this.storage.delete(apiKeyKeys(catalogId));
+    return this.storage.delete(apiKeyKey(catalogId));
   }
 
   forgetSignIn(catalogId: string) {
-    return this.storage.delete([
-      tokensKey(catalogId),
-      ...apiKeyKeys(catalogId),
-    ]);
+    return this.storage.delete([tokensKey(catalogId), apiKeyKey(catalogId)]);
   }
 }

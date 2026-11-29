@@ -15,6 +15,7 @@ import { mcpCallFingerprintOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import {
+  open,
   parseSealKeyring,
   seal,
   sealingContextOf,
@@ -131,9 +132,7 @@ const storedKeysOf = (ownerId: string) =>
 
 const credentialKeysStoredFor = async (ownerId: string) => {
   const keys = await storedKeysOf(ownerId);
-  return keys.filter((key) =>
-    /^(?:tokens|client|api-key|bound-api-key):/u.test(key)
-  );
+  return keys.filter((key) => /^(?:tokens|client|api-key):/u.test(key));
 };
 
 const connectWithClient = async ({ login }: TestOwner) => {
@@ -607,7 +606,7 @@ describe("an API key", () => {
       new Set([`Bearer ${apiKey}`])
     );
     expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([
-      `bound-api-key:${apiKeyTestMcpCatalogId}`,
+      `api-key:${apiKeyTestMcpCatalogId}`,
     ]);
     for (const text of [
       html,
@@ -649,10 +648,10 @@ describe("an API key", () => {
       async (_instance, { storage }) => {
         const own = new SealedCredentials(storage, keyring, owner.ownerId);
         const stranger = new SealedCredentials(storage, keyring, "stranger");
-        await storage.put(
-          `bound-api-key:${testMcpCatalogId}`,
-          await storage.get(`bound-api-key:${apiKeyTestMcpCatalogId}`)
+        const record = await storage.get<string>(
+          `api-key:${apiKeyTestMcpCatalogId}`
         );
+        await storage.put(`api-key:${testMcpCatalogId}`, record);
 
         await expect(own.apiKey(apiKeyTestMcpCatalogId)).resolves.toEqual({
           api_key: apiKey,
@@ -664,6 +663,13 @@ describe("an API key", () => {
         await expect(own.apiKey(testMcpCatalogId)).rejects.toThrow(
           "cannot be opened"
         );
+        await expect(
+          open(
+            keyring,
+            record ?? "",
+            sealingContextOf(owner.ownerId, apiKeyTestMcpCatalogId, "api-key")
+          )
+        ).rejects.toThrow("cannot be opened");
       }
     );
   });
@@ -829,7 +835,6 @@ const storeApiKeyWithNoOrigin = async (ownerId: string) => {
     sealingContextOf(ownerId, apiKeyTestMcpCatalogId, "api-key")
   );
   await runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
-    await storage.delete(`bound-api-key:${apiKeyTestMcpCatalogId}`);
     await storage.put(`api-key:${apiKeyTestMcpCatalogId}`, sealed);
   });
 };
