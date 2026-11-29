@@ -31,7 +31,7 @@ export const serverQuestionAsksTheOwner = Effect.fnUntraced(
     yield* expectText(
       "answer of the Server Question",
       yield* owner.nextEdit("answer of the Server Question"),
-      "Answered ALLOW_ONCE, done"
+      "Answered choice 1 of 2, done"
     );
     yield* expectText(
       "answer reply",

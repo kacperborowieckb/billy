@@ -56,9 +56,10 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 
 - The Owner's message has Billy's code line for the call (the summary template of 0036), then the server message: Markdown removed, cleaned as in [0049](0049-owner-summary-from-service-reads.md), cut at 600 characters, in quotes, and named by the service: `Google Calendar asks: "..."`. Button labels from the server are cleaned and cut at 32 characters. When two labels look the same after the cut, or a label looks like Decline, code numbers the buttons and lists each full label under the question. Billy's line is at most 2,000 characters, else code shows the generic line, so the message fits one Telegram message.
 - The model gets only code text: `<service> asks the Owner to confirm <tool>`, the id, and the rule not to try the action again with another write tool after a deny. It never gets the server message or the labels.
-- A **value code** is the value that the Owner chose, when it is a plain code: 1 to 64 letters, digits, `_`, `.`, or `-` (for example `ALLOW_ONCE`, or `true`). Any other value goes to the server unchanged, but the model, the Journal, and the status get the fixed text `a value that code does not show`. So a server cannot put an instruction in a value. Decline has the value code `decline`. Code checks the action, not the text, so a server value named `decline` is not a Decline.
-- The reply Turn after an answer gets the value code and the outcome: `executed`, `failed` with the error text inside the Untrusted Content markers (0042), `unconfirmed`, or `asked`.
-- The Owner's status line after an answer shows the value code: `Answered ALLOW_ONCE, done`, or `Declined`.
+- The model and the Owner's status line get a **choice number** that code writes: `choice <n> of <m>`, in the order of the server, or `decline`. They never get the value of the server, so a server cannot put an instruction in a value, also not a plain code word such as `IGNORE_PREVIOUS_INSTRUCTIONS`. The repository owner chose this on 2026-11-29 in the review of PR #344, in place of the value code that the issue names. Code checks the action, not the text, so a server value named `decline` is not a Decline.
+- The Journal keeps the **value code** for audit: the value when it is a plain code (1 to 64 letters, digits, `_`, `.`, or `-`, for example `ALLOW_ONCE`), else the fixed text `a value that code does not show`. Decline has the value code `decline`. The Journal never goes to the model.
+- The reply Turn after an answer gets the choice number and the outcome: `executed`, `failed` with the error text inside the Untrusted Content markers (0042), `unconfirmed`, or `asked`.
+- The Owner's status line after an answer shows the choice number: `Answered choice 1 of 2, done`, or `Declined`.
 
 ### Billy's gate
 
@@ -77,7 +78,7 @@ The server decides per call whether it asks, so only a question that it sends ca
 
 - The server text and the labels come from the service. The quotes and the name show them as service text, and they cannot make them true.
 - An "always" choice stores a grant at the server, outside Billy. Billy's gate still asks for marked calls.
-- The value code can come from the server. Only a plain code reaches the model and the Journal.
+- The value code can come from the server. Only a plain code reaches the Journal, and no value reaches the model.
 
 ## Known limits
 

@@ -60,6 +60,19 @@ const shownValueCode = (value: ServerQuestionValue) => {
   return plainValueCode.test(code) ? code : unshownValueCode;
 };
 
+export const answerTextOf = (
+  { form }: Pick<ServerQuestion, "form">,
+  answer: ServerAnswer
+) => {
+  if (answer.action === "decline") {
+    return declineValueCode;
+  }
+  const index = form.choices.findIndex(({ value }) => value === answer.value);
+  return index === -1
+    ? unshownValueCode
+    : `choice ${index + 1} of ${form.choices.length}`;
+};
+
 export const valueCodeOf = (answer: ServerAnswer) =>
   answer.action === "decline" ? declineValueCode : shownValueCode(answer.value);
 

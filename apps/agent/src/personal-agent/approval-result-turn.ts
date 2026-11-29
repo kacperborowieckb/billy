@@ -5,7 +5,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { PendingApproval } from "../approval/pending-approvals.ts";
-import { valueCodeOf } from "../mcp/mcp-server-question.ts";
+import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -125,19 +125,25 @@ export const serverAnswerResultLine =
 const openingOf = (
   approval: Pick<
     PendingApproval,
-    "pendingApprovalId" | "toolName" | "serverAnswer"
+    "pendingApprovalId" | "toolName" | "serverAnswer" | "serverQuestion"
   >
 ) => {
   const tool = storedToolNameOf(approval.toolName);
-  return approval.serverAnswer === null
+  const { serverAnswer, serverQuestion } = approval;
+  return serverAnswer === null || serverQuestion === null
     ? `The Owner approved Approval ${approval.pendingApprovalId} (${tool}):`
-    : `The Owner answered Server Question ${approval.pendingApprovalId} (${tool}) with ${valueCodeOf(approval.serverAnswer)}:`;
+    : `The Owner answered Server Question ${approval.pendingApprovalId} (${tool}) with ${answerTextOf(serverQuestion, serverAnswer)}:`;
 };
 
 export const approvalResultInput = (
   approval: Pick<
     PendingApproval,
-    "pendingApprovalId" | "toolName" | "summary" | "trustLevel" | "serverAnswer"
+    | "pendingApprovalId"
+    | "toolName"
+    | "summary"
+    | "trustLevel"
+    | "serverAnswer"
+    | "serverQuestion"
   >
 ): ModelMessage => ({
   role: "user",

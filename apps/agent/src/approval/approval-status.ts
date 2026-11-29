@@ -2,7 +2,7 @@ import { DateTime, Option } from "effect";
 
 import {
   maxShownValueCodeLength,
-  valueCodeOf,
+  answerTextOf,
 } from "../mcp/mcp-server-question.ts";
 import type { PendingApproval } from "./pending-approvals.ts";
 
@@ -108,18 +108,16 @@ const answeredStatusOf = (approval: PendingApproval, prefix: string) => {
   }
 };
 
-const serverQuestionStatusOf = ({
-  serverAnswer,
-  ...approval
-}: PendingApproval) => {
+const serverQuestionStatusOf = (approval: PendingApproval) => {
+  const { serverAnswer, serverQuestion } = approval;
   if (serverAnswer?.action === "decline") {
     return approval.state === "expired" ? expiredStatus : declinedStatus;
   }
   return answeredStatusOf(
-    { ...approval, serverAnswer },
-    serverAnswer === null
+    approval,
+    serverAnswer === null || serverQuestion === null
       ? "Answered"
-      : answeredPrefixOf(valueCodeOf(serverAnswer))
+      : answeredPrefixOf(answerTextOf(serverQuestion, serverAnswer))
   );
 };
 
