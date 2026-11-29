@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
+import { resultSources } from "../approval/result-sources.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -56,6 +57,12 @@ const CallMcpToolInput = Schema.Struct({
 });
 
 type CallInput = typeof CallMcpToolInput.Type;
+
+export const callMcpToolResultSources = resultSources({
+  toolName: callMcpToolToolName,
+  inputSchema: CallMcpToolInput,
+  sourcesOf: ({ connection }) => [connection],
+});
 
 type FailedOutcome = Extract<McpCallOutcome, { readonly _tag: "Failed" }>;
 

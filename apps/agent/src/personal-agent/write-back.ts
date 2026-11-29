@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
-import { untrustedFoundConnectionsOf } from "../mcp/mcp-connection-of-call.ts";
+import { untrustedFoundConnectionsOf } from "../mcp/mcp-found-connections.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
