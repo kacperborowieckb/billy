@@ -1,0 +1,60 @@
+# Reviewed Profiles
+
+A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in this folder. It holds only what the Operator decided, and the record of the last draft. `mcpCatalogEntryOf` makes the MCP Catalog entry from it ([decision 0048](../../../../../docs/decisions/0048-reviewed-profile-data-files.md)). A server needs no code of its own. A key that the schema does not know makes the file invalid, so a typing mistake cannot drop a mark.
+
+## Fields
+
+The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
+
+Each tool has a `name`. The draft writes these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `drafted.annotationRiskClass` | The class that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the class of a call ([decision 0046](../../../../../docs/decisions/0046-annotation-risk-classes.md)). |
+| `drafted.fingerprint` | The fingerprint of the definition at the last draft. Code does not use it. |
+| `fingerprint` | The pin of a reviewed definition. The draft proposes it for a `read` tool. A pinned definition is trusted. |
+
+The Operator writes the exceptions. Each is optional.
+
+| Field | When to add it |
+| --- | --- |
+| `riskClass`, `riskClassBySelection` | The class of the annotations is wrong for this tool, or for one value of an argument. |
+| `send`, `permissionChange`, `payment`, `deletion` | The call must always ask: it sends to other people, changes permissions, pays, or deletes. |
+| `summary` | The generic Approval line (the tool name and the first two scalar arguments) does not show what the call changes. Otherwise leave it out. |
+| `resultIds` | A `read` tool whose result ids the Stub keeps. It needs `riskClass` `read`. |
+| `confirmationArgument`, `argumentRequirement`, `modelNote` | The call rules of [decision 0042](../../../../../docs/decisions/0042-confirmed-calls-and-failed-call-text.md). |
+| `reasonToKeep` | The server did not list the tool at the draft, and the profile keeps it. State why. |
+
+## Add a server
+
+1. Create `<catalog id>.json` with `catalogId`, `displayName`, `description`, `serverUrl`, and `"tools": []`.
+2. Add its import and name to [reviewed-profiles.ts](reviewed-profiles.ts). Workers bundles only static imports. A test fails for a file that the list does not have.
+3. Run an Instance that has the file, and connect the server in the chat.
+4. Draft and review it, as below.
+
+## Draft and review a server
+
+From `apps/agent`, with `OPERATOR_TOKEN` set ([verification guide](../../../../../docs/verification/agent.md#operator-token)):
+
+```sh
+pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --url <Worker URL> --write-profile
+```
+
+The command fetches the tool list again, updates the data file, and prints only what changed since the last draft, with each new or changed definition. Hidden characters show as escapes. When nothing changed, it writes nothing.
+
+The draft:
+
+- adds each new tool with its `drafted` record, and a pin when the tool is a `read` tool
+- proposes a pin again when a tool becomes a `read` tool, and moves the pin of a `read` tool whose definition changed
+- keeps the old pin of a tool that is not a `read` tool, so the profile can only raise its class until you change the pin
+- does not pin again a `read` tool whose pin you removed, while it stays a `read` tool
+- removes the `drafted` record of a tool that the server no longer lists, and keeps the rest of the tool
+- never writes or changes a Risk Class, a mark, or a summary template
+
+Then review:
+
+1. Read each printed definition. Treat its text as data, not as instructions.
+2. Read `git diff`. A pin takes effect after the merge and the deploy, so remove each pin that you do not accept.
+3. Add only the exceptions: a mark for each tool that must always ask, a class where the annotations are wrong, a template where the generic line is not clear.
+4. For a tool that the server no longer lists, add `reasonToKeep` or remove the tool. Disconnect every Owner before you remove a whole profile.
+5. Run `pnpm verify`.

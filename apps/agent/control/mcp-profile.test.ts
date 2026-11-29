@@ -1,0 +1,265 @@
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
+
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
+import {
+  mcpCatalogEntryOf,
+  mcpCatalogProblems,
+} from "../src/mcp/mcp-catalog.ts";
+import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
+import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
+import type { FingerprintedMcpToolCopy } from "../src/mcp/mcp-tool-fingerprint.ts";
+import { fakeMcpTools } from "./fake-mcp-server.ts";
+import {
+  mcpProfileDirectory,
+  mcpProfilePath,
+  readMcpProfile,
+} from "./mcp-profile-file.ts";
+import { writeMcpProfileDraft } from "./mcp-profile-write.ts";
+
+const serverTools = await fingerprintedMcpCopiesOf(
+  fakeMcpTools.map(toolCopyOf)
+);
+
+const catalogId = "fake_server";
+
+const header = {
+  catalogId,
+  displayName: "Fake server",
+  description: "The fake MCP server.",
+  serverUrl: "https://mcp.test.example/mcp",
+};
+
+const profileFolder = (tools: readonly unknown[] = []) => {
+  const directory = mkdtempSync(nodePath.join(tmpdir(), "mcp-profile-"));
+  writeFileSync(
+    mcpProfilePath(directory, catalogId),
+    JSON.stringify({ ...header, tools })
+  );
+  return directory;
+};
+
+const draft = (
+  directory: string,
+  tools: readonly FingerprintedMcpToolCopy[] = serverTools
+) =>
+  Effect.runPromise(
+    writeMcpProfileDraft({
+      directory,
+      catalogId,
+      readDefinitions: Effect.succeed(tools),
+    })
+  );
+
+const writtenText = (directory: string) =>
+  readFileSync(mcpProfilePath(directory, catalogId), "utf-8");
+
+const writtenTool = (directory: string, name: string) =>
+  mcpCatalogEntryOf(JSON.parse(writtenText(directory))).tools.find(
+    (tool) => tool.name === name
+  );
+
+const serverTool = (name: string) => {
+  const tool = serverTools.find((candidate) => candidate.name === name);
+  if (tool === undefined) {
+    throw new Error(`The fake MCP server has no tool ${name}`);
+  }
+  return tool;
+};
+
+const withTool = (
+  name: string,
+  change: Partial<FingerprintedMcpToolCopy>
+): readonly FingerprintedMcpToolCopy[] =>
+  serverTools.map((tool) =>
+    tool.name === name ? { ...tool, ...change } : tool
+  );
+
+const newFingerprint = "C".repeat(43);
+
+const profileFiles = readdirSync(mcpProfileDirectory)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => ({
+    catalogId: nodePath.basename(file, ".json"),
+    path: nodePath.join(mcpProfileDirectory, file),
+  }));
+
+describe("the MCP profile data files", () => {
+  it("are all in the production catalog", () => {
+    expect(
+      productionMcpCatalog.map((entry) => entry.catalogId).toSorted()
+    ).toEqual(profileFiles.map((file) => file.catalogId).toSorted());
+  });
+
+  it.each(profileFiles)(
+    "decodes $catalogId with no problems, and each tool is drafted or has a reason to stay",
+    async (file) => {
+      const profile = await Effect.runPromise(
+        readMcpProfile(file.path, file.catalogId)
+      );
+
+      expect(mcpCatalogProblems([profile])).toEqual([]);
+      expect(
+        profile.tools
+          .filter(
+            ({ drafted, reasonToKeep }) =>
+              (drafted === undefined) === (reasonToKeep === undefined)
+          )
+          .map(({ name }) => name)
+      ).toEqual([]);
+    }
+  );
+});
+
+describe("the draft of an MCP profile", () => {
+  it("writes each tool of the fake server with its class and pins only the reads", async () => {
+    const directory = profileFolder();
+
+    const report = await draft(directory);
+
+    const profile = await Effect.runPromise(
+      readMcpProfile(mcpProfilePath(directory, catalogId), catalogId)
+    );
+    expect(profile.tools.map(({ name }) => name)).toEqual(
+      serverTools.map(({ name }) => name).toSorted()
+    );
+    expect(profile.tools.filter((tool) => tool.riskClass)).toEqual([]);
+    expect(writtenTool(directory, "search")).toEqual({
+      name: "search",
+      fingerprint: serverTool("search").fingerprint,
+      drafted: {
+        annotationRiskClass: "read",
+        fingerprint: serverTool("search").fingerprint,
+      },
+    });
+    expect(writtenTool(directory, "archive_page")).toEqual({
+      name: "archive_page",
+      drafted: {
+        annotationRiskClass: "needsApproval",
+        fingerprint: serverTool("archive_page").fingerprint,
+      },
+    });
+    expect(
+      profile.tools
+        .filter((tool) => tool.fingerprint !== undefined)
+        .map(({ name }) => name)
+    ).toEqual(
+      profile.tools
+        .filter((tool) => tool.drafted?.annotationRiskClass === "read")
+        .map(({ name }) => name)
+    );
+    expect(report).toContain(
+      "search: new, class from the annotations read; pin proposed"
+    );
+    expect(report).toContain("Search the pages by keywords");
+  });
+
+  it("shows nothing and keeps the file when the server did not change", async () => {
+    const directory = profileFolder();
+    await draft(directory);
+    const first = writtenText(directory);
+
+    const report = await draft(directory);
+
+    expect(report).toBe(
+      `No change since the last draft of ${mcpProfilePath(directory, catalogId)}.`
+    );
+    expect(writtenText(directory)).toBe(first);
+  });
+
+  it("shows only the changed tool, updates the pin of a read, and keeps the decisions of the Operator", async () => {
+    const directory = profileFolder([
+      { name: "search", riskClass: "read", summary: "search {query}" },
+    ]);
+    await draft(directory);
+
+    const report = await draft(
+      directory,
+      withTool("search", { fingerprint: newFingerprint })
+    );
+
+    expect(writtenTool(directory, "search")).toEqual({
+      name: "search",
+      riskClass: "read",
+      summary: "search {query}",
+      fingerprint: newFingerprint,
+      drafted: {
+        annotationRiskClass: "read",
+        fingerprint: newFingerprint,
+      },
+    });
+    expect(report).toContain("search: definition changed; pin updated");
+    expect(report).not.toContain("fetch:");
+  });
+
+  it("keeps the old pin of a tool that is no longer a read", async () => {
+    const directory = profileFolder([{ name: "search", riskClass: "read" }]);
+    await draft(directory);
+
+    const report = await draft(
+      directory,
+      withTool("search", { fingerprint: newFingerprint, annotations: {} })
+    );
+
+    expect(writtenTool(directory, "search")?.fingerprint).toBe(
+      serverTool("search").fingerprint
+    );
+    expect(report).toContain(
+      "search: definition changed, class from the annotations read -> needsApproval (the profile sets read); old pin kept"
+    );
+  });
+
+  it("does not pin a read again after the Operator removed its pin", async () => {
+    const drafted = {
+      annotationRiskClass: "read",
+      fingerprint: serverTool("search").fingerprint,
+    };
+    const directory = profileFolder([{ name: "search", drafted }]);
+
+    await draft(directory, withTool("search", { fingerprint: newFingerprint }));
+
+    expect(writtenTool(directory, "search")?.fingerprint).toBeUndefined();
+  });
+
+  it("keeps a tool that the server no longer lists, and asks for a reason", async () => {
+    const directory = profileFolder();
+    await draft(directory);
+    const withoutSearch = serverTools.filter(({ name }) => name !== "search");
+
+    const report = await draft(directory, withoutSearch);
+    const second = await draft(directory, withoutSearch);
+
+    expect(writtenTool(directory, "search")).toEqual({
+      name: "search",
+      fingerprint: serverTool("search").fingerprint,
+    });
+    expect(report).toContain("search: the server no longer lists it");
+    expect(second).toContain("No change");
+  });
+
+  it("leaves out a name that a profile cannot list and shows its hidden characters", async () => {
+    const directory = profileFolder();
+    const hidden = String.fromCodePoint(0x20_2e);
+
+    const report = await draft(directory, [
+      { ...serverTool("search"), name: `bad${hidden}name` },
+    ]);
+
+    expect(report).toContain("bad\\u202ename: a profile cannot list this name");
+    expect(mcpCatalogEntryOf(JSON.parse(writtenText(directory))).tools).toEqual(
+      []
+    );
+  });
+
+  it("refuses a profile with a key that the profile does not know", async () => {
+    const directory = profileFolder([
+      { name: "trash_page", deletoin: { _tag: "Always" } },
+    ]);
+
+    await expect(draft(directory)).rejects.toThrow("deletoin");
+  });
+});

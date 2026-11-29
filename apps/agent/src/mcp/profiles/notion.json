@@ -1,0 +1,807 @@
+{
+  "catalogId": "notion",
+  "displayName": "Notion",
+  "description": "The Owner's Notion workspace: pages, databases, comments, and calendar.",
+  "serverUrl": "https://mcp.notion.com/mcp",
+  "tools": [
+    {
+      "name": "notion-search",
+      "riskClass": "read",
+      "resultIds": {
+        "field": "id",
+        "shape": {
+          "_tag": "Uuid"
+        }
+      },
+      "fingerprint": "aBUl4tpt9R2IdWZtKyiOvQu81t23b2LsOChI8wgcSus",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "aBUl4tpt9R2IdWZtKyiOvQu81t23b2LsOChI8wgcSus"
+      }
+    },
+    {
+      "name": "notion-fetch",
+      "riskClass": "read",
+      "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk"
+      }
+    },
+    {
+      "name": "notion-create-pages",
+      "summary": "create page {pages.properties.title|pages.properties.Name|pages.content}[ in {parent|parent.page_id|parent.data_source_id|parent.database_id|parent.teamspace_id|parent.type}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "user://|<mention-user|space_permission_group"
+          },
+          {
+            "pattern": "[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}",
+            "under": "properties"
+          }
+        ]
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "87KcOBbYW5TxushrrbAOHTt7x1Spm3fi0sPgI7Gx8g8"
+      }
+    },
+    {
+      "name": "notion-update-page",
+      "summary": "update page {page_id}: {command}[, title {properties.title|properties.Name}][, text {new_str|content_updates.new_str}][, inserted text {content}][, all matches: {content_updates.replace_all_matches}][, may delete content: {allow_deleting_content}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "user://|<mention-user|space_permission_group"
+          },
+          {
+            "pattern": "[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}",
+            "under": "properties"
+          }
+        ]
+      },
+      "deletion": {
+        "_tag": "WhenSet",
+        "argument": "allow_deleting_content"
+      },
+      "riskClassBySelection": {
+        "selector": "command",
+        "classes": {
+          "insert_content": "change"
+        }
+      },
+      "argumentRequirement": {
+        "selector": "command",
+        "requiredFor": {
+          "replace_content": "new_str",
+          "insert_content": "content",
+          "update_content": "content_updates",
+          "apply_template": "template_id",
+          "update_verification": "verification_status"
+        }
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "NB7rJfNRwIHdx3wizhuLllo9G_kMGd5wCOcWs4z8eBM"
+      }
+    },
+    {
+      "name": "notion-move-pages",
+      "summary": "move {page_or_database_ids|page_ids} to {new_parent|new_parent.page_id|new_parent.data_source_id|new_parent.database_id|new_parent.teamspace_id|new_parent.type}",
+      "permissionChange": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "Vv8Wz7qzDB4ggTBGnCo4qhMpNK_QtVq-dx8iemFAR8o"
+      }
+    },
+    {
+      "name": "notion-duplicate-page",
+      "summary": "duplicate page {page_id}",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "4oH5FTWO6BfxBvluaEepMVMQ5e8zoIcDh96MYaJiWTE"
+      }
+    },
+    {
+      "name": "notion-delete-pages",
+      "summary": "move to Trash: {page_ids|pages.id|pages|page_id}",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "confirmationArgument": "user_confirmed",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "Q0H9PvmOB4R841sWyeH832-bD2aNQZkdVHNpWmL0p0c"
+      }
+    },
+    {
+      "name": "notion-restore-pages",
+      "summary": "restore from Trash: {page_ids|pages.id|pages|ids}",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "syltNiu2HO62FDxWvvUvqRE5rWMEfPOCZvHbeNq4x9U"
+      }
+    },
+    {
+      "name": "notion-get-async-task",
+      "summary": "check task {task_id}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "vSvbQ8LPTLqS8QW4oK8Z3fXhN1S4L7D4n9lO8gfpUoE"
+      }
+    },
+    {
+      "name": "notion-create-meeting-note",
+      "summary": "create a meeting note[ {title|content}][ in {parent|parent.page_id|parent.data_source_id|parent.database_id|parent.teamspace_id|parent.type}][ for event {calendarEvent|calendarEvent.eventId}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "user://|<mention-user|space_permission_group"
+          },
+          {
+            "pattern": "[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}",
+            "under": "properties"
+          }
+        ]
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "avtLRk7_oas5adT7EJCgdRJqBQ6hJuiv08zrjbvC2Po"
+      }
+    },
+    {
+      "name": "notion-link-meeting-note-to-calendar-event",
+      "summary": "link a meeting note to a calendar event[: {url|meeting_note_url|meetingNoteUrl}][ and {calendarEvent|calendarEvent.eventId}]",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "7iwdSPeZ5bSmP70RsPZ2HZQLCgkHS7w4bqATLE_S5Xk"
+      }
+    },
+    {
+      "name": "notion-create-database",
+      "summary": "create a database[ {title.text.content|title|name}][ in {parent|parent.page_id|parent.data_source_id|parent.database_id|parent.teamspace_id|parent.type}]",
+      "send": {
+        "_tag": "WhenTextMatches",
+        "rules": [
+          {
+            "pattern": "user://|<mention-user|space_permission_group"
+          },
+          {
+            "pattern": "[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}",
+            "under": "properties"
+          }
+        ]
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "WjfA6rorXasmAgKbFDKnb45zvuDvyK_mly7Hx3DEnc0"
+      }
+    },
+    {
+      "name": "notion-convert-to-meetings-database",
+      "summary": "turn database {database_id|database_url|url} into a meetings database",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "vZ5WVpqiQRek39soxS9j-AII9bPV9fD0ElcaTHIJnI8"
+      }
+    },
+    {
+      "name": "notion-update-data-source",
+      "summary": "update data source {data_source_id}[, title {title.text.content|title|name}][, change properties {statements|properties}][, page layout {page_layout}][, to Trash: {in_trash}]",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "AK_-EZubnAmAoVWgK61z53ZP9Rbzq3d_JNZ5MhBUKq0"
+      }
+    },
+    {
+      "name": "notion-create-view",
+      "summary": "create a view[ {name}][ of type {type}][ on {database_id|data_source_id|parent_page_id}][, settings {configure}]",
+      "permissionChange": {
+        "_tag": "WhenSet",
+        "argument": "configure"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "aeU7imzK6ufH2ytuaJ5L6yELMq37Lx6whTQXnGz-TmA"
+      }
+    },
+    {
+      "name": "notion-update-view",
+      "summary": "update view {view_id}[, name {name}][, settings {configure}]",
+      "permissionChange": {
+        "_tag": "WhenSet",
+        "argument": "configure"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "1LQ1CgqK7WQ3v2MZhv_XRdQGrSA0SwhsC7EJjjEORQo"
+      }
+    },
+    {
+      "name": "notion-query-data-sources",
+      "summary": "read database rows[ from {data_source_url|view_url|data.data_source_urls|data.view_url}][ with query {query|data.query}]",
+      "riskClass": "read",
+      "fingerprint": "Ep0qjm2vqyfNQn_Gjanfa4g3qJkkjogt4-dROAPeqY8",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "Ep0qjm2vqyfNQn_Gjanfa4g3qJkkjogt4-dROAPeqY8"
+      }
+    },
+    {
+      "name": "notion-query-multiple-data-sources",
+      "summary": "query data sources {data_source_urls}[ with {query}]",
+      "riskClass": "read",
+      "fingerprint": "D6PoqyHOYUHAZMRm6Kkod99EBakzxXP_7SQRKI_szOo",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "D6PoqyHOYUHAZMRm6Kkod99EBakzxXP_7SQRKI_szOo"
+      }
+    },
+    {
+      "name": "notion-delete-databases",
+      "summary": "move databases to Trash: {database_ids|databases.id|databases|database_id}",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "confirmationArgument": "user_confirmed",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "zXS6CTwpP9X7wgHz-VVlZFN_8Hcu-UQZrPaIOQfuW-o"
+      }
+    },
+    {
+      "name": "notion-create-folder",
+      "summary": "create a folder[ {title|name}][ under {page_id|parent|parent.page_id}]",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "jCSdoPb5LUuWQrQC06DN2mKYjm88Di-YOBRDFvINQbI"
+      }
+    },
+    {
+      "name": "notion-update-folder",
+      "summary": "change folder {folder_id}: {command|command.command}",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "_FcLC9arDVnYA_t7_8r2dSCCtyOQdzXPVCG7VsV-Uuk"
+      }
+    },
+    {
+      "name": "notion-create-file-upload",
+      "summary": "create a file upload[ for {filename|file_name|name}]",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "bd56vbZyYczZ7Uk6FpQMSK95rOP4zqwnIDDUsOIi7RA"
+      }
+    },
+    {
+      "name": "notion-create-attachment",
+      "summary": "create an attachment[ {filename|name}][ from {url|source_url|source_file_id}]",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "0J5b3aMVqP8eIQvu7aF0g60J_i688soyU82K-_HnO8s"
+      }
+    },
+    {
+      "name": "notion-download-attachment",
+      "summary": "read attachment {file_upload_id}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "a_UmSbC1tuQo8WJQHmcbB12BVmcFQ8H6FN7uTDf0eik"
+      }
+    },
+    {
+      "name": "notion-get-file-download-urls",
+      "summary": "get download links for {references}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "-kDOE4ntMeSkmEBIXxSY87tER6G_j7GQPpX0TjcrxUc"
+      }
+    },
+    {
+      "name": "notion-create-comment",
+      "summary": "comment on page {page_id|parent.page_id}: {markdown|rich_text.text.content}[ in discussion {discussion_id}]",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "G_-waqc-wniTf0yCVsJxmYkqTczOQCP4lX72PjFkM0I"
+      }
+    },
+    {
+      "name": "notion-get-comments",
+      "summary": "read the comments of page {page_id}",
+      "riskClass": "read",
+      "fingerprint": "PcNHAYqG8STYJmgNmwSx3rWdwAQA9vmvvFz_j7xr80s",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "PcNHAYqG8STYJmgNmwSx3rWdwAQA9vmvvFz_j7xr80s"
+      }
+    },
+    {
+      "name": "notion-update-comment",
+      "summary": "change comment {comment_id} to {markdown}",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "sLKTuf5ePhipcS7UYh2reGpPIksfPi8PnCVZMoC4Ymo"
+      }
+    },
+    {
+      "name": "notion-delete-comment",
+      "summary": "delete comment {comment_id}",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "AOoWNV96-sWb4BceQcrsOTqoBOKT81wqaxAamFRBhuM"
+      }
+    },
+    {
+      "name": "notion-set-discussion-resolved",
+      "summary": "set discussion {discussion_id} to resolved: {resolved}",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "NOs_tzp8Hf5e4yvkYgf5Sq62WqZlr4CoVBuBAye58GU"
+      }
+    },
+    {
+      "name": "notion-set-comment-reaction",
+      "summary": "set reaction {emoji} on comment {comment_id} to: {reacted}",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "iyTiTprn3f-cTPqmqY-MKRnzVtBip5ncCveFSE3x92I"
+      }
+    },
+    {
+      "name": "notion-create-suggested-edit",
+      "summary": "suggest an edit on page {page_id}: {old_text} to {new_text}[ ({mode})]",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "7sdl7Dik7zN20cXvzghaZ-9hOOAwis9Hzvub1MRQ_dg"
+      }
+    },
+    {
+      "name": "notion-get-suggested-edit",
+      "summary": "read suggested edit {suggested_edit_url}",
+      "riskClass": "read",
+      "fingerprint": "9fBKw2f7HslMEMhHz5Pzr9Esp6ft8l92LgDruh1w2ss",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "9fBKw2f7HslMEMhHz5Pzr9Esp6ft8l92LgDruh1w2ss"
+      }
+    },
+    {
+      "name": "notion-resolve-suggested-edit",
+      "summary": "{action} suggested edit {suggested_edit_url}",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "RKrPGsCoGZ9oDecWusiCKo0-rOsJRMpxNI_9T5gqfCM"
+      }
+    },
+    {
+      "name": "notion-view-version",
+      "summary": "read {page_id|page|url} as of {time}",
+      "riskClass": "read",
+      "fingerprint": "ux0tCMzb4JfOsmmZEZhIel8Yunv9G5pGf5Dn3xWH600",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "ux0tCMzb4JfOsmmZEZhIel8Yunv9G5pGf5Dn3xWH600"
+      }
+    },
+    {
+      "name": "notion-get-version-changes",
+      "summary": "read the changes of {page_id|page|url}[ since {start_time|from}]",
+      "riskClass": "read",
+      "fingerprint": "6WFU5itGptVIzgvyHa-n25I-1BrDkvzWDtOOiclouf4",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "6WFU5itGptVIzgvyHa-n25I-1BrDkvzWDtOOiclouf4"
+      }
+    },
+    {
+      "name": "notion-restore-version",
+      "summary": "restore {page_id|page|url} to its version of {time}[, with its databases: {include_inline_databases}]",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "confirmationArgument": "user_confirmed",
+      "modelNote": "Before you call this tool, call notion-get-version-changes for the same page, from the restore time to now. In the reply that asks for the Approval, list the changes that the restore undoes.",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "38Je2HPMhSGduvWTbbH1Ykqe8CbQaNlc_isIbJhDF7g"
+      }
+    },
+    {
+      "name": "notion-ai-search",
+      "summary": "search Notion and connected apps for {query}",
+      "reasonToKeep": "Notion documents it as a legacy name that is callable but not in tools/list, and a workspace-owned connection can select it (developers.notion.com/guides/mcp/tools-search-reference, read 2026-11-28)."
+    },
+    {
+      "name": "notion-connector-search",
+      "summary": "search connected apps for {question}",
+      "reasonToKeep": "Notion lists it only for a workspace with Business or Enterprise, Notion AI, and a connected source (developers.notion.com/guides/mcp/tools-search-reference, read 2026-11-28)."
+    },
+    {
+      "name": "notion-query-meeting-notes",
+      "summary": "read meeting notes[ matching {query|title|filter.title}]",
+      "riskClass": "read",
+      "fingerprint": "7I1cAp1QPVKA9r4KbcrMmaE_HTB452YiNw8ptCRHaFU",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "7I1cAp1QPVKA9r4KbcrMmaE_HTB452YiNw8ptCRHaFU"
+      }
+    },
+    {
+      "name": "notion-get-self",
+      "summary": "read the connected workspace and user",
+      "riskClass": "read",
+      "fingerprint": "oX5faluk7UOibTewHRHuENOrbXzYBJCH_YBg6x2uiWI",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "oX5faluk7UOibTewHRHuENOrbXzYBJCH_YBg6x2uiWI"
+      }
+    },
+    {
+      "name": "notion-get-teams",
+      "summary": "list teamspaces[ matching {query}]",
+      "riskClass": "read",
+      "fingerprint": "EYndsjgSHEUsdU9AwYcyi09bQPYHl4yM3U_2GWKYx_0",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "EYndsjgSHEUsdU9AwYcyi09bQPYHl4yM3U_2GWKYx_0"
+      }
+    },
+    {
+      "name": "notion-get-groups",
+      "summary": "look up groups[ matching {query}]",
+      "riskClass": "read",
+      "fingerprint": "w-SosXEtzaEKCNziJhMJoVK26m6ilSitjsKaf1oHhok",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "w-SosXEtzaEKCNziJhMJoVK26m6ilSitjsKaf1oHhok"
+      }
+    },
+    {
+      "name": "notion-get-users",
+      "summary": "look up users[ matching {query|user_id}]",
+      "riskClass": "read",
+      "fingerprint": "R7GCfarJPIUBcQyOW5j1PHLF_yqGR7zkBpDBYO__3dE",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "R7GCfarJPIUBcQyOW5j1PHLF_yqGR7zkBpDBYO__3dE"
+      }
+    },
+    {
+      "name": "notion-get-tool-access",
+      "summary": "check tool access[ for {tool_names}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "dBG9NRVwCJgnvoWsjzy4omXOvgIcfDkL7G6SUs63VIg"
+      }
+    },
+    {
+      "name": "notion-list-private-pages",
+      "summary": "list private pages",
+      "riskClass": "read",
+      "fingerprint": "XpBXWm9w6M2lDc0F6mSXhZpSkImAPHvHUxDyPazpdEI",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "XpBXWm9w6M2lDc0F6mSXhZpSkImAPHvHUxDyPazpdEI"
+      }
+    },
+    {
+      "name": "notion-list-shared-pages",
+      "summary": "list shared pages",
+      "riskClass": "read",
+      "fingerprint": "sf6_zeLxXfzb5XHC_0rTLqnbvqQWH42Tmrg0NiB3nds",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "sf6_zeLxXfzb5XHC_0rTLqnbvqQWH42Tmrg0NiB3nds"
+      }
+    },
+    {
+      "name": "notion-list-favorite-pages",
+      "summary": "list favorite pages",
+      "riskClass": "read",
+      "fingerprint": "H4pqp7BRTigWO2bh3mqV-X9MkvMgggPOs7xMppIouBI",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "H4pqp7BRTigWO2bh3mqV-X9MkvMgggPOs7xMppIouBI"
+      }
+    },
+    {
+      "name": "notion-list-recent-pages",
+      "summary": "list recent pages",
+      "riskClass": "read",
+      "fingerprint": "rXbUOwfnMkVjVD7R2NAzH7w0a2g5uygpkPxNjvOR77I",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "rXbUOwfnMkVjVD7R2NAzH7w0a2g5uygpkPxNjvOR77I"
+      }
+    },
+    {
+      "name": "notion-list-page-backlinks",
+      "summary": "list pages that link to {page_id}",
+      "riskClass": "read",
+      "fingerprint": "Q0Dn2dacP12E_H_S1wq6WIx1XuqwxsXxV4fpQZs8lnk",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "Q0Dn2dacP12E_H_S1wq6WIx1XuqwxsXxV4fpQZs8lnk"
+      }
+    },
+    {
+      "name": "notion-convert-page-to-skill",
+      "summary": "turn page {page_url|url|page_id} into a Skill",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "utJKBhA12R0gHVrcUlPJcVJ0rHkwX2IKwEM3JrjTinw"
+      }
+    },
+    {
+      "name": "notion-download-skill",
+      "summary": "download Skill {id|page_id}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "5ChGvDZ6F9iAT-4K05IVA2C5DNvwewsnOOzh_77LAQA"
+      }
+    },
+    {
+      "name": "notion-upload-skill",
+      "summary": "replace page {page_id} with an uploaded Skill: {action}",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "1Ys00SzBoC_G_tH5X-Osodw1jV-XZEVXUMyJfp_Cewg"
+      }
+    },
+    {
+      "name": "notion-get-enabled-skills",
+      "summary": "list enabled Skills",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "UZiACnEkdUEDzLJVKeU2y_kqyKdudmNEzFOSbti8TiE"
+      }
+    },
+    {
+      "name": "notion-update-enabled-skills",
+      "summary": "change enabled Skills[, add {add_skill_urls}][, remove {remove_skill_urls}]",
+      "reasonToKeep": "Notion documents it for a connection that a user authorized with OAuth (developers.notion.com/guides/mcp/tools-skills-agents-reference, read 2026-11-28). The reviewed workspace did not list it, and no check with another workspace was possible."
+    },
+    {
+      "name": "notion-memory-search",
+      "summary": "search saved memories for {query}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "_SRhyUbQlD_ipMXE9IKcqpI7bzqCncpfrm9fmsAZgG0"
+      }
+    },
+    {
+      "name": "notion-search-agents",
+      "summary": "search Custom Agents[ for {query}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "rpUKmVUFGbXI0ja6H3wISZVo34M6g0wIvlP89-YO1_g"
+      }
+    },
+    {
+      "name": "notion-query-sessions",
+      "summary": "list agent sessions",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "wUPpEAP9Ojji7vnOqWCk584HY1DbRS00LCRigitJJ3c"
+      }
+    },
+    {
+      "name": "notion-search-sessions",
+      "summary": "search agent sessions[ for {query}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "k4HdXa1FeIcHMRWAzw7PrEtz9EqK7-A3noqHkAruvFI"
+      }
+    },
+    {
+      "name": "notion-spawn-session",
+      "summary": "start an agent session[ with {agent_url|agent|agent_id}][: {message|prompt|instructions}]",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "AcThtEDsf7QjjPBvsISUF7HLor1WPy8LGuoV72_EoFE"
+      }
+    },
+    {
+      "name": "notion-send-message-to-session",
+      "summary": "send {message|prompt} to session {session_url}",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "tBKCQBgOedeccBqnTd6B5na5SFwbFVsKqZ7zCNWsb5o"
+      }
+    },
+    {
+      "name": "notion-update-skill-settings",
+      "summary": "change settings of Skill {skill_url}[, enabled: {settings.enabled}][, use by connected agents: {settings.use_in_connected_agents}]",
+      "permissionChange": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "hMqyP5DIsePltfZbPd8cED01htFFIcBuL1jpfabkKXs"
+      }
+    },
+    {
+      "name": "notion-get-session-status",
+      "summary": "check session {session_url}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "z02GlbkeR1A8mysdWKC3macNTcEwApduWsEs2xozkqM"
+      }
+    },
+    {
+      "name": "notion-wait-session",
+      "summary": "wait for session {session_url}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "kiQt6Pf7l47InRo6SFItQCNo5hVluhBXqBZmhFNZuFo"
+      }
+    },
+    {
+      "name": "notion-stop-session",
+      "summary": "stop session {session_url}",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "WvZrUFHVhDDr5_rVeyfOc3E5hptPWCvpLT7Uz_NntgM"
+      }
+    },
+    {
+      "name": "notion-list-session-events",
+      "summary": "list the activity of session {session_url}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "EH4cgcR840E914mXrwL-3HlK8kPDeH79LMW7988Xdz8"
+      }
+    },
+    {
+      "name": "notion-read-session-event",
+      "summary": "read an event of session {session_url}",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "1lvDRx9N_QMswgQQJ5VIeHp0riWItDuaZOGMncxKTRY"
+      }
+    },
+    {
+      "name": "notion-calendar-list-calendars",
+      "summary": "list calendars",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "bB9cK9ZS6TsYJsrnlrqHLRUyLRQzpTDwMzyfZoMuzlE"
+      }
+    },
+    {
+      "name": "notion-calendar-list-events",
+      "summary": "list calendar events[ from {timeMin}][ to {timeMax}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "cIO_VXWxzQePYYjQCWGzkl49WbobsqXXejsNcLiZDi4"
+      }
+    },
+    {
+      "name": "notion-calendar-list-coworkers-events",
+      "summary": "read events of coworkers[ from {timeMin}][ to {timeMax}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "jHqx7DXXRBIYqeKxIwmFj-5Qe13TO4TGEmIcetAiDrs"
+      }
+    },
+    {
+      "name": "notion-calendar-list-calendar-resources",
+      "summary": "find rooms and calendar resources[ from {timeMin}][ to {timeMax}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "qNYondJtG1iEpxaIbywPyfcJ29EsXdytxaVTw1_z9Gw"
+      }
+    },
+    {
+      "name": "notion-calendar-list-contacts",
+      "summary": "find contacts[ matching {query}]",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "PLLarZm42R94XVSe8NwaN3yOfVBDgQMXTd9cnRXsiPY"
+      }
+    },
+    {
+      "name": "notion-calendar-create-events",
+      "summary": "create calendar event {events.summary|events.title}[ at {events.start|events.start.dateTime}][ with {events.attendees.email|events.attendees}]",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "p-pY17OKEt2LooH6c00lMJqtyU-iIxYVKeRQWlo95jI"
+      }
+    },
+    {
+      "name": "notion-calendar-update-events",
+      "summary": "change calendar event {updates.event.eventId|updates.event}[: {updates.updateType}][ with {updates.attendees.email|updates.attendees}]",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "8CwAB4BoWMJqJzZazhCWLTf6wci8aeAmfgMh8gYqwnA"
+      }
+    },
+    {
+      "name": "notion-calendar-cancel-events",
+      "summary": "cancel calendar event {events.eventId|events}",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "eB1jqtcL8ItTkpa79fkqRvvyBwfL9R58CZBiDGqTPoI"
+      }
+    },
+    {
+      "name": "notion-complete-mcp-setup",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "o1OzVYkeIJDFMOuEOaMspurgv2J5V1wrm1gLH4ASJhM"
+      }
+    },
+    {
+      "name": "notion-get-setup-guide",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "yh45ZO0lZTWKqtMPAW_X7tbpgDP5XjGBZsgAKl0cAhQ"
+      }
+    },
+    {
+      "name": "notion-get-sidebar-tabs",
+      "drafted": {
+        "annotationRiskClass": "read",
+        "fingerprint": "OQDY4dnislNGqrwNDlIpiQur3h6KxmfC78rPR2aXLMk"
+      }
+    },
+    {
+      "name": "notion-update-page-favorites",
+      "summary": "change Favorites for {page_urls}[, favorite: {favorited}]",
+      "drafted": {
+        "annotationRiskClass": "change",
+        "fingerprint": "bkwt1R87HDmHMSU_cl1EdqilNokasNjFNPRjIelnD4Y"
+      }
+    },
+    {
+      "name": "notion-update-sidebar-tabs",
+      "summary": "replace the whole sidebar tab list with the tabs {tabs.name}",
+      "drafted": {
+        "annotationRiskClass": "needsApproval",
+        "fingerprint": "HyiA9mwZYDO2X8SWXw2zNIPwOoHlgU2C6UMUv-Ad_uQ"
+      }
+    }
+  ]
+}

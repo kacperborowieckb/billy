@@ -1,7 +1,12 @@
 import { Console, Effect } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { readMcpFingerprints } from "./mcp-fingerprints.ts";
+import {
+  readMcpToolDefinitions,
+  renderMcpToolDefinitions,
+} from "./mcp-fingerprints.ts";
+import { mcpProfileDirectory } from "./mcp-profile-file.ts";
+import { writeMcpProfileDraft } from "./mcp-profile-write.ts";
 import { localWorkerUrl, operatorToken } from "./operator.ts";
 
 export const mcpFingerprints = Command.make(
@@ -17,20 +22,33 @@ export const mcpFingerprints = Command.make(
       Flag.withDescription("The Worker URL"),
       Flag.withDefault(localWorkerUrl)
     ),
+    writeProfile: Flag.Boolean("write-profile").pipe(
+      Flag.withDescription(
+        "Draft the tool list into the profile data file of the server and print only what changed since the last draft"
+      ),
+      Flag.withDefault(false)
+    ),
   },
-  ({ owner, connection, url }) =>
+  ({ owner, connection, url, writeProfile }) =>
     Effect.gen(function* mcpFingerprintsCommand() {
       const token = yield* operatorToken;
-      const definitions = yield* readMcpFingerprints({
+      const readDefinitions = readMcpToolDefinitions({
         workerUrl: url,
         token,
         ownerId: owner,
         catalogId: connection,
       });
-      yield* Console.log(definitions);
+      const report = writeProfile
+        ? writeMcpProfileDraft({
+            directory: mcpProfileDirectory,
+            catalogId: connection,
+            readDefinitions,
+          })
+        : readDefinitions.pipe(Effect.map(renderMcpToolDefinitions));
+      yield* Console.log(yield* report);
     })
 ).pipe(
   Command.withDescription(
-    "Fetch the tool list of a connected MCP server again through the Worker's Operator route, and print each tool definition with its fingerprint. Review the definitions, then add the fingerprints to the MCP Catalog entry to pin them. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    "Fetch the tool list of a connected MCP server again through the Worker's Operator route. Print each tool definition with its fingerprint, or with --write-profile update the profile data file of the server. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );

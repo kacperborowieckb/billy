@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
 import { mcpArgumentProblemOf } from "../src/mcp/mcp-arguments.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
@@ -16,7 +17,6 @@ import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
 import type { McpClassifiedTool } from "../src/mcp/mcp-risk-class.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
-import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import { fakeMcpServerUrl } from "./fakes.ts";
 
 const entry = testMcpCatalogEntry(fakeMcpServerUrl);
@@ -378,6 +378,7 @@ const documentedNotionTools = [
   "notion-calendar-list-coworkers-events",
   "notion-calendar-list-events",
   "notion-calendar-update-events",
+  "notion-complete-mcp-setup",
   "notion-connector-search",
   "notion-convert-page-to-skill",
   "notion-convert-to-meetings-database",
@@ -404,6 +405,8 @@ const documentedNotionTools = [
   "notion-get-groups",
   "notion-get-self",
   "notion-get-session-status",
+  "notion-get-setup-guide",
+  "notion-get-sidebar-tabs",
   "notion-get-suggested-edit",
   "notion-get-teams",
   "notion-get-tool-access",
@@ -439,6 +442,8 @@ const documentedNotionTools = [
   "notion-update-enabled-skills",
   "notion-update-folder",
   "notion-update-page",
+  "notion-update-page-favorites",
+  "notion-update-sidebar-tabs",
   "notion-update-skill-settings",
   "notion-update-view",
   "notion-upload-skill",
@@ -468,6 +473,7 @@ const readNotionTools: readonly string[] = [
 ];
 
 const changeNotionTools: ReadonlySet<string> = new Set([
+  "notion-complete-mcp-setup",
   "notion-convert-page-to-skill",
   "notion-convert-to-meetings-database",
   "notion-create-attachment",
@@ -482,6 +488,7 @@ const changeNotionTools: ReadonlySet<string> = new Set([
   "notion-restore-pages",
   "notion-set-discussion-resolved",
   "notion-update-enabled-skills",
+  "notion-update-page-favorites",
   "notion-update-view",
 ]);
 
@@ -505,6 +512,7 @@ const askingNotionTools: ReadonlySet<string> = new Set([
   "notion-update-data-source",
   "notion-update-folder",
   "notion-update-page",
+  "notion-update-sidebar-tabs",
   "notion-update-skill-settings",
   "notion-upload-skill",
 ]);
@@ -662,12 +670,18 @@ describe("the Notion entry of the MCP Catalog", () => {
     }
   );
 
-  it("has a summary template for every tool except search and fetch", () => {
+  it("has a summary template for each tool whose generic line is not clear", () => {
     const withoutTemplate = notionCatalogEntry.tools
       .filter((tool) => tool.summary === undefined)
       .map((tool) => tool.name);
 
-    expect(withoutTemplate).toEqual(["notion-search", "notion-fetch"]);
+    expect(withoutTemplate).toEqual([
+      "notion-search",
+      "notion-fetch",
+      "notion-complete-mcp-setup",
+      "notion-get-setup-guide",
+      "notion-get-sidebar-tabs",
+    ]);
   });
 
   it.each([
@@ -786,6 +800,21 @@ describe("the Notion entry of the MCP Catalog", () => {
         markdown: "Agreed",
       },
       line: 'Notion: comment on page "page-1": "Agreed" in discussion "discussion://d-1"',
+    },
+    {
+      tool: "notion-update-page-favorites",
+      args: { page_urls: ["page-1", "page-2"], favorited: false },
+      line: 'Notion: change Favorites for "page-1" and 1 more, favorite: false',
+    },
+    {
+      tool: "notion-update-sidebar-tabs",
+      args: { tabs: [{ name: "Home" }, { name: "Work" }] },
+      line: 'Notion: replace the whole sidebar tab list with the tabs "Home" and 1 more',
+    },
+    {
+      tool: "notion-complete-mcp-setup",
+      args: { completed_setup: "skills" },
+      line: 'Notion: notion complete mcp setup (completed_setup: "skills")',
     },
   ])("writes the line of $tool from the arguments", ({ tool, args, line }) => {
     expect(mcpApprovalSummaryOf(notionCatalogEntry, tool, args)).toBe(line);

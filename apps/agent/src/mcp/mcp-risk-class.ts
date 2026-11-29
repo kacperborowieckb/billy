@@ -1,10 +1,10 @@
 import { higherRiskClass } from "../approval/risk-class.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import { mcpCallAlwaysAsks } from "./mcp-always-ask.ts";
+import { mcpAnnotationRiskClassOf } from "./mcp-annotation-risk-class.ts";
 import { mcpCatalogToolOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
 import { selectedMcpRiskClassOf } from "./mcp-selected-risk-class.ts";
-import type { McpToolCopy } from "./mcp-tool-copy.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 
 export type McpClassifiedTool = Pick<
@@ -17,16 +17,6 @@ export interface McpClassifiedCall {
   readonly args: Readonly<Record<string, unknown>>;
 }
 
-const riskClassOfAnnotations = ({
-  readOnlyHint,
-  destructiveHint,
-}: McpToolCopy["annotations"]): RiskClass => {
-  if (readOnlyHint === true) {
-    return "read";
-  }
-  return destructiveHint === false ? "change" : "needsApproval";
-};
-
 const changedSinceReview = (
   { fingerprint }: McpCatalogTool,
   tool: McpClassifiedTool
@@ -36,7 +26,7 @@ const profiledRiskClassOf = (
   listed: McpCatalogTool,
   { tool, args }: McpClassifiedCall
 ) => {
-  const annotated = riskClassOfAnnotations(tool.annotations);
+  const annotated = mcpAnnotationRiskClassOf(tool.annotations);
   const profiled =
     selectedMcpRiskClassOf(listed.riskClassBySelection, args) ??
     listed.riskClass ??
@@ -52,7 +42,7 @@ export const mcpRiskClassOf = (
 ): RiskClass => {
   const listed = mcpCatalogToolOf(entry, call.tool.name);
   if (listed === undefined) {
-    return riskClassOfAnnotations(call.tool.annotations);
+    return mcpAnnotationRiskClassOf(call.tool.annotations);
   }
   const profiled = profiledRiskClassOf(listed, call);
   return mcpCallAlwaysAsks(listed, call.args)

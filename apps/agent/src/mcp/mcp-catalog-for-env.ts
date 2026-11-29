@@ -1,14 +1,16 @@
 import type { McpCatalog } from "./mcp-catalog.ts";
-import { mcpCatalogProblems } from "./mcp-catalog.ts";
+import { mcpCatalogEntryOf, mcpCatalogProblems } from "./mcp-catalog.ts";
 import {
   apiKeyTestMcpCatalogEntry,
   clientTestMcpCatalogEntry,
   secondTestMcpCatalogEntry,
   testMcpCatalogEntry,
 } from "./mcp-test-catalog.ts";
-import { notionCatalogEntry } from "./notion/notion-catalog-entry.ts";
+import { reviewedMcpProfiles } from "./profiles/reviewed-profiles.ts";
 
-export const productionMcpCatalog: McpCatalog = [notionCatalogEntry];
+export const productionMcpCatalog: McpCatalog = reviewedMcpProfiles.map(
+  (profile) => mcpCatalogEntryOf(profile)
+);
 
 export const mcpCatalogFor = (env: {
   readonly MCP_TEST_SERVER_URL: string;

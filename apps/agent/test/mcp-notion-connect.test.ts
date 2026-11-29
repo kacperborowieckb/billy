@@ -3,8 +3,8 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
-import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import { fakeMcpServer, fakeTelegram, resetFakes } from "./fakes.ts";
 import { logTextOf } from "./log-text.ts";
 import {
@@ -92,7 +92,7 @@ describe("the log of a tool catalog copy", () => {
     log.mockRestore();
 
     const logged = lines.find((line) => line.includes("MCP tool catalog"));
-    expect(logged).toContain('"toolCount":75');
+    expect(logged).toContain('"toolCount":80');
     expect(logged).toContain('"notInCatalog":["notion-new-tool"]');
     expect(logged).toContain('"catalogToolsNotListed":["notion-get-self"]');
     expect(logged).toMatch(
