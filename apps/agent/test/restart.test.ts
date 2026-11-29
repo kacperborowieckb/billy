@@ -16,6 +16,12 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
+  advanceUntil,
+  advanceWhile,
+  passTime,
+  useFakeClock,
+} from "./fake-clock.ts";
+import {
   fakeBurstWait,
   fakeMetrics,
   fakeModel,
@@ -46,8 +52,6 @@ const inAgent = async <A, E>(
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(effect)
   );
-
-const pause = (millis: number) => scheduler.wait(millis);
 
 const send = (telegramUserId: number, text: string, messageId: number) =>
   telegramWebhook(textUpdate({ fromUserId: telegramUserId, text, messageId }));
@@ -116,9 +120,7 @@ const replyTargets = () =>
   fakeTelegram.sent.map((message) => message.body.reply_parameters?.message_id);
 
 const waitForModelCalls = (count: number) =>
-  vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(count), {
-    timeout: 8000,
-  });
+  advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(count));
 
 const waitForSupersede = (ownerId: string) =>
   vi.waitFor(async () => expect(await supersededCount(ownerId)).toBe(1), {
@@ -164,6 +166,8 @@ const setReminder = {
   },
 } as const;
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -193,7 +197,7 @@ describe(
         restart: { coveredEventIds: ids, newEventIds: [ids[1]] },
       });
 
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await allDone(ownerId, 2);
       expect(replyTargets()).toEqual([2]);
       expect(fakeModel.doGenerateCalls).toHaveLength(2);
@@ -237,7 +241,7 @@ describe(
       await waitForModelCalls(1);
       await send(14_002, "second", 2);
       releaseModel();
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await allDone(ownerId, 2);
 
       const turns = fakeMetrics.dataPoints.filter(
@@ -262,7 +266,7 @@ describe(
       await send(14_003, "and it is at 9", 2);
       releaseModel();
       await waitForSupersede(ownerId);
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await allDone(ownerId, 2);
 
       expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
@@ -290,7 +294,7 @@ describe(
       await send(14_004, "thanks", 2);
       releaseModel();
       await waitForSupersede(ownerId);
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await allDone(ownerId, 2);
 
       expect(await scheduleCount(ownerId)).toBe(1);
@@ -313,7 +317,7 @@ describe(
       await send(14_005, "third", 3);
       releaseSecond();
 
-      await waitForSent(2);
+      await advanceWhile(waitForSent(2));
       await allDone(ownerId, 3);
       expect(await supersededCount(ownerId)).toBe(1);
       expect(replyTargets()).toEqual([2, 3]);
@@ -344,7 +348,7 @@ describe(
       await send(14_006, "fourth", 4);
       releaseThird();
 
-      await waitForSent(2);
+      await advanceWhile(waitForSent(2));
       await allDone(ownerId, 4);
       expect(countOf(await journalTags(ownerId), "Restart")).toBe(2);
       expect(replyTargets()).toEqual([3, 4]);
@@ -357,11 +361,12 @@ describe(
 
       await send(14_007, "first", 1);
       await waitForModelCalls(1);
+      await passTime(100);
       await send(14_007, "second", 2);
-      await pause(1500);
+      await passTime(1500);
       releaseModel();
 
-      await waitForSent(2);
+      await advanceWhile(waitForSent(2));
       await allDone(ownerId, 2);
       expect(await supersededCount(ownerId)).toBe(0);
       expect(replyTargets()).toEqual([1, 2]);
@@ -372,10 +377,10 @@ describe(
       waitBurst(300);
 
       await send(14_008, "first", 1);
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await allDone(ownerId, 1);
       await send(14_008, "second", 2);
-      await waitForSent(2);
+      await advanceWhile(waitForSent(2));
       await allDone(ownerId, 2);
 
       expect(replyTargets()).toEqual([1, 2]);
@@ -402,15 +407,15 @@ describe(
       await send(14_101, "second", 2);
       await abortAllDurableObjects();
       releaseModel();
-      await pause(quietMillis / 3);
+      await passTime(quietMillis / 3);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toEqual([]);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
 
       await waitForSent(1);
       await allDone(ownerId, 2);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
       expect(replyTargets()).toEqual([2]);
@@ -430,15 +435,15 @@ describe(
       await send(14_102, "and it is at 9", 2);
       await abortAllDurableObjects();
       releaseModel();
-      await pause(quietMillis / 3);
+      await passTime(quietMillis / 3);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toEqual([]);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
 
       await waitForSent(1);
       await allDone(ownerId, 2);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
       expect(replyTargets()).toEqual([2]);
@@ -460,15 +465,15 @@ describe(
       await waitForSupersede(ownerId);
       expect(fakeTelegram.sent).toEqual([]);
       await abortAllDurableObjects();
-      await pause(quietMillis / 3);
+      await passTime(quietMillis / 3);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toEqual([]);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
 
       await waitForSent(1);
       await allDone(ownerId, 2);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
       expect(replyTargets()).toEqual([2]);
@@ -489,12 +494,12 @@ describe(
       const releaseSend = fakeTelegram.holdSends();
       releaseModel();
       await waitForSupersede(ownerId);
-      await waitForSent(1);
+      await advanceWhile(waitForSent(1));
       await abortAllDurableObjects();
       releaseSend();
-      await pause(200);
+      await passTime(200);
       await fireAlarm(ownerId);
-      await pause(quietMillis + 100);
+      await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
 
       await vi.waitFor(

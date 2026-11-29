@@ -11,6 +11,7 @@ import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-mes
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -197,6 +198,8 @@ const foldTraces = async (ownerId: string) => {
 const modelCalls = () => fakeModel.doGenerateCalls.length;
 
 vi.setConfig({ testTimeout: 30_000 });
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -488,12 +491,12 @@ describe("a Brief that fails", () => {
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.fireDueSchedules()
     );
-    await vi.waitFor(async () => {
+    await advanceUntil(async () => {
       const traces = await tracesOf(ownerId);
       expect(
         traces.filter((trace) => trace.result === "proactive_message_failed")
       ).toHaveLength(1);
-    }, 20_000);
+    });
     scriptModel([{ say: "Good morning" }]);
 
     await makeBriefDue();
@@ -501,7 +504,7 @@ describe("a Brief that fails", () => {
       instance.fireDueSchedules()
     );
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       "Pick up the cake for Tom"
     );

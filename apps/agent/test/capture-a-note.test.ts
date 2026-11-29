@@ -15,6 +15,7 @@ import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
   fakeReplyPrefix,
@@ -80,6 +81,8 @@ const waitForReplies = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
     timeout: 10_000,
   });
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -183,7 +186,7 @@ describe("Capture a Note", () => {
     ]);
 
     await telegramWebhook(textUpdate({ fromUserId: 7004, text: "buy milk" }));
-    await waitForReplies(1);
+    await advanceWhile(waitForReplies(1));
 
     expect(await notesOf(ownerId)).toHaveLength(1);
     expect(fakeTelegram.sent).toHaveLength(1);
@@ -324,7 +327,7 @@ describe("Capture a Note", () => {
     await abortAllDurableObjects();
     failModel(3);
     releaseModel();
-    await runDurableObjectAlarm(await agentOf(ownerId));
+    await advanceWhile(runDurableObjectAlarm(await agentOf(ownerId)));
     await waitForReplies(1);
 
     expect(await notesOf(ownerId)).toHaveLength(1);

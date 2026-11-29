@@ -10,6 +10,7 @@ import {
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import { removeMcpConnection } from "../src/mcp/receive-mcp-copy.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -47,6 +48,8 @@ import {
 const { oauth } = fakeMcpServer;
 
 const slowTest = 30_000;
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -312,7 +315,7 @@ describe("revocation that does not work", () => {
       const { ownerId } = await connectedOwner();
       oauth.cutRevocationBodies(true);
 
-      expect(await disconnectOf(ownerId)).toEqual({
+      expect(await advanceWhile(disconnectOf(ownerId))).toEqual({
         outcome: "disconnected",
         revocation: "failed",
       });
@@ -553,7 +556,7 @@ describe("a Pending Approval for a disconnected server", () => {
         nowSeconds() - 37
       );
       await goodCallback(state);
-      await vi.waitFor(async () => {
+      await advanceUntil(async () => {
         await runDurableObjectAlarm(await agentOf(ownerId));
         expect(await approvalStatesOf(ownerId)).toEqual(["expired"]);
       });
@@ -874,7 +877,7 @@ describe("a removal that is not acknowledged", () => {
         )
       );
 
-      await vi.waitFor(async () => {
+      await advanceUntil(async () => {
         await runDurableObjectAlarm(await agentOf(ownerId));
         expect(await approvalStatesOf(ownerId)).toEqual(["expired"]);
       });

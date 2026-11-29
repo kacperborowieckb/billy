@@ -27,6 +27,7 @@ import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -260,6 +261,8 @@ const addStorageTrigger = async (ownerId: string, trigger: string) => {
   });
 };
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
   consoleLines.length = 0;
@@ -282,7 +285,7 @@ describe("Failure visibility: each failure kind", () => {
       () => Promise.withResolvers<never>().promise
     );
 
-    await ownerSays(ownerId, 9701);
+    await advanceWhile(ownerSays(ownerId, 9701));
 
     await expectFailureSeen(ownerId, {
       failureKind: "model_timeout",
@@ -298,7 +301,7 @@ describe("Failure visibility: each failure kind", () => {
     const ownerId = await addOwner(9702);
     failEveryModelCall(apiError(429));
 
-    await ownerSays(ownerId, 9702);
+    await advanceWhile(ownerSays(ownerId, 9702));
 
     await expectFailureSeen(ownerId, {
       failureKind: "gateway_error",
@@ -312,7 +315,7 @@ describe("Failure visibility: each failure kind", () => {
     const ownerId = await addOwner(9703);
     failEveryModelCall(apiError(200));
 
-    await ownerSays(ownerId, 9703);
+    await advanceWhile(ownerSays(ownerId, 9703));
 
     await expectFailureSeen(ownerId, {
       failureKind: "invalid_output",
@@ -664,7 +667,7 @@ describe("Failure visibility: the Operator route", () => {
       DateTime.makeUnsafe(first?.recordedAt ?? ""),
       { milliseconds: 1 }
     );
-    await vi.waitFor(async () =>
+    await advanceUntil(async () =>
       expect(
         DateTime.isGreaterThan(
           await Effect.runPromise(DateTime.now),

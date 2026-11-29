@@ -6,6 +6,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram, resetFakes } from "./fakes.ts";
 import {
   addOwner,
@@ -43,7 +44,9 @@ const suspend = (ownerId: string) =>
 const sameLengthWrongSecret = () =>
   `${env.TELEGRAM_WEBHOOK_SECRET.slice(0, -1)}!`;
 
-const settle = () => scheduler.wait(200);
+const settle = () => passTime(3000);
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();

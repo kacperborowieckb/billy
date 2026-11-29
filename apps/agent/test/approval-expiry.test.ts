@@ -12,6 +12,7 @@ import {
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -105,10 +106,12 @@ const makeDue = (ownerId: string, pendingApprovalId: string) =>
     pendingApprovalId
   );
 
-const fireTheAlarm = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.fireDueSchedules()
+const fireTheAlarm = async (ownerId: string) => {
+  const agent = await agentOf(ownerId);
+  await advanceWhile(
+    runInDurableObject(agent, (instance) => instance.fireDueSchedules())
   );
+};
 
 const waitFor = (check: () => unknown) =>
   vi.waitFor(check, { timeout: 10_000 });
@@ -175,6 +178,8 @@ const askForReminder = async (userId: number) => {
   };
 };
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -226,7 +231,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     fakeTelegram.refuseNextEdits(1);
     await makeDue(ownerId, id);
 
-    await fireTheAlarm(ownerId);
+    await advanceWhile(fireTheAlarm(ownerId));
 
     expect(fakeTelegram.edits).toHaveLength(2);
     expect(fakeTelegram.edits[1]?.body).toEqual({

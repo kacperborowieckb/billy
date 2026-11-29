@@ -11,6 +11,7 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -27,8 +28,6 @@ import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
-
-const pause = (millis: number) => scheduler.wait(millis);
 
 const send = (telegramUserId: number, text: string, messageId: number) =>
   telegramWebhook(textUpdate({ fromUserId: telegramUserId, text, messageId }));
@@ -59,6 +58,8 @@ const waitBurst = (quietMillis: number, maxWaitMillis = 60_000) => {
   fakeBurstWait.maxWaitMillis = maxWaitMillis;
 };
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -79,11 +80,9 @@ describe(
       expect(fakeModel.doGenerateCalls).toEqual([]);
       expect(fakeTelegram.sent).toEqual([]);
 
-      await pause(1600);
+      await passTime(1600);
       await fireAlarm(ownerId);
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-        timeout: 5000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
       expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual(
         burstInputTexts("first", "second", "third")
@@ -95,11 +94,9 @@ describe(
       expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
 
       await send(13_101, "fourth", 64);
-      await pause(1600);
+      await passTime(1600);
       await fireAlarm(ownerId);
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-        timeout: 5000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
       expect(fakeModel.doGenerateCalls).toHaveLength(2);
       expect(ownerTextsOf(fakeModel.doGenerateCalls[1]?.prompt ?? [])).toEqual([
         ...burstInputTexts("first", "second", "third"),
@@ -127,7 +124,7 @@ describe(
           firstCallAt === undefined && fakeModel.doGenerateCalls.length > 0
             ? Date.now()
             : firstCallAt;
-        await pause(250);
+        await passTime(250);
         return stream(messageId + 1, calledAt);
       };
       const { lastId, firstCallAt } = await stream(101, undefined);
@@ -143,13 +140,10 @@ describe(
       expect(firstInputs.length).toBeGreaterThan(1);
       expect(firstInputs.length).toBeLessThan(sentDuringStream);
       await fireAlarm(ownerId);
-      await vi.waitFor(
-        async () => {
-          const states = await eventStates(ownerId);
-          expect(states.every((state) => state === "done")).toBe(true);
-        },
-        { timeout: 10_000 }
-      );
+      await advanceUntil(async () => {
+        const states = await eventStates(ownerId);
+        expect(states.every((state) => state === "done")).toBe(true);
+      });
     });
 
     it("keeps typing on while the burst waits, from each message until the Turn starts", async () => {
@@ -168,11 +162,9 @@ describe(
       await vi.waitFor(() => expect(fakeTelegram.chatActions).toHaveLength(2));
       expect(fakeModel.doGenerateCalls).toEqual([]);
 
-      await pause(1600);
+      await passTime(1600);
       await fireAlarm(ownerId);
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-        timeout: 5000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
       expect(fakeTelegram.chatActionsAtModelCalls[0]).toBeGreaterThanOrEqual(3);
     });
 
@@ -182,18 +174,16 @@ describe(
       const releaseModel = holdModel();
 
       await send(13_107, "first", 97);
-      await vi.waitFor(
-        () => expect(fakeModel.doGenerateCalls).toHaveLength(1),
-        { timeout: 5000 }
+      await advanceUntil(() =>
+        expect(fakeModel.doGenerateCalls).toHaveLength(1)
       );
+      await passTime(100);
       await send(13_107, "second", 98);
-      await pause(1000);
+      await passTime(1000);
       const releasedAt = Date.now();
       releaseModel();
 
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-        timeout: 10_000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
       expect(Date.now() - releasedAt).toBeLessThan(5000);
       expect(
         fakeTelegram.sent.map(
@@ -223,22 +213,19 @@ describe(
           })
         )
       );
-      await vi.waitFor(
-        () => expect(fakeModel.doGenerateCalls).toHaveLength(1),
-        { timeout: 3000 }
+      await advanceUntil(() =>
+        expect(fakeModel.doGenerateCalls).toHaveLength(1)
       );
-      await pause(3000);
+      await passTime(3000);
       const releasedAt = Date.now();
       releaseModel();
 
-      await vi.waitFor(
-        () =>
-          expect(
-            fakeTelegram.sent.map(
-              (message) => message.body.reply_parameters?.message_id
-            )
-          ).toContain(99),
-        { timeout: 10_000 }
+      await advanceUntil(() =>
+        expect(
+          fakeTelegram.sent.map(
+            (message) => message.body.reply_parameters?.message_id
+          )
+        ).toContain(99)
       );
       expect(Date.now() - releasedAt).toBeLessThan(5000);
       expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual([
@@ -259,11 +246,9 @@ describe(
 
       await send(13_104, "keep: dentist on Friday", 81);
       await send(13_104, "actually Thursday, not Friday", 82);
-      await pause(1100);
+      await passTime(1100);
       await fireAlarm(ownerId);
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-        timeout: 5000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
 
       const [call] = fakeModel.doGenerateCalls;
       expect(ownerTextsOf(call?.prompt ?? [])).toEqual(
@@ -285,15 +270,13 @@ describe(
       await send(13_105, "first", 91);
       await send(13_105, "second", 92);
       await abortAllDurableObjects();
-      await pause(1600);
+      await passTime(1600);
       await fireAlarm(ownerId);
 
-      await vi.waitFor(
-        async () =>
-          expect(await eventStates(ownerId)).toEqual(["done", "done"]),
-        { timeout: 5000 }
+      await advanceUntil(async () =>
+        expect(await eventStates(ownerId)).toEqual(["done", "done"])
       );
-      await pause(1500);
+      await passTime(1500);
       await fireAlarm(ownerId);
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
       expect(fakeTelegram.sent).toHaveLength(1);
@@ -326,19 +309,15 @@ describe(
           )
       );
 
-      await vi.waitFor(
-        () =>
-          expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual(
-            ["Stretch"]
-          ),
-        { timeout: 3000 }
+      await advanceUntil(() =>
+        expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
+          "Stretch",
+        ])
       );
       expect(Date.now() - dueAt).toBeLessThan(2000);
       expect(fakeModel.doGenerateCalls).toEqual([]);
 
-      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
-        timeout: 6000,
-      });
+      await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(2));
       expect(fakeTelegram.sent[1]?.body).toMatchObject({
         text: `${fakeReplyPrefix}hello`,
         reply_parameters: { message_id: 95 },

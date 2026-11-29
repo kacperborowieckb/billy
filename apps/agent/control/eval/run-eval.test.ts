@@ -41,6 +41,7 @@ const runFakeEval = (
         cases,
         k,
         telegram: fakes,
+        burstQuietMillis: 0,
         model: {
           aiGatewayUrl: fakes.aiGatewayUrl,
           aiGatewayToken: "local-eval-token",

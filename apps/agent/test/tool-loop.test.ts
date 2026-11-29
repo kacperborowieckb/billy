@@ -23,6 +23,7 @@ import {
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -66,6 +67,8 @@ const promptPartTypes = (callIndex: number) =>
       ? []
       : message.content.map((part) => part.type)
   );
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -127,7 +130,7 @@ describe("Tool loop", () => {
     ]);
 
     await telegramWebhook(textUpdate({ fromUserId: 9007, text: "keep red" }));
-    await waitForReplies(1);
+    await advanceWhile(waitForReplies(1));
 
     expect(fakeTool.kept).toEqual(["red"]);
     expect(fakeTelegram.sent[0]?.body.text).toBe("Kept red");

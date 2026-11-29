@@ -26,6 +26,7 @@ import {
 } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -165,6 +166,8 @@ const fireTheAlarm = async (ownerId: string) =>
     instance.fireDueSchedules()
   );
 
+useFakeClock();
+
 beforeEach(() => {
   resetFakes();
 });
@@ -240,9 +243,7 @@ describe("set_schedule", () => {
 
     await owner(9003, "remind me Thursday at 9 to buy the gift");
 
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 15_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toHaveLength(1);
     const journalTags = await journalTagsOf(ownerId);
     expect(journalTags.filter((tag) => tag === "ScheduleSet")).toHaveLength(1);

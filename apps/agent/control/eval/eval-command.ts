@@ -41,13 +41,15 @@ export const runEval = ({
   k,
   telegram,
   model,
+  burstQuietMillis,
 }: {
   readonly cases: readonly EvalCase[];
   readonly k: number;
   readonly telegram: FakeTelegramApi;
   readonly model: ModelAccess;
+  readonly burstQuietMillis?: number;
 }) =>
-  startLocalEvalAgent({ telegram, model }).pipe(
+  startLocalEvalAgent({ telegram, model, burstQuietMillis }).pipe(
     Effect.flatMap((agent) =>
       Effect.all(cases.map((evalCase) => runEvalCase(agent, evalCase, k)))
     )

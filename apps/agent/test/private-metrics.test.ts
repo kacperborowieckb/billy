@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeMetrics, failModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -8,6 +9,8 @@ const waitForDataPoints = (count: number) =>
   vi.waitFor(() => expect(fakeMetrics.dataPoints).toHaveLength(count), {
     timeout: 10_000,
   });
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -46,7 +49,7 @@ describe("Private metrics", () => {
     failModel(3);
 
     await telegramWebhook(textUpdate({ fromUserId: 9002, text: "Hello" }));
-    await waitForDataPoints(1);
+    await advanceWhile(waitForDataPoints(1));
 
     const [point] = fakeMetrics.dataPoints;
     expect(point?.indexes).toEqual([ownerId]);
