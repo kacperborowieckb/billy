@@ -118,10 +118,10 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
         sourceConnections,
       }),
     })
-    .pipe(Effect.map(Option.map((text) => redactor.redact(text))));
-  if (Option.exists(ownerSummary, (text) => !fitsOneApprovalRow(text))) {
-    return refused(summaryTooLongRefusal);
-  }
+    .pipe(
+      Effect.map(Option.map((text) => redactor.redact(text))),
+      Effect.map(Option.filter(fitsOneApprovalRow))
+    );
   const now = yield* DateTime.now;
   const draft = yield* pendingApprovals.draft({
     turnEventId,

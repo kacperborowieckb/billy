@@ -6,7 +6,11 @@ import { shownMcpChangesIn } from "../src/mcp/mcp-change-summary.ts";
 import { quotedServiceText } from "../src/mcp/mcp-line-text.ts";
 
 const shownChanges = (result: unknown) =>
-  Option.getOrUndefined(shownMcpChangesIn(JSON.stringify(result)));
+  Option.getOrUndefined(
+    shownMcpChangesIn(JSON.stringify(result)).pipe(
+      Option.map((changes) => changes.join("; "))
+    )
+  );
 
 describe("Text from a service in an Approval line", () => {
   it.each([

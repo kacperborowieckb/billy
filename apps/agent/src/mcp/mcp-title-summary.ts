@@ -9,22 +9,20 @@ const maxShownTitleCharacters = 60;
 const maxShownIdCharacters = 60;
 
 const decodeRecord = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
 );
+
+const decodeTitle = Schema.decodeUnknownOption(Schema.String);
 
 export const quotedTitleIn = (
   resultText: string,
   titleField: string
 ): Option.Option<string> =>
   decodeRecord(resultText).pipe(
-    Option.flatMap((record) => {
-      const title = record[titleField];
-      return typeof title === "string"
-        ? Option.fromNullishOr(
-            quotedServiceText(title, maxShownTitleCharacters)
-          )
-        : Option.none();
-    })
+    Option.flatMap((record) => decodeTitle(record[titleField])),
+    Option.flatMap((title) =>
+      Option.fromNullishOr(quotedServiceText(title, maxShownTitleCharacters))
+    )
   );
 
 export interface TitledTarget {

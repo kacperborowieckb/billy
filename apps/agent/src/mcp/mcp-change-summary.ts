@@ -1,5 +1,6 @@
 import { Option, Predicate, Schema } from "effect";
 
+import { fitsOneApprovalRow } from "../approval/approval-summary.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
 
 const maxShownChanges = 8;
@@ -9,26 +10,46 @@ const maxShownContributors = 2;
 
 const keysThatHoldNoText = /^(?:id|type|url)$|_(?:id|ids|url|time|at)$/u;
 
-const decodeJson = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Unknown)
-);
-
-type JsonObject = Readonly<Record<string, unknown>>;
-
-const isChangeRecord = (value: unknown): value is JsonObject =>
-  Predicate.isObject(value) &&
-  (Object.hasOwn(value, "before") || Object.hasOwn(value, "after"));
-
-const changeListsIn = (value: unknown): readonly unknown[] => {
-  if (Array.isArray(value)) {
-    return value.some(isChangeRecord) ? value : value.flatMap(changeListsIn);
-  }
-  return Predicate.isObject(value)
-    ? Object.values(value).flatMap(changeListsIn)
-    : [];
+const contributorsField = {
+  contributors: Schema.optionalKey(Schema.Json),
 };
 
-const textsIn = (value: unknown): readonly string[] => {
+const ChangeSchema = Schema.Union([
+  Schema.Struct({
+    before: Schema.Json,
+    after: Schema.optionalKey(Schema.Json),
+    ...contributorsField,
+  }),
+  Schema.Struct({
+    before: Schema.optionalKey(Schema.Json),
+    after: Schema.Json,
+    ...contributorsField,
+  }),
+]);
+
+const decodeReply = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Json)
+);
+
+const decodeChange = Schema.decodeUnknownOption(ChangeSchema);
+
+const decodeContributors = Schema.decodeUnknownOption(
+  Schema.Array(Schema.Json)
+);
+
+const isChange = Schema.is(ChangeSchema);
+
+const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
+  Predicate.isObject(value);
+
+const changeListsIn = (value: Schema.Json): readonly Schema.Json[] => {
+  if (Array.isArray(value)) {
+    return value.some(isChange) ? value : value.flatMap(changeListsIn);
+  }
+  return isJsonObject(value) ? Object.values(value).flatMap(changeListsIn) : [];
+};
+
+const textsIn = (value: Schema.Json): readonly string[] => {
   if (Predicate.isString(value)) {
     return [value];
   }
@@ -38,18 +59,21 @@ const textsIn = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) {
     return value.flatMap(textsIn);
   }
-  return Predicate.isObject(value)
+  return isJsonObject(value)
     ? Object.entries(value).flatMap(([key, member]) =>
         keysThatHoldNoText.test(key) ? [] : textsIn(member)
       )
     : [];
 };
 
-const quotedTextOf = (value: unknown, maxCharacters: number) =>
-  quotedServiceText(textsIn(value).join(" "), maxCharacters);
+const quotedTextOf = (value: Schema.Json | undefined, maxCharacters: number) =>
+  quotedServiceText(textsIn(value ?? null).join(" "), maxCharacters);
 
-const contributorsText = (contributors: unknown) => {
-  const names = (Array.isArray(contributors) ? contributors : []).flatMap(
+const contributorsText = (contributors: Schema.Json | undefined) => {
+  const names = Option.getOrElse(
+    decodeContributors(contributors),
+    () => []
+  ).flatMap(
     (contributor) =>
       quotedTextOf(contributor, maxShownContributorCharacters) ?? []
   );
@@ -72,46 +96,57 @@ const effectText = (before: string | undefined, after: string | undefined) => {
 
 const unshownChange = "a change that code cannot show";
 
-const shownChangeOf = (change: unknown) => {
-  if (!isChangeRecord(change)) {
-    return Option.none<string>();
-  }
-  const effect = effectText(
-    quotedTextOf(change["before"], maxShownTextCharacters),
-    quotedTextOf(change["after"], maxShownTextCharacters)
+const shownChangeOf = (entry: Schema.Json) =>
+  decodeChange(entry).pipe(
+    Option.flatMap(({ before, after, contributors }) =>
+      Option.fromNullishOr(
+        effectText(
+          quotedTextOf(before, maxShownTextCharacters),
+          quotedTextOf(after, maxShownTextCharacters)
+        )
+      ).pipe(Option.map((text) => `${text}${contributorsText(contributors)}`))
+    )
   );
-  return Option.fromNullishOr(effect).pipe(
-    Option.map((text) => `${text}${contributorsText(change["contributors"])}`)
-  );
-};
 
 export const shownMcpChangesIn = (
   resultText: string
-): Option.Option<string> => {
-  const changes = Option.match(decodeJson(resultText), {
+): Option.Option<readonly string[]> => {
+  const changes = Option.match(decodeReply(resultText), {
     onNone: () => [],
     onSome: changeListsIn,
   }).map(shownChangeOf);
-  if (!changes.some(Option.isSome)) {
-    return Option.none();
-  }
-  const more = changes.length - maxShownChanges;
-  return Option.some(
-    [
-      ...changes
-        .slice(0, maxShownChanges)
-        .map(Option.getOrElse(() => unshownChange)),
-      ...(more > 0 ? [`and ${more} more`] : []),
-    ].join("; ")
-  );
+  return changes.some(Option.isSome)
+    ? Option.some(changes.map(Option.getOrElse(() => unshownChange)))
+    : Option.none();
 };
 
 export interface ChangeSummary {
   readonly summary: string;
   readonly displayName: string;
   readonly note: string;
-  readonly shownChanges: Option.Option<string>;
+  readonly shownChanges: Option.Option<readonly string[]>;
 }
+
+const listedChangesOf = (changes: readonly string[], listedCount: number) => {
+  const more = changes.length - listedCount;
+  return [
+    ...changes.slice(0, listedCount),
+    ...(more > 0 ? [`and ${more} more`] : []),
+  ].join("; ");
+};
+
+const fittingChangeLineOf = (
+  changes: readonly string[],
+  lineOf: (listedChanges: string) => string
+) => {
+  let listedCount = Math.min(changes.length, maxShownChanges);
+  let line = lineOf(listedChangesOf(changes, listedCount));
+  while (listedCount > 0 && !fitsOneApprovalRow(line)) {
+    listedCount -= 1;
+    line = lineOf(listedChangesOf(changes, listedCount));
+  }
+  return line;
+};
 
 export const mcpChangeSummaryOf = ({
   summary,
@@ -122,5 +157,9 @@ export const mcpChangeSummaryOf = ({
   Option.match(shownChanges, {
     onNone: () => `${summary} (code could not read the changes). ${note}`,
     onSome: (changes) =>
-      `${summary}. It undoes (changes from ${displayName}): ${changes}. ${note}`,
+      fittingChangeLineOf(
+        changes,
+        (listed) =>
+          `${summary}. It undoes (changes from ${displayName}): ${listed}. ${note}`
+      ),
   });

@@ -272,6 +272,18 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     expect(shownLine()).toContain("(titles from Notion), and 3 more");
   });
 
+  it("fits 20 long titles in one Approval line", async () => {
+    answerEveryFetchWith(titled("\u{1F9AB}".repeat(500)));
+    const pageIds = Array.from({ length: 23 }, (_, index) => `page-${index}`);
+
+    await askForCall(9717, deletePages(pageIds));
+
+    expect(shownLine()?.length).toBeLessThanOrEqual(
+      waitingLine("").length + 3500
+    );
+    expect(shownLine()).toContain("(titles from Notion), and 3 more");
+  });
+
   it("reads nothing with a definition of the read tool that is not pinned", async () => {
     fakeMcpServer.useTools(
       fakeNotionTools.map((tool) =>
@@ -397,6 +409,27 @@ describe(
 
       expect(shownLine()).toContain('added "line 7"; and 3 more. ');
       expect(shownLine()).not.toContain("line 8");
+    });
+
+    it("shows fewer changes when long text from Notion does not fit one Approval line, and still asks", async () => {
+      const wide = "\u{1F9AB}".repeat(60);
+      answerChangesWith(
+        Array.from({ length: 11 }, () => ({
+          before: wide,
+          after: wide,
+          contributors: [wide, wide],
+        }))
+      );
+
+      const { ownerId } = await askForCall(9726, restore);
+
+      const line = shownLine() ?? "";
+      const shownCount = line.split('changed "').length - 1;
+      expect(line.length).toBeLessThanOrEqual(waitingLine("").length + 3500);
+      expect(shownCount).toBeGreaterThan(0);
+      expect(shownCount).toBeLessThan(8);
+      expect(line).toContain(`; and ${11 - shownCount} more. ${restoreNote}`);
+      expect(await approvalsOf(ownerId)).toHaveLength(1);
     });
 
     it.each([

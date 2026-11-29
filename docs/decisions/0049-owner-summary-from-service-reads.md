@@ -40,7 +40,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 - Text from the server is in double quotes, on one line, and cut. Code removes control, format, private, unassigned, and other invisible characters, and replaces each quotation mark and backslash with an apostrophe, so the text cannot end its quotes.
 - The line names the server after the text: `Notion: move to Trash the page "Shopping list" (title from Notion)`.
-- A restore line starts with the summary, then `It undoes (changes from Notion):` and at most 8 changes with up to 2 contributors each, then `and N more`. It ends with fixed words of the profile: the restore undoes every edit after that time, also the edits of other people, and removes later comments, and the line shows no comments and no changes inside inline databases.
+- A restore line starts with the summary, then `It undoes (changes from Notion):` and at most 8 changes with up to 2 contributors each, then `and N more`. When long text would make the line longer than one Approval row, code lists fewer changes and counts the others. Text from the server never makes code refuse the call. It ends with fixed words of the profile: the restore undoes every edit after that time, also the edits of other people, and removes later comments, and the line shows no comments and no changes inside inline databases.
 - Code takes each entry of a list in which an entry has `before` or `after`. An entry whose text code cannot read is counted and shown as a change that code cannot show.
 
 ### A failed read
