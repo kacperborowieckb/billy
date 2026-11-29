@@ -578,7 +578,7 @@ The catalog entry names the scopes and the provider parameters of the sign-in (`
 
 An entry with `signIn` `ApiKey` needs no Operator step. The Owner enters the key on the consent page.
 
-An Instance with no client for a `PreRegisteredClient` entry sends no Connect button for it. The Owner Context Block lists the entry as not set up on this Instance, and "connect <service>" gives the Owner the line "<service> is not set up on this Instance."
+An Instance with no client for a `PreRegisteredClient` entry sends no Connect button for it. The Owner Context Block lists the entry as not set up on this Instance. Then "connect <service>" gives the Owner the line "<service> is not set up on this Instance."
 
 ### Google Calendar
 
