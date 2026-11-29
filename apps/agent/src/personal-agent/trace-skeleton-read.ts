@@ -88,18 +88,17 @@ const journalFactsOf = Effect.fnUntraced(function* journalFactsOf(
         return [];
       }
       const connection = connectionOf(record.catalogId);
-      return connection === undefined
-        ? []
-        : [
-            {
-              connection: record.catalogId,
-              tool: connection.toolNames.has(record.tool)
-                ? record.tool
-                : "unknown",
-              riskClass: record.riskClass,
-              status: record.status,
-            },
-          ];
+      return [
+        {
+          connection: connection === undefined ? "unknown" : record.catalogId,
+          tool:
+            connection?.toolNames.has(record.tool) === true
+              ? record.tool
+              : "unknown",
+          riskClass: record.riskClass,
+          status: record.status,
+        },
+      ];
     }),
   };
 });

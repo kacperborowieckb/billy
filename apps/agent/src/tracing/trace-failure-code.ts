@@ -12,7 +12,10 @@ import {
   unsupportedInputReason,
 } from "../mcp/mcp-server-question-call.ts";
 import { frozenInputMismatchMessage } from "../model-gateway/agent-tool.ts";
-import { untrustedContentOpening } from "../notes/note.ts";
+import {
+  untrustedContentClosing,
+  untrustedContentOpening,
+} from "../notes/note.ts";
 
 const failureCodes = [
   ["definition_changed", definitionChangedNotice],
@@ -47,13 +50,31 @@ const failureCodes = [
     "did not finish. Tell the Owner that it is not confirmed",
   ],
   ["too_many_matches", "There are many matches"],
-  ["service_error", untrustedContentOpening],
 ] as const;
 
-export type TraceFailureCode = (typeof failureCodes)[number][0] | "other";
+export type TraceFailureCode =
+  | (typeof failureCodes)[number][0]
+  | "service_error"
+  | "other";
 
-export const traceFailureCodeOf = (text: string): TraceFailureCode =>
-  failureCodes.find(([, fragment]) => text.includes(fragment))?.[0] ?? "other";
+const escapedPattern = (text: string) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+const untrustedBlockPattern = new RegExp(
+  `${escapedPattern(untrustedContentOpening)}[\\s\\S]*?(?:${escapedPattern(untrustedContentClosing)}|$)`,
+  "gu"
+);
+
+export const traceFailureCodeOf = (text: string): TraceFailureCode => {
+  const codeText = text.replaceAll(untrustedBlockPattern, "");
+  const code = failureCodes.find(([, fragment]) =>
+    codeText.includes(fragment)
+  )?.[0];
+  if (code !== undefined) {
+    return code;
+  }
+  return codeText === text ? "other" : "service_error";
+};
 
 export const waitsForApproval = (output: string) =>
   pendingApprovalIdOfOutput(output) !== undefined;
