@@ -18,6 +18,7 @@ uniform float cell;
 uniform float time;
 uniform float sunX;
 uniform vec3 sky;
+uniform vec3 glint;
 out vec4 color;
 
 float hash(vec2 point) {
@@ -37,7 +38,7 @@ void main() {
   float glintWidth = 3.5 - row * 0.15;
   float glintEdge = abs(grid.x - sunX + sin(row * 1.3 + time * 2.0) * 1.5);
   if (row > 1.0 && glintEdge < glintWidth && hash(grid + tick) > 0.55) {
-    water = mix(water, vec3(1.0), 0.85);
+    water = mix(water, glint, 0.85);
   }
   color = vec4(water, 1.0);
 }`;
@@ -96,6 +97,25 @@ const tokenColor = (element: HTMLElement, token: string) => {
   return [red / 255, green / 255, blue / 255] as const;
 };
 
+const brightestColour = (art: HTMLCanvasElement) => {
+  const pixels =
+    art.getContext("2d")?.getImageData(0, 0, art.width, art.height).data ??
+    new Uint8ClampedArray();
+  let best = [1, 1, 1] as [number, number, number];
+  let bestLight = -1;
+  for (let index = 0; index < pixels.length; index += 4) {
+    const red = pixels[index] ?? 0;
+    const green = pixels[index + 1] ?? 0;
+    const blue = pixels[index + 2] ?? 0;
+    const light = red + green + blue;
+    if (light > bestLight) {
+      bestLight = light;
+      best = [red / 255, green / 255, blue / 255];
+    }
+  }
+  return best;
+};
+
 export interface WaterInputs {
   sunX: () => number;
   sky: () => string;
@@ -112,6 +132,7 @@ export const startWater = async (
     return null;
   }
   const art = await loadArt();
+  const glint = brightestColour(art);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -135,6 +156,7 @@ export const startWater = async (
   const at = {
     cell: uniform("cell"),
     size: uniform("size"),
+    glint: uniform("glint"),
     sky: uniform("sky"),
     sunX: uniform("sunX"),
     time: uniform("time"),
@@ -166,6 +188,7 @@ export const startWater = async (
     gl.uniform1f(at.time, now / 1000);
     gl.uniform1f(at.sunX, inputs.sunX() / cellCss);
     gl.uniform3f(at.sky, ...sky);
+    gl.uniform3f(at.glint, ...glint);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 

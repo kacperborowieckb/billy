@@ -126,8 +126,8 @@ import { billy, icons, world } from "../art";
   }
 
   .cloud {
-    --parallax-from: -16px;
-    --parallax-to: 24px;
+    --parallax-from: calc(var(--parallax-near) * -0.5);
+    --parallax-to: var(--parallax-near);
     position: absolute;
     inset-block-start: 196px;
     inset-inline-end: -16px;
@@ -137,19 +137,19 @@ import { billy, icons, world } from "../art";
   }
 
   .sun {
-    --parallax-from: -16px;
-    --parallax-to: 24px;
+    --parallax-from: calc(var(--parallax-near) * -0.5);
+    --parallax-to: var(--parallax-near);
     position: absolute;
     inset-block-start: 222px;
     inset-inline-end: 28px;
   }
 
   .win {
-    --parallax-from: 28px;
-    --parallax-to: -28px;
+    --parallax-from: var(--parallax-near);
+    --parallax-to: calc(var(--parallax-near) * -1);
     position: absolute;
     inset: 34px 22px auto;
-    block-size: 244px;
+    block-size: var(--size-keep-window);
     overflow: hidden;
     z-index: 1;
     padding: 14px;
@@ -177,7 +177,7 @@ import { billy, icons, world } from "../art";
   }
 
   .mini {
-    block-size: 182px;
+    block-size: var(--size-keep-thread);
     padding: 0;
   }
 

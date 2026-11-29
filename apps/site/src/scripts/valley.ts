@@ -42,37 +42,48 @@ const arc = (stage: HTMLElement, from: number, to: number) =>
 
 const createSun = (stage: HTMLElement, sun: HTMLElement) => {
   let along = 0;
+  let motion: Animation | undefined;
 
   const place = (to: number) => {
     along = to;
-    for (const animation of sun.getAnimations()) {
-      animation.cancel();
-    }
+    motion?.cancel();
+    motion = undefined;
     sun.style.transform = sunTransform(stage, to);
   };
 
   const moveTo = (to: number) => {
+    if (to === along && motion) {
+      motion.play();
+      return;
+    }
     const duration = sunDuration(stage);
     if (duration === 0 || to === along) {
       place(to);
       return;
     }
-    const frames =
-      to > along
-        ? arc(stage, along, to)
-        : [
-            ...arc(stage, along, 1 + belowHorizon),
-            ...arc(stage, -belowHorizon, to),
-          ];
-    const easing = to > along ? "ease-in-out" : "linear";
+    const forward = to > along;
+    const frames = forward
+      ? arc(stage, along, to)
+      : [
+          ...arc(stage, along, 1 + belowHorizon),
+          ...arc(stage, -belowHorizon, to),
+        ];
     place(to);
-    sun.animate(frames, {
-      duration: to > along ? duration : duration * 2,
-      easing,
+    const current = sun.animate(frames, {
+      duration: forward ? duration : duration * 2,
+      easing: forward ? "ease-in-out" : "linear",
+    });
+    motion = current;
+    current.addEventListener("finish", () => {
+      if (motion === current) {
+        motion = undefined;
+      }
     });
   };
 
-  return { place, moveTo, current: () => along };
+  const hold = () => motion?.pause();
+
+  return { current: () => along, hold, moveTo, place };
 };
 
 const startValleyWater = (stage: HTMLElement) => {
@@ -146,6 +157,7 @@ export const startValley = () => {
   // The resting picture: the finished morning.
   const rest = () => {
     loop += 1;
+    sun.hold();
     window.clearTimeout(greeting);
     chat.stop();
     if (isReduced()) {

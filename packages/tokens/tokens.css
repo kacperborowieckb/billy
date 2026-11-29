@@ -76,6 +76,9 @@
   --space-7: 48px;
   --space-8: 64px;
   --space-9: 120px;
+  --parallax-near: 24px;
+  --parallax-mid: 48px;
+  --parallax-far: 160px;
   --radius-tail: 6px;
   --radius-sm: 7px;
   --radius-md: 12px;
@@ -97,6 +100,8 @@
   --size-avatar: 44px;
   --size-page: 1280px;
   --size-measure: 600px;
+  --size-keep-window: 244px;
+  --size-keep-thread: 182px;
   --duration-quick: 150ms;
   --duration-standard: 250ms;
   --duration-greet: 500ms;
@@ -109,6 +114,12 @@
   --duration-bob: 9000ms;
   --duration-flow: 16000ms;
   --duration-drift: 110000ms;
+  --duration-flap: 420ms;
+  --duration-flight: 26000ms;
+  --duration-sway: 3600ms;
+  --duration-leap: 11000ms;
+  --duration-glow: 3200ms;
+  --duration-raft: 4200ms;
   --easing-drift: cubic-bezier(0, 0, 1, 1);
   --easing-float: cubic-bezier(0.37, 0, 0.63, 1);
   --easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -211,6 +222,12 @@
     --duration-bob: 0ms;
     --duration-flow: 0ms;
     --duration-drift: 0ms;
+    --duration-flap: 0ms;
+    --duration-flight: 0ms;
+    --duration-sway: 0ms;
+    --duration-leap: 0ms;
+    --duration-glow: 0ms;
+    --duration-raft: 0ms;
     --duration-send: 0ms;
     --duration-receive: 0ms;
     --duration-sky: 0ms;

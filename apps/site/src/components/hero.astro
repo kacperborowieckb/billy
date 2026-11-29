@@ -11,15 +11,15 @@ import Cloud from "./cloud.astro";
 // Each word waits its place in the line (`--step`) and, on the second line,
 // the beat after "Tell Billy." (`--beat`); both are motion tokens.
 const birds = [
-  { top: "64px", delay: "0s", flight: "26s" },
-  { top: "96px", delay: "-9s", flight: "31s" },
-  { top: "40px", delay: "-17s", flight: "38s" },
+  { top: "64px", lead: 0, pace: 1 },
+  { top: "96px", lead: 0.3, pace: 1.2 },
+  { top: "40px", lead: 0.45, pace: 1.45 },
 ];
 
 const fireflies = Array.from({ length: 10 }, (_, index) => ({
   x: `${8 + ((index * 37) % 84)}%`,
   y: `${48 + ((index * 23) % 30)}%`,
-  delay: `${-index * 0.7}s`,
+  lead: index * 0.22,
 }));
 
 const words = [
@@ -71,7 +71,7 @@ const words = [
         <Cloud top="40px" x="64cqw" phase={0.8} speed={1.3} />
         {
           birds.map((bird) => (
-            <span class="bird" style={`--top: ${bird.top}; --delay: ${bird.delay}; --flight: ${bird.flight}`}>
+            <span class="bird" style={`--top: ${bird.top}; --lead: ${bird.lead}; --pace: ${bird.pace}`}>
               <i style={`background-image: url(${world.bird})`}></i>
             </span>
           ))
@@ -81,7 +81,7 @@ const words = [
       <div class="haze parallax"></div>
       <div class="ridge ridge--near"></div>
       <span class="fireflies">
-        {fireflies.map((fly) => <i style={`--x: ${fly.x}; --y: ${fly.y}; --delay: ${fly.delay}`}></i>)}
+        {fireflies.map((fly) => <i style={`--x: ${fly.x}; --y: ${fly.y}; --lead: ${fly.lead}`}></i>)}
       </span>
       <img class="px reeds reeds--left" src={world.reeds} alt="" width="96" height="120" />
       <img class="px reeds reeds--right" src={world.reeds} alt="" width="96" height="120" />
@@ -275,31 +275,31 @@ const words = [
 
   @media (prefers-reduced-motion: no-preference) {
     .bird {
-      animation: bird-fly var(--flight) linear var(--delay) infinite;
+      animation: bird-fly calc(var(--duration-flight) * var(--pace)) var(--easing-drift) calc(var(--duration-flight) * var(--lead) * -1) infinite;
     }
 
     .bird i {
-      animation: bird-flap 420ms steps(2) infinite;
+      animation: bird-flap var(--duration-flap) steps(2) infinite;
     }
 
     .reeds {
-      animation: reeds-sway 3.6s ease-in-out infinite;
+      animation: reeds-sway var(--duration-sway) var(--easing-float) infinite;
     }
 
     .reeds--right {
-      animation-delay: -1.4s;
+      animation-delay: calc(var(--duration-sway) * -0.4);
     }
 
     .fish {
-      animation: fish-jump 11s ease-in-out 3s infinite;
+      animation: fish-jump var(--duration-leap) var(--easing-float) infinite;
     }
 
     .fireflies i {
-      animation: firefly 3.2s ease-in-out var(--delay) infinite;
+      animation: firefly var(--duration-glow) var(--easing-float) calc(var(--duration-glow) * var(--lead) * -1) infinite;
     }
 
     .dam {
-      animation: raft-bob 4.2s ease-in-out infinite;
+      animation: raft-bob var(--duration-raft) var(--easing-float) infinite;
     }
   }
 
@@ -440,7 +440,7 @@ const words = [
   }
 
   .far-sky {
-    --parallax-to: 160px;
+    --parallax-to: var(--parallax-far);
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -468,7 +468,7 @@ const words = [
   }
 
   .ridge--far {
-    --parallax-to: 50px;
+    --parallax-to: var(--parallax-mid);
     inset-block-end: 130px;
     block-size: 120px;
     background-position: 30% bottom;
@@ -477,7 +477,7 @@ const words = [
   }
 
   .haze {
-    --parallax-to: 40px;
+    --parallax-to: var(--parallax-mid);
     inset-block-end: 60px;
     block-size: 200px;
     background: linear-gradient(transparent, color-mix(in srgb, var(--color-sky-low) 55%, transparent) 70%, transparent);
@@ -591,7 +591,7 @@ const words = [
   }
 
   .valley-chat {
-    --parallax-to: -70px;
+    --parallax-to: calc(var(--parallax-mid) * -1);
     position: absolute;
     inset-block: 40px 180px;
     inset-inline-end: max(5%, calc(50% - 480px));
