@@ -40,8 +40,14 @@ const arc = (stage: HTMLElement, from: number, to: number) =>
     };
   });
 
+const sunPath = (stage: HTMLElement, from: number, to: number) =>
+  to > from
+    ? arc(stage, from, to)
+    : [...arc(stage, from, 1 + belowHorizon), ...arc(stage, -belowHorizon, to)];
+
 const createSun = (stage: HTMLElement, sun: HTMLElement) => {
   let along = 0;
+  let start = 0;
   let motion: Animation | undefined;
 
   const place = (to: number) => {
@@ -62,12 +68,8 @@ const createSun = (stage: HTMLElement, sun: HTMLElement) => {
       return;
     }
     const forward = to > along;
-    const frames = forward
-      ? arc(stage, along, to)
-      : [
-          ...arc(stage, along, 1 + belowHorizon),
-          ...arc(stage, -belowHorizon, to),
-        ];
+    const frames = sunPath(stage, along, to);
+    start = along;
     place(to);
     const current = sun.animate(frames, {
       duration: forward ? duration : duration * 2,
@@ -83,7 +85,14 @@ const createSun = (stage: HTMLElement, sun: HTMLElement) => {
 
   const hold = () => motion?.pause();
 
-  return { current: () => along, hold, moveTo, place };
+  const refit = () => {
+    sun.style.transform = sunTransform(stage, along);
+    if (motion?.effect instanceof KeyframeEffect) {
+      motion.effect.setKeyframes(sunPath(stage, start, along));
+    }
+  };
+
+  return { hold, moveTo, place, refit };
 };
 
 const startValleyWater = (stage: HTMLElement) => {
@@ -170,7 +179,7 @@ export const startValley = () => {
 
   show(first, true);
   chat.fill(first.script);
-  window.addEventListener("resize", () => sun.place(sun.current()));
+  window.addEventListener("resize", sun.refit);
 
   const water = startValleyWater(stage);
   const hold = document.querySelector<HTMLButtonElement>("[data-hold]");

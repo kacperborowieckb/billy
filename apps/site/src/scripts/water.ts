@@ -179,13 +179,16 @@ export const startWater = async (
     );
   };
 
-  const render = (now: number) => {
+  let elapsed = 0;
+  let last: number | undefined;
+
+  const render = () => {
     if (skyName !== inputs.sky()) {
       skyName = inputs.sky();
       sky = tokenColor(stage, skyName);
     }
     const cellCss = canvas.clientHeight / artRows;
-    gl.uniform1f(at.time, now / 1000);
+    gl.uniform1f(at.time, elapsed / 1000);
     gl.uniform1f(at.sunX, inputs.sunX() / cellCss);
     gl.uniform3f(at.sky, ...sky);
     gl.uniform3f(at.glint, ...glint);
@@ -193,15 +196,17 @@ export const startWater = async (
   };
 
   const loop = (now: number) => {
-    render(now);
+    elapsed += now - (last ?? now);
+    last = now;
+    render();
     frame = running ? requestAnimationFrame(loop) : 0;
   };
 
   fit();
-  render(performance.now());
+  render();
   new ResizeObserver(() => {
     fit();
-    render(performance.now());
+    render();
   }).observe(canvas);
   stage.classList.add("has-water-gl");
 
@@ -211,6 +216,7 @@ export const startWater = async (
         return;
       }
       running = next;
+      last = undefined;
       cancelAnimationFrame(frame);
       frame = running ? requestAnimationFrame(loop) : 0;
     },
