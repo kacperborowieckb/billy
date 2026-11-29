@@ -53,5 +53,7 @@ export const sourceConnectionsOfResults = (
   mergedSourceConnections(
     results
       .filter((result) => holdsUntrustedContent(result.output))
-      .map(({ toolName, input }) => mcpConnectionOfCall(toolName, input))
+      .map(({ toolName, input, output }) =>
+        mcpConnectionOfCall(toolName, input, output)
+      )
   );

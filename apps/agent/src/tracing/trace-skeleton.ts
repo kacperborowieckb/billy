@@ -35,6 +35,7 @@ export interface KnownMcpConnection {
 
 export interface TraceSkeletonContext {
   readonly offeredToolNames: ReadonlySet<string>;
+  readonly inputFieldsOf: (tool: string) => ReadonlySet<string>;
   readonly connectionOf: (catalogId: string) => KnownMcpConnection | undefined;
   readonly failureKind: FailureKind | undefined;
   readonly mcpCalls: readonly RecordedMcpCall[];
@@ -107,6 +108,44 @@ const mcpFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) => {
   };
 };
 
+const invalidFieldPattern =
+  /(?<line>[^\n]*)\n\s*at \["(?<field>[^"\]]+)"\](?<nested>\[)?/gu;
+
+const invalidFieldsOf = (fields: ReadonlySet<string>, output: string) => {
+  const found = [...output.matchAll(invalidFieldPattern)].map(
+    ({ groups: { line, field, nested } = {} }) => ({
+      field: field !== undefined && fields.has(field) ? field : "unknown",
+      problem:
+        nested === undefined && line?.includes("Missing key") === true
+          ? "missing"
+          : "invalid",
+    })
+  );
+  return found.filter(
+    (issue, index) =>
+      found.findIndex(
+        ({ field, problem }) =>
+          field === issue.field && problem === issue.problem
+      ) === index
+  );
+};
+
+const failureFieldsOf = (
+  context: TraceSkeletonContext,
+  call: TracedToolCall
+) => {
+  const failure = traceFailureCodeOf(call.output);
+  return failure === "invalid_tool_input"
+    ? {
+        failure,
+        invalidFields: invalidFieldsOf(
+          context.inputFieldsOf(call.name),
+          call.output
+        ),
+      }
+    : { failure };
+};
+
 const toolCallSkeletonOf =
   (context: TraceSkeletonContext) => (call: TracedToolCall) => {
     const known = context.offeredToolNames.has(call.name);
@@ -117,7 +156,7 @@ const toolCallSkeletonOf =
       failed: call.failed,
       ...(known && isMcpTool ? mcpFieldsOf(context, call) : {}),
       ...(waitsForApproval(call.output) ? { waitsForApproval: true } : {}),
-      ...(call.failed ? { failure: traceFailureCodeOf(call.output) } : {}),
+      ...(call.failed ? failureFieldsOf(context, call) : {}),
     };
   };
 

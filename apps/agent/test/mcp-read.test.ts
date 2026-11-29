@@ -16,7 +16,10 @@ import { fakeMcpTools } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
-import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import {
+  secondTestMcpCatalogId,
+  testMcpCatalogId,
+} from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -210,6 +213,55 @@ describe("reading a connected MCP server", () => {
     expect(
       [...all.detailed.map(({ name }) => name), ...all.indexed].toSorted()
     ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
+  });
+
+  it("searches every ready Connection when the call names no connection", async () => {
+    await ownerWithConnection(9907);
+    scriptModel([
+      { callTool: findMcpToolsToolName, input: { query: "create_page" } },
+      { say: "Found it" },
+    ]);
+
+    await say(9907, "find the create tool anywhere", 0);
+
+    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
+    expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
+    expect(output).toContain('"name":"create_page"');
+    expect(output).toContain("inputSchema");
+  });
+
+  it("searches two ready Connections and names the catalog id of each group", async () => {
+    const ownerId = await ownerWithConnection(9909);
+    expect(
+      await env.MCP_HUB.getByName(ownerId).addConnection(
+        secondTestMcpCatalogId,
+        defaultBehaviorConfig.mcpConnectTimeoutMillis
+      )
+    ).toEqual({ outcome: "added" });
+    scriptModel([
+      { callTool: findMcpToolsToolName, input: { query: "search" } },
+      { say: "Found them" },
+    ]);
+
+    await say(9909, "find a search tool anywhere", 0);
+
+    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
+    expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
+    expect(output).toContain(`"connection":"${secondTestMcpCatalogId}"`);
+  });
+
+  it("says that no Connection is ready when the call names none and nothing is connected", async () => {
+    await addOwner(9908);
+    scriptModel([
+      { callTool: findMcpToolsToolName, input: { query: "page" } },
+      { say: "Nothing" },
+    ]);
+
+    await say(9908, "find a page tool", 0);
+
+    expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
+      "No MCP Connection is ready"
+    );
   });
 
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {

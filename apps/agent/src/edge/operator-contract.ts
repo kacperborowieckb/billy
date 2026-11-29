@@ -72,6 +72,14 @@ const TracedToolCallSkeletonSchema = Schema.Struct({
   notice: Schema.optionalKey(Schema.String),
   waitsForApproval: Schema.optionalKey(Schema.Boolean),
   failure: Schema.optionalKey(Schema.String),
+  invalidFields: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        field: Schema.String,
+        problem: Schema.Literals(["missing", "invalid"]),
+      })
+    )
+  ),
 });
 
 export const TraceSkeletonSchema = Schema.Struct({

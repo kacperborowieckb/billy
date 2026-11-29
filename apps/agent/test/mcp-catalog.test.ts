@@ -14,13 +14,17 @@ import {
   mcpCatalogProblems,
 } from "../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
+import { mcpConnectionOfCall } from "../src/mcp/mcp-connection-of-call.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
 import { mcpResultIdsOf } from "../src/mcp/mcp-result-ids.ts";
 import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
 import type { McpClassifiedTool } from "../src/mcp/mcp-risk-class.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
+import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
 import { callRefusalOf } from "../src/mcp/mcp-tool-services.ts";
+import { markUntrustedContent } from "../src/notes/note.ts";
+import { resultStubOf } from "../src/personal-agent/tool-call-stubs.ts";
 import { fakeMcpServerUrl } from "./fakes.ts";
 
 const entry = testMcpCatalogEntry(fakeMcpServerUrl);
@@ -221,6 +225,59 @@ describe("the check of argument names", () => {
     const unreviewed = callRefusalOf(servicesWith(changedFingerprint), input);
     expect(unreviewed).toContain("fetch has no argument named start");
     expect(unreviewed).not.toContain("IGNORE_ALL");
+  });
+});
+
+describe("the source Connections of a search with no connection", () => {
+  it("names each Connection whose part of the answer holds Untrusted Content", () => {
+    const output = {
+      type: "json",
+      value: {
+        matchCount: 2,
+        connections: [
+          {
+            connection: "google_calendar",
+            name: "Google Calendar",
+            unpinnedTools: markUntrustedContent("[]"),
+          },
+          { connection: "notion", name: "Notion", tools: [] },
+        ],
+      },
+    };
+
+    expect(
+      mcpConnectionOfCall(findMcpToolsToolName, { query: "event" }, output)
+    ).toEqual(["google_calendar"]);
+    expect(
+      mcpConnectionOfCall(
+        findMcpToolsToolName,
+        { connection: "notion", query: "event" },
+        output
+      )
+    ).toEqual(["notion"]);
+  });
+
+  it("names the found Connections that the catalog has in the Stub", () => {
+    const stub = resultStubOf({
+      removed: "The result",
+      call: { toolName: findMcpToolsToolName, input: { query: "page" } },
+      output: {
+        type: "json",
+        value: {
+          matchCount: 1,
+          connections: [
+            { connection: entry.catalogId, name: entry.displayName, tools: [] },
+            { connection: "not_in_catalog", name: "Other", tools: [] },
+          ],
+        },
+      },
+      source: { turnEventId: "event", mcpCatalog: [entry] },
+    });
+
+    expect(JSON.stringify(stub)).toContain(
+      `find_mcp_tools on connections ${entry.catalogId}: done`
+    );
+    expect(JSON.stringify(stub)).not.toContain("not_in_catalog");
   });
 });
 
