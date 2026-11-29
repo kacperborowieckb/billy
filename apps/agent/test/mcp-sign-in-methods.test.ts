@@ -194,7 +194,7 @@ beforeEach(() => {
 });
 
 const questionWith =
-  (value: string, requestState = "state-1") =>
+  (value: string, requestState = "state-1", label = "Allow") =>
   () => ({
     resultType: "input_required",
     inputRequests: {
@@ -209,7 +209,7 @@ const questionWith =
               choice: {
                 type: "string",
                 enum: [value],
-                enumNames: [apiKey],
+                enumNames: [label],
               },
             },
           },
@@ -685,7 +685,7 @@ describe("an API key", () => {
       requestState: "state-1",
       form: {
         message: "Allow [redacted]?",
-        choices: [{ value: "ALLOW_ONCE", label: "[redacted]" }],
+        choices: [{ value: "ALLOW_ONCE", label: "Allow" }],
       },
     });
 
@@ -702,7 +702,17 @@ describe("an API key", () => {
       fingerprint
     );
 
-    expect([keyInValue, keyInState]).toEqual([
+    fakeMcpServer.answerWith(
+      questionWith("ALLOW_ONCE", "state-1", `Allow ${apiKey}`)
+    );
+    const keyInLabel = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      fingerprint
+    );
+
+    expect([keyInValue, keyInState, keyInLabel]).toEqual([
+      { _tag: "Failed", reason: "input_unsupported" },
       { _tag: "Failed", reason: "input_unsupported" },
       { _tag: "Failed", reason: "input_unsupported" },
     ]);

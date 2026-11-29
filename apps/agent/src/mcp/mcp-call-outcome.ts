@@ -67,18 +67,19 @@ type InputRequiredOutcome = Extract<
   { readonly _tag: "InputRequired" }
 >;
 
-const sentBackPartsOf = ({ requestState, form }: InputRequiredOutcome) => ({
+const keptExactPartsOf = ({ requestState, form }: InputRequiredOutcome) => ({
   requestState,
   inputKey: form.inputKey,
   field: form.field,
   values: form.choices.map(({ value }) => value),
+  labels: form.choices.map(({ label }) => label),
 });
 
 const questionWithoutSecret = (
   outcome: InputRequiredOutcome,
   scrub: Scrub
 ): McpCallOutcome => {
-  const sentBack = sentBackPartsOf(outcome);
+  const sentBack = keptExactPartsOf(outcome);
   if (JSON.stringify(scrub(sentBack)) !== JSON.stringify(sentBack)) {
     return unsupportedInput;
   }

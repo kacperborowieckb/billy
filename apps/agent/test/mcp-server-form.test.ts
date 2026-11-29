@@ -146,6 +146,19 @@ describe("The shape check of a service question", () => {
       }),
     ],
     [
+      "two labels that differ only by an invisible character before the cut",
+      formOf({
+        choice: {
+          type: "string",
+          enum: ["ONCE", "ALWAYS"],
+          enumNames: [
+            `${"a".repeat(120)} once`,
+            `\u200B${"a".repeat(120)} always`,
+          ],
+        },
+      }),
+    ],
+    [
       "two labels that first differ after the shown length",
       formOf({
         choice: {
