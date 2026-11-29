@@ -242,6 +242,13 @@ const makeTurnTraces = (ownerId: OwnerId) =>
         .orderBy(asc(turnTraces.sequence))
         .pipe(Effect.map((rows) => rows.map(toStoredTrace)));
 
+    const readSequence = (sequence: number) =>
+      database
+        .select()
+        .from(turnTraces)
+        .where(eq(turnTraces.sequence, sequence))
+        .pipe(Effect.map((rows) => rows.map(toStoredTrace).at(0)));
+
     const sequencesForEvent = (eventId: string) =>
       database
         .select({ sequence: turnTraces.sequence })
@@ -263,6 +270,7 @@ const makeTurnTraces = (ownerId: OwnerId) =>
       recordModelTurn,
       read,
       readForEvent,
+      readSequence,
       sequencesForEvent,
       readReplies,
     };

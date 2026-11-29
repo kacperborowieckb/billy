@@ -45,6 +45,7 @@ import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { receiveEvent } from "./receive-event.ts";
 import type { McpConnectionState } from "./storage-values.ts";
+import { traceSkeletonFor } from "./trace-skeleton-read.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn } from "./turn.ts";
 
@@ -155,6 +156,10 @@ export class PersonalAgent extends Agent<Env> {
     await this.runtime.runPromise(
       receiveMcpConnectionState(this.mcpCatalog, catalogId, state)
     );
+  }
+
+  async traceSkeleton(sequence: number) {
+    return await this.runtime.runPromise(traceSkeletonFor(sequence));
   }
 
   async failedTurns(since: string | undefined) {

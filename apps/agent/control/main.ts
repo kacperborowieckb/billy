@@ -34,6 +34,7 @@ import {
   renderAddedOwner,
 } from "./operator.ts";
 import { requestReply } from "./request.ts";
+import { readTrace, renderTrace } from "./trace.ts";
 import { wranglerConfigPath } from "./workspace.ts";
 
 const doctor = Command.make("doctor", {}, () =>
@@ -120,6 +121,40 @@ const failures = Command.make(
 ).pipe(
   Command.withDescription(
     "Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const trace = Command.make(
+  "trace",
+  {
+    owner: Flag.String("owner").pipe(Flag.withDescription("The Owner Id")),
+    trace: Flag.Int("trace").pipe(
+      Flag.withDescription(
+        "A Trace id, as the failures command prints it. Repeat the flag for more Traces."
+      ),
+      Flag.atLeast(1)
+    ),
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The Worker URL"),
+      Flag.withDefault(localWorkerUrl)
+    ),
+  },
+  ({ owner: ownerId, trace: traceIds, url }) =>
+    Effect.gen(function* traceCommand() {
+      const token = yield* operatorToken;
+      for (const traceId of traceIds) {
+        const answer = yield* readTrace({
+          workerUrl: url,
+          token,
+          ownerId,
+          trace: traceId,
+        });
+        yield* Console.log(renderTrace(answer));
+      }
+    })
+).pipe(
+  Command.withDescription(
+    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, it prints each step with its tool calls. A call shows its tool, connection, argument names, status, and a fixed failure code. MCP calls also show the Risk Class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 
@@ -278,6 +313,7 @@ const control = Command.make("control").pipe(
     dev,
     owner,
     failures,
+    trace,
     request,
     mcpFlow,
     mcpFingerprints,

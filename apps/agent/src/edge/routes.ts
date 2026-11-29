@@ -21,6 +21,13 @@ export const edgeRoutes = [
       "Reads the TurnFailed Journal Entries of one Owner (query ownerId, and since as an ISO 8601 time), newest first. Each has the Event id, the Turn kind, the failure kind, the HTTP status, the model id, a reason that code wrote, and the Trace ids. It holds no text of the Owner and no error text of a service.",
   },
   {
+    method: "GET",
+    path: "/operator/traces",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads one Turn Trace of one Owner as a Trace skeleton (query ownerId and trace). It gives the Turn kind, the result, the model id, the failure kind, and each step with its tool calls. Each value is a name that the Turn offered, a name of a reviewed profile, or a fixed code. It also lists the MCP calls of the Journal with their Risk Class. It holds no text of the Owner, no input value, no result, and no text of a service.",
+  },
+  {
     method: "POST",
     path: "/operator/mcp-connections",
     access: "Operator token as Authorization: Bearer",

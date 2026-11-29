@@ -54,3 +54,55 @@ export const ListFailedTurnsResponseSchema = Schema.Struct({
 });
 
 export type ListFailedTurnsResponse = typeof ListFailedTurnsResponseSchema.Type;
+
+export const ReadTraceRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  trace: Schema.NumberFromString.pipe(
+    Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
+  ),
+});
+
+const TracedToolCallSkeletonSchema = Schema.Struct({
+  name: Schema.String,
+  failed: Schema.Boolean,
+  connection: Schema.optionalKey(Schema.String),
+  tool: Schema.optionalKey(Schema.String),
+  argumentNames: Schema.optionalKey(Schema.Array(Schema.String)),
+  status: Schema.optionalKey(Schema.String),
+  notice: Schema.optionalKey(Schema.String),
+  waitsForApproval: Schema.optionalKey(Schema.Boolean),
+  failure: Schema.optionalKey(Schema.String),
+});
+
+export const TraceSkeletonSchema = Schema.Struct({
+  sequence: Schema.Int,
+  recordedAt: Schema.String,
+  eventId: Schema.String,
+  task: Schema.String,
+  result: Schema.String,
+  modelId: Schema.optionalKey(Schema.String),
+  replied: Schema.optionalKey(Schema.Boolean),
+  outcome: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  failureKind: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  mcpCalls: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        connection: Schema.String,
+        tool: Schema.String,
+        riskClass: Schema.String,
+        status: Schema.String,
+      })
+    )
+  ),
+  untrustedAfterTool: Schema.optionalKey(Schema.String),
+  steps: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        step: Schema.Int,
+        toolCalls: Schema.Array(TracedToolCallSkeletonSchema),
+      })
+    )
+  ),
+});
+
+export type TraceSkeletonAnswer = typeof TraceSkeletonSchema.Type;
