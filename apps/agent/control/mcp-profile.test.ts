@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
@@ -253,6 +259,16 @@ describe("the draft of an MCP profile", () => {
     expect(mcpCatalogEntryOf(JSON.parse(writtenText(directory))).tools).toEqual(
       []
     );
+  });
+
+  it("fails with the profile path when the file cannot be written", async () => {
+    const directory = profileFolder();
+    chmodSync(mcpProfilePath(directory, catalogId), 0o400);
+
+    await expect(draft(directory)).rejects.toMatchObject({
+      _tag: "McpProfileUnusable",
+      path: mcpProfilePath(directory, catalogId),
+    });
   });
 
   it("refuses a profile with a key that the profile does not know", async () => {

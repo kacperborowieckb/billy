@@ -62,7 +62,8 @@ export const writeMcpProfile = Effect.fnUntraced(function* writeMcpProfile(
   profile: McpCatalogEntry
 ) {
   yield* validProfile(path, profile);
-  yield* Effect.sync(() =>
-    writeFileSync(path, `${JSON.stringify(profile, null, 2)}\n`)
-  );
+  yield* Effect.try({
+    try: () => writeFileSync(path, `${JSON.stringify(profile, null, 2)}\n`),
+    catch: (error) => new McpProfileUnusable({ path, detail: String(error) }),
+  });
 });
