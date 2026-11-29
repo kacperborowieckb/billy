@@ -47,14 +47,12 @@ const mcpPartOf = ({
   connection,
   tool,
   argumentNames,
-  riskClass,
   status,
 }: ToolCallSkeleton) =>
   [
     connection === undefined ? "" : ` ${connection}`,
     tool === undefined ? "" : `/${tool}`,
     argumentNames === undefined ? "" : `(${argumentNames.join(", ")})`,
-    riskClass === undefined ? "" : ` [${riskClass}]`,
     status === undefined ? "" : ` -> ${status}`,
   ].join("");
 
@@ -72,6 +70,10 @@ export const renderTrace = (trace: TraceSkeletonAnswer) =>
     ...(trace.untrustedAfterTool === undefined
       ? []
       : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),
+    ...(trace.mcpCalls ?? []).map(
+      ({ connection, tool, riskClass, status }) =>
+        `  MCP call: ${connection}/${tool} [${riskClass}] -> ${status}`
+    ),
     ...(trace.steps ?? []).flatMap(({ step, toolCalls }) => [
       `  Step ${step}: ${toolCalls.length === 0 ? "no tool call" : `${toolCalls.length} tool call(s)`}`,
       ...toolCalls.map(renderToolCall),

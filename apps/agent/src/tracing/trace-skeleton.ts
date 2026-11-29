@@ -1,6 +1,5 @@
 import { Option, Schema } from "effect";
 
-import type { RiskClass } from "../approval/risk-class.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -37,12 +36,15 @@ export interface KnownMcpConnection {
 export interface TraceSkeletonContext {
   readonly offeredToolNames: ReadonlySet<string>;
   readonly connectionOf: (catalogId: string) => KnownMcpConnection | undefined;
-  readonly riskClassOf: (call: {
-    readonly connection: string;
-    readonly tool: string;
-    readonly arguments: Readonly<Record<string, unknown>>;
-  }) => RiskClass | undefined;
   readonly failureKind: FailureKind | undefined;
+  readonly mcpCalls: readonly RecordedMcpCall[];
+}
+
+export interface RecordedMcpCall {
+  readonly connection: string;
+  readonly tool: string;
+  readonly riskClass: string;
+  readonly status: string;
 }
 
 interface TracedToolCall {
@@ -91,10 +93,6 @@ const mcpFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) => {
     return { connection: "unknown" };
   }
   const { connection, tool, argumentNames } = target;
-  const riskClass =
-    call.name === callMcpToolToolName && tool !== undefined
-      ? context.riskClassOf({ connection, tool, arguments: target.arguments })
-      : undefined;
   return {
     connection,
     tool: tool ?? "unknown",
@@ -103,7 +101,6 @@ const mcpFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) => {
           argumentNames: Object.keys(target.arguments).map((name) =>
             argumentNames.has(name) ? name : "unknown"
           ),
-          ...(riskClass === undefined ? {} : { riskClass }),
           ...(call.failed ? {} : mcpOutputFieldsOf(call.output)),
         }
       : {}),
@@ -137,6 +134,7 @@ const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
     replied: trace.reply !== null,
     outcome: trace.outcome?.kind ?? null,
     failureKind: context.failureKind ?? null,
+    mcpCalls: context.mcpCalls,
     ...(trace.trustLevelChange === undefined
       ? {}
       : {

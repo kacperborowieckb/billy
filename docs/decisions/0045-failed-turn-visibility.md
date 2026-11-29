@@ -16,8 +16,11 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
 - **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them and does not lose them.
 - **Trace skeleton (#346).** `pnpm control trace` reads one Trace through the Operator route `GET /operator/traces`. It shows what the Turn did. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, and each step with its tool calls. Each value is one of these:
   - a tool name that the Turn offered (from the stored tool definitions of its Trace);
-  - a catalog id, an MCP tool, or an argument name that the MCP Catalog or the stored tool copy has;
-  - a fixed code: a Risk Class, an MCP status, `failed`, or a failure code from a closed list that code matches against its own failure texts, else `other`.
+  - a catalog id or an MCP tool that the reviewed profile lists;
+  - an argument name of a stored tool copy whose definition is the one that the Operator reviewed (its pin or its last draft);
+  - a fixed code: an MCP status, `failed`, or a failure code from a closed list that code matches against its own failure texts, else `other`.
+
+  A tool copy comes from the server, so its other names are not trusted. The skeleton also lists the `McpToolCalled` Journal Entries of the Event, with the Risk Class and the status that code recorded at the time of the call.
 
   Any other name shows as `unknown`. The route never gives the Owner's text, an input value, a result, or a text of a service. A name that the model chose can hold Owner text, so code checks each name against a trusted set. A failure text can quote a value without quotes, so the route gives no failure text at all. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns. Their failure kind did not show why the model looped.
 

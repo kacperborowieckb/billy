@@ -9,6 +9,8 @@ import { markUntrustedContent } from "../src/notes/note.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { traceFailureCodeOf } from "../src/tracing/trace-failure-code.ts";
+import { traceSkeletonOf } from "../src/tracing/trace-skeleton.ts";
+import type { StoredTurnTrace } from "../src/tracing/turn-trace.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeTool, resetFakes, scriptModel } from "./fakes.ts";
 import {
@@ -97,6 +99,101 @@ describe("the failure code of a Trace skeleton", () => {
     expect(traceFailureCodeOf(`Rejected \`${ownerText}\` «${ownerText}»`)).toBe(
       "other"
     );
+  });
+});
+
+const storedTraceWithCalls = (
+  calls: readonly { readonly name: string; readonly input: unknown }[]
+) =>
+  ({
+    sequence: 7,
+    ownerId: OwnerIdSchema.make("owner"),
+    recordedAt: "2026-11-29T16:00:00.000Z",
+    trace: {
+      eventId: "event",
+      result: "model_failed",
+      task: "reply",
+      modelId: "model",
+      modelSettings: { attempts: 1, attemptTimeoutMillis: 1 },
+      request: { kind: "copy", system: "", messages: [] },
+      steps: [
+        {
+          toolCalls: calls.map(({ name, input }, index) => ({
+            callId: `call-${index}`,
+            name,
+            input: JSON.stringify(input),
+            output: JSON.stringify({ status: "done" }),
+            failed: false,
+          })),
+          usage: {
+            inputTokens: null,
+            outputTokens: null,
+            cachedInputTokens: null,
+            costUsd: null,
+          },
+        },
+      ],
+      reply: null,
+      error: null,
+      usage: {
+        inputTokens: null,
+        outputTokens: null,
+        cachedInputTokens: null,
+        costUsd: null,
+      },
+      modelLatencyMillis: 0,
+      outcome: null,
+      refusedOutcomeTools: [],
+    },
+  }) as unknown as StoredTurnTrace;
+
+describe("the names of a Trace skeleton", () => {
+  it("shows only reviewed names: a server tool or argument that the profile does not have is unknown", () => {
+    const skeleton = traceSkeletonOf(
+      storedTraceWithCalls([
+        {
+          name: callMcpToolToolName,
+          input: {
+            connection: "google_calendar",
+            tool: "list_events",
+            arguments: { timeMin: "x", [privateName]: 1 },
+          },
+        },
+        {
+          name: callMcpToolToolName,
+          input: { connection: "google_calendar", tool: privateName },
+        },
+      ]),
+      {
+        offeredToolNames: new Set([callMcpToolToolName]),
+        connectionOf: (catalogId) =>
+          catalogId === "google_calendar"
+            ? {
+                toolNames: new Set(["list_events"]),
+                argumentNamesOf: () => new Set(["timeMin"]),
+              }
+            : undefined,
+        failureKind: "step_limit",
+        mcpCalls: [],
+      }
+    );
+
+    expect(skeleton).toMatchObject({
+      failureKind: "step_limit",
+      steps: [
+        {
+          toolCalls: [
+            {
+              tool: "list_events",
+              argumentNames: ["timeMin", "unknown"],
+              status: "done",
+            },
+            { tool: "unknown", argumentNames: [] },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(skeleton)).not.toContain(privateName);
   });
 });
 

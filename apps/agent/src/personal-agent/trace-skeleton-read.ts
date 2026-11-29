@@ -2,15 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { Effect, Option, Predicate, Schema } from "effect";
 
 import { Journal } from "../journal/journal.ts";
-import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import type { McpCatalogTool } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
-import { mcpCallRiskClass } from "../mcp/mcp-tool-services.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
 import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";
 import type {
   KnownMcpConnection,
+  RecordedMcpCall,
   TraceSkeletonContext,
 } from "../tracing/trace-skeleton.ts";
 import { traceRequestParts } from "../tracing/trace-storage-schema.ts";
@@ -60,62 +61,87 @@ const inputPropertyNamesOf = (copy: FingerprintedMcpToolCopy | undefined) => {
   );
 };
 
-const failureKindOf = Effect.fnUntraced(function* failureKindOf(
-  eventId: string
+const isReviewedDefinition = (
+  listed: McpCatalogTool | undefined,
+  copy: FingerprintedMcpToolCopy | undefined
+) =>
+  copy !== undefined &&
+  listed !== undefined &&
+  (copy.fingerprint === listed.fingerprint ||
+    copy.fingerprint === listed.drafted?.fingerprint);
+
+const journalFactsOf = Effect.fnUntraced(function* journalFactsOf(
+  eventId: string,
+  connectionOf: TraceSkeletonContext["connectionOf"]
 ) {
   const journal = yield* Journal;
   const entries = yield* journal.readForEvent(eventId);
-  return entries.flatMap(({ record }) =>
-    record._tag === "TurnFailed" && record.failure !== undefined
-      ? [record.failure.kind]
-      : []
-  )[0];
+  const records = entries.map(({ record }) => record);
+  return {
+    failureKind: records.flatMap((record) =>
+      record._tag === "TurnFailed" && record.failure !== undefined
+        ? [record.failure.kind]
+        : []
+    )[0],
+    mcpCalls: records.flatMap((record): RecordedMcpCall[] => {
+      if (record._tag !== "McpToolCalled") {
+        return [];
+      }
+      const connection = connectionOf(record.catalogId);
+      return connection === undefined
+        ? []
+        : [
+            {
+              connection: record.catalogId,
+              tool: connection.toolNames.has(record.tool)
+                ? record.tool
+                : "unknown",
+              riskClass: record.riskClass,
+              status: record.status,
+            },
+          ];
+    }),
+  };
 });
 
-const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
-  stored: StoredTurnTrace
-) {
+const reviewedCopiesOf = Effect.fnUntraced(function* reviewedCopiesOf() {
   const connections = yield* McpConnections;
-  const states = new Map(
-    (yield* connections.states).map(({ catalogId, state }) => [
-      catalogId,
-      state,
-    ])
-  );
   const copies = new Map<string, readonly FingerprintedMcpToolCopy[]>();
-  for (const catalogId of states.keys()) {
+  for (const { catalogId } of yield* connections.states) {
     const tools = yield* connections.tools(catalogId);
     copies.set(
       catalogId,
       yield* Effect.promise(() => fingerprintedMcpCopiesOf(tools))
     );
   }
+  return copies;
+});
+
+const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
+  stored: StoredTurnTrace
+) {
+  const { catalog } = yield* McpConnections;
+  const copies = yield* reviewedCopiesOf();
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
-    const entry = mcpEntryOf(connections.catalog, catalogId);
+    const entry = mcpEntryOf(catalog, catalogId);
     if (entry === undefined) {
       return undefined;
     }
     const copy = copies.get(catalogId) ?? [];
     return {
-      toolNames: new Set([
-        ...entry.tools.map(({ name }) => name),
-        ...copy.map(({ name }) => name),
-      ]),
-      argumentNamesOf: (tool) =>
-        inputPropertyNamesOf(copy.find(({ name }) => name === tool)),
+      toolNames: new Set(entry.tools.map(({ name }) => name)),
+      argumentNamesOf: (tool) => {
+        const definition = copy.find(({ name }) => name === tool);
+        return isReviewedDefinition(mcpCatalogToolOf(entry, tool), definition)
+          ? inputPropertyNamesOf(definition)
+          : new Set<string>();
+      },
     };
   };
   return {
     offeredToolNames: yield* offeredToolNamesOf(stored),
     connectionOf,
-    riskClassOf: ({ connection, tool, arguments: args }) =>
-      copies.get(connection)?.some(({ name }) => name === tool) === true
-        ? mcpCallRiskClass(
-            { catalog: connections.catalog, copies, states },
-            { connection, tool, arguments: args }
-          )
-        : undefined,
-    failureKind: yield* failureKindOf(stored.trace.eventId),
+    ...(yield* journalFactsOf(stored.trace.eventId, connectionOf)),
   } satisfies TraceSkeletonContext;
 });
 

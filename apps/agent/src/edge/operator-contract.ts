@@ -68,7 +68,6 @@ const TracedToolCallSkeletonSchema = Schema.Struct({
   connection: Schema.optionalKey(Schema.String),
   tool: Schema.optionalKey(Schema.String),
   argumentNames: Schema.optionalKey(Schema.Array(Schema.String)),
-  riskClass: Schema.optionalKey(Schema.String),
   status: Schema.optionalKey(Schema.String),
   notice: Schema.optionalKey(Schema.String),
   waitsForApproval: Schema.optionalKey(Schema.Boolean),
@@ -85,6 +84,16 @@ export const TraceSkeletonSchema = Schema.Struct({
   replied: Schema.optionalKey(Schema.Boolean),
   outcome: Schema.optionalKey(Schema.NullOr(Schema.String)),
   failureKind: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  mcpCalls: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        connection: Schema.String,
+        tool: Schema.String,
+        riskClass: Schema.String,
+        status: Schema.String,
+      })
+    )
+  ),
   untrustedAfterTool: Schema.optionalKey(Schema.String),
   steps: Schema.optionalKey(
     Schema.Array(
