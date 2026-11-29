@@ -31,7 +31,7 @@
     }
   },
   "world": {
-    "pixel": 8,
+    "pixel": 4,
     "scenery": {
       "hills": "world/hills.svg",
       "water": "world/water.svg",
@@ -43,7 +43,10 @@
       "cloud-large": "world/cloud-large.svg",
       "cloud-small": "world/cloud-small.svg",
       "moon": "world/moon.svg",
-      "star": "world/star.svg"
+      "star": "world/star.svg",
+      "bird": "world/bird.svg",
+      "fish": "world/fish.svg",
+      "reeds": "world/reeds.svg"
     },
     "icons": {
       "note": "icons/note.svg",

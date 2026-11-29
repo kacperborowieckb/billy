@@ -1,16 +1,27 @@
 ---
 // The hero: "Tell Billy." lands, a beat, then "He'll do it all.", one line
 // under it and two buttons. Below, a wide stage of Billy's valley: the light
-// moves from dawn to day to dusk while Billy works through the day in the
-// phone beside him (src/scripts/valley.ts).
+// moves from dawn to day to dusk while Billy writes first, and his messages
+// float in the valley beside him (src/scripts/valley.ts).
 import { buttonVariants } from "@/components/ui/button";
 
 import { billy, outfits, world } from "../art";
 import Cloud from "./cloud.astro";
-import Phone from "./phone.astro";
 
 // Each word waits its place in the line (`--step`) and, on the second line,
 // the beat after "Tell Billy." (`--beat`); both are motion tokens.
+const birds = [
+  { top: "64px", lead: 0, pace: 1 },
+  { top: "96px", lead: 0.3, pace: 1.2 },
+  { top: "40px", lead: 0.45, pace: 1.45 },
+];
+
+const fireflies = Array.from({ length: 10 }, (_, index) => ({
+  x: `${8 + ((index * 37) % 84)}%`,
+  y: `${48 + ((index * 23) % 30)}%`,
+  lead: index * 0.22,
+}));
+
 const words = [
   { text: "Tell", step: 1, beat: 0 },
   { text: "Billy.", step: 2, beat: 0, breakAfter: true },
@@ -22,7 +33,7 @@ const words = [
 ---
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="wrap copy">
+    <div class="wrap copy">
     <h1 id="hero-title" class="display-hero headline">
       {
         words.map((word, index) => (
@@ -35,7 +46,7 @@ const words = [
         ))
       }
     </h1>
-    <p class="lede rise" style="--steps: 0">Whatever you would hand to a great assistant, text it to Billy, and he takes it from there.</p>
+    <p class="lede rise" style="--steps: 0">Billy writes first. He sees what is coming, does the errand, and asks only for your yes.</p>
     <div class="actions rise" style="--steps: 2">
       <a class={buttonVariants({ className: "go" })} href="#self-host">Get Billy<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
       <a class={buttonVariants({ variant: "secondary" })} href="#keeps">See how it works</a>
@@ -48,21 +59,37 @@ const words = [
       style="--steps: 4"
       data-valley
       role="img"
-      aria-label="Billy on his dam in the valley, answering messages through the day on a phone beside him. The examples follow."
+      aria-label="Billy on his dam in the valley. Through the day he writes first, and his messages float beside him. The examples follow."
     >
       <div class="sky sky--dawn is-on" data-sky="dawn"></div>
       <div class="sky sky--day" data-sky="day"></div>
       <div class="sky sky--dusk" data-sky="dusk"></div>
-      <img class="px sun" src={world.sun} alt="" width="96" height="96" data-sun />
-      <Cloud top="70px" x="18cqw" phase={0.2} />
-      <Cloud size="small" top="150px" x="46cqw" phase={0.55} speed={1.6} />
-      <Cloud top="40px" x="64cqw" phase={0.8} speed={1.3} />
-      <div class="ridge ridge--far"></div>
-      <div class="haze"></div>
+      <div class="far-sky scene parallax">
+        <img class="px sun" src={world.sun} alt="" width="96" height="96" data-sun />
+        <Cloud top="70px" x="18cqw" phase={0.2} />
+        <Cloud size="small" top="150px" x="46cqw" phase={0.55} speed={1.6} />
+        <Cloud top="40px" x="64cqw" phase={0.8} speed={1.3} />
+        {
+          birds.map((bird) => (
+            <span class="bird" style={`--top: ${bird.top}; --lead: ${bird.lead}; --pace: ${bird.pace}`}>
+              <i style={`background-image: url(${world.bird})`}></i>
+            </span>
+          ))
+        }
+      </div>
+      <div class="ridge ridge--far parallax"></div>
+      <div class="haze parallax"></div>
       <div class="ridge ridge--near"></div>
+      <span class="fireflies">
+        {fireflies.map((fly) => <i style={`--x: ${fly.x}; --y: ${fly.y}; --lead: ${fly.lead}`}></i>)}
+      </span>
+      <img class="px reeds reeds--left" src={world.reeds} alt="" width="96" height="120" />
+      <img class="px reeds reeds--right" src={world.reeds} alt="" width="96" height="120" />
       <div class="water water-flow"></div>
-      <span class="clock"><i></i><span data-clock>08:00</span></span>
-      <div class="dam">
+      <canvas class="water-gl" aria-hidden="true" data-water></canvas>
+      <img class="px fish" src={world.fish} alt="" width="56" height="32" />
+      <span class="clock" data-clock>07:30</span>
+      <div class="dam" data-raft>
         <img class="px log log--left" src={world.log} alt="" width="320" height="88" />
         <img class="px log log--right" src={world.log} alt="" width="320" height="88" />
         <img class="px log log--top" src={world.log} alt="" width="320" height="88" />
@@ -71,22 +98,283 @@ const words = [
           <img class="px" src={outfits.sports} alt="" width="256" height="256" data-outfit />
         </span>
       </div>
-      <span class="say is-out" data-say>Morning!</span>
-      <Phone class="valley-phone" />
+      <span class="say is-out" data-say>Read your sleep</span>
+      <div class="valley-chat parallax" aria-hidden="true"><div class="chat-thread" data-thread></div></div>
     </div>
+    <button class="hold" type="button" aria-pressed="false" aria-label="Pause the valley" data-hold>
+      <svg class="hold-pause" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2" width="2.5" height="8" rx="1"></rect><rect x="7" y="2" width="2.5" height="8" rx="1"></rect></svg>
+      <svg class="hold-play" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.2v7.6a.6.6 0 0 0 .9.5l6-3.8a.6.6 0 0 0 0-1L4.4 1.7a.6.6 0 0 0-.9.5Z"></path></svg>
+    </button>
     <ul class="visually-hidden">
-      <li>At 8:00 Billy sends the morning Brief: the invoice to Marta at 14:00, the dentist at 17:30 and a call to mum at 18:00.</li>
-      <li>At midday you ask what Anna wanted for her birthday. Billy finds the Note, a green notebook and a ceramics class, and sets a Reminder for 7 June.</li>
-      <li>In the evening you ask him to book dinner for four on Friday. He asks first, then books 19:30.</li>
+      <li>At 7:30, after a short night, Billy moves your run to the evening on his own and sends the day: the invoice to Marta, the dentist and the run.</li>
+      <li>At midday he notices the flyer you photographed: the ceramics class Anna wanted opens sign-ups. You tap yes, and he books it in his browser.</li>
+      <li>In the evening he checks your goal of a design role by summer, finds two openings and drafts both applications. Sending waits for your yes.</li>
     </ul>
   </div>
 </section>
 
 <style>
   .hero {
+    overflow-x: clip;
     padding-block-start: var(--space-7);
     background: linear-gradient(var(--color-surface), color-mix(in srgb, var(--color-sky) 40%, var(--color-surface)) 60%, var(--color-surface));
     text-align: center;
+  }
+
+
+
+
+
+
+
+
+
+  .bird {
+    position: absolute;
+    inset-block-start: var(--top);
+    inset-inline-start: 0;
+    translate: -80px 0;
+  }
+
+  .bird i {
+    display: block;
+    inline-size: 64px;
+    block-size: 40px;
+    background-position: 0 0;
+    background-size: 128px 40px;
+    image-rendering: pixelated;
+    filter: var(--scenery-light);
+  }
+
+  .reeds {
+    position: absolute;
+    inset-block-end: 40px;
+    z-index: 3;
+    transform-origin: center bottom;
+    filter: var(--scenery-light);
+  }
+
+  .reeds--left {
+    inset-inline-start: 2%;
+  }
+
+  .reeds--right {
+    inset-inline-end: 3%;
+  }
+
+  .fish {
+    position: absolute;
+    inset-block-end: 18px;
+    inset-inline-start: 58%;
+    z-index: 3;
+    opacity: 0;
+    filter: var(--scenery-light);
+  }
+
+  .fireflies {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-sky) ease;
+  }
+
+  .stage[data-sky="dusk"] .fireflies {
+    opacity: 1;
+  }
+
+  .fireflies i {
+    position: absolute;
+    inset-block-start: var(--y);
+    inset-inline-start: var(--x);
+    inline-size: 4px;
+    block-size: 4px;
+    background: var(--color-honey-line);
+    box-shadow: 0 0 6px 2px color-mix(in srgb, var(--color-honey-line) 60%, transparent);
+  }
+
+  @keyframes bird-fly {
+    from {
+      translate: -80px 0;
+    }
+
+    50% {
+      translate: calc(50cqw - 32px) 14px;
+    }
+
+    to {
+      translate: calc(100cqw + 80px) 0;
+    }
+  }
+
+  @keyframes bird-flap {
+    to {
+      background-position: -128px 0;
+    }
+  }
+
+  @keyframes reeds-sway {
+    50% {
+      rotate: 2.5deg;
+    }
+  }
+
+  @keyframes fish-jump {
+    0%,
+    86%,
+    100% {
+      opacity: 0;
+      translate: 0 0;
+      rotate: -35deg;
+    }
+
+    88% {
+      opacity: 1;
+      translate: 12px -40px;
+      rotate: -20deg;
+    }
+
+    91% {
+      opacity: 1;
+      translate: 36px -62px;
+      rotate: 10deg;
+    }
+
+    94% {
+      opacity: 1;
+      translate: 60px -36px;
+      rotate: 40deg;
+    }
+
+    96% {
+      opacity: 0;
+      translate: 70px 0;
+      rotate: 55deg;
+    }
+  }
+
+  @keyframes firefly {
+    0%,
+    100% {
+      opacity: 0.2;
+      translate: 0 0;
+    }
+
+    50% {
+      opacity: 1;
+      translate: 14px -18px;
+    }
+  }
+
+  @keyframes raft-bob {
+    50% {
+      transform: translateY(3px) rotate(0.4deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bird {
+      animation: bird-fly calc(var(--duration-flight) * var(--pace)) var(--easing-drift) calc(var(--duration-flight) * var(--lead) * -1) infinite;
+    }
+
+    .bird i {
+      animation: bird-flap var(--duration-flap) steps(2) infinite;
+    }
+
+    .reeds {
+      animation: reeds-sway var(--duration-sway) var(--easing-float) infinite;
+    }
+
+    .reeds--right {
+      animation-delay: calc(var(--duration-sway) * -0.4);
+    }
+
+    .fish {
+      animation: fish-jump var(--duration-leap) var(--easing-float) infinite;
+    }
+
+    .fireflies i {
+      animation: firefly var(--duration-glow) var(--easing-float) calc(var(--duration-glow) * var(--lead) * -1) infinite;
+    }
+
+    .dam {
+      animation: raft-bob var(--duration-raft) var(--easing-float) infinite;
+    }
+  }
+
+  .wrap:has(> .stage) {
+    position: relative;
+  }
+
+  .hold {
+    position: absolute;
+    inset-block-start: 18px;
+    inset-inline-end: calc(var(--space-6) + 18px);
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border: 0;
+    border-radius: var(--radius-round);
+    background: color-mix(in srgb, var(--color-surface-raised) 78%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+    color: var(--color-forest-ink);
+    cursor: pointer;
+    transition: scale var(--duration-quick) var(--easing-standard);
+  }
+
+  .hold:active {
+    scale: 0.94;
+  }
+
+  .hold svg {
+    inline-size: 12px;
+    block-size: 12px;
+    fill: currentcolor;
+  }
+
+  .hold-play,
+  .hold[aria-pressed="true"] .hold-pause {
+    display: none;
+  }
+
+  .hold[aria-pressed="true"] .hold-play {
+    display: block;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hold {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hold {
+      inset-block-start: 12px;
+      inset-inline-end: calc(var(--space-4) + 12px);
+    }
+  }
+
+  .water-gl {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    display: none;
+    inline-size: 100%;
+    block-size: 64px;
+    image-rendering: pixelated;
+    filter: var(--scenery-light);
+  }
+
+  .stage:global(.has-water-gl) .water-gl {
+    display: block;
+  }
+
+  .stage:global(.has-water-gl) .water {
+    visibility: hidden;
   }
 
   .copy {
@@ -115,7 +403,10 @@ const words = [
   }
 
   .stage {
+    --parallax-timeline: --valley;
+    --parallax-range: entry 100% exit 100%;
     position: relative;
+    view-timeline: --valley block;
     isolation: isolate;
     block-size: clamp(560px, 78vh, 700px);
     margin-block-start: var(--space-7);
@@ -148,14 +439,16 @@ const words = [
     background: linear-gradient(var(--color-dusk), var(--color-dusk-low) 75%);
   }
 
-  .sun {
+  .far-sky {
+    --parallax-to: var(--parallax-far);
     position: absolute;
-    inset: 0 auto auto 0;
+    inset: 0;
     z-index: 1;
   }
 
-  .stage :global(.cloud) {
-    z-index: 1;
+  .sun {
+    position: absolute;
+    inset: 0 auto auto 0;
   }
 
   .ridge,
@@ -175,6 +468,7 @@ const words = [
   }
 
   .ridge--far {
+    --parallax-to: var(--parallax-mid);
     inset-block-end: 130px;
     block-size: 120px;
     background-position: 30% bottom;
@@ -183,6 +477,7 @@ const words = [
   }
 
   .haze {
+    --parallax-to: var(--parallax-mid);
     inset-block-end: 60px;
     block-size: 200px;
     background: linear-gradient(transparent, color-mix(in srgb, var(--color-sky-low) 55%, transparent) 70%, transparent);
@@ -212,20 +507,14 @@ const words = [
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: 7px 12px 7px 10px;
+    padding: 7px 12px;
     border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--color-surface-raised) 78%, transparent);
     backdrop-filter: blur(10px);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
     color: var(--color-forest-ink);
-    font: 500 12px / 1 var(--font-mono);
-  }
-
-  .clock i {
-    inline-size: 7px;
-    block-size: 7px;
-    border-radius: var(--radius-round);
-    background: var(--color-forest);
+    font: 600 13px / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
   /* The dam: logs and Billy at their own size, his head centred over it. */
@@ -261,24 +550,38 @@ const words = [
   .billy {
     --mascot-size: 256px;
     position: absolute;
-    inset-block-end: 175px;
+    inset-block-end: 166px;
     inset-inline-start: 13px;
   }
 
   .say {
     position: absolute;
-    inset-block-end: 450px;
-    inset-inline-start: calc(32% + 60px);
+    inset-block-end: 414px;
+    inset-inline-start: calc(32% + 40px);
     z-index: 5;
     padding: 8px 13px;
-    border-radius: 14px 14px 14px 4px;
+    border-radius: 14px;
     background: var(--color-surface-raised);
     box-shadow:
       0 0 0 1px var(--color-line),
       var(--shadow-float);
     font: 500 14px / 1.2 var(--font-sans);
     white-space: nowrap;
-    transform-origin: left bottom;
+    translate: -50% 0;
+    transform-origin: center bottom;
+  }
+
+  .say::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 50%;
+    inline-size: 10px;
+    block-size: 10px;
+    background: var(--color-surface-raised);
+    box-shadow: 1px 1px 0 0 var(--color-line);
+    translate: -50% -50%;
+    rotate: 45deg;
   }
 
   .say:global(.is-out) {
@@ -287,14 +590,26 @@ const words = [
     filter: blur(2px);
   }
 
-  .stage :global(.valley-phone) {
-    --pw: 300px;
+  .valley-chat {
+    --parallax-to: calc(var(--parallax-mid) * -1);
     position: absolute;
-    inset-block-end: -14px;
-    inset-inline-end: max(6%, calc(50% - 470px));
+    inset-block: 40px 180px;
+    inset-inline-end: max(5%, calc(50% - 480px));
     z-index: 6;
-    aspect-ratio: auto;
-    block-size: calc(100% - 56px);
+    display: flex;
+    inline-size: min(380px, 44%);
+    mask-image: linear-gradient(transparent, var(--color-ink) 22%);
+  }
+
+  .valley-chat :global(.chat-thread) {
+    padding: 0;
+    font-size: 15px;
+  }
+
+  .valley-chat :global(.chat-bubble) {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent),
+      var(--shadow-float);
   }
 
   .word {
@@ -317,10 +632,6 @@ const words = [
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .sun {
-      transition: transform var(--duration-sun) var(--easing-move);
-    }
-
     .say {
       transition:
         opacity var(--duration-standard) var(--easing-standard),
@@ -360,8 +671,8 @@ const words = [
     }
 
     .say {
-      inset-block-end: 236px;
-      inset-inline-start: 20px;
+      inset-block-end: 212px;
+      inset-inline-start: 124px;
     }
 
     .clock {
@@ -369,25 +680,15 @@ const words = [
       inset-inline-start: 14px;
     }
 
-    .stage :global(.valley-phone) {
-      --pw: 200px;
-      inset-block-end: -12px;
-      inset-inline-end: 12px;
-      block-size: 400px;
+    .valley-chat {
+      inset-block: 64px 262px;
+      inset-inline: 14px;
+      inline-size: auto;
     }
 
-    .stage :global(.valley-phone .chat-thread) {
-      padding: var(--space-2);
-      font-size: 12px;
+    .valley-chat :global(.chat-thread) {
+      font-size: 13px;
     }
   }
 
-  /* The narrowest screens: the greeting sits under the clock, clear of the
-     phone. */
-  @media (max-width: 420px) {
-    .say {
-      inset-block: 52px auto;
-      inset-inline-start: 14px;
-    }
-  }
 </style>

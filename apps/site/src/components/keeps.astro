@@ -1,49 +1,49 @@
 ---
 // "What Billy keeps": three small valleys, each with a live window on top
-// (src/scripts/keeps.ts): a Note being filed, Reminders landing, the morning
-// Brief ticking off.
+// (src/scripts/keeps.ts): something you only mentioned comes back when it
+// matters, open loops land as they appear, and an errand ticks off its steps.
 import { billy, icons, world } from "../art";
 ---
 
 <section id="keeps" class="wrap section keeps" aria-labelledby="keeps-title" data-keeps>
   <div class="head">
-    <h2 id="keeps-title" class="display-section">Billy keeps your Notes, Reminders and Brief.</h2>
-    <p class="lede">You write to him once, in plain words. He files it, nudges you on time, and sends one message each morning with what is due.</p>
+    <h2 id="keeps-title" class="display-section">Say it once. Billy keeps track of the rest.</h2>
+    <p class="lede">He remembers what you only mention, notices what is still open, and does the errand once you say yes.</p>
   </div>
   <div class="cards">
     <article>
       <div class="vis vis--day" style="--hx: 20%" aria-hidden="true">
-        <img class="px cloud" src={world.cloudSmall} alt="" width="176" height="88" />
-        <div class="win">
-          <p class="win-head"><img class="px" src={billy.portrait} alt="" width="20" height="20" />Billy<small>Fri 07:12</small></p>
+        <img class="px cloud parallax" src={world.cloudSmall} alt="" width="176" height="88" />
+        <div class="win parallax">
+          <p class="win-head"><img class="px" src={billy.portrait} alt="" width="20" height="20" />Billy<small>Notes</small></p>
           <div class="chat-thread mini" data-notes></div>
         </div>
       </div>
-      <h3>Saves Notes in plain words</h3>
-      <p>Say it once, the way you would say it. Billy files the Note and finds it when you ask.</p>
+      <h3>Remembers what you only mention</h3>
+      <p>Say it in passing, months ahead. Billy files it and brings it back when it matters.</p>
     </article>
     <article>
       <div class="vis vis--dawn" style="--hx: 65%" aria-hidden="true">
-        <img class="px sun" src={world.sun} alt="" width="48" height="48" />
-        <div class="win">
-          <p class="win-head"><img class="px" src={icons.reminder} alt="" width="16" height="16" />Reminders<small>this week</small></p>
+        <img class="px sun parallax" src={world.sun} alt="" width="48" height="48" />
+        <div class="win parallax">
+          <p class="win-head"><img class="px" src={icons.reminder} alt="" width="16" height="16" />Still open<small>you and others</small></p>
           <div class="rows" data-rows></div>
         </div>
       </div>
-      <h3>Sends Reminders on time</h3>
-      <p>Set it the way you would say it, like “before Lisbon”. The nudge comes in the same chat.</p>
+      <h3>Keeps track of what is still open</h3>
+      <p>Who owes you a reply, what runs out soon, what you promised. He follows up, so you do not have to.</p>
     </article>
     <article>
       <div class="vis vis--dusk" style="--hx: 85%" aria-hidden="true">
-        <div class="win">
-          <p class="win-head"><img class="px" src={icons.brief} alt="" width="16" height="16" />Brief<small>Today 08:00</small></p>
+        <div class="win parallax">
+          <p class="win-head"><img class="px" src={icons.web} alt="" width="16" height="16" />Dinner for four<small>Fri 19:30</small></p>
           <span class="bar"><i data-bar></i></span>
           <div class="chat-tasks brief" data-brief></div>
-          <p class="done" data-done><img class="px" src={billy.portrait} alt="" width="20" height="20" />That's all three. Enjoy your evening.</p>
+          <p class="done" data-done><img class="px" src={billy.portrait} alt="" width="20" height="20" />Booked. I put it in your calendar.</p>
         </div>
       </div>
-      <h3>Writes your Brief at 8:00</h3>
-      <p>What is due, what waits on someone and what you asked him to watch, in one message.</p>
+      <h3>Does the errand, after your yes</h3>
+      <p>He searches, compares and books in his own browser. Anything with your money or your name waits for your yes.</p>
     </article>
   </div>
 </section>
@@ -83,7 +83,9 @@ import { billy, icons, world } from "../art";
   }
 
   .vis {
+    --parallax-timeline: --card;
     position: relative;
+    view-timeline: --card block;
     block-size: 320px;
     overflow: hidden;
     border-radius: var(--radius-scene);
@@ -124,6 +126,8 @@ import { billy, icons, world } from "../art";
   }
 
   .cloud {
+    --parallax-from: calc(var(--parallax-near) * -0.5);
+    --parallax-to: var(--parallax-near);
     position: absolute;
     inset-block-start: 196px;
     inset-inline-end: -16px;
@@ -133,14 +137,20 @@ import { billy, icons, world } from "../art";
   }
 
   .sun {
+    --parallax-from: calc(var(--parallax-near) * -0.5);
+    --parallax-to: var(--parallax-near);
     position: absolute;
     inset-block-start: 222px;
     inset-inline-end: 28px;
   }
 
   .win {
+    --parallax-from: var(--parallax-near);
+    --parallax-to: calc(var(--parallax-near) * -1);
     position: absolute;
     inset: 34px 22px auto;
+    block-size: var(--size-keep-window);
+    overflow: hidden;
     z-index: 1;
     padding: 14px;
     border-radius: 18px;
@@ -162,11 +172,12 @@ import { billy, icons, world } from "../art";
   .win-head small {
     margin-inline-start: auto;
     color: var(--color-ink-muted);
-    font: 500 11px var(--font-mono);
+    font: 500 11px var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
   .mini {
-    min-block-size: 150px;
+    block-size: var(--size-keep-thread);
     padding: 0;
   }
 
@@ -211,11 +222,13 @@ import { billy, icons, world } from "../art";
 
   .rows :global(.keep-row time) {
     margin-inline-start: auto;
+    white-space: nowrap;
     padding: 4px 7px;
     border-radius: 6px;
     background: var(--color-forest-soft);
     color: var(--color-forest-ink);
-    font: 500 12px var(--font-mono);
+    font: 500 12px var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
   .rows :global(.keep-row.is-new) {

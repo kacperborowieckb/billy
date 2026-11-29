@@ -200,7 +200,10 @@
     "space-6": 32,
     "space-7": 48,
     "space-8": 64,
-    "space-9": 120
+    "space-9": 120,
+    "parallax-near": 24,
+    "parallax-mid": 48,
+    "parallax-far": 160
   },
   "radius": {
     "radius-tail": 6,
@@ -222,7 +225,9 @@
     "size-button-lg": 56,
     "size-avatar": 44,
     "size-page": 1280,
-    "size-measure": 600
+    "size-measure": 600,
+    "size-keep-window": 244,
+    "size-keep-thread": 182
   },
   "shadow": {
     "shadow-icon": [
@@ -378,6 +383,24 @@
     },
     "duration-drift": {
       "milliseconds": 110000
+    },
+    "duration-flap": {
+      "milliseconds": 420
+    },
+    "duration-flight": {
+      "milliseconds": 26000
+    },
+    "duration-sway": {
+      "milliseconds": 3600
+    },
+    "duration-leap": {
+      "milliseconds": 11000
+    },
+    "duration-glow": {
+      "milliseconds": 3200
+    },
+    "duration-raft": {
+      "milliseconds": 4200
     },
     "easing-drift": {
       "cubicBezier": [

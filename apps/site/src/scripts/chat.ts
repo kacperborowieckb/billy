@@ -16,6 +16,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
   const placeholder = field?.textContent ?? "";
   let run = 0;
   let last: HTMLElement | null = null;
+  let pendingDots: HTMLElement | null = null;
 
   const row = (who: "you" | "him", html: string) => {
     const element = document.createElement("div");
@@ -32,10 +33,12 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     element.append(bubble);
     // A group: one sender's messages in a row share a tail corner, and
     // Billy's avatar stays beside the last one.
-    if (last?.classList.contains(`chat-row--${who}`)) {
-      last.classList.add("is-grouped");
+    const continues = last?.classList.contains(`chat-row--${who}`) ?? false;
+    if (continues) {
+      last?.classList.add("is-grouped");
       bubble.classList.add("is-follow");
     }
+    element.classList.toggle("keeps-avatar", continues || Boolean(pendingDots));
     last = element;
     return element;
   };
@@ -51,9 +54,13 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
   // The thread slides up as a message lands: each older message starts where
   // it was and eases to its new place (transform only).
   const add = async (element: HTMLElement) => {
-    const older = [...thread.children] as HTMLElement[];
+    const older = ([...thread.children] as HTMLElement[]).filter(
+      (child) => child !== pendingDots
+    );
     const before = older.map((child) => child.getBoundingClientRect().top);
     element.classList.add("is-entering");
+    pendingDots?.remove();
+    pendingDots = null;
     thread.append(element);
     if (!isReduced()) {
       for (const [index, child] of older.entries()) {
@@ -124,7 +131,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     await add(dots);
     await wait(ms);
     if (live()) {
-      dots.remove();
+      pendingDots = dots;
       previous?.classList.remove("is-grouped");
       last = previous;
     }
@@ -195,6 +202,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     fill(script: readonly Step[]) {
       thread.replaceChildren();
       last = null;
+      pendingDots = null;
       for (const step of script) {
         if (step.stamp) {
           thread.append(stamp(step.stamp));
@@ -246,6 +254,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       thread.classList.remove("is-clearing");
       thread.replaceChildren();
       last = null;
+      pendingDots = null;
       await inSequence(script, (step) => play(step, live));
     },
 
@@ -262,6 +271,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       for (const dots of thread.querySelectorAll(".chat-dots")) {
         dots.closest(".chat-row")?.remove();
       }
+      pendingDots = null;
       thread.classList.remove("is-clearing");
       if (field) {
         field.classList.remove("is-typing");

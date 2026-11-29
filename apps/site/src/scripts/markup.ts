@@ -39,13 +39,6 @@ export const tasks = (...items: string[]) =>
 export const chips = (...labels: string[]) =>
   `<span class="chat-chips">${labels.map((label) => `<span class="chat-chip">${tickSvg}${label}</span>`).join("")}</span>`;
 
-export const brief = () =>
-  tasks(
-    task("Invoice to Marta", "14:00"),
-    task("Dentist", "17:30"),
-    task("Call mum", "18:00")
-  );
-
 // DOM helpers for the chat player (src/scripts/chat.ts).
 
 export const plain = (html: string) => {

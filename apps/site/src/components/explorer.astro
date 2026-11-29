@@ -6,6 +6,8 @@ import { today } from "../scripts/features";
 import { soon } from "../scripts/soon";
 import Phone from "./phone.astro";
 
+const [first] = today;
+
 const groups = [
   { label: "Today", items: today, offset: 0 },
   { label: "Coming soon", items: soon, offset: today.length },
@@ -47,13 +49,13 @@ const groups = [
         ))
       }
     </div>
-    <div class="show" role="tabpanel" id="app-panel" aria-labelledby="tab-notes" data-panel>
+    <div class="show" role="tabpanel" id="app-panel" aria-labelledby={`tab-${first?.id}`} data-panel>
       <button class:list={["replay"]} type="button" data-replay>Play again</button>
-      <span class="caption" aria-hidden="true" data-caption>Notes</span>
+      <span class="caption" aria-hidden="true" data-caption>{first?.title}</span>
       <span class="ridge" aria-hidden="true"></span>
       <span class="mascot side" aria-hidden="true">
         <img class="px" src={billy.base} alt="" width="128" height="128" />
-        <img class="px" src={outfits.forest} alt="" width="128" height="128" data-outfit />
+        <img class="px" src={outfits[first?.outfit ?? "forest"]} alt="" width="128" height="128" data-outfit />
       </span>
       <Phone class="show-phone" />
     </div>
@@ -83,6 +85,7 @@ const groups = [
     position: relative;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 2px;
     padding: var(--space-2);
     border-radius: var(--radius-scene);
@@ -110,7 +113,7 @@ const groups = [
     z-index: 1;
     padding: 16px 14px 8px;
     color: var(--color-ink-muted);
-    font: 500 11px / 1 var(--font-mono);
+    font: 500 11px / 1 var(--font-sans);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -119,11 +122,10 @@ const groups = [
     position: relative;
     z-index: 1;
     display: grid;
-    flex: 1;
     grid-template-columns: 40px 1fr auto;
     align-items: center;
     gap: 2px 14px;
-    padding: 11px 14px;
+    padding: var(--space-2) var(--space-3);
     border: 0;
     border-radius: 16px;
     background: none;
@@ -165,7 +167,7 @@ const groups = [
     border-radius: 6px;
     background: var(--color-honey);
     color: var(--color-on-honey);
-    font: 500 11px / 1 var(--font-mono);
+    font: 500 11px / 1 var(--font-sans);
     font-style: normal;
   }
 
@@ -178,8 +180,7 @@ const groups = [
     position: relative;
     display: grid;
     place-items: center;
-    min-block-size: 820px;
-    padding: 72px var(--space-5) 40px;
+    padding: var(--space-8) var(--space-5) var(--space-6);
     overflow: hidden;
     border-radius: var(--radius-scene);
     background: linear-gradient(var(--color-sky), var(--color-sky-low));
@@ -239,7 +240,8 @@ const groups = [
     background: color-mix(in srgb, var(--color-surface-raised) 75%, transparent);
     backdrop-filter: blur(8px);
     color: var(--color-forest-ink);
-    font: 500 12px / 1 var(--font-mono);
+    font: 500 12px / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
   .replay {

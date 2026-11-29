@@ -1,11 +1,12 @@
 // "What Billy keeps": three small windows that loop while the section is on
-// screen. Notes: a message is filed. Reminders: a new one lands on top and
-// the others step down. Brief: the tasks tick and the bar fills. Under
-// reduced motion each rests on its finished picture.
+// screen. Notes: something you mentioned comes back when it matters. Still
+// open: a new loop lands on top and the others step down. Errand: the steps
+// tick and the bar fills. Under reduced motion each rests on its finished
+// picture.
 import { icons } from "../art";
 import type { IconName } from "../art";
 import { createChat } from "./chat";
-import { brief } from "./markup";
+import { task } from "./markup";
 import { noteLoops } from "./stories";
 import { after, inSequence, repeat, wait } from "./timing";
 import { isReduced, whenActive } from "./watch";
@@ -17,31 +18,42 @@ const reminders: readonly {
   time: string;
 }[] = [
   {
-    icon: "reminder",
-    line: "before Lisbon",
-    time: "Mon 9:00",
-    title: "Renew passport",
-  },
-  { icon: "calendar", line: "in your Brief", time: "17:30", title: "Dentist" },
-  {
     icon: "email",
-    line: "in your Brief",
-    time: "14:00",
-    title: "Invoice to Marta",
+    line: "owes you a contract",
+    time: "5 days",
+    title: "Tom",
   },
   {
     icon: "reminder",
-    line: "a week before",
-    time: "7 Jun",
-    title: "Anna's gift",
+    line: "runs out soon",
+    time: "Mon",
+    title: "Passport",
   },
   {
     icon: "connector",
-    line: "flat contract",
-    time: "Thu 9:00",
-    title: "Nudge Tom",
+    line: "you promised a quote",
+    time: "today",
+    title: "Plumber",
+  },
+  {
+    icon: "email",
+    line: "has not paid you",
+    time: "12 days",
+    title: "Marta",
+  },
+  {
+    icon: "calendar",
+    line: "you said you would call",
+    time: "Sunday",
+    title: "Mum",
   },
 ];
+
+const errand = [
+  task("Found three places near you", "2 min"),
+  task("You said yes", "19:02"),
+  task("Table booked", "19:30"),
+].join("");
 
 const reminderRow = (item: (typeof reminders)[number], slot: number) => {
   const row = document.createElement("div");
@@ -95,10 +107,7 @@ export const startKeeps = () => {
   const rowsTurn = startRows(rows);
 
   const resetBrief = (finished: boolean) => {
-    list.innerHTML = brief().replaceAll(
-      /^<span class="chat-tasks">|<\/span>$/gu,
-      ""
-    );
+    list.innerHTML = errand;
     for (const item of list.children) {
       item.classList.toggle("is-done", finished);
     }
