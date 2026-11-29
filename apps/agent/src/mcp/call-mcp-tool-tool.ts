@@ -1,7 +1,6 @@
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
-import { resultSources } from "../approval/result-sources.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -10,6 +9,7 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
+import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
@@ -28,10 +28,9 @@ import {
   unsupportedInputReason,
 } from "./mcp-server-question-call.ts";
 import { inputResponseOf } from "./mcp-server-question.ts";
-import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
+import { callMcpToolToolName } from "./mcp-tool-names.ts";
 import {
   callRefusalOf,
-  connectionDescription,
   entryOrFail,
   expectedMcpFingerprintOf,
   mcpCallRiskClass,
@@ -40,38 +39,9 @@ import {
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 
-const CallMcpToolInput = Schema.Struct({
-  connection: Schema.optionalKey(
-    Schema.String.pipe(
-      Schema.annotate({
-        description: `${connectionDescription} Leave it out to let code choose the one ready Connection that has the tool.`,
-      })
-    )
-  ),
-  tool: Schema.String.pipe(
-    Schema.annotate({
-      description: `The exact name of a tool that ${findMcpToolsToolName} returned.`,
-    })
-  ),
-  arguments: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.Json).pipe(
-      Schema.annotate({
-        description:
-          "The arguments of the tool, as its input schema describes them.",
-      })
-    )
-  ),
-});
-
 type ModelCallInput = typeof CallMcpToolInput.Type;
 
 type CallInput = ChosenMcpCall<ModelCallInput>;
-
-export const callMcpToolResultSources = resultSources({
-  toolName: callMcpToolToolName,
-  inputSchema: CallMcpToolInput,
-  sourcesOf: ({ connection }) => (connection === undefined ? [] : [connection]),
-});
 
 type FailedOutcome = Extract<McpCallOutcome, { readonly _tag: "Failed" }>;
 

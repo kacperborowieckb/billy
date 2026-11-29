@@ -1,6 +1,6 @@
 import type { ModelMessage } from "ai";
 
-import { callMcpToolResultSources } from "../mcp/call-mcp-tool-tool.ts";
+import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
 import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import type { ResultSources } from "./result-sources.ts";
