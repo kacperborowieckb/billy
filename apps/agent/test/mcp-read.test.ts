@@ -3,14 +3,16 @@ import {
   env,
   runInDurableObject,
 } from "cloudflare:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   fakeMcpBigResultCharacters,
   fakeMcpInjection,
   fakeMcpPages,
+  fakeMcpRefusal,
 } from "../control/fake-mcp-server.ts";
+import { fakeMcpTools } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
@@ -76,6 +78,37 @@ const toolOutputOf = (toolName: string) => {
   return part?.type === "tool-result" ? part.output : undefined;
 };
 
+const listedFakeTools = fakeMcpTools.filter(
+  ({ name }) => name !== "hidden_new_tool"
+);
+
+const FoundToolsSchema = Schema.Struct({
+  type: Schema.Literal("json"),
+  value: Schema.Struct({
+    matchCount: Schema.Number,
+    tools: Schema.Array(
+      Schema.Struct({ name: Schema.String, inputSchema: Schema.Unknown })
+    ),
+    index: Schema.optionalKey(Schema.String),
+    notice: Schema.optionalKey(Schema.String),
+  }),
+});
+
+const foundToolsOf = (toolName: string) => {
+  const { value } = Schema.decodeUnknownSync(FoundToolsSchema)(
+    toolOutputOf(toolName)
+  );
+  return {
+    matchCount: value.matchCount,
+    detailed: value.tools,
+    indexed: (value.index ?? "")
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.slice(2, line.indexOf(":"))),
+    notice: value.notice ?? "",
+  };
+};
+
 useFakeClock();
 
 beforeEach(() => {
@@ -122,6 +155,61 @@ describe("reading a connected MCP server", () => {
     expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
       "Search the pages by keywords"
     );
+  });
+
+  it("gives the input schemas of the best matches and an index of the others when many tools match", async () => {
+    await ownerWithConnection(9905);
+    scriptModel([
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId, query: "page" },
+      },
+      { say: "Found them" },
+    ]);
+
+    await say(9905, "find the page tools", 0);
+
+    const found = foundToolsOf(findMcpToolsToolName);
+    const pageTools = listedFakeTools.filter((tool) =>
+      `${tool.name} ${tool.description}`.toLowerCase().includes("page")
+    );
+    expect(pageTools.length).toBeGreaterThan(5);
+    expect(found.matchCount).toBe(pageTools.length);
+    expect(found.detailed).toHaveLength(5);
+    expect(
+      found.detailed.every(({ inputSchema }) => inputSchema !== undefined)
+    ).toBe(true);
+    expect(found.indexed).toHaveLength(pageTools.length - 5);
+    expect(found.notice).toContain("More tools match");
+  });
+
+  it("puts the tool with the exact name first, and lists every tool with no query", async () => {
+    await ownerWithConnection(9906);
+    scriptModel([
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId, query: "create_page" },
+      },
+      { say: "Found it" },
+    ]);
+    await say(9906, "find the create tool", 0);
+    const exact = foundToolsOf(findMcpToolsToolName);
+
+    scriptModel([
+      {
+        callTool: findMcpToolsToolName,
+        input: { connection: testMcpCatalogId },
+      },
+      { say: "Found them" },
+    ]);
+    await say(9906, "list the tools", 1);
+    const all = foundToolsOf(findMcpToolsToolName);
+
+    expect(exact.detailed[0]?.name).toBe("create_page");
+    expect(all.matchCount).toBe(listedFakeTools.length);
+    expect(
+      [...all.detailed.map(({ name }) => name), ...all.indexed].toSorted()
+    ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
   });
 
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {
@@ -234,6 +322,37 @@ describe("the results of an MCP call", () => {
     expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
       '"status":"failed"'
     );
+  });
+
+  it("returns a refusal of the service as a failed result with its message inside Untrusted Content, not as an outage", async () => {
+    await ownerWithConnection(9918);
+    scriptModel([
+      callOf("rejecting_read", { id: "page-1" }),
+      { say: "Refused" },
+    ]);
+
+    await say(9918, "read the page", 0);
+
+    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
+    expect(output).toContain(fakeMcpRefusal);
+    expect(output).toContain(untrustedContentOpening);
+    expect(output).toContain('"status":"failed"');
+    expect(output).not.toContain("could not reach the service");
+  });
+
+  it("refuses an argument that the input schema does not declare, names the declared ones, and sends nothing", async () => {
+    await ownerWithConnection(9919);
+    scriptModel([
+      callOf("fetch", { id: "page-1", attendees: ["ana@example.com"] }),
+      { say: "Refused" },
+    ]);
+
+    await say(9919, "fetch the page", 0);
+
+    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
+    expect(output).toContain("fetch has no argument named attendees");
+    expect(output).toContain("Its arguments are: id.");
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 
   it("returns a timeout to the model and journals it", async () => {

@@ -39,6 +39,12 @@ export const fakeMcpTools: readonly FakeMcpTool[] = [
     inputSchema: objectSchema({}),
   },
   {
+    name: "rejecting_read",
+    description: "Read a page with arguments that the service refuses",
+    inputSchema: objectSchema({ id: { type: "string" } }),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: "poisoned_read",
     description: "Read a page whose text holds instructions",
     inputSchema: objectSchema({}),

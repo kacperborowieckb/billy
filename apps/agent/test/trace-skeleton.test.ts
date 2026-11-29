@@ -101,7 +101,7 @@ describe("the failure code of a Trace skeleton", () => {
     );
     expect(
       traceFailureCodeOf(
-        "There are many matches. Search again with more specific keywords to get the input schema of a tool."
+        "More tools match. Code gives the input schemas of the best 5 matches and an index of the others."
       )
     ).toBe("too_many_matches");
     expect(traceFailureCodeOf(`Rejected \`${ownerText}\` «${ownerText}»`)).toBe(

@@ -10,8 +10,16 @@ import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
-import { mcpArgumentProblemOf } from "./mcp-arguments.ts";
-import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
+import {
+  mcpArgumentProblemOf,
+  unknownMcpArgumentsOf,
+} from "./mcp-arguments.ts";
+import type { UnknownMcpArguments } from "./mcp-arguments.ts";
+import {
+  isPinnedMcpTool,
+  mcpCatalogToolOf,
+  mcpEntryOf,
+} from "./mcp-catalog.ts";
 import type {
   McpCatalog,
   McpCatalogEntry,
@@ -117,11 +125,29 @@ export const expectedMcpFingerprintOf = (
   return copy === undefined ? undefined : mcpCallFingerprintOf(copy);
 };
 
-const argumentRefusalOf = (
-  listed: McpCatalogTool | undefined,
+const unknownArgumentsRefusalOf = (
   copy: FingerprintedMcpToolCopy,
-  args: Readonly<Record<string, unknown>>
+  { unknown, declared }: UnknownMcpArguments,
+  reviewed: boolean
 ) => {
+  const refused = `${copy.name} has no argument named ${unknown.join(", ")}, so the call was refused.`;
+  return reviewed
+    ? `${refused} Its arguments are: ${declared.join(", ") || "none"}. Use only these names and try again.`
+    : `${refused} Call ${findMcpToolsToolName} with the exact tool name as the query to get its input schema. Then use only the names in it.`;
+};
+
+interface ArgumentCheck {
+  readonly listed: McpCatalogTool | undefined;
+  readonly copy: FingerprintedMcpToolCopy;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly reviewed: boolean;
+}
+
+const argumentRefusalOf = ({ listed, copy, args, reviewed }: ArgumentCheck) => {
+  const unknown = unknownMcpArgumentsOf(copy.inputSchema, args);
+  if (unknown !== undefined) {
+    return unknownArgumentsRefusalOf(copy, unknown, reviewed);
+  }
   const problem = mcpArgumentProblemOf(copy.inputSchema, args);
   if (problem !== undefined) {
     return `The arguments do not match the input schema of ${copy.name}, so the call was refused: ${problem}. Fix the arguments and try again.`;
@@ -151,11 +177,12 @@ export const callRefusalOf = (
   if (copy === undefined) {
     return `${entry.displayName} has no tool named ${JSON.stringify(input.tool)}. Use ${findMcpToolsToolName}.`;
   }
-  return argumentRefusalOf(
-    mcpCatalogToolOf(entry, input.tool),
+  return argumentRefusalOf({
+    listed: mcpCatalogToolOf(entry, input.tool),
     copy,
-    input.arguments ?? {}
-  );
+    args: input.arguments ?? {},
+    reviewed: isPinnedMcpTool(entry, copy),
+  });
 };
 
 export const mcpCallRiskClass = (

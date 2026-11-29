@@ -1,4 +1,5 @@
 import { Validator } from "@cfworker/json-schema";
+import { Option, Schema } from "effect";
 
 const maxProblemsShown = 3;
 
@@ -94,4 +95,59 @@ export const mcpArgumentProblemOf = (
   } catch {
     return cannotCheck;
   }
+};
+
+const shownArgumentNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+
+const ClosedObjectSchema = Schema.Struct({
+  properties: Schema.Record(Schema.String, Schema.Unknown),
+  additionalProperties: Schema.optionalKey(Schema.Literal(false)),
+  patternProperties: Schema.optionalKey(Schema.Never),
+  allOf: Schema.optionalKey(Schema.Never),
+  anyOf: Schema.optionalKey(Schema.Never),
+  oneOf: Schema.optionalKey(Schema.Never),
+  $ref: Schema.optionalKey(Schema.Never),
+  if: Schema.optionalKey(Schema.Never),
+  dependentSchemas: Schema.optionalKey(Schema.Never),
+  dependencies: Schema.optionalKey(Schema.Never),
+  unevaluatedProperties: Schema.optionalKey(Schema.Never),
+});
+
+const decodeClosedObject = Schema.decodeUnknownOption(ClosedObjectSchema);
+
+const declaredArgumentNamesOf = (
+  inputSchema: Readonly<Record<string, unknown>>
+) =>
+  Option.getOrUndefined(
+    Option.map(decodeClosedObject(inputSchema), ({ properties }) =>
+      Object.keys(properties)
+    )
+  );
+
+export interface UnknownMcpArguments {
+  readonly unknown: readonly string[];
+  readonly declared: readonly string[];
+}
+
+export const unknownMcpArgumentsOf = (
+  inputSchema: Readonly<Record<string, unknown>>,
+  args: Readonly<Record<string, unknown>>
+): UnknownMcpArguments | undefined => {
+  const declared = declaredArgumentNamesOf(inputSchema);
+  if (declared === undefined) {
+    return undefined;
+  }
+  const unknown = Object.keys(args).filter((name) => !declared.includes(name));
+  return unknown.length === 0
+    ? undefined
+    : {
+        unknown: unknown.map((name) =>
+          shownArgumentNamePattern.test(name)
+            ? name
+            : "(a name that code does not show)"
+        ),
+        declared: declared.filter((name) =>
+          shownArgumentNamePattern.test(name)
+        ),
+      };
 };

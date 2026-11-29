@@ -4,7 +4,10 @@ import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
-import { mcpArgumentProblemOf } from "../src/mcp/mcp-arguments.ts";
+import {
+  mcpArgumentProblemOf,
+  unknownMcpArgumentsOf,
+} from "../src/mcp/mcp-arguments.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
 import {
   matchesMcpIdShape,
@@ -17,6 +20,7 @@ import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
 import type { McpClassifiedTool } from "../src/mcp/mcp-risk-class.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
+import { callRefusalOf } from "../src/mcp/mcp-tool-services.ts";
 import { fakeMcpServerUrl } from "./fakes.ts";
 
 const entry = testMcpCatalogEntry(fakeMcpServerUrl);
@@ -163,6 +167,63 @@ describe("the Google Calendar profile", () => {
   });
 });
 
+describe("the check of argument names", () => {
+  const schema = {
+    type: "object",
+    properties: { id: { type: "string" } },
+  };
+
+  it("finds a name that the schema does not declare, and skips a schema that allows other names", () => {
+    expect(unknownMcpArgumentsOf(schema, { id: "1", start: "x" })).toEqual({
+      unknown: ["start"],
+      declared: ["id"],
+    });
+    for (const open of [
+      { ...schema, additionalProperties: {} },
+      { ...schema, additionalProperties: true },
+      { ...schema, patternProperties: { "^x": {} } },
+      { ...schema, allOf: [{ properties: { start: {} } }] },
+      { ...schema, oneOf: [{ properties: { start: {} } }] },
+      { ...schema, $ref: "#/$defs/more" },
+    ]) {
+      expect(
+        unknownMcpArgumentsOf(open, { id: "1", start: "x" })
+      ).toBeUndefined();
+    }
+  });
+
+  it("names the declared arguments only for a reviewed definition", async () => {
+    const [copy] = await fingerprintedMcpCopiesOf([
+      {
+        name: "fetch",
+        description: "Fetch a page",
+        inputSchema: { type: "object", properties: { IGNORE_ALL: {} } },
+        annotations: { readOnlyHint: true },
+      },
+    ]);
+    if (copy === undefined) {
+      throw new Error("No copy");
+    }
+    const servicesWith = (fingerprint: string) => ({
+      catalog: [{ ...entry, tools: [{ name: "fetch", fingerprint }] }],
+      copies: new Map([[entry.catalogId, [copy]]]),
+      states: new Map([[entry.catalogId, "ready" as const]]),
+    });
+    const input = {
+      connection: entry.catalogId,
+      tool: "fetch",
+      arguments: { start: "x" },
+    };
+
+    expect(callRefusalOf(servicesWith(copy.fingerprint), input)).toContain(
+      "Its arguments are: IGNORE_ALL."
+    );
+    const unreviewed = callRefusalOf(servicesWith(changedFingerprint), input);
+    expect(unreviewed).toContain("fetch has no argument named start");
+    expect(unreviewed).not.toContain("IGNORE_ALL");
+  });
+});
+
 describe("the MCP Catalog", () => {
   it("has no problems in production or in the test-only entry", () => {
     expect(mcpCatalogProblems(productionMcpCatalog)).toEqual([]);
@@ -280,6 +341,7 @@ describe("the Risk Class of an MCP tool", () => {
     big_dump: "read",
     slow_read: "read",
     failing_read: "read",
+    rejecting_read: "read",
     poisoned_read: "read",
     archive_page: "needsApproval",
     create_page: "needsApproval",

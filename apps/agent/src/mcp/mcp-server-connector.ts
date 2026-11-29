@@ -1,3 +1,4 @@
+import { ProtocolError } from "@modelcontextprotocol/client";
 import { Option } from "effect";
 
 import { secretScrubberOf } from "../tracing/redactor.ts";
@@ -62,6 +63,23 @@ export interface ConnectOptions {
   readonly holdsEntryQueue?: boolean;
   readonly epoch?: number;
 }
+
+const maxCauseDepth = 8;
+
+const serverRefusalIn = (
+  error: unknown,
+  depth = 0
+): ProtocolError | undefined => {
+  if (ProtocolError.isInstance(error)) {
+    return error;
+  }
+  return depth < maxCauseDepth &&
+    typeof error === "object" &&
+    error !== null &&
+    "cause" in error
+    ? serverRefusalIn(error.cause, depth + 1)
+    : undefined;
+};
 
 export class McpServerConnector {
   private readonly dependencies: McpServerConnectorDependencies;
@@ -403,7 +421,15 @@ export class McpServerConnector {
     } catch (error) {
       this.retireAtDeadline(request.catalogId, calledSdkId, error);
       await logMcpCallError(request, error);
-      return { _tag: "Failed", reason: "failed" };
+      const refusal = serverRefusalIn(error);
+      return refusal === undefined
+        ? { _tag: "Failed", reason: "failed" }
+        : this.outcomeWithoutApiKey(request.catalogId, {
+            _tag: "Result",
+            isError: true,
+            text: refusal.message,
+            structured: null,
+          });
     }
   }
 }
