@@ -116,7 +116,8 @@ describe("the MCP profile data files", () => {
         profile.tools
           .filter(
             ({ drafted, reasonToKeep }) =>
-              (drafted === undefined) === (reasonToKeep === undefined)
+              (drafted !== undefined && drafted.absent !== true) ===
+              (reasonToKeep !== undefined)
           )
           .map(({ name }) => name)
       ).toEqual([]);
@@ -256,6 +257,11 @@ describe("the draft of an MCP profile", () => {
     expect(writtenTool(directory, "search")).toEqual({
       name: "search",
       fingerprint: serverTool("search").fingerprint,
+      drafted: {
+        annotationRiskClass: "read",
+        fingerprint: serverTool("search").fingerprint,
+        absent: true,
+      },
     });
     expect(report).toContain("search: the server no longer lists it");
     expect(second).toContain("No change");
@@ -275,8 +281,18 @@ describe("the draft of an MCP profile", () => {
       name: "search",
       drafted,
     });
-    expect(report).toContain(
-      "search: no earlier draft record, class from the annotations read; not pinned"
+    expect(report).toContain("search: listed again; not pinned");
+  });
+
+  it("proposes a pin for a read that the Operator listed before the first draft", async () => {
+    const directory = profileFolder([
+      { name: "search", summary: "search {query}" },
+    ]);
+
+    await draft(directory);
+
+    expect(writtenTool(directory, "search")?.fingerprint).toBe(
+      serverTool("search").fingerprint
     );
   });
 

@@ -12,6 +12,7 @@ Each tool has a `name`. The draft writes these fields:
 | --- | --- |
 | `drafted.annotationRiskClass` | The class that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the class of a call ([decision 0046](../../../../../docs/decisions/0046-annotation-risk-classes.md)). |
 | `drafted.fingerprint` | The fingerprint of the definition at the last draft. Code does not use it. |
+| `drafted.absent` | The server did not list the tool at the last draft. The other `drafted` values are from the draft before. |
 | `fingerprint` | The pin of a reviewed definition. The draft proposes it for a `read` tool. A pinned definition is trusted. |
 
 The Operator writes the exceptions. Each is optional.
@@ -44,12 +45,12 @@ The command fetches the tool list again, updates the data file, and prints only 
 
 The draft:
 
-- adds each new tool with its `drafted` record, and a pin when the tool is a `read` tool
-- proposes a pin when a tool that was not a `read` tool at the last draft becomes one, and moves the pin of a `read` tool whose definition changed
-- adds no pin to a tool that the file lists without a `drafted` record, for example one that comes back after the server dropped it. Add that pin by hand after the review
+- adds each new tool with its `drafted` record
+- proposes a pin for a `read` tool with no `drafted` record, and for a tool that was not a `read` tool at the last draft and is one now
+- moves the pin of a `read` tool whose definition changed
 - keeps the old pin of a tool that is not a `read` tool, so the profile can only raise its class until you change the pin
 - does not pin again a `read` tool whose pin you removed, while it stays a `read` tool, also after the server dropped it and lists it again
-- removes the `drafted` record of a tool that the server no longer lists, and keeps the rest of the tool
+- sets `drafted.absent` for a tool that the server no longer lists, and keeps the rest of the tool
 - never writes or changes a Risk Class, a mark, or a summary template
 
 Then review:

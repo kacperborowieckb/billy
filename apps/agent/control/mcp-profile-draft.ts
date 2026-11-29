@@ -55,8 +55,10 @@ const differencesOf = (
       `no earlier draft record, class from the annotations ${facts.annotationRiskClass}`,
     ];
   }
-  const differences =
-    drafted.fingerprint === facts.fingerprint ? [] : ["definition changed"];
+  const differences = drafted.absent ? ["listed again"] : [];
+  if (drafted.fingerprint !== facts.fingerprint) {
+    differences.push("definition changed");
+  }
   if (drafted.annotationRiskClass !== facts.annotationRiskClass) {
     const kept =
       riskClass === undefined ? "" : ` (the profile sets ${riskClass})`;
@@ -67,22 +69,18 @@ const differencesOf = (
   return differences;
 };
 
-const wasNotARead = ({ drafted }: McpCatalogTool) =>
-  drafted !== undefined && drafted.annotationRiskClass !== "read";
-
 const draftedToolOf = (
   listed: McpCatalogTool,
-  tool: FingerprintedMcpToolCopy,
-  { isNewEntry }: { readonly isNewEntry: boolean }
+  tool: FingerprintedMcpToolCopy
 ): DraftedTool => {
   const facts = draftedFactsOf(tool);
   const differences = differencesOf(listed, facts);
   if (differences.length === 0) {
     return { listed };
   }
-  const pins =
-    facts.annotationRiskClass === "read" &&
-    (isNewEntry || wasNotARead(listed) || listed.fingerprint !== undefined);
+  const isRead = facts.annotationRiskClass === "read";
+  const becameRead = isRead && listed.drafted?.annotationRiskClass !== "read";
+  const pins = becameRead || (isRead && listed.fingerprint !== undefined);
   const { reasonToKeep: _noLongerAbsent, ...kept } = listed;
   const after: McpCatalogTool = {
     ...kept,
@@ -97,11 +95,11 @@ const draftedToolOf = (
 };
 
 const absentToolOf = (listed: McpCatalogTool): DraftedTool => {
-  const { drafted, ...kept } = listed;
-  return drafted === undefined
+  const { drafted } = listed;
+  return drafted === undefined || drafted.absent
     ? { listed }
     : {
-        listed: kept,
+        listed: { ...listed, drafted: { ...drafted, absent: true } },
         change: `${listed.name}: the server no longer lists it; record a reasonToKeep or remove it`,
       };
 };
@@ -118,14 +116,12 @@ export const draftMcpProfile = (
       const tool = served.get(listed.name);
       return tool === undefined
         ? absentToolOf(listed)
-        : draftedToolOf(listed, tool, { isNewEntry: false });
+        : draftedToolOf(listed, tool);
     }),
     ...listable
       .filter(({ name }) => !listedNames.has(name))
       .toSorted((left, right) => (left.name < right.name ? -1 : 1))
-      .map((tool) =>
-        draftedToolOf({ name: tool.name }, tool, { isNewEntry: true })
-      ),
+      .map((tool) => draftedToolOf({ name: tool.name }, tool)),
   ];
   return {
     profile: { ...profile, tools: drafted.map(({ listed }) => listed) },

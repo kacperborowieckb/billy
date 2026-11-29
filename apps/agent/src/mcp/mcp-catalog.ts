@@ -78,6 +78,7 @@ const McpFingerprintSchema = Schema.String.pipe(
 const McpDraftedToolSchema = Schema.Struct({
   annotationRiskClass: Schema.Literals(mcpAnnotationRiskClasses),
   fingerprint: McpFingerprintSchema,
+  absent: Schema.optionalKey(Schema.Literal(true)),
 });
 
 const McpCatalogToolSchema = Schema.Struct({
