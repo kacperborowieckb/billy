@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { Data, Effect } from "effect";
@@ -57,13 +57,23 @@ export const readMcpProfile = Effect.fnUntraced(function* readMcpProfile(
   return profile;
 });
 
+const replaceFile = (path: string, content: string) => {
+  const staged = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(staged, content);
+    renameSync(staged, path);
+  } finally {
+    rmSync(staged, { force: true });
+  }
+};
+
 export const writeMcpProfile = Effect.fnUntraced(function* writeMcpProfile(
   path: string,
   profile: McpCatalogEntry
 ) {
   yield* validProfile(path, profile);
   yield* Effect.try({
-    try: () => writeFileSync(path, `${JSON.stringify(profile, null, 2)}\n`),
+    try: () => replaceFile(path, `${JSON.stringify(profile, null, 2)}\n`),
     catch: (error) => new McpProfileUnusable({ path, detail: String(error) }),
   });
 });

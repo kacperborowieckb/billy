@@ -26,7 +26,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - The draft writes no `riskClass`. So the draft never changes the class of a call, and a server that raises a class is followed. The Operator adds `riskClass` only for an exception.
 - The draft proposes a pin for a `read` tool that is new or became a `read` tool, and moves the pin of a `read` tool whose definition changed. It keeps the old pin of any other tool, which fails closed. It does not pin again a `read` tool whose pin the Operator removed.
 - The draft never removes a tool. A tool that the server no longer lists loses its `drafted` record. A test asks for a `drafted` record or a `reasonToKeep` for each tool.
-- A second draft with no change writes nothing and prints one line. After a change, the command prints only the changes and the changed definitions.
+- A second draft with no change writes nothing and says so. After a change, the command prints only the changes and the changed definitions. Each draft also prints the tool names that a profile cannot list, which are not a change.
 - A summary template is optional. A profile has one only where the generic line is not clear.
 - The Notion profile keeps the classes, marks, call rules, templates, result ids, and the 18 pins of the code entry. Its `drafted` records come from the stored definitions of the workspace review of 2026-11-28 ([#263](https://github.com/kacperborowieckb/billy/issues/263)). It adds the five tools of that list that the entry did not have, with no pin, class, or mark. Two of them get a template. The three listed tools that the workspace did not give keep their entry with a reason.
 

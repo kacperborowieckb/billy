@@ -13,16 +13,19 @@ import {
   writeMcpProfile,
 } from "./mcp-profile-file.ts";
 
-const renderMcpProfileDraft = (
+const shownLinesOf = (items: readonly string[]) =>
+  items.map((item) => withHiddenCharactersShown(`- ${item}`));
+
+const changeReportOf = (
   path: string,
   { changes, toReview }: McpProfileDraft
 ) => {
   if (changes.length === 0) {
-    return `No change since the last draft of ${path}.`;
+    return [`No change since the last draft of ${path}.`];
   }
   const report = [
     `Changes since the last draft of ${path}:`,
-    ...changes.map((change) => withHiddenCharactersShown(`- ${change}`)),
+    ...shownLinesOf(changes),
   ];
   if (toReview.length > 0) {
     report.push(
@@ -31,8 +34,19 @@ const renderMcpProfileDraft = (
       "Review these definitions and the diff of the file. Then edit only the exceptions."
     );
   }
-  return report.join("\n");
+  return report;
 };
+
+const refusedNameReportOf = ({ refusedNames }: McpProfileDraft) =>
+  refusedNames.length === 0
+    ? []
+    : [
+        "A profile cannot list these names, so the annotations decide their class:",
+        ...shownLinesOf(refusedNames),
+      ];
+
+const renderMcpProfileDraft = (path: string, draft: McpProfileDraft) =>
+  [...changeReportOf(path, draft), ...refusedNameReportOf(draft)].join("\n");
 
 export const writeMcpProfileDraft = Effect.fnUntraced(
   function* writeMcpProfileDraft<E, R>({
@@ -49,8 +63,9 @@ export const writeMcpProfileDraft = Effect.fnUntraced(
     >;
   }) {
     const path = mcpProfilePath(directory, catalogId);
+    const definitions = yield* readDefinitions;
     const profile = yield* readMcpProfile(path, catalogId);
-    const draft = draftMcpProfile(profile, yield* readDefinitions);
+    const draft = draftMcpProfile(profile, definitions);
     if (draft.changes.length > 0) {
       yield* writeMcpProfile(path, draft.profile);
     }

@@ -9,6 +9,7 @@ import type { FingerprintedMcpToolCopy } from "../src/mcp/mcp-tool-fingerprint.t
 export interface McpProfileDraft {
   readonly profile: McpCatalogEntry;
   readonly changes: readonly string[];
+  readonly refusedNames: readonly string[];
   readonly toReview: readonly FingerprintedMcpToolCopy[];
 }
 
@@ -99,9 +100,6 @@ const absentToolOf = (listed: McpCatalogTool): DraftedTool => {
       };
 };
 
-const refusedNameChangeOf = ({ name }: FingerprintedMcpToolCopy) =>
-  `${name}: a profile cannot list this name, so the annotations decide its class`;
-
 export const draftMcpProfile = (
   profile: McpCatalogEntry,
   tools: readonly FingerprintedMcpToolCopy[]
@@ -123,12 +121,10 @@ export const draftMcpProfile = (
   ];
   return {
     profile: { ...profile, tools: drafted.map(({ listed }) => listed) },
-    changes: [
-      ...drafted.flatMap(({ change }) => change ?? []),
-      ...tools
-        .filter(({ name }) => !isMcpCatalogToolName(name))
-        .map(refusedNameChangeOf),
-    ],
+    changes: drafted.flatMap(({ change }) => change ?? []),
+    refusedNames: tools
+      .map(({ name }) => name)
+      .filter((name) => !isMcpCatalogToolName(name)),
     toReview: drafted.flatMap(({ toReview }) => toReview ?? []),
   };
 };

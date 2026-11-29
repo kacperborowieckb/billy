@@ -40,7 +40,7 @@ From `apps/agent`, with `OPERATOR_TOKEN` set ([verification guide](../../../../.
 pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --url <Worker URL> --write-profile
 ```
 
-The command fetches the tool list again, updates the data file, and prints only what changed since the last draft, with each new or changed definition. Hidden characters show as escapes. When nothing changed, it writes nothing.
+The command fetches the tool list again, updates the data file, and prints only what changed since the last draft, with each new or changed definition. Hidden characters show as escapes. When nothing changed, it writes nothing. It prints each tool name that a profile cannot list: the annotations decide the class of that tool.
 
 The draft:
 

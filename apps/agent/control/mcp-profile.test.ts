@@ -247,28 +247,54 @@ describe("the draft of an MCP profile", () => {
     expect(second).toContain("No change");
   });
 
-  it("leaves out a name that a profile cannot list and shows its hidden characters", async () => {
+  it("leaves out a name that a profile cannot list, shows its hidden characters, and reports no change", async () => {
     const directory = profileFolder();
+    const before = writtenText(directory);
     const hidden = String.fromCodePoint(0x20_2e);
+    const unlistable = [{ ...serverTool("search"), name: `bad${hidden}name` }];
 
-    const report = await draft(directory, [
-      { ...serverTool("search"), name: `bad${hidden}name` },
-    ]);
+    const first = await draft(directory, unlistable);
+    const second = await draft(directory, unlistable);
 
-    expect(report).toContain("bad\\u202ename: a profile cannot list this name");
-    expect(mcpCatalogEntryOf(JSON.parse(writtenText(directory))).tools).toEqual(
-      []
-    );
+    expect(second).toBe(first);
+    expect(first).toContain("No change since the last draft");
+    expect(first).toContain("cannot list these names");
+    expect(first).toContain("bad\\u202ename");
+    expect(writtenText(directory)).toBe(before);
   });
 
-  it("fails with the profile path when the file cannot be written", async () => {
+  it("keeps an edit that the Operator saves while the tool list is fetched", async () => {
     const directory = profileFolder();
-    chmodSync(mcpProfilePath(directory, catalogId), 0o400);
+    const marked = { name: "trash_page", deletion: { _tag: "Always" } };
+
+    await Effect.runPromise(
+      writeMcpProfileDraft({
+        directory,
+        catalogId,
+        readDefinitions: Effect.sync(() => {
+          writeFileSync(
+            mcpProfilePath(directory, catalogId),
+            JSON.stringify({ ...header, tools: [marked] })
+          );
+          return serverTools;
+        }),
+      })
+    );
+
+    expect(writtenTool(directory, "trash_page")).toMatchObject(marked);
+  });
+
+  it("fails with the profile path and keeps the file when it cannot be written", async () => {
+    const directory = profileFolder();
+    const before = writtenText(directory);
+    chmodSync(directory, 0o500);
 
     await expect(draft(directory)).rejects.toMatchObject({
       _tag: "McpProfileUnusable",
       path: mcpProfilePath(directory, catalogId),
     });
+    expect(writtenText(directory)).toBe(before);
+    expect(readdirSync(directory)).toEqual([`${catalogId}.json`]);
   });
 
   it("refuses a profile with a key that the profile does not know", async () => {
