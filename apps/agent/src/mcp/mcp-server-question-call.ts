@@ -1,6 +1,5 @@
 import { DateTime, Duration, Effect } from "effect";
 
-import { fitsOneApprovalRow } from "../approval/approval-summary.ts";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { QuestionTurn } from "../model-gateway/agent-tool.ts";
@@ -33,6 +32,11 @@ export const serverQuestionNotice = (
 ) =>
   `${serviceName} asks the Owner to confirm ${tool}. This call did not run. It waits for the Owner's answer to the service, id ${pendingApprovalId}. The Owner gets the question of the service with buttons with your reply. Tell the Owner what waits for their answer, and never say that it is done. If the service later reports that the Owner denied it, do not try the action again with another write tool.`;
 
+export const maxServerQuestionSummaryLength = 2000;
+
+export const unsupportedInputReason =
+  "The service asked for input that Billy cannot show yet, so the call was not made";
+
 const refusal = (message: string) => Effect.fail(new ToolFailed({ message }));
 
 export interface AskedCall {
@@ -52,7 +56,7 @@ const questionSummaryOf = (
   const summary = services.redactor.redact(
     mcpApprovalSummaryOf(entry, tool, outcome.sentArguments)
   );
-  return fitsOneApprovalRow(summary)
+  return summary.length <= maxServerQuestionSummaryLength
     ? summary
     : `${entry.displayName}: ${tool}`;
 };

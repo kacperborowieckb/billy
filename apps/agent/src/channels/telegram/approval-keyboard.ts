@@ -3,6 +3,7 @@ import {
   maxStatusLength,
 } from "../../approval/approval-status.ts";
 import type { ApprovalAnswer } from "../../event.ts";
+import { declineLabel } from "../../mcp/mcp-server-question-text.ts";
 import type {
   ApprovalRequest,
   ShownApproval,
@@ -31,8 +32,6 @@ export const choiceCallbackData = (choice: number, pendingApprovalId: string) =>
 
 export const declineCallbackData = (pendingApprovalId: string) =>
   `decline:${pendingApprovalId}`;
-
-export const declineLabel = "Decline";
 
 export const reviewerReasonLabel = "Why this asks: ";
 

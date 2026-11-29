@@ -65,6 +65,7 @@ const FormRequestSchema = Schema.Struct({
     requestedSchema: Schema.Struct({
       type: Schema.Literal("object"),
       properties: Schema.Record(Schema.String, Schema.Unknown),
+      required: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
   }),
 });
@@ -138,7 +139,11 @@ export const serverQuestionFormOf = (
     return;
   }
   const { params } = found.request;
-  const property = onlyEntryOf(params.requestedSchema.properties);
+  const { properties, required = [] } = params.requestedSchema;
+  const property = onlyEntryOf(properties);
+  if (required.some((name) => name !== property?.[0])) {
+    return;
+  }
   const field =
     property === undefined
       ? undefined

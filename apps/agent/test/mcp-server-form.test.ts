@@ -4,6 +4,7 @@ import { serverQuestionFormOf } from "../src/mcp/mcp-server-form.ts";
 import {
   serverChoiceLabelOf,
   serverQuestionLineOf,
+  shownServerQuestionOf,
 } from "../src/mcp/mcp-server-question-text.ts";
 
 const formOf = (
@@ -76,6 +77,23 @@ describe("The shape check of a service question", () => {
     ]);
   });
 
+  it("takes a form that requires its one field", () => {
+    expect(
+      serverQuestionFormOf(
+        formOf(
+          {},
+          {
+            requestedSchema: {
+              type: "object",
+              properties: { confirmed: { type: "boolean" } },
+              required: ["confirmed"],
+            },
+          }
+        )
+      )?.field
+    ).toBe("confirmed");
+  });
+
   it("takes a boolean field as Yes and No", () => {
     expect(
       serverQuestionFormOf(formOf({ confirmed: { type: "boolean" } }))?.choices
@@ -114,6 +132,19 @@ describe("The shape check of a service question", () => {
     ],
     ["an empty enum", formOf({ choice: { type: "string", enum: [] } })],
     [
+      "a required field that the form does not show",
+      formOf(
+        { confirmed: { type: "boolean" } },
+        {
+          requestedSchema: {
+            type: "object",
+            properties: { confirmed: { type: "boolean" } },
+            required: ["confirmed", "reason"],
+          },
+        }
+      ),
+    ],
+    [
       "URL mode",
       formOf({ a: { type: "boolean" } }, { mode: "url", url: "https://x" }),
     ],
@@ -146,6 +177,32 @@ describe("The text of a service question for the Owner", () => {
     );
     expect(line.endsWith('..."')).toBe(true);
     expect(line.length).toBeLessThan(650);
+  });
+
+  it("numbers the buttons and lists the full labels when two labels look alike or one looks like Decline", () => {
+    const long = `Allow for ${"a".repeat(40)}`;
+    expect(
+      shownServerQuestionOf({
+        serviceName: "Calendar",
+        form: {
+          inputKey: "confirm",
+          message: "Choose",
+          field: "choice",
+          choices: [
+            { value: "A", label: `${long} once` },
+            { value: "B", label: `${long} always` },
+            { value: "C", label: "decline" },
+          ],
+        },
+      })
+    ).toEqual({
+      line: `Calendar asks: "Choose"\n1. "${long} once"\n2. "${long} always"\n3. "decline"`,
+      choiceLabels: [
+        `1. Allow for ${"a".repeat(22)}...`,
+        `2. Allow for ${"a".repeat(22)}...`,
+        "3. decline",
+      ],
+    });
   });
 
   it("cuts a button label at the limit", () => {

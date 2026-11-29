@@ -33,10 +33,35 @@ export const serverChoiceLabelOf = (label: string) => {
   return quoted === undefined ? "?" : quoted.slice(1, -1);
 };
 
+export const declineLabel = "Decline";
+
+const maxListedLabelCharacters = 120;
+
+const looksAlike = (labels: readonly string[]) => {
+  const keys = labels.map((label) => label.toLowerCase());
+  return (
+    new Set(keys).size !== keys.length ||
+    keys.includes(declineLabel.toLowerCase())
+  );
+};
+
+const listedLabelOf = (label: string, index: number) =>
+  `${index + 1}. ${quotedServiceText(label, maxListedLabelCharacters) ?? "?"}`;
+
 export const shownServerQuestionOf = ({
   serviceName,
   form,
-}: Pick<ServerQuestion, "serviceName" | "form">): ShownServerQuestion => ({
-  line: serverQuestionLineOf(serviceName, form.message),
-  choiceLabels: form.choices.map(({ label }) => serverChoiceLabelOf(label)),
-});
+}: Pick<ServerQuestion, "serviceName" | "form">): ShownServerQuestion => {
+  const line = serverQuestionLineOf(serviceName, form.message);
+  const labels = form.choices.map(({ label }) => serverChoiceLabelOf(label));
+  if (!looksAlike(labels)) {
+    return { line, choiceLabels: labels };
+  }
+  return {
+    line: [
+      line,
+      ...form.choices.map(({ label }, index) => listedLabelOf(label, index)),
+    ].join("\n"),
+    choiceLabels: labels.map((label, index) => `${index + 1}. ${label}`),
+  };
+};

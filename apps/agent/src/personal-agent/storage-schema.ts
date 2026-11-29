@@ -59,7 +59,7 @@ export const inboxEvents = sqliteTable(
     check("inbox_events_answer_check", valueIn(table.answer, approvalAnswers)),
     check(
       "inbox_events_choice_check",
-      sql`(${table.answer} = 'choose' AND ${table.choice} IS NOT NULL) OR (${table.answer} IS NOT 'choose' AND ${table.choice} IS NULL)`
+      sql`(${table.answer} IS 'choose' AND ${table.choice} IS NOT NULL) OR (${table.answer} IS NOT 'choose' AND ${table.choice} IS NULL)`
     ),
     check(
       "inbox_events_fields_check",

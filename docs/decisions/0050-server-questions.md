@@ -32,7 +32,7 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 
 ### Supported forms
 
-- Supported: exactly one input request, which is a form-mode `elicitation/create` whose schema has exactly one field. The field is a single-select enum (`enum` with optional `enumNames` of the same length, or `oneOf` with `const` and `title`) with 1 to 10 values, or a boolean.
+- Supported: exactly one input request, which is a form-mode `elicitation/create` whose schema has exactly one field. The field is a single-select enum (`enum` with optional `enumNames` of the same length, or `oneOf` with `const` and `title`) with 1 to 10 values, or a boolean. A `required` list can name only that field.
 - Every other shape is unsupported: several requests, several fields, a text or number field, a multi-select, sampling, roots, URL mode, or a `requestState` with no request. The Hub sends nothing again, no Server Question is made, and the model gets a fixed reason.
 
 ### The Server Question
@@ -54,9 +54,10 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 
 ### What the Owner and the model see
 
-- The Owner's message has Billy's code line for the call (the summary template of 0036), then the server message: Markdown removed, cleaned as in [0049](0049-owner-summary-from-service-reads.md), cut at 600 characters, in quotes, and named by the service: `Google Calendar asks: "..."`. Button labels from the server are cleaned and cut at 32 characters.
+- The Owner's message has Billy's code line for the call (the summary template of 0036), then the server message: Markdown removed, cleaned as in [0049](0049-owner-summary-from-service-reads.md), cut at 600 characters, in quotes, and named by the service: `Google Calendar asks: "..."`. Button labels from the server are cleaned and cut at 32 characters. When two labels look the same after the cut, or a label looks like Decline, code numbers the buttons and lists each full label under the question. Billy's line is at most 2,000 characters, else code shows the generic line, so the message fits one Telegram message.
 - The model gets only code text: `<service> asks the Owner to confirm <tool>`, the id, and the rule not to try the action again with another write tool after a deny. It never gets the server message or the labels.
-- The reply Turn after an answer gets the value code (for example `ALLOW_ONCE`, or `decline`) and the outcome: `executed`, `failed` with the error text inside the Untrusted Content markers (0042), `unconfirmed`, or `asked`.
+- A **value code** is the value that the Owner chose, when it is a plain code: 1 to 64 letters, digits, `_`, `.`, or `-` (for example `ALLOW_ONCE`, or `true`). Any other value goes to the server unchanged, but the model, the Journal, and the status get the fixed text `a value that code does not show`. So a server cannot put an instruction in a value. Decline has the value code `decline`. Code checks the action, not the text, so a server value named `decline` is not a Decline.
+- The reply Turn after an answer gets the value code and the outcome: `executed`, `failed` with the error text inside the Untrusted Content markers (0042), `unconfirmed`, or `asked`.
 - The Owner's status line after an answer shows the value code: `Answered ALLOW_ONCE, done`, or `Declined`.
 
 ### Billy's gate
@@ -66,7 +67,7 @@ Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and 
 
 ### The Journal
 
-- `ApprovalPending` of a Server Question holds the catalog id, the tool, and the field name. `ApprovalAnswered` also holds the value code, cut at 64 characters. Neither holds the server message or the labels.
+- `ApprovalPending` of a Server Question holds the catalog id, the tool, and the field name. `ApprovalAnswered` also holds the value code. Neither holds the server message or the labels.
 
 ## Why
 
@@ -76,14 +77,15 @@ The server decides per call whether it asks, so only a question that it sends ca
 
 - The server text and the labels come from the service. The quotes and the name show them as service text, and they cannot make them true.
 - An "always" choice stores a grant at the server, outside Billy. Billy's gate still asks for marked calls.
-- The value code can come from the server. The model and the Journal get it cut at 64 characters.
+- The value code can come from the server. Only a plain code reaches the model and the Journal.
 
 ## Known limits
 
 - No request to Google was made. The real Google run belongs to [#317](https://github.com/kacperborowieckb/billy/issues/317), with the Operator Client and the approval of the repository owner. The era that Google negotiates with this SDK is not proven.
 - Google's server-side expiry of `requestState` is not stated and is not tested. A late answer that the server refuses is a failed call with the error text of the service.
 - The Trace keeps no copy of the form. The `server_question` column keeps it as Untrusted Content until the Pending Approval rows are deleted. A later Forget flow must delete it.
-- A model Turn takes the Trust Level at the end of each model call for its new Server Questions. A Turn that becomes `untrusted` after the call in the same model call marks the question `untrusted` too.
+- A model Turn takes the Trust Level at the end of each model call for the new Server Questions of its own calls. A Server Question that the run after a press made keeps the Trust Level of the answered Pending Approval.
+- A Turn that becomes `untrusted` after the call in the same model call marks its own question `untrusted` too.
 
 ## Rejected options
 

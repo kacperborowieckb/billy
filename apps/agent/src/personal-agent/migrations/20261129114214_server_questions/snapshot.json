@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e67ba92b-66b8-45bf-bbe3-4682ca294b01",
+  "id": "94c7af7a-6917-49c2-ace0-7142a342af34",
   "prevIds": ["03108ddd-5822-45d8-89d3-61d07c3129f3"],
   "ddl": [
     {
@@ -2428,7 +2428,7 @@
     {
       "table": "inbox_events",
       "name": "inbox_events_choice_check",
-      "value": "(\"answer\" = 'choose' AND \"choice\" IS NOT NULL) OR (\"answer\" IS NOT 'choose' AND \"choice\" IS NULL)",
+      "value": "(\"answer\" IS 'choose' AND \"choice\" IS NOT NULL) OR (\"answer\" IS NOT 'choose' AND \"choice\" IS NULL)",
       "entityType": "checks"
     },
     {

@@ -19,8 +19,9 @@ import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { mcpResultIdsOf } from "./mcp-result-ids.ts";
 import {
-  sideSessionQuestionNotice,
   askOwner,
+  sideSessionQuestionNotice,
+  unsupportedInputReason,
 } from "./mcp-server-question-call.ts";
 import { inputResponseOf } from "./mcp-server-question.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
@@ -343,6 +344,13 @@ export const callMcpToolTool = (
             outcome.reason === "definition_changed"
           ) {
             return yield* changedToolRefusal(ownerApproval);
+          }
+          if (
+            outcome._tag === "Failed" &&
+            outcome.reason === "input_unsupported" &&
+            ownerApproval !== undefined
+          ) {
+            return yield* refusal(unsupportedInputReason);
           }
           if (outcome._tag === "InputRequired") {
             return access === "read"

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, ne, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, notInArray } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import type { ApprovalMessage } from "../channels/channel.ts";
@@ -285,14 +285,26 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     return true;
   });
 
+  const answeredIdsAmong = (toolCallIds: readonly string[]) =>
+    database
+      .select({ pendingApprovalId: pendingApprovals.pendingApprovalId })
+      .from(pendingApprovals)
+      .where(inArray(pendingApprovals.pendingApprovalId, [...toolCallIds]))
+      .pipe(
+        Effect.map(
+          (rows) =>
+            new Set(rows.map(({ pendingApprovalId }) => pendingApprovalId))
+        )
+      );
+
   const adoptServerQuestions = Effect.fnUntraced(function* adoptServerQuestions(
     turnEventId: string,
     trustLevel: TrustLevel,
     adoptedIds: readonly string[]
   ) {
-    const adopted = yield* database
-      .update(pendingApprovals)
-      .set({ trustLevel })
+    const rows = yield* database
+      .select()
+      .from(pendingApprovals)
       .where(
         and(
           draftsOfTurn(turnEventId),
@@ -300,13 +312,25 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           notInArray(pendingApprovals.pendingApprovalId, [...adoptedIds])
         )
       )
-      .returning();
-    return adopted
-      .map((row) => decodePendingApproval(row))
-      .toSorted((first, second) =>
-        first.createdAt.localeCompare(second.createdAt)
+      .orderBy(asc(pendingApprovals.position));
+    const questions = rows.map((row) => decodePendingApproval(row));
+    const madeByAnsweredRun = yield* answeredIdsAmong(
+      questions.map(({ toolCallId }) => toolCallId)
+    );
+    const madeInThisTurn = questions
+      .filter(({ toolCallId }) => !madeByAnsweredRun.has(toolCallId))
+      .map(({ pendingApprovalId }) => pendingApprovalId);
+    yield* database
+      .update(pendingApprovals)
+      .set({ trustLevel })
+      .where(inArray(pendingApprovals.pendingApprovalId, madeInThisTurn));
+    return questions.map((question) =>
+      draftApprovalOf(
+        madeByAnsweredRun.has(question.toolCallId)
+          ? question
+          : { ...question, trustLevel }
       )
-      .map(draftApprovalOf);
+    );
   });
 
   const recordRun = Effect.fnUntraced(function* recordRun({

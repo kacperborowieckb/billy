@@ -49,17 +49,15 @@ export const decodeServerAnswer = Schema.decodeUnknownOption(
 
 export const declineValueCode = "decline";
 
-const maxValueCodeCharacters = 64;
+const plainValueCode = /^[A-Za-z0-9_.-]{1,64}$/u;
 
-const cutMark = "...";
+export const unshownValueCode = "a value that code does not show";
 
-export const maxShownValueCodeLength = maxValueCodeCharacters + cutMark.length;
+export const maxShownValueCodeLength = Math.max(64, unshownValueCode.length);
 
 const shownValueCode = (value: ServerQuestionValue) => {
   const code = String(value);
-  return code.length <= maxValueCodeCharacters
-    ? code
-    : `${code.slice(0, maxValueCodeCharacters)}${cutMark}`;
+  return plainValueCode.test(code) ? code : unshownValueCode;
 };
 
 export const valueCodeOf = (answer: ServerAnswer) =>
