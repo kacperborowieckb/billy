@@ -14,7 +14,8 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
 - **Command.** `pnpm control failures` reads an Operator route behind `OPERATOR_TOKEN`. The route gives a reason that code writes for the failure kind, the Event id, and the Trace ids. It never gives the stored reason, also for an Entry with no failure kind.
 - **Owner message.** The fixed failure sentence of a reply, or the failure message of a Scheduled Task, plus a sentence that code writes for the kinds `model_timeout` and `step_limit`.
 - **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them and does not lose them.
-- **Not built.** A Trace viewer and a dashboard.
+- **Trace skeleton (#346).** `pnpm control trace` reads one Trace through the Operator route `GET /operator/traces`. It gives what the Turn did, with values that code writes only: the Turn kind, the result, the model id, the outcome kind, the trust change, and each step with its tool calls. A tool call has its name and `failed`. An MCP call also has the catalog id, the MCP tool, the argument names, the status, and the code notice. A failed call has the text that code wrote. Code removes each Untrusted Content block from that text, shows each quoted value as `"…"`, and cuts it at 300 characters. The route never gives the Owner's text, an input value, a result, or a text of a service. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns, and the failure kind did not show why the model looped.
+- **Not built.** A full Trace viewer and a dashboard.
 
 ## Why
 

@@ -1,0 +1,77 @@
+import { Data, Effect, Schema } from "effect";
+
+import { TraceSkeletonSchema } from "../src/edge/operator-contract.ts";
+import type { TraceSkeletonAnswer } from "../src/edge/operator-contract.ts";
+import { operatorGet } from "./operator-request.ts";
+
+export class TraceNotRead extends Data.TaggedError("TraceNotRead")<{
+  readonly status: number;
+  readonly detail: string;
+}> {
+  override get message() {
+    return `The Worker did not give the Trace (${this.status}): ${this.detail}`;
+  }
+}
+
+export const readTrace = Effect.fnUntraced(function* readTrace({
+  workerUrl,
+  token,
+  ownerId,
+  trace,
+}: {
+  readonly workerUrl: string;
+  readonly token: string;
+  readonly ownerId: string;
+  readonly trace: number;
+}) {
+  const response = yield* operatorGet({
+    workerUrl,
+    path: "/operator/traces",
+    token,
+    query: { ownerId, trace: String(trace) },
+  });
+  const body = yield* Effect.promise(() => response.text());
+  if (response.status !== 200) {
+    return yield* new TraceNotRead({ status: response.status, detail: body });
+  }
+  return Schema.decodeUnknownSync(Schema.fromJsonString(TraceSkeletonSchema))(
+    body
+  );
+});
+
+type ToolCallSkeleton = NonNullable<
+  TraceSkeletonAnswer["steps"]
+>[number]["toolCalls"][number];
+
+const mcpPartOf = ({
+  connection,
+  tool,
+  argumentNames,
+  status,
+}: ToolCallSkeleton) =>
+  [
+    connection === undefined ? "" : ` ${connection}`,
+    tool === undefined ? "" : `/${tool}`,
+    argumentNames === undefined ? "" : `(${argumentNames.join(", ")})`,
+    status === undefined ? "" : ` -> ${status}`,
+  ].join("");
+
+const renderToolCall = (call: ToolCallSkeleton) =>
+  [
+    `    ${call.name}${mcpPartOf(call)}${call.failed ? " FAILED" : ""}`,
+    ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
+    ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),
+  ].join("\n");
+
+export const renderTrace = (trace: TraceSkeletonAnswer) =>
+  [
+    `Trace ${trace.sequence}  ${trace.recordedAt}  Event ${trace.eventId}`,
+    `  Turn kind: ${trace.task}, result: ${trace.result}, model: ${trace.modelId ?? "none"}, replied: ${trace.replied ?? "n/a"}, outcome: ${trace.outcome ?? "none"}, error: ${trace.failedWithError ?? "n/a"}`,
+    ...(trace.untrustedAfterTool === undefined
+      ? []
+      : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),
+    ...(trace.steps ?? []).flatMap(({ step, toolCalls }) => [
+      `  Step ${step}: ${toolCalls.length === 0 ? "no tool call" : `${toolCalls.length} tool call(s)`}`,
+      ...toolCalls.map(renderToolCall),
+    ]),
+  ].join("\n");
