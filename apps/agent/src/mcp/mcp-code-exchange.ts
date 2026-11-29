@@ -1,5 +1,6 @@
 import { DateTime } from "effect";
 
+import { mcpServerOriginOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { failureReasonOf, logMcpFailure } from "./mcp-failure.ts";
 import type { OperatorClients } from "./mcp-operator-clients.ts";
@@ -41,6 +42,10 @@ export const exchangeAndStore = async (
   { entry, pending, nonce, code }: CodeExchangeRequest
 ): Promise<CodeExchangeOutcome> => {
   try {
+    const serverOrigin = mcpServerOriginOf(entry);
+    if (pending.serverOrigin !== serverOrigin) {
+      throw new TokenExchangeFailedError("server_origin_changed");
+    }
     const credentials = await dependencies.credentials(pending.ownerId);
     const clientSecret =
       pending.sealedClientSecret === undefined
@@ -93,7 +98,7 @@ export const exchangeAndStore = async (
     });
     const sealed = await credentials.sealedEntries(
       entry.catalogId,
-      exchanged.tokens,
+      { ...exchanged.tokens, server_origin: serverOrigin },
       client
     );
     await credentials.forgetApiKey(entry.catalogId);

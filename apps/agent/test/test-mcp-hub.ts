@@ -1,5 +1,10 @@
 import { McpHub as LiveMcpHub } from "../src/mcp/mcp-hub.ts";
-import { fakeMcpServer, fakeOperatorClients, mcpHubWakes } from "./fakes.ts";
+import {
+  fakeCatalogServer,
+  fakeMcpServer,
+  fakeOperatorClients,
+  mcpHubWakes,
+} from "./fakes.ts";
 
 const sendToFakeMcpServer = (input: RequestInfo | URL, init?: RequestInit) =>
   fakeMcpServer.fetch(new Request(input, init));
@@ -7,8 +12,12 @@ const sendToFakeMcpServer = (input: RequestInfo | URL, init?: RequestInit) =>
 const operatorClientsOfFakes = () => fakeOperatorClients.secret;
 
 export class McpHub extends LiveMcpHub {
-  constructor(...args: ConstructorParameters<typeof LiveMcpHub>) {
-    super(...args);
+  constructor(...[ctx, env]: ConstructorParameters<typeof LiveMcpHub>) {
+    super(ctx, {
+      ...env,
+      MCP_TEST_SERVER_URL: (fakeCatalogServer.url ??
+        env.MCP_TEST_SERVER_URL) as Env["MCP_TEST_SERVER_URL"],
+    });
     mcpHubWakes.count += 1;
   }
 

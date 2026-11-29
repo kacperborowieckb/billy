@@ -6,6 +6,8 @@ A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in t
 
 The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/0036-mcp-connections.md), "Scope and provider parameters"), and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
 
+A stored sign-in is bound to the origin (scheme, host, and port) of `serverUrl`. A change of that origin makes each Owner of the entry sign in again (decision 0036).
+
 Each tool has a `name`. The draft writes these fields:
 
 | Field | Meaning |

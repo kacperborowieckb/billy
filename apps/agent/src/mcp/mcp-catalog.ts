@@ -231,6 +231,10 @@ export const mcpEntryOf = (catalog: McpCatalog, catalogId: string) =>
 export const mcpCatalogToolOf = (entry: McpCatalogEntry, toolName: string) =>
   entry.tools.find((tool) => tool.name === toolName);
 
+export const mcpServerOriginOf = ({
+  serverUrl,
+}: Pick<McpCatalogEntry, "serverUrl">) => new URL(serverUrl).origin;
+
 export const mcpPinsOf = (entry: McpCatalogEntry) =>
   Object.fromEntries(
     entry.tools.flatMap(({ name, fingerprint }) =>

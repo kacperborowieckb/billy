@@ -651,6 +651,7 @@ export const fakeReviewLimits = { ...defaultReviewLimits };
 export const resetFakes = () => {
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;
+  fakeCatalogServer.url = undefined;
   Object.assign(fakeMcpLimits, defaultFakeMcpLimits);
   fakeTraceRetention.days = defaultTestTraceRetentionDays;
   fakeBurstWait.quietMillis = 0;
@@ -705,6 +706,10 @@ export const mcpHubWakes = { count: 0 };
 
 export const fakeOperatorClients = {
   secret: undefined as string | undefined,
+};
+
+export const fakeCatalogServer = {
+  url: undefined as string | undefined,
 };
 
 const defaultFakeMcpLimits = {

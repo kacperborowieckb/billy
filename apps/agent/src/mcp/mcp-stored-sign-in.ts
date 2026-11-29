@@ -1,3 +1,4 @@
+import { mcpServerOriginOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type {
   OperatorClient,
@@ -42,6 +43,13 @@ const signInOfStanding = (standing: ClientStanding, current: StoredSignIn) => {
     }
   }
 };
+
+const isForAnotherOrigin = (
+  entry: McpCatalogEntry,
+  credential: { readonly server_origin?: string } | undefined
+) =>
+  credential !== undefined &&
+  credential.server_origin !== mcpServerOriginOf(entry);
 
 const isSameClient = (stored: StoredClient, client: OperatorClient) =>
   stored.registration === "pre_registered" &&
@@ -88,8 +96,13 @@ export const storedSignInOf = async (
   const { catalogId } = entry;
   const apiKey = await credentials.apiKey(catalogId);
   const tokens = await credentials.tokens(catalogId);
+  if (isForAnotherOrigin(entry, apiKey) || isForAnotherOrigin(entry, tokens)) {
+    return replaced;
+  }
   if (entry.signIn?._tag === "ApiKey") {
-    return tokens === undefined ? { _tag: "ApiKey", apiKey } : replaced;
+    return tokens === undefined
+      ? { _tag: "ApiKey", apiKey: apiKey?.api_key }
+      : replaced;
   }
   if (apiKey !== undefined) {
     return replaced;
@@ -109,8 +122,9 @@ export const storedCredentialOf = async (
   credentials: SealedCredentials
 ) => {
   if (entry.signIn?._tag === "ApiKey") {
-    return credentials.apiKey(entry.catalogId);
+    const apiKey = await credentials.apiKey(entry.catalogId);
+    return isForAnotherOrigin(entry, apiKey) ? undefined : apiKey?.api_key;
   }
   const tokens = await credentials.tokens(entry.catalogId);
-  return tokens?.access_token;
+  return isForAnotherOrigin(entry, tokens) ? undefined : tokens?.access_token;
 };

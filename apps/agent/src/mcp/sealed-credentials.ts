@@ -11,9 +11,21 @@ export const StoredTokensSchema = Schema.Struct({
   expires_in: Schema.optionalKey(Schema.Number),
   scope: Schema.optionalKey(Schema.String),
   expires_at_millis: Schema.optionalKey(Schema.Number),
+  server_origin: Schema.optionalKey(Schema.String),
 });
 
 export type StoredTokens = typeof StoredTokensSchema.Type;
+
+export type BoundTokens = StoredTokens & { readonly server_origin: string };
+
+export const StoredApiKeySchema = Schema.Struct({
+  api_key: Schema.String,
+  server_origin: Schema.optionalKey(Schema.String),
+});
+
+export type StoredApiKey = typeof StoredApiKeySchema.Type;
+
+export type BoundApiKey = StoredApiKey & { readonly server_origin: string };
 
 export const StoredClientSchema = Schema.Struct({
   client_id: Schema.String,
@@ -33,11 +45,14 @@ export type StoredClient = typeof StoredClientSchema.Type;
 
 const TokensJsonSchema = Schema.fromJsonString(StoredTokensSchema);
 const ClientJsonSchema = Schema.fromJsonString(StoredClientSchema);
+const ApiKeyJsonSchema = Schema.fromJsonString(StoredApiKeySchema);
 
 const encodeTokens = Schema.encodeSync(TokensJsonSchema);
 const decodeTokens = Schema.decodeUnknownSync(TokensJsonSchema);
 const encodeClient = Schema.encodeSync(ClientJsonSchema);
 const decodeClient = Schema.decodeUnknownSync(ClientJsonSchema);
+const encodeApiKey = Schema.encodeSync(ApiKeyJsonSchema);
+const decodeApiKey = Schema.decodeUnknownSync(ApiKeyJsonSchema);
 
 const withExpiry = (tokens: StoredTokens): StoredTokens => {
   const { expires_at_millis: _stale, ...rest } = tokens;
@@ -51,10 +66,22 @@ const withExpiry = (tokens: StoredTokens): StoredTokens => {
       };
 };
 
+const boundTo = (
+  tokens: StoredTokens,
+  serverOrigin: string | undefined
+): StoredTokens => {
+  const { server_origin: _other, ...rest } = tokens;
+  return serverOrigin === undefined
+    ? rest
+    : { ...rest, server_origin: serverOrigin };
+};
+
 const tokensKey = (catalogId: string) => `tokens:${catalogId}`;
 const clientKey = (catalogId: string) => `client:${catalogId}`;
 
 const apiKeyKey = (catalogId: string) => `api-key:${catalogId}`;
+
+const boundApiKeyPrefix = "origin-bound:";
 
 export const credentialKeysOf = (catalogId: string) => [
   tokensKey(catalogId),
@@ -117,7 +144,7 @@ export class SealedCredentials {
 
   async sealedEntries(
     catalogId: string,
-    tokens: StoredTokens,
+    tokens: BoundTokens,
     client: StoredClient
   ): Promise<Record<string, string>> {
     return {
@@ -160,34 +187,55 @@ export class SealedCredentials {
       await seal(
         this.keyring,
         encodeTokens(
-          withExpiry({
-            ...tokens,
-            ...(refreshToken === undefined
-              ? {}
-              : { refresh_token: refreshToken }),
-          })
+          withExpiry(
+            boundTo(
+              {
+                ...tokens,
+                ...(refreshToken === undefined
+                  ? {}
+                  : { refresh_token: refreshToken }),
+              },
+              previous?.server_origin
+            )
+          )
         ),
         this.contextOf(catalogId, "tokens")
       )
     );
   }
 
-  async apiKey(catalogId: string): Promise<string | undefined> {
-    const sealed = await this.storage.get<string>(apiKeyKey(catalogId));
-    return sealed === undefined
-      ? undefined
-      : open(this.keyring, sealed, this.contextOf(catalogId, "api-key"));
+  async apiKey(catalogId: string): Promise<StoredApiKey | undefined> {
+    const stored = await this.storage.get<string>(apiKeyKey(catalogId));
+    if (stored === undefined) {
+      return undefined;
+    }
+    if (!stored.startsWith(boundApiKeyPrefix)) {
+      return {
+        api_key: await open(
+          this.keyring,
+          stored,
+          this.contextOf(catalogId, "api-key")
+        ),
+      };
+    }
+    return decodeApiKey(
+      await open(
+        this.keyring,
+        stored.slice(boundApiKeyPrefix.length),
+        this.contextOf(catalogId, "bound-api-key")
+      )
+    );
   }
 
-  async replaceWithApiKey(catalogId: string, apiKey: string) {
+  async replaceWithApiKey(catalogId: string, apiKey: BoundApiKey) {
     const sealed = await seal(
       this.keyring,
-      apiKey,
-      this.contextOf(catalogId, "api-key")
+      encodeApiKey(apiKey),
+      this.contextOf(catalogId, "bound-api-key")
     );
     await Promise.all([
       this.storage.delete([tokensKey(catalogId), clientKey(catalogId)]),
-      this.storage.put(apiKeyKey(catalogId), sealed),
+      this.storage.put(apiKeyKey(catalogId), `${boundApiKeyPrefix}${sealed}`),
     ]);
   }
 
