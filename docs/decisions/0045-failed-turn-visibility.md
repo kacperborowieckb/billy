@@ -21,7 +21,7 @@ The Operator sees the kind of a failure, never the text of the Owner ([#285](htt
   - a fixed code: an MCP status, `failed`, or a failure code;
   - a failure code comes from a closed list. Code matches the list against its own failure texts. Any other text gives `other`.
 
-  A tool copy comes from the server, so its other names are not trusted. The skeleton also lists the `McpToolCalled` Journal Entries of the Event, with the Risk Class and the status that code recorded at the time of the call.
+  A tool copy comes from the server, so its other names are not trusted. The skeleton also lists the `McpToolCalled` Journal Entries of the Event. Each Entry has the Risk Class and the status from the time of the call.
 
   Any other name shows as `unknown`. The route never gives the Owner's text, an input value, a result, or a text of a service. A name that the model chose can hold Owner text, so code checks each name against a trusted set. A failure text can quote a value without quotes, so the route gives no failure text at all. The first real Google Calendar run on 2026-11-29 had four `step_limit` Turns. Their failure kind did not show why the model looped.
 
