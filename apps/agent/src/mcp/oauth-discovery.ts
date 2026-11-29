@@ -183,6 +183,10 @@ const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
   };
 };
 
+const isSameIssuer = (metadataIssuer: string, selectedIssuer: string) =>
+  URL.canParse(metadataIssuer) &&
+  new URL(metadataIssuer).href === new URL(selectedIssuer).href;
+
 const matchingMetadata = async (
   send: FetchFunction,
   urls: readonly string[],
@@ -193,7 +197,7 @@ const matchingMetadata = async (
     .map((answer) => answer.pipe(Option.flatMap(decodeAuthorizationServer)))
     .find(
       (candidate) =>
-        Option.isSome(candidate) && candidate.value.issuer === issuer
+        Option.isSome(candidate) && isSameIssuer(candidate.value.issuer, issuer)
     );
 };
 

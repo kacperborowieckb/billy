@@ -291,6 +291,17 @@ describe("discovering the authorization server", () => {
     expect(fakeMcpServer.oauth.registrations).toHaveLength(1);
   });
 
+  it("accepts metadata whose issuer differs from the selected issuer only by the slash of an empty path", async () => {
+    const ownerId = await addOwner(9973);
+    fakeMcpServer.oauth.useLayout("root_issuer_with_slash");
+
+    const response = await postConsent(await loginOf(9973, ownerId));
+
+    const location = await startedAuthorizationOf(response);
+    expect(location.pathname).toBe("/authorize");
+    expect(await pendingOAuthCountOf(ownerId)).toBe(1);
+  });
+
   it("refuses metadata whose issuer is not the selected issuer", async () => {
     const ownerId = await addOwner(9962);
     fakeMcpServer.oauth.useLayout("root_metadata_only");

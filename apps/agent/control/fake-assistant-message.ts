@@ -6,6 +6,7 @@ import {
   isFakeBriefMove,
 } from "./fake-brief.ts";
 import { withoutBurstLabel } from "./fake-completion.ts";
+import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
 import { fakeKeepMessage, fakeKeepPrefix } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
@@ -54,6 +55,9 @@ export const fakeAssistantMessage = (
   }
   if (isFakeNotionAnswer(ownerText)) {
     return fakeNotionAnswerMessage(toolResult);
+  }
+  if (isFakeConnectMessage(ownerText)) {
+    return fakeConnectMessage(ownerText, toolResult);
   }
   if (isFakeMcpMessage(ownerText)) {
     return fakeMcpMessage(ownerText, toolResult);

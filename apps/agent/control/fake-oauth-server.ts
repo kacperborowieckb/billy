@@ -54,6 +54,7 @@ export const createFakeOAuthServer = () => {
       | "root"
       | "challenged_tenant"
       | "root_metadata_only"
+      | "root_issuer_with_slash"
       | "invalid_challenge"
       | "hanging_metadata",
   };
@@ -166,7 +167,13 @@ export const createFakeOAuthServer = () => {
       return Response.json({
         resource: `${origin}/mcp`,
         ...(state.listsAuthorizationServer
-          ? { authorization_servers: [origin] }
+          ? {
+              authorization_servers: [
+                state.layout === "root_issuer_with_slash"
+                  ? `${origin}/`
+                  : origin,
+              ],
+            }
           : {}),
         scopes_supported: state.supportedScopes,
       });
