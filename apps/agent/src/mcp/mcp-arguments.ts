@@ -109,6 +109,7 @@ const ClosedObjectSchema = Schema.Struct({
   $ref: Schema.optionalKey(Schema.Never),
   if: Schema.optionalKey(Schema.Never),
   dependentSchemas: Schema.optionalKey(Schema.Never),
+  dependencies: Schema.optionalKey(Schema.Never),
   unevaluatedProperties: Schema.optionalKey(Schema.Never),
 });
 

@@ -3,7 +3,7 @@ import {
   env,
   runInDurableObject,
 } from "cloudflare:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -12,6 +12,7 @@ import {
   fakeMcpPages,
   fakeMcpRefusal,
 } from "../control/fake-mcp-server.ts";
+import { fakeMcpTools } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
@@ -77,6 +78,37 @@ const toolOutputOf = (toolName: string) => {
   return part?.type === "tool-result" ? part.output : undefined;
 };
 
+const listedFakeTools = fakeMcpTools.filter(
+  ({ name }) => name !== "hidden_new_tool"
+);
+
+const FoundToolsSchema = Schema.Struct({
+  type: Schema.Literal("json"),
+  value: Schema.Struct({
+    matchCount: Schema.Number,
+    tools: Schema.Array(
+      Schema.Struct({ name: Schema.String, inputSchema: Schema.Unknown })
+    ),
+    index: Schema.optionalKey(Schema.String),
+    notice: Schema.optionalKey(Schema.String),
+  }),
+});
+
+const foundToolsOf = (toolName: string) => {
+  const { value } = Schema.decodeUnknownSync(FoundToolsSchema)(
+    toolOutputOf(toolName)
+  );
+  return {
+    matchCount: value.matchCount,
+    detailed: value.tools,
+    indexed: (value.index ?? "")
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => line.slice(2, line.indexOf(":"))),
+    notice: value.notice ?? "",
+  };
+};
+
 useFakeClock();
 
 beforeEach(() => {
@@ -137,10 +169,18 @@ describe("reading a connected MCP server", () => {
 
     await say(9905, "find the page tools", 0);
 
-    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
-    expect(output).toContain("inputSchema");
-    expect(output).toContain("index");
-    expect(output).toContain("More tools match");
+    const found = foundToolsOf(findMcpToolsToolName);
+    const pageTools = listedFakeTools.filter((tool) =>
+      `${tool.name} ${tool.description}`.toLowerCase().includes("page")
+    );
+    expect(pageTools.length).toBeGreaterThan(5);
+    expect(found.matchCount).toBe(pageTools.length);
+    expect(found.detailed).toHaveLength(5);
+    expect(
+      found.detailed.every(({ inputSchema }) => inputSchema !== undefined)
+    ).toBe(true);
+    expect(found.indexed).toHaveLength(pageTools.length - 5);
+    expect(found.notice).toContain("More tools match");
   });
 
   it("puts the tool with the exact name first, and lists every tool with no query", async () => {
@@ -150,27 +190,26 @@ describe("reading a connected MCP server", () => {
         callTool: findMcpToolsToolName,
         input: { connection: testMcpCatalogId, query: "create_page" },
       },
+      { say: "Found it" },
+    ]);
+    await say(9906, "find the create tool", 0);
+    const exact = foundToolsOf(findMcpToolsToolName);
+
+    scriptModel([
       {
         callTool: findMcpToolsToolName,
         input: { connection: testMcpCatalogId },
       },
       { say: "Found them" },
     ]);
+    await say(9906, "list the tools", 1);
+    const all = foundToolsOf(findMcpToolsToolName);
 
-    await say(9906, "find the create tool", 0);
-
-    const outputs = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
-      .flatMap((message) => (message.role === "tool" ? message.content : []))
-      .flatMap((part) =>
-        part.type === "tool-result" && part.toolName === findMcpToolsToolName
-          ? [JSON.stringify(part.output)]
-          : []
-      );
-    expect(outputs).toHaveLength(2);
-    expect(outputs[0]?.indexOf("create_page")).toBeLessThan(
-      outputs[0]?.indexOf("archive_page") ?? 0
-    );
-    expect(outputs[1]).toContain("matchCount");
+    expect(exact.detailed[0]?.name).toBe("create_page");
+    expect(all.matchCount).toBe(listedFakeTools.length);
+    expect(
+      [...all.detailed.map(({ name }) => name), ...all.indexed].toSorted()
+    ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
   });
 
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {

@@ -60,7 +60,12 @@ const matchingTools = (
 ) => {
   const queryWords = words(query);
   if (queryWords.length === 0) {
-    return tools;
+    const exactName = query.trim().toLowerCase();
+    return tools.toSorted(
+      (left, right) =>
+        Number(right.name.toLowerCase() === exactName) -
+        Number(left.name.toLowerCase() === exactName)
+    );
   }
   return tools
     .map((tool) => ({ tool, score: scoreOf(query, queryWords, tool) }))
