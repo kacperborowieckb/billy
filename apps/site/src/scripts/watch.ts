@@ -19,7 +19,8 @@ export const whenActive = (
   // so they can settle on their finished pictures.
   const update = () => {
     const nowReduced = isReduced();
-    const next = visible && !document.hidden && !nowReduced;
+    const held = section.dataset.held === "true";
+    const next = visible && !document.hidden && !nowReduced && !held;
     section.classList.toggle("is-paused", !next);
     if (next !== active || nowReduced !== reduced) {
       active = next;
@@ -35,6 +36,7 @@ export const whenActive = (
     { threshold: 0.25 }
   ).observe(section);
   document.addEventListener("visibilitychange", update);
+  section.addEventListener("holdchange", update);
   reducedMotion().addEventListener("change", update);
   section.classList.add("is-paused");
 };

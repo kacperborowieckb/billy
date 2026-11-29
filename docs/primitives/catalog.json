@@ -2,7 +2,7 @@
   "primitives": [
     {
       "id": "mascot",
-      "purpose": "Billy the Beaver, the Personal Agent mascot. The package exports a conversation portrait, a full-body sprite, registered accessory layers, icon artwork, an optional web greeting animation, and Billy's pixel world: scenery (hills, water, logs, the sun and moon, clouds, sparkles, a night star, a frame) and 16-pixel icons as static SVGs drawn on an 8-pixel grid.",
+      "purpose": "Billy the Beaver, the Personal Agent mascot. The package exports a conversation portrait, a full-body sprite, registered accessory layers, icon artwork, an optional web greeting animation, and Billy's pixel world: scenery (hills, water, logs, the sun and moon, clouds, sparkles, a night star, a frame, a bird, a fish, reeds) and 32-pixel icons as static SVGs drawn on a 4-pixel grid.",
       "roots": ["packages/mascot"],
       "adrs": [
         "docs/decisions/0001-repository-foundation.md",
@@ -264,7 +264,7 @@
     },
     {
       "id": "marketing-site",
-      "purpose": "The static marketing site: an Astro project whose home page shows Billy in his pixel valley, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page. It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed. One script switches day and night from the sun or moon with a View Transition, and reveals sections on scroll; the scenery drifts and flows in CSS, and all motion stops under reduced motion.",
+      "purpose": "The static marketing site: an Astro project whose home page shows Billy in his pixel valley, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page. It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed. One script switches day and night from the sun or moon with a View Transition and plays the chats; the scenery drifts and flows in CSS with scroll parallax, the hero water is a WebGL2 shader over the water artwork with the CSS water as fallback, the valley has a pause button, and all motion stops under reduced motion.",
       "roots": ["apps/site"],
       "adrs": [
         "docs/decisions/0001-repository-foundation.md",

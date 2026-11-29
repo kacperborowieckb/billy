@@ -210,8 +210,8 @@ body {
 
 /* A section that is off screen, in a hidden tab, or under reduced motion is
    marked is-paused (src/scripts/watch.ts): its loops hold still. */
-.is-paused,
-.is-paused *,
+.is-paused:not(.parallax),
+.is-paused :not(.parallax),
 .is-paused *::before {
   animation-play-state: paused !important;
 }
@@ -237,6 +237,26 @@ body {
 
 .scene {
   container-type: inline-size;
+}
+
+@keyframes parallax {
+  from {
+    translate: 0 var(--parallax-from, 0);
+  }
+
+  to {
+    translate: 0 var(--parallax-to, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .parallax {
+      animation: parallax linear both;
+      animation-timeline: var(--parallax-timeline);
+      animation-range: var(--parallax-range, cover);
+    }
+  }
 }
 
 .cloud {

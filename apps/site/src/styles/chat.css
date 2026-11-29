@@ -207,6 +207,81 @@
   background: var(--color-ink);
 }
 
+.phone {
+  --phone-scale: 0.84;
+}
+
+.phone .chat-thread {
+  gap: calc(var(--space-1) * var(--phone-scale));
+  padding: calc(var(--space-3) * var(--phone-scale));
+  font-size: calc(15px * var(--phone-scale));
+  line-height: calc(22px * var(--phone-scale));
+}
+
+.phone
+  .chat-row
+  + .chat-row:not(
+    .chat-row--you + .chat-row--you,
+    .chat-row--him + .chat-row--him
+  ) {
+  margin-block-start: calc(
+    (var(--space-3) - var(--space-1)) * var(--phone-scale)
+  );
+}
+
+.phone .chat-bubble {
+  padding: calc(var(--space-2) * var(--phone-scale))
+    calc(var(--space-3) * var(--phone-scale));
+  border-radius: calc(var(--radius-lg) * var(--phone-scale));
+}
+
+.phone .chat-row--you.is-grouped .chat-bubble {
+  border-end-end-radius: calc(var(--radius-tail) * var(--phone-scale));
+}
+
+.phone .chat-row--you .chat-bubble.is-follow {
+  border-start-end-radius: calc(var(--radius-tail) * var(--phone-scale));
+}
+
+.phone .chat-row--him.is-grouped .chat-bubble {
+  border-end-start-radius: calc(var(--radius-tail) * var(--phone-scale));
+}
+
+.phone .chat-row--him .chat-bubble.is-follow {
+  border-start-start-radius: calc(var(--radius-tail) * var(--phone-scale));
+}
+
+.phone .chat-avatar {
+  inline-size: calc(var(--size-avatar) * var(--phone-scale));
+  block-size: calc(var(--size-avatar) * var(--phone-scale));
+}
+
+.phone .chat-card {
+  padding: calc(var(--space-2) * var(--phone-scale));
+  font-size: calc(13px * var(--phone-scale));
+  line-height: calc(18px * var(--phone-scale));
+}
+
+.phone .chat-chip {
+  min-block-size: calc(30px * var(--phone-scale));
+  padding: calc(5px * var(--phone-scale))
+    calc(var(--space-3) * var(--phone-scale));
+  font-size: calc(12px * var(--phone-scale));
+  line-height: calc(16px * var(--phone-scale));
+}
+
+.phone .chat-stamp {
+  font-size: calc(11px * var(--phone-scale));
+}
+
+.phone .phone-who {
+  font: 600 calc(16px * var(--phone-scale)) / 1 var(--font-sans);
+}
+
+.phone .phone-field {
+  font-size: calc(16px * var(--phone-scale));
+}
+
 /* Rows, groups, avatar. */
 .chat-row {
   display: flex;
@@ -443,7 +518,11 @@
 }
 
 .chat-chip svg {
-  display: none;
+  margin-inline-end: -5px;
+  inline-size: 0;
+  transition:
+    inline-size var(--duration-standard) var(--easing-standard),
+    margin var(--duration-standard) var(--easing-standard);
 }
 
 .chat-chip.is-picked {
@@ -453,7 +532,8 @@
 }
 
 .chat-chip.is-picked svg {
-  display: block;
+  margin-inline-end: 0;
+  inline-size: 11px;
 }
 
 .chat-chip.is-pressed {
@@ -495,7 +575,6 @@
 @keyframes chat-pop {
   from {
     opacity: 0;
-    scale: 0.95;
   }
 }
 
@@ -521,7 +600,7 @@
   }
 
   .chat-row--him.is-entering .chat-bubble,
-  .chat-row--him.is-entering .chat-avatar {
+  .chat-row--him.is-entering:not(.keeps-avatar) .chat-avatar {
     opacity: 0;
     scale: 0.5;
   }

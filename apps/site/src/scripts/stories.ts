@@ -2,88 +2,96 @@
 // of the kind of thing Billy does; the facts about Billy (Telegram, $5 a
 // month, Forget) are on the page itself.
 import type { Outfit } from "../art";
-import { brief, card, chips } from "./markup";
+import { card, chips, task, tasks } from "./markup";
 import type { Step } from "./markup";
 
-/** The hero's three times of day. */
+/** The hero's three times of day. In each one Billy writes first. */
 export const scenes: readonly {
   sky: "dawn" | "day" | "dusk";
   time: string;
-  /** Where the sun stands, as shares of the stage's width and height. */
-  sun: readonly [number, number];
+  /** Where the sun stands on its arc: 0 rises on the left, 1 sets on the right. */
+  sun: number;
   outfit: Outfit;
+  /** What Billy did before he wrote, said above his head. */
   say: string;
   script: readonly Step[];
 }[] = [
   {
     sky: "dawn",
-    time: "08:00",
-    sun: [0.12, 0.62],
+    time: "07:30",
+    sun: 0.14,
     outfit: "sports",
-    say: "Morning!",
+    say: "Read your sleep",
     script: [
-      { stamp: "Today 08:00" },
-      { him: `Good morning. Three things today:${brief()}`, after: 700 },
+      { stamp: "Today 07:30" },
+      {
+        him: "Morning. Third short night this week, so I moved your run to the evening.",
+        after: 600,
+      },
+      {
+        him: `Here is today:${tasks(task("Invoice to Marta", "14:00"), task("Dentist", "17:30"), task("Easy run, 5 km", "19:00"))}`,
+        after: 700,
+      },
       { tick: 520, after: 1600 },
     ],
   },
   {
     sky: "day",
     time: "12:40",
-    sun: [0.5, 0.04],
+    sun: 0.5,
     outfit: "forest",
-    say: "Filed it.",
+    say: "Saw your photo",
     script: [
-      { you: "What did Anna want for her birthday?" },
-      { typing: 900 },
       {
-        him: `The green notebook and a ceramics class. You told me in May.${card("note", "Anna · Gift ideas")}${chips("Remind me a week before")}`,
+        him: `That flyer you photographed: the ceramics class Anna wanted opens sign-ups today.${card("note", "Anna · Gift ideas")}${chips("Book her a spot", "Not now")}`,
+        after: 900,
       },
       { tap: ".chat-chip" },
+      { typing: 900 },
       {
-        him: `Done. I'll remind you on 7 June.${card("reminder", "Anna's gift · 7 Jun")}`,
-        after: 1800,
+        him: `Booked in my browser, €45. I put it with her gift.${card("calendar", "Ceramics for Anna · Sat 10:00", true)}`,
+        after: 2000,
       },
     ],
   },
   {
     sky: "dusk",
     time: "18:20",
-    sun: [0.84, 0.5],
+    sun: 0.86,
     outfit: "office",
-    say: "Booked.",
+    say: "Checked 40 job posts",
     script: [
-      { you: "Book dinner for four on Friday" },
-      { typing: 900 },
       {
-        him: `Dinner for four, Fri 19:30. Book it?${chips("Book it", "Not now")}`,
-        after: 800,
+        him: `Your goal: a design role by summer. Two new openings fit, and I drafted both applications from your portfolio Notes.${chips("Show me", "Tomorrow")}`,
+        after: 900,
       },
       { tap: ".chat-chip" },
+      { typing: 900 },
       {
-        him: `Booked.${card("calendar", "Dinner for four · Fri 19:30", true)}`,
-        after: 2000,
+        him: `Here they are. Sending waits for your yes.${card("email", "Studio North · Product designer")}${card("email", "Fieldwork · UI designer")}`,
+        after: 2400,
       },
     ],
   },
 ];
 
-/** The Notes card in "What Billy keeps": two short exchanges, in turn. */
+/** The Notes card in "What Billy keeps": said in passing, then brought back
+ * when it matters. */
 export const noteLoops: readonly (readonly Step[])[] = [
   [
-    { you: "Packing list for Lisbon: charger, passport, sandals", after: 500 },
+    { you: "Anna would love a ceramics class, by the way", after: 500 },
     { typing: 700 },
     {
-      him: `Saved as a Note.${card("note", "Packing list · Lisbon")}`,
+      him: `Noted for her birthday in June.${card("note", "Anna · Gift ideas")}`,
       after: 2200,
     },
   ],
   [
-    { you: "What did I need for Lisbon?", after: 500 },
-    { typing: 700 },
+    { stamp: "31 May" },
     {
-      him: `Charger, passport and sandals.${card("note", "From your Packing list")}`,
-      after: 2200,
+      him: `Anna's birthday is next week. Book the ceramics class?${chips("Book it")}`,
+      after: 700,
     },
+    { tap: ".chat-chip", after: 2000 },
   ],
 ];
