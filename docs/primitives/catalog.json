@@ -226,7 +226,7 @@
     },
     {
       "id": "web-search",
-      "purpose": "Web Search: the search_web tool and the WebSearch service, the only module that calls env.AI.websearch(). The service takes a query, a limit, and a timeout, and gives typed results or a failure with a fixed reason, with no retry; its live layer sends the AI Gateway id and the provider of WEB_SEARCH_PROVIDER. The tool is read, names the fixed destination web-search, writes the Approval line with each hidden character shown, marks every string of a result as Untrusted Content, appends one WebSearched Journal Entry for each sent search, and gives a code-written message for a failure or an empty result. web-search-trace removes the query and the result text from what a Trace stores. Only the Owner message tool set has the tool.",
+      "purpose": "Web Search: the search_web tool and the WebSearch service, the only module that calls env.AI.websearch(). The service takes a query, a limit, and a timeout, and gives typed results or a failure with a fixed reason, with no retry; its live layer sends the AI Gateway id and the provider of WEB_SEARCH_PROVIDER. The tool is read, names the fixed destination web-search, writes the Approval line with each hidden character shown, marks every string of a result as Untrusted Content, appends one WebSearched Journal Entry for each sent search (a failed Journal write is logged and keeps the outcome), and gives a code-written message for a failure or an empty result. web-search-trace removes the query and the result text from what a Trace stores. Only the Owner message tool set has the tool.",
       "roots": ["apps/agent/src/web-search"],
       "adrs": [
         "docs/decisions/0029-untrusted-tool-results.md",

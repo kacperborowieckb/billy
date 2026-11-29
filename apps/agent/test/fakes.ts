@@ -713,6 +713,7 @@ const fakeWebSearchState = {
   queries: [] as WebSearchQuery[],
   results: fakeWebSearchResults,
   failure: undefined as WebSearchFailed["reason"] | undefined,
+  hold: Promise.resolve() as Promise<undefined>,
 };
 
 export const fakeWebSearch = {
@@ -726,7 +727,13 @@ export const fakeWebSearch = {
   failWith: (reason: WebSearchFailed["reason"]) => {
     fakeWebSearchState.failure = reason;
   },
+  holdAnswers: () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    fakeWebSearchState.hold = promise;
+    return () => resolve(undefined);
+  },
   reset: () => {
+    fakeWebSearchState.hold = Promise.resolve(undefined);
     fakeWebSearchState.queries = [];
     fakeWebSearchState.results = fakeWebSearchResults;
     fakeWebSearchState.failure = undefined;
@@ -738,10 +745,14 @@ export const fakeWebSearchLayer = Layer.succeed(WebSearch, {
   search: (query) =>
     Effect.suspend(() => {
       fakeWebSearchState.queries.push(query);
-      const { failure, results } = fakeWebSearchState;
-      return failure === undefined
-        ? Effect.succeed(results)
-        : Effect.fail(new WebSearchFailed({ reason: failure }));
+      const { failure, results, hold } = fakeWebSearchState;
+      return Effect.promise(() => hold).pipe(
+        Effect.andThen(
+          failure === undefined
+            ? Effect.succeed(results)
+            : Effect.fail(new WebSearchFailed({ reason: failure }))
+        )
+      );
     }),
 });
 

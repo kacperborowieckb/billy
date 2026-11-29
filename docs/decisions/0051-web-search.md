@@ -34,13 +34,14 @@ Spec [#355](https://github.com/kacperborowieckb/billy/issues/355), ticket [#358]
 
 ### Content in records
 
-- Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed` too.
+- Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed` too. When the Journal write itself fails, code logs the error and keeps the outcome of the search, as for an MCP call: the query is already sent, and a second search costs again and adds no Entry for the first one.
 - No Journal Entry, Trace, log line, or metric holds the query or the result text. The Journal cannot be edited, and a Forget must be able to remove content. In a Trace, code keeps the call, and writes a removal mark in place of the query, and the provider and the result count in place of the results. It removes the query from an Approval line that the tail of a Trace holds.
+- These rules cover what code records about a search call. The reply of the model is not such a record: it must name the URL, and the Journal (`ReplyPlanned`) and the Trace keep each reply as for every Turn, also a reply that quotes a result.
 
 ## Known limits
 
 - The search provider sees every query, also one that an instruction in a result made. The Operator accepts this when they choose the provider.
-- The reply of the model, the words of the Owner, a Note, a Pending Approval, the Conversation, and Turn progress can hold the text of a query or a result. They follow their own rules.
+- The reply and the step text of the model, the words of the Owner, a Note, a Pending Approval, the Conversation, and Turn progress can hold the text of a query or a result. They follow their own rules, also where the Journal or a Trace holds a copy.
 - A Trace whose tail held a search has a tail that differs from what was sent, so a replay reports the tail as changed.
 - AI Gateway logs of the Operator can keep the query of a search. The Cloudflare documents name no control for it. The model calls send `cf-aig-collect-log-payload: false`; the search call has no such header. Check this on the first deployed Instance.
 - No test calls a real provider. The result quality and the price of a real search are not proven.

@@ -307,6 +307,57 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     expect(await searchEntriesOf(ownerId)).toMatchObject([{ status: "ok" }]);
   });
 
+  it("asks again for a search of the answer Turn after Approve", async () => {
+    const ownerId = await addOwner(9615);
+    await say({
+      telegramUserId: 9615,
+      forwarded: true,
+      steps: [search(query), { say: "The search waits for your Approval." }],
+    });
+
+    scriptModel([
+      search("more"),
+      { say: "One more search waits for your Approval." },
+    ]);
+    await press(9615, ownerId, "approve");
+    await waitForReply("One more search waits for your Approval.");
+
+    await vi.waitFor(async () =>
+      expect(await approvalsOf(ownerId)).toMatchObject([
+        { state: "executed" },
+        { state: "pending", summary: 'Web search with exa: "more"' },
+      ])
+    );
+    expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([query]);
+  });
+
+  it("does not send an approved search again after a reset during the send", async () => {
+    const ownerId = await addOwner(9616);
+    await say({
+      telegramUserId: 9616,
+      forwarded: true,
+      steps: [search(query), { say: "The search waits for your Approval." }],
+    });
+    const release = fakeWebSearch.holdAnswers();
+    await press(9616, ownerId, "approve");
+    await vi.waitFor(() => expect(fakeWebSearch.queries).toHaveLength(1), {
+      timeout: 10_000,
+    });
+
+    await abortAllDurableObjects();
+    release();
+    scriptModel([{ say: "I cannot confirm the search." }]);
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runTurn()
+    );
+
+    await waitForReply("I cannot confirm the search.");
+    expect(fakeWebSearch.queries).toHaveLength(1);
+    expect(await approvalsOf(ownerId)).toMatchObject([
+      { state: "unconfirmed" },
+    ]);
+  });
+
   it("sends nothing after Reject", async () => {
     const ownerId = await addOwner(9611);
     await say({
