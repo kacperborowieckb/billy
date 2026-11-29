@@ -231,12 +231,19 @@ export class McpServerConnector {
       : (scrubber.redactDeep(value) as Value);
   }
 
+  private copiesOfListed(
+    catalogId: string,
+    tools: readonly Parameters<typeof toolCopyOf>[0][]
+  ) {
+    return this.withoutApiKey(catalogId, tools.map(toolCopyOf));
+  }
+
   toolCopiesOf(catalogId: string, epoch: number) {
-    return this.withoutApiKey(
+    return this.copiesOfListed(
       catalogId,
-      this.dependencies.manager
-        .listTools({ serverId: sdkIdOf(catalogId, epoch) })
-        .map(toolCopyOf)
+      this.dependencies.manager.listTools({
+        serverId: sdkIdOf(catalogId, epoch),
+      })
     );
   }
 
@@ -290,7 +297,7 @@ export class McpServerConnector {
         return { _tag: "Failed", reason: "timed_out" };
       }
       const expected = await listsExpectedMcpTool(
-        this.toolCopiesOf(request.catalogId, epoch),
+        this.copiesOfListed(request.catalogId, listed.value),
         request
       );
       return expected

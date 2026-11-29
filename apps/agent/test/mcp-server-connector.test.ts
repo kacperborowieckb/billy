@@ -18,7 +18,7 @@ interface FakeBehavior {
   readonly connectOf?: (id: string) => Promise<void>;
   readonly callOf?: (id: string) => Promise<void>;
   readonly discoverOf?: (id: string) => Promise<void>;
-  readonly relistOf?: (id: string) => Promise<void>;
+  readonly relistOf?: (id: string) => Promise<unknown>;
   readonly onRegister?: (id: string) => void;
 }
 
@@ -79,9 +79,8 @@ const fakeSdkManager = ({
       return { success: true };
     },
     listTools: () => [listedSearchTool],
-    relistTools: async (id: string) => {
-      await relistOf?.(id);
-    },
+    relistTools: async (id: string) =>
+      (await relistOf?.(id)) ?? [listedSearchTool],
     callTool: async ({ serverId }: { serverId: string }) => {
       calledIds.push(serverId);
       await callOf?.(serverId);
@@ -501,6 +500,19 @@ describe("one owner for each SDK operation", () => {
 
     expect(timedOut).toEqual({ _tag: "Failed", reason: "timed_out" });
     expect(connector.epochOf("c")).toBe(1);
+    expect(calledIds).toEqual([]);
+  });
+
+  it("compares the tool list of its own request, not the list that the connection holds", async () => {
+    const { manager, calledIds } = fakeSdkManager({
+      relistOf: () =>
+        Promise.resolve([{ ...listedSearchTool, description: "changed" }]),
+    });
+    const connector = connectorOver(manager);
+
+    const outcome = await callOf(connector, connector.epochOf("c"));
+
+    expect(outcome).toEqual({ _tag: "Failed", reason: "definition_changed" });
     expect(calledIds).toEqual([]);
   });
 

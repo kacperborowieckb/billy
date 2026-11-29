@@ -16,5 +16,6 @@ export class LazyMcpClientManager extends MCPClientManager {
       timeout: timeoutMillis,
     });
     connection.tools = tools;
+    return tools;
   }
 }
