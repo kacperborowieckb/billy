@@ -16,5 +16,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "eval", "mcp-flow", "worker-configuration.d.ts"]
+  "include": [
+    "src",
+    "test",
+    "eval",
+    "mcp-flow",
+    "control/fake-ai-worker.ts",
+    "worker-configuration.d.ts"
+  ]
 }

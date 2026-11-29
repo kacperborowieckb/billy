@@ -11,6 +11,8 @@ export interface BehaviorConfig {
   readonly mcpCallTimeoutMillis: number;
   readonly mcpApprovalReadTimeoutMillis: number;
   readonly mcpResultMaxCharacters: number;
+  readonly webSearchDefaultLimit: number;
+  readonly webSearchTimeoutMillis: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
   readonly scheduledTaskDailyTokenBudget: number;
@@ -49,6 +51,8 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   mcpCallTimeoutMillis: 30_000,
   mcpApprovalReadTimeoutMillis: 15_000,
   mcpResultMaxCharacters: 8000,
+  webSearchDefaultLimit: 5,
+  webSearchTimeoutMillis: 15_000,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
   scheduledTaskDailyTokenBudget: 200_000,

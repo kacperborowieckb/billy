@@ -12,6 +12,8 @@ import { ModelRouteTableSchema } from "../model-gateway/model-routes.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { bindingWebSearch } from "../web-search/binding-web-search.ts";
+import { WebSearchProviderSchema } from "../web-search/web-search.ts";
 
 export class TurnConfigurationInvalid extends Data.TaggedError(
   "TurnConfigurationInvalid"
@@ -34,6 +36,7 @@ const TurnEnvSchema = Schema.Struct({
   AI_GATEWAY_TOKEN: NonEmpty,
   MODEL_ROUTES: ModelRouteTableSchema,
   MODEL_BILLING: BillingModeSchema,
+  WEB_SEARCH_PROVIDER: WebSearchProviderSchema,
 });
 
 export type TurnEnv = typeof TurnEnvSchema.Type;
@@ -91,7 +94,11 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
         modelReviewerLayer.pipe(
           Layer.provideMerge(liveModelGateway(config, ownerId))
         ),
-        mcpHubClient(env.MCP_HUB, ownerId)
+        mcpHubClient(env.MCP_HUB, ownerId),
+        bindingWebSearch(env.AI, {
+          gatewayId: config.AI_GATEWAY_ID,
+          provider: config.WEB_SEARCH_PROVIDER,
+        })
       )
     )
   );

@@ -221,3 +221,19 @@ export const mcpCallStatuses = [
 ] as const;
 
 export type McpCallStatus = (typeof mcpCallStatuses)[number];
+
+export const webSearchProviders = ["ceramic", "exa", "linkup"] as const;
+
+export type WebSearchProvider = (typeof webSearchProviders)[number];
+
+export const webSearchStatuses = ["ok", "empty", "failed"] as const;
+
+export const webSearchFailureReasons = [
+  "timed_out",
+  "http_error",
+  "request_failed",
+  "invalid_response",
+  "binding_unavailable",
+] as const;
+
+export type WebSearchFailureReason = (typeof webSearchFailureReasons)[number];

@@ -31,6 +31,10 @@ import {
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
 import {
+  fakeWebSearchMessage,
+  fakeWebSearchPrefix,
+} from "./fake-web-search.ts";
+import {
   fakeNotionAnswerMessage,
   fakeNotionMessage,
   isFakeNotionAnswer,
@@ -80,6 +84,9 @@ export const fakeAssistantMessage = (
   }
   if (ownerText.startsWith(fakeCancelReminderPrefix)) {
     return fakeCancelReminderMessage(ownerText, toolResult);
+  }
+  if (request.startsWith(fakeWebSearchPrefix)) {
+    return fakeWebSearchMessage(request, toolResult);
   }
   if (ownerText.startsWith(fakeRecallPrefix)) {
     return fakeRecallMessage(ownerText, toolResult);

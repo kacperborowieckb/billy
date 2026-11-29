@@ -20,6 +20,9 @@ import {
   reviewFallbacks,
   retiredAllowRuleEndReasons,
   sendFailureKinds,
+  webSearchFailureReasons,
+  webSearchProviders,
+  webSearchStatuses,
 } from "../personal-agent/storage-values.ts";
 
 const ServerQuestionJournalFields = Schema.Struct({
@@ -233,6 +236,13 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     riskClass: StoredRiskClassSchema,
     status: Schema.Literals(mcpCallStatuses),
     ...retiredAllowRuleCallFields,
+  },
+  WebSearched: {
+    eventId: Schema.String,
+    provider: Schema.Literals(webSearchProviders),
+    status: Schema.Literals(webSearchStatuses),
+    reason: Schema.optionalKey(Schema.Literals(webSearchFailureReasons)),
+    resultCount: Schema.Int,
   },
   McpConnectionAdded: {
     eventId: Schema.String,

@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Layer, Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -7,12 +7,14 @@ import {
   PersonalAgent,
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
+import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
 import type {
   AgentObservation,
   SeedRequest,
   SeedResponse,
 } from "./eval-contract.ts";
 import { EvalWorkerVarsSchema } from "./eval-contract.ts";
+import { evalWebSearch } from "./eval-web-search.ts";
 import { observeOwnerState, seedOwnerState } from "./owner-state.ts";
 
 const evalBehaviorOf = (env: Env): BehaviorConfig => {
@@ -23,8 +25,16 @@ const evalBehaviorOf = (env: Env): BehaviorConfig => {
     : { ...defaultBehaviorConfig, burstQuietMillis };
 };
 
+const evalTurnServices = (env: Env, ownerId: OwnerId) =>
+  Layer.merge(
+    liveTurnServices(env, ownerId),
+    evalWebSearch(env.WEB_SEARCH_PROVIDER)
+  );
+
 export class EvalPersonalAgent extends PersonalAgent {
   protected override readonly behavior = evalBehaviorOf(this.env);
+
+  protected override readonly turnServices = evalTurnServices;
 
   seed(request: SeedRequest): Promise<SeedResponse> {
     return this.runtime.runPromise(seedOwnerState(request));

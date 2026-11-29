@@ -407,17 +407,36 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 Ticket #250, research [`2026-11-28-mcp-library-oauth-flow.md`](../research/2026-11-28-mcp-library-oauth-flow.md). No production code uses the library flow. `test/mcp-sealed-oauth-storage.test.ts` checks the sealing storage adapter in real hub storage: a stored record is sealed, it does not open for another Connection, purpose, or Owner, list and delete work, and a value that is not one JSON value is refused. `test/mcp-library-oauth-flow.test.ts` runs the library provider over the adapter in the MCP client of a hub. The requests go through the outbound guard to the fake MCP server. It asserts the behavior of the library, also where Billy must not have it. Examples are two refresh requests for two calls and deleted tokens after a late refresh. Other examples are a used up state after a wrong `iss` and tokens that a second callback replaces. A failure after a library upgrade means that the research needs a new look. It does not mean that Billy is broken.
 
+## Web Search
+
+`search_web` searches through `env.AI.websearch()` (decision [0051](../decisions/0051-web-search.md)). No test and no control command sends a real search.
+
+- `test/web-search.test.ts` runs the Durable Object with the scripted model and the fake `WebSearch` service. It checks that an `owner` Turn searches with no Approval and gets marked results up to the limit, that the Trace records the Trust Level change and a later Turn gets a Stub, that a second search, a forwarded message, an `untrusted` Note, and an MCP result each send no query and ask with the `Web search` line, that Approve sends the query once and Reject sends nothing, the failure and empty results with their `WebSearched` Journal Entries, a reset after a recorded step with no second search, and that no Journal Entry, Trace, log line, or metric holds the query or a result.
+- `test/web-search-binding.test.ts` checks the live layer against a fake binding (the request, the limit, each failure reason, and the timeout), the marker of each output string, the Approval line with hidden characters, and the schema of `WEB_SEARCH_PROVIDER`.
+- `control/doctor.test.ts` checks that `doctor` reports a missing binding and a missing or unknown provider.
+
+This proof runs the live layer on the local Worker against the fake binding. The first command shows the reply with a source URL. The second one sends a forwarded message with the search, so the search waits for Approval with the line `Web search with ceramic: "ferry to Hel"`.
+
+```sh
+pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"
+pnpm control request --forward "Ana says: look it up" --message "search web: ferry to Hel" --contains "Web search with ceramic" --wait-for-later-message
+```
+
+In the fake binding, the query `nothing` finds nothing and the query `broken` fails.
+
+A real search is a live check. It costs money, so it needs the repository owner's approval (decision [0037](../decisions/0037-agent-merge-and-automations.md)). `pnpm control dev` runs `wrangler dev --local`, where the AI binding is not supported, so each search fails with `binding_unavailable`. Local development needs the binding in remote mode (`"ai": { "binding": "AI", "remote": true }`, `wrangler dev` without `--local`, and a Cloudflare login), or the binding has no `websearch` method. A local search then bills the logged-in account.
+
 ## Control CLI
 
 Run the commands from `apps/agent` with `pnpm control <command>`, or from the root with `pnpm --filter @repo/agent control <command>`.
 
-`request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
+`request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. The local Worker binds `AI` to the fake Worker `control/fake-ai-worker.ts` in place of Workers AI, so these commands need no Cloudflare login. The eval Worker has a fake `WebSearch` service with fixed results (`eval/eval-web-search.ts`). `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
 
 A command that sends the Operator token (`owner add`, `failures`, `request --mcp`, `mcp-fingerprints`) refuses a Worker URL that is not `https`, except an `http` URL of a Worker on this machine (`localhost`, `127.0.0.1`, `[::1]`), and it follows no redirect (`control/operator-request.test.ts`).
 
 | Command | What it does | Network |
 | --- | --- | --- |
-| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, and the `DIRECTORY` D1 binding. Names each required secret as set or missing for local dev. With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permission Account Analytics Read) in the environment, it reads the `model_step` data points of the last 24 hours through the Analytics Engine SQL API (`CLOUDFLARE_API_BASE_URL` changes the API address) and checks the Hit Rate (cached input tokens / input tokens) of the calls with no planned miss: step 2 and later must be at least 90%, and step 1 inside 60 minutes at least 80%. Without the two values it prints the check as skipped. It never prints a secret value. It exits with 1 when it finds a problem. | The Cloudflare API, only with the two values set |
+| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the value of `WEB_SEARCH_PROVIDER`. Names each required secret as set or missing for local dev. With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permission Account Analytics Read) in the environment, it reads the `model_step` data points of the last 24 hours through the Analytics Engine SQL API (`CLOUDFLARE_API_BASE_URL` changes the API address) and checks the Hit Rate (cached input tokens / input tokens) of the calls with no planned miss: step 2 and later must be at least 90%, and step 1 inside 60 minutes at least 80%. Without the two values it prints the check as skipped. It never prints a secret value. It exits with 1 when it finds a problem. | The Cloudflare API, only with the two values set |
 | `dev` | Applies the Directory migrations to local D1, starts a fake Telegram API and a fake AI Gateway on `127.0.0.1`, and runs `wrangler dev --local` with local Durable Objects and D1 in `.wrangler/state`. It sets `TELEGRAM_API_URL` and `AI_GATEWAY_URL` to the fakes and prints each fake `sendMessage`. | None |
 | `owner add --telegram-user <id> [--url <Worker URL>]` | Adds the Owner and the Channel Identity through the Operator route, which writes through the Directory. The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`. | The Worker at `--url` |
 | `failures --owner <Owner Id> [--since <time>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/failures` and prints the failed Turns of the Owner, newest first (see [Find why a Turn failed](#find-why-a-turn-failed)). The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
@@ -536,7 +555,8 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `TELEGRAM_API_URL`: the Telegram Bot API origin. `dev` and `request` replace it with the local fake.
 - `AI_GATEWAY_URL`: the AI Gateway REST base URL, `https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1`. It is empty in the repository, because it names the Operator's account. Set it before a deploy. A Turn with an empty value fails and names the value. `dev` and `request` replace it with the local fake.
 - `EDGE_PUBLIC_URL`: the public HTTPS origin of the Edge, for example `https://agent.example.workers.dev`, with no trailing slash. The Telegram Channel builds the `login_url` of the Connect button from it. Set the same domain in BotFather with `/setdomain` for the bot (see [Set up MCP Connections](#set-up-mcp-connections)). Empty means that no Connect button can be sent.
-- `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`.
+- `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. A Web Search goes through the same gateway.
+- `WEB_SEARCH_PROVIDER`: the one search provider of Web Search, `ceramic` (the shipped value), `exa`, or `linkup` (decision [0051](../decisions/0051-web-search.md)). A Turn with a missing or unknown value fails and names the value. The search uses the AI Gateway credits, or the provider key that the gateway stores as `default`.
 - `MODEL_ROUTES`: the route table of the Model Gateway (decision [0034](../decisions/0034-architecture-review-changes.md)), one JSON object and the only model configuration:
   - `primary`, `secondary`, and `reviewer`: three routes. A route is a `model` and a `reasoningEffort`.
   - `model`: the name that the AI Gateway REST endpoint uses. A Workers AI model has the `@cf/` name, for example `@cf/deepseek-ai/deepseek-v4.1-flash-1017`. On 2026-11-15 the first real Eval run showed that the endpoint answers `Model not found` for the `workers-ai/@cf/...` name.
@@ -548,6 +568,8 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `MODEL_BILLING`: the billing mode of the Model Credentials, `unified-billing` (default) or `byok`. With `byok`, each request sends `cf-aig-no-wholesale: true`, so AI Gateway uses the Operator's stored provider key and does not fall back to Unified Billing. The setup of the stored key comes with `create-billy`.
 
 The Model Gateway uses the AI Gateway REST endpoint, not the `/compat` endpoint, because Cloudflare marks `/compat` as deprecated for single-model chat completions. On this endpoint the token is a Cloudflare API token with the Workers AI Read permission, sent as `Authorization: Bearer`. Model Credentials are the token and the billing mode. Each request sends the Owner Id in `cf-aig-metadata` and `cf-aig-collect-log-payload: false`, so the gateway logs keep metadata and no prompt or reply text.
+
+The `ai` binding `AI` in `wrangler.jsonc` is the Workers AI binding of Web Search.
 
 ## Secrets
 

@@ -29,15 +29,43 @@ export interface LocalWorkerOptions {
   readonly secrets: LocalWorkerSecrets;
 }
 
-const workerInputOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
+const fakeAiWorkerName = "fake-ai";
+
+const workerInputsOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
   const { rawConfig } = experimental_readRawConfig({
     config: wranglerConfigPath,
   });
-  return {
-    config: { ...rawConfig, ...(main === undefined ? {} : { main }) },
-    vars: { ...rawConfig.vars, ...vars },
-    secrets: { ...secrets },
-  };
+  const { ai, ...localConfig } = rawConfig;
+  const fakeAiServices =
+    ai?.binding === undefined
+      ? []
+      : [
+          {
+            binding: ai.binding,
+            service: fakeAiWorkerName,
+            entrypoint: "FakeAi",
+          },
+        ];
+  return [
+    {
+      config: {
+        ...localConfig,
+        services: fakeAiServices,
+        ...(main === undefined ? {} : { main }),
+      },
+      vars: { ...rawConfig.vars, ...vars },
+      secrets: { ...secrets },
+    },
+    {
+      config: {
+        name: fakeAiWorkerName,
+        main: "control/fake-ai-worker.ts",
+        ...(rawConfig.compatibility_date === undefined
+          ? {}
+          : { compatibility_date: rawConfig.compatibility_date }),
+      },
+    },
+  ];
 };
 
 export const startLocalWorker = (options: LocalWorkerOptions) =>
@@ -45,7 +73,7 @@ export const startLocalWorker = (options: LocalWorkerOptions) =>
     Effect.promise(async () => {
       const harness = createTestHarness({
         root: agentRoot,
-        workers: [workerInputOf(options)],
+        workers: workerInputsOf(options),
       });
       const { url } = await harness.listen();
       await harness.getWorker().applyD1Migrations("DIRECTORY");

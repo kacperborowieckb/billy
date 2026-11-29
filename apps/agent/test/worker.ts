@@ -33,6 +33,7 @@ import {
   fakeTool,
   fakeToolApprovalExpiryMillis,
   fakeTraceRetention,
+  fakeWebSearchLayer,
   testTypingRepeatMillis,
 } from "./fakes.ts";
 
@@ -71,7 +72,8 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
         })
       )
     ),
-    mcpHubClient(env.MCP_HUB, ownerId)
+    mcpHubClient(env.MCP_HUB, ownerId),
+    fakeWebSearchLayer
   );
 
 const keepWordTool = (description: string) =>

@@ -22,6 +22,7 @@
       "migrations_pattern": "src/directory/migrations/*/migration.sql",
     },
   ],
+  "ai": { "binding": "AI" },
   "analytics_engine_datasets": [
     { "binding": "OPERATOR_METRICS", "dataset": "assistant_operator_metrics" },
   ],
@@ -29,6 +30,7 @@
     "TELEGRAM_API_URL": "https://api.telegram.org",
     "AI_GATEWAY_URL": "",
     "AI_GATEWAY_ID": "assistant",
+    "WEB_SEARCH_PROVIDER": "ceramic",
     "MODEL_ROUTES": {
       "primary": {
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
