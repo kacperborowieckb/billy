@@ -14,8 +14,13 @@ import {
 import { mcpCallFingerprintOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
-import { parseSealKeyring } from "../src/mcp/token-seal.ts";
 import {
+  parseSealKeyring,
+  seal,
+  sealingContextOf,
+} from "../src/mcp/token-seal.ts";
+import {
+  fakeCatalogServer,
   fakeMcpServer,
   fakeModel,
   fakeOperatorClients,
@@ -126,7 +131,9 @@ const storedKeysOf = (ownerId: string) =>
 
 const credentialKeysStoredFor = async (ownerId: string) => {
   const keys = await storedKeysOf(ownerId);
-  return keys.filter((key) => /^(?:tokens|client|api-key):/u.test(key));
+  return keys.filter((key) =>
+    /^(?:tokens|client|api-key|bound-api-key):/u.test(key)
+  );
 };
 
 const connectWithClient = async ({ login }: TestOwner) => {
@@ -600,7 +607,7 @@ describe("an API key", () => {
       new Set([`Bearer ${apiKey}`])
     );
     expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([
-      `api-key:${apiKeyTestMcpCatalogId}`,
+      `bound-api-key:${apiKeyTestMcpCatalogId}`,
     ]);
     for (const text of [
       html,
@@ -643,11 +650,14 @@ describe("an API key", () => {
         const own = new SealedCredentials(storage, keyring, owner.ownerId);
         const stranger = new SealedCredentials(storage, keyring, "stranger");
         await storage.put(
-          `api-key:${testMcpCatalogId}`,
-          await storage.get(`api-key:${apiKeyTestMcpCatalogId}`)
+          `bound-api-key:${testMcpCatalogId}`,
+          await storage.get(`bound-api-key:${apiKeyTestMcpCatalogId}`)
         );
 
-        await expect(own.apiKey(apiKeyTestMcpCatalogId)).resolves.toBe(apiKey);
+        await expect(own.apiKey(apiKeyTestMcpCatalogId)).resolves.toEqual({
+          api_key: apiKey,
+          server_origin: "https://mcp.test.example",
+        });
         await expect(stranger.apiKey(apiKeyTestMcpCatalogId)).rejects.toThrow(
           "cannot be opened"
         );
@@ -783,4 +793,197 @@ describe("an API key", () => {
       )
     );
   });
+});
+
+const deployWithServerUrl = async (url: string) => {
+  fakeCatalogServer.url = url;
+  await abortAllDurableObjects();
+};
+
+const connectWithOAuth = async ({ login }: TestOwner) => {
+  const started = await postConsent(await login(testMcpCatalogId));
+  const callback = await approvedCallback(
+    await startedAuthorizationOf(started)
+  );
+  expect(callback.status).toBe(200);
+};
+
+const storeTokensWithNoOrigin = async (ownerId: string) => {
+  const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
+  await runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
+    const credentials = new SealedCredentials(storage, keyring, ownerId);
+    const tokens = await credentials.tokens(testMcpCatalogId);
+    if (tokens === undefined) {
+      throw new Error("The hub holds no tokens");
+    }
+    await storage.delete(`tokens:${testMcpCatalogId}`);
+    await credentials.saveTokens(testMcpCatalogId, tokens);
+  });
+};
+
+const storeApiKeyWithNoOrigin = async (ownerId: string) => {
+  const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
+  const sealed = await seal(
+    keyring,
+    apiKey,
+    sealingContextOf(ownerId, apiKeyTestMcpCatalogId, "api-key")
+  );
+  await runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
+    await storage.delete(`bound-api-key:${apiKeyTestMcpCatalogId}`);
+    await storage.put(`api-key:${apiKeyTestMcpCatalogId}`, sealed);
+  });
+};
+
+const forgetOriginOfPendingSignIn = (ownerId: string) =>
+  runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
+    const pending = await storage.list<Record<string, unknown>>({
+      prefix: "oauth:",
+    });
+    await Promise.all(
+      [...pending].map(([key, { serverOrigin: _origin, ...record }]) =>
+        storage.put(key, record)
+      )
+    );
+  });
+
+const expireStoredTokens = async (ownerId: string) => {
+  const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
+  await runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
+    const credentials = new SealedCredentials(storage, keyring, ownerId);
+    const tokens = await credentials.tokens(testMcpCatalogId);
+    if (tokens === undefined) {
+      throw new Error("The hub holds no tokens");
+    }
+    await credentials.saveTokens(testMcpCatalogId, {
+      ...tokens,
+      expires_in: 1,
+    });
+  });
+};
+
+const storedSignIns = [
+  {
+    credential: "token",
+    catalogId: testMcpCatalogId,
+    connect: connectWithOAuth,
+    beforeTheChange: () => Promise.resolve(),
+    storeWithNoOrigin: storeTokensWithNoOrigin,
+    keptKeys: [`client:${testMcpCatalogId}`],
+  },
+  {
+    credential: "expired token",
+    catalogId: testMcpCatalogId,
+    connect: connectWithOAuth,
+    beforeTheChange: expireStoredTokens,
+    storeWithNoOrigin: async (ownerId: string) => {
+      await storeTokensWithNoOrigin(ownerId);
+      await expireStoredTokens(ownerId);
+    },
+    keptKeys: [`client:${testMcpCatalogId}`],
+  },
+  {
+    credential: "API key",
+    catalogId: apiKeyTestMcpCatalogId,
+    connect: async (owner: TestOwner) => {
+      fakeMcpServer.requireApiKey(apiKey);
+      await connectWithApiKey(owner);
+    },
+    beforeTheChange: () => Promise.resolve(),
+    storeWithNoOrigin: storeApiKeyWithNoOrigin,
+    keptKeys: [],
+  },
+];
+
+describe("a changed server URL", () => {
+  const movedServerUrl = "https://moved.test.example/mcp";
+
+  it.each(storedSignIns)(
+    "sends no stored $credential to a new origin and asks for a new sign-in",
+    async ({ catalogId, connect, beforeTheChange, keptKeys }) => {
+      const owner = await ownerOf();
+      await connect(owner);
+      await beforeTheChange(owner.ownerId);
+      await deployWithServerUrl(movedServerUrl);
+      const { requests } = fakeMcpServer;
+
+      const refused = await callOf(owner.ownerId, catalogId);
+
+      expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
+      expect(fakeMcpServer.requests).toBe(requests);
+      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual(keptKeys);
+      expect(await statesOf(owner.ownerId)).toEqual([
+        expect.objectContaining({ state: "needs_sign_in" }),
+      ]);
+      expect(await hubOf(owner.ownerId).lastError(catalogId)).toMatchObject({
+        reason: "sign_in_changed",
+      });
+
+      await connect(owner);
+
+      expect(await tagOf(owner.ownerId, catalogId)).toBe("Result");
+    }
+  );
+
+  it.each(storedSignIns)(
+    "sends no stored $credential that records no origin",
+    async ({ catalogId, connect, storeWithNoOrigin, keptKeys }) => {
+      const owner = await ownerOf();
+      await connect(owner);
+      await storeWithNoOrigin(owner.ownerId);
+      await abortAllDurableObjects();
+      const { requests } = fakeMcpServer;
+
+      const refused = await callOf(owner.ownerId, catalogId);
+
+      expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
+      expect(fakeMcpServer.requests).toBe(requests);
+      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual(keptKeys);
+    }
+  );
+
+  it.each(storedSignIns)(
+    "keeps the stored $credential when the origin stays the same",
+    async ({ catalogId, connect, beforeTheChange }) => {
+      const owner = await ownerOf();
+      await connect(owner);
+      await beforeTheChange(owner.ownerId);
+      await deployWithServerUrl("https://MCP.test.example:443/v2/mcp");
+
+      expect(await tagOf(owner.ownerId, catalogId)).toBe("Result");
+    }
+  );
+
+  it.each([
+    [
+      "started for another origin",
+      () => Promise.resolve(),
+      () => deployWithServerUrl(movedServerUrl),
+    ],
+    [
+      "records no origin",
+      forgetOriginOfPendingSignIn,
+      () => abortAllDurableObjects(),
+    ],
+  ])(
+    "exchanges no code of a sign-in that %s",
+    async (_name, changeRecord, deploy) => {
+      const owner = await ownerOf();
+      const started = await postConsent(await owner.login(testMcpCatalogId));
+      const authorization = await startedAuthorizationOf(started);
+      await changeRecord(owner.ownerId);
+      await deploy();
+      const { requests } = fakeMcpServer;
+
+      const callback = await goodCallback(
+        authorization.searchParams.get("state") ?? ""
+      );
+
+      expect(callback.status).toBe(502);
+      expect(fakeMcpServer.requests).toBe(requests);
+      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([]);
+      expect(await statesOf(owner.ownerId)).toEqual([
+        expect.objectContaining({ state: "failed" }),
+      ]);
+    }
+  );
 });

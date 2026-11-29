@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { mcpServerOriginOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { unavailableStart } from "./mcp-consent-admission.ts";
 import type { McpConsentAdmission } from "./mcp-consent-admission.ts";
@@ -28,13 +29,10 @@ const ApiKeySchema = Schema.Trim.pipe(
 
 const decodeApiKey = Schema.decodeUnknownOption(ApiKeySchema);
 
-export const apiKeyConsentOf = ({
-  displayName,
-  serverUrl,
-}: McpCatalogEntry): McpConsentOutcome => ({
+export const apiKeyConsentOf = (entry: McpCatalogEntry): McpConsentOutcome => ({
   outcome: "ready_for_api_key",
-  serverName: displayName,
-  serverOrigin: new URL(serverUrl).origin,
+  serverName: entry.displayName,
+  serverOrigin: mcpServerOriginOf(entry),
 });
 
 interface ApiKeySignIn {
@@ -109,7 +107,10 @@ export class McpApiKeyConnector {
     const { storage, closeLive, connect } = this.dependencies;
     await closeLive(entry.catalogId);
     await forgetExpiredOAuthRecords(storage);
-    await credentials.replaceWithApiKey(entry.catalogId, apiKey);
+    await credentials.replaceWithApiKey(entry.catalogId, {
+      api_key: apiKey,
+      server_origin: mcpServerOriginOf(entry),
+    });
     let outcome: "connected" | "failed" = "failed";
     try {
       outcome = await connect({

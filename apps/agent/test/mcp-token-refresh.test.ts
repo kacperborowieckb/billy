@@ -23,12 +23,13 @@ import {
   everythingStoredFor,
   goodCallback,
   hubOf,
+  issuer,
   newTelegramUserId,
   ownerWhoWroteToTheAgent,
   searchOf,
   startedConsent,
-  statesOf,
   stateChangesOf,
+  statesOf,
   storedTokensOf,
 } from "./mcp-oauth-flow.ts";
 import {
@@ -519,10 +520,14 @@ describe("stored credentials and the Operator add", () => {
             throw new Error("no tokens");
           }
           await storage.put(
-            await credentials.sealedEntries(testMcpCatalogId, tokens, {
-              client_id: "old-client",
-              redirectUrl: "https://agent.test/oauth/callback",
-            })
+            await credentials.sealedEntries(
+              testMcpCatalogId,
+              { ...tokens, server_origin: issuer },
+              {
+                client_id: "old-client",
+                redirectUrl: "https://agent.test/oauth/callback",
+              }
+            )
           );
           return credentials.client(testMcpCatalogId);
         }

@@ -85,7 +85,7 @@ export class McpServerConnector {
       );
       this.apiKeyScrubbers.set(
         catalogId,
-        secretScrubberOf(apiKey === undefined ? [] : [apiKey])
+        secretScrubberOf(apiKey === undefined ? [] : [apiKey.api_key])
       );
     }
     await whileCurrent(() => this.servers.dropStale(catalogId, sdkId));

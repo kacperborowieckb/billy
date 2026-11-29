@@ -288,6 +288,8 @@ Decision [0036](../decisions/0036-mcp-connections.md), ticket #291. The test-onl
 
 `test/mcp-refresh-units.test.ts` checks the default and a custom header of an API key. Known limit: no test uses a real authorization server or a real API key service.
 
+For issue #324, the test Hub reads another test server URL after an eviction, which stands for a deploy. A stored token, an expired token, and a stored key with another origin, or with none, send no request to any address, are deleted, and move the Connection to `needs sign-in`. A new sign-in then works. A URL with another path on the same origin keeps them. A callback of a sign-in that started for another origin, or that records none, sends no request.
+
 ### MCP Connections: scope and provider parameters
 
 Decision [0036](../decisions/0036-mcp-connections.md), issue #320. The fake authorization server has an `/authorize` endpoint that refuses a request with no scope (`invalid_scope`) and otherwise redirects to the callback. The sign-in helpers of the tests and `mcp-flow` pass through it. `test/mcp-authorization-request.test.ts` checks the order of the scope sources through the Edge: the catalog entry, the `WWW-Authenticate` challenge, the protected resource metadata, and no scope, also with a `scope` in the query of the authorization endpoint. It checks the headers that give a `Bearer` challenge scope. It checks that the authorization URL of an entry holds its scopes and parameters, and that no token or refresh request holds them. `test/mcp-catalog.test.ts` checks the authorization requests that the catalog refuses.
@@ -539,6 +541,8 @@ The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/prof
 3. **BotFather.** In Telegram, send `/setdomain` to `@BotFather`, choose the bot of the Instance, and send the Edge domain (the host only, the same as in `EDGE_PUBLIC_URL`). BotFather accepts a `workers.dev` domain. Without this step Telegram refuses the Connect button.
 4. **Button presses.** The Telegram webhook must receive `callback_query` updates (`allowed_updates` is `["message", "callback_query"]`), for Approve, Reject, and Details.
 5. **Check.** Write "connect Notion" to the bot. A "Connect Notion" button comes. The button opens the consent page of the Edge, and after the sign-in at Notion the bot writes "Connected Notion (account <workspace name>)". The part in parentheses is absent when Notion sends no workspace name.
+
+The first deploy of the sign-in binding of issue #324 makes each existing Connection ask for a new sign-in one time, because its stored sign-in records no server origin. Later, a change of the origin of a `serverUrl` does the same for that entry.
 
 Before you remove the Notion entry from the Catalog, also by a revert of the code, ask each Owner who connected it to disconnect it. The agent cannot disconnect a Connection of an entry that the Catalog does not hold (decision [0036](../decisions/0036-mcp-connections.md)).
 

@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 import { base64UrlOf } from "./base64-url.ts";
 import { scopeOf } from "./mcp-authorization-request.ts";
 import type { McpAuthorizationRequest } from "./mcp-authorization-request.ts";
+import { mcpServerOriginOf } from "./mcp-catalog.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
 import { OAuthDiscoveryFailedError } from "./oauth-discovery.ts";
@@ -33,6 +34,7 @@ export const ClientAuthMethodSchema = Schema.Literals(["basic", "post"]);
 export const PendingOAuthSchema = Schema.Struct({
   ownerId: Schema.String,
   catalogId: Schema.String,
+  serverOrigin: Schema.optionalKey(Schema.String),
   sealedCodeVerifier: Schema.String,
   clientId: Schema.String,
   sealedClientSecret: Schema.optionalKey(Schema.String),
@@ -208,6 +210,7 @@ export const startOAuth = async (
     pending: {
       ownerId: input.ownerId,
       catalogId: input.catalogId,
+      serverOrigin: mcpServerOriginOf(input),
       sealedCodeVerifier: await input.sealVerifier(nonce, codeVerifier),
       clientId,
       ...(clientRegistration === undefined ? {} : { clientRegistration }),
