@@ -387,6 +387,31 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
     });
   });
 
+  it("shows a chosen value named decline as an answer, not as Decline", async () => {
+    fakeMcpServer.answerWith(
+      askFirstThen(
+        inputRequiredOf({
+          confirm: formRequestOf({
+            choice: { type: "string", enum: ["decline", "keep"] },
+          }),
+        }),
+        () => textResult("done")
+      )
+    );
+    const { question } = await askedInTurn(9728);
+
+    await answerAndWait(() => choose(9728, question, 0));
+
+    expect(fakeMcpServer.callParams.at(1)?.inputResponses).toEqual({
+      confirm: { action: "accept", content: { choice: "decline" } },
+    });
+    await vi.waitFor(() =>
+      expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
+        "Answered decline, done"
+      )
+    );
+  });
+
   it("sends nothing after the expiry and shows Expired", async () => {
     fakeMcpServer.answerWith(askOnce);
     const { ownerId, question } = await askedInTurn(9723);
