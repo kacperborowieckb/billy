@@ -244,6 +244,16 @@ Tool use for a service with many tools ([#349](https://github.com/kacperborowiec
 
 After a deploy, read the Traces of real Turns with `pnpm control trace`. A Turn that loops shows `too_many_matches`, `unknown_arguments`, or a failed status again and again.
 
+A call with no Connection ([#354](https://github.com/kacperborowieckb/billy/issues/354)). `test/mcp-call-connection.test.ts` checks, through the Durable Objects and the scripted model:
+
+- a `call_mcp_tool` call with no `connection` runs on the one ready Connection that has the tool;
+- the tool call that the model gets back holds the catalog id, and the Stub names it;
+- with two ready Connections that have the tool, or with none, the call is refused with a fixed text, and nothing reaches the fake server;
+- a change call with no `connection` freezes the chosen catalog id in the Pending Approval, and Approve runs it;
+- the choice keeps a `connection` that the call names, takes only a ready Connection, and gives the Trace codes `no_connection_has_tool` and `many_connections_have_tool`.
+
+After a deploy, a real Calendar request read with `pnpm control trace` must not start with `invalid_tool_input, field connection: missing`.
+
 ### MCP Connections: a call to another Connection
 
 Decision [0040](../decisions/0040-source-connections.md), ticket #248. A second test-only catalog entry, `second_test_server`, serves the same tools of the fake MCP server, so a test has two Connections. `test/risk-class.test.ts` checks the gate for each Risk Class: a call to a Connection that is not a source asks the Owner, a Turn that cannot ask denies it, a `blocked` call keeps its reason, and a call to a source or in an `owner` Turn is decided as before. `test/mcp-source-connections.test.ts` checks, through the Durable Objects and the scripted model: after a result of the first Connection, a `read` call to the second one becomes a Pending Approval whose line names it, and a `read` call to the first one runs; after Approve, the second one is a source of the answer Turn; the rule holds in a later Turn that is `untrusted` only from the stored rows; a forwarded message gives no source, so each call asks; an `owner` Turn calls both with no Approval; and a call that code refuses makes no Approval. `test/mcp-side-sessions.test.ts` checks that a Scheduled Task Turn and the Brief deny the call, also when the source comes from a reply that the Run block quotes. `test/compaction.test.ts` checks that a Summary keeps the sources of the rows that it read. The tests cannot show how a real model chooses calls.
