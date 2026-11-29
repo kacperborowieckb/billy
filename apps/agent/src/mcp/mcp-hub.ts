@@ -32,6 +32,7 @@ import type {
   McpConsentOutcome,
   McpHubRpc,
   McpRefreshOutcome,
+  McpRetryRequest,
   McpOAuthCallback,
   McpOAuthRequest,
   McpOAuthStartOutcome,
@@ -317,6 +318,10 @@ export class McpHub extends DurableObject<Env> implements McpHubRpc {
 
   callTool(request: McpCallRequest): Promise<McpCallOutcome> {
     return this.calls.callTool(request);
+  }
+
+  retryTool(request: McpRetryRequest): Promise<McpCallOutcome> {
+    return this.calls.callTool(request, request.answer);
   }
 
   disconnect(catalogId: string) {

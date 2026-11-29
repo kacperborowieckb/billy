@@ -175,6 +175,32 @@ const restore = writing({
   doneText: (page) => `Restored ${page}.`,
 });
 
+const ask: Step = (query, toolResult) => {
+  if (toolResult === undefined) {
+    return notionCall("notion-ask", "notion-search", { query });
+  }
+  const output = Option.getOrUndefined(decodeOutput(toolResult));
+  return say(
+    output?.status === "asks_owner"
+      ? "Notion asks you to confirm."
+      : "Notion did not ask."
+  );
+};
+
+const serverAnswerPrefix = "The Owner answered Server Question ";
+
+export const isFakeNotionAnswer = (ownerText: string) =>
+  ownerText.startsWith(serverAnswerPrefix);
+
+export const fakeNotionAnswerMessage = (toolResult: string | undefined) => {
+  const output = Option.getOrUndefined(decodeOutput(toolResult ?? ""));
+  return say(
+    output?.status === "done"
+      ? "Notion ran the search."
+      : "Notion did not run the search."
+  );
+};
+
 const disconnect: Step = (_rest, toolResult) => {
   if (toolResult === undefined) {
     return toolCall("notion-disconnect", "disconnect_mcp_connection", {
@@ -195,6 +221,7 @@ const steps: Readonly<Record<string, Step>> = {
   comment,
   trash,
   restore,
+  ask,
   disconnect,
 };
 

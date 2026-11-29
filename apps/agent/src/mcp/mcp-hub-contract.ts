@@ -1,6 +1,10 @@
 import { Context } from "effect";
 import type { Effect } from "effect";
 
+import type {
+  ServerQuestionForm,
+  ServerQuestionValue,
+} from "./mcp-server-form.ts";
 import type { OAuthClientMode } from "./oauth-discovery.ts";
 import type { McpLastError } from "./oauth-storage-keys.ts";
 
@@ -13,12 +17,35 @@ export interface McpCallRequest {
   readonly callTimeoutMillis: number;
 }
 
+export type McpInputResponse =
+  | {
+      readonly action: "accept";
+      readonly content: Readonly<Record<string, ServerQuestionValue>>;
+    }
+  | { readonly action: "decline" };
+
+export interface McpInputAnswer {
+  readonly inputKey: string;
+  readonly requestState: string | undefined;
+  readonly response: McpInputResponse;
+}
+
+export interface McpRetryRequest extends McpCallRequest {
+  readonly answer: McpInputAnswer;
+}
+
 export type McpCallOutcome =
   | {
       readonly _tag: "Result";
       readonly isError: boolean;
       readonly text: string;
       readonly structured: unknown;
+    }
+  | {
+      readonly _tag: "InputRequired";
+      readonly form: ServerQuestionForm;
+      readonly requestState: string | undefined;
+      readonly sentArguments: Readonly<Record<string, unknown>>;
     }
   | {
       readonly _tag: "Failed";
@@ -28,7 +55,8 @@ export type McpCallOutcome =
         | "not_connected"
         | "needs_sign_in"
         | "insufficient_scope"
-        | "definition_changed";
+        | "definition_changed"
+        | "input_unsupported";
     };
 
 export interface McpAddConnectionOutcome {
@@ -143,6 +171,7 @@ export interface McpHubRpc {
     connectTimeoutMillis: number
   ) => Promise<McpAddConnectionOutcome>;
   readonly callTool: (request: McpCallRequest) => Promise<McpCallOutcome>;
+  readonly retryTool: (request: McpRetryRequest) => Promise<McpCallOutcome>;
   readonly disconnect: (catalogId: string) => Promise<McpDisconnectOutcome>;
   readonly acknowledgeRemoval: (catalogId: string) => Promise<void>;
   readonly removeOwnerStorage: () => Promise<void>;
@@ -159,6 +188,9 @@ export class McpHubPort extends Context.Service<
     readonly routingId: string;
     readonly callTool: (
       request: McpCallRequest
+    ) => Effect.Effect<McpCallOutcome>;
+    readonly retryTool: (
+      request: McpRetryRequest
     ) => Effect.Effect<McpCallOutcome>;
     readonly disconnect: (
       catalogId: string

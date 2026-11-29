@@ -7,6 +7,7 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { PendingApproval } from "../approval/pending-approvals.ts";
 import { Channel } from "../channels/channel.ts";
 import type { ShownApproval } from "../channels/channel.ts";
+import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 
 export const channelAnswerTimeoutMillis = 3000;
 
@@ -38,6 +39,9 @@ const shownApprovalsOf = (
             ...(row.reviewerReason === null
               ? {}
               : { reviewerReason: row.reviewerReason }),
+            ...(row.serverQuestion === null
+              ? {}
+              : { serverQuestion: shownServerQuestionOf(row.serverQuestion) }),
             channelMessageId: row.channelMessageId,
             ...(status === undefined ? {} : { status }),
           },

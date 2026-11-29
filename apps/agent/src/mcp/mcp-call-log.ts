@@ -6,17 +6,32 @@ import type { McpCallOutcome, McpCallRequest } from "./mcp-hub-contract.ts";
 import { loggedToolNameOf } from "./mcp-logged-name.ts";
 
 const outcomeNameOf = (outcome: McpCallOutcome) => {
-  if (outcome._tag === "Failed") {
-    return outcome.reason;
+  switch (outcome._tag) {
+    case "Failed": {
+      return outcome.reason;
+    }
+    case "InputRequired": {
+      return "input_required";
+    }
+    default: {
+      return outcome.isError ? "service_error" : "result";
+    }
   }
-  return outcome.isError ? "service_error" : "result";
 };
 
-export const logMcpCall = (
-  { catalogId, tool }: McpCallRequest,
-  outcome: McpCallOutcome,
-  durationMillis: number
-) =>
+export interface LoggedMcpCall {
+  readonly request: McpCallRequest;
+  readonly outcome: McpCallOutcome;
+  readonly durationMillis: number;
+  readonly isRetry: boolean;
+}
+
+export const logMcpCall = ({
+  request: { catalogId, tool },
+  outcome,
+  durationMillis,
+  isRetry,
+}: LoggedMcpCall) =>
   runLogged(
     Effect.logInfo("MCP call").pipe(
       Effect.annotateLogs({
@@ -24,6 +39,7 @@ export const logMcpCall = (
         tool: loggedToolNameOf(tool),
         outcome: outcomeNameOf(outcome),
         durationMillis,
+        ...(isRetry ? { retry: true } : {}),
         ...(outcome._tag === "Result"
           ? { resultCharacters: outcome.text.length }
           : {}),

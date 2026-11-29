@@ -8,6 +8,7 @@ export interface ApprovalAnswering {
 
 export type ApprovalRunOutcome =
   | { readonly result: "executed"; readonly output: unknown }
+  | { readonly result: "asked"; readonly output: unknown }
   | {
       readonly result: "failed";
       readonly reason: string;

@@ -30,7 +30,9 @@ import {
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
 import {
+  fakeNotionAnswerMessage,
   fakeNotionMessage,
+  isFakeNotionAnswer,
   isFakeNotionMessage,
 } from "./mcp-flow/fake-notion-model.ts";
 
@@ -49,6 +51,9 @@ export const fakeAssistantMessage = (
   }
   if (isFakeNotionMessage(ownerText)) {
     return fakeNotionMessage(ownerText, toolResult);
+  }
+  if (isFakeNotionAnswer(ownerText)) {
+    return fakeNotionAnswerMessage(toolResult);
   }
   if (isFakeMcpMessage(ownerText)) {
     return fakeMcpMessage(ownerText, toolResult);

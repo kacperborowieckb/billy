@@ -4,7 +4,14 @@ export const eventKinds = [
   "ApprovalAnswered",
 ] as const;
 
-export const approvalAnswers = ["approve", "reject"] as const;
+export const approvalAnswers = [
+  "approve",
+  "reject",
+  "choose",
+  "decline",
+] as const;
+
+export const pendingApprovalKinds = ["approval", "server_question"] as const;
 
 export const retiredAllowRuleEndReasons = [
   "expired",
@@ -18,6 +25,7 @@ export const approvalRunResults = [
   "executed",
   "failed",
   "unconfirmed",
+  "asked",
 ] as const;
 
 export const inboxStates = ["pending", "done", "failed"] as const;
@@ -181,6 +189,7 @@ export const pendingApprovalStates = [
   "executed",
   "failed",
   "unconfirmed",
+  "asked",
 ] as const;
 
 export const modelTurnTasks = ["reply", "scheduled_task", "proactive"] as const;
@@ -204,6 +213,11 @@ export const mcpConnectionStates = [
 
 export type McpConnectionState = (typeof mcpConnectionStates)[number];
 
-export const mcpCallStatuses = ["done", "failed", "timed_out"] as const;
+export const mcpCallStatuses = [
+  "done",
+  "failed",
+  "timed_out",
+  "asks_owner",
+] as const;
 
 export type McpCallStatus = (typeof mcpCallStatuses)[number];

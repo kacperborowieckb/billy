@@ -80,6 +80,7 @@ const mcpStatusTexts: Readonly<Record<McpCallOutput["status"], string>> = {
   done: "done",
   failed: "failed",
   timed_out: "timed out",
+  asks_owner: "waits for the Owner's answer to the service",
 };
 
 const statusOf = (output: ToolOutput | undefined) =>

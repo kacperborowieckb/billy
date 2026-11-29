@@ -1,3 +1,4 @@
+import type { FakeMcpCallParams } from "./fake-mcp-server.ts";
 import type { FakeMcpTool } from "./fake-mcp-tools.ts";
 
 export const textResult = (text: string, isError = false) => ({
@@ -9,6 +10,7 @@ export interface FakeMcpServerOptions {
   readonly tools?: readonly FakeMcpTool[];
   readonly answerTool?: (
     name: string,
-    args: Record<string, unknown>
-  ) => ReturnType<typeof textResult> | undefined;
+    args: Record<string, unknown>,
+    params: FakeMcpCallParams
+  ) => object | undefined;
 }

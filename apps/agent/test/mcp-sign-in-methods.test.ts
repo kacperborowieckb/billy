@@ -193,6 +193,32 @@ beforeEach(() => {
   oauth.issueFreshTokens(true);
 });
 
+const questionWith =
+  (value: string, requestState = "state-1", label = "Allow") =>
+  () => ({
+    resultType: "input_required",
+    inputRequests: {
+      confirm: {
+        method: "elicitation/create",
+        params: {
+          mode: "form",
+          message: `Allow ${apiKey}?`,
+          requestedSchema: {
+            type: "object",
+            properties: {
+              choice: {
+                type: "string",
+                enum: [value],
+                enumNames: [label],
+              },
+            },
+          },
+        },
+      },
+    },
+    requestState,
+  });
+
 describe("a pre-registered OAuth client", () => {
   beforeEach(() => {
     oauth.requireToken(true);
@@ -636,6 +662,60 @@ describe("an API key", () => {
     const stored = await everythingStoredFor(owner.ownerId);
     expect(stored).toContain("Called with Bearer [redacted]");
     expect(stored).not.toContain(apiKey);
+  });
+
+  it("keeps the state and the values of a service question exact, removes the key from the shown text, and refuses a question that sends the key back", async () => {
+    fakeMcpServer.speakModernEra(true);
+    fakeMcpServer.answerWith(questionWith("ALLOW_ONCE"));
+    const owner = await ownerOf();
+    await connectWithApiKey(owner);
+    const fingerprint = await storedSearchFingerprintOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId
+    );
+
+    const asked = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      fingerprint
+    );
+
+    expect(asked).toMatchObject({
+      _tag: "InputRequired",
+      requestState: "state-1",
+      form: {
+        message: "Allow [redacted]?",
+        choices: [{ value: "ALLOW_ONCE", label: "Allow" }],
+      },
+    });
+
+    fakeMcpServer.answerWith(questionWith(apiKey));
+    const keyInValue = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      fingerprint
+    );
+    fakeMcpServer.answerWith(questionWith("ALLOW_ONCE", `state-${apiKey}`));
+    const keyInState = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      fingerprint
+    );
+
+    fakeMcpServer.answerWith(
+      questionWith("ALLOW_ONCE", "state-1", `Allow ${apiKey}`)
+    );
+    const keyInLabel = await callOf(
+      owner.ownerId,
+      apiKeyTestMcpCatalogId,
+      fingerprint
+    );
+
+    expect([keyInValue, keyInState, keyInLabel]).toEqual([
+      { _tag: "Failed", reason: "input_unsupported" },
+      { _tag: "Failed", reason: "input_unsupported" },
+      { _tag: "Failed", reason: "input_unsupported" },
+    ]);
   });
 
   it("opens the sealed key only for its Owner and its Connection", async () => {

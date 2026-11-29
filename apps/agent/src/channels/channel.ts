@@ -9,11 +9,17 @@ export interface OutgoingMessage {
   readonly text: string;
 }
 
+export interface ShownServerQuestion {
+  readonly line: string;
+  readonly choiceLabels: readonly string[];
+}
+
 export interface ApprovalRequest {
   readonly pendingApprovalId: string;
   readonly summary: string;
   readonly codeSummary?: string;
   readonly reviewerReason?: string;
+  readonly serverQuestion?: ShownServerQuestion;
 }
 
 export interface ApprovalMessage {

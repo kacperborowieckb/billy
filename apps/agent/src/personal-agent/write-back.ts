@@ -180,8 +180,31 @@ const succeededCallsOf = (steps: readonly ModelMessage[]) => {
   );
 };
 
+const askedServiceTextOf = (output: ToolOutput) => {
+  const decoded = decodeMcpCallOutput(
+    output.type === "json" ? output.value : undefined
+  );
+  return decoded._tag === "Some" && decoded.value.status === "asks_owner"
+    ? [`${decoded.value.connection} ${decoded.value.tool}`]
+    : [];
+};
+
+const callsThatNeedTheOwnerOf = (steps: readonly ModelMessage[]) => {
+  const outputs = toolOutputsOf(steps);
+  return steps.flatMap((message) =>
+    assistantPartsOf(message)
+      .filter(isToolCall)
+      .filter(({ toolName }) => toolName === callMcpToolToolName)
+      .flatMap(({ toolCallId }) => {
+        const output = outputs.get(toolCallId);
+        return output === undefined ? [] : askedServiceTextOf(output);
+      })
+  );
+};
+
 const runLineOf = (steps: readonly ModelMessage[]) => {
   const succeeded = succeededCallsOf(steps);
+  const needsTheOwner = [...new Set(callsThatNeedTheOwnerOf(steps))];
   const changes = succeeded
     .filter(
       (succeededCall) =>
@@ -203,6 +226,9 @@ const runLineOf = (steps: readonly ModelMessage[]) => {
       ? []
       : [`done in this run: ${changes.join(", ")}`]),
     ...(sources.length === 0 ? [] : [`read: ${sources.join(", ")}`]),
+    ...(needsTheOwner.length === 0
+      ? []
+      : [`not done, needs the Owner's answer: ${needsTheOwner.join(", ")}`]),
   ];
   return parts.length === 0 ? [] : [`(${parts.join("; ")})`];
 };

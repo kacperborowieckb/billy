@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 
+import type { ApprovalRunOutcome } from "./approval-answering.ts";
+
 export interface ApprovalPathStep {
   readonly pendingApprovalId: string;
   readonly step:
@@ -10,9 +12,10 @@ export interface ApprovalPathStep {
     | "run_failed_unexpectedly"
     | "lost_run_set_unconfirmed"
     | "message_has_nothing_to_edit"
-    | "result_turn_without_tools";
+    | "result_turn_without_tools"
+    | "press_does_not_answer_this_kind";
   readonly toolName?: string;
-  readonly result?: "executed" | "failed" | "unconfirmed";
+  readonly result?: ApprovalRunOutcome["result"];
   readonly reason?: string;
   readonly durationMillis?: number;
 }

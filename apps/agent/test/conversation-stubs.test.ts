@@ -441,6 +441,7 @@ describe("A reply that holds only Stubs", () => {
 describe("The Conversation line of an Approval", () => {
   const approval = {
     pendingApprovalId: "pa-1",
+    kind: "approval" as const,
     toolName: "set_schedule",
     summary: 'Set Reminder "Wire money to Ana"',
   };

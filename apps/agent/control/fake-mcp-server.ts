@@ -37,18 +37,37 @@ export interface FakeMcpCall {
   readonly arguments: unknown;
 }
 
+export interface FakeMcpCallParams {
+  readonly name?: string;
+  readonly arguments?: Record<string, unknown>;
+  readonly protocolVersion?: string;
+  readonly inputResponses?: unknown;
+  readonly requestState?: unknown;
+  readonly _meta?: Record<string, unknown>;
+}
+
 interface JsonRpcMessage {
   readonly id?: number | string;
   readonly method?: string;
-  readonly params?: {
-    readonly name?: string;
-    readonly arguments?: Record<string, unknown>;
-    readonly protocolVersion?: string;
-  };
+  readonly params?: FakeMcpCallParams;
 }
+
+export const fakeModernProtocolVersion = "2026-07-28";
+
+const fakeServerInfo = { name: "fake-mcp-server", version: "1.0.0" };
 
 const result = (id: number | string | undefined, value: unknown) =>
   Response.json({ jsonrpc: "2.0", id, result: value });
+
+const modernResult = (id: number | string | undefined, value: object) =>
+  result(id, { resultType: "complete", ...value });
+
+const methodNotFound = (id: number | string | undefined) =>
+  Response.json({
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32_601, message: "Method not found" },
+  });
 
 export const createFakeMcpServer = ({
   tools = fakeMcpTools,
@@ -57,6 +76,7 @@ export const createFakeMcpServer = ({
   const oauth = createFakeOAuthServer();
   const notifications = createFakeNotificationStream();
   const calls: FakeMcpCall[] = [];
+  const callParams: FakeMcpCallParams[] = [];
   const authorizations: (string | null)[] = [];
   const state = {
     requests: 0,
@@ -72,6 +92,7 @@ export const createFakeMcpServer = ({
     toolCalls: 0,
     responseHold: Promise.resolve(false),
     answerTool,
+    speaksModernEra: false,
   };
 
   const echoedAuthorization = () => `Called with ${authorizations.at(-1)}`;
@@ -96,10 +117,11 @@ export const createFakeMcpServer = ({
     const name = message.params?.name ?? "";
     const args = message.params?.arguments ?? {};
     calls.push({ tool: name, arguments: args });
+    callParams.push(message.params ?? {});
     if (state.echoesAuthorization) {
       return textResult(echoedAuthorization(), true);
     }
-    const answered = state.answerTool?.(name, args);
+    const answered = state.answerTool?.(name, args, message.params ?? {});
     if (answered !== undefined) {
       return answered;
     }
@@ -154,6 +176,52 @@ export const createFakeMcpServer = ({
     );
   };
 
+  const eraResult = (id: number | string | undefined, value: object) =>
+    state.speaksModernEra ? modernResult(id, value) : result(id, value);
+
+  const discoverResult = (id: number | string | undefined) =>
+    state.speaksModernEra
+      ? modernResult(id, {
+          supportedVersions: [fakeModernProtocolVersion],
+          capabilities: { tools: {} },
+          ttlMs: 0,
+          cacheScope: "private",
+          _meta: { "io.modelcontextprotocol/serverInfo": fakeServerInfo },
+        })
+      : methodNotFound(id);
+
+  const answerMethod = async (message: JsonRpcMessage) => {
+    switch (message.method) {
+      case "server/discover": {
+        return discoverResult(message.id);
+      }
+      case "initialize": {
+        return result(message.id, {
+          protocolVersion: message.params?.protocolVersion,
+          capabilities: { tools: { listChanged: true } },
+          serverInfo: fakeServerInfo,
+        });
+      }
+      case "tools/list": {
+        return eraResult(message.id, {
+          tools: listedToolsNow(),
+          ...(state.speaksModernEra ? { ttlMs: 0, cacheScope: "private" } : {}),
+        });
+      }
+      case "tools/call": {
+        return eraResult(message.id, await answerToolCall(message));
+      }
+      case "ping": {
+        return result(message.id, {});
+      }
+      default: {
+        return message.id === undefined
+          ? new Response(null, { status: 202 })
+          : methodNotFound(message.id);
+      }
+    }
+  };
+
   const fetchHandler = async (request: Request): Promise<Response> => {
     state.requests += 1;
     const oauthAnswer = await oauth.answer(request);
@@ -192,38 +260,16 @@ export const createFakeMcpServer = ({
         },
       });
     }
-    switch (message.method) {
-      case "initialize": {
-        return result(message.id, {
-          protocolVersion: message.params?.protocolVersion,
-          capabilities: { tools: { listChanged: true } },
-          serverInfo: { name: "fake-mcp-server", version: "1.0.0" },
-        });
-      }
-      case "tools/list": {
-        return result(message.id, { tools: listedToolsNow() });
-      }
-      case "tools/call": {
-        return result(message.id, await answerToolCall(message));
-      }
-      case "ping": {
-        return result(message.id, {});
-      }
-      default: {
-        return message.id === undefined
-          ? new Response(null, { status: 202 })
-          : Response.json({
-              jsonrpc: "2.0",
-              id: message.id,
-              error: { code: -32_601, message: "Method not found" },
-            });
-      }
-    }
+    return answerMethod(message);
   };
 
   return {
     fetch: fetchHandler,
     calls,
+    callParams,
+    speakModernEra: (speaks: boolean) => {
+      state.speaksModernEra = speaks;
+    },
     authorizations,
     oauth,
     get requests() {
@@ -274,7 +320,9 @@ export const createFakeMcpServer = ({
     },
     reset: () => {
       calls.length = 0;
+      callParams.length = 0;
       authorizations.length = 0;
+      state.speaksModernEra = false;
       state.requests = 0;
       state.slowMillis = 60_000;
       state.hiddenTools = false;

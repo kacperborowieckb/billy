@@ -9,7 +9,10 @@ import {
   toolNamed,
   unexpectedToolFailureMessage,
 } from "../model-gateway/agent-tool.ts";
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type {
+  AgentTools,
+  AnsweredServerQuestion,
+} from "../model-gateway/agent-tool.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { originBurstOf } from "./origin-burst.ts";
@@ -52,9 +55,15 @@ export const turnToolsOf = (
   approval: PendingApproval
 ) => toolsOfTurn(settings, approval.turnEventId);
 
+export interface ApprovedRun {
+  readonly answerEventId: string;
+  readonly serverAnswer: AnsweredServerQuestion | undefined;
+}
+
 export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
   settings: ApprovalAnswerSettings,
-  approval: PendingApproval
+  approval: PendingApproval,
+  { answerEventId, serverAnswer }: ApprovedRun
 ) {
   const redactor = yield* Redactor;
   const turnTools = yield* turnToolsOf(settings, approval);
@@ -78,6 +87,11 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     .executeApproved(approval.frozenInput, {
       toolCallId: approval.pendingApprovalId,
       expectedFingerprint: approval.expectedFingerprint ?? undefined,
+      questionTurn: {
+        turnEventId: answerEventId,
+        trustLevel: approval.trustLevel,
+      },
+      serverAnswer,
     })
     .pipe(
       Effect.map(

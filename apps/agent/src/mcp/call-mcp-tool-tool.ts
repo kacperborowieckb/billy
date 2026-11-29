@@ -18,6 +18,12 @@ import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { mcpResultIdsOf } from "./mcp-result-ids.ts";
+import {
+  askOwner,
+  sideSessionQuestionNotice,
+  unsupportedInputReason,
+} from "./mcp-server-question-call.ts";
+import { inputResponseOf } from "./mcp-server-question.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
 import {
   callRefusalOf,
@@ -53,6 +59,11 @@ type CallInput = typeof CallMcpToolInput.Type;
 
 type FailedOutcome = Extract<McpCallOutcome, { readonly _tag: "Failed" }>;
 
+type InputRequiredOutcome = Extract<
+  McpCallOutcome,
+  { readonly _tag: "InputRequired" }
+>;
+
 export const definitionChangedNotice =
   "The service changed this tool after code checked the call, so the call was not made. Tell the Owner that it was not done. Do not try it again in this reply. The Owner can ask for it again.";
 
@@ -69,6 +80,8 @@ const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
   needs_sign_in: `The sign-in of the service is no longer valid. ${reconnectInstruction}`,
   insufficient_scope: `The service asked for more permission than the Owner gave, so the call was not made. ${reconnectInstruction}`,
   definition_changed: definitionChangedNotice,
+  input_unsupported:
+    "The service asks for input that Billy cannot show yet, so the call was not made. Tell the Owner that it was not done.",
 };
 
 const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
@@ -101,16 +114,23 @@ const resultIdsOutput = (
 };
 
 const statusOf = (outcome: McpCallOutcome): McpCallStatus => {
-  if (outcome._tag === "Result") {
-    return outcome.isError ? "failed" : "done";
+  switch (outcome._tag) {
+    case "Result": {
+      return outcome.isError ? "failed" : "done";
+    }
+    case "InputRequired": {
+      return "asks_owner";
+    }
+    default: {
+      return outcome.reason === "timed_out" ? "timed_out" : "failed";
+    }
   }
-  return outcome.reason === "timed_out" ? "timed_out" : "failed";
 };
 
 interface OutputSource {
   readonly entry: McpCatalogEntry;
   readonly tool: string;
-  readonly outcome: McpCallOutcome;
+  readonly outcome: Exclude<McpCallOutcome, InputRequiredOutcome>;
   readonly limit: number;
 }
 
@@ -150,6 +170,12 @@ const errorTextOf = ({ notice }: McpCallOutput, result: string) =>
 const approvedRunOutcomeOf = (output: McpCallOutput): ApprovalRunOutcome => {
   if (output.status === "done") {
     return { result: "executed", output };
+  }
+  if (
+    output.status === "asks_owner" &&
+    output.pendingApprovalId !== undefined
+  ) {
+    return { result: "asked", output };
   }
   return output.status === "failed" && output.result !== undefined
     ? {
@@ -261,7 +287,7 @@ export const callMcpToolTool = (
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
-      work: (input, { ownerApproval }) =>
+      work: (input, { ownerApproval, toolCallId }) =>
         Effect.gen(function* callEffect() {
           const notReady = notReadyOutputOf(services, input);
           if (notReady !== undefined) {
@@ -276,18 +302,32 @@ export const callMcpToolTool = (
           if (expectedFingerprint === undefined) {
             return yield* changedToolRefusal(ownerApproval);
           }
-          const outcome = yield* services.hub.callTool({
+          const answered = ownerApproval?.serverAnswer;
+          const call = {
             catalogId: input.connection,
             tool: input.tool,
-            arguments: sentArgumentsOf(services, {
-              entry,
-              input,
-              approvedByOwner: ownerApproval !== undefined,
-            }),
+            arguments:
+              answered === undefined
+                ? sentArgumentsOf(services, {
+                    entry,
+                    input,
+                    approvedByOwner: ownerApproval !== undefined,
+                  })
+                : answered.question.sentArguments,
             expectedFingerprint,
             connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
             callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
-          });
+          };
+          const outcome = yield* answered === undefined
+            ? services.hub.callTool(call)
+            : services.hub.retryTool({
+                ...call,
+                answer: {
+                  inputKey: answered.question.form.inputKey,
+                  requestState: answered.question.requestState,
+                  response: inputResponseOf(answered.question, answered.answer),
+                },
+              });
           if (outcome._tag === "Failed" && signInReasons.has(outcome.reason)) {
             yield* requestReconnect(services, eventId, entry.catalogId);
           }
@@ -304,6 +344,34 @@ export const callMcpToolTool = (
             outcome.reason === "definition_changed"
           ) {
             return yield* changedToolRefusal(ownerApproval);
+          }
+          if (
+            outcome._tag === "Failed" &&
+            outcome.reason === "input_unsupported" &&
+            ownerApproval !== undefined
+          ) {
+            return yield* refusal(unsupportedInputReason);
+          }
+          if (outcome._tag === "InputRequired") {
+            return access === "read"
+              ? {
+                  connection: entry.displayName,
+                  tool: input.tool,
+                  status: "asks_owner",
+                  notice: sideSessionQuestionNotice,
+                }
+              : yield* askOwner(services, {
+                  entry,
+                  tool: input.tool,
+                  toolCallId,
+                  outcome,
+                  expectedFingerprint,
+                  questionTurn: ownerApproval?.questionTurn ?? {
+                    turnEventId: eventId,
+                    trustLevel: "untrusted",
+                  },
+                  round: (answered?.question.round ?? 0) + 1,
+                });
           }
           return outputOf({
             entry,

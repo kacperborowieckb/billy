@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 
+import type { DraftRequest } from "../approval/draft-insert.ts";
+import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
@@ -32,11 +34,15 @@ export interface McpToolServices {
     catalogId: string,
     revocation: McpRevocation
   ) => Effect.Effect<void>;
+  readonly draftServerQuestion: (
+    request: DraftRequest
+  ) => Effect.Effect<DraftApproval>;
   readonly journal: Journal["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
   readonly behavior: Pick<
     BehaviorConfig,
+    | "pendingApprovalExpiryMillis"
     | "mcpApprovalReadTimeoutMillis"
     | "mcpCallTimeoutMillis"
     | "mcpConnectTimeoutMillis"

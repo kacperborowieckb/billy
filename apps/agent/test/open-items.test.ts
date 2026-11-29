@@ -47,6 +47,9 @@ const runPromptSchedule = (scheduleId: string): Schedule => ({
 
 const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   pendingApprovalId,
+  kind: "approval",
+  serverQuestion: null,
+  serverAnswer: null,
   turnEventId: "turn-1",
   toolCallId: `call-${pendingApprovalId}`,
   toolName: "send_text",

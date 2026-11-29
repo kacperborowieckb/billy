@@ -11,6 +11,7 @@ import {
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
+import { sideSessionQuestionNotice } from "../src/mcp/mcp-server-question-call.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
@@ -187,6 +188,43 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
     expect(writeBack?.message).toContain("Three pages");
     expect(writeBack?.message).toContain("(read: Test server)");
     expect(writeBack?.message).not.toContain("Reading list");
+  });
+
+  it("makes no Server Question when the service asks the Owner, gives the model the fixed reason, and the Write-back names the tool", async () => {
+    fakeMcpServer.speakModernEra(true);
+    fakeMcpServer.answerWith(() => ({
+      resultType: "input_required",
+      inputRequests: {
+        confirm: {
+          method: "elicitation/create",
+          params: {
+            mode: "form",
+            message: "Share the pages?",
+            requestedSchema: {
+              type: "object",
+              properties: { confirmed: { type: "boolean" } },
+            },
+          },
+        },
+      },
+      requestState: "state-1",
+    }));
+    const ownerId = await ownerWithConnection(9993);
+    scriptModel([callOf("search", { query: "pages" }), { say: "Not done" }]);
+
+    await runScheduledTask(ownerId);
+
+    expect(fakeMcpServer.calls).toHaveLength(1);
+    const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
+    expect(output).toContain(sideSessionQuestionNotice);
+    expect(output).not.toContain("Share the pages");
+    expect(await rowsOf(ownerId, "SELECT * FROM pending_approvals")).toEqual(
+      []
+    );
+    const [writeBack] = await writeBacksOf(ownerId);
+    expect(writeBack?.message).toContain(
+      "not done, needs the Owner's answer: Test server search"
+    );
   });
 
   it("runs in the Brief and reaches the model", async () => {

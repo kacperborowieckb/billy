@@ -17,7 +17,10 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
-type WorkCall = Pick<ToolCall, "markedUntrusted" | "ownerApproval">;
+type WorkCall = Pick<
+  ToolCall,
+  "toolCallId" | "markedUntrusted" | "ownerApproval"
+>;
 
 export interface RecordedToolServices {
   readonly eventId: string;
@@ -206,9 +209,13 @@ export const recordedTool = <
           redactor,
         };
         return yield* progress
-          .recordingToolCall(call, workOf(definition, input, workCall), {
-            runsOutsideTransaction: definition.hasExternalEffect === true,
-          })
+          .recordingToolCall(
+            call,
+            workOf(definition, input, { ...workCall, toolCallId }),
+            {
+              runsOutsideTransaction: definition.hasExternalEffect === true,
+            }
+          )
           .pipe(
             Effect.catchCause((cause) => {
               const failure = toolFailedFrom(

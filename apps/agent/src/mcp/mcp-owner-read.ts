@@ -41,10 +41,17 @@ const statusOfRead = (outcome: Option.Option<McpCallOutcome>) => {
   if (Option.isNone(outcome)) {
     return "timed_out";
   }
-  if (outcome.value._tag === "Failed") {
-    return outcome.value.reason === "timed_out" ? "timed_out" : "failed";
+  switch (outcome.value._tag) {
+    case "Failed": {
+      return outcome.value.reason === "timed_out" ? "timed_out" : "failed";
+    }
+    case "InputRequired": {
+      return "failed";
+    }
+    default: {
+      return outcome.value.isError ? "failed" : "done";
+    }
   }
-  return outcome.value.isError ? "failed" : "done";
 };
 
 export const readForOwner = Effect.fnUntraced(function* readForOwner(

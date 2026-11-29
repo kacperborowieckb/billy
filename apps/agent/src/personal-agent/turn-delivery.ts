@@ -5,6 +5,7 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ApprovalRequest } from "../channels/channel.ts";
+import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import { react } from "./delivery-reaction.ts";
 import { sendWithApprovals } from "./delivery-send.ts";
@@ -24,10 +25,13 @@ const approvalRequestsOf = (
   drafts: readonly DraftApproval[]
 ): readonly [ApprovalRequest, ...ApprovalRequest[]] | undefined => {
   const [first, ...rest] = drafts.map(
-    ({ reviewerReason, pendingApprovalId, ...draft }) => ({
+    ({ reviewerReason, pendingApprovalId, serverQuestion, ...draft }) => ({
       pendingApprovalId,
       ...shownSummaryOf(draft),
       ...(reviewerReason === undefined ? {} : { reviewerReason }),
+      ...(serverQuestion === undefined
+        ? {}
+        : { serverQuestion: shownServerQuestionOf(serverQuestion) }),
     })
   );
   return first === undefined ? undefined : [first, ...rest];

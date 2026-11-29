@@ -13,6 +13,7 @@ export const serverRegistrationOf = ({
 }: McpServerRegistrationInput) => ({
   url: request.entry.serverUrl,
   name: request.entry.displayName,
+  client: { inputRequired: { autoFulfill: false } },
   transport: {
     type: "streamable-http" as const,
     fetch: authorizedFetch(request),

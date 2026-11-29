@@ -1,5 +1,7 @@
 import { Context, Effect } from "effect";
 
+import type { DraftRequest } from "../approval/draft-insert.ts";
+import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
@@ -15,6 +17,10 @@ import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { TurnProgress } from "./turn-progress.ts";
+
+const drafting =
+  (pendingApprovals: PendingApprovals["Service"]) => (request: DraftRequest) =>
+    pendingApprovals.draft(request).pipe(Effect.orDie);
 
 const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   const connections = yield* McpConnections;
@@ -43,6 +49,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
     states,
     copies,
     hub: yield* McpHubPort,
+    draftServerQuestion: drafting(yield* PendingApprovals),
     requestConnect: connections.requestConnect,
     removeConnection: (catalogId: string, revocation: McpRevocation) =>
       removeMcpConnection(catalogId, revocation).pipe(
