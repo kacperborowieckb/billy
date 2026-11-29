@@ -151,19 +151,18 @@ const initialChallengeOf = async (send: FetchFunction, serverUrl: URL) => {
   }
 };
 
-const listedResourceOf = (answer: unknown) =>
-  decodeProtectedResource(answer).pipe(
+const resourceOf = (answer: unknown) => ({
+  issuer: decodeProtectedResource(answer).pipe(
     Option.flatMap((metadata) =>
       Option.fromNullishOr(metadata.authorization_servers?.at(0))
     ),
-    Option.map((issuer) => ({
-      issuer,
-      supportedScope: decodeSupportedScopes(answer).pipe(
-        Option.map((metadata) => scopeOf(metadata.scopes_supported)),
-        Option.getOrUndefined
-      ),
-    }))
-  );
+    Option.getOrUndefined
+  ),
+  supportedScope: decodeSupportedScopes(answer).pipe(
+    Option.map((metadata) => scopeOf(metadata.scopes_supported)),
+    Option.getOrUndefined
+  ),
+});
 
 const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
   const challenge = await initialChallengeOf(send, serverUrl);
@@ -172,16 +171,15 @@ const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
     ...wellKnownUrls(serverUrl, "oauth-protected-resource"),
   ];
   const answers = await Promise.all(urls.map((url) => fetchJson(send, url)));
-  const listed = answers
-    .map(Option.flatMap(listedResourceOf))
-    .find(Option.isSome);
+  const resources = answers.flatMap((answer) =>
+    Option.toArray(answer.pipe(Option.map(resourceOf)))
+  );
   const resource =
-    listed === undefined
-      ? { issuer: serverUrl.origin, supportedScope: undefined }
-      : listed.value;
+    resources.find(({ issuer }) => issuer !== undefined) ??
+    resources.find(({ supportedScope }) => supportedScope !== undefined);
   return {
-    issuer: resource.issuer,
-    serverScope: challenge.scope ?? resource.supportedScope,
+    issuer: resource?.issuer ?? serverUrl.origin,
+    serverScope: challenge.scope ?? resource?.supportedScope,
   };
 };
 

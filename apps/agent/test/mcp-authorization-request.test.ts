@@ -52,6 +52,13 @@ describe("the scope of the authorization request", () => {
       "notes.read notes.write",
     ],
     [
+      "the scopes of resource metadata that lists no authorization server",
+      () => {
+        oauth.listNoAuthorizationServer();
+      },
+      "pages.read pages.write",
+    ],
+    [
       "the scope of the challenge before the resource metadata",
       () => {
         oauth.challengeWithScope("files:read files:write");

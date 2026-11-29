@@ -47,6 +47,7 @@ export const createFakeOAuthServer = () => {
     requiresToken: false,
     tokenEndpoint: undefined as string | undefined,
     authorizationQuery: "",
+    listsAuthorizationServer: true,
     supportedScopes: fakeSupportedScopes as unknown,
     challengedScope: undefined as string | undefined,
     layout: "root" as
@@ -164,7 +165,9 @@ export const createFakeOAuthServer = () => {
     if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
       return Response.json({
         resource: `${origin}/mcp`,
-        authorization_servers: [origin],
+        ...(state.listsAuthorizationServer
+          ? { authorization_servers: [origin] }
+          : {}),
         scopes_supported: state.supportedScopes,
       });
     }
@@ -257,6 +260,9 @@ export const createFakeOAuthServer = () => {
     supportClientIdMetadata: (supported: boolean) => {
       state.supportsClientIdMetadata = supported;
     },
+    listNoAuthorizationServer: () => {
+      state.listsAuthorizationServer = false;
+    },
     advertiseScopes: (scopes: unknown) => {
       state.supportedScopes = scopes;
     },
@@ -291,6 +297,7 @@ export const createFakeOAuthServer = () => {
       state.requiresToken = false;
       state.tokenEndpoint = undefined;
       state.authorizationQuery = "";
+      state.listsAuthorizationServer = true;
       state.supportedScopes = fakeSupportedScopes;
       state.challengedScope = undefined;
       registrations.length = 0;
