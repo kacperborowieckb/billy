@@ -1,4 +1,5 @@
 import { Validator } from "@cfworker/json-schema";
+import { Option, Schema } from "effect";
 
 const maxProblemsShown = 3;
 
@@ -98,21 +99,22 @@ export const mcpArgumentProblemOf = (
 
 const shownArgumentNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 
+const ClosedObjectSchema = Schema.Struct({
+  properties: Schema.Record(Schema.String, Schema.Unknown),
+  additionalProperties: Schema.optionalKey(Schema.Literal(false)),
+  patternProperties: Schema.optionalKey(Schema.Never),
+});
+
+const decodeClosedObject = Schema.decodeUnknownOption(ClosedObjectSchema);
+
 const declaredArgumentNamesOf = (
   inputSchema: Readonly<Record<string, unknown>>
-) => {
-  const { properties, additionalProperties, patternProperties } = inputSchema;
-  if (
-    typeof properties !== "object" ||
-    properties === null ||
-    Array.isArray(properties) ||
-    patternProperties !== undefined ||
-    (additionalProperties !== undefined && additionalProperties !== false)
-  ) {
-    return;
-  }
-  return Object.keys(properties);
-};
+) =>
+  Option.getOrUndefined(
+    Option.map(decodeClosedObject(inputSchema), ({ properties }) =>
+      Object.keys(properties)
+    )
+  );
 
 export interface UnknownMcpArguments {
   readonly unknown: readonly string[];
