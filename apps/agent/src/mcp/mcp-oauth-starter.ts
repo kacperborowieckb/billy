@@ -119,6 +119,7 @@ export class McpOAuthStarter {
         discovery,
         catalogId: entry.catalogId,
         serverUrl: entry.serverUrl,
+        authorizationRequest: entry.authorizationRequest,
         redirectUrl: request.redirectUrl,
         clientName: "Billy",
         ownerId,

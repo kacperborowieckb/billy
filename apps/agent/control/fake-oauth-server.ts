@@ -1,20 +1,26 @@
+import {
+  answerFakeAuthorization,
+  answerFakeScopeChallenge,
+  isFakeAuthorizationRequest,
+} from "./fake-oauth-authorization.ts";
 import { authenticatesFakeClient } from "./fake-oauth-client.ts";
 import type { FakeRegisteredClient } from "./fake-oauth-client.ts";
 import { identityFieldsOf } from "./fake-oauth-identity.ts";
 import { createFakeRefreshGrant } from "./fake-oauth-refresh.ts";
 import { answerFakeRegistration } from "./fake-oauth-registration.ts";
 import { createFakeRevocationEndpoint } from "./fake-oauth-revocation.ts";
+import { fakeOAuthSecrets } from "./fake-oauth-secrets.ts";
 import {
   answerInvalidChallengeLayout,
   answerTenantLayout,
 } from "./fake-oauth-tenant-layout.ts";
 
-export const fakeOAuthSecrets = {
-  authorizationCode: "fake-authorization-code-7c1e",
-  accessToken: "fake-access-token-4b9d",
-  refreshToken: "fake-refresh-token-a82f",
-  clientSecret: "fake-dcr-client-secret-3e65",
-} as const;
+export { fakeOAuthSecrets } from "./fake-oauth-secrets.ts";
+
+export const fakeSupportedScopes: readonly string[] = [
+  "pages.read",
+  "pages.write",
+];
 
 export const createFakeOAuthServer = () => {
   const refresh = createFakeRefreshGrant(fakeOAuthSecrets.refreshToken);
@@ -40,6 +46,10 @@ export const createFakeOAuthServer = () => {
     workspaceName: undefined as string | undefined,
     requiresToken: false,
     tokenEndpoint: undefined as string | undefined,
+    authorizationQuery: "",
+    listsAuthorizationServer: true,
+    supportedScopes: fakeSupportedScopes as unknown,
+    challengedScope: undefined as string | undefined,
     layout: "root" as
       | "root"
       | "challenged_tenant"
@@ -50,7 +60,7 @@ export const createFakeOAuthServer = () => {
 
   const metadataOf = (issuer: string) => ({
     issuer,
-    authorization_endpoint: `${issuer}/authorize`,
+    authorization_endpoint: `${issuer}/authorize${state.authorizationQuery}`,
     registration_endpoint: `${issuer}/register`,
     ...(state.authMethods === undefined
       ? {}
@@ -128,6 +138,9 @@ export const createFakeOAuthServer = () => {
     ) {
       return answerToken(request);
     }
+    if (isFakeAuthorizationRequest(request)) {
+      return answerFakeAuthorization(new URL(request.url), state);
+    }
     if (
       state.layout === "hanging_metadata" &&
       /oauth-protected-resource|openid-configuration/u.test(request.url)
@@ -152,7 +165,10 @@ export const createFakeOAuthServer = () => {
     if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
       return Response.json({
         resource: `${origin}/mcp`,
-        authorization_servers: [origin],
+        ...(state.listsAuthorizationServer
+          ? { authorization_servers: [origin] }
+          : {}),
+        scopes_supported: state.supportedScopes,
       });
     }
     if (url.pathname.startsWith("/.well-known/oauth-authorization-server")) {
@@ -166,7 +182,7 @@ export const createFakeOAuthServer = () => {
         secret: fakeOAuthSecrets.clientSecret,
       });
     }
-    return null;
+    return answerFakeScopeChallenge(request, state.challengedScope);
   };
 
   return {
@@ -182,6 +198,9 @@ export const createFakeOAuthServer = () => {
     },
     useTokenEndpoint: (endpoint: string) => {
       state.tokenEndpoint = endpoint;
+    },
+    useAuthorizationQuery: (query: string) => {
+      state.authorizationQuery = query;
     },
     sendIssuer: (sent: boolean) => {
       state.sendsIssuer = sent;
@@ -241,6 +260,15 @@ export const createFakeOAuthServer = () => {
     supportClientIdMetadata: (supported: boolean) => {
       state.supportsClientIdMetadata = supported;
     },
+    listNoAuthorizationServer: () => {
+      state.listsAuthorizationServer = false;
+    },
+    advertiseScopes: (scopes: unknown) => {
+      state.supportedScopes = scopes;
+    },
+    challengeWithScope: (scope: string) => {
+      state.challengedScope = scope;
+    },
     useLayout: (layout: typeof state.layout) => {
       state.layout = layout;
     },
@@ -268,6 +296,10 @@ export const createFakeOAuthServer = () => {
       state.workspaceName = undefined;
       state.requiresToken = false;
       state.tokenEndpoint = undefined;
+      state.authorizationQuery = "";
+      state.listsAuthorizationServer = true;
+      state.supportedScopes = fakeSupportedScopes;
+      state.challengedScope = undefined;
       registrations.length = 0;
       tokenRequests.length = 0;
     },

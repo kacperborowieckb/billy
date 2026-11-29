@@ -106,6 +106,13 @@ export const clientTestMcpCatalogEntry = (
   displayName: "Client test server",
   description: "A test-only MCP server that needs a pre-registered client.",
   signIn: { _tag: "PreRegisteredClient" },
+  authorizationRequest: {
+    scopes: [
+      "https://mcp.test.example/auth/pages.readonly",
+      "https://mcp.test.example/auth/pages.drafts",
+    ],
+    parameters: { access_type: "offline", prompt: "consent" },
+  },
 });
 
 export const apiKeyTestMcpCatalogEntry = (

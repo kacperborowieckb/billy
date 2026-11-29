@@ -2,7 +2,6 @@ import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fakeOAuthSecrets } from "../control/fake-oauth-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
@@ -15,14 +14,12 @@ import {
 } from "./mcp-connect-requests.ts";
 import {
   agentOf,
+  approvedCallback,
   journalOf,
   newTelegramUserId,
   ownerWhoWroteToTheAgent,
   statesOf,
 } from "./mcp-oauth-flow.ts";
-import { sendToEdge } from "./telegram-requests.ts";
-
-const notionOrigin = new URL(notionCatalogEntry.serverUrl).origin;
 
 const connectNotion = async () => {
   const telegramUserId = newTelegramUserId();
@@ -30,15 +27,7 @@ const connectNotion = async () => {
   const login = await loginOf(telegramUserId, ownerId);
   login.set("c", notionCatalogEntry.catalogId);
   const authorization = await startedAuthorizationOf(await postConsent(login));
-  const callback = await sendToEdge(
-    new Request(
-      `https://agent.test/oauth/callback?${new URLSearchParams({
-        code: fakeOAuthSecrets.authorizationCode,
-        state: authorization.searchParams.get("state") ?? "",
-        iss: notionOrigin,
-      })}`
-    )
-  );
+  const callback = await approvedCallback(authorization);
   return { ownerId, callback };
 };
 

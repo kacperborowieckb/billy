@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { bearerParameterOf } from "./bearer-challenge.ts";
+import { scopeOf } from "./mcp-authorization-request.ts";
 import { McpOperatorClientIssuerError } from "./mcp-operator-client-issuer-error.ts";
 import type { OperatorClient } from "./mcp-operator-clients.ts";
 import { refusedReasonOf } from "./mcp-outbound-guard.ts";
@@ -13,6 +15,10 @@ import type { SecretMethodName } from "./oauth-secret-method.ts";
 
 const ProtectedResourceSchema = Schema.Struct({
   authorization_servers: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+
+const SupportedScopesSchema = Schema.Struct({
+  scopes_supported: Schema.Array(Schema.String),
 });
 
 const AuthorizationServerSchema = Schema.Struct({
@@ -56,6 +62,7 @@ export interface OAuthDiscovery {
   readonly server: AuthorizationServer;
   readonly client: OAuthClientSource;
   readonly revocationEndpoint: string | undefined;
+  readonly serverScope: string | undefined;
 }
 
 export class OAuthDiscoveryFailedError extends Error {
@@ -65,6 +72,7 @@ export class OAuthDiscoveryFailedError extends Error {
 const decodeProtectedResource = Schema.decodeUnknownOption(
   ProtectedResourceSchema
 );
+const decodeSupportedScopes = Schema.decodeUnknownOption(SupportedScopesSchema);
 const decodeAuthorizationServer = Schema.decodeUnknownOption(
   AuthorizationServerSchema
 );
@@ -107,7 +115,24 @@ const initializeBody = JSON.stringify({
   },
 });
 
-const challengedMetadataUrl = async (send: FetchFunction, serverUrl: URL) => {
+interface InitialChallenge {
+  readonly metadataUrls: readonly string[];
+  readonly scope: string | undefined;
+}
+
+const noChallenge: InitialChallenge = { metadataUrls: [], scope: undefined };
+
+const challengeOfResponse = (response: Response): InitialChallenge => {
+  const challenge = response.headers.get("WWW-Authenticate") ?? "";
+  const url = resourceMetadataPattern.exec(challenge)?.groups?.["url"];
+  const scope = bearerParameterOf(challenge, "scope");
+  return {
+    metadataUrls: url !== undefined && URL.canParse(url) ? [url] : [],
+    scope: scopeOf(scope?.split(" ")),
+  };
+};
+
+const initialChallengeOf = async (send: FetchFunction, serverUrl: URL) => {
   try {
     const response = await withinDeadline((signal) =>
       send(serverUrl, {
@@ -120,31 +145,42 @@ const challengedMetadataUrl = async (send: FetchFunction, serverUrl: URL) => {
         signal,
       })
     );
-    const challenge = response.headers.get("WWW-Authenticate") ?? "";
-    const url = resourceMetadataPattern.exec(challenge)?.groups?.["url"];
-    return url !== undefined && URL.canParse(url) ? [url] : [];
+    return challengeOfResponse(response);
   } catch {
-    return [];
+    return noChallenge;
   }
 };
 
-const issuerOf = async (send: FetchFunction, serverUrl: URL) => {
+const resourceOf = (answer: unknown) => ({
+  issuer: decodeProtectedResource(answer).pipe(
+    Option.flatMap((metadata) =>
+      Option.fromNullishOr(metadata.authorization_servers?.at(0))
+    ),
+    Option.getOrUndefined
+  ),
+  supportedScope: decodeSupportedScopes(answer).pipe(
+    Option.map((metadata) => scopeOf(metadata.scopes_supported)),
+    Option.getOrUndefined
+  ),
+});
+
+const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
+  const challenge = await initialChallengeOf(send, serverUrl);
   const urls = [
-    ...(await challengedMetadataUrl(send, serverUrl)),
+    ...challenge.metadataUrls,
     ...wellKnownUrls(serverUrl, "oauth-protected-resource"),
   ];
   const answers = await Promise.all(urls.map((url) => fetchJson(send, url)));
-  const listed = answers
-    .map((answer) =>
-      answer.pipe(
-        Option.flatMap(decodeProtectedResource),
-        Option.flatMap((metadata) =>
-          Option.fromNullishOr(metadata.authorization_servers?.at(0))
-        )
-      )
-    )
-    .find(Option.isSome);
-  return listed === undefined ? serverUrl.origin : listed.value;
+  const resources = answers.flatMap((answer) =>
+    Option.toArray(answer.pipe(Option.map(resourceOf)))
+  );
+  const resource =
+    resources.find(({ issuer }) => issuer !== undefined) ??
+    resources.find(({ supportedScope }) => supportedScope !== undefined);
+  return {
+    issuer: resource?.issuer ?? serverUrl.origin,
+    serverScope: challenge.scope ?? resource?.supportedScope,
+  };
 };
 
 const matchingMetadata = async (
@@ -246,7 +282,10 @@ export const discoverOAuth = async ({
   clientMetadataUrl,
   operatorClient,
 }: OAuthDiscoveryInput): Promise<OAuthDiscovery> => {
-  const issuerText = await issuerOf(send, new URL(serverUrl));
+  const { issuer: issuerText, serverScope } = await protectedResourceOf(
+    send,
+    new URL(serverUrl)
+  );
   const issuer = new URL(issuerText);
   const server = await matchingMetadata(
     send,
@@ -300,5 +339,6 @@ export const discoverOAuth = async ({
     server: server.value,
     client,
     revocationEndpoint,
+    serverScope,
   };
 };

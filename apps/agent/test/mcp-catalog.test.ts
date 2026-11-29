@@ -792,6 +792,70 @@ describe("the Notion entry of the MCP Catalog", () => {
   });
 });
 
+const problemsOfOne = (catalogEntry: unknown) =>
+  mcpCatalogProblems([catalogEntry]);
+
+describe("the authorization request of an MCP Catalog entry", () => {
+  it("accepts scopes and parameters of the provider", () => {
+    expect(
+      problemsOfOne({
+        ...entry,
+        authorizationRequest: {
+          scopes: ["https://provider.example/auth/events.readonly"],
+          parameters: { access_type: "offline", prompt: "consent" },
+        },
+      })
+    ).toEqual([]);
+  });
+
+  it.each([
+    "client_id",
+    "redirect_uri",
+    "scope",
+    "state",
+    "code_challenge",
+    "code_challenge_method",
+    "response_type",
+    "response_mode",
+    "resource",
+    "request",
+    "request_uri",
+    "Scope",
+    "",
+  ])("refuses the parameter %s", (name) => {
+    expect(
+      problemsOfOne({
+        ...entry,
+        authorizationRequest: { parameters: { [name]: "other" } },
+      })
+    ).toEqual([
+      `test_server sets the authorization parameter ${name}, which is invalid or which the MCP Hub sets`,
+    ]);
+  });
+
+  it.each([
+    ["no scope in its list", []],
+    ["an empty scope", [""]],
+    ["two scopes in one", ["events.read events.write"]],
+  ])("refuses %s", (_name, scopes) => {
+    expect(
+      problemsOfOne({ ...entry, authorizationRequest: { scopes } })
+    ).not.toEqual([]);
+  });
+
+  it("refuses an authorization request for an API key", () => {
+    expect(
+      problemsOfOne({
+        ...entry,
+        signIn: { _tag: "ApiKey" },
+        authorizationRequest: { scopes: ["events.read"] },
+      })
+    ).toEqual([
+      "test_server declares an authorization request, but it signs in with an API key",
+    ]);
+  });
+});
+
 describe("summary templates of the MCP Catalog", () => {
   it("reports a bracket with no partner", () => {
     const withOpenBracket = {

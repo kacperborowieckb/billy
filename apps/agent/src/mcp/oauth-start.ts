@@ -1,6 +1,8 @@
 import { Option, Schema } from "effect";
 
 import { base64UrlOf } from "./base64-url.ts";
+import { scopeOf } from "./mcp-authorization-request.ts";
+import type { McpAuthorizationRequest } from "./mcp-authorization-request.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
 import { OAuthDiscoveryFailedError } from "./oauth-discovery.ts";
@@ -55,6 +57,7 @@ export interface OAuthStartInput {
   readonly discovery: OAuthDiscovery;
   readonly catalogId: string;
   readonly serverUrl: string;
+  readonly authorizationRequest: McpAuthorizationRequest | undefined;
   readonly redirectUrl: string;
   readonly clientName: string;
   readonly ownerId: string;
@@ -155,6 +158,24 @@ const registeredClient = async (
   }
 };
 
+const authorizationEndpointOf = ({
+  discovery,
+  authorizationRequest,
+}: OAuthStartInput) => {
+  const url = new URL(discovery.server.authorization_endpoint);
+  for (const [name, value] of Object.entries(
+    authorizationRequest?.parameters ?? {}
+  )) {
+    url.searchParams.set(name, value);
+  }
+  const scope = scopeOf(authorizationRequest?.scopes) ?? discovery.serverScope;
+  url.searchParams.delete("scope");
+  if (scope !== undefined) {
+    url.searchParams.set("scope", scope);
+  }
+  return url;
+};
+
 export interface StartedOAuth {
   readonly nonce: string;
   readonly pending: PendingOAuth;
@@ -173,7 +194,7 @@ export const startOAuth = async (
   } = await registeredClient(input);
   const codeVerifier = randomToken();
   const nonce = randomToken();
-  const url = new URL(input.discovery.server.authorization_endpoint);
+  const url = authorizationEndpointOf(input);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("redirect_uri", input.redirectUrl);
