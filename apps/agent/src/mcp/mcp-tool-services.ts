@@ -26,6 +26,7 @@ import { findMcpToolsToolName } from "./mcp-tool-names.ts";
 
 export interface McpToolServices {
   readonly catalog: McpCatalog;
+  readonly isSetUp: (entry: McpCatalogEntry) => boolean;
   readonly states: ReadonlyMap<string, McpConnectionState>;
   readonly copies: ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
   readonly hub: McpHubPort["Service"];

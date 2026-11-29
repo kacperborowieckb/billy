@@ -70,6 +70,7 @@ const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
     yield* ownerTimeZone(behavior),
     {
       catalog: connections.catalog,
+      isSetUp: connections.isSetUp,
       states: yield* connections.states,
     }
   );

@@ -47,6 +47,13 @@ export const connectMcpServerTool = (
             })
           );
         }
+        if (!services.isSetUp(entry)) {
+          return yield* Effect.fail(
+            new ToolFailed({
+              message: `${entry.displayName} is not set up on this Instance, so the Owner cannot connect it yet. Tell the Owner: "${entry.displayName} is not set up on this Instance." The Operator of this Instance must set it up first.`,
+            })
+          );
+        }
         if (!services.states.has(entry.catalogId)) {
           yield* services.hub.acknowledgeRemoval(entry.catalogId);
         }

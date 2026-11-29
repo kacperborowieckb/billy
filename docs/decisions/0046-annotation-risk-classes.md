@@ -35,6 +35,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - A call that sends something to other people (a message, a comment, an invitation, a share), changes permissions, makes a payment, or deletes or trashes is `needsApproval`, whatever the annotations and the class of the profile say. A `blocked` tool stays `blocked`.
 - A Reviewed Profile marks such tools with `send`, `permissionChange`, `payment`, or `deletion`. A mark covers every call of the tool, only a call that sets one argument, or only a call whose text matches a pattern, also only under one argument.
 - A server that nobody reviewed has no marks. The annotations decide.
+- A mark can also cover a call that sets any one of several arguments (`WhenAnySet`, #317). The Google Calendar profile needs it, because `visibility` and `guestPermissions` of an event each change who can see or edit it.
 
 ### The Notion profile
 

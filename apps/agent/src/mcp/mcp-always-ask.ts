@@ -14,6 +14,7 @@ type McpTextRule = typeof McpTextRuleSchema.Type;
 export const McpCallScopeSchema = Schema.TaggedUnion({
   Always: {},
   WhenSet: { argument: NonEmptyTextSchema },
+  WhenAnySet: { arguments: Schema.NonEmptyArray(NonEmptyTextSchema) },
   WhenTextMatches: {
     rules: Schema.Array(McpTextRuleSchema).pipe(
       Schema.check(Schema.isMinLength(1))
@@ -62,6 +63,9 @@ const textRuleMatches = ({ pattern, under }: McpTextRule, args: unknown) => {
   );
 };
 
+const isSet = (args: unknown, argument: string) =>
+  valuesNamed(args, argument).some((value) => value !== false);
+
 const coversCall = (scope: McpCallScope | undefined, args: unknown) => {
   if (scope === undefined) {
     return false;
@@ -71,7 +75,10 @@ const coversCall = (scope: McpCallScope | undefined, args: unknown) => {
       return true;
     }
     case "WhenSet": {
-      return valuesNamed(args, scope.argument).some((value) => value !== false);
+      return isSet(args, scope.argument);
+    }
+    case "WhenAnySet": {
+      return scope.arguments.some((argument) => isSet(args, argument));
     }
     case "WhenTextMatches": {
       return scope.rules.some((rule) => textRuleMatches(rule, args));

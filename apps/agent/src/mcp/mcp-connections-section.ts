@@ -1,9 +1,10 @@
-import type { McpCatalog } from "./mcp-catalog.ts";
+import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpConnectionRecord } from "./mcp-connections.ts";
 import { findMcpToolsToolName } from "./mcp-tool-names.ts";
 
 export interface McpConnectionsView {
   readonly catalog: McpCatalog;
+  readonly isSetUp: (entry: McpCatalogEntry) => boolean;
   readonly states: readonly McpConnectionRecord[];
 }
 
@@ -14,8 +15,18 @@ const stateLabels = {
   needs_sign_in: "needs a new sign-in",
 } as const;
 
+const entryLine = ({ catalogId, displayName }: McpCatalogEntry) =>
+  `- ${catalogId} (${displayName})`;
+
+const listedUnder = (
+  heading: string,
+  entries: readonly McpCatalogEntry[]
+): readonly string[] =>
+  entries.length === 0 ? [] : [heading, ...entries.map(entryLine)];
+
 export const mcpConnectionsSection = ({
   catalog,
+  isSetUp,
   states,
 }: McpConnectionsView): readonly string[] => {
   if (catalog.length === 0) {
@@ -32,13 +43,13 @@ export const mcpConnectionsSection = ({
       const state = stateOf.get(entry.catalogId);
       return `- ${entry.catalogId} (${entry.displayName}): ${state === undefined ? "unknown" : stateLabels[state]}`;
     }),
-    ...(notConnected.length === 0
-      ? []
-      : [
-          "Services that the Owner can connect but has not connected:",
-          ...notConnected.map(
-            (entry) => `- ${entry.catalogId} (${entry.displayName})`
-          ),
-        ]),
+    ...listedUnder(
+      "Services that the Owner can connect but has not connected:",
+      notConnected.filter(isSetUp)
+    ),
+    ...listedUnder(
+      "Services that are not set up on this Instance, so the Owner cannot connect them yet:",
+      notConnected.filter((entry) => !isSetUp(entry))
+    ),
   ];
 };

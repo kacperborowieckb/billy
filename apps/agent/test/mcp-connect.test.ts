@@ -3,13 +3,18 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
-import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import {
+  clientTestMcpCatalogId,
+  testMcpCatalogId,
+} from "../src/mcp/mcp-test-catalog.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
+  fakeModel,
+  fakeOperatorClients,
   fakeTelegram,
   mcpHubWakes,
   resetFakes,
@@ -87,6 +92,57 @@ describe("the Connect button", () => {
         ],
       },
     });
+  });
+});
+
+const connectSectionsOfPrompts = () =>
+  JSON.stringify(fakeModel.doGenerateCalls).split(
+    "Services that are not set up on this Instance, so the Owner cannot connect them yet:"
+  );
+
+describe("a service that the Instance has not set up", () => {
+  const notSetUpLine = "Client test server is not set up on this Instance.";
+
+  it("sends no Connect button and gives the model the line for the Owner", async () => {
+    await addOwner(9971);
+    scriptModel([
+      {
+        callTool: connectMcpServerToolName,
+        input: { connection: clientTestMcpCatalogId },
+      },
+      { say: notSetUpLine },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9971, text: "connect the client test server" })
+    );
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
+
+    const [canConnect, notSetUp] = connectSectionsOfPrompts();
+    expect(canConnect).not.toContain("- client_test_server");
+    expect(notSetUp).toContain("- client_test_server (Client test server)");
+    expect(JSON.stringify(fakeModel.doGenerateCalls)).toContain(
+      `Tell the Owner: \\"${notSetUpLine}\\"`
+    );
+    expect(fakeTelegram.sent[0]?.body.text).toBe(notSetUpLine);
+  });
+
+  it("lists the service as one to connect when the Operator set up its client", async () => {
+    fakeOperatorClients.secret = JSON.stringify({
+      [clientTestMcpCatalogId]: {
+        issuer: "https://mcp.test.example",
+        client_id: "operator-client-77aa",
+      },
+    });
+    await addOwner(9972);
+    scriptModel([{ say: "Hello." }]);
+
+    await telegramWebhook(textUpdate({ fromUserId: 9972, text: "hi" }));
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
+
+    const [canConnect, notSetUp] = connectSectionsOfPrompts();
+    expect(canConnect).toContain("- client_test_server (Client test server)");
+    expect(notSetUp).not.toContain("- client_test_server");
   });
 });
 
@@ -233,6 +289,17 @@ describe("discovering the authorization server", () => {
 
     await startedAuthorizationOf(response);
     expect(fakeMcpServer.oauth.registrations).toHaveLength(1);
+  });
+
+  it("accepts metadata whose issuer differs from the selected issuer only by the slash of an empty path", async () => {
+    const ownerId = await addOwner(9973);
+    fakeMcpServer.oauth.useLayout("root_issuer_with_slash");
+
+    const response = await postConsent(await loginOf(9973, ownerId));
+
+    const location = await startedAuthorizationOf(response);
+    expect(location.pathname).toBe("/authorize");
+    expect(await pendingOAuthCountOf(ownerId)).toBe(1);
   });
 
   it("refuses metadata whose issuer is not the selected issuer", async () => {

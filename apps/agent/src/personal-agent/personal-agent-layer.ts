@@ -4,6 +4,7 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import type { OperatorClients } from "../mcp/mcp-operator-clients.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -30,6 +31,7 @@ export interface AgentSettings {
   readonly traceRetention: () => TraceRetention;
   readonly storedFormLimits: () => StoredFormLimitValues;
   readonly mcpCatalog: () => McpCatalog;
+  readonly operatorClients: OperatorClients;
 }
 
 export const personalAgentLayer = (
@@ -41,6 +43,7 @@ export const personalAgentLayer = (
     traceRetention,
     storedFormLimits,
     mcpCatalog,
+    operatorClients,
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
@@ -61,7 +64,7 @@ export const personalAgentLayer = (
     PrefixCacheSessions.layer,
     StoredFormLimits.layer(storedFormLimits),
     OwnerChannelConversation.layer,
-    McpConnections.layer(mcpCatalog),
+    McpConnections.layer(mcpCatalog, operatorClients),
     TurnProgress.layer,
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId)

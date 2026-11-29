@@ -183,6 +183,15 @@ const protectedResourceOf = async (send: FetchFunction, serverUrl: URL) => {
   };
 };
 
+const originWithEmptyPathSlash = /^https?:\/\/[^/?#]+\/$/u;
+
+const withoutEmptyPathSlash = (issuer: string) =>
+  originWithEmptyPathSlash.test(issuer) ? issuer.slice(0, -1) : issuer;
+
+const isSameIssuer = (metadataIssuer: string, selectedIssuer: string) =>
+  withoutEmptyPathSlash(metadataIssuer) ===
+  withoutEmptyPathSlash(selectedIssuer);
+
 const matchingMetadata = async (
   send: FetchFunction,
   urls: readonly string[],
@@ -193,7 +202,7 @@ const matchingMetadata = async (
     .map((answer) => answer.pipe(Option.flatMap(decodeAuthorizationServer)))
     .find(
       (candidate) =>
-        Option.isSome(candidate) && candidate.value.issuer === issuer
+        Option.isSome(candidate) && isSameIssuer(candidate.value.issuer, issuer)
     );
 };
 

@@ -41,6 +41,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Reliability base: a Trace for every Turn and a starter Eval set measured as pass^k.
 - Approval: a Risk Class for each tool, the Trust Level of a Turn, one gate in code, and Pending Approvals with Channel buttons ([0027](../decisions/0027-actions-and-approval.md)).
 - MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat with OAuth (also with a client that the Operator registered) or with an API key, with an MCP Hub, sealed tokens and keys, and Approval for each call that needs it by its Risk Class ([#150](https://github.com/kacperborowieckb/billy/issues/150), [0046](../decisions/0046-annotation-risk-classes.md)).
+- Reviewed MCP servers: Notion and Google Calendar. The Brief names the events of today from a connected calendar ([#317](https://github.com/kacperborowieckb/billy/issues/317)).
 - Workflows: repeated personal work such as a habit tracker or a gym log, built from general primitives and not as one feature for each workflow ([#187](https://github.com/kacperborowieckb/billy/issues/187), spec first).
 - Setup: `packages/create-billy`, one command that creates resources, writes config, and asks for secrets, plus a "Deploy to Cloudflare" button.
 
@@ -60,7 +61,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 
 - Web chat and any web app for Owners.
 - The mobile app, the marketing site, and `apps/platform` (accounts, billing, open Registration).
-- Google Mail and Calendar, and the email Channel.
+- Google Mail, and the email Channel.
 - MCP servers that the Owner adds by URL. Only the MCP Catalog entries are supported.
 - Voice memos, photos, files, R2, and Vectorize.
 - Helpers: durable Cloudflare Workflows for long work. The MVP has no long work. This is not the personal workflows of journey 12, which are in scope.

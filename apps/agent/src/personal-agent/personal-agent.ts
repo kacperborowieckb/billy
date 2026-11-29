@@ -9,6 +9,7 @@ import type { Event } from "../event.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import type { McpHubPort } from "../mcp/mcp-hub-contract.ts";
+import { operatorClientOf } from "../mcp/mcp-operator-clients.ts";
 import type { McpToolCopy } from "../mcp/mcp-tool-copy.ts";
 import { mcpToolDefinitionsOf } from "../mcp/mcp-tool-definitions.ts";
 import {
@@ -69,6 +70,9 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly mcpCatalog: McpCatalog = mcpCatalogFor(this.env);
 
+  protected readonly operatorClientsSecret = (): string | undefined =>
+    this.env.MCP_OAUTH_CLIENTS;
+
   private traceRetentionRetryNotBefore: Option.Option<DateTime.Utc> =
     Option.none();
 
@@ -88,6 +92,8 @@ export class PersonalAgent extends Agent<Env> {
         }),
         storedFormLimits: () => this.behavior,
         mcpCatalog: () => this.mcpCatalog,
+        operatorClients: (catalogId) =>
+          operatorClientOf(this.operatorClientsSecret(), catalogId),
       })
     )
   );
