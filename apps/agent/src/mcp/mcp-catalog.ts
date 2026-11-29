@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
+import { mcpAnnotationRiskClasses } from "./mcp-annotation-risk-class.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import {
   McpAuthorizationRequestSchema,
@@ -64,8 +65,24 @@ const maxSummaryTemplateLength = 300;
 const maxModelNoteLength = 300;
 const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 
+const McpToolNameSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(toolNamePattern))
+);
+
+export const isMcpCatalogToolName = Schema.is(McpToolNameSchema);
+
+const McpFingerprintSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(fingerprintPattern))
+);
+
+const McpDraftedToolSchema = Schema.Struct({
+  annotationRiskClass: Schema.Literals(mcpAnnotationRiskClasses),
+  fingerprint: McpFingerprintSchema,
+  absent: Schema.optionalKey(Schema.Literal(true)),
+});
+
 const McpCatalogToolSchema = Schema.Struct({
-  name: Schema.String.pipe(Schema.check(Schema.isPattern(toolNamePattern))),
+  name: McpToolNameSchema,
   riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
   riskClassBySelection: Schema.optionalKey(McpSelectedRiskClassSchema),
   ...mcpAlwaysAskFields,
@@ -81,8 +98,10 @@ const McpCatalogToolSchema = Schema.Struct({
       )
     )
   ),
-  fingerprint: Schema.optionalKey(
-    Schema.String.pipe(Schema.check(Schema.isPattern(fingerprintPattern)))
+  fingerprint: Schema.optionalKey(McpFingerprintSchema),
+  drafted: Schema.optionalKey(McpDraftedToolSchema),
+  reasonToKeep: Schema.optionalKey(
+    Schema.String.pipe(Schema.check(Schema.isMinLength(1)))
   ),
   summary: Schema.optionalKey(
     Schema.String.pipe(
@@ -121,7 +140,17 @@ export type McpCatalogTool = McpCatalogEntry["tools"][number];
 
 export type McpCatalog = readonly McpCatalogEntry[];
 
-const decodeEntry = Schema.decodeUnknownResult(McpCatalogEntrySchema);
+const refusingUnknownKeys = { onExcessProperty: "error" } as const;
+
+const decodeEntry = Schema.decodeUnknownResult(
+  McpCatalogEntrySchema,
+  refusingUnknownKeys
+);
+
+export const mcpCatalogEntryOf = Schema.decodeUnknownSync(
+  McpCatalogEntrySchema,
+  refusingUnknownKeys
+);
 
 const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {
   const template = tool.summary ?? "";

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { Journal } from "../src/journal/journal.ts";
 import type { McpCatalog } from "../src/mcp/mcp-catalog.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
@@ -10,7 +11,6 @@ import {
   clientTestMcpCatalogEntry,
 } from "../src/mcp/mcp-test-catalog.ts";
 import { mcpFingerprintsOf } from "../src/mcp/mcp-tool-fingerprint.ts";
-import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import {
   PersonalAgent,

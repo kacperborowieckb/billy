@@ -1,6 +1,7 @@
 import { Data, Effect, Schema } from "effect";
 
 import { RefreshMcpConnectionResponseSchema } from "../src/edge/operator-contract.ts";
+import type { FingerprintedMcpToolCopy } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { operatorPost } from "./operator-request.ts";
 
 export class McpFingerprintsNotRead extends Data.TaggedError(
@@ -29,8 +30,8 @@ const escaped = (character: string) =>
 export const withHiddenCharactersShown = (text: string) =>
   text.replaceAll(hiddenCharacters, escaped);
 
-export const readMcpFingerprints = Effect.fnUntraced(
-  function* readMcpFingerprints({
+export const readMcpToolDefinitions = Effect.fnUntraced(
+  function* readMcpToolDefinitions({
     workerUrl,
     token,
     ownerId,
@@ -55,20 +56,25 @@ export const readMcpFingerprints = Effect.fnUntraced(
         detail: withHiddenCharactersShown(body),
       });
     }
-    return withHiddenCharactersShown(
-      JSON.stringify(
-        answer.value.tools.map(
-          ({ name, fingerprint, description, inputSchema, annotations }) => ({
-            name,
-            fingerprint,
-            description,
-            inputSchema,
-            annotations,
-          })
-        ),
-        null,
-        2
-      )
-    );
+    return answer.value.tools;
   }
 );
+
+export const renderMcpToolDefinitions = (
+  tools: readonly FingerprintedMcpToolCopy[]
+) =>
+  withHiddenCharactersShown(
+    JSON.stringify(
+      tools.map(
+        ({ name, fingerprint, description, inputSchema, annotations }) => ({
+          name,
+          fingerprint,
+          description,
+          inputSchema,
+          annotations,
+        })
+      ),
+      null,
+      2
+    )
+  );

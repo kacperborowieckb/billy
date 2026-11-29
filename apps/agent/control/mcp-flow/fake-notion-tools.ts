@@ -1,5 +1,5 @@
-import { notionCatalogEntry } from "../../src/mcp/notion/notion-catalog-entry.ts";
 import type { FakeMcpTool } from "../fake-mcp-tools.ts";
+import { notionCatalogEntry } from "./notion-profile-entry.ts";
 
 const descriptionCharacters = 4000;
 
@@ -157,10 +157,12 @@ const destructiveWriteTools: ReadonlySet<string> = new Set([
   "notion-update-data-source",
   "notion-update-folder",
   "notion-update-page",
+  "notion-update-sidebar-tabs",
   "notion-upload-skill",
 ]);
 
 const otherWriteTools: ReadonlySet<string> = new Set([
+  "notion-complete-mcp-setup",
   "notion-convert-page-to-skill",
   "notion-convert-to-meetings-database",
   "notion-create-attachment",
@@ -178,6 +180,7 @@ const otherWriteTools: ReadonlySet<string> = new Set([
   "notion-set-comment-reaction",
   "notion-set-discussion-resolved",
   "notion-update-enabled-skills",
+  "notion-update-page-favorites",
   "notion-update-skill-settings",
   "notion-update-view",
 ]);

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
-import { notionCatalogEntry } from "../src/mcp/notion/notion-catalog-entry.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import {
   fakeMcpServer,
