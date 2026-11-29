@@ -582,18 +582,40 @@ An Instance with no client for a `PreRegisteredClient` entry sends no Connect bu
 
 ### Google Calendar
 
-The `google_calendar` entry uses Google's Calendar MCP server `https://calendarmcp.googleapis.com/mcp/v1` with a pre-registered client. Google's guides: [Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers) and [Calendar MCP server](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server). Some calls make Google ask the Owner a Server Question (decision [0050](../decisions/0050-server-questions.md)), for example a delete of an event or an event with external guests. Do these steps in the [Google Cloud console](https://console.cloud.google.com/) with the Google account of the Operator.
+The `google_calendar` entry uses Google's Calendar MCP server `https://calendarmcp.googleapis.com/mcp/v1`. It signs in with a pre-registered client. Google's guides are [Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers) and [Calendar MCP server](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server). For some calls, Google asks the Owner a Server Question (decision [0050](../decisions/0050-server-questions.md)). Examples are a delete of an event and an event with external guests.
 
-1. **Project.** Choose one path:
-   - **One Google account (the Operator is the only Owner).** Open [Personal mode onboarding](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true). Select a project or click **Create a new project**. Enter a client **Name**, add the redirect URI of step 4, keep **Use this client for an AI-powered agent** selected, accept the policy, and click **Continue**. The console enables the APIs and creates the client, so go to step 6. Only the Google account that created the client can sign in with it. It needs no app verification, has no 100-user cap, and its refresh tokens do not expire after 7 days. A Personal project cannot change to External later.
-   - **Several Google accounts.** Create a project, then do steps 2 to 5.
-2. **APIs.** Enable the Google Calendar API and the Calendar MCP API: `gcloud services enable calendar-json.googleapis.com calendarmcp.googleapis.com --project=<project id>`, or the "Enable the APIs" and "Enable the MCP services" links of the Calendar guide.
-3. **Consent screen.** In **Google Auth Platform**: **Branding** (app name, user support email, contact email), **Audience** (select **Internal** when the project is in a Google Workspace organization, else **External**), and **Data Access** > **Add or Remove Scopes** > **Manually add scopes** with the four scopes of the entry: `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, `https://www.googleapis.com/auth/calendar.events.freebusy`, `https://www.googleapis.com/auth/calendar.events.readonly`, and `https://www.googleapis.com/auth/calendar.events`. Then **Save**.
-4. **Client.** **Google Auth Platform** > **Clients** > **Create Client**. Select **Web application**, enter a name, and under **Authorized redirect URIs** click **+ Add URI** and add `https://<Edge domain>/oauth/callback` (the `EDGE_PUBLIC_URL` of the Instance). Select **Use this client for an AI-powered agent**: without it, the server answers every call with `invalid token`. Click **Create**, and copy the **Client ID** and the **Client Secret** to a password manager. The console does not show the secret again.
-5. **Publish.** An External app in **Testing** allows only its test users (**Audience** > **Test users** > **Add users**), and Google ends each of their sign-ins seven days after the consent, also the refresh token, so the Owner signs in again every week. On **Audience**, click **Publish app** to move it to **In production**. Until Google verifies the app, the Owner sees an "unverified app" warning at the sign-in, and the project can have 100 users in its whole life.
-6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`, with the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and paste the whole object (see [Pre-registered OAuth clients](#pre-registered-oauth-clients)). Setting a secret needs the repository owner's approval (decision 0037).
-7. **Check.** Write "connect Google Calendar" to the bot, tap the button, and sign in at Google. The bot writes "Connected Google Calendar (account <name>)". The entry asks for `access_type=offline` and `prompt=consent`, so Google gives a refresh token and the Owner does not sign in again each hour.
-8. **Review.** After the first connect, run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `google_calendar` and review the diff. The pins in the file come from the tool list that the server gives with no sign-in, so a change in a signed-in list shows there.
+Do these steps in the [Google Cloud console](https://console.cloud.google.com/). Use the Google account of the Operator.
+
+1. **Project.** Choose one of these two paths:
+   - **One Google account.** Use this path when the Operator is the only Owner.
+     1. Open [Personal mode onboarding](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true).
+     2. Select a project, or click **Create a new project**.
+     3. Enter a client **Name**.
+     4. Add the redirect URI of step 4.
+     5. Keep **Use this client for an AI-powered agent** selected.
+     6. Accept the policy and click **Continue**.
+
+     The console enables the APIs and creates the client. Go to step 6. Only the Google account that created the client can sign in with it. This client needs no app verification. It has no limit of 100 users. Its refresh tokens do not expire after 7 days. You cannot change a Personal project to External later.
+
+   - **Several Google accounts.** Create a project. Then do steps 2 to 5.
+2. **APIs.** Enable the Google Calendar API and the Calendar MCP API. Run `gcloud services enable calendar-json.googleapis.com calendarmcp.googleapis.com --project=<project id>`. You can also use the "Enable the APIs" and "Enable the MCP services" links of the Calendar guide.
+3. **Consent screen.** Go to **Google Auth Platform**.
+   1. On **Branding**, enter the app name, the user support email, and the contact email.
+   2. On **Audience**, select **Internal** if the project is in a Google Workspace organization. Else, select **External**.
+   3. On **Data Access**, click **Add or Remove Scopes**, then **Manually add scopes**.
+   4. Add the four scopes of the entry: `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, `https://www.googleapis.com/auth/calendar.events.freebusy`, `https://www.googleapis.com/auth/calendar.events.readonly`, and `https://www.googleapis.com/auth/calendar.events`.
+   5. Click **Save**.
+4. **Client.** Go to **Google Auth Platform** > **Clients** > **Create Client**.
+   1. Select **Web application** and enter a name.
+   2. Under **Authorized redirect URIs**, click **+ Add URI**.
+   3. Add `https://<Edge domain>/oauth/callback`. The Edge domain is the host of `EDGE_PUBLIC_URL`.
+   4. Select **Use this client for an AI-powered agent**. Without it, the server answers every call with `invalid token`.
+   5. Click **Create**.
+   6. Copy the **Client ID** and the **Client Secret** to a password manager. The console does not show the secret again.
+5. **Publish.** An External app in **Testing** allows only its test users. Add them on **Audience** > **Test users** > **Add users**. Google ends the sign-in of a test user seven days after the consent. This also ends the refresh token, so the Owner must sign in again each week. To stop this, click **Publish app** on **Audience**. The status changes to **In production**. Until Google verifies the app, the Owner sees an "unverified app" warning at the sign-in. Also, the project can have only 100 users in its life.
+6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and paste the whole object. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
+7. **Check.** Write "connect Google Calendar" to the bot. Tap the button and sign in at Google. The bot writes "Connected Google Calendar (account <name>)". The entry asks for `access_type=offline` and `prompt=consent`. Thus Google gives a refresh token, and the Owner does not sign in again each hour.
+8. **Review.** After the first connect, run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `google_calendar`. Then review the diff. The pins in the file come from the tool list that the server gives with no sign-in. If the signed-in list is different, the diff shows it.
 
 ## Bundle size and startup
 

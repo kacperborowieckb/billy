@@ -95,6 +95,11 @@ describe("the Connect button", () => {
   });
 });
 
+const connectSectionsOfPrompts = () =>
+  JSON.stringify(fakeModel.doGenerateCalls).split(
+    "Services that are not set up on this Instance, so the Owner cannot connect them yet:"
+  );
+
 describe("a service that the Instance has not set up", () => {
   const notSetUpLine = "Client test server is not set up on this Instance.";
 
@@ -113,13 +118,12 @@ describe("a service that the Instance has not set up", () => {
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
-    const prompts = JSON.stringify(fakeModel.doGenerateCalls);
-    const [canConnect, notSetUp] = prompts.split(
-      "Services that are not set up on this Instance, so the Owner cannot connect them yet:"
-    );
+    const [canConnect, notSetUp] = connectSectionsOfPrompts();
     expect(canConnect).not.toContain("- client_test_server");
     expect(notSetUp).toContain("- client_test_server (Client test server)");
-    expect(prompts).toContain(`Tell the Owner: \\"${notSetUpLine}\\"`);
+    expect(JSON.stringify(fakeModel.doGenerateCalls)).toContain(
+      `Tell the Owner: \\"${notSetUpLine}\\"`
+    );
     expect(fakeTelegram.sent[0]?.body.text).toBe(notSetUpLine);
   });
 
@@ -136,10 +140,7 @@ describe("a service that the Instance has not set up", () => {
     await telegramWebhook(textUpdate({ fromUserId: 9972, text: "hi" }));
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
-    const prompts = JSON.stringify(fakeModel.doGenerateCalls);
-    const [canConnect, notSetUp] = prompts.split(
-      "Services that are not set up on this Instance, so the Owner cannot connect them yet:"
-    );
+    const [canConnect, notSetUp] = connectSectionsOfPrompts();
     expect(canConnect).toContain("- client_test_server (Client test server)");
     expect(notSetUp).not.toContain("- client_test_server");
   });
