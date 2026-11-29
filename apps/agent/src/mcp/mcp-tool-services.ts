@@ -18,6 +18,7 @@ import type {
 import type { McpConnections } from "./mcp-connections.ts";
 import type { McpHubPort, McpRevocation } from "./mcp-hub-contract.ts";
 import { mcpRiskClassOf } from "./mcp-risk-class.ts";
+import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { findMcpToolsToolName } from "./mcp-tool-names.ts";
 
@@ -99,6 +100,14 @@ export type CallServices = Pick<
   McpToolServices,
   "catalog" | "copies" | "states"
 >;
+
+export const expectedMcpFingerprintOf = (
+  services: Pick<McpToolServices, "copies">,
+  input: McpCallInput
+) => {
+  const copy = mcpCopyOf(services.copies, input.connection, input.tool);
+  return copy === undefined ? undefined : mcpCallFingerprintOf(copy);
+};
 
 const argumentRefusalOf = (
   listed: McpCatalogTool | undefined,

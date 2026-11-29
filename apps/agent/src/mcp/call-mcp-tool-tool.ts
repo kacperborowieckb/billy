@@ -4,6 +4,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
@@ -20,6 +21,7 @@ import {
   callRefusalOf,
   connectionDescription,
   entryOrFail,
+  expectedMcpFingerprintOf,
   mcpCallRiskClass,
   mcpCopyOf,
   reconnectInstruction,
@@ -49,6 +51,12 @@ type CallInput = typeof CallMcpToolInput.Type;
 
 type FailedOutcome = Extract<McpCallOutcome, { readonly _tag: "Failed" }>;
 
+export const definitionChangedNotice =
+  "The service changed this tool after code checked the call, so the call was not made. Tell the Owner that it was not done. Do not try it again in this reply. The Owner can ask for it again.";
+
+export const approvedToolUnconfirmedReason =
+  "Code cannot confirm that the tool is the same as at the Approval request, so the call was not made";
+
 const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
   timed_out:
     "The call timed out. Tell the Owner that the service did not answer in time.",
@@ -58,6 +66,7 @@ const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
     "The service is not connected. Tell the Owner that it is not connected.",
   needs_sign_in: `The sign-in of the service is no longer valid. ${reconnectInstruction}`,
   insufficient_scope: `The service asked for more permission than the Owner gave, so the call was not made. ${reconnectInstruction}`,
+  definition_changed: definitionChangedNotice,
 };
 
 const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
@@ -66,6 +75,13 @@ const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
 ]);
 
 const refusal = (message: string) => Effect.fail(new ToolFailed({ message }));
+
+const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
+  refusal(
+    ownerApproval === undefined
+      ? definitionChangedNotice
+      : approvedToolUnconfirmedReason
+  );
 
 const resultIdsOutput = (
   idShape: Parameters<typeof mcpResultIdsOf>[0] | undefined,
@@ -234,12 +250,14 @@ export const callMcpToolTool = (
         accessLimitedClassOf(services, input, access),
       outsideDestinationsOf: (input) =>
         callRefusalOf(services, input) === undefined ? [input.connection] : [],
+      expectedFingerprintOf: (input) =>
+        expectedMcpFingerprintOf(services, input),
       resolve: (input) => Effect.succeed(input),
       approvalSummary: (input) => approvalSummaryOf(services, input),
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
-      work: (input, { approvedByOwner }) =>
+      work: (input, { ownerApproval }) =>
         Effect.gen(function* callEffect() {
           const notReady = notReadyOutputOf(services, input);
           if (notReady !== undefined) {
@@ -247,14 +265,22 @@ export const callMcpToolTool = (
             return notReady;
           }
           const entry = yield* checkCallable(services, input, access);
+          const expectedFingerprint =
+            ownerApproval === undefined
+              ? expectedMcpFingerprintOf(services, input)
+              : ownerApproval.expectedFingerprint;
+          if (expectedFingerprint === undefined) {
+            return yield* changedToolRefusal(ownerApproval);
+          }
           const outcome = yield* services.hub.callTool({
             catalogId: input.connection,
             tool: input.tool,
             arguments: sentArgumentsOf(services, {
               entry,
               input,
-              approvedByOwner,
+              approvedByOwner: ownerApproval !== undefined,
             }),
+            expectedFingerprint,
             connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
             callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
           });
@@ -275,6 +301,12 @@ export const callMcpToolTool = (
                 Effect.logError("The MCP call was not journaled", cause)
               )
             );
+          if (
+            outcome._tag === "Failed" &&
+            outcome.reason === "definition_changed"
+          ) {
+            return yield* changedToolRefusal(ownerApproval);
+          }
           return outputOf({
             entry,
             tool: input.tool,

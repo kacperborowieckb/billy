@@ -9,6 +9,7 @@ import type { McpConnectionHealth } from "./mcp-connection-health.ts";
 import { isDeadlineError } from "./mcp-deadline-error.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { resultOutcomeOf, toolCopyOf } from "./mcp-hub-results.ts";
+import { listsExpectedMcpTool } from "./mcp-live-tool.ts";
 import { guardedFetch } from "./mcp-outbound-guard.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { McpQueueHolds } from "./mcp-queue-holds.ts";
@@ -261,10 +262,45 @@ export class McpServerConnector {
       await logMcpCallError(request, error);
       return { _tag: "Failed", reason: "failed" };
     }
+    const refused = await this.refusalByLiveTools({ request, epoch });
+    if (refused !== undefined) {
+      return refused;
+    }
     if (this.epochOf(request.catalogId) !== epoch) {
       return { _tag: "Failed", reason: "not_connected" };
     }
     return this.callConnected(request, calledSdkId);
+  }
+
+  private async refusalByLiveTools({
+    request,
+    epoch,
+  }: AdmittedCall): Promise<McpCallOutcome | undefined> {
+    const sdkId = sdkIdOf(request.catalogId, epoch);
+    try {
+      const listed = await within(
+        this.dependencies.manager.relistTools(
+          sdkId,
+          request.connectTimeoutMillis
+        ),
+        request.connectTimeoutMillis
+      );
+      if (Option.isNone(listed)) {
+        this.servers.retire(request.catalogId, sdkId);
+        return { _tag: "Failed", reason: "timed_out" };
+      }
+      const expected = await listsExpectedMcpTool(
+        this.toolCopiesOf(request.catalogId, epoch),
+        request
+      );
+      return expected
+        ? undefined
+        : { _tag: "Failed", reason: "definition_changed" };
+    } catch (error) {
+      this.retireAtDeadline(request.catalogId, sdkId, error);
+      await logMcpCallError(request, error);
+      return { _tag: "Failed", reason: "failed" };
+    }
   }
 
   private async callConnected(

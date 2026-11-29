@@ -115,6 +115,7 @@ describe("the sign-in notification of a call", () => {
       connector: { epochOf: () => 0 } as never,
       ownerId: () => "owner",
       tellNeedsSignIn: tell,
+      sendToolCopyAgain: () => Promise.resolve(),
     });
     const reconnecting = Promise.withResolvers<undefined>();
     const reconnect = entryQueue.run("c", async () => {
@@ -126,6 +127,7 @@ describe("the sign-in notification of a call", () => {
       catalogId: "c",
       tool: "search",
       arguments: {},
+      expectedFingerprint: "unused",
       connectTimeoutMillis: 1,
       callTimeoutMillis: 1,
     });

@@ -83,12 +83,15 @@ const read: Step = (query, toolResult) => {
     return notionCall("notion-search", "notion-search", { query });
   }
   const output = Option.getOrUndefined(decodeOutput(toolResult));
-  if (output?.tool === "notion-search") {
+  if (output === undefined) {
+    return say(toolResult);
+  }
+  if (output.tool === "notion-search") {
     return notionCall("notion-fetch", "notion-fetch", {
       id: output.resultIds?.[0]?.id ?? fakeNotionPageIds.readingList,
     });
   }
-  const page = jsonIn(output?.result ?? "");
+  const page = jsonIn(output.result ?? "");
   return say(`Read page ${String(page["title"])}: ${String(page["text"])}`);
 };
 

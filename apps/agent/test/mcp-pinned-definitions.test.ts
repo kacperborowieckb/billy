@@ -1,4 +1,8 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import {
+  abortAllDurableObjects,
+  env,
+  runInDurableObject,
+} from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +10,7 @@ import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
+import { definitionChangedNotice } from "../src/mcp/call-mcp-tool-tool.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   testMcpCatalogEntry,
@@ -343,6 +348,94 @@ describe("a changed MCP tool definition", () => {
     log.mockRestore();
     expect(lines).toHaveLength(1);
     expect(lines[0]).not.toContain(changedDescription);
+  });
+});
+
+const searchChanged = (change: Partial<FakeMcpTool>) => () =>
+  toolsWith("search", change);
+
+const askToSearch = async (userId: number, reply: string) => {
+  const sentBefore = fakeTelegram.sent.length;
+  scriptModel([callOf("search", { query: "pages" }), { say: reply }]);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: reply }));
+  await vi.waitFor(
+    () => expect(fakeTelegram.sent.at(sentBefore)?.body.text).toContain(reply),
+    { timeout: 10_000 }
+  );
+};
+
+describe("a tool that changed after the copy was stored", () => {
+  it.each([
+    {
+      change: "its description, on a live connection",
+      userId: 9980,
+      tools: searchChanged({ description: changedDescription }),
+      hubWakes: false,
+    },
+    {
+      change: "its description, on the call that connects the hub",
+      userId: 9981,
+      tools: searchChanged({ description: changedDescription }),
+      hubWakes: true,
+    },
+    {
+      change: "its input schema",
+      userId: 9982,
+      tools: searchChanged({
+        inputSchema: {
+          type: "object",
+          properties: { query: { type: "string" }, notes: { type: "string" } },
+        },
+      }),
+      hubWakes: true,
+    },
+    {
+      change: "only its annotations",
+      userId: 9983,
+      tools: searchChanged({ annotations: { destructiveHint: true } }),
+      hubWakes: true,
+    },
+    {
+      change: "no longer listed",
+      userId: 9984,
+      tools: () => fakeMcpTools.filter(({ name }) => name !== "search"),
+      hubWakes: false,
+    },
+  ])("does not run: $change", async ({ userId, tools, hubWakes }) => {
+    await ownerWithConnection(userId);
+    fakeMcpServer.useTools(tools());
+    if (hubWakes) {
+      await abortAllDurableObjects();
+    }
+
+    await askToSearch(userId, "Not done.");
+
+    expect(toolOutputOf(callMcpToolToolName)).toContain(
+      definitionChangedNotice
+    );
+    expect(fakeMcpServer.calls).toEqual([]);
+  });
+
+  it("gets the class of the new definition in the next Turn, so it waits for Approval", async () => {
+    const ownerId = await ownerWithConnection(9985);
+    fakeMcpServer.useTools(
+      toolsWith("search", {
+        description: changedDescription,
+        annotations: {},
+      })
+    );
+    await abortAllDurableObjects();
+
+    await askToSearch(9985, "Not done.");
+    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
+    expect(await changedDefinitionsOf(ownerId)).toEqual([
+      { catalogId: testMcpCatalogId, tool: "search" },
+    ]);
+
+    await askToSearch(9985, "The search waits.");
+
+    expect(await pendingApprovalsOf(ownerId)).toHaveLength(1);
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 });
 

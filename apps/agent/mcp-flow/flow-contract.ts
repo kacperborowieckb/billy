@@ -2,6 +2,13 @@ import { Schema } from "effect";
 
 export const flowObservationRoute = "/mcp-flow/observation";
 
+export const flowToolChangeRoute = "/mcp-flow/changed-tool";
+
+export const FlowToolChangeRequestSchema = Schema.Struct({
+  ownerId: Schema.String,
+  tool: Schema.String,
+});
+
 export const FlowObservationRequestSchema = Schema.Struct({
   ownerId: Schema.String,
 });

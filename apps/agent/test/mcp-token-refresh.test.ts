@@ -386,12 +386,11 @@ describe("a reconnect next to calls that are still running", () => {
     "retries a call that the server rejected with the old token after a reconnect that was still exchanging its code",
     async () => {
       const { ownerId, telegramUserId } = await connectedOwner();
-      oauth.expireAccessToken();
       const releaseStaleCall = fakeMcpServer.holdToolCalls();
       const staleCall = searchOf(ownerId);
       await vi.waitFor(() => expect(fakeMcpServer.toolCallRequests).toBe(1));
       fakeMcpServer.holdToolCalls()();
-      oauth.revokeRefreshTokens();
+      expireAndRevoke();
       expect(await searchOf(ownerId)).toEqual({
         _tag: "Failed",
         reason: "needs_sign_in",
@@ -411,7 +410,7 @@ describe("a reconnect next to calls that are still running", () => {
         ).toHaveLength(2)
       );
 
-      releaseStaleCall();
+      releaseStaleCall({ refused: true });
       await vi.waitFor(async () => expect(await waitingOf(ownerId)).toBe(1));
       releaseExchange();
 

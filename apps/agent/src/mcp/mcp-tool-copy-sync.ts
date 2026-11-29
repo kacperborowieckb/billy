@@ -80,6 +80,13 @@ export class McpToolCopySync {
     this.sent.set(catalogId, copies);
   }
 
+  sendAgain(catalogId: string, epoch: number) {
+    return this.dependencies.entryQueue.run(catalogId, () => {
+      this.sent.delete(catalogId);
+      return this.sendWhenChanged(catalogId, epoch);
+    });
+  }
+
   private async syncOne(catalogId: string) {
     const { ledger, entryQueue, isLive, epochOf } = this.dependencies;
     const epoch = epochOf(catalogId);

@@ -12,6 +12,7 @@ import {
   postConsent,
   startedAuthorizationOf,
 } from "./mcp-connect-requests.ts";
+import { fakeSearchFingerprint } from "./mcp-fake-fingerprint.ts";
 import {
   approvedCallback,
   hubOf,
@@ -160,6 +161,7 @@ describe("the authorization parameters of a catalog entry", () => {
       catalogId: clientTestMcpCatalogId,
       tool: "search",
       arguments: { query: "reading" },
+      expectedFingerprint: fakeSearchFingerprint,
       connectTimeoutMillis: defaultBehaviorConfig.mcpConnectTimeoutMillis,
       callTimeoutMillis: defaultBehaviorConfig.mcpCallTimeoutMillis,
     });

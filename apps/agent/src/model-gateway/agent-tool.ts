@@ -40,9 +40,10 @@ export interface AgentTool extends GatedTool {
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
+  readonly expectedFingerprintOf: (input: unknown) => string | undefined;
   readonly executeApproved: (
     frozenInput: unknown,
-    toolCallId: string
+    approved: ApprovedCall
   ) => Effect.Effect<unknown, ToolFailed>;
   readonly toAiSdkTool: (runEffect: RunToolEffect, gate: ToolInputGate) => Tool;
 }
@@ -107,11 +108,33 @@ const destinationsOf =
       ? destinations.of(input)
       : [];
 
+export interface InputFingerprint<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => string | undefined;
+}
+
+const fingerprintOf =
+  <Input>(fingerprint: InputFingerprint<Input> | undefined) =>
+  (input: unknown) =>
+    fingerprint !== undefined && fingerprint.isInput(input)
+      ? fingerprint.of(input)
+      : undefined;
+
+export const noExpectedFingerprint = fingerprintOf<unknown>(undefined);
+
+export interface OwnerApproval {
+  readonly expectedFingerprint: string | undefined;
+}
+
+export interface ApprovedCall extends OwnerApproval {
+  readonly toolCallId: string;
+}
+
 export interface ToolCall {
   readonly toolCallId: string;
   readonly modelStepKey: number;
   readonly markedUntrusted: boolean;
-  readonly approvedByOwner: boolean;
+  readonly ownerApproval: OwnerApproval | undefined;
 }
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
@@ -119,6 +142,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly inputSchema: FlexibleSchema<Input>;
   readonly marksItsWorkUntrusted?: InputCheck<Input>;
   readonly outsideDestinations?: InputDestinations<Input>;
+  readonly expectedFingerprint?: InputFingerprint<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -167,7 +191,7 @@ const executeApprovedOf =
     definition: AgentToolDefinition<Input, Output>,
     { riskClassOf }: RiskClassified
   ) =>
-  (frozenInput: unknown, toolCallId: string) =>
+  (frozenInput: unknown, { toolCallId, expectedFingerprint }: ApprovedCall) =>
     riskClassOf(frozenInput) === "blocked"
       ? Effect.fail(new ToolFailed({ message: blockedCallReason }))
       : validatedInput(definition.inputSchema, frozenInput).pipe(
@@ -176,7 +200,7 @@ const executeApprovedOf =
               toolCallId,
               modelStepKey: 0,
               markedUntrusted: false,
-              approvedByOwner: true,
+              ownerApproval: { expectedFingerprint },
             })
           )
         );
@@ -204,7 +228,7 @@ const gatedRun = <Input, Output>(
     {
       ...call,
       markedUntrusted: decision._tag === "RunMarkedUntrusted",
-      approvedByOwner: false,
+      ownerApproval: undefined,
     }
   );
 };
@@ -224,6 +248,7 @@ export const agentTool = <Input, Output>(
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
+    expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),

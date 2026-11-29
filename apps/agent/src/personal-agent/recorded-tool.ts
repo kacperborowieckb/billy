@@ -16,7 +16,7 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
-type WorkCall = Pick<ToolCall, "markedUntrusted" | "approvedByOwner">;
+type WorkCall = Pick<ToolCall, "markedUntrusted" | "ownerApproval">;
 
 export interface RecordedToolServices {
   readonly eventId: string;
@@ -59,6 +59,7 @@ export type RecordedToolDefinition<
   readonly recordedInput?: (input: Input) => JSONValue;
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
+  readonly expectedFingerprintOf?: (input: Input) => string | undefined;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -170,6 +171,14 @@ export const recordedTool = <
           outsideDestinations: {
             isInput: Schema.is(definition.inputSchema),
             of: definition.outsideDestinationsOf,
+          },
+        }),
+    ...(definition.expectedFingerprintOf === undefined
+      ? {}
+      : {
+          expectedFingerprint: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.expectedFingerprintOf,
           },
         }),
     inputSchema: effectInputSchema(definition.inputSchema),

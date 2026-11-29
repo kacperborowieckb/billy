@@ -23,6 +23,7 @@ export interface ApprovalRow extends Record<string, SqlStorageValue> {
   summary: string;
   state: string;
   channel_message_id: string | null;
+  expected_fingerprint: string | null;
 }
 
 export const approvalsOf = async (ownerId: string) =>

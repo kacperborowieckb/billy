@@ -39,6 +39,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { fakeSearchFingerprint } from "./mcp-fake-fingerprint.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -439,6 +440,7 @@ describe("lazy connect", () => {
       catalogId: testMcpCatalogId,
       tool: "search",
       arguments: {},
+      expectedFingerprint: fakeSearchFingerprint,
       connectTimeoutMillis: 1000,
       callTimeoutMillis: 1000,
     });

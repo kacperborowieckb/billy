@@ -70,7 +70,7 @@ export const createFakeMcpServer = ({
     echoesAuthorization: false,
     streamsNotifications: false,
     toolCalls: 0,
-    responseHold: Promise.resolve(undefined) as Promise<undefined>,
+    responseHold: Promise.resolve(false),
   };
 
   const echoedAuthorization = () => `Called with ${authorizations.at(-1)}`;
@@ -163,14 +163,14 @@ export const createFakeMcpServer = ({
       return new Response(null, { status: 503 });
     }
     authorizations.push(request.headers.get("Authorization"));
-    const rejected = refuses(request);
+    let rejected = refuses(request);
     const isToolCall =
       request.method === "POST" &&
       ((await request.clone().json()) as JsonRpcMessage).method ===
         "tools/call";
     if (isToolCall) {
       state.toolCalls += 1;
-      await state.responseHold;
+      rejected = (await state.responseHold) || rejected;
     }
     if (rejected) {
       return new Response(null, { status: 401 });
@@ -241,9 +241,10 @@ export const createFakeMcpServer = ({
       state.refusesTokens = refused;
     },
     holdToolCalls: () => {
-      const { promise, resolve } = Promise.withResolvers<undefined>();
+      const { promise, resolve } = Promise.withResolvers<boolean>();
       state.responseHold = promise;
-      return () => resolve(undefined);
+      return ({ refused = false }: { readonly refused?: boolean } = {}) =>
+        resolve(refused);
     },
     get toolCallRequests() {
       return state.toolCalls;
@@ -281,7 +282,7 @@ export const createFakeMcpServer = ({
       state.echoesAuthorization = false;
       state.streamsNotifications = false;
       state.toolCalls = 0;
-      state.responseHold = Promise.resolve(undefined);
+      state.responseHold = Promise.resolve(false);
       notifications.close();
       oauth.reset();
     },

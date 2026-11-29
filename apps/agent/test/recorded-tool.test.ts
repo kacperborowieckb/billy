@@ -324,7 +324,10 @@ describe("a recorded tool with an external effect", () => {
 
     const failure = await inRecordedTool(ownerId, ({ progress, redactor }) =>
       lostRecordToolOf(progress, redactor)
-        .executeApproved({ word: "x" }, "approval-x")
+        .executeApproved(
+          { word: "x" },
+          { toolCallId: "approval-x", expectedFingerprint: undefined }
+        )
         .pipe(Effect.flip)
     );
 

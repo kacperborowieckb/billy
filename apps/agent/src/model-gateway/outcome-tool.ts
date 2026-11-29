@@ -3,7 +3,7 @@ import type { FlexibleSchema } from "ai";
 import { Effect, Option } from "effect";
 
 import { riskClassified } from "../approval/risk-class.ts";
-import { ToolFailed } from "./agent-tool.ts";
+import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
 
 export const outcomeToolRunMessage =
@@ -22,6 +22,7 @@ export const outcomeTool = <Input>(
   ...riskClassified("read"),
   marksItsWorkUntrusted: () => false,
   outsideDestinationsOf: () => [],
+  expectedFingerprintOf: noExpectedFingerprint,
   hasCodeWrittenInput: false,
   approvalSummaryOf: () => Effect.succeed(Option.none()),
   executeApproved: () =>
