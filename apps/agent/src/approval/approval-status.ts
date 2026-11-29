@@ -1,6 +1,10 @@
 import { DateTime, Option } from "effect";
 
-import { declineValueCode, valueCodeOf } from "../mcp/mcp-server-question.ts";
+import {
+  declineValueCode,
+  maxShownValueCodeLength,
+  valueCodeOf,
+} from "../mcp/mcp-server-question.ts";
 import type { PendingApproval } from "./pending-approvals.ts";
 
 export const expiredNotice = "This expired";
@@ -55,7 +59,9 @@ export const declinedStatus = "Declined";
 
 const answeredPrefixOf = (valueCode: string) => `Answered ${valueCode}`;
 
-const maxAnsweredPrefixLength = answeredPrefixOf("x".repeat(67)).length;
+const maxAnsweredPrefixLength = answeredPrefixOf(
+  "x".repeat(maxShownValueCodeLength)
+).length;
 
 export const maxStatusLength =
   failedStatusPrefix.length + maxFailureReasonLength;

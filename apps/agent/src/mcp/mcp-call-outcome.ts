@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect";
+
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { resultOutcomeOf } from "./mcp-hub-results.ts";
 import { serverQuestionFormOf } from "./mcp-server-form.ts";
@@ -10,27 +12,44 @@ export const definitionForCallOf = <
   ...tool
 }: Tool) => tool;
 
-interface InputRequiredResult {
-  readonly resultType: "input_required";
-  readonly inputRequests?: unknown;
-  readonly requestState?: unknown;
-}
+const InputRequiredMarkSchema = Schema.Struct({
+  resultType: Schema.Literal("input_required"),
+});
 
-const isInputRequired = (result: object): result is InputRequiredResult =>
-  "resultType" in result && result.resultType === "input_required";
+const InputRequiredResultSchema = Schema.Struct({
+  resultType: Schema.Literal("input_required"),
+  inputRequests: Schema.optionalKey(Schema.Unknown),
+  requestState: Schema.optionalKey(Schema.String),
+});
+
+const isInputRequired = Schema.is(InputRequiredMarkSchema);
+
+const decodeInputRequired = Schema.decodeUnknownOption(
+  InputRequiredResultSchema
+);
+
+const unsupportedInput: McpCallOutcome = {
+  _tag: "Failed",
+  reason: "input_unsupported",
+};
 
 const inputRequiredOutcomeOf = (
-  { inputRequests, requestState }: InputRequiredResult,
+  result: unknown,
   sentArguments: Readonly<Record<string, unknown>>
 ): McpCallOutcome => {
-  const form = serverQuestionFormOf(inputRequests);
-  if (
-    form === undefined ||
-    (requestState !== undefined && typeof requestState !== "string")
-  ) {
-    return { _tag: "Failed", reason: "input_unsupported" };
-  }
-  return { _tag: "InputRequired", form, requestState, sentArguments };
+  const decoded = Option.getOrUndefined(decodeInputRequired(result));
+  const form =
+    decoded === undefined
+      ? undefined
+      : serverQuestionFormOf(decoded.inputRequests);
+  return decoded === undefined || form === undefined
+    ? unsupportedInput
+    : {
+        _tag: "InputRequired",
+        form,
+        requestState: decoded.requestState,
+        sentArguments,
+      };
 };
 
 export const callOutcomeOf = (
@@ -61,7 +80,7 @@ const questionWithoutSecret = (
 ): McpCallOutcome => {
   const sentBack = sentBackPartsOf(outcome);
   if (JSON.stringify(scrub(sentBack)) !== JSON.stringify(sentBack)) {
-    return { _tag: "Failed", reason: "input_unsupported" };
+    return unsupportedInput;
   }
   const shownChoice = ({ value, label }: ServerQuestionChoice) => ({
     value,

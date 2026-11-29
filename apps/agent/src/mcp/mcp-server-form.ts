@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array as Arr, Option, pipe, Schema } from "effect";
 
 export const ServerQuestionValueSchema = Schema.Union([
   Schema.String,
@@ -31,121 +31,126 @@ const maxChoices = 10;
 
 type Choices = ServerQuestionForm["choices"];
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+const BooleanFieldSchema = Schema.Struct({ type: Schema.Literal("boolean") });
 
-const isStringArray = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string");
+const EnumFieldSchema = Schema.Struct({
+  type: Schema.Literal("string"),
+  enum: Schema.NonEmptyArray(Schema.String),
+  enumNames: Schema.optionalKey(Schema.Array(Schema.String)),
+});
 
-const nonEmpty = (
-  choices: readonly ServerQuestionChoice[]
-): Choices | undefined => {
-  const [first, ...rest] = choices;
-  return first === undefined || choices.length > maxChoices
-    ? undefined
-    : [first, ...rest];
-};
+const OneOfFieldSchema = Schema.Struct({
+  type: Schema.optionalKey(Schema.Literal("string")),
+  oneOf: Schema.NonEmptyArray(
+    Schema.Struct({
+      const: Schema.String,
+      title: Schema.optionalKey(Schema.String),
+    })
+  ),
+});
 
-const enumChoicesOf = (field: Readonly<Record<string, unknown>>) => {
-  const values = field["enum"];
-  const names = field["enumNames"];
-  if (!isStringArray(values) || field["type"] !== "string") {
-    return;
-  }
-  if (
-    names !== undefined &&
-    !(isStringArray(names) && names.length === values.length)
-  ) {
-    return;
-  }
-  return nonEmpty(
-    values.map((value, index) => ({
-      value,
-      label: (isStringArray(names) ? names[index] : undefined) ?? value,
-    }))
-  );
-};
+const FieldSchema = Schema.Union([
+  EnumFieldSchema,
+  OneOfFieldSchema,
+  BooleanFieldSchema,
+]);
 
-const titledChoiceOf = (option: unknown): ServerQuestionChoice | undefined => {
-  if (!isRecord(option) || typeof option["const"] !== "string") {
-    return;
-  }
-  const { title } = option;
-  if (title !== undefined && typeof title !== "string") {
-    return;
-  }
-  return { value: option["const"], label: title ?? option["const"] };
-};
+type Field = typeof FieldSchema.Type;
 
-const oneOfChoicesOf = (field: Readonly<Record<string, unknown>>) => {
-  const options = field["oneOf"];
-  if (!Array.isArray(options) || (field["type"] ?? "string") !== "string") {
-    return;
-  }
-  const choices = options.map(titledChoiceOf);
-  return choices.every((choice) => choice !== undefined)
-    ? nonEmpty(choices)
-    : undefined;
-};
+const FormRequestSchema = Schema.Struct({
+  method: Schema.Literal("elicitation/create"),
+  params: Schema.Struct({
+    mode: Schema.optionalKey(Schema.Literal("form")),
+    message: Schema.String,
+    requestedSchema: Schema.Struct({
+      type: Schema.Literal("object"),
+      properties: Schema.Record(Schema.String, Schema.Unknown),
+    }),
+  }),
+});
+
+const decodeRequests = Schema.decodeUnknownOption(
+  Schema.Record(Schema.String, Schema.Unknown)
+);
+
+const decodeFormRequest = Schema.decodeUnknownOption(FormRequestSchema);
+
+const decodeField = Schema.decodeUnknownOption(FieldSchema);
 
 const booleanChoices: Choices = [
   { value: true, label: booleanYesLabel },
   { value: false, label: booleanNoLabel },
 ];
 
-const choicesOf = (field: unknown): Choices | undefined => {
-  if (!isRecord(field)) {
-    return;
+const withinLimit = (choices: Choices) =>
+  choices.length <= maxChoices ? choices : undefined;
+
+const choicesOf = (field: Field): Choices | undefined => {
+  if ("oneOf" in field) {
+    return withinLimit(
+      pipe(
+        field.oneOf,
+        Arr.map((option) => ({
+          value: option.const,
+          label: option.title ?? option.const,
+        }))
+      )
+    );
   }
-  if (field["type"] === "boolean") {
+  if (field.type === "boolean") {
     return booleanChoices;
   }
-  return "enum" in field ? enumChoicesOf(field) : oneOfChoicesOf(field);
+  const names = field.enumNames;
+  if (names !== undefined && names.length !== field.enum.length) {
+    return undefined;
+  }
+  return withinLimit(
+    pipe(
+      field.enum,
+      Arr.map((value, index) => ({
+        value,
+        label: names?.[index] ?? value,
+      }))
+    )
+  );
 };
 
-const onlyEntryOf = (value: unknown) => {
-  if (!isRecord(value)) {
-    return;
-  }
-  const entries = Object.entries(value);
+const onlyEntryOf = (record: Readonly<Record<string, unknown>>) => {
+  const entries = Object.entries(record);
   return entries.length === 1 ? entries[0] : undefined;
 };
 
-const formParamsOf = (request: unknown) => {
-  if (!isRecord(request) || request["method"] !== "elicitation/create") {
+const formRequestOf = (inputRequests: unknown) => {
+  const requests = Option.getOrUndefined(decodeRequests(inputRequests));
+  const only = requests === undefined ? undefined : onlyEntryOf(requests);
+  if (only === undefined) {
     return;
   }
-  const { params } = request;
-  if (
-    !isRecord(params) ||
-    (params["mode"] ?? "form") !== "form" ||
-    typeof params["message"] !== "string"
-  ) {
-    return;
-  }
-  return { message: params["message"], schema: params["requestedSchema"] };
+  const request = Option.getOrUndefined(decodeFormRequest(only[1]));
+  return request === undefined ? undefined : { inputKey: only[0], request };
 };
 
 export const serverQuestionFormOf = (
   inputRequests: unknown
 ): ServerQuestionForm | undefined => {
-  const request = onlyEntryOf(inputRequests);
-  const form = request === undefined ? undefined : formParamsOf(request[1]);
-  if (request === undefined || form === undefined || !isRecord(form.schema)) {
+  const found = formRequestOf(inputRequests);
+  if (found === undefined) {
     return;
   }
-  if (form.schema["type"] !== "object") {
-    return;
-  }
-  const field = onlyEntryOf(form.schema["properties"]);
-  const choices = field === undefined ? undefined : choicesOf(field[1]);
-  if (field === undefined || choices === undefined) {
+  const { params } = found.request;
+  const property = onlyEntryOf(params.requestedSchema.properties);
+  const field =
+    property === undefined
+      ? undefined
+      : Option.getOrUndefined(decodeField(property[1]));
+  const choices = field === undefined ? undefined : choicesOf(field);
+  if (property === undefined || choices === undefined) {
     return;
   }
   return {
-    inputKey: request[0],
-    message: form.message,
-    field: field[0],
+    inputKey: found.inputKey,
+    message: params.message,
+    field: property[0],
     choices,
   };
 };

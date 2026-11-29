@@ -51,11 +51,15 @@ export const declineValueCode = "decline";
 
 const maxValueCodeCharacters = 64;
 
+const cutMark = "...";
+
+export const maxShownValueCodeLength = maxValueCodeCharacters + cutMark.length;
+
 const shownValueCode = (value: ServerQuestionValue) => {
   const code = String(value);
   return code.length <= maxValueCodeCharacters
     ? code
-    : `${code.slice(0, maxValueCodeCharacters)}...`;
+    : `${code.slice(0, maxValueCodeCharacters)}${cutMark}`;
 };
 
 export const valueCodeOf = (answer: ServerAnswer) =>
