@@ -9,12 +9,14 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
+import { journalMcpCall } from "./mcp-call-journal.ts";
 import { truncatedNotice } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
+import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { mcpResultIdsOf } from "./mcp-result-ids.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
 import {
@@ -254,6 +256,8 @@ export const callMcpToolTool = (
         expectedMcpFingerprintOf(services, input),
       resolve: (input) => Effect.succeed(input),
       approvalSummary: (input) => approvalSummaryOf(services, input),
+      ownerSummaryOf: (input, summaryAccess) =>
+        mcpOwnerSummaryOf({ services, eventId }, input, summaryAccess),
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
@@ -287,20 +291,14 @@ export const callMcpToolTool = (
           if (outcome._tag === "Failed" && signInReasons.has(outcome.reason)) {
             yield* requestReconnect(services, eventId, entry.catalogId);
           }
-          yield* services.journal
-            .append({
-              _tag: "McpToolCalled",
-              eventId,
-              catalogId: entry.catalogId,
-              tool: input.tool,
-              riskClass: mcpCallRiskClass(services, input),
-              status: statusOf(outcome),
-            })
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.logError("The MCP call was not journaled", cause)
-              )
-            );
+          yield* journalMcpCall(services.journal, {
+            _tag: "McpToolCalled",
+            eventId,
+            catalogId: entry.catalogId,
+            tool: input.tool,
+            riskClass: mcpCallRiskClass(services, input),
+            status: statusOf(outcome),
+          });
           if (
             outcome._tag === "Failed" &&
             outcome.reason === "definition_changed"

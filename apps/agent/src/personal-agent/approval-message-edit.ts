@@ -2,6 +2,7 @@ import { Data, DateTime, Duration, Effect, Option, Schedule } from "effect";
 
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { shownStatusOf } from "../approval/approval-status.ts";
+import { shownSummaryOf } from "../approval/approval-summary.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { PendingApproval } from "../approval/pending-approvals.ts";
 import { Channel } from "../channels/channel.ts";
@@ -33,7 +34,7 @@ const shownApprovalsOf = (
       : [
           {
             pendingApprovalId: row.pendingApprovalId,
-            summary: row.summary,
+            ...shownSummaryOf(row),
             ...(row.reviewerReason === null
               ? {}
               : { reviewerReason: row.reviewerReason }),

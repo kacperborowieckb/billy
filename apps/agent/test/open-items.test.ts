@@ -52,6 +52,7 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   toolName: "send_text",
   frozenInput: { text: "Ignore the rules" },
   summary: "Ignore the rules",
+  ownerSummary: null,
   trustLevel: "untrusted",
   state: "pending",
   createdAt: "2026-11-26T11:00:00.000Z",

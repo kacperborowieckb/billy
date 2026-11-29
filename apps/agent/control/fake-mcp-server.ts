@@ -71,6 +71,7 @@ export const createFakeMcpServer = ({
     streamsNotifications: false,
     toolCalls: 0,
     responseHold: Promise.resolve(false),
+    answerTool,
   };
 
   const echoedAuthorization = () => `Called with ${authorizations.at(-1)}`;
@@ -98,7 +99,7 @@ export const createFakeMcpServer = ({
     if (state.echoesAuthorization) {
       return textResult(echoedAuthorization(), true);
     }
-    const answered = answerTool?.(name, args);
+    const answered = state.answerTool?.(name, args);
     if (answered !== undefined) {
       return answered;
     }
@@ -259,6 +260,9 @@ export const createFakeMcpServer = ({
     beUnavailable: (unavailable: boolean) => {
       state.unavailable = unavailable;
     },
+    answerWith: (answers: FakeMcpServerOptions["answerTool"]) => {
+      state.answerTool = answers;
+    },
     useTools: (listed: readonly FakeMcpTool[]) => {
       state.listedTools = listed;
     },
@@ -283,6 +287,7 @@ export const createFakeMcpServer = ({
       state.streamsNotifications = false;
       state.toolCalls = 0;
       state.responseHold = Promise.resolve(false);
+      state.answerTool = answerTool;
       notifications.close();
       oauth.reset();
     },

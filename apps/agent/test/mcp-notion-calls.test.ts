@@ -30,6 +30,9 @@ const notionCallOf = (tool: string, args: Record<string, unknown>) =>
 const promptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
 
+const writeCallsOf = (tool: string) =>
+  fakeMcpServer.calls.filter((call) => call.tool === tool);
+
 beforeEach(() => {
   resetFakes();
   fakeMcpServer.useTools(fakeNotionTools);
@@ -63,14 +66,14 @@ describe(
       async ({ userId, tool, args, line }) => {
         const { approval } = await askForCall(userId, notionCallOf(tool, args));
         expect(approval.summary).toBe(line);
-        expect(fakeMcpServer.calls).toEqual([]);
+        expect(writeCallsOf(tool)).toEqual([]);
         scriptModel([{ say: "It is done." }]);
 
         const sentBefore = fakeTelegram.sent.length;
         await pressApprove(userId, approval);
         await waitForSentAfter(sentBefore);
 
-        expect(fakeMcpServer.calls).toEqual([
+        expect(writeCallsOf(tool)).toEqual([
           { tool, arguments: { ...args, user_confirmed: true } },
         ]);
       }

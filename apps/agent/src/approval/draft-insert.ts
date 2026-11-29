@@ -17,6 +17,7 @@ export interface DraftRequest {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly summary: string;
+  readonly ownerSummary?: string | undefined;
   readonly reviewerReason?: string | undefined;
   readonly expectedFingerprint?: string | undefined;
   readonly trustLevel: TrustLevel;
@@ -44,6 +45,7 @@ export const insertDraft = (
         toolName: request.toolName,
         frozenInput: encodeFrozenInput(request.frozenInput),
         summary: request.summary,
+        ownerSummary: request.ownerSummary ?? null,
         reviewerReason: request.reviewerReason ?? null,
         expectedFingerprint: request.expectedFingerprint ?? null,
         trustLevel: request.trustLevel,

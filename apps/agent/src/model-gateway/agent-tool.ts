@@ -4,10 +4,15 @@ import { Data, Effect, Result, Schema } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
-import { approvalSummaryOf } from "../approval/approval-summary.ts";
+import {
+  approvalSummaryOf,
+  ownerSummaryOf,
+} from "../approval/approval-summary.ts";
 import type {
   ApprovalSummaryOf,
   InputApprovalSummary,
+  InputOwnerSummary,
+  OwnerSummaryOf,
 } from "../approval/approval-summary.ts";
 import { riskClassified } from "../approval/risk-class.ts";
 import type {
@@ -37,6 +42,7 @@ export interface AgentTool extends GatedTool {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
+  readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
@@ -143,6 +149,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly marksItsWorkUntrusted?: InputCheck<Input>;
   readonly outsideDestinations?: InputDestinations<Input>;
   readonly expectedFingerprint?: InputFingerprint<Input>;
+  readonly ownerSummary?: InputOwnerSummary<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
@@ -260,6 +267,7 @@ export const agentTool = <Input, Output>(
           ),
         }),
     approvalSummaryOf: approvalSummaryOf(definition.approvalSummary),
+    ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),

@@ -24,6 +24,29 @@ const pages = [
   },
 ] as const;
 
+const databases = [
+  { id: "6a1f0d52-3c7e-4b8a-a2d4-91e5c0f7b316", title: "Bookshelf" },
+] as const;
+
+export const fakeNotionDatabaseId = databases[0].id;
+
+const versionChanges = {
+  changes: [
+    {
+      type: "block",
+      before: "Lisbon in May",
+      after: "Lisbon in June",
+      contributors: [{ id: "user://8d2b", name: "Ana Nowak" }],
+    },
+    {
+      type: "block",
+      before: null,
+      after: "Book the hotel",
+      contributors: [{ id: "user://5c1a", name: "Jan Kowalski" }],
+    },
+  ],
+};
+
 const urlOf = (id: string) => `https://www.notion.so/${id.replaceAll("-", "")}`;
 
 const created = {
@@ -31,7 +54,10 @@ const created = {
   url: urlOf("4c1d7f90-8a3b-4e62-b5d1-2f9a6c0b7e44"),
 };
 
-const answerNotionTool = (name: string, args: Record<string, unknown>) => {
+export const answerNotionTool = (
+  name: string,
+  args: Record<string, unknown>
+) => {
   switch (name) {
     case "notion-search": {
       return textResult(
@@ -46,10 +72,17 @@ const answerNotionTool = (name: string, args: Record<string, unknown>) => {
       );
     }
     case "notion-fetch": {
-      const page = pages.find(({ id }) => id === args["id"]);
-      return page === undefined
+      const entity = [...pages, ...databases].find(
+        ({ id }) => id === args["id"]
+      );
+      return entity === undefined
         ? textResult("No such page", true)
-        : textResult(JSON.stringify({ ...page, url: urlOf(page.id) }));
+        : textResult(JSON.stringify({ ...entity, url: urlOf(entity.id) }));
+    }
+    case "notion-get-version-changes": {
+      return pages.some(({ id }) => id === args["page"])
+        ? textResult(JSON.stringify(versionChanges))
+        : textResult("No such page", true);
     }
     case "notion-create-pages": {
       return textResult(JSON.stringify({ pages: [created] }));

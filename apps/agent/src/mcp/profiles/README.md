@@ -24,6 +24,7 @@ The Operator writes the exceptions. Each is optional.
 | `riskClass`, `riskClassBySelection` | The class of the annotations is wrong for this tool, or for one value of an argument. |
 | `send`, `permissionChange`, `payment`, `deletion` | The call must always ask: it sends to other people, changes permissions, pays, or deletes. |
 | `summary` | The generic Approval line (the tool name and the first two scalar arguments) does not show what the call changes. Otherwise leave it out. |
+| `approvalRead` | The summary names only ids or a time, and a read of the server shows the Owner what the call removes ([decision 0049](../../../../../docs/decisions/0049-owner-summary-from-service-reads.md)). `Titles` reads one title for each id. `Changes` reads one list of changes. `readTool` must be a pinned `read` tool of the profile. The other texts are fixed words of the line. |
 | `resultIds` | A `read` tool whose result ids the Stub keeps. It needs `riskClass` `read`. |
 | `confirmationArgument`, `argumentRequirement`, `modelNote` | The call rules of [decision 0042](../../../../../docs/decisions/0042-confirmed-calls-and-failed-call-text.md). |
 | `reasonToKeep` | The server did not list the tool at the draft, and the profile keeps it. State why. |

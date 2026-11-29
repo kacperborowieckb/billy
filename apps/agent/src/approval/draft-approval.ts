@@ -12,6 +12,7 @@ import {
 } from "./pending-approval-id.ts";
 import { PendingApprovals } from "./pending-approvals.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
+import { sendsUntrustedDataElsewhere } from "./tool-gate.ts";
 
 const waitingForApprovalOpening =
   "This call did not run. It waits for the Owner's Approval, id ";
@@ -47,6 +48,7 @@ export type DraftOutcome =
 export interface ApprovalDrafting {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
   readonly tools: AgentTools;
   readonly expiryMillis: number;
 }
@@ -74,7 +76,13 @@ export const holdsOperatorSecret = (
 };
 
 export const draftApproval = Effect.fnUntraced(function* draftApproval(
-  { turnEventId, trustLevel, tools, expiryMillis }: ApprovalDrafting,
+  {
+    turnEventId,
+    trustLevel,
+    sourceConnections,
+    tools,
+    expiryMillis,
+  }: ApprovalDrafting,
   call: ApprovalRequestedCall
 ) {
   const redactor = yield* Redactor;
@@ -101,6 +109,19 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
   if (!fitsOneApprovalRow(shownSummary)) {
     return refused(summaryTooLongRefusal);
   }
+  const ownerSummary = yield* tool
+    .ownerSummaryOf(call.input, {
+      mayReachDestinations: !sendsUntrustedDataElsewhere({
+        tool,
+        input: call.input,
+        trustLevel,
+        sourceConnections,
+      }),
+    })
+    .pipe(Effect.map(Option.map((text) => redactor.redact(text))));
+  if (Option.exists(ownerSummary, (text) => !fitsOneApprovalRow(text))) {
+    return refused(summaryTooLongRefusal);
+  }
   const now = yield* DateTime.now;
   const draft = yield* pendingApprovals.draft({
     turnEventId,
@@ -108,6 +129,7 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
     toolName: call.name,
     frozenInput: call.input,
     summary: shownSummary,
+    ownerSummary: Option.getOrUndefined(ownerSummary),
     reviewerReason: call.reviewerReason,
     expectedFingerprint: tool.expectedFingerprintOf(call.input),
     trustLevel,

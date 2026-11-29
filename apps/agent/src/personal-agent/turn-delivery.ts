@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { shownSummaryOf } from "../approval/approval-summary.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -23,9 +24,9 @@ const approvalRequestsOf = (
   drafts: readonly DraftApproval[]
 ): readonly [ApprovalRequest, ...ApprovalRequest[]] | undefined => {
   const [first, ...rest] = drafts.map(
-    ({ pendingApprovalId, summary, reviewerReason }) => ({
+    ({ reviewerReason, pendingApprovalId, ...draft }) => ({
       pendingApprovalId,
-      summary,
+      ...shownSummaryOf(draft),
       ...(reviewerReason === undefined ? {} : { reviewerReason }),
     })
   );

@@ -20,18 +20,16 @@ interface ApprovalStep {
   readonly asking: ApprovalAsking;
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
   readonly tools: AgentTools;
 }
 
 const draftOrRefusal = (
-  { asking, turnEventId, trustLevel, tools }: ApprovalStep,
+  { asking, tools, ...turn }: ApprovalStep,
   call: ApprovalRequestedCall
 ) =>
   asking._tag === "AskOwner"
-    ? draftApproval(
-        { turnEventId, trustLevel, tools, expiryMillis: asking.expiryMillis },
-        call
-      )
+    ? draftApproval({ ...turn, tools, expiryMillis: asking.expiryMillis }, call)
     : Effect.succeed<DraftOutcome>({
         _tag: "Refused",
         reason: approvalUnavailableRefusal,

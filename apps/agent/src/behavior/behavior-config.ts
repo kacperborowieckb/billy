@@ -9,6 +9,7 @@ export interface BehaviorConfig {
   readonly maxStoredToolResultCharacters: number;
   readonly mcpConnectTimeoutMillis: number;
   readonly mcpCallTimeoutMillis: number;
+  readonly mcpApprovalReadTimeoutMillis: number;
   readonly mcpResultMaxCharacters: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
@@ -46,6 +47,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxStoredToolResultCharacters: 4000,
   mcpConnectTimeoutMillis: 30_000,
   mcpCallTimeoutMillis: 30_000,
+  mcpApprovalReadTimeoutMillis: 15_000,
   mcpResultMaxCharacters: 8000,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,

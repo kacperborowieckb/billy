@@ -723,6 +723,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       {
         chat_id: 9122,
         message_id: 9002,
+        link_preview_options: { is_disabled: true },
         text: `${shown?.body.text}\n\n${approvalNotSentStatus}`,
       },
     ]);

@@ -112,6 +112,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             asking: approvalAsking,
             turnEventId: eventId,
             trustLevel: request.trust.current(),
+            sourceConnections: request.trust.sourceConnections(),
             tools,
           },
           reply.awaitingApproval

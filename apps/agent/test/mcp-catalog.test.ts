@@ -116,6 +116,48 @@ describe("the MCP Catalog", () => {
     expect(mcpCatalogProblems([shortHex])).not.toEqual([]);
   });
 
+  it.each([
+    { name: "not listed", tools: [] },
+    { name: "not pinned", tools: [{ name: "fetch", riskClass: "read" }] },
+    {
+      name: "not a read tool",
+      tools: [{ name: "fetch", fingerprint: "a".repeat(43) }],
+    },
+  ])(
+    "fails for an approval read with a read tool that is $name",
+    ({ tools }) => {
+      const asked = {
+        name: "archive_page",
+        approvalRead: {
+          _tag: "Changes",
+          readTool: "fetch",
+          readArgumentOf: { page_id: "id" },
+          note: "It removes the page.",
+        },
+      };
+
+      expect(
+        mcpCatalogProblems([{ ...entry, tools: [asked, ...tools] }])
+      ).toEqual([
+        "test_server declares an approval read for archive_page with fetch, which is not a pinned read tool",
+      ]);
+    }
+  );
+
+  it("reads the titles of a Notion delete and the changes of a version restore", () => {
+    expect(
+      notionCatalogEntry.tools.flatMap(({ name, approvalRead }) =>
+        approvalRead === undefined
+          ? []
+          : [[name, approvalRead._tag, approvalRead.readTool]]
+      )
+    ).toEqual([
+      ["notion-delete-pages", "Titles", "notion-fetch"],
+      ["notion-delete-databases", "Titles", "notion-fetch"],
+      ["notion-restore-version", "Changes", "notion-get-version-changes"],
+    ]);
+  });
+
   it("fails for result ids on a tool that is not a read tool, and for duplicates", () => {
     const writeWithIds = {
       ...entry,
