@@ -71,7 +71,7 @@ Many Open Loops do not mean many messages. When the agent sends a follow-up, it 
 
 ## Web Search in the chat
 
-The Owner asks about the world, and the model calls `search_web`. The reply names the URL of its source. A search runs at once in an `owner` Turn. In an `untrusted` Turn it waits for Approval with a line that names the provider and quotes the query. In the local fake model, `search web: <query>` searches the fake Workers AI binding. Example: `pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"`.
+The Owner asks about the world, and the model calls `search_web`. The reply names the URL of its source. A search runs at once in an `owner` Turn. In an `untrusted` Turn it waits for Approval with a line that names the provider and quotes the query, unless Web Search is a source of the request. A search result makes it a source, so the later searches of the Conversation run with no button. In the local fake model, `search web: <query>` searches the fake Workers AI binding. Example: `pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"`.
 
 ## Scheduled Tasks in the chat
 

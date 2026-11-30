@@ -30,7 +30,7 @@ Spec [#355](https://github.com/kacperborowieckb/billy/issues/355), ticket [#358]
 ### Source
 
 - A `search_web` result makes the Web Search destination a source of the request, as a `call_mcp_tool` result makes its Connection a source. Reason: the text comes from page authors, and a query goes only to the search provider, not to the page authors. So a second query to the same provider does not give a page author the data. A query to another destination still asks. So several searches for one question need at most one button.
-- [#359](https://github.com/kacperborowieckb/billy/issues/359) builds this rule. Until it lands, code gives a search result no source, so each search in an `untrusted` Turn asks.
+- The `source_connections` columns of 0040 hold the id `web-search` beside the catalog ids, with the same rules. A search that finds nothing or fails gives no Untrusted Content, so it gives no source.
 
 ### Content in records
 
