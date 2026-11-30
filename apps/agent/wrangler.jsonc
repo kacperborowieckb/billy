@@ -34,15 +34,15 @@
     "MODEL_ROUTES": {
       "primary": {
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-        "reasoningEffort": "none",
+        "reasoningEffort": "high",
       },
       "secondary": {
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-        "reasoningEffort": "low",
+        "reasoningEffort": "high",
       },
       "reviewer": {
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-        "reasoningEffort": "none",
+        "reasoningEffort": "high",
       },
       "tasks": {
         "reply": "primary",
