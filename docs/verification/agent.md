@@ -439,7 +439,7 @@ Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write
 
 `pnpm control request --mcp --approve --message "zone: Europe/Warsaw" --message "todo: propose page: Plan" --message "brief soon" --wait-for-later-message --contains "tap Approve"` shows the same path for the Brief. It does not show the Outcome; `test/proactive-proposals.test.ts` does.
 
-Known limits: the scripted model decides to call the write tool. No test sends a merged Proactive Message with a Proposal. The Side Session instructions tell the model when to propose and to say that the change waits for a tap. `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts` check that a Scheduled Task Turn and the Brief send this text, and `test/request-layout.test.ts` checks that an Owner message Turn does not. No Eval Case or real model run shows when a real model proposes or what it writes ([#378](https://github.com/kacperborowieckb/billy/issues/378)). No real reviewer run measured how often it refuses a Proposal that the Owner wants.
+Known limits: the scripted model decides to call the write tool. No test sends a merged Proactive Message with a Proposal. The Side Session instructions tell the model when to propose and to say that the change waits for a tap. `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts` check that a Scheduled Task Turn and the Brief send this text. `test/request-layout.test.ts` checks that an Owner message Turn does not. No Eval Case or real model run shows when a real model proposes or what it writes ([#378](https://github.com/kacperborowieckb/billy/issues/378)). No real reviewer run measured how often it refuses a Proposal that the Owner wants.
 
 ### MCP Connections: the OAuth flow of the library (not used)
 

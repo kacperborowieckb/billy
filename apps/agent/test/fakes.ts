@@ -401,8 +401,8 @@ export const instructionsAndContextOf = (prompt: ModelPrompt) =>
   ].join("\n");
 
 export const proposalRulePhrases = [
-  "Make a Proposal only when all of these are true: you read a concrete problem in the data of the Owner in this run, exactly one clear fix exists, and the fix is a call to a connected service. Otherwise only report the fact.",
-  'say in your message that the change waits for a tap, for example "I can move it to 11:00, tap Approve", and never say that it is done.',
+  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run.\n- Exactly one clear fix exists.\n- The fix is a call to a connected service.\nOtherwise, only report the fact.",
+  'Then say in your message that the change waits for a tap. An example is "I can move it to 11:00, tap Approve". Never say that the change is done.',
 ];
 
 const lastToolOutput = (prompt: ModelPrompt): Record<string, unknown> => {
