@@ -1,11 +1,10 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   noteSourceOfBurst,
   trustLevelOfBurst,
-  turnEventOf,
 } from "../personal-agent/burst.ts";
 import type { Burst, BurstNoteSource } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -28,6 +27,9 @@ export const messageNotNamedMessage =
 
 export const messageOutsideBurstMessage = (message: number, count: number) =>
   `There is no Owner message ${message} in this Turn: its Owner messages are numbered 1 to ${count}. Nothing was kept. Call capture_note again with message set to the number in the [Message n of m] label of the message to keep.`;
+
+export const noOwnerMessageMessage =
+  "This Turn has no Owner message to keep, so nothing was kept. Ask the Owner to send what to keep.";
 
 const CaptureNoteInput = Schema.Struct({
   text: Schema.String.pipe(
@@ -64,24 +66,32 @@ const CaptureNoteInput = Schema.Struct({
 const keptTextOf = (source: NoteSource, text: string) =>
   source.forwardedText ?? text;
 
-const sourceOrRefusal = (
-  chosen: BurstNoteSource,
+const refusalOfSource = (
+  chosen: Exclude<BurstNoteSource, { readonly _tag: "Named" }>,
   message: number | undefined
 ) =>
-  chosen._tag === "Named"
+  chosen._tag === "NotNamed"
+    ? messageNotNamedMessage
+    : messageOutsideBurstMessage(message ?? 0, chosen.count);
+
+const sourceOrRefusal = (
+  burst: Option.Option<Burst>,
+  message: number | undefined
+) => {
+  if (Option.isNone(burst)) {
+    return Effect.fail(new ToolFailed({ message: noOwnerMessageMessage }));
+  }
+  const chosen = noteSourceOfBurst(burst.value, message);
+  return chosen._tag === "Named"
     ? Effect.succeed(chosen.source)
     : Effect.fail(
-        new ToolFailed({
-          message:
-            chosen._tag === "NotNamed"
-              ? messageNotNamedMessage
-              : messageOutsideBurstMessage(message ?? 0, chosen.count),
-        })
+        new ToolFailed({ message: refusalOfSource(chosen, message) })
       );
+};
 
 const resolveCapture = (
   { notes, ownerTimeZone }: Pick<NoteToolServices, "notes" | "ownerTimeZone">,
-  burst: Burst
+  burst: Option.Option<Burst>
 ) =>
   Effect.fnUntraced(function* resolveCaptureEffect({
     text,
@@ -90,10 +100,7 @@ const resolveCapture = (
     linkedNoteIds = [],
     openLoop,
   }: typeof CaptureNoteInput.Type) {
-    const source = yield* sourceOrRefusal(
-      noteSourceOfBurst(burst, message),
-      message
-    );
+    const source = yield* sourceOrRefusal(burst, message);
     const openLoopRequest = yield* openLoopRequestOf(openLoop, ownerTimeZone, {
       toolName: captureNoteToolName,
       consequence: "Nothing was kept.",
@@ -113,10 +120,25 @@ const resolveCapture = (
     };
   });
 
+const recordedTextOf = (
+  burst: Option.Option<Burst>,
+  { text, message }: typeof CaptureNoteInput.Type
+) =>
+  Option.match(burst, {
+    onNone: () => ({ text, trustLevel: "untrusted" as const }),
+    onSome: (messages) => {
+      const chosen = noteSourceOfBurst(messages, message);
+      return {
+        text: chosen._tag === "Named" ? keptTextOf(chosen.source, text) : text,
+        trustLevel: trustLevelOfBurst(messages),
+      };
+    },
+  });
+
 export const captureNoteTool = (
   { notes, ownerTimeZone, progress, redactor }: NoteToolServices,
-  burst: Burst,
-  eventId = turnEventOf(burst).eventId
+  burst: Option.Option<Burst>,
+  eventId: string
 ) =>
   recordedTool(
     { eventId, progress, redactor },
@@ -144,17 +166,10 @@ export const captureNoteTool = (
           otherwise: noteNotKeptMessage,
         }),
       recordedInput: (input) => {
-        const chosen = noteSourceOfBurst(burst, input.message);
-        const trustLevel = trustLevelOfBurst(burst);
+        const { text, trustLevel } = recordedTextOf(burst, input);
         return {
           ...input,
-          text: textForModel({
-            text:
-              chosen._tag === "Named"
-                ? keptTextOf(chosen.source, input.text)
-                : input.text,
-            trustLevel,
-          }),
+          text: textForModel({ text, trustLevel }),
           ...(input.openLoop === undefined
             ? {}
             : {

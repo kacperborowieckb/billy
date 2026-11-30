@@ -1,0 +1,1 @@
+ALTER TABLE `pending_approvals` ADD `origin` text DEFAULT '{"_tag":"OwnerMessageBurst"}' NOT NULL;

@@ -1,10 +1,15 @@
-import { max } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { DateTime, Effect, Schema } from "effect";
 
 import { encodeServerQuestion } from "../mcp/mcp-server-question.ts";
 import type { ServerQuestion } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import {
+  encodeApprovalOrigin,
+  ownerMessageBurstOrigin,
+} from "./approval-origin.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -33,6 +38,22 @@ const nextPosition = (database: Database) =>
     .from(pendingApprovals)
     .pipe(Effect.map(([row]) => (row?.last ?? 0) + 1));
 
+const originOfDraftIn = (database: Database, turnEventId: string) =>
+  database
+    .select({ origin: pendingApprovals.origin })
+    .from(inboxEvents)
+    .innerJoin(
+      pendingApprovals,
+      eq(pendingApprovals.pendingApprovalId, inboxEvents.pendingApprovalId)
+    )
+    .where(eq(inboxEvents.eventId, turnEventId))
+    .pipe(
+      Effect.map(
+        ([answered]) =>
+          answered?.origin ?? encodeApprovalOrigin(ownerMessageBurstOrigin)
+      )
+    );
+
 export const insertDraft = (
   database: Database,
   pendingApprovalId: string,
@@ -49,6 +70,7 @@ export const insertDraft = (
             ? null
             : encodeServerQuestion(request.serverQuestion),
         position: yield* nextPosition(database),
+        origin: yield* originOfDraftIn(database, request.turnEventId),
         turnEventId: request.turnEventId,
         toolCallId: request.toolCallId,
         toolName: request.toolName,

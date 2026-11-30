@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
@@ -111,8 +111,8 @@ export const scheduleToolServicesOf = (
   turnOrigin,
 });
 
-export const ownerMessageTools = (
-  burst: Burst,
+export const mainConversationTools = (
+  burst: Option.Option<Burst>,
   {
     journal,
     profile,
@@ -124,7 +124,7 @@ export const ownerMessageTools = (
     webSearch,
     ...noteServices
   }: OwnerMessageToolServices,
-  eventId = turnEventOf(burst).eventId
+  eventId: string
 ) => {
   const { progress, redactor } = noteServices;
   const scheduleServices = scheduleToolServicesOf(
@@ -200,7 +200,10 @@ export const ownerMessageTools = (
         redactor,
       },
       eventId,
-      burst.map((event) => event.eventId)
+      Option.match(burst, {
+        onNone: () => [],
+        onSome: (messages) => messages.map((message) => message.eventId),
+      })
     ),
     [setScheduleToolName]: setScheduleTool(scheduleServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
@@ -221,3 +224,9 @@ export const ownerMessageTools = (
     [reactToolName]: reactTool,
   };
 };
+
+export const ownerMessageTools = (
+  burst: Burst,
+  services: OwnerMessageToolServices,
+  eventId = turnEventOf(burst).eventId
+) => mainConversationTools(Option.some(burst), services, eventId);
