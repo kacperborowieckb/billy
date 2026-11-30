@@ -7,6 +7,7 @@ import {
   reviewStoppedReason,
 } from "../approval/tool-gate.ts";
 import type {
+  ApprovalMode,
   ReviewVerdict,
   SettledGateDecision,
 } from "../approval/tool-gate.ts";
@@ -16,7 +17,7 @@ import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
 
 export interface TurnGate {
   readonly trust: TurnTrust;
-  readonly asksOwnerForApproval: boolean;
+  readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
 }
 
@@ -52,7 +53,7 @@ export const toolInputGateOf =
           input,
           trustLevel: turnGate.trust.current(),
           sourceConnections: turnGate.trust.sourceConnections(),
-          asksOwnerForApproval: turnGate.asksOwnerForApproval,
+          approvalMode: turnGate.approvalMode,
         });
 
 const approvalStatusOfDecision = (
@@ -89,7 +90,7 @@ export const approvalStatusOf =
       decision._tag === "AskReviewer"
         ? decisionAfterReview(
             await reviewVerdictOf(toolCall),
-            turnGate.asksOwnerForApproval
+            turnGate.approvalMode
           )
         : decision
     );

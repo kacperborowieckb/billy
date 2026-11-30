@@ -14,6 +14,7 @@ import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
+import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
 import { fakeRecallMessage, fakeRecallPrefix } from "./fake-recall.ts";
 import {
@@ -43,6 +44,18 @@ import {
 
 export const fakeReplyPrefix = "You said: ";
 
+const fakeScheduledTaskTurnMessage = (
+  prompt: string,
+  toolResult: string | undefined
+) => {
+  if (prompt.startsWith(fakeProposalPrefix)) {
+    return fakeProposalMessage(prompt, toolResult);
+  }
+  return prompt.startsWith(fakeWebSearchPrefix)
+    ? fakeWebSearchMessage(prompt, toolResult)
+    : fakeScheduledTaskMessage(prompt);
+};
+
 export const fakeAssistantMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -52,9 +65,7 @@ export const fakeAssistantMessage = (
     return fakeBriefMessage(systemText);
   }
   if (systemText.includes(scheduledTaskMarker)) {
-    return ownerText.startsWith(fakeWebSearchPrefix)
-      ? fakeWebSearchMessage(ownerText, toolResult)
-      : fakeScheduledTaskMessage(ownerText);
+    return fakeScheduledTaskTurnMessage(ownerText, toolResult);
   }
   if (isFakeNotionMessage(ownerText)) {
     return fakeNotionMessage(ownerText, toolResult);

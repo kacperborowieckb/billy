@@ -13,6 +13,6 @@ export const sideSessionMcpTools = (
   const services = { ...mcp, journal, progress, redactor, behavior };
   return {
     [findMcpToolsToolName]: findMcpToolsTool(services, eventId),
-    [callMcpToolToolName]: callMcpToolTool(services, eventId, "read"),
+    [callMcpToolToolName]: callMcpToolTool(services, eventId, "SideSession"),
   };
 };

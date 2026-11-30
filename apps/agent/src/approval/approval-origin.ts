@@ -10,6 +10,11 @@ export const ApprovalOriginSchema = Schema.TaggedUnion({
 
 export type ApprovalOrigin = typeof ApprovalOriginSchema.Type;
 
+export type SideSessionRunOrigin = Extract<
+  ApprovalOrigin,
+  { readonly _tag: "SideSessionRun" }
+>;
+
 export const encodeApprovalOrigin = Schema.encodeSync(
   Schema.fromJsonString(ApprovalOriginSchema)
 );

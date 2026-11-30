@@ -44,7 +44,7 @@ import type { ReactionOutcome } from "./turn-record.ts";
 interface OutcomeGeneration {
   readonly eventId: string;
   readonly earlierMessages: readonly ModelMessage[];
-  readonly request: Omit<ModelRequest, "asksOwnerForApproval">;
+  readonly request: Omit<ModelRequest, "approvalMode">;
   readonly tools: AgentTools;
   readonly defaultReaction: string;
   readonly stubReplyRetries: number;
@@ -80,7 +80,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
         .generate({
           ...request,
           eventId,
-          asksOwnerForApproval: approvalAsking._tag === "AskOwner",
+          approvalMode: approvalAsking._tag,
           messages: [
             ...request.messages,
             ...earlier.flatMap((step) => step.responseMessages),
@@ -125,6 +125,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             trustLevel: request.trust.current(),
             sourceConnections: request.trust.sourceConnections(),
             tools,
+            earlierDraftCount: drafts.length,
           },
           reply.awaitingApproval
         );

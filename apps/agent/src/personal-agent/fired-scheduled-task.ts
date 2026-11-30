@@ -145,6 +145,10 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       instructions: [scheduledTaskInstructions],
       tools: scheduledTaskTools(event.eventId, { ...toolServices, behavior }),
       trustLevel: "owner",
+      approvals: {
+        _tag: "Propose",
+        origin: { _tag: "SideSessionRun", runEventId: event.eventId },
+      },
       prepare: scheduledTaskPreparation(behavior, event, schedule),
       traceOf: (model) => scheduledTaskTraceOf({ event, ...model }),
     },

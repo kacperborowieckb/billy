@@ -109,7 +109,7 @@ export const runModelTurn = <Failure, Requirements>({
       tools: kind.tools,
       defaultReaction: behavior.defaultReaction,
       stubReplyRetries: behavior.maxStubReplyRetries,
-      approvalAsking: approvalAskingOf(behavior, kind.asksOwnerForApproval),
+      approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
     });
     const { outcome } = decided;

@@ -10,6 +10,7 @@ import {
   encodeApprovalOrigin,
   ownerMessageBurstOrigin,
 } from "./approval-origin.ts";
+import type { ApprovalOrigin } from "./approval-origin.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -30,6 +31,7 @@ export interface DraftRequest {
   readonly trustLevel: TrustLevel;
   readonly expiresAt: DateTime.Utc;
   readonly serverQuestion?: ServerQuestion | undefined;
+  readonly origin?: ApprovalOrigin | undefined;
 }
 
 const nextPosition = (database: Database) =>
@@ -70,7 +72,10 @@ export const insertDraft = (
             ? null
             : encodeServerQuestion(request.serverQuestion),
         position: yield* nextPosition(database),
-        origin: yield* originOfDraftIn(database, request.turnEventId),
+        origin:
+          request.origin === undefined
+            ? yield* originOfDraftIn(database, request.turnEventId)
+            : encodeApprovalOrigin(request.origin),
         turnEventId: request.turnEventId,
         toolCallId: request.toolCallId,
         toolName: request.toolName,

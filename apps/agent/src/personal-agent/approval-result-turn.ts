@@ -248,7 +248,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
       instructions: [staySilentSection, reactSection],
       tools: tools.value,
       trustLevel: approval.trustLevel,
-      asksOwnerForApproval: true,
+      approvals: { _tag: "AskOwner" },
       needsTextReply: true,
       prepare: Effect.succeed({
         situation: openApprovals.situation,

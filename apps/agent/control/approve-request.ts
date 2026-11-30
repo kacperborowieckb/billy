@@ -1,0 +1,85 @@
+import { Data, Effect, Option, Schedule } from "effect";
+
+import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { pressTelegramButton } from "./telegram-update.ts";
+
+const waitTimeout = "30 seconds";
+const pollInterval = "100 millis";
+const pressUpdateId = 1_000_000;
+const approveLabel = "Approve";
+
+export class ApprovalMissing extends Data.TaggedError("ApprovalMissing")<{
+  readonly step: string;
+}> {
+  override get message() {
+    return `Nothing arrived in time: ${this.step}`;
+  }
+}
+
+const eventually = <Value>(step: string, read: () => Value | undefined) =>
+  Effect.sync(read).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(pollInterval),
+      until: (value) => value !== undefined,
+    }),
+    Effect.timeoutOption(waitTimeout),
+    Effect.flatMap((found) =>
+      Option.isSome(found) && found.value !== undefined
+        ? Effect.succeed(found.value)
+        : Effect.fail(new ApprovalMissing({ step }))
+    )
+  );
+
+const approveButtonOf = (message: FakeTelegramMessage) =>
+  message.buttons?.find(({ text }) => text === approveLabel);
+
+const callsText = (calls: readonly string[]) =>
+  calls.length === 0 ? "none" : calls.join(", ");
+
+export interface ApproveRequest {
+  readonly workerUrl: URL;
+  readonly webhookSecret: string;
+  readonly telegramUserId: number;
+  readonly sentMessages: () => readonly FakeTelegramMessage[];
+  readonly mcpCalls: () => readonly string[];
+}
+
+export const approveNewestRequest = Effect.fnUntraced(
+  function* approveNewestRequest({
+    workerUrl,
+    webhookSecret,
+    telegramUserId,
+    sentMessages,
+    mcpCalls,
+  }: ApproveRequest) {
+    const request = yield* eventually("a message with an Approve button", () =>
+      sentMessages().findLast(
+        (message) => approveButtonOf(message) !== undefined
+      )
+    );
+    const sentBefore = sentMessages().length;
+    const lines = [
+      `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
+      `Fake MCP server tool calls before Approve: ${callsText(mcpCalls())}`,
+    ];
+    yield* pressTelegramButton({
+      workerUrl,
+      webhookSecret,
+      press: {
+        updateId: pressUpdateId,
+        userId: telegramUserId,
+        messageId: request.messageId ?? 0,
+        data: approveButtonOf(request)?.callback_data ?? "",
+      },
+    });
+    const answer = yield* eventually(
+      "the answer after Approve",
+      () => sentMessages()[sentBefore]
+    );
+    return [
+      ...lines,
+      `Telegram sendMessage after Approve: "${answer.text}"`,
+      `Fake MCP server tool calls after Approve: ${callsText(mcpCalls())}`,
+    ];
+  }
+);

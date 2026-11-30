@@ -1,7 +1,6 @@
 import { Effect, Result } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
@@ -9,6 +8,7 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
+import type { TurnSession } from "../personal-agent/turn-session.ts";
 import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
@@ -197,14 +197,13 @@ const notReadyOutputOf = (
 
 const checkCallable = Effect.fnUntraced(function* checkCallable(
   services: McpToolServices,
-  input: CallInput,
-  access: McpCallAccess
+  input: CallInput
 ) {
   const refusalMessage = callRefusalOf(services, input);
   if (refusalMessage !== undefined) {
     return yield* refusal(refusalMessage);
   }
-  if (accessLimitedClassOf(services, input, access) === "blocked") {
+  if (mcpCallRiskClass(services, input) === "blocked") {
     return yield* refusal(blockedCallReason);
   }
   return yield* entryOrFail(services.catalog, input.connection);
@@ -236,8 +235,6 @@ const sentArgumentsOf = (
     approvedByOwner,
   });
 
-export type McpCallAccess = "any" | "read";
-
 const chosenCallOrRefusal = (
   services: McpToolServices,
   input: ModelCallInput
@@ -258,19 +255,10 @@ const ofChosenCall =
       onSuccess: of,
     });
 
-const accessLimitedClassOf = (
-  services: McpToolServices,
-  input: CallInput,
-  access: McpCallAccess
-): RiskClass => {
-  const riskClass = mcpCallRiskClass(services, input);
-  return access === "read" && riskClass !== "read" ? "blocked" : riskClass;
-};
-
 export const callMcpToolTool = (
   services: McpToolServices,
   eventId: string,
-  access: McpCallAccess = "any"
+  session: TurnSession["kind"] = "MainConversation"
 ) =>
   recordedTool<ModelCallInput, McpCallOutput, ToolFailed, CallInput>(
     { eventId, progress: services.progress, redactor: services.redactor },
@@ -281,7 +269,7 @@ export const callMcpToolTool = (
       inputSchema: CallMcpToolInput,
       riskClass: "read",
       riskClassOfInput: ofChosenCall(services, "read", (call) =>
-        accessLimitedClassOf(services, call, access)
+        mcpCallRiskClass(services, call)
       ),
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
@@ -311,7 +299,7 @@ export const callMcpToolTool = (
             yield* requestReconnect(services, eventId, input.connection);
             return notReady;
           }
-          const entry = yield* checkCallable(services, input, access);
+          const entry = yield* checkCallable(services, input);
           const expectedFingerprint =
             ownerApproval === undefined
               ? expectedMcpFingerprintOf(services, input)
@@ -370,7 +358,7 @@ export const callMcpToolTool = (
             return yield* refusal(unsupportedInputReason);
           }
           if (outcome._tag === "InputRequired") {
-            return access === "read"
+            return session === "SideSession"
               ? {
                   connection: entry.displayName,
                   tool: input.tool,

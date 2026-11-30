@@ -279,7 +279,7 @@ describe("Model Gateway transport", () => {
               system: "Be brief.",
               messages: [{ role: "user", content: "Hi" }],
               trust: fixedTurnTrust("owner"),
-              asksOwnerForApproval: true,
+              approvalMode: "AskOwner",
               stepLimit: 1,
             })
           ),
@@ -331,7 +331,7 @@ describe("Model Gateway transport", () => {
               system: "Be brief.",
               messages: [{ role: "user", content: "Hi" }],
               trust: fixedTurnTrust("owner"),
-              asksOwnerForApproval: true,
+              approvalMode: "AskOwner",
               stepLimit: 1,
             })
           ),
@@ -380,7 +380,7 @@ describe("Model Gateway transport", () => {
             system: "Be brief.",
             messages: [{ role: "user", content: "Hi" }],
             trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
+            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
@@ -492,7 +492,7 @@ describe("The gate in the Model Gateway", () => {
               messages: [{ role: "user", content: "Keep secret" }],
               tools: { keep_word: tool },
               trust: fixedTurnTrust("owner"),
-              asksOwnerForApproval: true,
+              approvalMode: "AskOwner",
               stepLimit: 4,
             })
           ),
@@ -534,7 +534,7 @@ describe("The gate in the Model Gateway", () => {
             messages: [{ role: "user", content: "Keep secret" }],
             tools: { keep_word: keepWordTool(kept, "blocked") },
             trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
+            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
@@ -592,7 +592,7 @@ describe("The gate in the Model Gateway", () => {
             messages: [{ role: "user", content: "Keep secret" }],
             tools: { keep_word: keepWordTool(kept, "blocked") },
             trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
+            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
@@ -650,7 +650,7 @@ describe("The gate in the Model Gateway", () => {
             messages: [{ role: "user", content: "Keep milk" }],
             tools: { keep_word: keepWordTool(kept, "change") },
             trust: fixedTurnTrust("owner"),
-            asksOwnerForApproval: true,
+            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
@@ -678,7 +678,7 @@ describe("The gate in the Model Gateway", () => {
             messages: [{ role: "user", content: "Keep milk" }],
             tools: { keep_word: keepWordTool(kept, "change") },
             trust: fixedTurnTrust("untrusted"),
-            asksOwnerForApproval: true,
+            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
