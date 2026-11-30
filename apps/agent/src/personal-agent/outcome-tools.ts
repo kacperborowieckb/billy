@@ -129,7 +129,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             sourceConnections: request.trust.sourceConnections(),
             tools,
             callReview,
-            earlierDraftCount: drafts.length,
+            earlierDrafts: drafts,
           },
           reply.awaitingApproval
         );

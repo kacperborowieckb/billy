@@ -80,6 +80,7 @@ export const closeOpenLoopTool = (
     {
       name: closeOpenLoopToolName,
       riskClass: "change",
+      undoable: () => true,
       resolve: resolveClose(notes, eventId),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,

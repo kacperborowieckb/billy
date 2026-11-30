@@ -1,12 +1,11 @@
 import { Effect } from "effect";
 
 import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
-import { shownSummaryOf } from "../approval/approval-summary.ts";
+import { approvalRequestOf } from "../approval/approval-request.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ApprovalRequest } from "../channels/channel.ts";
-import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import { react } from "./delivery-reaction.ts";
 import { sendWithApprovals } from "./delivery-send.ts";
@@ -25,30 +24,19 @@ export const approvalAskingOf = (
   if (approvals === undefined) {
     return { _tag: "Unavailable" };
   }
-  const expiryMillis = behavior.pendingApprovalExpiryMillis;
+  const limits = {
+    expiryMillis: behavior.pendingApprovalExpiryMillis,
+    maxProposals: behavior.maxProposalsPerRun,
+  };
   return approvals._tag === "AskOwner"
-    ? { _tag: "AskOwner", expiryMillis }
-    : {
-        _tag: "Propose",
-        origin: approvals.origin,
-        expiryMillis,
-        maxProposals: behavior.maxProposalsPerRun,
-      };
+    ? { _tag: "AskOwner", ...limits }
+    : { _tag: "Propose", origin: approvals.origin, ...limits };
 };
 
 const approvalRequestsOf = (
   drafts: readonly DraftApproval[]
 ): readonly [ApprovalRequest, ...ApprovalRequest[]] | undefined => {
-  const [first, ...rest] = drafts.map(
-    ({ reviewerReason, pendingApprovalId, serverQuestion, ...draft }) => ({
-      pendingApprovalId,
-      ...shownSummaryOf(draft),
-      ...(reviewerReason === undefined ? {} : { reviewerReason }),
-      ...(serverQuestion === undefined
-        ? {}
-        : { serverQuestion: shownServerQuestionOf(serverQuestion) }),
-    })
-  );
+  const [first, ...rest] = drafts.map(approvalRequestOf);
   return first === undefined ? undefined : [first, ...rest];
 };
 

@@ -4,7 +4,14 @@ import {
   maxShownValueCodeLength,
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
-import type { PendingApproval } from "./pending-approvals.ts";
+import { quoted } from "./approval-summary.ts";
+import { isChoiceProposal, selectedChoiceOf } from "./pending-approval.ts";
+import type {
+  CallApproval,
+  ChoiceProposal,
+  PendingApproval,
+} from "./pending-approval.ts";
+import { proposalSummaryOf, toolNamesOfOffer } from "./proposal.ts";
 
 export const expiredNotice = "This expired";
 
@@ -56,6 +63,11 @@ export const askedStatus = "Approved, the service asks a question";
 
 export const declinedStatus = "Declined";
 
+export const withdrawnStatus = "Withdrawn";
+
+export const selectedStatusOf = (choiceName: string) =>
+  `Selected ${quoted(choiceName)}`;
+
 const answeredPrefixOf = (valueCode: string) => `Answered ${valueCode}`;
 
 const maxAnsweredPrefixLength = answeredPrefixOf(
@@ -79,9 +91,18 @@ const statusOfState: Readonly<
   executed: doneStatus,
   unconfirmed: unconfirmedStatus,
   asked: askedStatus,
+  withdrawn: withdrawnStatus,
 };
 
-const answeredStatusOf = (approval: PendingApproval, prefix: string) => {
+interface AnsweredWording {
+  readonly prefix: string;
+  readonly asked: string;
+}
+
+const answeredStatusOf = (
+  approval: Pick<PendingApproval, "state" | "result">,
+  { prefix, asked }: AnsweredWording
+) => {
   switch (approval.state) {
     case "draft":
     case "pending": {
@@ -89,6 +110,9 @@ const answeredStatusOf = (approval: PendingApproval, prefix: string) => {
     }
     case "expired": {
       return expiredStatus;
+    }
+    case "withdrawn": {
+      return withdrawnStatus;
     }
     case "executed": {
       return `${prefix}, done`;
@@ -100,7 +124,7 @@ const answeredStatusOf = (approval: PendingApproval, prefix: string) => {
       return `${prefix}, but it is not confirmed that it ran`;
     }
     case "asked": {
-      return `${prefix}, the service asks again`;
+      return `${prefix}, ${asked}`;
     }
     default: {
       return prefix;
@@ -108,20 +132,37 @@ const answeredStatusOf = (approval: PendingApproval, prefix: string) => {
   }
 };
 
-const serverQuestionStatusOf = (approval: PendingApproval) => {
+const serverQuestionStatusOf = (approval: CallApproval) => {
   const { serverAnswer, serverQuestion } = approval;
   if (serverAnswer?.action === "decline") {
     return approval.state === "expired" ? expiredStatus : declinedStatus;
   }
-  return answeredStatusOf(
-    approval,
-    serverAnswer === null || serverQuestion === null
-      ? "Answered"
-      : answeredPrefixOf(answerTextOf(serverQuestion, serverAnswer))
-  );
+  return answeredStatusOf(approval, {
+    prefix:
+      serverAnswer === null || serverQuestion === null
+        ? "Answered"
+        : answeredPrefixOf(answerTextOf(serverQuestion, serverAnswer)),
+    asked: "the service asks again",
+  });
+};
+
+const unselectedStatusOf = (state: PendingApproval["state"]) =>
+  state === "failed" ? undefined : statusOfState[state];
+
+const proposalStatusOf = (proposal: ChoiceProposal) => {
+  const choice = selectedChoiceOf(proposal);
+  return choice === undefined
+    ? unselectedStatusOf(proposal.state)
+    : answeredStatusOf(proposal, {
+        prefix: selectedStatusOf(choice.name),
+        asked: "the service asks a question",
+      });
 };
 
 export const statusOfApproval = (approval: PendingApproval) => {
+  if (isChoiceProposal(approval)) {
+    return proposalStatusOf(approval);
+  }
   if (approval.kind === "server_question") {
     return serverQuestionStatusOf(approval);
   }
@@ -133,25 +174,46 @@ export const statusOfApproval = (approval: PendingApproval) => {
 const lowerFirst = (text: string) =>
   `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
 
-const nounOf = (kind: PendingApproval["kind"]) =>
+const nounOf = (kind: CallApproval["kind"]) =>
   kind === "server_question" ? "Server Question" : "Approval";
 
+type CallEntrySubject = Pick<
+  CallApproval,
+  "pendingApprovalId" | "kind" | "toolName" | "summary" | "trustLevel"
+>;
+
+type ProposalEntrySubject = Pick<
+  ChoiceProposal,
+  "pendingApprovalId" | "kind" | "proposal" | "selectedChoice" | "trustLevel"
+>;
+
+const unnamedSelectionOf = (proposal: ProposalEntrySubject, status: string) => {
+  const choice = selectedChoiceOf(proposal);
+  const unreasoned = statusWithoutReason(status);
+  return choice === undefined
+    ? unreasoned
+    : unreasoned.replace(selectedStatusOf(choice.name), "Selected a Choice");
+};
+
+const proposalEntryOf = (proposal: ProposalEntrySubject, status: string) => {
+  const { pendingApprovalId } = proposal;
+  return proposal.trustLevel === "untrusted"
+    ? `Proposal ${pendingApprovalId} (${toolNamesOfOffer(proposal.proposal).join(", ")}): ${lowerFirst(unnamedSelectionOf(proposal, status))}`
+    : `Proposal ${pendingApprovalId} with ${proposalSummaryOf(proposal.proposal)}: ${lowerFirst(status)}`;
+};
+
 export const conversationEntryOf = (
-  {
-    pendingApprovalId,
-    kind,
-    toolName,
-    summary,
-    trustLevel,
-  }: Pick<
-    PendingApproval,
-    "pendingApprovalId" | "kind" | "toolName" | "summary" | "trustLevel"
-  >,
+  approval: CallEntrySubject | ProposalEntrySubject,
   status: string
-) =>
-  trustLevel === "untrusted"
+) => {
+  if (isChoiceProposal(approval)) {
+    return proposalEntryOf(approval, status);
+  }
+  const { pendingApprovalId, kind, toolName, summary, trustLevel } = approval;
+  return trustLevel === "untrusted"
     ? `${nounOf(kind)} ${pendingApprovalId} (${toolName}): ${lowerFirst(statusWithoutReason(status))}`
     : `${nounOf(kind)} for ${summary}: ${lowerFirst(status)}`;
+};
 
 const hasExpired = (approval: PendingApproval, now: DateTime.Utc) =>
   approval.state === "expired" ||

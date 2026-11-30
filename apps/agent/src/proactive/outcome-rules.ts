@@ -1,4 +1,3 @@
-import type { ApprovalAnswer } from "../event.ts";
 import type { JournalEntry } from "../journal/journal.ts";
 import type { ProactiveOutcome } from "../personal-agent/storage-values.ts";
 
@@ -34,11 +33,11 @@ export const outcomeOfConnectedTurn = (
 };
 
 export const outcomeOfProposalAnswer = (
-  answer: ApprovalAnswer
+  runsCalls: boolean
 ): {
   readonly outcome: ProactiveOutcome;
   readonly replaces: readonly ProactiveOutcome[];
 } =>
-  answer === "approve"
+  runsCalls
     ? { outcome: "acted", replaces: ["replied"] }
     : { outcome: "replied", replaces: [] };

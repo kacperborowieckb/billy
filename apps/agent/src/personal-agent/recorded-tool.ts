@@ -68,6 +68,7 @@ export type RecordedToolDefinition<
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
+  readonly undoable?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
 };
 
@@ -163,6 +164,14 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
+    ...(definition.undoable === undefined
+      ? {}
+      : {
+          undoable: {
+            isInput: Schema.is(definition.inputSchema),
+            holds: definition.undoable,
+          },
+        }),
     ...(definition.marksItsWorkUntrusted === undefined
       ? {}
       : {

@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-11-30
 
+Partly superseded: [0058](0058-choice-proposals.md) changes "Term", "Limit", and the rejected option "A separate propose tool": Billy also offers a Proposal with `make_proposal` in the main Conversation.
+
 Partly superseded: [0055](0055-auto-review-of-proposals.md) changes "Otherwise denied": in an `untrusted` run of a Turn that can propose, a write becomes a Proposal after Auto-review.
 
 Partly superseded: [0056](0056-outcomes-of-proactive-proposals.md) changes "Who can propose": a Proactive Turn proposes too.

@@ -15,12 +15,15 @@ const cut = (text: string, maxCharacters: number) => {
     : `${characters.slice(0, maxCharacters).join("")}...`;
 };
 
-export const quotedServiceText = (text: string, maxCharacters: number) => {
-  const shown = text
+export const shownLineTextOf = (text: string) =>
+  text
     .replaceAll(invisibleCharacters, "")
     .replaceAll(spacesAndControlCharacters, " ")
     .replaceAll(charactersThatCanFakeTheEndOfAQuote, "'")
     .trim();
+
+export const quotedServiceText = (text: string, maxCharacters: number) => {
+  const shown = shownLineTextOf(text);
   return shown === "" ? undefined : `"${cut(shown, maxCharacters)}"`;
 };
 

@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -12,6 +13,7 @@ import { valueIn } from "../check-values.ts";
 import {
   pendingApprovalKinds,
   pendingApprovalStates,
+  proposalActionStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
 import {
@@ -29,9 +31,9 @@ export const pendingApprovals = sqliteTable(
     position: integer("position").notNull(),
     turnEventId: text("turn_event_id").notNull(),
     toolCallId: text("tool_call_id").notNull(),
-    toolName: text("tool_name").notNull(),
-    frozenInput: text("frozen_input").notNull(),
-    summary: text("summary").notNull(),
+    toolName: text("tool_name"),
+    frozenInput: text("frozen_input"),
+    summary: text("summary"),
     trustLevel: text("trust_level", { enum: trustLevels })
       .notNull()
       .default("untrusted"),
@@ -48,6 +50,8 @@ export const pendingApprovals = sqliteTable(
     origin: text("origin")
       .notNull()
       .default(encodeApprovalOrigin(ownerMessageBurstOrigin)),
+    proposal: text("proposal"),
+    selectedChoice: integer("selected_choice"),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),
@@ -71,7 +75,33 @@ export const pendingApprovals = sqliteTable(
     ),
     check(
       "pending_approvals_draft_check",
-      sql`${table.state} <> 'draft' OR (${table.channelMessageId} IS NULL AND ${table.result} IS NULL)`
+      sql`${table.state} <> 'draft' OR (${table.channelMessageId} IS NULL AND ${table.result} IS NULL AND ${table.selectedChoice} IS NULL)`
+    ),
+    check(
+      "pending_approvals_call_check",
+      sql`(${table.kind} = 'choice_proposal') = (${table.toolName} IS NULL) AND (${table.toolName} IS NULL) = (${table.frozenInput} IS NULL) AND (${table.toolName} IS NULL) = (${table.summary} IS NULL)`
+    ),
+    check(
+      "pending_approvals_proposal_check",
+      sql`(${table.kind} = 'choice_proposal') = (${table.proposal} IS NOT NULL) AND (${table.kind} = 'choice_proposal' OR ${table.selectedChoice} IS NULL)`
+    ),
+  ]
+);
+
+export const proposalActionRuns = sqliteTable(
+  "proposal_action_runs",
+  {
+    pendingApprovalId: text("pending_approval_id").notNull(),
+    actionIndex: integer("action_index").notNull(),
+    state: text("state", { enum: proposalActionStates }).notNull(),
+    result: text("result"),
+    startedAt: text("started_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pendingApprovalId, table.actionIndex] }),
+    check(
+      "proposal_action_runs_state_check",
+      valueIn(table.state, proposalActionStates)
     ),
   ]
 );

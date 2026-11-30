@@ -2,8 +2,8 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { decodePendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
-import { decodePendingApproval } from "./pending-approvals.ts";
 
 export const openApprovals = Effect.gen(function* openApprovalsEffect() {
   const { database } = yield* AgentStorage;

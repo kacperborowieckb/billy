@@ -7,6 +7,7 @@ import { declineLabel } from "../../mcp/mcp-server-question-text.ts";
 import type {
   ApprovalRequest,
   ShownApproval,
+  ShownProposal,
   ShownServerQuestion,
 } from "../channel.ts";
 
@@ -82,6 +83,41 @@ const serverQuestionRowsOf = (
   ],
 ];
 
+const rejectButton = (
+  text: string,
+  pendingApprovalId: string
+): InlineKeyboardButton => ({
+  text,
+  callback_data: approvalCallbackData("reject", pendingApprovalId),
+});
+
+const detailsButton = (
+  text: string,
+  pendingApprovalId: string
+): InlineKeyboardButton => ({
+  text,
+  callback_data: detailsCallbackData(pendingApprovalId),
+});
+
+const proposalRowsOf = (
+  { choiceLabels, offersReject, offersDetails }: ShownProposal,
+  pendingApprovalId: string
+): KeyboardRows => {
+  const codeButtons = [
+    ...(offersReject ? [rejectButton("Reject", pendingApprovalId)] : []),
+    ...(offersDetails ? [detailsButton("Details", pendingApprovalId)] : []),
+  ];
+  return [
+    ...choiceLabels.map((choiceLabel, choice) => [
+      {
+        text: choiceLabel,
+        callback_data: choiceCallbackData(choice, pendingApprovalId),
+      },
+    ]),
+    ...(codeButtons.length === 0 ? [] : [codeButtons]),
+  ];
+};
+
 const rowsOf = (
   { pendingApprovalId, serverQuestion }: ApprovalRequest,
   index: number,
@@ -98,14 +134,8 @@ const rowsOf = (
         text: label("Approve"),
         callback_data: approvalCallbackData("approve", pendingApprovalId),
       },
-      {
-        text: label("Reject"),
-        callback_data: approvalCallbackData("reject", pendingApprovalId),
-      },
-      {
-        text: label("Details"),
-        callback_data: detailsCallbackData(pendingApprovalId),
-      },
+      rejectButton(label("Reject"), pendingApprovalId),
+      detailsButton(label("Details"), pendingApprovalId),
     ],
   ];
 };
@@ -145,10 +175,13 @@ const blockOf = (
   pendingApprovalIds: rows.map(({ pendingApprovalId }) => pendingApprovalId),
 });
 
-export const approvalBlocksOf = (
+const gateBlocksOf = (
   approvals: readonly ApprovalRequest[],
   textLimit: number
 ): readonly ApprovalBlock[] => {
+  if (approvals.length === 0) {
+    return [];
+  }
   const rows = approvals.map((approval, index): ApprovalRow => ({
     line: lineOf(approval, index, approvals),
     buttons: rowsOf(approval, index, approvals),
@@ -172,6 +205,30 @@ export const approvalBlocksOf = (
   blocks.push(blockOf(header, open));
   return blocks;
 };
+
+const proposalBlockOf = (
+  approval: ApprovalRequest,
+  proposal: ShownProposal
+): ApprovalBlock => ({
+  text: lineOf(approval, 0, [approval]),
+  keyboard: proposalRowsOf(proposal, approval.pendingApprovalId),
+  pendingApprovalIds: [approval.pendingApprovalId],
+});
+
+const isGateApproval = ({ proposal }: ApprovalRequest) =>
+  proposal === undefined;
+
+export const approvalBlocksOf = (
+  approvals: readonly ApprovalRequest[],
+  textLimit: number
+): readonly ApprovalBlock[] => [
+  ...gateBlocksOf(approvals.filter(isGateApproval), textLimit),
+  ...approvals.flatMap((approval) =>
+    approval.proposal === undefined
+      ? []
+      : [proposalBlockOf(approval, approval.proposal)]
+  ),
+];
 
 const callbackDataPattern =
   /^(?<answer>approve|reject|decline|choose(?<choice>\d)):(?<id>[A-Za-z0-9_-]{12})$/u;
@@ -277,7 +334,19 @@ const shapesByDecreasingDetail: readonly (AnsweredShape | typeof omitted)[] = [
   omitted,
 ];
 
-export const editedApprovalBlockOf = (
+const editedProposalBlockOf = (
+  approval: ShownApproval,
+  proposal: ShownProposal
+): ApprovalBlock => ({
+  text: shownLineOf(approval, 0, [approval]),
+  keyboard:
+    approval.status === undefined
+      ? proposalRowsOf(proposal, approval.pendingApprovalId)
+      : [],
+  pendingApprovalIds: [approval.pendingApprovalId],
+});
+
+const editedGateBlockOf = (
   turnApprovals: readonly ShownApproval[],
   channelMessageId: string,
   textLimit: number
@@ -313,4 +382,23 @@ export const editedApprovalBlockOf = (
       .flatMap(({ approval, index }) => rowsOf(approval, index, turnApprovals)),
     pendingApprovalIds: shown.map(({ approval }) => approval.pendingApprovalId),
   };
+};
+
+export const editedApprovalBlockOf = (
+  turnApprovals: readonly ShownApproval[],
+  channelMessageId: string,
+  textLimit: number
+): ApprovalBlock => {
+  const proposalMessage = turnApprovals.find(
+    (approval) =>
+      approval.channelMessageId === channelMessageId &&
+      approval.proposal !== undefined
+  );
+  return proposalMessage?.proposal === undefined
+    ? editedGateBlockOf(
+        turnApprovals.filter(isGateApproval),
+        channelMessageId,
+        textLimit
+      )
+    : editedProposalBlockOf(proposalMessage, proposalMessage.proposal);
 };

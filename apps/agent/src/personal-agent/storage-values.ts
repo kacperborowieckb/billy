@@ -11,7 +11,12 @@ export const approvalAnswers = [
   "decline",
 ] as const;
 
-export const pendingApprovalKinds = ["approval", "server_question"] as const;
+export const callApprovalKinds = ["approval", "server_question"] as const;
+
+export const pendingApprovalKinds = [
+  ...callApprovalKinds,
+  "choice_proposal",
+] as const;
 
 export const retiredAllowRuleEndReasons = [
   "expired",
@@ -27,6 +32,8 @@ export const approvalRunResults = [
   "unconfirmed",
   "asked",
 ] as const;
+
+export const proposalActionStates = ["started", ...approvalRunResults] as const;
 
 export const inboxStates = ["pending", "done", "failed"] as const;
 
@@ -190,6 +197,7 @@ export const pendingApprovalStates = [
   "failed",
   "unconfirmed",
   "asked",
+  "withdrawn",
 ] as const;
 
 export const modelTurnTasks = ["reply", "scheduled_task", "proactive"] as const;

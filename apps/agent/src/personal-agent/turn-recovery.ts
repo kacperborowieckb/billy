@@ -86,7 +86,7 @@ export interface Recovery<
     kind: FailureKind | undefined
   ) => Effect.Effect<string | undefined, unknown, NoticeRequirements>;
   readonly replyTo?: InboxEvent;
-  readonly keepsDraftsOfToolCall?: string;
+  readonly keepsDraftsOfToolCalls?: readonly string[];
 }
 
 export const ownerMessageRecovery = (burst: Burst) => ({
@@ -200,12 +200,12 @@ const settleState = Effect.fnUntraced(function* settleState<
 const settleDrafts = Effect.fnUntraced(function* settleDrafts(
   event: InboxEvent,
   state: DeliveryState,
-  keptToolCallId: string | undefined
+  keptToolCallIds: readonly string[] | undefined
 ) {
   const pendingApprovals = yield* PendingApprovals;
   yield* state._tag === "Unconfirmed"
     ? pendingApprovals.openUnconfirmedDrafts(event.eventId)
-    : pendingApprovals.dropDrafts(event.eventId, keptToolCallId);
+    : pendingApprovals.dropDrafts(event.eventId, keptToolCallIds);
 });
 
 export const settleFromJournal = Effect.fnUntraced(function* settleFromJournal<
@@ -219,7 +219,7 @@ export const settleFromJournal = Effect.fnUntraced(function* settleFromJournal<
   const entries = yield* journal.readForEvent(event.eventId);
   const state = deliveryStateOfEntries(entries);
 
-  yield* settleDrafts(event, state, recovery.keepsDraftsOfToolCall);
+  yield* settleDrafts(event, state, recovery.keepsDraftsOfToolCalls);
   if (state._tag !== "Unsent") {
     yield* recordConversation(event, state, recovery);
   }

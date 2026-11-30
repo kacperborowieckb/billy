@@ -2,7 +2,10 @@ import { Cause, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import type {
+  ApprovedToolCall,
+  PendingApproval,
+} from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { failureReasonOf } from "../mcp/mcp-failure.ts";
 import {
@@ -83,33 +86,38 @@ export interface ApprovedRun {
   readonly serverAnswer: AnsweredServerQuestion | undefined;
 }
 
+export interface ApprovedCallRun extends ApprovedRun {
+  readonly call: ApprovedToolCall;
+}
+
 export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
   settings: ApprovalAnswerSettings,
   approval: PendingApproval,
-  { answerEventId, serverAnswer }: ApprovedRun
+  { call, answerEventId, serverAnswer }: ApprovedCallRun
 ) {
+  const { callId, toolName, frozenInput, expectedFingerprint } = call;
   const redactor = yield* Redactor;
   const turnTools = yield* turnToolsOf(settings, approval);
   const couldNotStart = (reason: string) =>
     approvalPathLog({
       pendingApprovalId: approval.pendingApprovalId,
       step: "run_could_not_start",
-      toolName: approval.toolName,
+      toolName,
       reason,
     });
   if (Option.isNone(turnTools)) {
     yield* couldNotStart("turn_gone");
     return failedRun(turnGoneReason);
   }
-  const tool = toolNamed(turnTools.value, approval.toolName);
+  const tool = toolNamed(turnTools.value, toolName);
   if (tool === undefined) {
     yield* couldNotStart("tool_gone");
     return failedRun(toolGoneReason);
   }
   return yield* tool
-    .executeApproved(approval.frozenInput, {
-      toolCallId: approval.pendingApprovalId,
-      expectedFingerprint: approval.expectedFingerprint ?? undefined,
+    .executeApproved(frozenInput, {
+      toolCallId: callId,
+      expectedFingerprint,
       questionTurn: {
         turnEventId: answerEventId,
         trustLevel: approval.trustLevel,
@@ -135,7 +143,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
         approvalPathLog({
           pendingApprovalId: approval.pendingApprovalId,
           step: "run_failed_unexpectedly",
-          toolName: approval.toolName,
+          toolName,
           result: "failed",
           reason: failureReasonOf(Cause.squash(cause)),
         }).pipe(Effect.as(failedRun(unexpectedToolFailureMessage)))

@@ -3,18 +3,19 @@ import { Effect } from "effect";
 import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
 import {
   approvalUnavailableRefusal,
-  draftApproval,
   proposalLimitRefusal,
 } from "../approval/draft-approval.ts";
 import type {
   ApprovalDrafting,
   DraftOutcome,
 } from "../approval/draft-approval.ts";
+import { draftApproval } from "../approval/draft-pending-approval.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import {
   proposalDecisionAfterReview,
   reviewStoppedReason,
 } from "../approval/tool-gate.ts";
+import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import type { CallReview } from "../model-gateway/tool-approval.ts";
@@ -23,7 +24,11 @@ import { approvalResultOf } from "./step-closing.ts";
 import type { ClosingResult } from "./step-closing.ts";
 
 export type ApprovalAsking =
-  | { readonly _tag: "AskOwner"; readonly expiryMillis: number }
+  | {
+      readonly _tag: "AskOwner";
+      readonly expiryMillis: number;
+      readonly maxProposals: number;
+    }
   | {
       readonly _tag: "Propose";
       readonly expiryMillis: number;
@@ -39,7 +44,7 @@ interface ApprovalStep {
   readonly sourceConnections: readonly string[];
   readonly tools: AgentTools;
   readonly callReview: CallReview;
-  readonly earlierDraftCount: number;
+  readonly earlierDrafts: readonly DraftApproval[];
 }
 
 const refused = (reason: string) =>
@@ -70,17 +75,32 @@ const draftReviewedProposal = Effect.fnUntraced(function* draftReviewedProposal(
   );
 });
 
+const isOverChoiceProposalLimit = (
+  { tools, earlierDrafts }: Pick<ApprovalStep, "tools" | "earlierDrafts">,
+  maxProposals: number,
+  { name }: ApprovalRequestedCall
+) =>
+  toolNamed(tools, name)?.offeredActionTools !== undefined &&
+  earlierDrafts.filter(({ proposal }) => proposal !== undefined).length >=
+    maxProposals;
+
 const draftOrRefusal = (
-  { asking, callReview, earlierDraftCount, ...turn }: ApprovalStep,
+  { asking, callReview, earlierDrafts, ...turn }: ApprovalStep,
   call: ApprovalRequestedCall
 ) => {
   if (asking._tag === "Unavailable") {
     return refused(approvalUnavailableRefusal);
   }
   if (asking._tag === "AskOwner") {
-    return draftApproval({ ...turn, expiryMillis: asking.expiryMillis }, call);
+    return isOverChoiceProposalLimit(
+      { tools: turn.tools, earlierDrafts },
+      asking.maxProposals,
+      call
+    )
+      ? refused(proposalLimitRefusal(asking.maxProposals))
+      : draftApproval({ ...turn, expiryMillis: asking.expiryMillis }, call);
   }
-  if (earlierDraftCount >= asking.maxProposals) {
+  if (earlierDrafts.length >= asking.maxProposals) {
     return refused(proposalLimitRefusal(asking.maxProposals));
   }
   const drafting = {
@@ -102,10 +122,7 @@ export const answerApprovalRequests = Effect.fnUntraced(
     const results: ClosingResult[] = [];
     for (const call of calls) {
       const drafted = yield* draftOrRefusal(
-        {
-          ...step,
-          earlierDraftCount: step.earlierDraftCount + drafts.length,
-        },
+        { ...step, earlierDrafts: [...step.earlierDrafts, ...drafts] },
         call
       );
       if (drafted._tag === "Drafted") {

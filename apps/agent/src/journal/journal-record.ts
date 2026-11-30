@@ -207,11 +207,19 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     pendingApprovalId: Schema.String,
     toolName: Schema.String,
     serverQuestion: Schema.optionalKey(ServerQuestionJournalFields),
+    proposal: Schema.optionalKey(
+      Schema.Struct({
+        choices: Schema.Array(
+          Schema.Struct({ toolNames: Schema.Array(Schema.String) })
+        ),
+      })
+    ),
   },
   ApprovalAnswered: {
     eventId: Schema.String,
     pendingApprovalId: Schema.String,
     answer: Schema.Literals(approvalAnswers),
+    choice: Schema.optionalKey(Schema.Int),
     serverQuestion: Schema.optionalKey(
       Schema.Struct({
         ...ServerQuestionJournalFields.fields,
@@ -228,6 +236,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     pendingApprovalId: Schema.String,
     result: Schema.Literals(approvalRunResults),
     reason: Schema.optionalKey(Schema.String),
+    actionIndex: Schema.optionalKey(Schema.Int),
   },
   McpToolCalled: {
     eventId: Schema.String,

@@ -1,6 +1,6 @@
 import { Context, Effect } from "effect";
 
-import type { DraftRequest } from "../approval/draft-insert.ts";
+import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -20,7 +20,8 @@ import { AgentStorage } from "./agent-storage.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
 const drafting =
-  (pendingApprovals: PendingApprovals["Service"]) => (request: DraftRequest) =>
+  (pendingApprovals: PendingApprovals["Service"]) =>
+  (request: CallDraftRequest) =>
     pendingApprovals.draft(request).pipe(Effect.orDie);
 
 const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {

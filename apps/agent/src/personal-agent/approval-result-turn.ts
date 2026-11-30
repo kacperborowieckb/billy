@@ -3,8 +3,20 @@ import { Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
+import {
+  approvedCallsOf,
+  isChoiceProposal,
+  selectedChoiceOf,
+  toolNamesOf,
+} from "../approval/pending-approval.ts";
+import type {
+  ApprovedToolCall,
+  CallApproval,
+  ChoiceProposal,
+  PendingApproval,
+} from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import { proposalSummaryOf } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
@@ -67,10 +79,10 @@ const outputOfRun = (outcome: ApprovalRunOutcome): ToolResultPart["output"] => {
 
 export const approvedCallSteps = (
   {
-    pendingApprovalId,
+    callId,
     toolName,
     frozenInput,
-  }: Pick<PendingApproval, "pendingApprovalId" | "toolName" | "frozenInput">,
+  }: Pick<ApprovedToolCall, "callId" | "toolName" | "frozenInput">,
   outcome: ApprovalRunOutcome
 ): readonly ModelMessage[] => [
   {
@@ -78,7 +90,7 @@ export const approvedCallSteps = (
     content: [
       {
         type: "tool-call",
-        toolCallId: pendingApprovalId,
+        toolCallId: callId,
         toolName,
         input: frozenInput,
       },
@@ -89,7 +101,7 @@ export const approvedCallSteps = (
     content: [
       {
         type: "tool-result",
-        toolCallId: pendingApprovalId,
+        toolCallId: callId,
         toolName,
         output: outputOfRun(outcome),
       },
@@ -100,35 +112,45 @@ export const approvedCallSteps = (
 export const recordApprovedCallSteps = Effect.fnUntraced(
   function* recordApprovedCallSteps(
     eventId: string,
-    approval: PendingApproval,
+    call: ApprovedToolCall,
     outcome: ApprovalRunOutcome
   ) {
     const progress = yield* TurnProgress;
     const redactor = yield* Redactor;
     yield* progress.recordSteps(
       eventId,
-      approvedCallSteps(approval, outcome).map((message) =>
+      approvedCallSteps(call, outcome).map((message) =>
         redactor.redactMessage(message)
       )
     );
   }
 );
 
-const summaryForModel = ({
-  summary,
-  trustLevel,
-}: Pick<PendingApproval, "summary" | "trustLevel">) =>
-  trustLevel === "untrusted" ? markUntrustedContent(summary) : summary;
+const textForModel = (
+  text: string,
+  trustLevel: PendingApproval["trustLevel"]
+) => (trustLevel === "untrusted" ? markUntrustedContent(text) : text);
 
 export const serverAnswerResultLine =
   "Code sent the call to the service again once, with this answer. The call and its outcome follow. Tell the Owner what happened, from that outcome only. If the service reports that the Owner denied it, do not try the action again with another write tool.";
 
-const openingOf = (
-  approval: Pick<
-    PendingApproval,
-    "pendingApprovalId" | "toolName" | "serverAnswer" | "serverQuestion"
-  >
-) => {
+type CallResultSubject = Pick<
+  CallApproval,
+  | "pendingApprovalId"
+  | "kind"
+  | "toolName"
+  | "summary"
+  | "trustLevel"
+  | "serverAnswer"
+  | "serverQuestion"
+>;
+
+type ProposalResultSubject = Pick<
+  ChoiceProposal,
+  "pendingApprovalId" | "kind" | "proposal" | "selectedChoice" | "trustLevel"
+>;
+
+const openingOf = (approval: CallResultSubject) => {
   const tool = storedToolNameOf(approval.toolName);
   const { serverAnswer, serverQuestion } = approval;
   return serverAnswer === null || serverQuestion === null
@@ -136,25 +158,34 @@ const openingOf = (
     : `The Owner answered Server Question ${approval.pendingApprovalId} (${tool}) with ${answerTextOf(serverQuestion, serverAnswer)}:`;
 };
 
+const callResultLinesOf = (approval: CallResultSubject) => [
+  openingOf(approval),
+  textForModel(approval.summary, approval.trustLevel),
+  approval.serverAnswer === null
+    ? "Code ran the approved call once. The call and its outcome follow. Tell the Owner what happened, from that outcome only."
+    : serverAnswerResultLine,
+];
+
+const proposalResultLinesOf = (proposal: ProposalResultSubject) => {
+  const choice = selectedChoiceOf(proposal);
+  return [
+    `The Owner tapped a button of your Proposal ${proposal.pendingApprovalId}:`,
+    textForModel(
+      proposalSummaryOf({ choices: choice === undefined ? [] : [choice] }),
+      proposal.trustLevel
+    ),
+    "Code ran the actions of that button once. The calls and their outcomes follow. Tell the Owner what happened, from those outcomes only.",
+  ];
+};
+
 export const approvalResultInput = (
-  approval: Pick<
-    PendingApproval,
-    | "pendingApprovalId"
-    | "toolName"
-    | "summary"
-    | "trustLevel"
-    | "serverAnswer"
-    | "serverQuestion"
-  >
+  approval: CallResultSubject | ProposalResultSubject
 ): ModelMessage => ({
   role: "user",
-  content: [
-    openingOf(approval),
-    summaryForModel(approval),
-    approval.serverAnswer === null
-      ? "Code ran the approved call once. The call and its outcome follow. Tell the Owner what happened, from that outcome only."
-      : serverAnswerResultLine,
-  ].join("\n"),
+  content: (isChoiceProposal(approval)
+    ? proposalResultLinesOf(approval)
+    : callResultLinesOf(approval)
+  ).join("\n"),
 });
 
 export const approvalRunOf = Effect.fnUntraced(function* approvalRunOf(
@@ -178,7 +209,7 @@ const approvalResultRecovery = (approval: PendingApproval) => ({
   session: mainConversation,
   trustLevel: approval.trustLevel,
   inputs: [approvalResultInput(approval)],
-  keepsDraftsOfToolCall: approval.pendingApprovalId,
+  keepsDraftsOfToolCalls: approvedCallsOf(approval).map(({ callId }) => callId),
 });
 
 const settleResultTurn = Effect.fnUntraced(function* settleResultTurn(
@@ -232,7 +263,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
     yield* approvalPathLog({
       pendingApprovalId: approval.pendingApprovalId,
       step: "result_turn_without_tools",
-      toolName: approval.toolName,
+      toolName: toolNamesOf(approval).join(", "),
     });
     yield* inbox.markDone([event]);
     return;

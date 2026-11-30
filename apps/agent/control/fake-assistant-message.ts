@@ -10,6 +10,7 @@ import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
 import { fakeKeepMessage, fakeKeepPrefix } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
+import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
 import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
@@ -116,6 +117,9 @@ export const fakeAssistantMessage = (
   }
   if (isFakeOpenLoopMessage(ownerText)) {
     return fakeOpenLoopMessage(ownerText, toolResult);
+  }
+  if (isFakeOffer(ownerText)) {
+    return fakeOfferMessage(ownerText, toolResult);
   }
   return ownerText.startsWith(fakeKeepPrefix)
     ? fakeKeepMessage(ownerText, toolResult)

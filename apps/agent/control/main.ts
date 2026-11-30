@@ -205,7 +205,7 @@ const request = Command.make(
     ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
-        "After the messages, press Approve on the newest message with buttons, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: '."
+        "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: '."
       ),
       Flag.withDefault(false)
     ),

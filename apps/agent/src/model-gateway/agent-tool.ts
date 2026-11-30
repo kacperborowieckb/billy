@@ -50,6 +50,11 @@ export interface AgentTool extends GatedTool {
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
+  readonly isUndoable: (input: unknown) => boolean;
+  readonly offeredActionTools?: AgentTools;
+  readonly decodedInputOf: (
+    input: unknown
+  ) => Effect.Effect<unknown, ToolFailed>;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
   readonly expectedFingerprintOf: (input: unknown) => string | undefined;
   readonly chosenInputOf?: (
@@ -102,9 +107,18 @@ export type ToolApproval<Input> =
       readonly riskClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
       readonly approvalExpiryMillis?: undefined;
+      readonly offeredActionTools?: undefined;
+    }
+  | {
+      readonly riskClass: "needsApproval";
+      readonly offeredActionTools: AgentTools;
+      readonly riskClassOfInput?: undefined;
+      readonly approvalSummary?: undefined;
+      readonly approvalExpiryMillis?: undefined;
     }
   | {
       readonly riskClass: RiskClass;
+      readonly offeredActionTools?: undefined;
       readonly riskClassOfInput?: InputRiskClass<Input>;
       readonly approvalSummary: InputApprovalSummary<Input>;
       readonly approvalExpiryMillis?: number;
@@ -183,6 +197,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly ownerSummary?: InputOwnerSummary<Input>;
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
+  readonly undoable?: InputCheck<Input>;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly execute: (
     input: Input,
@@ -282,6 +297,11 @@ export const agentTool = <Input, Output>(
     description: definition.description,
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
     executeApproved: executeApprovedOf(definition, classified),
+    decodedInputOf: (input) => validatedInput(definition.inputSchema, input),
+    isUndoable: inputCheckOf(definition.undoable),
+    ...(definition.offeredActionTools === undefined
+      ? {}
+      : { offeredActionTools: definition.offeredActionTools }),
     ...classified,
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,

@@ -1,115 +1,94 @@
-import { and, asc, eq, gt, inArray, ne, notInArray } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { and, asc, eq, gt, inArray, notInArray } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ApprovalMessage } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
-import {
-  encodeServerAnswer,
-  ServerAnswerSchema,
-  ServerQuestionSchema,
-  valueCodeOf,
-} from "../mcp/mcp-server-question.ts";
+import { encodeServerAnswer, valueCodeOf } from "../mcp/mcp-server-question.ts";
 import type {
   ServerAnswer,
   ServerQuestion,
 } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import {
-  pendingApprovalKinds,
-  pendingApprovalStates,
-  trustLevels,
-} from "../personal-agent/storage-values.ts";
 import type {
   ApprovalAnswering,
   ApprovalRunRecord,
 } from "./approval-answering.ts";
-import { ApprovalOriginSchema } from "./approval-origin.ts";
-import { encodeFrozenInput, insertDraft } from "./draft-insert.ts";
-import type { DraftRequest } from "./draft-insert.ts";
+import { outcomeResultText, runRecordOf } from "./approval-run-record.ts";
+import { insertDraft } from "./draft-insert.ts";
+import type {
+  CallDraftRequest,
+  DraftRequest,
+  ProposalDraftRequest,
+} from "./draft-insert.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
+import {
+  journalFieldsOf,
+  openedRecordFieldsOf,
+} from "./pending-approval-journal.ts";
+import {
+  decodeOpenedApproval,
+  decodePendingApproval,
+  isChoiceProposal,
+} from "./pending-approval.ts";
+import type { CallApproval, PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
-
-export const PendingApprovalSchema = Schema.Struct({
-  pendingApprovalId: Schema.String,
-  kind: Schema.Literals(pendingApprovalKinds),
-  serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
-  serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
-  turnEventId: Schema.String,
-  toolCallId: Schema.String,
-  toolName: Schema.String,
-  frozenInput: Schema.fromJsonString(Schema.Unknown),
-  summary: Schema.String,
-  ownerSummary: Schema.NullOr(Schema.String),
-  trustLevel: Schema.Literals(trustLevels),
-  state: Schema.Literals(pendingApprovalStates),
-  createdAt: Schema.String,
-  expiresAt: Schema.String,
-  channelMessageId: Schema.NullOr(Schema.String),
-  result: Schema.NullOr(Schema.String),
-  reviewerReason: Schema.NullOr(Schema.String),
-  expectedFingerprint: Schema.NullOr(Schema.String),
-  origin: Schema.fromJsonString(ApprovalOriginSchema),
-});
-
-export type PendingApproval = typeof PendingApprovalSchema.Type;
-
-export const decodePendingApproval = Schema.decodeUnknownSync(
-  PendingApprovalSchema
-);
-
-const decodeOpened = Schema.decodeUnknownSync(
-  PendingApprovalSchema.mapFields((fields) => ({
-    pendingApprovalId: fields.pendingApprovalId,
-    toolName: fields.toolName,
-    serverQuestion: fields.serverQuestion,
-  }))
-);
+import { pendingApprovalIdOfCallId } from "./proposal.ts";
+import type { ProposalOffer } from "./proposal.ts";
 
 const openedColumns = {
   pendingApprovalId: pendingApprovals.pendingApprovalId,
+  kind: pendingApprovals.kind,
   toolName: pendingApprovals.toolName,
   serverQuestion: pendingApprovals.serverQuestion,
+  proposal: pendingApprovals.proposal,
 };
-
-const journalFieldsOf = ({
-  catalogId,
-  tool,
-  form,
-}: Pick<ServerQuestion, "catalogId" | "tool" | "form">) => ({
-  catalogId,
-  tool,
-  field: form.field,
-});
 
 export interface SentDrafts {
   readonly turnEventId: string;
   readonly approvalMessages: readonly ApprovalMessage[];
 }
-
-export interface DraftApproval {
-  readonly pendingApprovalId: string;
-  readonly summary: string;
-  readonly ownerSummary?: string | undefined;
-  readonly reviewerReason?: string | undefined;
-  readonly serverQuestion?: ServerQuestion | undefined;
-}
+export type DraftApproval =
+  | {
+      readonly pendingApprovalId: string;
+      readonly summary: string;
+      readonly ownerSummary?: string | undefined;
+      readonly reviewerReason?: string | undefined;
+      readonly serverQuestion?: ServerQuestion | undefined;
+      readonly proposal?: undefined;
+    }
+  | {
+      readonly pendingApprovalId: string;
+      readonly proposal: ProposalOffer;
+      readonly reviewerReason?: string | undefined;
+    };
 
 export interface ApprovalAnswerRequest extends ApprovalAnswering {
+  readonly kind: PendingApproval["kind"];
+  readonly runsCalls: boolean;
+  readonly selectedChoice?: number | undefined;
   readonly serverAnswer?: ServerAnswer | undefined;
 }
 
-const draftApprovalOf = (row: PendingApproval): DraftApproval => ({
-  pendingApprovalId: row.pendingApprovalId,
-  summary: row.summary,
-  ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
-  ...(row.reviewerReason === null
-    ? {}
-    : { reviewerReason: row.reviewerReason }),
-  ...(row.serverQuestion === null
-    ? {}
-    : { serverQuestion: row.serverQuestion }),
-});
+export const draftApprovalOf = (row: PendingApproval): DraftApproval => {
+  const shared = {
+    pendingApprovalId: row.pendingApprovalId,
+    ...(row.reviewerReason === null
+      ? {}
+      : { reviewerReason: row.reviewerReason }),
+  };
+  if (isChoiceProposal(row)) {
+    return { ...shared, proposal: row.proposal };
+  }
+  return {
+    ...shared,
+    summary: row.summary,
+    ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
+    ...(row.serverQuestion === null
+      ? {}
+      : { serverQuestion: row.serverQuestion }),
+  };
+};
 
 const draftsOfTurn = (turnEventId: string) =>
   and(
@@ -117,35 +96,37 @@ const draftsOfTurn = (turnEventId: string) =>
     eq(pendingApprovals.state, "draft")
   );
 
-const outcomeResultText = (outcome: ApprovalRunRecord["outcome"]) => {
-  switch (outcome.result) {
-    case "executed": {
-      return encodeFrozenInput(outcome.output ?? null);
-    }
-    case "failed": {
-      return outcome.reason;
-    }
-    default: {
-      return null;
-    }
-  }
-};
-
 const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
 
-  const draft = Effect.fnUntraced(function* draft(request: DraftRequest) {
+  const insertNewDraft = Effect.fnUntraced(function* insertNewDraft(
+    request: DraftRequest
+  ) {
     const pendingApprovalId = newPendingApprovalId();
     yield* insertDraft(database, pendingApprovalId, request);
-    return {
-      pendingApprovalId,
-      summary: request.summary,
-      ownerSummary: request.ownerSummary,
-      reviewerReason: request.reviewerReason,
-      serverQuestion: request.serverQuestion,
-    } satisfies DraftApproval;
+    return pendingApprovalId;
   });
+
+  const draft = (request: CallDraftRequest) =>
+    insertNewDraft(request).pipe(
+      Effect.map((pendingApprovalId): DraftApproval => ({
+        pendingApprovalId,
+        summary: request.summary,
+        ownerSummary: request.ownerSummary,
+        reviewerReason: request.reviewerReason,
+        serverQuestion: request.serverQuestion,
+      }))
+    );
+
+  const draftProposal = (request: ProposalDraftRequest) =>
+    insertNewDraft(request).pipe(
+      Effect.map((pendingApprovalId): DraftApproval => ({
+        pendingApprovalId,
+        proposal: request.proposal,
+        reviewerReason: request.reviewerReason,
+      }))
+    );
 
   const forTurn = (turnEventId: string) =>
     database
@@ -161,15 +142,14 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     turnEventId: string,
     opened: readonly unknown[]
   ) {
-    for (const row of opened.map((returned) => decodeOpened(returned))) {
+    for (const row of opened.map((returned) =>
+      decodeOpenedApproval(returned)
+    )) {
       yield* journal.append({
         _tag: "ApprovalPending",
         eventId: turnEventId,
         pendingApprovalId: row.pendingApprovalId,
-        toolName: row.toolName,
-        ...(row.serverQuestion === null
-          ? {}
-          : { serverQuestion: journalFieldsOf(row.serverQuestion) }),
+        ...openedRecordFieldsOf(row),
       });
     }
   });
@@ -202,16 +182,17 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const openDrafts = (sent: SentDrafts) =>
     database.transaction(() => openSentDrafts(sent));
 
-  const dropDrafts = (turnEventId: string, keptToolCallId?: string) =>
+  const dropDrafts = (
+    turnEventId: string,
+    keptToolCallIds: readonly string[] = []
+  ) =>
     database
       .delete(pendingApprovals)
       .where(
-        keptToolCallId === undefined
-          ? draftsOfTurn(turnEventId)
-          : and(
-              draftsOfTurn(turnEventId),
-              ne(pendingApprovals.toolCallId, keptToolCallId)
-            )
+        and(
+          draftsOfTurn(turnEventId),
+          notInArray(pendingApprovals.toolCallId, [...keptToolCallIds])
+        )
       )
       .pipe(Effect.asVoid);
 
@@ -243,30 +224,31 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const answerPending = Effect.fnUntraced(function* answerPending({
     eventId,
     pendingApprovalId,
+    kind,
     answer,
+    runsCalls,
+    selectedChoice,
     serverAnswer,
   }: ApprovalAnswerRequest) {
     const now = DateTime.formatIso(yield* DateTime.now);
     const answered = yield* database
       .update(pendingApprovals)
       .set({
-        state: answer === "reject" ? "rejected" : "approved",
+        state: runsCalls ? "approved" : "rejected",
+        selectedChoice: selectedChoice ?? null,
         serverAnswer:
           serverAnswer === undefined ? null : encodeServerAnswer(serverAnswer),
       })
       .where(
         and(
           eq(pendingApprovals.pendingApprovalId, pendingApprovalId),
-          eq(
-            pendingApprovals.kind,
-            serverAnswer === undefined ? "approval" : "server_question"
-          ),
+          eq(pendingApprovals.kind, kind),
           eq(pendingApprovals.state, "pending"),
           gt(pendingApprovals.expiresAt, now)
         )
       )
       .returning(openedColumns);
-    const [row] = answered.map((returned) => decodeOpened(returned));
+    const [row] = answered.map((returned) => decodeOpenedApproval(returned));
     if (row === undefined) {
       return false;
     }
@@ -275,7 +257,10 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       eventId,
       pendingApprovalId,
       answer,
-      ...(row.serverQuestion === null || serverAnswer === undefined
+      ...(selectedChoice === undefined ? {} : { choice: selectedChoice }),
+      ...(isChoiceProposal(row) ||
+      row.serverQuestion === null ||
+      serverAnswer === undefined
         ? {}
         : {
             serverQuestion: {
@@ -291,7 +276,12 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     database
       .select({ pendingApprovalId: pendingApprovals.pendingApprovalId })
       .from(pendingApprovals)
-      .where(inArray(pendingApprovals.pendingApprovalId, [...toolCallIds]))
+      .where(
+        inArray(
+          pendingApprovals.pendingApprovalId,
+          toolCallIds.map(pendingApprovalIdOfCallId)
+        )
+      )
       .pipe(
         Effect.map(
           (rows) =>
@@ -315,12 +305,16 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         )
       )
       .orderBy(asc(pendingApprovals.position));
-    const questions = rows.map((row) => decodePendingApproval(row));
+    const questions = rows
+      .map((row) => decodePendingApproval(row))
+      .filter((approval) => !isChoiceProposal(approval));
     const madeByAnsweredRun = yield* answeredIdsAmong(
       questions.map(({ toolCallId }) => toolCallId)
     );
+    const isMadeByAnsweredRun = ({ toolCallId }: CallApproval) =>
+      madeByAnsweredRun.has(pendingApprovalIdOfCallId(toolCallId));
     const madeInThisTurn = questions
-      .filter(({ toolCallId }) => !madeByAnsweredRun.has(toolCallId))
+      .filter((question) => !isMadeByAnsweredRun(question))
       .map(({ pendingApprovalId }) => pendingApprovalId);
     yield* database
       .update(pendingApprovals)
@@ -328,19 +322,13 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       .where(inArray(pendingApprovals.pendingApprovalId, madeInThisTurn));
     return questions.map((question) =>
       draftApprovalOf(
-        madeByAnsweredRun.has(question.toolCallId)
-          ? question
-          : { ...question, trustLevel }
+        isMadeByAnsweredRun(question) ? question : { ...question, trustLevel }
       )
     );
   });
 
-  const recordRun = Effect.fnUntraced(function* recordRun({
-    eventId,
-    pendingApprovalId,
-    outcome,
-  }: ApprovalRunRecord) {
-    yield* database
+  const settleApproved = ({ pendingApprovalId, outcome }: ApprovalRunRecord) =>
+    database
       .update(pendingApprovals)
       .set({
         state: outcome.result,
@@ -352,17 +340,18 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           eq(pendingApprovals.state, "approved")
         )
       );
-    yield* journal.append({
-      _tag: "ApprovalRun",
-      eventId,
-      pendingApprovalId,
-      result: outcome.result,
-      ...(outcome.result === "failed" ? { reason: outcome.reason } : {}),
-    });
+
+  const recordRun = Effect.fnUntraced(function* recordRun(
+    run: ApprovalRunRecord
+  ) {
+    yield* settleApproved(run);
+    yield* journal.append(runRecordOf(run));
   });
 
   return {
     draft,
+    draftProposal,
+    settleApproved,
     forTurn,
     openDrafts,
     dropDrafts,

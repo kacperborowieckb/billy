@@ -1,0 +1,38 @@
+import type { ApprovalRequest, ShownProposal } from "../channels/channel.ts";
+import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
+import { shownSummaryOf } from "./approval-summary.ts";
+import type { DraftApproval } from "./pending-approvals.ts";
+import { isQuickOffer, shownProposalLinesOf } from "./proposal.ts";
+import type { ProposalOffer } from "./proposal.ts";
+
+const shownProposalOf = (offer: ProposalOffer): ShownProposal => {
+  const quick = isQuickOffer(offer);
+  return {
+    choiceLabels: offer.choices.map(({ name }) => name),
+    offersReject: !quick && offer.choices.length === 1,
+    offersDetails: !quick,
+  };
+};
+
+export const approvalRequestOf = (draft: DraftApproval): ApprovalRequest => {
+  const { pendingApprovalId, reviewerReason } = draft;
+  const shared = {
+    pendingApprovalId,
+    ...(reviewerReason === undefined ? {} : { reviewerReason }),
+  };
+  if (draft.proposal !== undefined) {
+    return {
+      ...shared,
+      summary: shownProposalLinesOf(draft.proposal),
+      proposal: shownProposalOf(draft.proposal),
+    };
+  }
+  const { serverQuestion } = draft;
+  return {
+    ...shared,
+    ...shownSummaryOf(draft),
+    ...(serverQuestion === undefined
+      ? {}
+      : { serverQuestion: shownServerQuestionOf(serverQuestion) }),
+  };
+};
