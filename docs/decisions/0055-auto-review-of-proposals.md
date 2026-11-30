@@ -4,11 +4,11 @@ Status: accepted
 
 Date: 2026-11-30
 
-Issue [#374](https://github.com/kacperborowieckb/billy/issues/374), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0052](0052-proposals.md) and [0039](0039-auto-review.md).
+Issue [#374](https://github.com/kacperborowieckb/billy/issues/374), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0039](0039-auto-review.md), [0040](0040-source-connections.md), and [0052](0052-proposals.md).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
-- [0052](0052-proposals.md), "Otherwise denied": in an `untrusted` run the gate denies a write, and Auto-review does not see it. "Trust Level of the decision": only the gate and the stored level of a write in the same model step as the first untrusted result.
+- [0052](0052-proposals.md), "Otherwise denied": in an `untrusted` run the gate denies a write, and Auto-review does not see it. A Turn that cannot propose keeps that rule.
 - [0039](0039-auto-review.md), "When the reviewer runs": a `needsApproval`-class call never goes to the reviewer. "Side Sessions": `allow` runs the call, and every other answer denies it. Both change for a Proposal only.
 - [0040](0040-source-connections.md): a call to a Connection that is not a source never goes to the reviewer. This changes for a Proposal only.
 
