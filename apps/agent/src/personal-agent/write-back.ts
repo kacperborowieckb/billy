@@ -206,7 +206,13 @@ const callsThatNeedTheOwnerOf = (steps: readonly ModelMessage[]) => {
   );
 };
 
-const runLineOf = (steps: readonly ModelMessage[]) => {
+const proposedTextOf = (approvalLine: string) =>
+  `proposed, waits for the Owner's answer: ${approvalLine}`;
+
+const runLineOf = (
+  steps: readonly ModelMessage[],
+  proposedApprovalLines: readonly string[]
+) => {
   const succeeded = succeededCallsOf(steps);
   const needsTheOwner = [...new Set(callsThatNeedTheOwnerOf(steps))];
   const changes = succeeded
@@ -230,6 +236,7 @@ const runLineOf = (steps: readonly ModelMessage[]) => {
       ? []
       : [`done in this run: ${changes.join(", ")}`]),
     ...(sources.length === 0 ? [] : [`read: ${sources.join(", ")}`]),
+    ...proposedApprovalLines.map(proposedTextOf),
     ...(needsTheOwner.length === 0
       ? []
       : [`not done, needs the Owner's answer: ${needsTheOwner.join(", ")}`]),
@@ -241,13 +248,18 @@ export interface WriteBack {
   readonly marker: WriteBackMarker;
   readonly text: string;
   readonly steps: readonly ModelMessage[];
+  readonly proposedApprovalLines: readonly string[];
 }
 
 export const writeBackMessageOf = ({
   marker,
   text,
   steps,
+  proposedApprovalLines,
 }: WriteBack): ModelMessage => ({
   role: "assistant",
-  content: [`${markerText(marker)} ${text}`, ...runLineOf(steps)].join("\n"),
+  content: [
+    `${markerText(marker)} ${text}`,
+    ...runLineOf(steps, proposedApprovalLines),
+  ].join("\n"),
 });

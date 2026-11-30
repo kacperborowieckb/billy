@@ -57,3 +57,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0051: Web Search is our own tool with one destination](0051-web-search.md)
 - [0052: A Side Session run sends a Proposal](0052-proposals.md)
 - [0053: Quote only when needed, and react to acknowledgements](0053-quote-only-when-needed-and-react-to-acknowledgements.md)
+- [0054: The Write-back names each Proposal that waits](0054-write-back-names-proposals.md)

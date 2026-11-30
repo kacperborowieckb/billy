@@ -6,6 +6,7 @@ import {
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
@@ -272,6 +273,7 @@ const inAgent = async <A, E>(
     | Journal
     | OperatorMetrics
     | OwnerChannelConversation
+    | PendingApprovals
     | Redactor
     | Schedules
     | StoredFormLimits
