@@ -75,6 +75,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
   const chatActions = fakeChatActions();
   const reactions = fakeReactions();
   const modelCalls: FakeModelCall[] = [];
+  const modelRequestOwnerTexts: string[] = [];
   const pendingJudgeVerdicts = [...judgeVerdicts];
   const pendingReviewAnswers = [...reviewAnswers];
   const reviews: FakeReview[] = [];
@@ -132,6 +133,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
+    modelRequestOwnerTexts.push(lastOwnerText(completion.messages));
     if (lastOwnerText(completion.messages).startsWith(unavailableModelPrefix)) {
       sendJson(response, 429, {
         error: { message: "The fake model is unavailable for this message" },
@@ -221,6 +223,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     chatActions: chatActions.list,
     reactions: reactions.list,
     modelCalls: () => [...modelCalls],
+    modelRequestOwnerTexts: () => [...modelRequestOwnerTexts],
     reviews: () => [...reviews],
   };
 });

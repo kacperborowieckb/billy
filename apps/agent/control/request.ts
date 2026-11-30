@@ -151,6 +151,7 @@ export const requestReply = ({
     for (const group of messageGroups({ messages, burst, forward })) {
       const callsBefore = fakes.modelCalls().length;
       const callsForMessage = () => fakes.modelCalls().slice(callsBefore);
+      const requestsBefore = fakes.modelRequestOwnerTexts().length;
       const chatActionsBefore = fakes.chatActions().length;
       lines.push(
         ...(yield* sendMessages(url, secrets.TELEGRAM_WEBHOOK_SECRET, group))
@@ -167,9 +168,10 @@ export const requestReply = ({
         firstReplyTimeout: replyTimeout,
         nextPartTimeout,
         replyTurnCalledModel: Effect.sync(() =>
-          callsForMessage().some((call) =>
-            call.lastUserMessage.includes(message)
-          )
+          fakes
+            .modelRequestOwnerTexts()
+            .slice(requestsBefore)
+            .some((ownerText) => ownerText.includes(message))
         ),
         answeredWithoutText: Effect.sync(() =>
           answeredWithoutText({
