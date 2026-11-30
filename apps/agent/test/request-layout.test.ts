@@ -18,7 +18,9 @@ import {
   fakeModel,
   fakeTelegram,
   lastUserTextOf,
-  proposalRulePhrases,
+  mainConversationRulePhrases,
+  offeredChangeRulePhrase,
+  sideSessionRulePhrases,
   resetFakes,
   scriptModel,
   systemTextOf,
@@ -180,7 +182,13 @@ describe("The request of an Owner message Turn", () => {
     expect(firstOwnerSecondTurn).toBe(firstOwnerFirstTurn);
     expect(secondOwner).toBe(firstOwnerFirstTurn);
     expect(firstOwnerFirstTurn).not.toContain("Current local time");
-    for (const phrase of proposalRulePhrases) {
+    for (const phrase of [
+      ...mainConversationRulePhrases,
+      offeredChangeRulePhrase,
+    ]) {
+      expect(firstOwnerFirstTurn).toContain(phrase);
+    }
+    for (const phrase of sideSessionRulePhrases) {
       expect(firstOwnerFirstTurn).not.toContain(phrase);
     }
     expect(firstOwnerFirstTurn).not.toContain("Europe/Warsaw");

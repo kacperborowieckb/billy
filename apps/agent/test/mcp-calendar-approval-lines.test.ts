@@ -12,6 +12,7 @@ import {
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
   fakeMcpLimits,
   fakeMcpServer,
@@ -373,10 +374,10 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     scriptModel([
       { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
       {
-        callTool: "set_schedule",
+        callTool: setScheduleToolName,
         input: {
-          prompt: "Cancel the dentist",
-          due: { _tag: "After", minutes: 1 },
+          action: { _tag: "RunPrompt", prompt: "Cancel the dentist" },
+          repeat: { _tag: "Daily", time: "09:00" },
         },
       },
       { say: "I will check it." },
@@ -388,7 +389,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
       await agentOf(ownerId),
       async (instance, state) => {
         state.storage.sql.exec(
-          "UPDATE schedules SET next_due_at = ?",
+          "UPDATE schedules SET next_due_at = ? WHERE set_by = 'owner'",
           new Date(Date.now() - 5000).toISOString()
         );
         await instance.fireDueSchedules();
@@ -408,5 +409,8 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
       "pending_approvals.owner_summary",
     ]);
     expect(everyPrompt()).not.toContain("Dentist");
+    expect(await valuesOfColumn(ownerId, "schedules.set_by")).toContain(
+      "owner"
+    );
   });
 });

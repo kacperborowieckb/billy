@@ -35,8 +35,10 @@ import {
   holdModel,
   resetFakes,
   scriptModel,
+  mainConversationRulePhrases,
   instructionsAndContextOf,
-  proposalRulePhrases,
+  offeredChangeRulePhrase,
+  sideSessionRulePhrases,
   ownerTextsOf,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -241,8 +243,11 @@ describe("the system prompt of a Scheduled Task Turn", () => {
     expect(instructionsAndContext).toContain(
       `set this Schedule at ${setAt} (Europe/Warsaw)`
     );
-    for (const phrase of proposalRulePhrases) {
+    for (const phrase of [...sideSessionRulePhrases, offeredChangeRulePhrase]) {
       expect(instructionsAndContext).toContain(phrase);
+    }
+    for (const phrase of mainConversationRulePhrases) {
+      expect(instructionsAndContext).not.toContain(phrase);
     }
     expect(instructionsAndContext).not.toContain("You cannot change anything.");
   });

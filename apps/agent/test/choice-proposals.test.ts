@@ -71,11 +71,13 @@ import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
+  mainConversationRulePhrases,
   fakeBurstWait,
   fakeModel,
   fakeReviewerModel,
   fakeTelegram,
   holdModel,
+  offeredChangeRulePhrase,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -265,6 +267,8 @@ const tap = async ({ userId, ownerId, proposal, choice = 0 }: Tap) => {
   );
   await idleInbox(ownerId);
 };
+
+const inPromptJson = (text: string) => JSON.stringify(text).slice(1, -1);
 
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
@@ -705,6 +709,12 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(alreadyAnsweredNotice);
     expect(reply).toContain(`${proposal.pending_approval_id}.0`);
     expect(reply).toContain("The Owner tapped a button of your Proposal");
+    for (const phrase of [
+      ...mainConversationRulePhrases,
+      offeredChangeRulePhrase,
+    ]) {
+      expect(reply).toContain(inPromptJson(phrase));
+    }
     expect(reply).toContain('"alreadyClosed":false');
     expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
       text: 'Drop it:\n- Done: Close the Open Loop of Note "buy milk" as dropped\nSelected "Drop it", done',

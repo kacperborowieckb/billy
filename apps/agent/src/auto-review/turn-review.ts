@@ -22,7 +22,7 @@ export const refusedByReviewReason = (reason: string | undefined) =>
   [
     "A safety check refused this call, so it did not run.",
     ...(reason === undefined ? [] : [`Its reason: ${reason}`]),
-    "Do not try it again. Tell the Owner that you did not do it.",
+    "Do not try it again, and do not offer it. Tell the Owner that you did not do it.",
   ].join(" ");
 
 export const reviewStoppedNotice =
