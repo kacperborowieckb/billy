@@ -33,6 +33,7 @@ import {
   runTraceRetentionWhenDue,
 } from "../tracing/trace-retention.ts";
 import { workerLogs } from "../tracing/worker-logs.ts";
+import type { WebSearch } from "../web-search/web-search.ts";
 import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
@@ -50,7 +51,13 @@ import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn } from "./turn.ts";
 
 export type TurnServices = Layer.Layer<
-  Channel | McpHubPort | ModelGateway | OperatorMetrics | Redactor | Reviewer,
+  | Channel
+  | McpHubPort
+  | ModelGateway
+  | OperatorMetrics
+  | Redactor
+  | Reviewer
+  | WebSearch,
   unknown,
   UsageLedger
 >;

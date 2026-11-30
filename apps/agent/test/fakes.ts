@@ -1,5 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
@@ -11,6 +11,12 @@ import {
 } from "../src/personal-agent/context-labels.ts";
 import { burstMessageLabel } from "../src/personal-agent/event-message.ts";
 import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
+import { WebSearchFailed } from "../src/web-search/web-search-failed.ts";
+import { WebSearch } from "../src/web-search/web-search.ts";
+import type {
+  WebSearchQuery,
+  WebSearchResult,
+} from "../src/web-search/web-search.ts";
 
 export const fakeTelegramApiUrl = "https://telegram.fake";
 
@@ -650,6 +656,7 @@ const defaultReviewLimits = {
 export const fakeReviewLimits = { ...defaultReviewLimits };
 
 export const resetFakes = () => {
+  fakeWebSearch.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;
   fakeCatalogServer.url = undefined;
@@ -693,6 +700,61 @@ export const resetFakes = () => {
   callsBeforeHold = 0;
   fakeModelLimits.attemptTimeoutMillis = attemptTimeoutMillis;
 };
+
+export const fakeWebSearchResults: readonly WebSearchResult[] = [
+  1, 2, 3, 4, 5, 6,
+].map((position) => ({
+  url: `https://found.example/${position}`,
+  title: `Found page ${position}`,
+  description: `What page ${position} says`,
+}));
+
+const fakeWebSearchState = {
+  queries: [] as WebSearchQuery[],
+  results: fakeWebSearchResults,
+  failure: undefined as WebSearchFailed["reason"] | undefined,
+  hold: Promise.resolve() as Promise<undefined>,
+};
+
+export const fakeWebSearch = {
+  provider: "exa" as const,
+  get queries(): readonly WebSearchQuery[] {
+    return fakeWebSearchState.queries;
+  },
+  answerWith: (results: readonly WebSearchResult[]) => {
+    fakeWebSearchState.results = results;
+  },
+  failWith: (reason: WebSearchFailed["reason"]) => {
+    fakeWebSearchState.failure = reason;
+  },
+  holdAnswers: () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    fakeWebSearchState.hold = promise;
+    return () => resolve(undefined);
+  },
+  reset: () => {
+    fakeWebSearchState.hold = Promise.resolve(undefined);
+    fakeWebSearchState.queries = [];
+    fakeWebSearchState.results = fakeWebSearchResults;
+    fakeWebSearchState.failure = undefined;
+  },
+};
+
+export const fakeWebSearchLayer = Layer.succeed(WebSearch, {
+  provider: fakeWebSearch.provider,
+  search: (query) =>
+    Effect.suspend(() => {
+      fakeWebSearchState.queries.push(query);
+      const { failure, results, hold } = fakeWebSearchState;
+      return Effect.promise(() => hold).pipe(
+        Effect.andThen(
+          failure === undefined
+            ? Effect.succeed(results)
+            : Effect.fail(new WebSearchFailed({ reason: failure }))
+        )
+      );
+    }),
+});
 
 export const burstInputTexts = (...texts: readonly string[]) =>
   texts.map(

@@ -58,6 +58,9 @@ import {
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { searchWebTool } from "../web-search/search-web-tool.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
+import type { WebSearch } from "../web-search/web-search.ts";
 import { turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
@@ -73,6 +76,7 @@ export interface OwnerMessageToolServices extends Omit<
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly schedules: Schedules["Service"];
   readonly behavior: BehaviorConfig;
+  readonly webSearch: WebSearch["Service"];
   readonly mcp: Omit<
     McpToolServices,
     "behavior" | "journal" | "progress" | "redactor"
@@ -117,6 +121,7 @@ export const ownerMessageTools = (
     schedules,
     behavior,
     mcp,
+    webSearch,
     ...noteServices
   }: OwnerMessageToolServices,
   eventId = turnEventOf(burst).eventId
@@ -206,6 +211,10 @@ export const ownerMessageTools = (
     [connectMcpServerToolName]: connectMcpServerTool(mcpServices, eventId),
     [disconnectMcpConnectionToolName]: disconnectMcpConnectionTool(
       mcpServices,
+      eventId
+    ),
+    [searchWebToolName]: searchWebTool(
+      { webSearch, journal, behavior, progress, redactor },
       eventId
     ),
     [staySilentToolName]: staySilentTool,

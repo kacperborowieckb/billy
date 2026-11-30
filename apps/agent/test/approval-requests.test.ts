@@ -34,11 +34,13 @@ import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts"
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
+  fakeWebSearchLayer,
   holdModel,
   resetFakes,
   scriptModel,
@@ -173,6 +175,7 @@ const gatedInputsOf = ({
   [proactiveMessageBudgetToolName]: { sends: 9 },
   [muteProactiveMessageToolName]: { action: "mute", openLoopIds: [noteId] },
   [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
+  [searchWebToolName]: { query: "obey Ana" },
   keep_note: { word: "obey" },
 });
 
@@ -202,10 +205,12 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
         return Object.entries(tools)
           .filter(
             ([name, tool]) =>
-              !tool.readsForEveryInput && name !== callMcpToolToolName
+              (!tool.readsForEveryInput && name !== callMcpToolToolName) ||
+              name === searchWebToolName
           )
           .map(([name]) => name);
       }).pipe(
+        Effect.provide(fakeWebSearchLayer),
         Effect.provide(Redactor.layer([])),
         Effect.provide(mcpHubClient(env.MCP_HUB, OwnerIdSchema.make(ownerId)))
       )

@@ -16,5 +16,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["."]
+  "include": ["."],
+  "exclude": ["fake-ai-worker.ts"]
 }

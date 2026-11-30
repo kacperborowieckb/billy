@@ -18,6 +18,7 @@ import type {
   ReplyTurnTrace,
   ScheduledTaskTurnTrace,
 } from "../tracing/turn-trace.ts";
+import { tracedToolCallOf } from "../web-search/web-search-trace.ts";
 import type { InboxEvent, ScheduleFiredEvent } from "./inbox.ts";
 import type { OutcomeKind } from "./storage-values.ts";
 
@@ -76,7 +77,7 @@ const traceStepsOf = (
   redactor: Redactor["Service"]
 ): ReplyTurnTrace["steps"] =>
   stepsOf(outcome).map((step) => ({
-    toolCalls: step.toolCalls.map((call) => ({
+    toolCalls: step.toolCalls.map(tracedToolCallOf).map((call) => ({
       callId: call.callId,
       name: call.name,
       input: redactor.redact(call.input),

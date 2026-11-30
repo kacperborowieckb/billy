@@ -16,6 +16,7 @@ import type {
   RequestPartKind,
 } from "../personal-agent/storage-values.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { tracedMessageOf } from "../web-search/web-search-trace.ts";
 import type { Redactor } from "./redactor.ts";
 
 export const SentConversationRowsSchema = Schema.Struct({
@@ -124,7 +125,9 @@ export const tracedRequestOf = Effect.fnUntraced(function* tracedRequestOf(
       ownerContextHash,
       conversationRows: yield* sentConversationRowsOf(sent.rows),
       tailHash: yield* messagesHashOf(sent.tail),
-      tail: sent.tail.map((message) => redactor.redactMessage(message)),
+      tail: sent.tail.map((message) =>
+        redactor.redactMessage(tracedMessageOf(message))
+      ),
     },
     parts: [
       {

@@ -32,6 +32,7 @@ import {
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import { fakeWebSearchLayer } from "./fakes.ts";
 
 const readTools = new Set([
   "search_notes",
@@ -45,6 +46,7 @@ const readTools = new Set([
   "react",
   "quiet_hours",
   "proactive_message_budget",
+  "search_web",
 ]);
 
 const expectedRiskClassOf = (toolName: string): RiskClass =>
@@ -87,6 +89,7 @@ const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
             scheduledTask: scheduledTaskTools("event-1", services),
           };
         }).pipe(
+          Effect.provide(fakeWebSearchLayer),
           Effect.provide(Redactor.layer([env.AI_GATEWAY_TOKEN])),
           Effect.provide(
             mcpHubClient(env.MCP_HUB, OwnerIdSchema.make("risk-class-owner"))

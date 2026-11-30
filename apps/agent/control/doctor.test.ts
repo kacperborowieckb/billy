@@ -70,6 +70,35 @@ describe("doctor", () => {
     expect(report).not.toContain(secretValues.TELEGRAM_BOT_TOKEN);
   });
 
+  it.each([
+    {
+      name: "no Workers AI binding",
+      change: ['"ai": { "binding": "AI" },', ""],
+      line: "problem  Workers AI binding AI: not bound",
+    },
+    {
+      name: "no Web Search provider",
+      change: ['"WEB_SEARCH_PROVIDER": "ceramic",', ""],
+      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
+    },
+    {
+      name: "an unknown Web Search provider",
+      change: [
+        '"WEB_SEARCH_PROVIDER": "ceramic",',
+        '"WEB_SEARCH_PROVIDER": "google",',
+      ],
+      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
+    },
+  ])("reports $name as a problem", ({ change: [from = "", to = ""], line }) => {
+    const shipped = readFileSync(wranglerConfigPath, "utf-8");
+    const config = shipped.replace(from, to);
+    const diagnosis = diagnose(instanceWith({ config, devVars: secretValues }));
+
+    expect(config).not.toBe(shipped);
+    expect(isHealthy(diagnosis)).toBe(false);
+    expect(renderDiagnosis(diagnosis)).toContain(line);
+  });
+
   it("reports a Personal Agent without SQLite storage as a problem", () => {
     const config = readFileSync(wranglerConfigPath, "utf-8").replace(
       '"new_sqlite_classes"',

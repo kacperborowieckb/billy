@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import nodePath from "node:path";
 
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { unstable_getVarsForDev, unstable_readConfig } from "wrangler";
 
+import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
 import { hitRateFindings } from "./hit-rate.ts";
 import type { HitRateResult } from "./hit-rate.ts";
 
@@ -22,6 +23,8 @@ const personalAgentBinding = "PERSONAL_AGENT";
 const personalAgentClass = "PersonalAgent";
 const directoryBinding = "DIRECTORY";
 const operatorMetricsBinding = "OPERATOR_METRICS";
+const aiBinding = "AI";
+const webSearchProviderVar = "WEB_SEARCH_PROVIDER";
 
 const WranglerConfigSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
@@ -51,6 +54,10 @@ const WranglerConfigSchema = Schema.Struct({
       })
     )
   ),
+  ai: Schema.optional(
+    Schema.Struct({ binding: Schema.optional(Schema.String) })
+  ),
+  vars: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
   secrets: Schema.optional(
     Schema.Struct({ required: Schema.optional(Schema.Array(Schema.String)) })
   ),
@@ -100,6 +107,24 @@ const checkDirectory = (config: WranglerConfig) => {
   );
 };
 
+const checkAi = (config: WranglerConfig) =>
+  finding(
+    config.ai?.binding === aiBinding,
+    `Workers AI binding ${aiBinding}: ${config.ai?.binding === aiBinding ? "bound" : "not bound"}`
+  );
+
+const decodeWebSearchProvider = Schema.decodeUnknownOption(
+  Schema.Literals(webSearchProviders)
+);
+
+const checkWebSearchProvider = (config: WranglerConfig) => {
+  const provider = decodeWebSearchProvider(config.vars?.[webSearchProviderVar]);
+  return finding(
+    Option.isSome(provider),
+    `${webSearchProviderVar}: ${Option.getOrElse(provider, () => `missing or not one of ${webSearchProviders.join(", ")}`)}`
+  );
+};
+
 export const operatorMetricsDatasetOf = (configPath: string) =>
   readWranglerConfig(configPath).analytics_engine_datasets?.find(
     (candidate) => candidate.binding === operatorMetricsBinding
@@ -137,6 +162,8 @@ export const diagnose = (configPath: string): Diagnosis => {
       ),
       checkPersonalAgent(config),
       checkDirectory(config),
+      checkAi(config),
+      checkWebSearchProvider(config),
     ],
     secrets: checkSecrets(config, configPath),
   };
