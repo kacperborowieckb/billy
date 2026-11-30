@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect";
+
 const invisibleCharacters =
   /[\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
@@ -21,3 +23,21 @@ export const quotedServiceText = (text: string, maxCharacters: number) => {
     .trim();
   return shown === "" ? undefined : `"${cut(shown, maxCharacters)}"`;
 };
+
+const decodeRecord = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
+);
+
+const decodeText = Schema.decodeUnknownOption(Schema.String);
+
+export const quotedFieldIn = (
+  resultText: string,
+  field: string,
+  maxCharacters: number
+): Option.Option<string> =>
+  decodeRecord(resultText).pipe(
+    Option.flatMap((record) => decodeText(record[field])),
+    Option.flatMap((text) =>
+      Option.fromNullishOr(quotedServiceText(text, maxCharacters))
+    )
+  );

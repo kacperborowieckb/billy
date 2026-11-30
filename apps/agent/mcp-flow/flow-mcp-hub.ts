@@ -1,8 +1,13 @@
+import {
+  createFakeCalendar,
+  fakeCalendarOrigin,
+} from "../control/mcp-flow/fake-calendar.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import {
   createFakeNotion,
   fakeNotionOrigin,
 } from "../control/mcp-flow/fake-notion.ts";
+import { flowOperatorClient } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { McpHub } from "../src/mcp/mcp-hub.ts";
 import type { FetchFunction } from "../src/mcp/mcp-outbound-guard.ts";
 import {
@@ -14,6 +19,11 @@ const fakeNotion = createFakeNotion();
 
 const testServers = createFlowTestServers();
 
+const fakeCalendar = createFakeCalendar({
+  ...flowOperatorClient,
+  method: "client_secret_basic",
+});
+
 const changedTools = new Set<string>();
 
 export class FlowMcpHub extends McpHub {
@@ -24,6 +34,9 @@ export class FlowMcpHub extends McpHub {
     const { origin } = new URL(request.url);
     if (origin === flowTestServerOrigin) {
       return await testServers.fetch(request);
+    }
+    if (origin === fakeCalendarOrigin) {
+      return await fakeCalendar.fetch(request);
     }
     return origin === fakeNotionOrigin
       ? await this.notion.fetch(request)
@@ -45,6 +58,8 @@ export class FlowMcpHub extends McpHub {
   }
 
   serverCalls() {
-    return Promise.resolve(JSON.stringify(this.notion.calls));
+    return Promise.resolve(
+      JSON.stringify([...this.notion.calls, ...fakeCalendar.calls])
+    );
   }
 }

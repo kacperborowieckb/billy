@@ -44,6 +44,19 @@ const expectedLines = [
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
   'McpConnectionAdded {"catalogId":"client_test_server"}',
   'McpConnectionAdded {"catalogId":"api_key_test_server"}',
+  'McpConnectionAdded {"catalogId":"google_calendar"}',
+  "ApprovalPending",
+  '"answer":"reject"',
+  "ApprovalPending",
+  '"answer":"approve"',
+  'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","riskClass":"read","status":"done"}',
+  '"result":"executed"',
+  'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","riskClass":"read","status":"done"}',
+  "ApprovalPending",
+  '"answer":"reject"',
+  'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","riskClass":"read","status":"failed"}',
+  "ApprovalPending",
+  '"answer":"reject"',
 ];
 
 const firstMissingInOrder = (

@@ -36,6 +36,10 @@ import {
   fakeWebSearchPrefix,
 } from "./fake-web-search.ts";
 import {
+  fakeCalendarMessage,
+  isFakeCalendarMessage,
+} from "./mcp-flow/fake-calendar-model.ts";
+import {
   fakeNotionAnswerMessage,
   fakeNotionMessage,
   isFakeNotionAnswer,
@@ -72,6 +76,9 @@ export const fakeAssistantMessage = (
   }
   if (isFakeNotionAnswer(ownerText)) {
     return fakeNotionAnswerMessage(toolResult);
+  }
+  if (isFakeCalendarMessage(ownerText)) {
+    return fakeCalendarMessage(ownerText, toolResult);
   }
   if (isFakeConnectMessage(ownerText)) {
     return fakeConnectMessage(ownerText, toolResult);

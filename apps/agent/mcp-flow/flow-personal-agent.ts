@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 
+import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
+import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
@@ -17,6 +19,7 @@ import {
 
 const flowCatalog: McpCatalog = [
   pinnedToFakeNotion(notionCatalogEntry.tools.map(({ name }) => name)),
+  pinnedToFakeCalendar(calendarCatalogEntry.tools.map(({ name }) => name)),
   clientTestMcpCatalogEntry(flowTestServerUrl),
   apiKeyTestMcpCatalogEntry(flowTestServerUrl),
 ];
