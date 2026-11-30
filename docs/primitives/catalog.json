@@ -216,7 +216,9 @@
         "docs/decisions/0039-auto-review.md",
         "docs/decisions/0027-actions-and-approval.md",
         "docs/decisions/0046-annotation-risk-classes.md",
-        "docs/decisions/0047-auto-review-edit-by-id.md"
+        "docs/decisions/0047-auto-review-edit-by-id.md",
+        "docs/decisions/0052-proposals.md",
+        "docs/decisions/0055-auto-review-of-proposals.md"
       ]
     },
     {
