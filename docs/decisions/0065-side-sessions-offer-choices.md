@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-11-30
 
-Issue [#402](https://github.com/kacperborowieckb/billy/issues/402), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0052](0052-proposals.md), [0056](0056-outcomes-of-proactive-proposals.md), [0058](0058-choice-proposals.md), [0061](0061-auto-review-of-choices.md), [0062](0062-local-changes-as-actions.md), and [0064](0064-service-calls-as-actions.md).
+Issue [#402](https://github.com/kacperborowieckb/billy/issues/402), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0015](0015-scheduled-task-turn.md), [0020](0020-follow-ups-set-by-the-agent.md), [0052](0052-proposals.md), [0056](0056-outcomes-of-proactive-proposals.md), [0058](0058-choice-proposals.md), [0061](0061-auto-review-of-choices.md), [0062](0062-local-changes-as-actions.md), and [0064](0064-service-calls-as-actions.md).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
@@ -12,9 +12,10 @@ It supersedes these rules. All other rules of the named records stay in force.
 - [0056](0056-outcomes-of-proactive-proposals.md), "Outcome": "Approve is `acted`, and Reject is `replied`." For a Proposal with Choices, a tap on a Choice with actions is `acted`. A tap on a Choice with no action and a tap on Reject are `replied`. The result of the actions does not change it.
 - [0056](0056-outcomes-of-proactive-proposals.md), "No new Outcome": "A Pending Approval that the approved call or its reply Turn makes is not a Proposal." The reply Turn can make a Proposal with `make_proposal`. That Proposal belongs to no Proactive Message, so a tap on it records no Outcome.
 - [0052](0052-proposals.md), "Other calls do not change": a local change in a Side Session can only run or be denied. It can now also be offered. A direct call keeps its rules.
-- [0058](0058-choice-proposals.md), "The tool": `make_proposal` is in an Owner message Turn and in the reply Turn after an answer.
+- [0058](0058-choice-proposals.md), "The tool": `make_proposal` is in an Owner message Turn and in the reply Turn after an answer. It is now also in a Scheduled Task Turn and a Proactive Turn.
 - [0062](0062-local-changes-as-actions.md), "Context of a tap": code resolves each action with the tool of the drafting Turn. In a Side Session, code resolves it with the tool of a tap.
 - [0015](0015-scheduled-task-turn.md), "Tools": the Turn also gets `list_open_loops` and `make_proposal`.
+- [0020](0020-follow-ups-set-by-the-agent.md), "Who set it" and "Deviation from the ticket wording": in a proactive Turn every `set_schedule` call is a follow-up, and code refuses a Schedule of the Owner there. These rules now cover only a direct call. An offered call follows the rules of a tap.
 
 ## Decision
 
@@ -40,7 +41,7 @@ The Brief and a Scheduled Task find old Open Loops and could only name them. The
 
 ## Known limits
 
-- The model can set `ownerAskedForSchedule` in an offered call of a run in which the Owner asked for nothing. After the tap, that Schedule also runs in Quiet Hours and does not count against the Budget. Its line does not say follow-up.
+- The model can set `ownerAskedForSchedule` in an offered call of a run in which the Owner asked for nothing. After the tap, that Schedule also runs in Quiet Hours and does not count against the send Budget. Its line does not say follow-up.
 - The schema of `make_proposal` adds input tokens to each Side Session, which count against the daily token Budgets.
 - A Side Session does not list the open Approvals, so it can offer again a change that an earlier Proposal still offers.
 - No real model run shows when a real model offers in a run ([0037](0037-agent-merge-and-automations.md)).
