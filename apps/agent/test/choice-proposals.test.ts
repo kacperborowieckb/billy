@@ -64,8 +64,8 @@ import {
   untrustedContentOpening,
 } from "../src/notes/note.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
 import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
+import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -1237,13 +1237,40 @@ const offeredAfterOutsideText = async (
   return { ownerId, noteIds };
 };
 
+const offeredWithTwoActionsFirst = async (
+  userId: number,
+  reviews: readonly ScriptedReview[]
+) => {
+  const { ownerId, noteIds } = await untrustedOwnerWithTasks(
+    userId,
+    "buy milk",
+    "call Ana",
+    "pay rent"
+  );
+  const [milk = "", call = "", rent = ""] = noteIds;
+  scriptReviewer(reviews);
+  scriptModel([
+    offerMenu(
+      choice("Drop two", closeAction(milk), closeAction(call)),
+      choice("Drop rent", closeAction(rent)),
+      choice("Keep all")
+    ),
+    { say: "These are old." },
+  ]);
+  await say(userId, ownerId, "what is old?");
+  return { ownerId };
+};
+
+const reviewedButtonNames = () =>
+  reviewRequestsSent().map(({ plannedCall }) => plannedCall.buttonName);
+
 describe(
   "Auto-review of a Proposal in an untrusted Turn",
   multiTurnTimeout,
   () => {
     it("reviews each action with the marked name of its Choice, and nothing else that the model or a tool wrote", async () => {
       const { noteIds } = await offeredAfterOutsideText(
-        8830,
+        8850,
         [allow, allow],
         "buy milk",
         "call Ana"
@@ -1267,7 +1294,7 @@ describe(
     });
 
     it("stores each allowed Choice and runs nothing before the tap", async () => {
-      const userId = 8831;
+      const userId = 8851;
       const { ownerId } = await offeredAfterOutsideText(
         userId,
         [allow],
@@ -1293,7 +1320,7 @@ describe(
 
     it("removes a refused Choice, gives the model the reason, and offers the others", async () => {
       const { ownerId } = await offeredAfterOutsideText(
-        8832,
+        8852,
         [refuse("Not what the name says."), allow],
         "buy milk",
         "call Ana"
@@ -1317,7 +1344,7 @@ describe(
 
     it("stores nothing when no Choice with an action stays", async () => {
       const { ownerId } = await offeredAfterOutsideText(
-        8833,
+        8853,
         [refuse("No.")],
         "buy milk"
       );
@@ -1329,7 +1356,7 @@ describe(
 
     it("keeps the reason of each ask with the name of its Choice on the message", async () => {
       const { ownerId } = await offeredAfterOutsideText(
-        8834,
+        8854,
         [ask("You did not ask for this."), ask("You asked to keep it.")],
         "buy milk",
         "call Ana"
@@ -1348,9 +1375,51 @@ describe(
       );
     });
 
+    it.each([
+      {
+        name: "first",
+        userId: 8860,
+        reviews: [refuse("No."), allow],
+        reviewed: ["Drop two", "Drop rent"],
+      },
+      {
+        name: "second",
+        userId: 8861,
+        reviews: [allow, refuse("No."), allow],
+        reviewed: ["Drop two", "Drop two", "Drop rent"],
+      },
+    ])(
+      "removes a Choice with several actions when the reviewer refuses its $name action",
+      async ({ userId, reviews, reviewed }) => {
+        const { ownerId } = await offeredWithTwoActionsFirst(userId, reviews);
+
+        const [proposal] = (await approvalsOf(ownerId)) as ProposalRow[];
+        expect(reviewedButtonNames()).toEqual(
+          reviewed.map(markUntrustedContent)
+        );
+        expect(offeredNamesOf(proposal as ProposalRow)).toEqual([
+          "Drop rent",
+          "Keep all",
+        ]);
+        expect(await journalOf(ownerId, "OpenLoopClosed")).toEqual([]);
+      }
+    );
+
+    it("keeps the reasons of the actions of one Choice in one line", async () => {
+      const { ownerId } = await offeredWithTwoActionsFirst(8862, [
+        ask("Not the milk."),
+        ask("Not the call."),
+        allow,
+      ]);
+
+      expect(await approvalsOf(ownerId)).toMatchObject([
+        { reviewer_reason: '"Drop two": Not the milk. Not the call.' },
+      ]);
+    });
+
     it.each<{ name: string; userId: number; review: ScriptedReview }>([
-      { name: "a failed review", userId: 8835, review: { error: "down" } },
-      { name: "an invalid answer", userId: 8836, review: { text: "sure" } },
+      { name: "a failed review", userId: 8855, review: { error: "down" } },
+      { name: "an invalid answer", userId: 8856, review: { text: "sure" } },
     ])("offers the Choice for $name", async ({ userId, review }) => {
       const { ownerId } = await offeredAfterOutsideText(
         userId,
@@ -1370,7 +1439,7 @@ describe(
     it("stores nothing and stops the Turn when the refusals reach the limit", async () => {
       const limit = defaultBehaviorConfig.autoReviewMaxRefusals;
       const { ownerId } = await offeredAfterOutsideText(
-        8837,
+        8857,
         Array.from({ length: limit }, () => refuse("No.")),
         ...taskTexts
       );
@@ -1381,7 +1450,7 @@ describe(
     });
 
     it("reviews a Proposal of the model step that first read text from outside", async () => {
-      const userId = 8838;
+      const userId = 8858;
       const ownerId = await ownerWithTasks(userId, "buy milk");
       const noteId = await noteIdOf(ownerId, "buy milk");
       scriptReviewer([refuse("No.")]);
@@ -1405,7 +1474,7 @@ describe(
     });
 
     it("reviews each action of a Proposal of a run that can only propose", async () => {
-      const ownerId = await addOwner(8839);
+      const ownerId = await addOwner(8859);
       const reviewedCalls: ReviewedCall[] = [];
       const callReview: CallReview = {
         verdictOf: (call) =>

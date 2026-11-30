@@ -162,17 +162,21 @@ describe("The largest Proposal message", () => {
 });
 
 describe("The largest reviewed Proposal", () => {
-  it("keeps one reason line for each Choice and fits the Telegram limit", async () => {
+  it("keeps one reason line for each Choice and fits the Telegram limit when each action asks with its own reason", async () => {
     const choices = largestChoices();
+    let reviewCount = 0;
     const reviewed = await Effect.runPromise(
       reviewedChoicesOf(
         {
           toolCallId: "offer",
           callReview: {
             verdictOf: () =>
-              Effect.succeed({
-                _tag: "Ask",
-                reason: "r".repeat(maxReviewerReasonLength),
+              Effect.sync(() => {
+                reviewCount += 1;
+                return {
+                  _tag: "Ask",
+                  reason: `${reviewCount}`.padEnd(maxReviewerReasonLength, "r"),
+                } as const;
               }),
             stopsTurn: () => false,
           },

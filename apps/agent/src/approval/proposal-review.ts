@@ -84,11 +84,14 @@ const reviewerReasonOf = <Checked extends { readonly choice: ProposalChoice }>(
   const choices = kept.map(({ checked }) => checked.choice);
   const namesChoices =
     choices.filter(({ actions }) => actions.length > 0).length > 1;
-  const lines = kept.flatMap(({ checked, askReasons }) =>
-    askReasons.map((reason) =>
-      namesChoices ? `${quoted(checked.choice.name)}: ${reason}` : reason
-    )
-  );
+  const lines = kept
+    .filter(({ askReasons }) => askReasons.length > 0)
+    .map(({ checked, askReasons }) => {
+      const reasons = askReasons.join(" ");
+      return namesChoices
+        ? `${quoted(checked.choice.name)}: ${reasons}`
+        : reasons;
+    });
   if (lines.length === 0) {
     return;
   }
