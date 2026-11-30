@@ -41,7 +41,7 @@ export const untrustedProposalRefusal = notMade(
 );
 
 export const proposalShapeRefusal = notMade(
-  `Give 1 to ${maxChoicesPerProposal} Choices, each with at most ${maxActionsPerChoice} action.`
+  `Give 1 to ${maxChoicesPerProposal} Choices, each with at most ${maxActionsPerChoice} actions.`
 );
 
 export const noActionChoiceOnlyRefusal = notMade(

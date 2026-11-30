@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import type { ProposalActionState } from "../personal-agent/storage-values.ts";
 import { quoted, shownSummaryOf } from "./approval-summary.ts";
 import {
   isPendingApprovalId,
@@ -10,7 +11,7 @@ export const makeProposalToolName = "make_proposal";
 
 export const maxChoicesPerProposal = 5;
 
-export const maxActionsPerChoice = 1;
+export const maxActionsPerChoice = 10;
 
 export const maxChoiceNameCharacters = 32;
 
@@ -53,18 +54,61 @@ export const isQuickOffer = (offer: ProposalOffer) =>
 
 const noActionLine = "Nothing runs";
 
-const shownActionLinesOf = (actions: readonly ProposedAction[]) =>
+export type ShownActionState = ProposalActionState | "not_run";
+
+export interface ProposalRun {
+  readonly choiceIndex: number;
+  readonly actionStates: readonly ShownActionState[];
+}
+
+const actionStateLabels: Readonly<Record<ShownActionState, string>> = {
+  started: "Not confirmed",
+  executed: "Done",
+  failed: "Failed",
+  unconfirmed: "Not confirmed",
+  asked: "The service asks",
+  not_run: "Did not run",
+};
+
+const labelledActionLineOf = (
+  action: ProposedAction,
+  state: ShownActionState | undefined
+) => {
+  const line = shownSummaryOf(action).summary;
+  return state === undefined ? line : `${actionStateLabels[state]}: ${line}`;
+};
+
+const shownActionLinesOf = (
+  actions: readonly ProposedAction[],
+  states: readonly ShownActionState[]
+) =>
   actions.length === 0
     ? [noActionLine]
-    : actions.map((action) => shownSummaryOf(action).summary);
+    : actions.map((action, actionIndex) =>
+        labelledActionLineOf(action, states[actionIndex])
+      );
 
-export const shownProposalLinesOf = ({ choices }: ProposalOffer) =>
+export const shownProposalLinesOf = (
+  { choices }: ProposalOffer,
+  run?: ProposalRun
+) =>
   choices
-    .flatMap(({ name, actions }) => [
+    .flatMap(({ name, actions }, choiceIndex) => [
       `${name}:`,
-      ...shownActionLinesOf(actions).map((line) => `- ${line}`),
+      ...shownActionLinesOf(
+        actions,
+        run?.choiceIndex === choiceIndex ? run.actionStates : []
+      ).map((line) => `- ${line}`),
     ])
     .join("\n");
+
+export const unrunActionsOf = (
+  { choices }: ProposalOffer,
+  { choiceIndex, actionStates }: ProposalRun
+) =>
+  (choices[choiceIndex]?.actions ?? []).filter(
+    (_, actionIndex) => actionStates[actionIndex] === "not_run"
+  );
 
 export const proposalSummaryOf = ({ choices }: ProposalOffer) =>
   choices

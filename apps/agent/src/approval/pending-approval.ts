@@ -72,6 +72,16 @@ export const isChoiceProposal = <
 ): approval is Extract<Approval, { readonly kind: "choice_proposal" }> =>
   approval.kind === "choice_proposal";
 
+const endedRunStates: ReadonlySet<PendingApproval["state"]> = new Set([
+  "executed",
+  "failed",
+  "unconfirmed",
+  "asked",
+]);
+
+export const hasEndedRun = ({ state }: Pick<PendingApproval, "state">) =>
+  endedRunStates.has(state);
+
 export const selectedChoiceOf = ({
   proposal,
   selectedChoice,

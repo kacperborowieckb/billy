@@ -12,6 +12,7 @@ import {
   mixesLookAlikeAlphabets,
 } from "../../src/approval/code-button-labels.ts";
 import {
+  maxActionsPerChoice,
   maxChoiceNameCharacters,
   maxChoicesPerProposal,
   shownProposalLinesOf,
@@ -97,7 +98,10 @@ const largestName = (index: number) =>
 const choicesWithFirstSummary = (summary: string): ProposalOffer["choices"] =>
   Array.from({ length: maxChoicesPerProposal }, (_, index) => ({
     name: largestName(index),
-    actions: [{ ...action(false), summary: index === 0 ? summary : "x" }],
+    actions: Array.from({ length: maxActionsPerChoice }, (__, actionIndex) => ({
+      ...action(false),
+      summary: index === 0 && actionIndex === 0 ? summary : "x",
+    })),
   }));
 
 const largestChoices = () => {
@@ -108,15 +112,25 @@ const largestChoices = () => {
 };
 
 describe("The largest Proposal message", () => {
-  it("fits the Telegram limits when it is sent and when it shows its longest status", () => {
+  it("fits the Telegram limits when it is sent and when it shows its longest states and status", () => {
     const choices = largestChoices();
     const request = proposalOf(choices);
+    const run = approvalRequestOf(
+      { pendingApprovalId: "offer", proposal: { choices } },
+      {
+        choiceIndex: 0,
+        actionStates: Array.from(
+          { length: maxActionsPerChoice },
+          () => "asked" as const
+        ),
+      }
+    );
 
     const [sent] = approvalBlocksOf([request], approvalTextLimit);
     const answered = editedApprovalBlockOf(
       [
         {
-          ...request,
+          ...run,
           channelMessageId: "1",
           status: `${selectedStatusOf(largestName(0))}, but it failed: ${"z".repeat(maxFailureReasonLength)}`,
         },
@@ -126,6 +140,9 @@ describe("The largest Proposal message", () => {
     );
 
     expect(request.summary).toHaveLength(maxSummaryLength);
+    expect(answered.text.split("The service asks: ")).toHaveLength(
+      maxActionsPerChoice + 1
+    );
     expect(sent?.text.length).toBeLessThanOrEqual(approvalTextLimit);
     expect(answered.text.length).toBeLessThanOrEqual(telegramTextLimit);
     expect(

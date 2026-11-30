@@ -36,7 +36,7 @@ export const approvalAskingOf = (
 const approvalRequestsOf = (
   drafts: readonly DraftApproval[]
 ): readonly [ApprovalRequest, ...ApprovalRequest[]] | undefined => {
-  const [first, ...rest] = drafts.map(approvalRequestOf);
+  const [first, ...rest] = drafts.map((draft) => approvalRequestOf(draft));
   return first === undefined ? undefined : [first, ...rest];
 };
 

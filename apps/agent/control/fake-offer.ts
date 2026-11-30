@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 export const fakeOfferPrefix = "offer drop: ";
 export const fakeProposalTapOpening =
   "The Owner tapped a button of your Proposal";
+const unrunActionsText = "so they did not run";
 
 const ListedOpenLoopsSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -40,21 +41,40 @@ export const isFakeOffer = (ownerText: string) =>
   ownerText.startsWith(fakeOfferPrefix) ||
   ownerText.startsWith(fakeProposalTapOpening);
 
-const fakeTapAnswer = (toolResult: string | undefined) => {
+const fakeTapAnswer = (ownerText: string, toolResult: string | undefined) => {
   const closed = decodeClosed(toolResult);
+  const answer = Option.isSome(closed)
+    ? `Tapped: ${closed.value.openLoop.state} ${closed.value.text}`
+    : "Tapped, but it was not closed.";
   return say(
-    Option.isSome(closed)
-      ? `Tapped: ${closed.value.openLoop.state} ${closed.value.text}`
-      : "Tapped, but it was not closed."
+    ownerText.includes(unrunActionsText)
+      ? `${answer} Some actions did not run.`
+      : answer
   );
 };
+
+type ListedOpenLoop = (typeof ListedOpenLoopsSchema.Type)["openLoops"][number];
+
+const fakeProposalOf = (openLoops: readonly ListedOpenLoop[]) =>
+  toolCall("make_proposal", {
+    choices: [
+      {
+        name:
+          openLoops.length === 1 ? "Drop it" : `Drop all ${openLoops.length}`,
+        actions: openLoops.map(({ noteId }) => ({
+          tool: "close_open_loop",
+          input: { noteId, reason: "dropped" },
+        })),
+      },
+    ],
+  });
 
 export const fakeOfferMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
   if (ownerText.startsWith(fakeProposalTapOpening)) {
-    return fakeTapAnswer(toolResult);
+    return fakeTapAnswer(ownerText, toolResult);
   }
   if (toolResult === undefined) {
     return toolCall("list_open_loops", {});
@@ -63,23 +83,14 @@ export const fakeOfferMessage = (
   if (Option.isNone(listed)) {
     return say("I can drop it, tap the button.");
   }
-  const words = ownerText.slice(fakeOfferPrefix.length);
-  const match = listed.value.openLoops.find((openLoop) =>
-    openLoop.text.includes(words)
-  );
-  return match === undefined
-    ? say(`Nothing open matches: ${words}`)
-    : toolCall("make_proposal", {
-        choices: [
-          {
-            name: "Drop it",
-            actions: [
-              {
-                tool: "close_open_loop",
-                input: { noteId: match.noteId, reason: "dropped" },
-              },
-            ],
-          },
-        ],
-      });
+  const wanted = ownerText.slice(fakeOfferPrefix.length).split("; ");
+  const matches = wanted.flatMap((words) => {
+    const match = listed.value.openLoops.find((openLoop) =>
+      openLoop.text.includes(words)
+    );
+    return match === undefined ? [] : [match];
+  });
+  return matches.length < wanted.length
+    ? say(`Nothing open matches one of: ${wanted.join("; ")}`)
+    : fakeProposalOf(matches);
 };

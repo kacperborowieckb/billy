@@ -5,7 +5,14 @@ import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { ApprovalRunRecord } from "./approval-answering.ts";
 import { runRecordOf, outcomeResultText } from "./approval-run-record.ts";
+import {
+  hasEndedRun,
+  isChoiceProposal,
+  selectedChoiceOf,
+} from "./pending-approval.ts";
+import type { PendingApproval } from "./pending-approval.ts";
 import { proposalActionRuns } from "./pending-approvals-schema.ts";
+import type { ProposalRun } from "./proposal.ts";
 
 export interface ActionRunRecord extends ApprovalRunRecord {
   readonly actionIndex: number;
@@ -67,7 +74,36 @@ const makeProposalActionRuns = Effect.gen(
       );
     });
 
-    return { start, startedIndexOf, settle };
+    const endedRunOf = Effect.fnUntraced(function* endedRunOf(
+      approval: PendingApproval
+    ) {
+      if (!isChoiceProposal(approval) || !hasEndedRun(approval)) {
+        return;
+      }
+      const { selectedChoice, pendingApprovalId } = approval;
+      const choice = selectedChoiceOf(approval);
+      if (selectedChoice === null || choice === undefined) {
+        return;
+      }
+      const rows = yield* database
+        .select({
+          actionIndex: proposalActionRuns.actionIndex,
+          state: proposalActionRuns.state,
+        })
+        .from(proposalActionRuns)
+        .where(eq(proposalActionRuns.pendingApprovalId, pendingApprovalId));
+      const states = new Map(
+        rows.map(({ actionIndex, state }) => [actionIndex, state])
+      );
+      return {
+        choiceIndex: selectedChoice,
+        actionStates: choice.actions.map(
+          (_, actionIndex) => states.get(actionIndex) ?? "not_run"
+        ),
+      } satisfies ProposalRun;
+    });
+
+    return { start, startedIndexOf, settle, endedRunOf };
   }
 );
 

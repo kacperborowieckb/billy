@@ -5,6 +5,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import {
   approvedCallsOf,
+  hasEndedRun,
   isChoiceProposal,
   selectedChoiceOf,
   toolNamesOf,
@@ -16,7 +17,9 @@ import type {
   PendingApproval,
 } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import { proposalSummaryOf } from "../approval/proposal.ts";
+import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
+import { proposalSummaryOf, unrunActionsOf } from "../approval/proposal.ts";
+import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
@@ -40,13 +43,6 @@ import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { mainConversation } from "./turn-session.ts";
-
-const ranOnApproval: ReadonlySet<PendingApproval["state"]> = new Set([
-  "executed",
-  "failed",
-  "unconfirmed",
-  "asked",
-]);
 
 export const failedApprovedCallMessage = (reason: string) =>
   `The approved call failed: ${reason}. Tell the Owner that it failed, and never say that it is done.`;
@@ -166,7 +162,29 @@ const callResultLinesOf = (approval: CallResultSubject) => [
     : serverAnswerResultLine,
 ];
 
-const proposalResultLinesOf = (proposal: ProposalResultSubject) => {
+export const unrunActionsOpening =
+  "Code stopped before these actions, so they did not run. Tell the Owner that they did not run:";
+
+const unrunActionLinesOf = (
+  { proposal, trustLevel }: ProposalResultSubject,
+  run: ProposalRun | undefined
+) => {
+  const unrun = run === undefined ? [] : unrunActionsOf(proposal, run);
+  return unrun.length === 0
+    ? []
+    : [
+        unrunActionsOpening,
+        textForModel(
+          unrun.map(({ summary }) => `- ${summary}`).join("\n"),
+          trustLevel
+        ),
+      ];
+};
+
+const proposalResultLinesOf = (
+  proposal: ProposalResultSubject,
+  run: ProposalRun | undefined
+) => {
   const choice = selectedChoiceOf(proposal);
   return [
     `The Owner tapped a button of your Proposal ${proposal.pendingApprovalId}:`,
@@ -174,16 +192,18 @@ const proposalResultLinesOf = (proposal: ProposalResultSubject) => {
       proposalSummaryOf({ choices: choice === undefined ? [] : [choice] }),
       proposal.trustLevel
     ),
-    "Code ran the actions of that button once. The calls and their outcomes follow. Tell the Owner what happened, from those outcomes only.",
+    "Code ran the actions of that button in order, each at most once. The calls that ran and their outcomes follow. Tell the Owner what happened, from those outcomes only.",
+    ...unrunActionLinesOf(proposal, run),
   ];
 };
 
 export const approvalResultInput = (
-  approval: CallResultSubject | ProposalResultSubject
+  approval: CallResultSubject | ProposalResultSubject,
+  run?: ProposalRun
 ): ModelMessage => ({
   role: "user",
   content: (isChoiceProposal(approval)
-    ? proposalResultLinesOf(approval)
+    ? proposalResultLinesOf(approval, run)
     : callResultLinesOf(approval)
   ).join("\n"),
 });
@@ -197,18 +217,21 @@ export const approvalRunOf = Effect.fnUntraced(function* approvalRunOf(
     return Option.none<PendingApproval>();
   }
   return (yield* pendingApprovals.byId(event.pendingApprovalId)).pipe(
-    Option.filter((approval) => ranOnApproval.has(approval.state))
+    Option.filter(hasEndedRun)
   );
 });
 
-const approvalResultRecovery = (approval: PendingApproval) => ({
+const approvalResultRecovery = (
+  approval: PendingApproval,
+  input: ModelMessage
+) => ({
   turnKind: "reply" as const,
   resumeUnsent: () => Effect.succeed("unanswered" as const),
   failureNoticeText: (kind: FailureKind | undefined) =>
     Effect.succeed(failureNoticeText(kind)),
   session: mainConversation,
   trustLevel: approval.trustLevel,
-  inputs: [approvalResultInput(approval)],
+  inputs: [input],
   keepsDraftsOfToolCalls: approvedCallsOf(approval).map(({ callId }) => callId),
 });
 
@@ -250,12 +273,10 @@ export interface ApprovalResult {
   readonly approval: PendingApproval;
 }
 
-const runResultTurn = Effect.fnUntraced(function* runResultTurn({
-  ownerId,
-  settings,
-  event,
-  approval,
-}: ApprovalResult) {
+const runResultTurn = Effect.fnUntraced(function* runResultTurn(
+  { ownerId, settings, event, approval }: ApprovalResult,
+  input: ModelMessage
+) {
   const inbox = yield* Inbox;
   const { behavior } = settings;
   const tools = yield* toolsOfApproval(settings, approval, event.eventId);
@@ -277,7 +298,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
     kind: {
       task: "reply",
       event,
-      inputs: [approvalResultInput(approval)],
+      inputs: [input],
       instructions: [
         staySilentSection,
         reactSectionFor(channel.reactionChoices),
@@ -302,12 +323,17 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
 
 export const answerWithApprovalResult = Effect.fnUntraced(
   function* answerWithApprovalResult(result: ApprovalResult) {
+    const actionRuns = yield* ProposalActionRuns;
+    const input = approvalResultInput(
+      result.approval,
+      yield* actionRuns.endedRunOf(result.approval)
+    );
     const settled = yield* settleFromJournal(
       result.event,
-      approvalResultRecovery(result.approval)
+      approvalResultRecovery(result.approval, input)
     );
     if (settled === "unanswered") {
-      yield* runResultTurn(result);
+      yield* runResultTurn(result, input);
     }
   }
 );

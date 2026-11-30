@@ -34,7 +34,10 @@ import {
   untrustedProposalRefusal,
 } from "../src/approval/draft-proposal.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
-import { makeProposalToolName } from "../src/approval/proposal.ts";
+import {
+  makeProposalToolName,
+  maxActionsPerChoice,
+} from "../src/approval/proposal.ts";
 import type { RiskClass } from "../src/approval/risk-class.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
@@ -45,6 +48,7 @@ import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -334,8 +338,17 @@ const probeTool = ({
 
 const hourMillis = 60 * 60 * 1000;
 
-const probeDraftOf = async (ownerId: string, ...probes: ProbeTool[]) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
+const probeChoicesDraftOf = async (
+  ownerId: string,
+  choices: readonly (readonly ProbeTool[])[]
+) => {
+  const named = choices.map((probes, choiceIndex) =>
+    probes.map((probe, actionIndex) => ({
+      toolName: `probe${choiceIndex}_${actionIndex}`,
+      probe,
+    }))
+  );
+  return runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       draftChoiceProposal(
         {
@@ -346,21 +359,30 @@ const probeDraftOf = async (ownerId: string, ...probes: ProbeTool[]) =>
           expiryMillis: 24 * hourMillis,
         },
         Object.fromEntries(
-          probes.map((probe, index) => [`probe${index}`, probeTool(probe)])
+          named
+            .flat()
+            .map(({ toolName, probe }) => [toolName, probeTool(probe)])
         ),
         {
           callId: "probe-call",
           name: makeProposalToolName,
           input: {
-            choices: probes.map((_, index) => ({
+            choices: named.map((actions, index) => ({
               name: `Probe ${index}`,
-              actions: [{ tool: `probe${index}`, input: {} }],
+              actions: actions.map(({ toolName }) => ({
+                tool: toolName,
+                input: {},
+              })),
             })),
           },
         }
       ).pipe(Effect.provide(Redactor.layer([])))
     )
   );
+};
+
+const probeDraftOf = (ownerId: string, probe: ProbeTool) =>
+  probeChoicesDraftOf(ownerId, [[probe]]);
 
 beforeEach(() => {
   resetFakes();
@@ -411,15 +433,19 @@ describe("an action of a Proposal", () => {
     });
   });
 
-  it("gives its Proposal the shortest expiry of the tools of its Choices", async () => {
+  it("gives its Proposal the shortest expiry of the tools of all actions of its Choices", async () => {
     const ownerId = await addOwner(8825);
 
-    await probeDraftOf(
-      ownerId,
-      { riskClass: "change" },
-      { riskClass: "change", approvalExpiryMillis: hourMillis },
-      { riskClass: "change", approvalExpiryMillis: 2 * hourMillis }
-    );
+    await probeChoicesDraftOf(ownerId, [
+      [
+        { riskClass: "change" },
+        { riskClass: "change", approvalExpiryMillis: 2 * hourMillis },
+      ],
+      [
+        { riskClass: "change", approvalExpiryMillis: 48 * hourMillis },
+        { riskClass: "change", approvalExpiryMillis: hourMillis },
+      ],
+    ]);
 
     const [row] = await rowsOf<{ created_at: string; expires_at: string }>(
       ownerId,
@@ -432,6 +458,117 @@ describe("an action of a Proposal", () => {
 });
 
 const multiTurnTimeout = { timeout: 30_000 };
+
+const dropAll = (noteIds: readonly string[]) => ({
+  callTool: makeProposalToolName,
+  input: {
+    choices: [
+      {
+        name: `Drop all ${noteIds.length}`,
+        actions: noteIds.map(closeAction),
+      },
+    ],
+  },
+});
+
+const offeredAllTo = async (userId: number, texts: readonly string[]) => {
+  const ownerId = await ownerWithTasks(userId, ...texts);
+  const noteIds = await noteIdsOf(ownerId, texts);
+  scriptModel([dropAll(noteIds), { say: "These tasks are old." }]);
+  await say(userId, ownerId, "what is old?");
+  const [proposal] = await approvalsOf(ownerId);
+  return { ownerId, noteIds, proposal: proposal as ProposalRow };
+};
+
+const closedLineOf = (text: string) =>
+  `Close the Open Loop of Note "${text}" as dropped`;
+
+describe("a Choice with several actions", multiTurnTimeout, () => {
+  it("shows one line for each action and runs each one once, in order, after one tap", async () => {
+    const texts = ["task d", "task b", "task c", "task a"];
+    const { ownerId, noteIds, proposal } = await offeredAllTo(8830, texts);
+    const offered = fakeTelegram.sent.at(-1)?.body;
+    scriptModel([{ say: "All four are dropped." }]);
+
+    await tap({ userId: 8830, ownerId, proposal });
+    await tap({ userId: 8830, ownerId, proposal });
+
+    expect(offered?.text).toBe(
+      ["Drop all 4:", ...texts.map((text) => `- ${closedLineOf(text)}`)].join(
+        "\n"
+      )
+    );
+    const closed = await journalOf(ownerId, "OpenLoopClosed");
+    expect(closed.map(({ noteId }) => noteId)).toEqual(noteIds);
+    expect(await actionRunsOf(ownerId)).toEqual(
+      texts.map((_, index) => ({ action_index: index, state: "executed" }))
+    );
+    expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
+      [
+        "Drop all 4:",
+        ...texts.map((text) => `- Done: ${closedLineOf(text)}`),
+        'Selected "Drop all 4", done',
+      ].join("\n")
+    );
+    const reply = lastPromptText();
+    for (const index of texts.keys()) {
+      expect(reply).toContain(`${proposal.pending_approval_id}.${index}`);
+    }
+    expect(reply).not.toContain(unrunActionsOpening);
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("All four are dropped.");
+  });
+
+  it("stops at the first action that fails and says what ran, what failed, and what did not run", async () => {
+    const texts = ["task a", "task b", "task c", "task d"];
+    const { ownerId, proposal, noteIds } = await offeredAllTo(8831, texts);
+    scriptModel([
+      {
+        callTool: closeOpenLoopToolName,
+        input: { noteId: noteIds[1], reason: "done" },
+      },
+      { say: "Closed b." },
+      { say: "I dropped a, then I stopped." },
+    ]);
+    await say(8831, ownerId, "I did task b");
+
+    await tap({ userId: 8831, ownerId, proposal });
+
+    expect(await openLoopsOf(ownerId)).toEqual([
+      ["task a", "closed"],
+      ["task b", "closed"],
+      ["task c", "open"],
+      ["task d", "open"],
+    ]);
+    expect(await actionRunsOf(ownerId)).toEqual([
+      { action_index: 0, state: "executed" },
+      { action_index: 1, state: "failed" },
+    ]);
+    const edited = fakeTelegram.edits.at(-1)?.body.text ?? "";
+    expect(edited.split("\n").slice(0, 5)).toEqual([
+      "Drop all 4:",
+      `- Done: ${closedLineOf("task a")}`,
+      `- Failed: ${closedLineOf("task b")}`,
+      `- Did not run: ${closedLineOf("task c")}`,
+      `- Did not run: ${closedLineOf("task d")}`,
+    ]);
+    expect(edited).toContain('Selected "Drop all 4", but it failed: ');
+    const reply = lastPromptText();
+    expect(reply).toContain(`${proposal.pending_approval_id}.1`);
+    expect(reply).not.toContain(`${proposal.pending_approval_id}.2`);
+    expect(reply).toContain(
+      JSON.stringify(
+        [
+          unrunActionsOpening,
+          `- ${closedLineOf("task c")}`,
+          `- ${closedLineOf("task d")}`,
+        ].join("\n")
+      ).slice(1, -1)
+    );
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+      "I dropped a, then I stopped."
+    );
+  });
+});
 
 describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("sends the named button with the code line and changes nothing before the tap", async () => {
@@ -511,7 +648,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(reply).toContain("The Owner tapped a button of your Proposal");
     expect(reply).toContain('"alreadyClosed":false');
     expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
-      text: 'Drop it:\n- Close the Open Loop of Note "buy milk" as dropped\nSelected "Drop it", done',
+      text: 'Drop it:\n- Done: Close the Open Loop of Note "buy milk" as dropped\nSelected "Drop it", done',
       reply_markup: { inline_keyboard: [] },
     });
     expect(fakeTelegram.sent).toHaveLength(sentBefore + 2);
@@ -724,7 +861,28 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
         ["A", "B", "C", "D", "E", "F"].map((name) => choice(name, close)),
         proposalShapeRefusal,
       ],
-      [[choice("A", close, close)], proposalShapeRefusal],
+      [
+        [
+          choice(
+            "A",
+            ...Array.from({ length: maxActionsPerChoice + 1 }, () => close)
+          ),
+        ],
+        proposalShapeRefusal,
+      ],
+      [
+        [choice("A", close, closeAction(crypto.randomUUID()))],
+        "Nothing was closed.",
+      ],
+      [
+        [
+          choice("A", close, {
+            tool: captureNoteToolName,
+            input: { text: "x" },
+          }),
+        ],
+        notAnActionRefusal,
+      ],
       [[choice("A")], noActionChoiceOnlyRefusal],
       [[choice("A"), choice("B")], noActionChoiceOnlyRefusal],
       [
@@ -876,7 +1034,10 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       { state: "executed", selected_choice: 1 },
     ]);
     expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
-      text: `${sentText}\nSelected "Drop call Ana", done`,
+      text: `${sentText.replace(
+        "Drop call Ana:\n- Close",
+        "Drop call Ana:\n- Done: Close"
+      )}\nSelected "Drop call Ana", done`,
       reply_markup: { inline_keyboard: [] },
     });
     expect(await conversationOf(ownerId)).toContain(

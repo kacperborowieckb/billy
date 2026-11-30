@@ -261,6 +261,7 @@ export const requestReply = ({
       telegramUserId: sampleTelegramUserId,
       sentMessages: fakes.sentTelegramMessages,
       mcpCalls: () => fakeMcp?.calls() ?? [],
+      nextEdit: fakes.nextEdit,
     });
     if (contains === undefined) {
       lines.push(...(yield* approvalLines));

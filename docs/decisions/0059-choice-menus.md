@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-11-30
 
+Partly superseded: [0060](0060-choice-with-several-actions.md) changes "A Choice has at most one action": a Choice has at most 10 ordered actions.
+
 Issue [#396](https://github.com/kacperborowieckb/billy/issues/396), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0058](0058-choice-proposals.md).
 
 It supersedes this rule. All other rules of 0058 stay in force.

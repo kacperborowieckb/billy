@@ -3,7 +3,7 @@ import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import { shownSummaryOf } from "./approval-summary.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
 import { isQuickOffer, shownProposalLinesOf } from "./proposal.ts";
-import type { ProposalOffer } from "./proposal.ts";
+import type { ProposalOffer, ProposalRun } from "./proposal.ts";
 
 const shownProposalOf = (offer: ProposalOffer): ShownProposal => {
   const quick = isQuickOffer(offer);
@@ -14,7 +14,10 @@ const shownProposalOf = (offer: ProposalOffer): ShownProposal => {
   };
 };
 
-export const approvalRequestOf = (draft: DraftApproval): ApprovalRequest => {
+export const approvalRequestOf = (
+  draft: DraftApproval,
+  run?: ProposalRun
+): ApprovalRequest => {
   const { pendingApprovalId, reviewerReason } = draft;
   const shared = {
     pendingApprovalId,
@@ -23,7 +26,7 @@ export const approvalRequestOf = (draft: DraftApproval): ApprovalRequest => {
   if (draft.proposal !== undefined) {
     return {
       ...shared,
-      summary: shownProposalLinesOf(draft.proposal),
+      summary: shownProposalLinesOf(draft.proposal, run),
       proposal: shownProposalOf(draft.proposal),
     };
   }

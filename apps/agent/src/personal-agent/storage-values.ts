@@ -35,6 +35,8 @@ export const approvalRunResults = [
 
 export const proposalActionStates = ["started", ...approvalRunResults] as const;
 
+export type ProposalActionState = (typeof proposalActionStates)[number];
+
 export const inboxStates = ["pending", "done", "failed"] as const;
 
 export const conversationRowKinds = [

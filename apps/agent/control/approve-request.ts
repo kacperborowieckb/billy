@@ -1,6 +1,7 @@
 import { Data, Effect, Option, Schedule } from "effect";
 import type { Duration } from "effect";
 
+import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { pressTelegramButton } from "./telegram-update.ts";
 
@@ -52,6 +53,7 @@ export interface ApproveRequest {
   readonly telegramUserId: number;
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly mcpCalls: () => readonly string[];
+  readonly nextEdit: Effect.Effect<FakeTelegramEdit>;
 }
 
 export const approveNewestRequest = Effect.fnUntraced(
@@ -61,6 +63,7 @@ export const approveNewestRequest = Effect.fnUntraced(
     telegramUserId,
     sentMessages,
     mcpCalls,
+    nextEdit,
   }: ApproveRequest) {
     const request = yield* eventually({
       step: "a message with an Approve button or a Choice",
@@ -90,8 +93,21 @@ export const approveNewestRequest = Effect.fnUntraced(
       timeout: answerTimeout,
       read: () => sentMessages()[sentBefore],
     });
+    const edit = yield* nextEdit.pipe(
+      Effect.timeoutOption(answerTimeout),
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            Effect.fail(
+              new ApprovalMissing({ step: "the message edit after Approve" })
+            ),
+          onSome: Effect.succeed,
+        })
+      )
+    );
     return [
       ...lines,
+      `Telegram editMessageText after Approve: "${edit.text}"`,
       `Telegram sendMessage after Approve: "${answer.text}"`,
       `Fake MCP server tool calls after Approve: ${callsText(mcpCalls())}`,
     ];
