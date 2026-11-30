@@ -201,7 +201,7 @@ What the tests prove now:
   - Each tool of three tool sets declares a Risk Class: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
   - These tools declare `read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`. `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change (decision [0031](../decisions/0031-gated-tools-resolve-their-input.md)). Every other tool is `change`.
   - An input function raises a class and never lowers it. The input function of `call_mcp_tool` can raise its class.
-  - A write rule comes first. A write is a call that is not `read` and not `blocked` and that sends data outside. In a Turn with no Owner present, a write never runs: the gate asks the Owner for it in an `owner` Turn that can propose, and denies it in every other case (decision [0052](../decisions/0052-proposals.md), see [Proposals](#proposals)).
+  - A write rule comes first. A write is a call that is not `read` and not `blocked` and that sends data outside. In a Turn with no Owner present, a write never runs: the gate asks the Owner for it in a Turn that can propose, and denies it in every other case (decisions [0052](../decisions/0052-proposals.md) and [0055](../decisions/0055-auto-review-of-proposals.md), see [Proposals](#proposals)).
   - One more gate rule comes before the class. It applies in an `untrusted` Turn to a call that sends data to a Connection that is not a source. The gate asks the Owner for that call. A Turn that cannot ask the Owner denies it. A `blocked` call keeps its own denial (see [MCP Connections: a call to another Connection](#mcp-connections-a-call-to-another-connection)).
   - Then the class decides. The gate runs a `read` call. It runs a `change` call in an `owner` Turn. It sends a `change` call of an `untrusted` Turn to Auto-review (see the Auto-review bullet). It asks the Owner for a `needsApproval` call. It denies a `blocked` call.
   - Two kinds of `change` call in an `untrusted` Turn get no review. A call whose tool marks its work untrusted runs (`capture_note` of a new Note with no links). In a Turn that cannot ask the Owner, a tool with a code-written input runs with that input.
@@ -409,22 +409,26 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals
 
-Decisions [0052](../decisions/0052-proposals.md) and [0054](../decisions/0054-write-back-names-proposals.md), issues #377 and #376. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and the fake MCP server:
+Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write-back-names-proposals.md), and [0055](../decisions/0055-auto-review-of-proposals.md), issues #377, #376, and #374. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
 
-- An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
+- An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap, and the reviewer gets no call. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
 - The fourth write of one run, in one model step or in separate steps, gets the refusal that code writes, and no draft.
 - A `stay_silent` call after a Proposal ends nothing: the run sends its text with the buttons.
 - A failed send leaves no Pending Approval.
-- After the run read an MCP result, a write is denied with the reason of a `blocked` call, with no draft.
+- After the run read an MCP result, and for a write in the same model step as that first read, the reviewer checks a `change` call and a `needsApproval` call one time. `allow` and `ask` draft an `untrusted` Proposal, and `ask` shows its reason. The server gets only the read before a tap.
+- `refuse` makes no draft for each of these calls, and the model gets the reason.
+- After the refusal limit, code reviews no later Proposal, drafts none, and sends the fixed line, for calls of one model step and of separate steps.
+- A Proposal over the limit gets no review.
+- Approve on an `untrusted` Proposal runs the call one time, and the reply Turn is `untrusted`.
 - The Write-back of the run names no change as done. It holds `proposed, waits for the Owner's answer` with the Approval line of each Proposal, and a later Owner message Turn gets that row in its request.
 - A run whose model call fails after a draft writes the Write-back of its failure notice with no Proposal.
 
-`test/risk-class.test.ts` decides each write in a Turn with no Owner present: only an `owner` Turn that can propose asks, and every other one is denied, also for a source Connection. The Brief keeps its denials (`test/mcp-side-sessions.test.ts`).
+`test/risk-class.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief keeps its denials (`test/mcp-side-sessions.test.ts`).
 
 `pnpm control request --mcp --approve --message "zone: Europe/Warsaw" --message "task: propose page: Plan" --wait-for-later-message --contains "tap Approve"` shows the path on the local Worker: the fake model of the Scheduled Task Turn calls `create_page`, the command prints the buttons and the fake MCP server calls before the tap, presses Approve, waits for the answer, and prints the calls again.
 
-Known limits: the scripted model decides to call the write tool. The Scheduled Task instructions do not yet tell a real model when to propose ([#378](https://github.com/kacperborowieckb/billy/issues/378)), and no Eval Case or real model run covers it.
+Known limits: the scripted model decides to call the write tool. The Scheduled Task instructions do not yet tell a real model when to propose ([#378](https://github.com/kacperborowieckb/billy/issues/378)), and no Eval Case or real model run covers it. No real reviewer run measured how often it refuses a Proposal that the Owner wants.
 
 ### MCP Connections: the OAuth flow of the library (not used)
 

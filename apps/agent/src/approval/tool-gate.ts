@@ -55,7 +55,7 @@ const runMarkedUntrusted: SettledGateDecision = { _tag: "RunMarkedUntrusted" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
-const askOwner: SettledGateDecision = { _tag: "AskOwner" };
+const askOwner = { _tag: "AskOwner" } as const;
 
 const blocked: SettledGateDecision = {
   _tag: "Deny",
@@ -119,9 +119,8 @@ const writesOutside = (
 
 const unattendedOutsideWriteDecision = ({
   approvalMode,
-  trustLevel,
 }: GatedCall): SettledGateDecision =>
-  approvalMode === "Propose" && trustLevel === "owner" ? askOwner : blocked;
+  approvalMode === "Propose" ? askOwner : blocked;
 
 export const gateDecisionOf = (call: GatedCall): GateDecision => {
   const riskClass = call.tool.riskClassOf(call.input);
@@ -136,6 +135,22 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   return decisionOfClass[riskClass](call);
 };
 
+type ProposalDecision = Extract<
+  SettledGateDecision,
+  { readonly _tag: "AskOwner" | "Deny" }
+>;
+
+export const proposalDecisionAfterReview = (
+  verdict: ReviewVerdict
+): ProposalDecision => {
+  if (verdict._tag === "Refuse") {
+    return { _tag: "Deny", reason: verdict.reason };
+  }
+  return verdict._tag === "Ask" && verdict.reason !== undefined
+    ? { _tag: "AskOwner", reviewerReason: verdict.reason }
+    : askOwner;
+};
+
 export const decisionAfterReview = (
   verdict: ReviewVerdict,
   approvalMode: ApprovalMode
@@ -143,15 +158,7 @@ export const decisionAfterReview = (
   if (verdict._tag === "Allow") {
     return run;
   }
-  if (approvalMode !== "AskOwner") {
-    return untrustedChangeWithoutOwner;
-  }
-  return verdict._tag === "Ask"
-    ? {
-        _tag: "AskOwner",
-        ...(verdict.reason === undefined
-          ? {}
-          : { reviewerReason: verdict.reason }),
-      }
-    : { _tag: "Deny", reason: verdict.reason };
+  return approvalMode === "AskOwner"
+    ? proposalDecisionAfterReview(verdict)
+    : untrustedChangeWithoutOwner;
 };

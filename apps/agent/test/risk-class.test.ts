@@ -10,6 +10,7 @@ import {
   blockedCallReason,
   decisionAfterReview,
   gateDecisionOf,
+  proposalDecisionAfterReview,
   untrustedCallToAnotherConnectionReason,
   untrustedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
@@ -353,32 +354,21 @@ const deniedAsBlocked = { _tag: "Deny", reason: blockedCallReason } as const;
 
 describe("The gate for an outside write when the Owner is not present", () => {
   it.each(["change", "needsApproval"] as const)(
-    "asks the Owner for a %s call of an owner Turn that proposes, to a source and to another destination",
+    "asks the Owner for a %s call of a Turn that proposes, at every Trust Level, to a source and to another destination",
     (riskClass) => {
-      for (const sourceConnections of [[], ["connection-b"]]) {
-        expect(
-          gateDecisionOf(
-            callToB({
-              riskClass,
-              trustLevel: "owner",
-              sourceConnections,
-              approvalMode: "Propose",
-            })
-          )
-        ).toEqual({ _tag: "AskOwner" });
-      }
-    }
-  );
-
-  it.each(["change", "needsApproval"] as const)(
-    "denies a %s call of an untrusted Turn that proposes, to a source and to another destination",
-    (riskClass) => {
-      for (const sourceConnections of [[], ["connection-b"]]) {
-        expect(
-          gateDecisionOf(
-            callToB({ riskClass, sourceConnections, approvalMode: "Propose" })
-          )
-        ).toEqual(deniedAsBlocked);
+      for (const trustLevel of ["owner", "untrusted"] as const) {
+        for (const sourceConnections of [[], ["connection-b"]]) {
+          expect(
+            gateDecisionOf(
+              callToB({
+                riskClass,
+                trustLevel,
+                sourceConnections,
+                approvalMode: "Propose",
+              })
+            )
+          ).toEqual({ _tag: "AskOwner" });
+        }
       }
     }
   );
@@ -423,6 +413,21 @@ describe("The gate after Auto-review", () => {
     });
     expect(
       decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, "AskOwner")
+    ).toEqual({ _tag: "Deny", reason: "Refused" });
+  });
+
+  it("never runs a reviewed Proposal, drafts it after allow and after ask with its reason, and denies it after refuse", () => {
+    expect(proposalDecisionAfterReview({ _tag: "Allow" })).toEqual({
+      _tag: "AskOwner",
+    });
+    expect(
+      proposalDecisionAfterReview({ _tag: "Ask", reason: "Not clear" })
+    ).toEqual({ _tag: "AskOwner", reviewerReason: "Not clear" });
+    expect(proposalDecisionAfterReview({ _tag: "Ask" })).toEqual({
+      _tag: "AskOwner",
+    });
+    expect(
+      proposalDecisionAfterReview({ _tag: "Refuse", reason: "Refused" })
     ).toEqual({ _tag: "Deny", reason: "Refused" });
   });
 

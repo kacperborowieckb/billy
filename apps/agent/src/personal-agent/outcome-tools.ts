@@ -8,6 +8,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelRequest } from "../model-gateway/model-gateway.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import type { CallReview } from "../model-gateway/tool-approval.ts";
 import { answerApprovalRequests } from "./approval-step.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import {
@@ -44,7 +45,8 @@ import type { ReactionOutcome } from "./turn-record.ts";
 interface OutcomeGeneration {
   readonly eventId: string;
   readonly earlierMessages: readonly ModelMessage[];
-  readonly request: Omit<ModelRequest, "approvalMode">;
+  readonly request: Omit<ModelRequest, "approvalMode" | "callReview">;
+  readonly callReview: CallReview;
   readonly tools: AgentTools;
   readonly defaultReaction: string;
   readonly stubReplyRetries: number;
@@ -57,6 +59,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     eventId,
     earlierMessages,
     request,
+    callReview,
     tools,
     defaultReaction,
     stubReplyRetries,
@@ -79,6 +82,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       const generated = yield* modelGateway
         .generate({
           ...request,
+          callReview,
           eventId,
           approvalMode: approvalAsking._tag,
           messages: [
@@ -116,8 +120,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
         reaction?: ReactionOutcome
       ) => repliedWith(records, { reply, steps: finalSteps, kind, reaction });
       const calls = reply.endedWith;
-      const stopped = request.callReview?.stopsTurn() === true;
-      if (stopped || reply.awaitingApproval.length > 0) {
+      if (callReview.stopsTurn() || reply.awaitingApproval.length > 0) {
         const answered = yield* answerApprovalRequests(
           {
             asking: approvalAsking,
@@ -125,10 +128,12 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             trustLevel: request.trust.current(),
             sourceConnections: request.trust.sourceConnections(),
             tools,
+            callReview,
             earlierDraftCount: drafts.length,
           },
           reply.awaitingApproval
         );
+        const stopped = callReview.stopsTurn();
         drafts.push(...answered.drafts);
         refusedOutcomeTools.push(...calls.map((call) => call.name));
         earlier = closeLastStep(steps, [
