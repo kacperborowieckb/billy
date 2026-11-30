@@ -18,6 +18,8 @@ import {
   fakeModel,
   fakeTelegram,
   lastUserTextOf,
+  chatProposalRulePhrases,
+  offeredChangeRulePhrase,
   proposalRulePhrases,
   resetFakes,
   scriptModel,
@@ -180,6 +182,12 @@ describe("The request of an Owner message Turn", () => {
     expect(firstOwnerSecondTurn).toBe(firstOwnerFirstTurn);
     expect(secondOwner).toBe(firstOwnerFirstTurn);
     expect(firstOwnerFirstTurn).not.toContain("Current local time");
+    for (const phrase of [
+      ...chatProposalRulePhrases,
+      offeredChangeRulePhrase,
+    ]) {
+      expect(firstOwnerFirstTurn).toContain(phrase);
+    }
     for (const phrase of proposalRulePhrases) {
       expect(firstOwnerFirstTurn).not.toContain(phrase);
     }

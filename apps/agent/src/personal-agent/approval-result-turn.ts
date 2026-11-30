@@ -28,15 +28,14 @@ import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { toolsOfApproval } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
+import { chatTurnInstructions } from "./chat-turn-instructions.ts";
 import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
-import { reactSectionFor } from "./react-tool.ts";
 import { unconfirmedToolMessage } from "./recorded-tool.ts";
-import { staySilentSection } from "./stay-silent-tool.ts";
 import type { FailureKind } from "./storage-values.ts";
 import { storedToolNameOf } from "./tool-steps.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -299,10 +298,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
       task: "reply",
       event,
       inputs: [input],
-      instructions: [
-        staySilentSection,
-        reactSectionFor(channel.reactionChoices),
-      ],
+      instructions: chatTurnInstructions(channel.reactionChoices),
       tools: tools.value,
       trustLevel: approval.trustLevel,
       approvals: { _tag: "AskOwner" },

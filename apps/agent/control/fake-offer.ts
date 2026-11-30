@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 
 export const fakeOfferPrefix = "offer drop: ";
+export const fakeMenuOfferPrefix = "offer menu: ";
 export const fakeProfileOfferPrefix = "offer remember: ";
 export const fakeServiceOfferPrefix = "offer page: ";
 export const fakeProposalTapOpening =
@@ -84,6 +85,7 @@ const fakeServiceOffer = (ownerText: string, toolResult: string | undefined) =>
 export const isFakeOffer = (ownerText: string) =>
   ownerText === fakeWithdrawalText ||
   ownerText.startsWith(fakeOfferPrefix) ||
+  ownerText.startsWith(fakeMenuOfferPrefix) ||
   ownerText.startsWith(fakeProfileOfferPrefix) ||
   ownerText.startsWith(fakeServiceOfferPrefix) ||
   ownerText.startsWith(fakeProposalTapOpening);
@@ -115,19 +117,71 @@ const fakeTapAnswer = (ownerText: string, toolResult: string | undefined) => {
 
 type ListedOpenLoop = (typeof ListedOpenLoopsSchema.Type)["openLoops"][number];
 
-const fakeProposalOf = (openLoops: readonly ListedOpenLoop[]) =>
+const closeActionOf = (
+  { noteId }: ListedOpenLoop,
+  reason: "done" | "dropped"
+) => ({ tool: "close_open_loop", input: { noteId, reason } });
+
+const fakeDropProposalOf = (openLoops: readonly ListedOpenLoop[]) =>
   toolCall("make_proposal", {
     choices: [
       {
         name:
           openLoops.length === 1 ? "Drop it" : `Drop all ${openLoops.length}`,
-        actions: openLoops.map(({ noteId }) => ({
-          tool: "close_open_loop",
-          input: { noteId, reason: "dropped" },
-        })),
+        actions: openLoops.map((openLoop) =>
+          closeActionOf(openLoop, "dropped")
+        ),
       },
     ],
   });
+
+const fakeMenuProposalOf = (openLoop: ListedOpenLoop) =>
+  toolCall("make_proposal", {
+    choices: [
+      { name: "I did it", actions: [closeActionOf(openLoop, "done")] },
+      { name: "Drop it", actions: [closeActionOf(openLoop, "dropped")] },
+    ],
+  });
+
+const openLoopWith = (openLoops: readonly ListedOpenLoop[], words: string) =>
+  openLoops.find((openLoop) => openLoop.text.includes(words));
+
+const nothingMatches = (words: string) =>
+  say(`Nothing open matches one of: ${words}`);
+
+const fakeDropOffer = (ownerText: string, toolResult: string | undefined) => {
+  if (toolResult === undefined) {
+    return toolCall("list_open_loops", {});
+  }
+  const listed = decodeListed(toolResult);
+  if (Option.isNone(listed)) {
+    return say("I can drop it, tap the button.");
+  }
+  const words = ownerText.slice(fakeOfferPrefix.length);
+  const wanted = words.split("; ");
+  const matches = wanted.flatMap((part) => {
+    const match = openLoopWith(listed.value.openLoops, part);
+    return match === undefined ? [] : [match];
+  });
+  return matches.length < wanted.length
+    ? nothingMatches(words)
+    : fakeDropProposalOf(matches);
+};
+
+const fakeMenuOffer = (ownerText: string, toolResult: string | undefined) => {
+  if (toolResult === undefined) {
+    return toolCall("list_open_loops", {});
+  }
+  const listed = decodeListed(toolResult);
+  if (Option.isNone(listed)) {
+    return say("Did you do it? Choose and tap the button.");
+  }
+  const words = ownerText.slice(fakeMenuOfferPrefix.length);
+  const match = openLoopWith(listed.value.openLoops, words);
+  return match === undefined
+    ? nothingMatches(words)
+    : fakeMenuProposalOf(match);
+};
 
 const fakeWithdrawal = (
   toolResult: string | undefined,
@@ -160,21 +214,7 @@ export const fakeOfferMessage = (
   if (ownerText.startsWith(fakeServiceOfferPrefix)) {
     return fakeServiceOffer(ownerText, toolResult);
   }
-  if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
-  }
-  const listed = decodeListed(toolResult);
-  if (Option.isNone(listed)) {
-    return say("I can drop it, tap the button.");
-  }
-  const wanted = ownerText.slice(fakeOfferPrefix.length).split("; ");
-  const matches = wanted.flatMap((words) => {
-    const match = listed.value.openLoops.find((openLoop) =>
-      openLoop.text.includes(words)
-    );
-    return match === undefined ? [] : [match];
-  });
-  return matches.length < wanted.length
-    ? say(`Nothing open matches one of: ${wanted.join("; ")}`)
-    : fakeProposalOf(matches);
+  return ownerText.startsWith(fakeMenuOfferPrefix)
+    ? fakeMenuOffer(ownerText, toolResult)
+    : fakeDropOffer(ownerText, toolResult);
 };

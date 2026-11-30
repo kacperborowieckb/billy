@@ -1,3 +1,4 @@
+import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -6,7 +7,7 @@ import type { Note } from "../notes/notes.ts";
 import { openLoopForModel, textForModel } from "../notes/recalled-note.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { proactiveMarker } from "./proactive-marker.ts";
-import { proposalInstructions } from "./proposal-instructions.ts";
+import { runProposalInstructions } from "./proposal-instructions.ts";
 import { runBlockInstructions } from "./run-block-instructions.ts";
 import type { ProactiveOutcome } from "./storage-values.ts";
 
@@ -32,9 +33,9 @@ interface ProactiveSituation {
 
 export const proactiveInstructions = [
   `${proactiveMarker} The Owner is not present. You start this message yourself. The Owner did not ask for it. It comes from a Schedule that you set. It is due now.`,
-  "The stored prompt is your only input. Do the work with your read tools. You can search and read Notes, search the web, list Open Loops, and list Schedules. You can close an Open Loop only when your Notes already show that it is done or dropped. Do not close one to tidy up. You can set your own next follow-up with set_schedule, a RunPrompt Schedule with openLoopIds. When the Owner keeps ignoring an Open Loop, change the approach (another time, a smaller step) or ask why in your message. You cannot change anything else yourself.",
+  `The stored prompt is your only input. Do the work with your read tools. You can search and read Notes, search the web, list Open Loops, and list Schedules. You can close an Open Loop only when your Notes already show that it is done or dropped. Do not close one to tidy up: offer to close a stale one with ${makeProposalToolName}. You can set your own next follow-up with set_schedule, a RunPrompt Schedule with openLoopIds. When the Owner keeps ignoring an Open Loop, change the approach (another time, a smaller step) or ask why in your message. You cannot change anything else yourself.`,
   `An MCP Connection that is ready can hold the events of the Owner, for example a calendar. Then read the events of today with ${findMcpToolsToolName} and ${callMcpToolToolName}. Use the time zone of the Owner. Name the events that matter for this message. In the Brief, point out the events of today that overlap.`,
-  proposalInstructions,
+  runProposalInstructions,
   "Your answer goes to the Owner as one message. Write it as a message to the Owner, and make it short. Do not ask a question that needs a reply to finish the work.",
   "An Outcome says what the Owner did with an earlier Proactive Message: acted (an Open Loop of it changed), replied (the Owner answered and changed no Open Loop), muted (the Owner asked for less of it), or ignored (no answer in the response window). When the Owner keeps ignoring an Open Loop, change your approach (another time, a smaller step) or ask why. Do not repeat the same message.",
   runBlockInstructions,

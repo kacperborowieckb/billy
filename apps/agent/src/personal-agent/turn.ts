@@ -23,6 +23,7 @@ import {
   turnEventOf,
 } from "./burst.ts";
 import type { Burst } from "./burst.ts";
+import { chatTurnInstructions } from "./chat-turn-instructions.ts";
 import { compactWhenOverLimit } from "./compaction.ts";
 import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
@@ -38,8 +39,6 @@ import {
   recordOutcomesOfFinishedTurns,
 } from "./outcome-records.ts";
 import { ownerMessageTools } from "./owner-message-tools.ts";
-import { reactSectionFor } from "./react-tool.ts";
-import { staySilentSection } from "./stay-silent-tool.ts";
 import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
 import { restartOf, restartSection } from "./turn-restart.ts";
@@ -139,10 +138,7 @@ const answer = (
         event,
         replyTo,
         inputs: burstInputs(burst),
-        instructions: [
-          staySilentSection,
-          reactSectionFor(channel.reactionChoices),
-        ],
+        instructions: chatTurnInstructions(channel.reactionChoices),
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
         approvals: { _tag: "AskOwner" },
