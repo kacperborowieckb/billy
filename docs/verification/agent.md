@@ -412,15 +412,16 @@ Ticket #250, research [`2026-11-28-mcp-library-oauth-flow.md`](../research/2026-
 
 `search_web` searches through `env.AI.websearch()` (decision [0051](../decisions/0051-web-search.md)). No test and no control command sends a real search.
 
-- `test/web-search.test.ts` runs the Durable Object with the scripted model and the fake `WebSearch` service. It checks that an `owner` Turn searches with no Approval and gets marked results up to the limit, that the Trace records the Trust Level change and a later Turn gets a Stub, that a second search, a forwarded message, an `untrusted` Note, and an MCP result each send no query and ask with the `Web search` line, that Approve sends the query once and Reject sends nothing, the failure and empty results with their `WebSearched` Journal Entries, a reset after a recorded step with no second search, and that no Journal Entry, Trace, log line, or metric holds the query or a result.
+- `test/web-search.test.ts` runs the Durable Object with the scripted model and the fake `WebSearch` service. It checks that an `owner` Turn searches with no Approval and gets marked results up to the limit, that the Trace records the Trust Level change and a later Turn gets a Stub, that a forwarded message, an `untrusted` Note, and an MCP result each send no query and ask with the `Web search` line, that Approve sends the query once and Reject sends nothing, that a result makes Web Search a source (a second search of the Turn, a search of a later Turn, of the answer Turn after Approve, and after a Compaction run with no Approval, the reply row, Turn progress, the Summary, and recovery after a reset hold `web-search`, and an MCP call to a Connection that is not a source still asks), the failure and empty results with their `WebSearched` Journal Entries, an empty result that gives no source, a reset after a recorded step with no second search, and that no Journal Entry, Trace, log line, or metric holds the query or a result.
 - `test/web-search-binding.test.ts` checks the live layer against a fake binding (the request, the limit, each failure reason, and the timeout), the marker of each output string, the Approval line with hidden characters, and the schema of `WEB_SEARCH_PROVIDER`.
 - `control/doctor.test.ts` checks that `doctor` reports a missing binding and a missing or unknown provider.
 
-This proof runs the live layer on the local Worker against the fake binding. The first command shows the reply with a source URL. The second one sends a forwarded message with the search, so the search waits for Approval with the line `Web search with ceramic: "ferry to Hel"`.
+This proof runs the live layer on the local Worker against the fake binding. The first command shows the reply with a source URL. The second one sends a forwarded message with the search, so the search waits for Approval with the line `Web search with ceramic: "ferry to Hel"`. The third one searches first, so Web Search is a source, and the forwarded search runs with no Approval: its two replies name a source URL and the output has no `Web search with` line.
 
 ```sh
 pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"
 pnpm control request --forward "Ana says: look it up" --message "search web: ferry to Hel" --contains "Web search with ceramic" --wait-for-later-message
+pnpm control request --message "search web: ferry to Hel" --forward "Ana says: look it up" --message "search web: ferry back" --contains "Source: https://search.example/1"
 ```
 
 In the fake binding, the query `nothing` finds nothing and the query `broken` fails.

@@ -20,9 +20,13 @@ import {
   webSearchEmptyNotice,
   webSearchFailedMessage,
 } from "../src/web-search/search-web-tool.ts";
-import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import {
+  searchWebToolName,
+  webSearchDestination,
+} from "../src/web-search/web-search-names.ts";
 import { removedFromTrace } from "../src/web-search/web-search-trace.ts";
 import {
+  fakeMcpServer,
   fakeMetrics,
   fakeModel,
   fakeTelegram,
@@ -68,6 +72,26 @@ const approvalsOf = (ownerId: string) =>
     channel_message_id: string;
   }>(ownerId, "SELECT * FROM pending_approvals ORDER BY position");
 
+const rowSourcesOf = async (ownerId: string, query: string) => {
+  const rows = await rowsOf<{ source_connections: string }>(ownerId, query);
+  return rows.map((row) => JSON.parse(row.source_connections) as unknown);
+};
+
+const replySourcesOf = (ownerId: string) =>
+  rowSourcesOf(
+    ownerId,
+    "SELECT source_connections FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence"
+  );
+
+const summarySourcesOf = (ownerId: string) =>
+  rowSourcesOf(
+    ownerId,
+    "SELECT source_connections FROM conversation_messages WHERE kind = 'summary' AND compacted_at IS NULL"
+  );
+
+const turnProgressSourcesOf = (ownerId: string) =>
+  rowSourcesOf(ownerId, "SELECT source_connections FROM turn_context_blocks");
+
 const journalOf = (ownerId: string) =>
   inAgent(
     ownerId,
@@ -93,6 +117,23 @@ const search = (query: string, limit?: number) => ({
   input: { query, ...(limit === undefined ? {} : { limit }) },
 });
 
+const callMcpSearch = {
+  callTool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "search",
+    arguments: { query: "pages" },
+  },
+};
+
+const addMcpConnection = async (ownerId: string) =>
+  expect(
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    )
+  ).toEqual({ outcome: "added" });
+
 const forwardOrigin = {
   type: "user",
   sender_user: { id: 5, is_bot: false, first_name: "Ana" },
@@ -105,6 +146,13 @@ const waitForReply = (text: string) =>
       expect(fakeTelegram.sent.map((sent) => sent.body.text)).toContain(text),
     { timeout: 10_000 }
   );
+
+const askForAnswer = async (telegramUserId: number, answer: string) => {
+  await telegramWebhook(
+    textUpdate({ fromUserId: telegramUserId, text: `${answer} question` })
+  );
+  await waitForReply(`${answer} answer`);
+};
 
 interface Said {
   readonly telegramUserId: number;
@@ -239,22 +287,6 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
     expect(lastPrompt()).not.toContain("Found page");
   });
 
-  it("asks the Owner for a second search of the same Turn", async () => {
-    const ownerId = await addOwner(9602);
-
-    await say({
-      telegramUserId: 9602,
-      steps: [
-        search("first"),
-        search("second"),
-        { say: "One search waits for your Approval." },
-      ],
-    });
-
-    await onePendingApproval(ownerId);
-    expect(fakeWebSearch.queries.map(({ query }) => query)).toEqual(["first"]);
-  });
-
   it("does not search again after a reset that follows the recorded step", async () => {
     const ownerId = await addOwner(9603);
     scriptModel([search("ferry"), { say: "It leaves at 9." }]);
@@ -307,7 +339,7 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     expect(await searchEntriesOf(ownerId)).toMatchObject([{ status: "ok" }]);
   });
 
-  it("asks again for a search of the answer Turn after Approve", async () => {
+  it("makes Web Search a source of the answer Turn and of a later Turn after Approve", async () => {
     const ownerId = await addOwner(9615);
     await say({
       telegramUserId: 9615,
@@ -315,20 +347,28 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
 
-    scriptModel([
-      search("more"),
-      { say: "One more search waits for your Approval." },
-    ]);
+    scriptModel([search("more"), { say: "Both searches found pages." }]);
     await press(9615, ownerId, "approve");
-    await waitForReply("One more search waits for your Approval.");
+    await waitForReply("Both searches found pages.");
+    await say({
+      telegramUserId: 9615,
+      forwarded: true,
+      steps: [search("later"), { say: "It still leaves at 9." }],
+    });
 
+    expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([
+      query,
+      "more",
+      "later",
+    ]);
+    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "executed" }]);
     await vi.waitFor(async () =>
-      expect(await approvalsOf(ownerId)).toMatchObject([
-        { state: "executed" },
-        { state: "pending", summary: 'Web search with exa: "more"' },
+      expect(await replySourcesOf(ownerId)).toEqual([
+        [],
+        [webSearchDestination],
+        [webSearchDestination],
       ])
     );
-    expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([query]);
   });
 
   it("does not send an approved search again after a reset during the send", async () => {
@@ -431,24 +471,12 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
 
   it("asks after an MCP result", async () => {
     const ownerId = await addOwner(9614);
-    expect(
-      await env.MCP_HUB.getByName(ownerId).addConnection(
-        testMcpCatalogId,
-        defaultBehaviorConfig.mcpConnectTimeoutMillis
-      )
-    ).toEqual({ outcome: "added" });
+    await addMcpConnection(ownerId);
 
     await say({
       telegramUserId: 9614,
       steps: [
-        {
-          callTool: callMcpToolToolName,
-          input: {
-            connection: testMcpCatalogId,
-            tool: "search",
-            arguments: { query: "pages" },
-          },
-        },
+        callMcpSearch,
         search(query),
         { say: "The search waits for your Approval." },
       ],
@@ -456,6 +484,139 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
 
     await onePendingApproval(ownerId);
     expect(fakeWebSearch.queries).toEqual([]);
+  });
+});
+
+describe("Web Search as a source", multiTurnTimeout, () => {
+  it("runs a second search of the Turn and a search of a later Turn with no Approval", async () => {
+    const ownerId = await addOwner(9602);
+    await say({
+      telegramUserId: 9602,
+      steps: [search("first"), search("second"), { say: "It leaves at 9." }],
+    });
+
+    scriptModel([search("third"), { say: "It returns at 17." }]);
+    const release = fakeTelegram.holdSends();
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9602, text: "and the way back?" })
+    );
+    await vi.waitFor(() => expect(fakeWebSearch.queries).toHaveLength(3), {
+      timeout: 10_000,
+    });
+
+    expect(await turnProgressSourcesOf(ownerId)).toEqual([
+      [webSearchDestination],
+    ]);
+    release();
+    await waitForReply("It returns at 17.");
+    expect(await approvalsOf(ownerId)).toEqual([]);
+    await vi.waitFor(async () =>
+      expect(await replySourcesOf(ownerId)).toEqual([
+        [webSearchDestination],
+        [webSearchDestination],
+      ])
+    );
+  });
+
+  it("asks for a call to an MCP Connection that is not a source", async () => {
+    const ownerId = await addOwner(9604);
+    await addMcpConnection(ownerId);
+
+    await say({
+      telegramUserId: 9604,
+      steps: [
+        search("ferry"),
+        callMcpSearch,
+        { say: "The call waits for your Approval." },
+      ],
+    });
+
+    expect(await onePendingApproval(ownerId)).toMatchObject({
+      tool_name: callMcpToolToolName,
+    });
+    expect(fakeMcpServer.calls).toEqual([]);
+  });
+
+  it("is stored when recovery after a reset writes the reply row", async () => {
+    const ownerId = await addOwner(9605);
+    scriptModel([search("ferry"), { say: "It leaves at 9." }]);
+    const release = fakeTelegram.holdSends();
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9605, text: "when is the ferry?" })
+    );
+    const eventId = await vi.waitFor(
+      async () => {
+        const records = await journalOf(ownerId);
+        const started = records.find((record) => record._tag === "SendStarted");
+        expect(started).toBeDefined();
+        return started?.eventId ?? "";
+      },
+      { timeout: 10_000 }
+    );
+    expect(await replySourcesOf(ownerId)).toEqual([]);
+    await inAgent(
+      ownerId,
+      Journal.pipe(
+        Effect.flatMap((journal) =>
+          journal.append({
+            _tag: "ReplySent",
+            eventId,
+            channelMessageId: "9000",
+          })
+        )
+      )
+    );
+
+    await abortAllDurableObjects();
+    release();
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runTurn()
+    );
+
+    await vi.waitFor(async () =>
+      expect(await replySourcesOf(ownerId)).toEqual([[webSearchDestination]])
+    );
+    expect(fakeModel.doGenerateCalls).toHaveLength(2);
+    expect(fakeWebSearch.queries).toHaveLength(1);
+  });
+
+  it("stays in the Summary of a Compaction, so a later search needs no Approval", async () => {
+    const ownerId = await addOwner(9606);
+    scriptModel([
+      search("ferry"),
+      { say: "First answer", inputTokens: 2000 },
+      { say: "Second answer", inputTokens: 9000 },
+      { say: "Third answer", inputTokens: 20_000 },
+      { say: "Fourth answer", inputTokens: 31_000 },
+      { say: "They talked about the ferry.", outputTokens: 300 },
+    ]);
+    await askForAnswer(9606, "First");
+    await askForAnswer(9606, "Second");
+    await askForAnswer(9606, "Third");
+    await askForAnswer(9606, "Fourth");
+    await vi.waitFor(
+      async () =>
+        expect(await summarySourcesOf(ownerId)).toEqual([
+          [webSearchDestination],
+        ]),
+      { timeout: 10_000 }
+    );
+    await rowsOf(
+      ownerId,
+      "DELETE FROM conversation_messages WHERE compacted_at IS NULL AND kind != 'summary'"
+    );
+
+    await say({
+      telegramUserId: 9606,
+      forwarded: true,
+      steps: [search("later"), { say: "It still leaves at 9." }],
+    });
+
+    expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([
+      "ferry",
+      "later",
+    ]);
+    expect(await approvalsOf(ownerId)).toEqual([]);
   });
 });
 
@@ -508,6 +669,7 @@ describe("a search that fails or finds nothing", multiTurnTimeout, () => {
     );
     const [stored] = await tracesOf(ownerId);
     expect(stored?.trace.trustLevelChange).toBeUndefined();
+    expect(await replySourcesOf(ownerId)).toEqual([[]]);
   });
 });
 
@@ -523,9 +685,9 @@ describe("the query and the results of a search", multiTurnTimeout, () => {
     const ownerId = await addOwner(9630);
     await say({
       telegramUserId: 9630,
+      forwarded: true,
       steps: [
         search(secretQuery, 50),
-        search(secretQuery),
         search(secretQuery),
         { say: "One search waits for your Approval." },
       ],
@@ -535,7 +697,7 @@ describe("the query and the results of a search", multiTurnTimeout, () => {
       text: "and now?",
       steps: [{ say: "It still waits." }],
     });
-    scriptModel([{ say: "Done." }]);
+    scriptModel([search(secretQuery), { say: "Done." }]);
     await press(9630, ownerId, "approve");
     await waitForReply("Done.");
     await vi.waitFor(async () =>

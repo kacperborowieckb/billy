@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { resultSources } from "../approval/result-sources.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { JournalRecord } from "../journal/journal-record.ts";
 import type { Journal } from "../journal/journal.ts";
@@ -44,6 +45,12 @@ const SearchWebInput = Schema.Struct({
 });
 
 type SearchInput = typeof SearchWebInput.Type;
+
+export const searchWebResultSources = resultSources({
+  toolName: searchWebToolName,
+  inputSchema: SearchWebInput,
+  sourcesOf: () => [webSearchDestination],
+});
 
 export interface SearchWebToolServices extends Omit<
   RecordedToolServices,
