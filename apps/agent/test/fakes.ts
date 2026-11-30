@@ -400,6 +400,11 @@ export const instructionsAndContextOf = (prompt: ModelPrompt) =>
     contextBlockOf(prompt, runBlockLabel),
   ].join("\n");
 
+export const proposalRulePhrases = [
+  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run.\n- Exactly one clear fix exists.\n- The fix is a call to a connected service.\nOtherwise, only report the fact.",
+  'Then say in your message that the change waits for a tap. An example is "I can move it to 11:00, tap Approve". Never say that the change is done.',
+];
+
 const lastToolOutput = (prompt: ModelPrompt): Record<string, unknown> => {
   const message = prompt.findLast((candidate) => candidate.role === "tool");
   const part = message?.content.find(
