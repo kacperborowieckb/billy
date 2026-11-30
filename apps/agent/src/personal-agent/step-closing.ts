@@ -88,7 +88,10 @@ export const approvalResultOf = (
   drafted._tag === "Drafted"
     ? {
         call: pendingCallOf(call),
-        output: waitingForApprovalOutput(drafted.draft),
+        output: [
+          waitingForApprovalOutput(drafted.draft),
+          ...(drafted.notice === undefined ? [] : [drafted.notice]),
+        ].join(" "),
         failed: false,
       }
     : {

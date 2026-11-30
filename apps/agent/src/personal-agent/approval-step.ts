@@ -50,11 +50,11 @@ interface ApprovalStep {
 const refused = (reason: string) =>
   Effect.succeed<DraftOutcome>({ _tag: "Refused", reason });
 
-const draftReviewedProposal = Effect.fnUntraced(function* draftReviewedProposal(
-  callReview: CallReview,
+const draftReviewedCall = Effect.fnUntraced(function* draftReviewedCall(
   drafting: ApprovalDrafting,
   call: ApprovalRequestedCall
 ) {
+  const { callReview } = drafting;
   if (callReview.stopsTurn()) {
     return yield* refused(reviewStoppedReason);
   }
@@ -75,28 +75,22 @@ const draftReviewedProposal = Effect.fnUntraced(function* draftReviewedProposal(
   );
 });
 
-const isOverChoiceProposalLimit = (
-  { tools, earlierDrafts }: Pick<ApprovalStep, "tools" | "earlierDrafts">,
-  maxProposals: number,
-  { name }: ApprovalRequestedCall
-) =>
-  toolNamed(tools, name)?.offeredActionTools !== undefined &&
-  earlierDrafts.filter(({ proposal }) => proposal !== undefined).length >=
-    maxProposals;
+const offersChoices = (tools: AgentTools, { name }: ApprovalRequestedCall) =>
+  toolNamed(tools, name)?.offeredActionTools !== undefined;
+
+const choiceProposalCountOf = (drafts: readonly DraftApproval[]) =>
+  drafts.filter(({ proposal }) => proposal !== undefined).length;
 
 const draftOrRefusal = (
-  { asking, callReview, earlierDrafts, ...turn }: ApprovalStep,
+  { asking, earlierDrafts, ...turn }: ApprovalStep,
   call: ApprovalRequestedCall
 ) => {
   if (asking._tag === "Unavailable") {
     return refused(approvalUnavailableRefusal);
   }
   if (asking._tag === "AskOwner") {
-    return isOverChoiceProposalLimit(
-      { tools: turn.tools, earlierDrafts },
-      asking.maxProposals,
-      call
-    )
+    return offersChoices(turn.tools, call) &&
+      choiceProposalCountOf(earlierDrafts) >= asking.maxProposals
       ? refused(proposalLimitRefusal(asking.maxProposals))
       : draftApproval({ ...turn, expiryMillis: asking.expiryMillis }, call);
   }
@@ -108,8 +102,8 @@ const draftOrRefusal = (
     expiryMillis: asking.expiryMillis,
     origin: asking.origin,
   };
-  return turn.trustLevel === "untrusted"
-    ? draftReviewedProposal(callReview, drafting, call)
+  return turn.trustLevel === "untrusted" && !offersChoices(turn.tools, call)
+    ? draftReviewedCall(drafting, call)
     : draftApproval(drafting, call);
 };
 

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0061](0061-auto-review-of-choices.md) changes "One refusal": a refusal of the reviewer removes only its Choice.
+
 Date: 2026-11-30
 
 Partly superseded: [0060](0060-choice-with-several-actions.md) changes "A Choice has at most one action": a Choice has at most 10 ordered actions.

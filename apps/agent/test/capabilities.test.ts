@@ -75,6 +75,9 @@ describe("Capabilities in the system prompt", () => {
       "A question that a connected service asks during a call gets a button for each answer, and Decline. A call inside a scheduled or proactive run gets no such question buttons."
     );
     expect(prompt).toContain(
+      "In a Turn that read text from outside, a safety check reads each offered action with the name of its button, and it can remove a button before the Owner gets it. The tool result says which button is not offered."
+    );
+    expect(prompt).toContain(
       "Every other change in your own data has no button today unless your call of it waits for Approval. So you cannot offer such a change as a button."
     );
   });

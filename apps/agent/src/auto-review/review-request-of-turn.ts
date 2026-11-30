@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ReviewedCall } from "../model-gateway/tool-approval.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
@@ -94,6 +95,14 @@ const reviewedMessagesOf = Effect.fnUntraced(function* reviewedMessagesOf(
   );
 });
 
+const plannedCallOf = ({ toolName, input, buttonName }: ReviewedCall) => ({
+  tool: toolName,
+  input,
+  ...(buttonName === undefined
+    ? {}
+    : { buttonName: markUntrustedContent(buttonName) }),
+});
+
 interface PlannedReview {
   readonly turnEventId: string;
   readonly call: ReviewedCall;
@@ -116,6 +125,6 @@ export const reviewRequestOf = Effect.fnUntraced(function* reviewRequestOf({
   return {
     currentTime: currentTimeOf(yield* DateTime.now, timeZone),
     ownerMessages,
-    plannedCall: { tool: call.toolName, input: call.input },
+    plannedCall: plannedCallOf(call),
   } satisfies ReviewRequest;
 });

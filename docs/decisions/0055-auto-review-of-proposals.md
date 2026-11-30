@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Auto-review first": a Proposal that `make_proposal` makes gets one review for each action, and `refuse` removes only its Choice.
+
 Date: 2026-11-30
 
 Issue [#374](https://github.com/kacperborowieckb/billy/issues/374), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0039](0039-auto-review.md), [0040](0040-source-connections.md), and [0052](0052-proposals.md).

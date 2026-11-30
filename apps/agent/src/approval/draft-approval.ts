@@ -2,6 +2,7 @@ import { Data, DateTime, Duration, Effect, Option } from "effect";
 
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
+import type { CallReview } from "../model-gateway/tool-approval.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
@@ -54,7 +55,11 @@ export const noSummaryRefusal =
   "This call cannot be shown to the Owner for Approval, so it did not run. Tell the Owner that you could not do it.";
 
 export type DraftOutcome =
-  | { readonly _tag: "Drafted"; readonly draft: DraftApproval }
+  | {
+      readonly _tag: "Drafted";
+      readonly draft: DraftApproval;
+      readonly notice?: string;
+    }
   | { readonly _tag: "Refused"; readonly reason: string };
 
 export interface ApprovalDrafting {
@@ -62,6 +67,7 @@ export interface ApprovalDrafting {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly tools: AgentTools;
+  readonly callReview: CallReview;
   readonly expiryMillis: number;
   readonly origin?: ApprovalOrigin | undefined;
 }

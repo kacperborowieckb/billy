@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Untrusted Turns": Auto-review checks each action of such a Proposal, and code no longer refuses it.
+
 Date: 2026-11-30
 
 Partly superseded: [0059](0059-choice-menus.md) changes "The tool": `make_proposal` accepts one to five Choices.

@@ -26,6 +26,7 @@ import {
   SizedProposalRequestSchema,
 } from "./proposal-request.ts";
 import type { RequestedAction, RequestedChoice } from "./proposal-request.ts";
+import { reviewedChoicesOf } from "./proposal-review.ts";
 import {
   maxActionsPerChoice,
   maxChoiceNameCharacters,
@@ -35,10 +36,6 @@ import {
 
 const notMade = (reason: string) =>
   `No Proposal was made, and nothing waits for the Owner. ${reason}`;
-
-export const untrustedProposalRefusal = notMade(
-  "This Turn read text from outside, and code cannot check an offer from such a Turn yet. Do not try again. Tell the Owner in your message what you would change."
-);
 
 export const proposalShapeRefusal = notMade(
   `Give 1 to ${maxChoicesPerProposal} Choices, each with at most ${maxActionsPerChoice} actions.`
@@ -217,13 +214,29 @@ const checkedProposalOf = Effect.fnUntraced(function* checkedProposalOf(
   if (!fitsOneApprovalRow(shownProposalLinesOf({ choices }))) {
     return yield* refusedWith(proposalTooLongRefusal);
   }
-  return {
-    proposal: { choices },
-    expiryMillis: Math.min(
-      check.drafting.expiryMillis,
-      ...checked.flatMap(({ expiriesMillis }) => expiriesMillis)
-    ),
-  };
+  return checked;
+});
+
+type CheckedChoice = Effect.Success<ReturnType<typeof checkedChoiceOf>>;
+
+const hasAction = ({ choice }: CheckedChoice) => choice.actions.length > 0;
+
+const offeredChoicesOf = Effect.fnUntraced(function* offeredChoicesOf(
+  { trustLevel, callReview }: ApprovalDrafting,
+  toolCallId: string,
+  checked: readonly CheckedChoice[]
+) {
+  if (trustLevel === "owner") {
+    return { choices: checked, removedNotices: [], reviewerReason: undefined };
+  }
+  const reviewed = yield* reviewedChoicesOf(
+    { callReview, toolCallId },
+    checked
+  );
+  if (!reviewed.choices.some(hasAction)) {
+    return yield* refusedWith(notMade(reviewed.removedNotices.join(" ")));
+  }
+  return reviewed;
 });
 
 export const draftChoiceProposal = Effect.fnUntraced(
@@ -234,22 +247,35 @@ export const draftChoiceProposal = Effect.fnUntraced(
   ) {
     const pendingApprovals = yield* PendingApprovals;
     const { turnEventId, trustLevel, origin } = drafting;
-    if (trustLevel === "untrusted") {
-      return yield* refusedWith(untrustedProposalRefusal);
-    }
-    const { proposal, expiryMillis } = yield* checkedProposalOf(
+    const checked = yield* checkedProposalOf(
       { drafting, actionTools },
       call.input
     );
+    const { choices, removedNotices, reviewerReason } = yield* offeredChoicesOf(
+      drafting,
+      call.callId,
+      checked
+    );
+    const expiryMillis = Math.min(
+      drafting.expiryMillis,
+      ...choices.flatMap(({ expiriesMillis }) => expiriesMillis)
+    );
     const draft = yield* pendingApprovals.draftProposal({
-      proposal,
+      proposal: { choices: choices.map(({ choice }) => choice) },
       turnEventId,
       toolCallId: call.callId,
+      reviewerReason,
       trustLevel,
       origin,
       expiresAt: yield* expiryInstantAfter(expiryMillis),
     });
-    return { _tag: "Drafted", draft } satisfies DraftOutcome;
+    return {
+      _tag: "Drafted",
+      draft,
+      ...(removedNotices.length === 0
+        ? {}
+        : { notice: removedNotices.join(" ") }),
+    } satisfies DraftOutcome;
   },
   Effect.catchTag("CallRefused", ({ reason }) =>
     Effect.succeed<DraftOutcome>({ _tag: "Refused", reason })
