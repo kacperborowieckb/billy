@@ -15,16 +15,21 @@ export type SideSessionRunOrigin = Extract<
   { readonly _tag: "SideSessionRun" }
 >;
 
-export const proactiveMessageOfProposal = ({
-  origin,
-  turnEventId,
-}: {
+interface OriginOfDraft {
   readonly origin: ApprovalOrigin;
   readonly turnEventId: string;
-}) =>
+}
+
+export const sideSessionRunThatDrafted = ({
+  origin,
+  turnEventId,
+}: OriginOfDraft) =>
   origin._tag === "SideSessionRun" && origin.runEventId === turnEventId
-    ? origin.proactiveMessageEventId
+    ? origin
     : undefined;
+
+export const proactiveMessageOfProposal = (draft: OriginOfDraft) =>
+  sideSessionRunThatDrafted(draft)?.proactiveMessageEventId;
 
 export const encodeApprovalOrigin = Schema.encodeSync(
   Schema.fromJsonString(ApprovalOriginSchema)

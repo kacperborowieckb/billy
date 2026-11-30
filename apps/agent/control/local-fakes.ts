@@ -219,6 +219,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     aiGatewayUrl: `${origin}/ai-gateway`,
     nextTelegramMessage: Queue.take(telegramMessages),
     nextEdit: buttons.nextEdit,
+    edits: buttons.edits,
     nextDocument: buttons.nextDocument,
     sentTelegramMessages: () => [...sentTelegramMessages],
     chatActions: chatActions.list,

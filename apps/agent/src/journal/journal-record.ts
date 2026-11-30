@@ -231,6 +231,10 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     pendingApprovalId: Schema.String,
   },
+  ApprovalWithdrawn: {
+    eventId: Schema.String,
+    pendingApprovalId: Schema.String,
+  },
   ApprovalRun: {
     eventId: Schema.String,
     pendingApprovalId: Schema.String,

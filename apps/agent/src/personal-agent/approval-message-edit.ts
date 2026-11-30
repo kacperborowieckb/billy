@@ -11,6 +11,8 @@ import {
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
 import type { ShownApproval } from "../channels/channel.ts";
+import { Inbox } from "./inbox.ts";
+import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 export const channelAnswerTimeoutMillis = 3000;
 
@@ -105,5 +107,38 @@ export const editApprovalMessage = Effect.fnUntraced(
         reason: edited.reason,
       });
     }
+  }
+);
+
+const conversationIdOfTurn = Effect.fnUntraced(function* conversationIdOfTurn(
+  turnEventId: string
+) {
+  const inbox = yield* Inbox;
+  const ownerChannelConversation = yield* OwnerChannelConversation;
+  const [turnEvent] = yield* inbox.ownerMessagesWithIds([turnEventId]);
+  if (turnEvent !== undefined) {
+    return Option.some(turnEvent.conversationId);
+  }
+  return Option.fromNullishOr(
+    (yield* ownerChannelConversation.current)?.conversationId
+  );
+});
+
+export const editMessageOfApproval = Effect.fnUntraced(
+  function* editMessageOfApproval({
+    pendingApprovalId,
+    turnEventId,
+  }: PendingApproval) {
+    const conversationId = yield* conversationIdOfTurn(turnEventId);
+    if (Option.isNone(conversationId)) {
+      yield* Effect.logWarning("The Approval message has no chat", {
+        pendingApprovalId,
+      });
+      return;
+    }
+    yield* editApprovalMessage({
+      conversationId: conversationId.value,
+      pendingApprovalId,
+    });
   }
 );

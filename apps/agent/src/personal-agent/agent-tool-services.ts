@@ -80,6 +80,7 @@ export const agentToolServices = Effect.gen(
       progress: yield* TurnProgress,
       redactor: yield* Redactor,
       webSearch: yield* WebSearch,
+      withdrawProposal: (yield* PendingApprovals).withdraw,
     };
   }
 );

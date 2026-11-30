@@ -1,6 +1,7 @@
 import type { AssistantContent, ModelMessage, ToolContent } from "ai";
 import { Effect } from "effect";
 
+import { withdrawnStatus } from "../approval/approval-status.ts";
 import {
   mergedSourceConnections,
   sourceConnectionsOfResults,
@@ -11,6 +12,7 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { leastTrusted, trustLevelOfContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { approvalStatusRowOf } from "./approval-status-row.ts";
 import {
   inputStubbed,
   trustedStepsLimited,
@@ -23,6 +25,7 @@ import type { ConversationRow } from "./conversation.ts";
 import { withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import type { RecordedTurnContext } from "./turn-progress.ts";
+import { proposalsWithdrawnBy } from "./withdrawn-proposals.ts";
 
 export type TurnEnding =
   | { readonly _tag: "Replied"; readonly text: string }
@@ -229,10 +232,16 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
     }
   );
   if (rows.length > 0) {
+    const withdrawn = yield* proposalsWithdrawnBy(turn.eventId);
     yield* conversation.append({
       eventId: turn.eventId,
       recordedAs: turn.recordedAs,
-      rows,
+      rows: [
+        ...rows,
+        ...withdrawn.map((approval) =>
+          approvalStatusRowOf(approval, withdrawnStatus)
+        ),
+      ],
       storedWithStub: withStub,
     });
   }

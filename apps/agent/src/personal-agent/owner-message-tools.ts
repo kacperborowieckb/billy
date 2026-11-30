@@ -1,7 +1,12 @@
 import { Effect, Option } from "effect";
 
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
-import { makeProposalToolName } from "../approval/proposal.ts";
+import type { PendingApprovals } from "../approval/pending-approvals.ts";
+import {
+  makeProposalToolName,
+  withdrawProposalToolName,
+} from "../approval/proposal.ts";
+import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
 import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
@@ -80,6 +85,7 @@ export interface OwnerMessageToolServices extends Omit<
   readonly schedules: Schedules["Service"];
   readonly behavior: BehaviorConfig;
   readonly webSearch: WebSearch["Service"];
+  readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly mcp: Omit<
     McpToolServices,
     "behavior" | "journal" | "progress" | "redactor"
@@ -125,6 +131,7 @@ export const mainConversationTools = (
     behavior,
     mcp,
     webSearch,
+    withdrawProposal,
     ...noteServices
   }: OwnerMessageToolServices,
   eventId: string
@@ -227,6 +234,10 @@ export const mainConversationTools = (
     [makeProposalToolName]: makeProposalTool({
       [closeOpenLoopToolName]: noteTools[closeOpenLoopToolName],
     }),
+    [withdrawProposalToolName]: withdrawProposalTool(
+      { withdrawProposal, progress, redactor },
+      eventId
+    ),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };

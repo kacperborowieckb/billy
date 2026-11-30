@@ -17,6 +17,8 @@ export const expiredNotice = "This expired";
 
 export const alreadyAnsweredNotice = "This was already answered";
 
+export const withdrawnNotice = "This was withdrawn";
+
 export const doneStatus = "Approved, done";
 
 export const rejectedStatus = "Rejected";
@@ -219,6 +221,27 @@ const hasExpired = (approval: PendingApproval, now: DateTime.Utc) =>
 export const shownStatusOf = (approval: PendingApproval, now: DateTime.Utc) =>
   hasExpired(approval, now) ? expiredStatus : statusOfApproval(approval);
 
+export type Closure = "expired" | "withdrawn" | "answered";
+
+export const closureOf = (
+  approval: PendingApproval,
+  now: DateTime.Utc
+): Closure | undefined => {
+  if (hasExpired(approval, now)) {
+    return "expired";
+  }
+  if (approval.state === "withdrawn") {
+    return "withdrawn";
+  }
+  return approval.state === "pending" ? undefined : "answered";
+};
+
+const lateNotices: Readonly<Record<Closure, string>> = {
+  expired: expiredNotice,
+  withdrawn: withdrawnNotice,
+  answered: alreadyAnsweredNotice,
+};
+
 export const lateNoticeOf = (
   approval: Option.Option<PendingApproval>,
   now: DateTime.Utc
@@ -226,8 +249,6 @@ export const lateNoticeOf = (
   if (Option.isNone(approval)) {
     return alreadyAnsweredNotice;
   }
-  if (hasExpired(approval.value, now)) {
-    return expiredNotice;
-  }
-  return approval.value.state === "pending" ? undefined : alreadyAnsweredNotice;
+  const closure = closureOf(approval.value, now);
+  return closure === undefined ? undefined : lateNotices[closure];
 };

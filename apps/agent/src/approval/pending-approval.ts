@@ -9,7 +9,10 @@ import {
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
-import { ApprovalOriginSchema } from "./approval-origin.ts";
+import {
+  ApprovalOriginSchema,
+  sideSessionRunThatDrafted,
+} from "./approval-origin.ts";
 import {
   actionCallIdOf,
   proposalSummaryOf,
@@ -81,6 +84,11 @@ const endedRunStates: ReadonlySet<PendingApproval["state"]> = new Set([
 
 export const hasEndedRun = ({ state }: Pick<PendingApproval, "state">) =>
   endedRunStates.has(state);
+
+export const isProposal = (approval: PendingApproval) =>
+  isChoiceProposal(approval) ||
+  (approval.kind === "approval" &&
+    sideSessionRunThatDrafted(approval) !== undefined);
 
 export const selectedChoiceOf = ({
   proposal,
