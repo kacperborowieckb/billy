@@ -11,7 +11,7 @@ import {
 import {
   makeProposalToolName,
   withdrawProposalToolName,
-} from "../src/approval/proposal.ts";
+} from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {

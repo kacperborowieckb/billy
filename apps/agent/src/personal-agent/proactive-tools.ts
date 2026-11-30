@@ -1,3 +1,4 @@
+import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import {
   closeOpenLoopTool,
   closeOpenLoopToolName,
@@ -24,13 +25,16 @@ import {
 } from "../schedule/set-schedule-tool.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
-import { scheduleToolServicesOf } from "./owner-message-tools.ts";
-import type { ScheduledTaskToolServices } from "./scheduled-task-tools.ts";
+import {
+  scheduleToolServicesOf,
+  sideSessionProposalTool,
+} from "./owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
 import { sideSessionMcpTools } from "./side-session-mcp-tools.ts";
 
 export const proactiveTools = (
   eventId: string,
-  services: ScheduledTaskToolServices
+  services: OwnerMessageToolServices
 ) => {
   const { notes, progress, redactor } = services;
   const scheduleServices = scheduleToolServicesOf(services, "proactive");
@@ -49,5 +53,6 @@ export const proactiveTools = (
     [setScheduleToolName]: setScheduleTool(scheduleServices, eventId),
     [searchWebToolName]: searchWebTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),
+    [makeProposalToolName]: sideSessionProposalTool(services, eventId),
   };
 };

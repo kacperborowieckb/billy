@@ -401,8 +401,8 @@ export const instructionsAndContextOf = (prompt: ModelPrompt) =>
   ].join("\n");
 
 export const proposalRulePhrases = [
-  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run.\n- Exactly one clear fix exists.\n- The fix is a call to a connected service.\nOtherwise, only report the fact.",
-  'Then say in your message that the change waits for a tap. An example is "I can move it to 11:00, tap Approve". Never say that the change is done.',
+  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run.\n- A clear fix or a small set of fixes exists.\nWhen the one clear fix is one call to a connected service, call call_mcp_tool. For a small set of fixes, or for a change in the data that you keep about the Owner, such as to drop stale Open Loops, call make_proposal.\nOtherwise, only report the fact.",
+  'Then say in your message that the change waits for a tap. An example for a connected service is "I can move it to 11:00, tap Approve". After make_proposal, ask for a tap on its button. Never say that the change is done.',
 ];
 
 const lastToolOutput = (prompt: ModelPrompt): Record<string, unknown> => {

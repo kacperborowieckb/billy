@@ -14,6 +14,9 @@ import {
 } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
@@ -41,6 +44,7 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import type { ProposalRow } from "./mcp-approval-flow.ts";
+import { choice, offerOf } from "./proposal-offers.ts";
 
 const taskPrompt = "Tidy up my pages";
 
@@ -104,6 +108,26 @@ const runTaskWith = async (
   await fireScheduledTask(ownerId);
   await waitForSentAfter(sentBefore, messages);
   return ownerId;
+};
+
+const noteRowsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec<{ note_id: string; open_loop_state: string }>(
+        "SELECT note_id, open_loop_state FROM notes"
+      )
+      .toArray()
+  );
+
+const onlyNoteIdOf = async (ownerId: string) => {
+  const rows = await noteRowsOf(ownerId);
+  expect(rows).toHaveLength(1);
+  return rows[0]?.note_id ?? "";
+};
+
+const openLoopStatesOf = async (ownerId: string) => {
+  const rows = await noteRowsOf(ownerId);
+  return rows.map((row) => row.open_loop_state);
 };
 
 const settledRunEvents = (ownerId: string, state: "done" | "failed") =>
@@ -358,6 +382,61 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
     expect(
       assistantTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
     ).toContain(writeBack?.content);
+  });
+
+  it("offers a close of an Open Loop that it listed, names the Proposal in the Write-back, and closes it only after the tap", async () => {
+    const ownerId = await greetedOwner(7630);
+    scriptModel([
+      {
+        callTool: captureNoteToolName,
+        input: { text: "renew the card", openLoop: { kind: "task" } },
+      },
+      { say: "Kept." },
+    ]);
+    await say(7630, "keep this task", fakeTelegram.sent.length);
+    const noteId = await onlyNoteIdOf(ownerId);
+    scriptModel([
+      { callTool: listOpenLoopsToolName, input: {} },
+      offerOf(
+        choice("Drop it", {
+          tool: closeOpenLoopToolName,
+          input: { noteId, reason: "dropped" },
+        })
+      ),
+      { say: "The card task is old." },
+    ]);
+    const sentBefore = fakeTelegram.sent.length;
+
+    await fireScheduledTask(ownerId);
+    await waitForSentAfter(sentBefore, 2);
+    await settledRunEvents(ownerId, "done");
+    const [proposal] = await pendingProposals(ownerId, 1);
+    const [writeBack] = await writeBacksOf(ownerId);
+
+    expect(toolOutputOf(listOpenLoopsToolName)).toContain("renew the card");
+    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(writeBack?.content).toContain(
+      `proposed, waits for the Owner's answer: "Drop it" (Close the Open Loop of Note "renew the card" as dropped)`
+    );
+
+    scriptModel([{ say: "It is old." }]);
+    await say(7630, "why drop it?", fakeTelegram.sent.length);
+
+    expect(
+      assistantTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+    ).toContain(writeBack?.content);
+
+    scriptModel([{ say: "Dropped." }]);
+    const sentBeforeTap = fakeTelegram.sent.length;
+    await press(
+      7630,
+      `choose0:${proposal?.pending_approval_id}`,
+      Number(proposal?.channel_message_id)
+    );
+    await waitForSentAfter(sentBeforeTap);
+
+    expect(await openLoopStatesOf(ownerId)).toEqual(["closed"]);
+    expect(await statesOf(ownerId)).toEqual(["executed"]);
   });
 
   it("names no Proposal in the Write-back of the failure notice, after the model failed and the draft is gone", async () => {

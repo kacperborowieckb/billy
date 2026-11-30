@@ -35,8 +35,8 @@ import {
 import { makeProposalTool } from "../src/approval/make-proposal-tool.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { removedChoiceNoticeOf } from "../src/approval/proposal-review.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import {
-  makeProposalToolName,
   maxActionsPerChoice,
   ProposalOfferSchema,
 } from "../src/approval/proposal.ts";

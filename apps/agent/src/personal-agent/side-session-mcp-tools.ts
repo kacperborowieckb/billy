@@ -4,11 +4,11 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
-import type { ScheduledTaskToolServices } from "./scheduled-task-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
 
 export const sideSessionMcpTools = (
   eventId: string,
-  { mcp, journal, progress, redactor, behavior }: ScheduledTaskToolServices
+  { mcp, journal, progress, redactor, behavior }: OwnerMessageToolServices
 ) => {
   const services = { ...mcp, journal, progress, redactor, behavior };
   return {

@@ -4,8 +4,8 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { PendingApprovals } from "./pending-approvals.ts";
+import { withdrawProposalToolName } from "./proposal-tool-names.ts";
 import type { WithdrawalRefusal } from "./proposal-withdrawal.ts";
-import { withdrawProposalToolName } from "./proposal.ts";
 
 const notWithdrawn = (reason: string) => `Nothing was withdrawn. ${reason}`;
 

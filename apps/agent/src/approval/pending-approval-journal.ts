@@ -1,7 +1,7 @@
 import type { ServerQuestion } from "../mcp/mcp-server-question.ts";
 import { isChoiceProposal } from "./pending-approval.ts";
 import type { OpenedApproval } from "./pending-approval.ts";
-import { makeProposalToolName } from "./proposal.ts";
+import { makeProposalToolName } from "./proposal-tool-names.ts";
 
 export const journalFieldsOf = ({
   catalogId,

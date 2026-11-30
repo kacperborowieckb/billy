@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
-import { makeProposalToolName } from "../src/approval/proposal.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";

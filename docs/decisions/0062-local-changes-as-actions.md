@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Context of a tap": a Side Session resolves each action with the tool of a tap.
+
 Date: 2026-11-30
 
 Partly superseded: [0064](0064-service-calls-as-actions.md) changes "Action tools": a call of a connected service can be an action.

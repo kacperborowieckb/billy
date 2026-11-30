@@ -51,10 +51,14 @@ export const fakeReplyPrefix = "You said: ";
 
 const fakeScheduledTaskTurnMessage = (
   prompt: string,
-  toolResult: string | undefined
+  toolResult: string | undefined,
+  systemText: string
 ) => {
   if (prompt.startsWith(fakeProposalPrefix)) {
     return fakeProposalMessage(prompt, toolResult);
+  }
+  if (isFakeOffer(prompt)) {
+    return fakeOfferMessage(prompt, toolResult, systemText);
   }
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
@@ -70,7 +74,7 @@ export const fakeAssistantMessage = (
     return fakeBriefMessage(systemText, toolResult);
   }
   if (systemText.includes(scheduledTaskMarker)) {
-    return fakeScheduledTaskTurnMessage(ownerText, toolResult);
+    return fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
   }
   if (isFakeNotionMessage(ownerText)) {
     return fakeNotionMessage(ownerText, toolResult);

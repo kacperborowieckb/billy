@@ -177,7 +177,7 @@ describe("a Daily Scheduled Task", () => {
 });
 
 describe("the tools of a Scheduled Task Turn", () => {
-  it("gives the model exactly the three note and schedule read tools, search_web, and the two MCP tools", async () => {
+  it("gives the model exactly the four note and schedule read tools, search_web, the two MCP tools, and make_proposal", async () => {
     const ownerId = await ownerInWarsaw(9403);
     await seedScheduledTask(ownerId);
 
@@ -189,7 +189,9 @@ describe("the tools of a Scheduled Task Turn", () => {
       "call_mcp_tool",
       "find_mcp_tools",
       "list_linked_notes",
+      "list_open_loops",
       "list_schedules",
+      "make_proposal",
       "search_notes",
       "search_web",
     ]);

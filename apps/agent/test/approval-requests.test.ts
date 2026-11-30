@@ -7,7 +7,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
-import { makeProposalToolName } from "../src/approval/proposal.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-send.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";

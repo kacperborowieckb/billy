@@ -5,7 +5,7 @@ import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
   makeProposalToolName,
   withdrawProposalToolName,
-} from "../approval/proposal.ts";
+} from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
@@ -119,7 +119,7 @@ export const scheduleToolServicesOf = (
   turnOrigin,
 });
 
-export const mainConversationTools = (
+const callToolsOf = (
   burst: Option.Option<Burst>,
   {
     journal,
@@ -159,7 +159,7 @@ export const mainConversationTools = (
     burst,
     eventId
   );
-  const callTools = {
+  return {
     ...noteTools,
     [updateProfileToolName]: updateProfileTool(
       {
@@ -235,6 +235,19 @@ export const mainConversationTools = (
       eventId
     ),
   };
+};
+
+export const sideSessionProposalTool = (
+  services: OwnerMessageToolServices,
+  eventId: string
+) => makeProposalTool(callToolsOf(Option.none(), services, eventId));
+
+export const mainConversationTools = (
+  burst: Option.Option<Burst>,
+  services: OwnerMessageToolServices,
+  eventId: string
+) => {
+  const callTools = callToolsOf(burst, services, eventId);
   return {
     ...callTools,
     [makeProposalToolName]: makeProposalTool(callTools),

@@ -7,7 +7,7 @@ import {
   isProposal,
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
-import { withdrawProposalToolName } from "../approval/proposal.ts";
+import { withdrawProposalToolName } from "../approval/proposal-tool-names.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 
 const proposalSourceLabel = "your Proposal";
