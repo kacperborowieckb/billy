@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0067](0067-compaction-output-limit.md) changes "The limit applies to the prose": the model call has its own output limit, and code checks the size of the Summary prose alone.
+Partly superseded: [0067](0067-compaction-output-limit.md) changes "The limit applies to the prose". The model call has its own output limit. Code checks the size of the Summary prose alone.
 
 Date: 2026-11-26
 
