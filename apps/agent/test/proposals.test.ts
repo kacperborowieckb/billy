@@ -57,14 +57,16 @@ interface ProposalRow extends ApprovalRow {
 const proposalsOf = async (ownerId: string) =>
   (await approvalsOf(ownerId)) as ProposalRow[];
 
-const scheduledRunEventIdOf = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
+const scheduledRunEventIdOf = async (ownerId: string) => {
+  const row = await runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<{ event_id: string }>(
         "SELECT event_id FROM inbox_events WHERE kind = 'ScheduleFired'"
       )
       .one()
-  ).then((row) => row.event_id);
+  );
+  return row.event_id;
+};
 
 const fireScheduledTask = async (ownerId: string) => {
   await runInDurableObject(await agentOf(ownerId), async (instance) => {
