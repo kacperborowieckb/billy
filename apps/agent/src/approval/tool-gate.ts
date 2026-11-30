@@ -41,7 +41,7 @@ export const untrustedChangeWithoutOwnerReason =
   "This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not try it again. Tell the Owner in your message what you would change.";
 
 export const untrustedCallToAnotherConnectionReason =
-  "This run read text from outside, and this call sends data to a connected service that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
+  "This run read text from outside, and this call sends data to an outside destination that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
 
 const run: SettledGateDecision = { _tag: "Run" };
 

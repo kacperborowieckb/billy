@@ -10,6 +10,8 @@ import {
   listSchedulesTool,
   listSchedulesToolName,
 } from "../schedule/list-schedules-tool.ts";
+import { searchWebTool } from "../web-search/search-web-tool.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { scheduleToolServicesOf } from "./owner-message-tools.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
 import { sideSessionMcpTools } from "./side-session-mcp-tools.ts";
@@ -35,6 +37,7 @@ export const scheduledTaskTools = (
     [searchNotesToolName]: searchNotesTool(noteServices, eventId),
     [listLinkedNotesToolName]: listLinkedNotesTool(noteServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
+    [searchWebToolName]: searchWebTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),
   };
 };

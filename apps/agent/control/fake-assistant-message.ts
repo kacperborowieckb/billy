@@ -52,7 +52,9 @@ export const fakeAssistantMessage = (
     return fakeBriefMessage(systemText);
   }
   if (systemText.includes(scheduledTaskMarker)) {
-    return fakeScheduledTaskMessage(ownerText);
+    return ownerText.startsWith(fakeWebSearchPrefix)
+      ? fakeWebSearchMessage(ownerText, toolResult)
+      : fakeScheduledTaskMessage(ownerText);
   }
   if (isFakeNotionMessage(ownerText)) {
     return fakeNotionMessage(ownerText, toolResult);

@@ -176,7 +176,7 @@ describe("a Daily Scheduled Task", () => {
 });
 
 describe("the tools of a Scheduled Task Turn", () => {
-  it("gives the model exactly the three note and schedule read tools and the two MCP tools", async () => {
+  it("gives the model exactly the three note and schedule read tools, search_web, and the two MCP tools", async () => {
     const ownerId = await ownerInWarsaw(9403);
     await seedScheduledTask(ownerId);
 
@@ -190,6 +190,7 @@ describe("the tools of a Scheduled Task Turn", () => {
       "list_linked_notes",
       "list_schedules",
       "search_notes",
+      "search_web",
     ]);
     expect(names).not.toContain("stay_silent");
     expect(names).not.toContain("react");

@@ -45,7 +45,7 @@ The Owner sets, lists, changes, and cancels Schedules (Reminders, with the `Send
 
 ## The Brief
 
-When the Owner's time zone becomes known for the first time, code creates the Brief: a Daily `RunPrompt` Schedule with `setBy: agent` at the end of the default Quiet Hours (08:00 local). When it fires, the agent runs a proactive Turn (Model Task `proactive`) with read tools, `list_open_loops`, and `close_open_loop`, and sends one message to the Owner Channel Conversation. The Owner moves, changes, or cancels the Brief with `list_schedules`, `change_schedule`, and `cancel_schedule`. A second time zone change creates no second Brief, and a cancelled Brief is not created again.
+When the Owner's time zone becomes known for the first time, code creates the Brief: a Daily `RunPrompt` Schedule with `setBy: agent` at the end of the default Quiet Hours (08:00 local). When it fires, the agent runs a proactive Turn (Model Task `proactive`) with read tools (also `search_web`), `list_open_loops`, and `close_open_loop`, and sends one message to the Owner Channel Conversation. The Owner moves, changes, or cancels the Brief with `list_schedules`, `change_schedule`, and `cancel_schedule`. A second time zone change creates no second Brief, and a cancelled Brief is not created again.
 
 In the local fake model, `brief soon` moves the Brief to the next minute, and the fake model answers its proactive Turn with `Brief: <n> open Open Loops`. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "brief soon" --contains "Brief: 1 open Open Loops" --wait-for-later-message`.
 
@@ -71,7 +71,7 @@ Many Open Loops do not mean many messages. When the agent sends a follow-up, it 
 
 ## Web Search in the chat
 
-The Owner asks about the world, and the model calls `search_web`. The reply names the URL of its source. A search runs at once in an `owner` Turn. In an `untrusted` Turn it waits for Approval with a line that names the provider and quotes the query, unless Web Search is a source of the request. A search result with page text makes it a source, so the later searches of the Conversation run with no button. An empty or failed search makes no source. In the local fake model, `search web: <query>` searches the fake Workers AI binding. Example: `pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"`.
+The Owner asks about the world, and the model calls `search_web`. The reply names the URL of its source. A search runs at once in an `owner` Turn. In an `untrusted` Turn it waits for Approval with a line that names the provider and quotes the query, unless Web Search is a source of the request. A Scheduled Task and the Brief can search too. They cannot ask the Owner, so an `untrusted` run with no Web Search source sends no query. A search result with page text makes it a source, so the later searches of the Conversation run with no button. An empty or failed search makes no source. In the local fake model, `search web: <query>` searches the fake Workers AI binding. Example: `pnpm control request --message "search web: ferry to Hel" --contains "Source: https://search.example/1"`.
 
 ## Scheduled Tasks in the chat
 

@@ -4,7 +4,7 @@ export const scheduledTaskMarker = "The Owner is not present.";
 
 export const scheduledTaskInstructions = [
   `${scheduledTaskMarker} This work comes from a Schedule that the Owner set. It is due now.`,
-  "The stored prompt is your only input. Do the work with your read tools only. You can search and read Notes and list Schedules. You cannot change anything.",
+  "The stored prompt is your only input. Do the work with your read tools only. You can search and read Notes, search the web, and list Schedules. You cannot change anything.",
   "Your answer goes to the Owner as one message. Write it as a message to the Owner. Do not ask a question that needs a reply to finish the work.",
   runBlockInstructions,
 ].join(" ");
