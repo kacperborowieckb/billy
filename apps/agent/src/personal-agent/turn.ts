@@ -140,7 +140,7 @@ const answer = (
         instructions: [staySilentSection, reactSection],
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
-        asksOwnerForApproval: true,
+        approvals: { _tag: "AskOwner" },
         prepare: Effect.succeed({
           ...preparation,
           listsUntrustedPendingApproval:

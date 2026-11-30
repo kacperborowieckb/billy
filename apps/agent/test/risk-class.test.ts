@@ -13,6 +13,7 @@ import {
   untrustedCallToAnotherConnectionReason,
   untrustedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
+import type { ApprovalMode } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
@@ -171,7 +172,7 @@ describe("Risk Class", () => {
         input: {},
         trustLevel: "owner",
         sourceConnections: [],
-        asksOwnerForApproval: true,
+        approvalMode: "AskOwner",
       })
     ).toEqual({
       _tag: "Deny",
@@ -204,7 +205,7 @@ describe("The gate", () => {
           input: {},
           trustLevel,
           sourceConnections: [],
-          asksOwnerForApproval: true,
+          approvalMode: "AskOwner",
         });
         expect(decision, `${riskClass} in ${trustLevel}`).toEqual(
           expectedDecision[trustLevel][riskClass]
@@ -227,7 +228,7 @@ describe("The gate", () => {
       tool,
       sourceConnections: [],
       trustLevel: "untrusted",
-      asksOwnerForApproval: true,
+      approvalMode: "AskOwner",
     } as const;
 
     expect(
@@ -249,7 +250,7 @@ const sideSessionCall = (
   input: {},
   trustLevel,
   sourceConnections: [],
-  asksOwnerForApproval: false,
+  approvalMode: "Unavailable" as const,
 });
 
 describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
@@ -276,14 +277,14 @@ interface OutsideCall {
   readonly riskClass: RiskClass;
   readonly trustLevel?: "owner" | "untrusted";
   readonly sourceConnections?: readonly string[];
-  readonly asksOwnerForApproval?: boolean;
+  readonly approvalMode?: ApprovalMode;
 }
 
 const callToB = ({
   riskClass,
   trustLevel = "untrusted",
   sourceConnections = ["connection-a"],
-  asksOwnerForApproval = true,
+  approvalMode = "AskOwner",
 }: OutsideCall) => ({
   tool: {
     ...gatedTool(riskClassified(riskClass)),
@@ -292,7 +293,7 @@ const callToB = ({
   input: {},
   trustLevel,
   sourceConnections,
-  asksOwnerForApproval,
+  approvalMode,
 });
 
 describe("The gate for a call that sends data outside", () => {
@@ -305,11 +306,11 @@ describe("The gate for a call that sends data outside", () => {
     }
   );
 
-  it.each(["read", "change", "needsApproval"] as const)(
-    "denies a %s call of an untrusted Turn to a Connection that is not a source, when the Turn cannot ask",
-    (riskClass) => {
+  it.each(["Propose", "Unavailable"] as const)(
+    "denies a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
+    (approvalMode) => {
       expect(
-        gateDecisionOf(callToB({ riskClass, asksOwnerForApproval: false }))
+        gateDecisionOf(callToB({ riskClass: "read", approvalMode }))
       ).toEqual({
         _tag: "Deny",
         reason: untrustedCallToAnotherConnectionReason,
@@ -348,36 +349,100 @@ describe("The gate for a call that sends data outside", () => {
   );
 });
 
+const deniedAsBlocked = { _tag: "Deny", reason: blockedCallReason } as const;
+
+describe("The gate for an outside write when the Owner is not present", () => {
+  it.each(["change", "needsApproval"] as const)(
+    "asks the Owner for a %s call of an owner Turn that proposes, to a source and to another destination",
+    (riskClass) => {
+      for (const sourceConnections of [[], ["connection-b"]]) {
+        expect(
+          gateDecisionOf(
+            callToB({
+              riskClass,
+              trustLevel: "owner",
+              sourceConnections,
+              approvalMode: "Propose",
+            })
+          )
+        ).toEqual({ _tag: "AskOwner" });
+      }
+    }
+  );
+
+  it.each(["change", "needsApproval"] as const)(
+    "denies a %s call of an untrusted Turn that proposes, to a source and to another destination",
+    (riskClass) => {
+      for (const sourceConnections of [[], ["connection-b"]]) {
+        expect(
+          gateDecisionOf(
+            callToB({ riskClass, sourceConnections, approvalMode: "Propose" })
+          )
+        ).toEqual(deniedAsBlocked);
+      }
+    }
+  );
+
+  it.each(["change", "needsApproval"] as const)(
+    "denies a %s call in a Turn that cannot ask, at every Trust Level",
+    (riskClass) => {
+      for (const trustLevel of ["owner", "untrusted"] as const) {
+        expect(
+          gateDecisionOf(
+            callToB({ riskClass, trustLevel, approvalMode: "Unavailable" })
+          )
+        ).toEqual(deniedAsBlocked);
+      }
+    }
+  );
+
+  it.each(["Propose", "Unavailable"] as const)(
+    "runs a read call and denies a blocked call of an owner Turn in the mode %s",
+    (approvalMode) => {
+      const ownerCall = (riskClass: RiskClass) =>
+        gateDecisionOf(
+          callToB({ riskClass, trustLevel: "owner", approvalMode })
+        );
+
+      expect(ownerCall("read")).toEqual({ _tag: "Run" });
+      expect(ownerCall("blocked")).toEqual(deniedAsBlocked);
+    }
+  );
+});
+
 describe("The gate after Auto-review", () => {
   it("runs an allowed call, asks the Owner with the reason of the reviewer, and denies a refused call", () => {
-    expect(decisionAfterReview({ _tag: "Allow" }, true)).toEqual({
+    expect(decisionAfterReview({ _tag: "Allow" }, "AskOwner")).toEqual({
       _tag: "Run",
     });
     expect(
-      decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, true)
+      decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, "AskOwner")
     ).toEqual({ _tag: "AskOwner", reviewerReason: "Not clear" });
-    expect(decisionAfterReview({ _tag: "Ask" }, true)).toEqual({
+    expect(decisionAfterReview({ _tag: "Ask" }, "AskOwner")).toEqual({
       _tag: "AskOwner",
     });
     expect(
-      decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, true)
+      decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, "AskOwner")
     ).toEqual({ _tag: "Deny", reason: "Refused" });
   });
 
-  it("only runs an allowed call in a Turn that cannot ask the Owner, and denies every other answer with the reason of that Turn", () => {
-    expect(decisionAfterReview({ _tag: "Allow" }, false)).toEqual({
-      _tag: "Run",
-    });
-    for (const verdict of [
-      { _tag: "Ask", reason: "Not clear" },
-      { _tag: "Refuse", reason: "Refused" },
-    ] as const) {
-      expect(decisionAfterReview(verdict, false)).toEqual({
-        _tag: "Deny",
-        reason: untrustedChangeWithoutOwnerReason,
+  it.each(["Propose", "Unavailable"] as const)(
+    "only runs an allowed call in the mode %s, and denies every other answer with the reason of that Turn",
+    (approvalMode) => {
+      expect(decisionAfterReview({ _tag: "Allow" }, approvalMode)).toEqual({
+        _tag: "Run",
       });
+      for (const verdict of [
+        { _tag: "Ask", reason: "Not clear" },
+        { _tag: "Refuse", reason: "Refused" },
+      ] as const) {
+        expect(decisionAfterReview(verdict, approvalMode)).toEqual({
+          _tag: "Deny",
+          reason: untrustedChangeWithoutOwnerReason,
+        });
+      }
     }
-  });
+  );
 });
 
 const WordInput = z.object({ word: z.string() });

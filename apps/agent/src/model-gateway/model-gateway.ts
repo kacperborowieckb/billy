@@ -2,7 +2,7 @@ import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
 import type { ModelMessage } from "ai";
 import { Clock, Context, Effect, Layer, Schedule } from "effect";
 
-import type { ReviewVerdict } from "../approval/tool-gate.ts";
+import type { ApprovalMode, ReviewVerdict } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
@@ -45,7 +45,7 @@ export interface ModelRequest {
   readonly messages: readonly ModelMessage[];
   readonly tools?: AgentTools;
   readonly trust: TurnTrust;
-  readonly asksOwnerForApproval: boolean;
+  readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
   readonly stepLimit: number;
   readonly maxOutputTokens?: number;

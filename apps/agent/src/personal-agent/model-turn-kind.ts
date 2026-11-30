@@ -8,6 +8,7 @@ import type { OwnerId } from "../owner-id.ts";
 import type { ModelTurnTrace } from "../tracing/turn-trace.ts";
 import type { InboxEvent } from "./inbox.ts";
 import type { ModelTurnTask } from "./storage-values.ts";
+import type { TurnApprovals } from "./turn-delivery.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import type { ModelTraceInput } from "./turn-record.ts";
 import type { Restart } from "./turn-restart.ts";
@@ -21,7 +22,7 @@ export interface ModelTurnKind<Failure, Requirements> {
   readonly instructions?: readonly string[];
   readonly tools: AgentTools;
   readonly trustLevel: TrustLevel;
-  readonly asksOwnerForApproval?: boolean;
+  readonly approvals?: TurnApprovals;
   readonly needsTextReply?: boolean;
   readonly traceOf: (model: ModelTraceInput) => ModelTurnTrace;
   readonly restartSection?: string;

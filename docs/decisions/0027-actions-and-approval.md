@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0052](0052-proposals.md) changes "Scope": a Side Session run can also create a Pending Approval, which is a Proposal.
+
 Partly superseded: [0040](0040-source-connections.md) changes "The gate": in an `untrusted` Turn, a call that sends data to a Connection that is not a source asks the Owner, also a `read` call.
 
 Partly superseded: [0039](0039-auto-review.md) builds Auto-review. A `change` call in an `untrusted` Turn goes to a reviewer model before the Owner.

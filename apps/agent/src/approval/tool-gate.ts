@@ -7,12 +7,14 @@ export interface GatedTool extends RiskClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
 }
 
+export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
+
 export interface GatedCall {
   readonly tool: GatedTool;
   readonly input: unknown;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
-  readonly asksOwnerForApproval: boolean;
+  readonly approvalMode: ApprovalMode;
 }
 
 export type SettledGateDecision =
@@ -55,6 +57,11 @@ const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
 const askOwner: SettledGateDecision = { _tag: "AskOwner" };
 
+const blocked: SettledGateDecision = {
+  _tag: "Deny",
+  reason: blockedCallReason,
+};
+
 const untrustedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedChangeWithoutOwnerReason,
@@ -78,9 +85,9 @@ export const sendsUntrustedDataElsewhere = ({
 
 const untrustedChangeDecision = ({
   tool,
-  asksOwnerForApproval,
+  approvalMode,
 }: GatedCall): GateDecision =>
-  !asksOwnerForApproval && tool.hasCodeWrittenInput
+  approvalMode !== "AskOwner" && tool.hasCodeWrittenInput
     ? runCodeWrittenInput
     : askReviewer;
 
@@ -99,13 +106,30 @@ const decisionOfClass: Readonly<
   read: () => run,
   change: changeDecision,
   needsApproval: () => askOwner,
-  blocked: () => ({ _tag: "Deny", reason: blockedCallReason }),
+  blocked: () => blocked,
 };
+
+const writesOutside = (
+  { tool, input }: Pick<GatedCall, "tool" | "input">,
+  riskClass: RiskClass
+) =>
+  riskClass !== "read" &&
+  riskClass !== "blocked" &&
+  tool.outsideDestinationsOf(input).length > 0;
+
+const unattendedOutsideWriteDecision = ({
+  approvalMode,
+  trustLevel,
+}: GatedCall): SettledGateDecision =>
+  approvalMode === "Propose" && trustLevel === "owner" ? askOwner : blocked;
 
 export const gateDecisionOf = (call: GatedCall): GateDecision => {
   const riskClass = call.tool.riskClassOf(call.input);
+  if (call.approvalMode !== "AskOwner" && writesOutside(call, riskClass)) {
+    return unattendedOutsideWriteDecision(call);
+  }
   if (riskClass !== "blocked" && sendsUntrustedDataElsewhere(call)) {
-    return call.asksOwnerForApproval
+    return call.approvalMode === "AskOwner"
       ? askOwner
       : callToAnotherConnectionWithoutOwner;
   }
@@ -114,12 +138,12 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
 
 export const decisionAfterReview = (
   verdict: ReviewVerdict,
-  asksOwnerForApproval: boolean
+  approvalMode: ApprovalMode
 ): SettledGateDecision => {
   if (verdict._tag === "Allow") {
     return run;
   }
-  if (!asksOwnerForApproval) {
+  if (approvalMode !== "AskOwner") {
     return untrustedChangeWithoutOwner;
   }
   return verdict._tag === "Ask"
