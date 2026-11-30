@@ -42,11 +42,17 @@ const replyPartsContain = (parts: readonly string[], contains: string) => {
 export class ReplyMissing extends Data.TaggedError("ReplyMissing")<{
   readonly contains: string | undefined;
   readonly reply: string;
+  readonly notTakenAsReply?: readonly string[];
 }> {
   override get message() {
-    return this.contains === undefined
-      ? `The agent sent no reply. Reply: "${this.reply}"`
-      : `The reply does not contain "${this.contains}". Reply: "${this.reply}"`;
+    const problem =
+      this.contains === undefined
+        ? `The agent sent no reply. Reply: "${this.reply}"`
+        : `The reply does not contain "${this.contains}". Reply: "${this.reply}"`;
+    return this.notTakenAsReply === undefined ||
+      this.notTakenAsReply.length === 0
+      ? problem
+      : `${problem}. Other messages that the tool did not take as the reply: ${this.notTakenAsReply.map((text) => `"${text}"`).join(", ")}`;
   }
 }
 
@@ -193,7 +199,11 @@ export const requestReply = ({
           chatActions: fakes.chatActions().slice(chatActionsBefore),
         });
         if (withoutText === undefined) {
-          return yield* new ReplyMissing({ contains, reply: "" });
+          return yield* new ReplyMissing({
+            contains,
+            reply: "",
+            notTakenAsReply: selection.unprompted.map((part) => part.text),
+          });
         }
         replyParts = [];
         lines.push(...withoutText);

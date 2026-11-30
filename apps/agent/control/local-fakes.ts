@@ -133,8 +133,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
-    modelRequestOwnerTexts.push(lastOwnerText(completion.messages));
-    if (lastOwnerText(completion.messages).startsWith(unavailableModelPrefix)) {
+    const ownerText = lastOwnerText(completion.messages);
+    modelRequestOwnerTexts.push(ownerText);
+    if (ownerText.startsWith(unavailableModelPrefix)) {
       sendJson(response, 429, {
         error: { message: "The fake model is unavailable for this message" },
       });
