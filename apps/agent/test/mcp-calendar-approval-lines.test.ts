@@ -9,6 +9,8 @@ import {
   fakeCalendarEventIds,
   fakeCalendarTeamId,
 } from "../control/mcp-flow/fake-calendar.ts";
+import { makeProposalToolName } from "../src/approval/proposal.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import {
   fakeMcpLimits,
@@ -338,6 +340,30 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 });
 
 describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
+  it("names the event of an offered action, shows the id when the read fails, and keeps the name from the model", async () => {
+    const userId = 9831;
+    await ownerWithConnection(userId, calendarCatalogEntry.catalogId);
+    const offered = [dentist, "unknown-event"].map((eventId) => ({
+      tool: callMcpToolToolName,
+      input: deleteEvent(eventId).input,
+    }));
+    scriptModel([
+      {
+        callTool: makeProposalToolName,
+        input: { choices: [{ name: "Cancel both", actions: offered }] },
+      },
+      { say: "I can cancel them." },
+    ]);
+
+    await say(userId, "what should I change?", 0);
+
+    expect(shownLine()).toBe(
+      `Cancel both:\n- Google Calendar: delete event "${dentist}". The event is "Dentist" (name from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
+    );
+    expect(readCalls()).toEqual(["get_event", "get_event"]);
+    expect(everyPrompt()).not.toContain("Dentist");
+  });
+
   it("names the event of a Scheduled Task, and keeps the name out of the Write-back", async () => {
     const userId = 9830;
     const ownerId = await ownerWithConnection(

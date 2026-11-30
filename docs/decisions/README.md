@@ -67,3 +67,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0061: Auto-review checks each action of a Choice](0061-auto-review-of-choices.md)
 - [0062: Each local change can be an action](0062-local-changes-as-actions.md)
 - [0063: Billy withdraws an open Proposal](0063-withdraw-a-proposal.md)
+- [0064: A service call can be an action](0064-service-calls-as-actions.md)

@@ -29,6 +29,8 @@ export const outcomeTool = <Input>(
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   approvalSummaryOf: () => Effect.succeed(Option.none()),
   actionSummaryOf: () => Effect.succeed(Option.none()),
+  actionInputOf: () =>
+    Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   ownerSummaryOf: () => Effect.succeedNone,
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

@@ -1,7 +1,10 @@
 import { Option, Schema } from "effect";
 
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+
 export const fakeOfferPrefix = "offer drop: ";
 export const fakeProfileOfferPrefix = "offer remember: ";
+export const fakeServiceOfferPrefix = "offer page: ";
 export const fakeProposalTapOpening =
   "The Owner tapped a button of your Proposal";
 const unrunActionsText = "so they did not run";
@@ -28,6 +31,15 @@ const KeptProfileEntrySchema = Schema.fromJsonString(
   Schema.Struct({ entryId: Schema.String, text: Schema.String })
 );
 
+const ServiceCallSchema = Schema.fromJsonString(
+  Schema.Struct({
+    connection: Schema.String,
+    tool: Schema.String,
+    status: Schema.String,
+  })
+);
+
+const decodeServiceCall = Schema.decodeUnknownOption(ServiceCallSchema);
 const decodeKept = Schema.decodeUnknownOption(KeptProfileEntrySchema);
 const decodeListed = Schema.decodeUnknownOption(ListedOpenLoopsSchema);
 const decodeClosed = Schema.decodeUnknownOption(ClosedOpenLoopSchema);
@@ -60,16 +72,31 @@ const fakeProfileOffer = (ownerText: string, toolResult: string | undefined) =>
       })
     : say("I can remember it, tap the button.");
 
+const fakeServiceOffer = (ownerText: string, toolResult: string | undefined) =>
+  toolResult === undefined
+    ? offerOf("Create it", "call_mcp_tool", {
+        connection: testMcpCatalogId,
+        tool: "create_page",
+        arguments: { title: ownerText.slice(fakeServiceOfferPrefix.length) },
+      })
+    : say("I can create the page, tap the button.");
+
 export const isFakeOffer = (ownerText: string) =>
   ownerText === fakeWithdrawalText ||
   ownerText.startsWith(fakeOfferPrefix) ||
   ownerText.startsWith(fakeProfileOfferPrefix) ||
+  ownerText.startsWith(fakeServiceOfferPrefix) ||
   ownerText.startsWith(fakeProposalTapOpening);
 
 const tappedTextOf = (toolResult: string | undefined) => {
   const closed = decodeClosed(toolResult);
   if (Option.isSome(closed)) {
     return `Tapped: ${closed.value.openLoop.state} ${closed.value.text}`;
+  }
+  const called = decodeServiceCall(toolResult);
+  if (Option.isSome(called)) {
+    const { connection, tool, status } = called.value;
+    return `Tapped: ${connection} ${tool} ${status}`;
   }
   return Option.match(decodeKept(toolResult), {
     onNone: () => "Tapped, but nothing changed.",
@@ -129,6 +156,9 @@ export const fakeOfferMessage = (
   }
   if (ownerText.startsWith(fakeProfileOfferPrefix)) {
     return fakeProfileOffer(ownerText, toolResult);
+  }
+  if (ownerText.startsWith(fakeServiceOfferPrefix)) {
+    return fakeServiceOffer(ownerText, toolResult);
   }
   if (toolResult === undefined) {
     return toolCall("list_open_loops", {});

@@ -130,9 +130,12 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   if (tool === undefined || tool.offeredActionTools !== undefined) {
     return yield* refusedWith(notAnActionRefusal);
   }
-  const input = yield* tool
+  const decodedInput = yield* tool
     .decodedInputOf(requestedInput)
     .pipe(Effect.mapError(() => refusedWith(actionInputRefusal)));
+  const input = yield* tool
+    .actionInputOf(decodedInput)
+    .pipe(Effect.mapError(({ message }) => refusedWith(notMade(message))));
   const riskClass = tool.riskClassOf(input);
   if (riskClass === "read" || riskClass === "blocked") {
     return yield* refusedWith(unchangingActionRefusal);
