@@ -92,25 +92,24 @@ const actionRunsOf = (ownerId: string) =>
     "SELECT action_index, state FROM proposal_action_runs ORDER BY action_index"
   );
 
-const noteOf = async (ownerId: string, text: string) => {
-  const [note] = await rowsOf<{ note_id: string; open_loop_state: string }>(
-    ownerId,
-    `SELECT note_id, open_loop_state FROM notes WHERE text = '${text}'`
-  );
-  return { noteId: note?.note_id ?? "", state: note?.open_loop_state };
-};
-
 const noteIdOf = async (ownerId: string, text: string) => {
-  const note = await noteOf(ownerId, text);
-  return note.noteId;
+  const matches = await rowsOf<{ note_id: string }>(
+    ownerId,
+    `SELECT note_id FROM notes WHERE text = '${text}'`
+  );
+  expect(matches).toHaveLength(1);
+  return matches[0]?.note_id ?? "";
 };
 
 const noteIdsOf = (ownerId: string, texts: readonly string[]) =>
   Promise.all(texts.map((text) => noteIdOf(ownerId, text)));
 
-const openLoopStatesOf = async (ownerId: string, ...texts: string[]) => {
-  const notes = await Promise.all(texts.map((text) => noteOf(ownerId, text)));
-  return notes.map((note) => note.state);
+const openLoopsOf = async (ownerId: string) => {
+  const rows = await rowsOf<{ text: string; open_loop_state: string }>(
+    ownerId,
+    "SELECT text, open_loop_state FROM notes ORDER BY text"
+  );
+  return rows.map((row) => [row.text, row.open_loop_state]);
 };
 
 const journalOf = async (ownerId: string, kind: string) => {
@@ -401,7 +400,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("sends the named button with the code line and changes nothing before the tap", async () => {
     const { ownerId, noteId, proposal } = await offeredTo(8801);
 
-    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
     expect(proposal).toMatchObject({
       kind: "choice_proposal",
       tool_name: null,
@@ -462,9 +461,9 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     const reply = lastPromptText();
     await tap({ userId: 8802, ownerId, proposal });
 
-    expect(await openLoopStatesOf(ownerId, "buy milk", "call Ana")).toEqual([
-      "closed",
-      "open",
+    expect(await openLoopsOf(ownerId)).toEqual([
+      ["buy milk", "closed"],
+      ["call Ana", "open"],
     ]);
     expect(await journalOf(ownerId, "OpenLoopClosed")).toMatchObject([
       { noteId },
@@ -505,7 +504,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(lastPromptText()).toContain(
       `- ${proposal.pending_approval_id} (your Proposal): \\"Drop it\\"`
     );
-    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
@@ -519,7 +518,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     await tap({ userId: 8804, ownerId, proposal });
 
     expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(expiredNotice);
-    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
     expect(await actionRunsOf(ownerId)).toEqual([]);
   });
 
@@ -528,7 +527,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
     await tap({ userId: 8805, ownerId, proposal, choice: 1 });
 
-    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
@@ -596,7 +595,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     await idleInbox(ownerId);
 
     expect(await approvalsOf(ownerId)).toEqual([]);
-    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
   });
 
   it("never runs the action again after a reset during the reply Turn", async () => {
@@ -766,9 +765,9 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       { action_index: 0, state: "executed" },
       { action_index: 1, state: "failed" },
     ]);
-    expect(await openLoopStatesOf(ownerId, "first", "third")).toEqual([
-      "closed",
-      "open",
+    expect(await openLoopsOf(ownerId)).toEqual([
+      ["first", "closed"],
+      ["third", "open"],
     ]);
     expect(lastPromptText()).toContain(`${id}.0`);
     expect(lastPromptText()).toContain(`${id}.1`);
@@ -792,6 +791,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toMatchObject([
       { state: "rejected", selected_choice: 0 },
     ]);
-    expect(await openLoopStatesOf(ownerId, "first")).toEqual(["open"]);
+    expect(await openLoopsOf(ownerId)).toEqual([["first", "open"]]);
   });
 });
