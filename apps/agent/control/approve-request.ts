@@ -1,9 +1,11 @@
 import { Data, Effect, Option, Schedule } from "effect";
+import type { Duration } from "effect";
 
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { pressTelegramButton } from "./telegram-update.ts";
 
-const waitTimeout = "30 seconds";
+const scheduledRequestTimeout = "100 seconds";
+const answerTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressUpdateId = 1_000_000;
 const approveLabel = "Approve";
@@ -16,13 +18,19 @@ export class ApprovalMissing extends Data.TaggedError("ApprovalMissing")<{
   }
 }
 
-const eventually = <Value>(step: string, read: () => Value | undefined) =>
+interface AwaitedValue<Value> {
+  readonly step: string;
+  readonly timeout: Duration.Input;
+  readonly read: () => Value | undefined;
+}
+
+const eventually = <Value>({ step, timeout, read }: AwaitedValue<Value>) =>
   Effect.sync(read).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(pollInterval),
       until: (value) => value !== undefined,
     }),
-    Effect.timeoutOption(waitTimeout),
+    Effect.timeoutOption(timeout),
     Effect.flatMap((found) =>
       Option.isSome(found) && found.value !== undefined
         ? Effect.succeed(found.value)
@@ -52,11 +60,14 @@ export const approveNewestRequest = Effect.fnUntraced(
     sentMessages,
     mcpCalls,
   }: ApproveRequest) {
-    const request = yield* eventually("a message with an Approve button", () =>
-      sentMessages().findLast(
-        (message) => approveButtonOf(message) !== undefined
-      )
-    );
+    const request = yield* eventually({
+      step: "a message with an Approve button",
+      timeout: scheduledRequestTimeout,
+      read: () =>
+        sentMessages().findLast(
+          (message) => approveButtonOf(message) !== undefined
+        ),
+    });
     const sentBefore = sentMessages().length;
     const lines = [
       `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
@@ -72,10 +83,11 @@ export const approveNewestRequest = Effect.fnUntraced(
         data: approveButtonOf(request)?.callback_data ?? "",
       },
     });
-    const answer = yield* eventually(
-      "the answer after Approve",
-      () => sentMessages()[sentBefore]
-    );
+    const answer = yield* eventually({
+      step: "the answer after Approve",
+      timeout: answerTimeout,
+      read: () => sentMessages()[sentBefore],
+    });
     return [
       ...lines,
       `Telegram sendMessage after Approve: "${answer.text}"`,
