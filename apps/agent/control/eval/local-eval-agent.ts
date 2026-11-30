@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type {
   AgentObservation,
@@ -52,17 +52,18 @@ export type EvalRun = Readonly<Record<OwnerLabel, OwnerRun>>;
 const firstTelegramUserId = 1001;
 const firstMessageId = 1;
 
-const withoutTextOutcomeTools: ReadonlySet<string> = new Set([
-  "react",
-  "stay_silent",
-]);
+const decodeWithoutTextOutcome = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ outcome: Schema.Literals(["reaction", "silent"]) })
+  )
+);
+
+const isAcceptedWithoutTextOutcome = (output: string) =>
+  Option.isSome(decodeWithoutTextOutcome(output));
 
 const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
   toolCalls.filter(
-    (call) =>
-      withoutTextOutcomeTools.has(call.name) &&
-      !call.failed &&
-      call.output.includes('"outcome"')
+    (call) => !call.failed && isAcceptedWithoutTextOutcome(call.output)
   ).length;
 
 const replyAfter = (
