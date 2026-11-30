@@ -55,6 +55,30 @@ describe("Capabilities in the system prompt", () => {
     expect(prompt).not.toContain("Only reading tools run now");
   });
 
+  it("names the Approval buttons, where a Proposal comes from, and what has no button", async () => {
+    await addOwner(8307);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 8307, text: "do you have buttons?" })
+    );
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
+      timeout: 10_000,
+    });
+
+    const prompt = systemPromptOfFirstCall();
+    expect(prompt).toContain(
+      "A call that waits for Approval gets Approve, Reject, and Details"
+    );
+    expect(prompt).toContain(
+      "It has the same three buttons. It comes only from a scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up). It is only for a change in a connected service."
+    );
+    expect(prompt).toContain(
+      "A question that a connected service asks during a call gets a button for each answer, and Decline. A call inside a scheduled or proactive run gets no such question buttons."
+    );
+    expect(prompt).toContain(
+      "A change in your own data, such as closing an Open Loop, has no button today unless your call of it waits for Approval. So you cannot offer such a change as a button."
+    );
+  });
+
   it("tells the model that only a call of connect_mcp_server sends the Connect button", async () => {
     await addOwner(8306);
     await telegramWebhook(
