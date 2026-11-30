@@ -1,10 +1,14 @@
 import { Effect, Option } from "effect";
 import type { Layer } from "effect";
 
+import { proactiveMessageOfProposal } from "../approval/approval-origin.ts";
+import type { PendingApproval } from "../approval/pending-approvals.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
+import type { ApprovalAnsweredEvent } from "./inbox.ts";
+import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
 
 export const recordOutcomeMetric = Effect.fnUntraced(
   function* recordOutcomeMetric(ownerId: OwnerId, recorded: RecordedOutcome) {
@@ -32,6 +36,35 @@ export const recordOutcomeOfConnectedTurn = Effect.fnUntraced(
     if (Option.isSome(recorded)) {
       yield* recordOutcomeMetric(ownerId, recorded.value);
     }
+  }
+);
+
+interface ProposalAnswer {
+  readonly approval: PendingApproval;
+  readonly event: ApprovalAnsweredEvent;
+  readonly responseWindowMillis: number;
+}
+
+export const recordOutcomeOfProposalAnswer = Effect.fnUntraced(
+  function* recordOutcomeOfProposalAnswer({
+    approval,
+    event,
+    responseWindowMillis,
+  }: ProposalAnswer) {
+    const eventId = proactiveMessageOfProposal(approval);
+    if (eventId === undefined) {
+      return Option.none<RecordedOutcome>();
+    }
+    yield* recordDeliveredProactiveMessage({
+      eventId,
+      responseWindowMillis,
+      tappedMessageId: event.channelMessageId,
+    });
+    const proactiveMessages = yield* ProactiveMessages;
+    return yield* proactiveMessages.recordOutcomeOfProposalAnswer(
+      eventId,
+      event.answer
+    );
   }
 );
 

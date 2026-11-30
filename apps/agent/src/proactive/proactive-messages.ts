@@ -82,9 +82,9 @@ const makeProactiveMessages = Effect.gen(
       responseWindowMillis: number
     ) {
       const entries = yield* journal.readForEvent(eventId);
-      const delivered = entries.findLast(
-        (entry) => entry.record._tag === "ReplySent"
-      );
+      const delivered =
+        entries.findLast((entry) => entry.record._tag === "ReplySent") ??
+        entries.findLast((entry) => entry.record._tag === "SendStarted");
       const sentAt =
         delivered === undefined
           ? yield* DateTime.now

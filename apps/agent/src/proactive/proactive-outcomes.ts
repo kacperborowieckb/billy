@@ -1,12 +1,27 @@
-import { and, desc, eq, isNotNull, isNull, like, lt, ne } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  ne,
+  or,
+} from "drizzle-orm";
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import type { ApprovalAnswer } from "../event.ts";
 import { answeringTurnEventIdOf } from "../journal/journal.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import type { ProactiveOutcome } from "../personal-agent/storage-values.ts";
-import { outcomeOfConnectedTurn } from "./outcome-rules.ts";
+import {
+  outcomeOfConnectedTurn,
+  outcomeOfProposalAnswer,
+} from "./outcome-rules.ts";
 import { proactiveMessages } from "./proactive-schema.ts";
 
 const OpenLoopIdsJsonSchema = Schema.fromJsonString(
@@ -27,6 +42,13 @@ export interface RecordedOutcome {
   readonly eventId: string;
   readonly outcome: ProactiveOutcome;
   readonly responseMillis: number;
+}
+
+interface Settlement {
+  readonly eventId: string;
+  readonly outcome: ProactiveOutcome;
+  readonly connectedEventId: string | null;
+  readonly replaces?: readonly ProactiveOutcome[];
 }
 
 export const makeProactiveOutcomes = (
@@ -83,11 +105,12 @@ export const makeProactiveOutcomes = (
         };
   });
 
-  const settle = (
-    eventId: string,
-    outcome: ProactiveOutcome,
-    connectedEventId: string | null
-  ) =>
+  const settle = ({
+    eventId,
+    outcome,
+    connectedEventId,
+    replaces = [],
+  }: Settlement) =>
     database.transaction(() =>
       Effect.gen(function* settleEffect() {
         const now = yield* DateTime.now;
@@ -97,7 +120,10 @@ export const makeProactiveOutcomes = (
           .where(
             and(
               eq(proactiveMessages.eventId, eventId),
-              isNull(proactiveMessages.outcome),
+              or(
+                isNull(proactiveMessages.outcome),
+                inArray(proactiveMessages.outcome, [...replaces])
+              ),
               isNotNull(proactiveMessages.sentAt)
             )
           )
@@ -138,13 +164,23 @@ export const makeProactiveOutcomes = (
         return Option.none<RecordedOutcome>();
       }
       const entries = yield* entriesOfAnsweringTurn(ownerMessageEventId);
-      return yield* settle(
-        connected.eventId,
-        outcomeOfConnectedTurn(connected.openLoopIds, entries),
-        ownerMessageEventId
-      );
+      return yield* settle({
+        eventId: connected.eventId,
+        outcome: outcomeOfConnectedTurn(connected.openLoopIds, entries),
+        connectedEventId: ownerMessageEventId,
+      });
     }
   );
+
+  const recordOutcomeOfProposalAnswer = (
+    eventId: string,
+    answer: ApprovalAnswer
+  ) =>
+    settle({
+      eventId,
+      ...outcomeOfProposalAnswer(answer),
+      connectedEventId: null,
+    });
 
   const connectedTurnsAwaitingOutcome = () =>
     database
@@ -190,7 +226,11 @@ export const makeProactiveOutcomes = (
       .orderBy(proactiveMessages.windowEndsAt);
     const recorded: RecordedOutcome[] = [];
     for (const { eventId } of expired) {
-      const settled = yield* settle(eventId, "ignored", null);
+      const settled = yield* settle({
+        eventId,
+        outcome: "ignored",
+        connectedEventId: null,
+      });
       if (Option.isSome(settled)) {
         recorded.push(settled.value);
       }
@@ -236,6 +276,7 @@ export const makeProactiveOutcomes = (
     connect,
     connectedTo,
     recordOutcomeOfConnectedTurn,
+    recordOutcomeOfProposalAnswer,
     settleFinishedTurns,
     ignoreExpired,
     recentOutcomesOf,
