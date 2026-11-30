@@ -192,7 +192,10 @@ const unnamedSelectionOf = (proposal: ProposalEntrySubject, status: string) => {
   const unreasoned = statusWithoutReason(status);
   return choice === undefined
     ? unreasoned
-    : unreasoned.replace(selectedStatusOf(choice.name), "Selected a Choice");
+    : unreasoned.replace(
+        selectedStatusOf(choice.name),
+        `Selected Choice ${(proposal.selectedChoice ?? 0) + 1}`
+      );
 };
 
 const proposalEntryOf = (proposal: ProposalEntrySubject, status: string) => {

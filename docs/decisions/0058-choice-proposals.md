@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-11-30
 
+Partly superseded: [0059](0059-choice-menus.md) changes "The tool": `make_proposal` accepts one to five Choices.
+
 Issue [#394](https://github.com/kacperborowieckb/billy/issues/394), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](0027-actions-and-approval.md) and [0052](0052-proposals.md). It builds the first path of the spec. Later records of #392 add the other parts.
 
 It supersedes these rules. All other rules of the named records stay in force.

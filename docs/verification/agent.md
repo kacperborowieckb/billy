@@ -423,19 +423,21 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals with Choices
 
-Decision [0058](../decisions/0058-choice-proposals.md), issue #394. `test/choice-proposals.test.ts` checks, through the Durable Objects, the Edge button press, and the scripted model:
+Decisions [0058](../decisions/0058-choice-proposals.md) and [0059](../decisions/0059-choice-menus.md), issues #394 and #396. `test/choice-proposals.test.ts` checks, through the Durable Objects, the Edge button press, and the scripted model:
 
 - In an Owner message Turn, `make_proposal` sends the text of the reply, then one message with the code line under the name of the Choice and one button with the data `choose0:<id>`. The Open Loop stays open, the row holds the offer and no call of its own, and the `ApprovalPending` entry names the tools of each Choice.
 - A tap closes the Open Loop one time with no model call before the run, edits the message to `Selected "<name>", done`, writes the run row and the Journal entries with the action index, adds the Conversation line, and starts one reply Turn that gets the call with the id `<id>.0` and its outcome. That Turn makes a new Proposal. A second tap changes nothing.
 - A later Owner message Turn lists the open Proposal. A typed yes runs nothing. A tap after the expiry and a tap on a Choice that the Proposal does not have run nothing.
 - `stay_silent` is refused while a draft waits. A refused send, a failed model call, and a Restart delete the draft. A reset during the reply Turn runs the action no second time.
 - One message gets at most `maxProposalsPerRun` Proposals. A forwarded message makes the Turn `untrusted`, and code makes no Proposal.
-- A table of refusals stores nothing and gives the model the reason: no Choice, two Choices, two actions, no action, a name that is too long or blank, a secret in the name or in the input, another tool, `make_proposal` itself, an invalid input, an unknown Note, a line that is too long, and lines that do not fit together.
-- Code that seeds the storage with two Choices and three actions shows that the actions of the selected Choice run in order and stop at the first failure, and that a Choice with no action closes the Proposal with no reply Turn. `make_proposal` does not accept such a Proposal yet.
+- A menu of five Choices sends one button for each Choice, with the code lines under each name and "Nothing runs" under the "no" Choice. A tap runs only the action of its Choice, and later taps on other Choices run nothing. A tap on the "no" Choice runs nothing, closes the Proposal, starts no reply Turn, and the Conversation line names it. Two Proposals of one message keep their buttons apart, and a tap on one leaves the other open.
+- A table of refusals stores nothing and gives the model the reason: no Choice, six Choices, two actions, only "no" Choices, two "no" Choices, two names that are equal after cleaning, a name that looks like a button that code adds, a word of a name that mixes two alphabets, a name that is too long or blank, a secret in a name or in the input, another tool, `make_proposal` itself, an invalid input, an unknown Note (also in the second Choice), a line that is too long, and lines that do not fit together.
+- A Proposal gets the shortest expiry of the tools of its Choices.
+- Code that seeds the storage with three actions in one Choice shows that they run in order and stop at the first failure. `make_proposal` does not accept such a Choice yet.
 
-`test/choice-proposal-migration.test.ts` checks that the migration keeps every stored Pending Approval and that storage refuses a Proposal with no offer. `test/unit/proposal-keyboard.test.ts` checks the button layouts and that a Proposal keeps its own message. `test/unit/open-items.test.ts` checks the Summary line.
+`test/choice-proposal-migration.test.ts` checks that the migration keeps every stored Pending Approval and that storage refuses a Proposal with no offer. `test/unit/proposal-keyboard.test.ts` checks the button layouts, that a Proposal keeps its own message, that the largest menu fits the Telegram limits with its longest status, the names that look like a button of code, the names with a word of two alphabets, and the Conversation line of an `untrusted` Proposal. `test/unit/open-items.test.ts` checks the Summary line.
 
-Known limits: the scripted model decides to offer. No real model run shows when a real model offers, or whether the provider accepts the action schema (decision 0058). No test reaches the recovery of a lost action run of a Proposal, because the one action that `make_proposal` accepts runs in the transaction of its answer.
+Known limits: the scripted model decides to offer. No real model run shows when a real model offers, or whether the provider accepts the action schema (decision 0058). No test reaches the recovery of a lost action run of a Proposal, because the one action of a Choice that `make_proposal` accepts runs in the transaction of its answer. The check of look-alike names does not find a whole word of another alphabet, or two Latin letters that look the same.
 
 ### Proposals
 

@@ -69,7 +69,7 @@ describe("Capabilities in the system prompt", () => {
       "A call that waits for Approval gets Approve, Reject, and Details"
     );
     expect(prompt).toContain(
-      "A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one only for a change in a connected service. It has the same three buttons. In your reply to the Owner, you can offer to close one Open Loop (make_proposal)."
+      'A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one only for a change in a connected service. It has the same three buttons. In your reply to the Owner, you can offer up to 5 buttons (make_proposal). Each button has the name that you give it and closes one Open Loop. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer.'
     );
     expect(prompt).toContain(
       "A question that a connected service asks during a call gets a button for each answer, and Decline. A call inside a scheduled or proactive run gets no such question buttons."

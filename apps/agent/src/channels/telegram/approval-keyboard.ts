@@ -2,8 +2,8 @@ import {
   maxServerQuestionStatusLength,
   maxStatusLength,
 } from "../../approval/approval-status.ts";
+import { codeButtonLabels } from "../../approval/code-button-labels.ts";
 import type { ApprovalAnswer } from "../../event.ts";
-import { declineLabel } from "../../mcp/mcp-server-question-text.ts";
 import type {
   ApprovalRequest,
   ShownApproval,
@@ -77,7 +77,7 @@ const serverQuestionRowsOf = (
   ]),
   [
     {
-      text: label(declineLabel),
+      text: label(codeButtonLabels.decline),
       callback_data: declineCallbackData(pendingApprovalId),
     },
   ],
@@ -104,8 +104,12 @@ const proposalRowsOf = (
   pendingApprovalId: string
 ): KeyboardRows => {
   const codeButtons = [
-    ...(offersReject ? [rejectButton("Reject", pendingApprovalId)] : []),
-    ...(offersDetails ? [detailsButton("Details", pendingApprovalId)] : []),
+    ...(offersReject
+      ? [rejectButton(codeButtonLabels.reject, pendingApprovalId)]
+      : []),
+    ...(offersDetails
+      ? [detailsButton(codeButtonLabels.details, pendingApprovalId)]
+      : []),
   ];
   return [
     ...choiceLabels.map((choiceLabel, choice) => [
@@ -131,11 +135,11 @@ const rowsOf = (
   return [
     [
       {
-        text: label("Approve"),
+        text: label(codeButtonLabels.approve),
         callback_data: approvalCallbackData("approve", pendingApprovalId),
       },
-      rejectButton(label("Reject"), pendingApprovalId),
-      detailsButton(label("Details"), pendingApprovalId),
+      rejectButton(label(codeButtonLabels.reject), pendingApprovalId),
+      detailsButton(label(codeButtonLabels.details), pendingApprovalId),
     ],
   ];
 };

@@ -8,6 +8,10 @@ import {
 
 export const makeProposalToolName = "make_proposal";
 
+export const maxChoicesPerProposal = 5;
+
+export const maxActionsPerChoice = 1;
+
 export const maxChoiceNameCharacters = 32;
 
 export const ProposedActionSchema = Schema.Struct({
@@ -47,24 +51,30 @@ export const toolNamesOfOffer = (offer: ProposalOffer) =>
 export const isQuickOffer = (offer: ProposalOffer) =>
   actionsOfOffer(offer).every(({ quick }) => quick);
 
-const shownActionLineOf = (action: ProposedAction) =>
-  shownSummaryOf(action).summary;
+const noActionLine = "Nothing runs";
+
+const shownActionLinesOf = (actions: readonly ProposedAction[]) =>
+  actions.length === 0
+    ? [noActionLine]
+    : actions.map((action) => shownSummaryOf(action).summary);
 
 export const shownProposalLinesOf = ({ choices }: ProposalOffer) =>
   choices
     .flatMap(({ name, actions }) => [
       `${name}:`,
-      ...actions.map((action) => `- ${shownActionLineOf(action)}`),
+      ...shownActionLinesOf(actions).map((line) => `- ${line}`),
     ])
     .join("\n");
 
 export const proposalSummaryOf = ({ choices }: ProposalOffer) =>
   choices
-    .map(({ name, actions }) =>
-      actions.length === 0
-        ? quoted(name)
-        : `${quoted(name)} (${actions.map(({ summary }) => summary).join("; ")})`
-    )
+    .map(({ name, actions }) => {
+      const summaries =
+        actions.length === 0
+          ? ["no action"]
+          : actions.map(({ summary }) => summary);
+      return `${quoted(name)} (${summaries.join("; ")})`;
+    })
     .join(", ");
 
 const callIdSeparator = ".";

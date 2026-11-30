@@ -51,7 +51,7 @@ In the local fake model, `brief soon` moves the Brief to the next minute, and th
 
 ## Offers with a button
 
-Billy can offer a next step that the Owner did not ask for, with `make_proposal` in an Owner message Turn or in the reply Turn after an answer. Its message has one button with a name that Billy wrote and one line that code wrote. Nothing changes before the tap. A tap runs the stored action one time with no model call, the message shows the result, and one reply Turn answers. Now the action can only close an Open Loop. In the local fake model, `offer drop: <words>` offers to drop the first Open Loop that contains the words. Example: `pnpm control request --approve --message "todo: buy milk" --message "offer drop: milk" --contains "tap the button"`.
+Billy can offer a next step that the Owner did not ask for, with `make_proposal` in an Owner message Turn or in the reply Turn after an answer. Its message has one to five buttons with names that Billy wrote, and under each name one line that code wrote. Nothing changes before a tap. A tap runs the stored action of that button one time with no model call, closes the other buttons, shows the result in the message, and starts one reply Turn. One button can change nothing, as a "no" answer, and it starts no reply Turn. Now an action can only close an Open Loop. In the local fake model, `offer drop: <words>` offers to drop the first Open Loop that contains the words. Example: `pnpm control request --approve --message "todo: buy milk" --message "offer drop: milk" --contains "tap the button"`.
 
 ## Quiet Hours
 

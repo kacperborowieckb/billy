@@ -3,20 +3,53 @@ import type { JSONSchema7 } from "ai";
 import { Result, Schema } from "effect";
 
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
-import { maxChoiceNameCharacters } from "./proposal.ts";
+import {
+  maxActionsPerChoice,
+  maxChoiceNameCharacters,
+  maxChoicesPerProposal,
+} from "./proposal.ts";
+
+const RequestedActionsSchema = Schema.Array(
+  Schema.Struct({ tool: Schema.String, input: Schema.Unknown })
+);
+
+const RequestedChoiceSchema = Schema.Struct({
+  name: Schema.String,
+  actions: RequestedActionsSchema,
+});
 
 export const ProposalRequestSchema = Schema.Struct({
-  choices: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      actions: Schema.Array(
-        Schema.Struct({ tool: Schema.String, input: Schema.Unknown })
-      ),
-    })
-  ),
+  choices: Schema.Array(RequestedChoiceSchema),
 });
 
 export type ProposalRequest = typeof ProposalRequestSchema.Type;
+
+export type RequestedAction = (typeof RequestedActionsSchema.Type)[number];
+
+export type RequestedChoice = typeof RequestedChoiceSchema.Type;
+
+export const SizedProposalRequestSchema = Schema.Struct({
+  choices: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      actions: RequestedActionsSchema.check(
+        Schema.isMaxLength(maxActionsPerChoice)
+      ),
+    })
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(maxChoicesPerProposal)),
+});
+
+const hasNoAction = ({ actions }: RequestedChoice) => actions.length === 0;
+
+export const ChoicesWithAnActionSchema = Schema.Array(
+  RequestedChoiceSchema
+).check(Schema.makeFilter((choices) => !choices.every(hasNoAction)));
+
+export const ChoicesWithOneNoAnswerAtMostSchema = Schema.Array(
+  RequestedChoiceSchema
+).check(
+  Schema.makeFilter((choices) => choices.filter(hasNoAction).length <= 1)
+);
 
 const actionVariantOf = async ([toolName, tool]: [
   string,
@@ -38,18 +71,17 @@ const proposalJsonSchemaOf = async (
   properties: {
     choices: {
       type: "array",
-      description: "The buttons of the Proposal. Give exactly one Choice.",
+      description: `The buttons of the Proposal. Give 1 to ${maxChoicesPerProposal} Choices.`,
       items: {
         type: "object",
         properties: {
           name: {
             type: "string",
-            description: `The name of the button, at most ${maxChoiceNameCharacters} characters, that says what a tap does.`,
+            description: `The name of the button, at most ${maxChoiceNameCharacters} characters, that says what a tap does. Each button has its own name.`,
           },
           actions: {
             type: "array",
-            description:
-              "The tool calls that a tap on this button runs. Give exactly one.",
+            description: `The tool calls that a tap on this button runs, at most ${maxActionsPerChoice}. Give none only for the one Choice that answers no.`,
             items: {
               anyOf: await Promise.all(
                 Object.entries(actionTools).map(actionVariantOf)
