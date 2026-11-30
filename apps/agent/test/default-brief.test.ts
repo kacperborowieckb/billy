@@ -30,6 +30,7 @@ import {
   resetFakes,
   scriptModel,
   instructionsAndContextOf,
+  proposalRulePhrases,
 } from "./fakes.ts";
 import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -294,6 +295,12 @@ describe("a Brief that fires", () => {
     expect(instructionsAndContext).toContain("The Owner is not present.");
     expect(instructionsAndContext).toContain(`- ${note.noteId} (task`);
     expect(instructionsAndContext).toContain("Buy a gift for Ana");
+    expect(instructionsAndContext).toContain(
+      "In the Brief, point out the events of today that overlap."
+    );
+    for (const phrase of proposalRulePhrases) {
+      expect(instructionsAndContext).toContain(phrase);
+    }
     expect((call.tools ?? []).map((tool) => tool.name).toSorted()).toEqual([
       "call_mcp_tool",
       "close_open_loop",
