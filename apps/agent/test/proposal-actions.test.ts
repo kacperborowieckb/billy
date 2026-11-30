@@ -542,7 +542,9 @@ describe("each local change as an action", multiTurnTimeout, () => {
     );
 
     expect(offeredNames.toSorted()).toEqual(
-      [...new Set(cases.map(({ tool }) => tool))].toSorted()
+      [
+        ...new Set([...cases.map(({ tool }) => tool), callMcpToolToolName]),
+      ].toSorted()
     );
     for (const { properties } of actionSchemas) {
       expect(properties.input).toEqual(
@@ -554,7 +556,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     );
   });
 
-  it("refuses a read call, an outcome tool, and a call of a connected service", async () => {
+  it("refuses a call that only reads and an outcome tool", async () => {
     const userId = 9151;
     const ownerId = await ownerWith(userId, [], true);
     expect(
@@ -569,11 +571,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
         connectMcpServerToolName,
         { connection: testMcpCatalogId },
         unchangingActionRefusal,
-      ],
-      [
-        callMcpToolToolName,
-        { connection: testMcpCatalogId, tool: "create_page", arguments: {} },
-        notAnActionRefusal,
       ],
       [staySilentToolName, {}, notAnActionRefusal],
       [

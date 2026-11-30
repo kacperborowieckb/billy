@@ -235,10 +235,9 @@ export const mainConversationTools = (
       eventId
     ),
   };
-  const { [callMcpToolToolName]: _serviceCalls, ...localTools } = callTools;
   return {
     ...callTools,
-    [makeProposalToolName]: makeProposalTool(localTools),
+    [makeProposalToolName]: makeProposalTool(callTools),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };

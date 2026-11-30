@@ -67,6 +67,7 @@ export type RecordedToolDefinition<
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
   readonly expectedFingerprintOf?: (input: Input) => string | undefined;
   readonly chosenInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
+  readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
@@ -208,6 +209,14 @@ export const recordedTool = <
           chosenInput: {
             isInput: Schema.is(definition.inputSchema),
             of: definition.chosenInputOf,
+          },
+        }),
+    ...(definition.actionInputOf === undefined
+      ? {}
+      : {
+          actionInput: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.actionInputOf,
           },
         }),
     ...(definition.ownerSummaryOf === undefined

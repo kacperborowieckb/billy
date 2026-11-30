@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-11-30
 
+Partly superseded: [0064](0064-service-calls-as-actions.md) changes "Action tools": a call of a connected service can be an action.
+
 Issue [#398](https://github.com/kacperborowieckb/billy/issues/398), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0058](0058-choice-proposals.md), [0059](0059-choice-menus.md), [0060](0060-choice-with-several-actions.md), and [0061](0061-auto-review-of-choices.md).
 
 It supersedes these rules. All other rules of the named records stay in force.

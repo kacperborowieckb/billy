@@ -243,6 +243,19 @@ const chosenCallOrRefusal = (
     Effect.mapError((message) => new ToolFailed({ message }))
   );
 
+const actionCallOf = Effect.fnUntraced(function* actionCallOf(
+  services: McpToolServices,
+  eventId: string,
+  input: ModelCallInput
+) {
+  const call = yield* chosenCallOrRefusal(services, input);
+  if (notReadyOutputOf(services, call) !== undefined) {
+    yield* requestReconnect(services, eventId, call.connection);
+  }
+  yield* checkCallable(services, call);
+  return call;
+});
+
 const ofChosenCall =
   <Value>(
     services: McpToolServices,
@@ -278,6 +291,7 @@ export const callMcpToolTool = (
         expectedMcpFingerprintOf(services, call)
       ),
       chosenInputOf: (input) => chosenCallOrRefusal(services, input),
+      actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
       approvalSummary: (call) => approvalSummaryOf(services, call),
       ownerSummaryOf: (input, summaryAccess) =>

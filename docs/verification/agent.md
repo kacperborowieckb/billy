@@ -441,22 +441,35 @@ Decisions [0058](../decisions/0058-choice-proposals.md), [0059](../decisions/005
 - When the second of four actions fails, the message shows `Done`, `Failed`, and two times `Did not run`, and the input of the reply Turn names the two actions that did not run, with no call of them.
 - Two closes of one Open Loop with different reasons: the first runs, the second is `Failed`, and one `OpenLoopClosed` entry holds the first reason.
 
-`test/choice-proposal-runs.test.ts` seeds a Proposal with three calls of the fake MCP server through the real draft and checks the second call: an error, a time limit, and a Server Question each stop the run, and a reset during it (a Restart) makes it `unconfirmed`. In each case the third call is never sent, the message and the reply Turn say so, and a second tap and a second alarm send no call again.
+`test/choice-proposal-runs.test.ts` offers three calls of the fake MCP server with `make_proposal` and checks the second call: an error, a changed live definition, a time limit, and a Server Question each stop the run, and a reset during it (a Restart) makes it `unconfirmed`. The fake server gets no call before the tap, and each sent call one time. The third call is never sent, and the message and the reply Turn name it as not run. A call with a changed definition is not sent. A Server Question sends its buttons.
 
 `test/choice-proposal-migration.test.ts` checks that the migration keeps every stored Pending Approval and that storage refuses a Proposal with no offer. `test/unit/proposal-keyboard.test.ts` checks the button layouts, that a Proposal keeps its own message, that the largest menu fits the Telegram limits with its longest states and status, the names that look like a button of code, the names with a word of two alphabets, that the reason lines of the largest menu fit the Telegram limit, and the Conversation line of an `untrusted` Proposal. `test/unit/open-items.test.ts` checks the Summary line.
 
-Known limits: the scripted model decides to offer. No real model run shows when a real model offers, or whether the provider accepts the action schema (decision 0058). The reviewer is scripted, so no run shows what a real reviewer answers for a Choice (decision 0061). The spent budget and the late review use the same code as for a change call (`test/auto-review.test.ts`) and have no test of their own for a Choice. No test measures how long the reviews of a Proposal with many actions take. Only a disconnect action runs outside the transaction of its answer, and no test resets during that run, so only the seeded service calls reach the recovery of a lost action run. The check of look-alike names does not find a whole word of another alphabet, or two Latin letters that look the same.
+Known limits: the scripted model decides to offer. No real model run shows when a real model offers, or whether the provider accepts the action schema (decision 0058). The reviewer is scripted, so no run shows what a real reviewer answers for a Choice (decision 0061). The spent budget and the late review use the same code as for a change call (`test/auto-review.test.ts`) and have no test of their own for a Choice. No test measures how long the reviews of a Proposal with many actions take. No test resets during the run of a disconnect action, so only the service calls reach the recovery of a lost action run. The check of look-alike names does not find a whole word of another alphabet, or two Latin letters that look the same.
 
 Decision [0062](../decisions/0062-local-changes-as-actions.md), issue #398. `test/proposal-actions.test.ts` checks:
 
 - A table with a row for each action tool: the offer changes no data, the message shows the code line, only an undoable call shows the button alone and each other call also shows Reject and Details, one tap changes the data, and a second tap changes nothing.
-- The action tools in the schema of `make_proposal` are exactly the tools of the table, so a new tool needs a row. The schema has no `oneOf`, `$ref`, or array size keyword.
-- A `read` call, an outcome tool, and a call of a connected service are refused. A mute with no target and a new Note with no Owner message are refused with the reason of the tool.
+- The action tools in the schema of `make_proposal` are exactly the tools of the table and `call_mcp_tool`, so a new local tool needs a row. The schema has no `oneOf`, `$ref`, or array size keyword.
+- A `read` call and an outcome tool are refused. A mute with no target and a new Note with no Owner message are refused with the reason of the tool.
 - A menu with one change that the Owner cannot undo has the Choice buttons and Details.
 - One tap on a Choice with a local change and a disconnect runs each one time, outside the transaction of the answer.
 - A repeat of a `set_schedule` or `capture_note` call of the same Turn ends as done only when the Schedule or the Note still matches the line. After an earlier action moved the Schedule or changed the Note, and for a Note kept with no Open Loop, the action fails and changes nothing. An Open Loop id that is named two times and a Note text that differs only in case and spaces still match.
 - A new Note that a Turn with outside text offered is stored as Untrusted Content after the tap.
 - Reject runs nothing, and Details sends the input. A tap after the Schedule was cancelled fails with the reason and changes nothing. A disconnect expires the open Proposal that names the Connection.
+
+Decision [0064](../decisions/0064-service-calls-as-actions.md), issue #401. `test/service-actions.test.ts` checks, with the fake MCP server:
+
+- A `change` call and a `needsApproval` call are offered with Reject and Details, the stored action keeps its Call Fingerprint, the server gets no call before the tap, and one call with the stored arguments after two taps.
+- An action that names no Connection stores the one that code chose.
+- A `read` call, a `blocked` call, and an unknown tool are refused with a reason, and nothing is stored.
+- A reply Turn that offers a call of a Connection that needs a new sign-in stores nothing and sends the Reconnect button.
+- A tap sends the confirmation argument of a Notion delete as `true`.
+- In an `untrusted` Turn, the reviewer gets each service action with the name of its Choice, and `refuse` for the second action removes the whole Choice.
+
+`test/mcp-calendar-approval-lines.test.ts` checks that a Proposal line names a calendar event, shows the id when the read fails, and that the model gets no name. The control CLI shows one offer and one tap on the local Worker: `pnpm control request --mcp --approve --message "offer page: Plan" --contains "tap the button"`.
+
+Known limits: no real model run shows whether a real model writes correct arguments for a service action, and no test uses a real service.
 
 ### Withdrawal of a Proposal
 
