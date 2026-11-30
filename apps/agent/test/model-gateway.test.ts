@@ -198,6 +198,14 @@ describe("Model Gateway transport", () => {
       compaction: { model: flash, reasoningEffort: "high" },
       auto_review: { model: flash, reasoningEffort: "high" },
     });
+    expect(decoded.tasks).toStrictEqual({
+      reply: "primary",
+      scheduled_task: "primary",
+      proactive: "primary",
+      eval_judge: "secondary",
+      compaction: "primary",
+      auto_review: "reviewer",
+    });
   });
 
   it("refuses a route table with no row for a Model Task", async () => {
