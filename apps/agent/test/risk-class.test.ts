@@ -16,6 +16,7 @@ import {
   reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
+import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
@@ -454,6 +455,18 @@ describe("The gate after Auto-review", () => {
       });
     }
   );
+
+  it("tells the model to offer a change that the reviewer asks about, and never a refused one", () => {
+    expect(reviewAskedChangeWithoutOwnerReason).toContain(
+      "When the fix is clear, offer the change with make_proposal."
+    );
+    for (const reason of [
+      reviewRefusedChangeWithoutOwnerReason,
+      refusedByReviewReason(undefined),
+    ]) {
+      expect(reason).toContain("do not offer it");
+    }
+  });
 });
 
 const WordInput = z.object({ word: z.string() });

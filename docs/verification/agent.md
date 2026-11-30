@@ -479,7 +479,7 @@ Decision [0066](../decisions/0066-offer-rules-in-each-turn.md), issue #403. The 
 - `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the main Conversation.
 - `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts`: a Scheduled Task Turn and the Brief hold only the Side Session rules. The Brief tells the model to offer to close a stale Open Loop.
 - `test/capabilities.test.ts`: the capability list names the buttons, both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
-- `test/risk-class.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change suggests an offer after `ask` and forbids it after `refuse`. The reason of each refusal forbids an offer (`test/auto-review.test.ts`, `test/choice-proposals.test.ts`).
+- `test/risk-class.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change gets the reason of its review answer. `test/risk-class.test.ts` also checks the words: the reason after `ask` suggests an offer, and the reason of each refusal forbids it.
 
 On the local Worker, these commands show a "Drop all" Proposal and its tap, a menu and its tap, and a withdrawal after a text answer:
 
