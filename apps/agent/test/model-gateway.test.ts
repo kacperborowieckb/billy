@@ -246,6 +246,64 @@ describe("Model Gateway transport", () => {
     expect(failure).not.toContain(env.TELEGRAM_BOT_TOKEN);
   });
 
+  it("gives the text tokens of a reply apart from the thinking only when the provider reports thinking tokens", async () => {
+    const requests: Request[] = [];
+    const replyWithUsage = (usage: object) =>
+      Effect.runPromise(
+        ModelGateway.pipe(
+          Effect.flatMap((models) =>
+            models.generate({
+              task: "compaction",
+              system: "Summarize.",
+              messages: [{ role: "user", content: "Hi" }],
+              trust: fixedTurnTrust("owner"),
+              approvalMode: "Unavailable",
+              stepLimit: 1,
+              maxOutputTokens: 8000,
+            })
+          ),
+          Effect.provide(
+            gatewayOver(
+              aiGatewayModelProvider(
+                {
+                  url: "https://gateway.example/compat",
+                  gatewayId: "assistant",
+                  routes: env.MODEL_ROUTES,
+                  fetch: (input, init) => {
+                    requests.push(new Request(input, init));
+                    return Promise.resolve(
+                      Response.json({ ...chatCompletion, usage })
+                    );
+                  },
+                },
+                { token: "gateway-token", billing: "unified-billing" },
+                OwnerIdSchema.make("owner-7")
+              )
+            )
+          )
+        )
+      );
+    const tokens = {
+      prompt_tokens: 10,
+      completion_tokens: 1500,
+      total_tokens: 1510,
+    };
+
+    const reported = await replyWithUsage({
+      ...tokens,
+      completion_tokens_details: { reasoning_tokens: 1200 },
+    });
+    const unreported = await replyWithUsage(tokens);
+
+    expect(reported.textTokensApartFromReasoning).toBe(300);
+    expect(reported.usage.outputTokens).toBe(1500);
+    expect(unreported.textTokensApartFromReasoning).toBeUndefined();
+    expect(await requests[0]?.json()).toMatchObject({
+      max_tokens: 8000,
+      reasoning_effort: "high",
+    });
+  });
+
   it("records the start of each model call, not its end, as the time of the step", async () => {
     const callDelayMillis = 300;
     const callStarts: number[] = [];
@@ -393,7 +451,7 @@ describe("Model Gateway transport", () => {
   });
 });
 
-const gatewayWith = (model: ResolvedRoute["model"]) =>
+const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
   ModelGateway.layer.pipe(
     Layer.provide(
       Layer.succeed(UsageLedger, {
@@ -403,11 +461,14 @@ const gatewayWith = (model: ResolvedRoute["model"]) =>
         stepsAfterEvent: () => Effect.succeed([]),
       })
     ),
-    Layer.provide(
-      Layer.succeed(ModelProvider, {
-        route: () => ({ model, reasoningEffort: "none" }),
-      })
-    )
+    Layer.provide(provider)
+  );
+
+const gatewayWith = (model: ResolvedRoute["model"]) =>
+  gatewayOver(
+    Layer.succeed(ModelProvider, {
+      route: () => ({ model, reasoningEffort: "none" }),
+    })
   );
 
 const fakeModelGateway = gatewayWith(fakeModel);

@@ -159,10 +159,34 @@ const retrySummaryTarget = Math.floor(
   defaultBehaviorConfig.maxSummaryTokens * 0.3
 );
 
-const overLimitSummary = summary(
-  "A very long Summary.",
-  defaultBehaviorConfig.maxSummaryTokens + 1
+const thinkingSummary = (
+  text: string,
+  {
+    summaryTokens,
+    thinkingTokens,
+  }: { readonly summaryTokens: number; readonly thinkingTokens: number }
+): ScriptedModelStep => ({
+  say: text,
+  outputTokens: summaryTokens + thinkingTokens,
+  reasoningTokens: thinkingTokens,
+});
+
+const summaryAtTheLimit = thinkingSummary("They talked about A.", {
+  summaryTokens: defaultBehaviorConfig.maxSummaryTokens,
+  thinkingTokens: 2000,
+});
+
+const overLimitSummary = thinkingSummary("A very long Summary.", {
+  summaryTokens: defaultBehaviorConfig.maxSummaryTokens + 1,
+  thinkingTokens: 100,
+});
+
+const cutSummary = summary(
+  "A cut Summary.",
+  defaultBehaviorConfig.compactionOutputTokenLimit + 1
 );
+
+const bytesAtTheSummaryLimit = defaultBehaviorConfig.maxSummaryTokens * 3;
 
 const fourTurnsOverTheLimit = [
   reply("First answer", 2000),
@@ -376,7 +400,7 @@ describe("Compaction", () => {
     expect(systemTextOf(compactionCall.prompt)).toBe(compactionInstructions);
     expect(compactionCall.tools ?? []).toEqual([]);
     expect(compactionCall.maxOutputTokens).toBe(
-      defaultBehaviorConfig.maxSummaryTokens
+      defaultBehaviorConfig.compactionOutputTokenLimit
     );
     const data = compactionDataOf(compactionCall);
     expect(data.summaryTarget).toBe(firstSummaryTarget);
@@ -555,7 +579,7 @@ describe("Compaction", () => {
     const ownerId = await ownerInWarsaw(8816);
     scriptModel([
       ...fourTurnsOverTheLimit,
-      summary("They talked about A.", defaultBehaviorConfig.maxSummaryTokens),
+      summaryAtTheLimit,
       reply("Fifth answer", 32_000),
       summary("A and B.", firstSummaryTarget + 300),
     ]);
@@ -570,7 +594,7 @@ describe("Compaction", () => {
       "They talked about A."
     );
     expect(await compactionOutputTokens(ownerId)).toEqual([
-      defaultBehaviorConfig.maxSummaryTokens,
+      defaultBehaviorConfig.maxSummaryTokens + 2000,
       firstSummaryTarget + 300,
     ]);
     expect(await refusedBlockRows(ownerId)).toEqual([]);
@@ -580,9 +604,9 @@ describe("Compaction", () => {
     const ownerId = await ownerInWarsaw(8817);
     scriptModel([
       ...fourTurnsOverTheLimit,
-      summary("They talked about A.", defaultBehaviorConfig.maxSummaryTokens),
+      summaryAtTheLimit,
       reply("Fifth answer", 32_000),
-      overLimitSummary,
+      cutSummary,
       summary("A and B.", retrySummaryTarget + 700),
       reply("Sixth answer", 32_000),
       summary("A, B, and C.", defaultBehaviorConfig.maxSummaryTokens),
@@ -616,12 +640,44 @@ describe("Compaction", () => {
     ]);
     expect(compactionDataOf(call(9)).earlierSummary).toBe("A and B.");
     expect(await compactionOutputTokens(ownerId)).toEqual([
-      defaultBehaviorConfig.maxSummaryTokens,
-      defaultBehaviorConfig.maxSummaryTokens,
+      defaultBehaviorConfig.maxSummaryTokens + 2000,
+      defaultBehaviorConfig.compactionOutputTokenLimit,
       retrySummaryTarget + 700,
       defaultBehaviorConfig.maxSummaryTokens,
     ]);
     expect(await refusedBlockRows(ownerId)).toEqual([]);
+  });
+
+  it("accepts a Summary within the size limit when the thinking is much longer than the limit", async () => {
+    const ownerId = await ownerInWarsaw(8831);
+    scriptModel([
+      ...fourTurnsOverTheLimit,
+      thinkingSummary("They talked about A.", {
+        summaryTokens: firstSummaryTarget,
+        thinkingTokens: defaultBehaviorConfig.maxSummaryTokens * 3,
+      }),
+    ]);
+    await chatFourTurns(8831);
+    await waitForCurrentSummary(ownerId, "They talked about A.");
+
+    expect(await compactionUsageRows(ownerId)).toHaveLength(1);
+    expect(await refusedBlockRows(ownerId)).toEqual([]);
+  });
+
+  it("estimates the size of the Summary from the bytes of its text when the provider reports no thinking tokens", async () => {
+    const ownerId = await ownerInWarsaw(8832);
+    const overByBytes = "ż".repeat(bytesAtTheSummaryLimit / 2 + 1);
+    const atTheLimit = "a".repeat(bytesAtTheSummaryLimit);
+    scriptModel([
+      ...fourTurnsOverTheLimit,
+      summary(overByBytes, 300),
+      summary(atTheLimit, defaultBehaviorConfig.maxSummaryTokens * 3),
+    ]);
+    await chatFourTurns(8832);
+    await waitForCurrentSummary(ownerId, atTheLimit);
+
+    expect(compactionDataOf(call(5)).summaryTarget).toBe(retrySummaryTarget);
+    expect(await compactionUsageRows(ownerId)).toHaveLength(2);
   });
 
   it("stops when an Owner Burst becomes due, writes nothing, answers the Turn first, records the Usage of the stopped call, and runs again at the next check", async () => {
@@ -705,7 +761,7 @@ describe("Compaction", () => {
     expect(systemTextOf(call(4).prompt)).toBe(compactionInstructions);
     expect(systemTextOf(call(5).prompt)).toBe(compactionInstructions);
     expect(call(5).maxOutputTokens).toBe(
-      defaultBehaviorConfig.maxSummaryTokens
+      defaultBehaviorConfig.compactionOutputTokenLimit
     );
     expect(compactionDataOf(call(4)).summaryTarget).toBe(firstSummaryTarget);
     expect(compactionDataOf(call(5))).toEqual({

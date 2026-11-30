@@ -51,11 +51,19 @@ const summaryTargetsOf = (maxSummaryTokens: number) => [
   Math.floor(maxSummaryTokens * retrySummaryTargetShare),
 ];
 
+const estimatedBytesPerToken = 3;
+const utf8 = new TextEncoder();
+
+const estimatedTokensOf = (text: string) =>
+  Math.ceil(utf8.encode(text).byteLength / estimatedBytesPerToken);
+
+const summaryTokensOf = (reply: ModelReply) =>
+  reply.textTokensApartFromReasoning ?? estimatedTokensOf(reply.text.trim());
+
 const summaryIsAccepted = (reply: ModelReply, maxSummaryTokens: number) =>
   reply.text.trim() !== "" &&
   !reply.reachedOutputLimit &&
-  reply.usage.outputTokens !== undefined &&
-  reply.usage.outputTokens <= maxSummaryTokens;
+  summaryTokensOf(reply) <= maxSummaryTokens;
 
 interface CompactionRequest {
   readonly ownerId: OwnerId;
@@ -109,7 +117,7 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
       trust: fixedTurnTrust("owner"),
       approvalMode: "Unavailable",
       stepLimit: 1,
-      maxOutputTokens: behavior.maxSummaryTokens,
+      maxOutputTokens: behavior.compactionOutputTokenLimit,
     })
     .pipe(
       Effect.tap(recordSteps),
@@ -158,6 +166,7 @@ const summaryAttempts = Effect.fnUntraced(function* summaryAttempts(
     }
     yield* Effect.logWarning("The Compaction Summary was refused", {
       summaryTarget,
+      summaryTokens: summaryTokensOf(call.reply),
       outputTokens: call.reply.usage.outputTokens,
       reachedOutputLimit: call.reply.reachedOutputLimit,
     });

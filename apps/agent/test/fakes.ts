@@ -336,6 +336,7 @@ export interface ScriptedToolCall {
 export interface ScriptedUsage {
   readonly inputTokens?: number | "unreported";
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
 }
 
 export type ScriptedModelStep =
@@ -487,9 +488,17 @@ const inputUsageOf = (inputTokens: number | "unreported") =>
         cacheWrite: 0,
       };
 
-const usageOf = ({ inputTokens = 42, outputTokens = 7 }: ScriptedUsage) => ({
+const usageOf = ({
+  inputTokens = 42,
+  outputTokens = 7,
+  reasoningTokens = 0,
+}: ScriptedUsage) => ({
   inputTokens: inputUsageOf(inputTokens),
-  outputTokens: { total: outputTokens, text: outputTokens, reasoning: 0 },
+  outputTokens: {
+    total: outputTokens,
+    text: Math.max(0, outputTokens - reasoningTokens),
+    reasoning: reasoningTokens,
+  },
 });
 
 const scriptedUsageOf = (
