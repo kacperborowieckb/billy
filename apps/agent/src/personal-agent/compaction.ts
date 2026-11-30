@@ -107,7 +107,7 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
       system: compactionInstructions,
       messages: [compactionInput(block, summaryTarget)],
       trust: fixedTurnTrust("owner"),
-      asksOwnerForApproval: false,
+      approvalMode: "Unavailable",
       stepLimit: 1,
       maxOutputTokens: behavior.maxSummaryTokens,
     })

@@ -55,4 +55,5 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0049: Code reads a Notion title or change list for the Owner before an Approval](0049-owner-summary-from-service-reads.md)
 - [0050: Server Questions (MCP form elicitation)](0050-server-questions.md)
 - [0051: Web Search is our own tool with one destination](0051-web-search.md)
-- [0052: Quote only when needed, and react to acknowledgements](0052-quote-only-when-needed-and-react-to-acknowledgements.md)
+- [0052: A Side Session run sends a Proposal](0052-proposals.md)
+- [0053: Quote only when needed, and react to acknowledgements](0053-quote-only-when-needed-and-react-to-acknowledgements.md)

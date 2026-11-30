@@ -78,3 +78,5 @@ The Owner asks about the world, and the model calls `search_web`. The reply name
 A Scheduled Task is a Schedule with the `RunPrompt` Action. At the due time, the agent runs a Turn with the stored prompt and sends the result.
 
 In the local fake model, `task: <prompt>` sets a Scheduled Task for the next minute. `task daily: <prompt>` sets a Daily repeating one. The fake model answers its Turn with `Scheduled task result: <prompt>`. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "task: list my notes" --contains "Scheduled task result: list my notes" --wait-for-later-message`.
+
+A Scheduled Task run that read nothing from outside can offer a change in a connected service as a Proposal: the message carries Approve, Reject, and Details buttons, and nothing changes before the tap. In the local fake model, `task: propose page: <title>` sets such a task. Use it with `request --mcp --approve`.

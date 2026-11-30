@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
 import { shownSummaryOf } from "../approval/approval-summary.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
@@ -13,13 +14,27 @@ import { send } from "./delivery.ts";
 import type { InboxEvent } from "./inbox.ts";
 import type { ReactionOutcome } from "./turn-record.ts";
 
+export type TurnApprovals =
+  | { readonly _tag: "AskOwner" }
+  | { readonly _tag: "Propose"; readonly origin: SideSessionRunOrigin };
+
 export const approvalAskingOf = (
   behavior: BehaviorConfig,
-  asksOwnerForApproval: boolean | undefined
-): ApprovalAsking =>
-  asksOwnerForApproval === true
-    ? { _tag: "AskOwner", expiryMillis: behavior.pendingApprovalExpiryMillis }
-    : { _tag: "Unavailable" };
+  approvals: TurnApprovals | undefined
+): ApprovalAsking => {
+  if (approvals === undefined) {
+    return { _tag: "Unavailable" };
+  }
+  const expiryMillis = behavior.pendingApprovalExpiryMillis;
+  return approvals._tag === "AskOwner"
+    ? { _tag: "AskOwner", expiryMillis }
+    : {
+        _tag: "Propose",
+        origin: approvals.origin,
+        expiryMillis,
+        maxProposals: behavior.maxProposalsPerRun,
+      };
+};
 
 const approvalRequestsOf = (
   drafts: readonly DraftApproval[]

@@ -9,6 +9,8 @@ import {
   renderAnswerWithoutText,
   renderChatActions,
 } from "./answer-without-text.ts";
+import { approveNewestRequest } from "./approve-request.ts";
+import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
 import { readFailures, renderFailures } from "./failures.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
@@ -100,12 +102,21 @@ const failedTurnLines = Effect.fnUntraced(function* failedTurnLines({
     : [];
 });
 
+const approvalLinesOf = ({
+  approve,
+  ...request
+}: ApproveRequest & { readonly approve: boolean }) =>
+  approve
+    ? approveNewestRequest(request)
+    : Effect.succeed<readonly string[]>([]);
+
 export const requestReply = ({
   messages,
   contains,
   waitForLaterMessage,
   burst = false,
   mcp = false,
+  approve = false,
   failures = false,
   forward,
 }: {
@@ -114,6 +125,7 @@ export const requestReply = ({
   readonly waitForLaterMessage: boolean;
   readonly burst?: boolean;
   readonly mcp?: boolean;
+  readonly approve?: boolean;
   readonly failures?: boolean;
   readonly forward?: string | undefined;
 }) =>
@@ -237,7 +249,16 @@ export const requestReply = ({
     for (const review of fakes.reviews()) {
       lines.push(`Auto-review of ${review.tool}: ${review.answer}`);
     }
+    const approvalLines = approvalLinesOf({
+      approve,
+      workerUrl: url,
+      webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
+      telegramUserId: sampleTelegramUserId,
+      sentMessages: fakes.sentTelegramMessages,
+      mcpCalls: () => fakeMcp?.calls() ?? [],
+    });
     if (contains === undefined) {
+      lines.push(...(yield* approvalLines));
       for (const call of fakes.modelCalls()) {
         lines.push(aiGatewayCallLine(call));
       }
@@ -272,6 +293,9 @@ export const requestReply = ({
     if (!replyPartsContain(replyParts, contains)) {
       return yield* new ReplyMissing({ contains, reply: replyParts.join("") });
     }
-    lines.push(`Result: the reply contains "${contains}"`);
+    lines.push(
+      `Result: the reply contains "${contains}"`,
+      ...(yield* approvalLines)
+    );
     return lines.join("\n");
   }).pipe(Effect.scoped);

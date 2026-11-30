@@ -299,20 +299,6 @@ describe(
         expect(fakeTelegram.sent[1]?.body.text).toBe("I could not do it");
       }
     );
-
-    it("denies a needsApproval tool in a Scheduled Task Turn", async () => {
-      const ownerId = await ownerWithConnection(9954);
-      scriptModel([callOf("create_page", { title: "Plan" }), { say: "No" }]);
-
-      await runScheduledTask(ownerId);
-
-      expect(toolOutputOf(callMcpToolToolName)).toEqual({
-        type: "execution-denied",
-        reason: blockedCallReason,
-      });
-      expect(fakeMcpServer.calls).toEqual([]);
-      expect(await pendingApprovalCount(ownerId)).toBe(0);
-    });
   }
 );
 

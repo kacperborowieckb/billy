@@ -29,7 +29,7 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
         system: reviewerInstructions,
         messages: [{ role: "user", content: encodeRequest(request) }],
         trust: fixedTurnTrust("untrusted"),
-        asksOwnerForApproval: false,
+        approvalMode: "Unavailable",
         stepLimit: 1,
       })
       .pipe(

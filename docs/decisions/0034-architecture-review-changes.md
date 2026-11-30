@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0052](0052-proposals.md) changes "A Side Session follows its Trust Level": an `owner` Scheduled Task Turn can ask the Owner for Approval of an MCP write, with a Proposal.
+
 Partly superseded: [0038](0038-conversation-tool-history.md) changes "The Stub of an MCP result keeps ordered ids": the Stub is the result of a tool pair, and the Connection and the tool come from the input of the call, checked against the MCP Catalog. The id rule stays.
 
 Partly superseded: [0039](0039-auto-review.md) sends a `change` call of an `untrusted` Side Session with no code-written input to a reviewer model. It runs only when the reviewer allows it.

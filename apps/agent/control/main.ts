@@ -203,6 +203,12 @@ const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    approve: Flag.Boolean("approve").pipe(
+      Flag.withDescription(
+        "After the messages, press Approve on the newest message with buttons, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: '."
+      ),
+      Flag.withDefault(false)
+    ),
   },
   ({
     contains,
@@ -211,9 +217,11 @@ const request = Command.make(
     burst,
     forward,
     mcp,
+    approve,
     failures: showFailures,
   }) =>
     requestReply({
+      approve,
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
       contains: Option.getOrUndefined(contains),

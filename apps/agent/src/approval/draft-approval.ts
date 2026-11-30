@@ -5,6 +5,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
 import {
   isPendingApprovalId,
@@ -35,6 +36,9 @@ export const operatorSecretRefusal =
 export const approvalUnavailableRefusal =
   "This call needs the Owner's Approval, which this Turn cannot ask for, so it did not run. Tell the Owner that you could not do it.";
 
+export const proposalLimitRefusal = (limit: number) =>
+  `This call did not run, and it does not wait for Approval: one message can offer at most ${limit} changes. Do not try it again. Tell the Owner in your message what else you would change.`;
+
 export const summaryTooLongRefusal =
   "This call is too long to show to the Owner for Approval, so it did not run. Tell the Owner that you could not do it, and ask for a shorter request.";
 
@@ -51,6 +55,7 @@ export interface ApprovalDrafting {
   readonly sourceConnections: readonly string[];
   readonly tools: AgentTools;
   readonly expiryMillis: number;
+  readonly origin?: ApprovalOrigin | undefined;
 }
 
 const refused = (reason: string): DraftOutcome => ({ _tag: "Refused", reason });
@@ -82,6 +87,7 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
     sourceConnections,
     tools,
     expiryMillis,
+    origin,
   }: ApprovalDrafting,
   call: ApprovalRequestedCall
 ) {
@@ -133,6 +139,7 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
     reviewerReason: call.reviewerReason,
     expectedFingerprint: tool.expectedFingerprintOf(call.input),
     trustLevel,
+    origin,
     expiresAt: DateTime.addDuration(
       now,
       Duration.millis(tool.approvalExpiryMillis ?? expiryMillis)
