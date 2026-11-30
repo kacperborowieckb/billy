@@ -54,9 +54,9 @@ const resolveClose = (notes: NoteToolServices["notes"], eventId: string) =>
       readFailed: openLoopNotClosedMessage,
     });
     const closedAlready =
-      note?.openLoop?._tag === "Closed" &&
+      note !== undefined &&
       (yield* notes
-        .closedInEvent(eventId, noteId)
+        .closedInEvent(note, { noteId, eventId, reason })
         .pipe(
           Effect.mapError(
             () => new ToolFailed({ message: openLoopNotClosedMessage })

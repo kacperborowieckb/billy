@@ -63,30 +63,31 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
       dueAt: dueAtOfOpenLoop(openLoop),
     });
 
-  const closedInEvent = (eventId: string, noteId: string) =>
-    journal
-      .readForEvent(eventId)
-      .pipe(
-        Effect.map((entries) =>
-          entries.some(
-            (entry) =>
-              entry.record._tag === "OpenLoopClosed" &&
-              entry.record.noteId === noteId
+  const closedInEvent = (
+    { openLoop }: Note,
+    { eventId, noteId, reason }: CloseOpenLoopRequest
+  ) =>
+    openLoop?._tag === "Closed" && openLoop.reason === reason
+      ? journal
+          .readForEvent(eventId)
+          .pipe(
+            Effect.map((entries) =>
+              entries.some(
+                (entry) =>
+                  entry.record._tag === "OpenLoopClosed" &&
+                  entry.record.noteId === noteId
+              )
+            )
           )
-        )
-      );
+      : Effect.succeed(false);
 
-  const writeClose = Effect.fnUntraced(function* writeClose({
-    noteId,
-    eventId,
-    reason,
-  }: CloseOpenLoopRequest) {
+  const writeClose = Effect.fnUntraced(function* writeClose(
+    request: CloseOpenLoopRequest
+  ) {
+    const { noteId, eventId, reason } = request;
     const current = yield* ownNote(noteId);
     const { openLoop } = current;
-    if (
-      openLoop?._tag === "Closed" &&
-      (yield* closedInEvent(eventId, noteId))
-    ) {
+    if (yield* closedInEvent(current, request)) {
       return { note: current, alreadyClosed: true } satisfies OpenLoopClose;
     }
     if (openLoop?._tag !== "Open") {

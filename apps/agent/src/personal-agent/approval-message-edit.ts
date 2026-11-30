@@ -8,6 +8,7 @@ import {
   draftApprovalOf,
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
+import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
 import type { ShownApproval } from "../channels/channel.ts";
 
@@ -26,22 +27,29 @@ export interface ApprovalMessageTarget {
   readonly pendingApprovalId: string;
 }
 
-const shownApprovalsOf = (
+const shownApprovalsOf = Effect.fnUntraced(function* shownApprovalsOf(
   turnApprovals: readonly PendingApproval[],
   now: DateTime.Utc
-): readonly ShownApproval[] =>
-  turnApprovals.flatMap((row) => {
+) {
+  const actionRuns = yield* ProposalActionRuns;
+  const shown: ShownApproval[] = [];
+  for (const row of turnApprovals) {
+    const { channelMessageId } = row;
+    if (channelMessageId === null) {
+      continue;
+    }
     const status = shownStatusOf(row, now);
-    return row.channelMessageId === null
-      ? []
-      : [
-          {
-            ...approvalRequestOf(draftApprovalOf(row)),
-            channelMessageId: row.channelMessageId,
-            ...(status === undefined ? {} : { status }),
-          },
-        ];
-  });
+    shown.push({
+      ...approvalRequestOf(
+        draftApprovalOf(row),
+        yield* actionRuns.endedRunOf(row)
+      ),
+      channelMessageId,
+      ...(status === undefined ? {} : { status }),
+    });
+  }
+  return shown;
+});
 
 export const editApprovalMessage = Effect.fnUntraced(
   function* editApprovalMessage(target: ApprovalMessageTarget) {
@@ -64,7 +72,10 @@ export const editApprovalMessage = Effect.fnUntraced(
         .editApprovalMessage({
           conversationId: target.conversationId,
           channelMessageId,
-          turnApprovals: shownApprovalsOf(turnApprovals, yield* DateTime.now),
+          turnApprovals: yield* shownApprovalsOf(
+            turnApprovals,
+            yield* DateTime.now
+          ),
         })
         .pipe(
           Effect.timeoutOption(channelAnswerTimeoutMillis),

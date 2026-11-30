@@ -81,7 +81,7 @@ const proposalJsonSchemaOf = async (
           },
           actions: {
             type: "array",
-            description: `The tool calls that a tap on this button runs, at most ${maxActionsPerChoice}. Give none only for the one Choice that answers no.`,
+            description: `The tool calls that one tap on this button runs, in this order, at most ${maxActionsPerChoice}. Give none only for the one Choice that answers no.`,
             items: {
               anyOf: await Promise.all(
                 Object.entries(actionTools).map(actionVariantOf)
