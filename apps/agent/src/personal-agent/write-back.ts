@@ -19,6 +19,7 @@ import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import type { WriteBackKind } from "./storage-values.ts";
 import {
@@ -74,6 +75,7 @@ const readToolNames: ReadonlySet<string> = new Set([
   listLinkedNotesToolName,
   listOpenLoopsToolName,
   listSchedulesToolName,
+  searchWebToolName,
 ]);
 
 const decodeMcpCallOutput = Schema.decodeUnknownOption(McpCallOutputSchema);

@@ -22,6 +22,8 @@ import {
   setScheduleTool,
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
+import { searchWebTool } from "../web-search/search-web-tool.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { scheduleToolServicesOf } from "./owner-message-tools.ts";
 import type { ScheduledTaskToolServices } from "./scheduled-task-tools.ts";
 import { sideSessionMcpTools } from "./side-session-mcp-tools.ts";
@@ -45,6 +47,7 @@ export const proactiveTools = (
     [listOpenLoopsToolName]: listOpenLoopsTool(noteServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
     [setScheduleToolName]: setScheduleTool(scheduleServices, eventId),
+    [searchWebToolName]: searchWebTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),
   };
 };

@@ -302,6 +302,7 @@ describe("a Brief that fires", () => {
       "list_open_loops",
       "list_schedules",
       "search_notes",
+      "search_web",
       "set_schedule",
     ]);
     expect((call.tools ?? []).map((tool) => tool.name)).not.toContain(
