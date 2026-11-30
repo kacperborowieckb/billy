@@ -3,7 +3,11 @@ import type { JSONSchema7 } from "ai";
 import { Result, Schema } from "effect";
 
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
-import { maxChoiceNameCharacters } from "./proposal.ts";
+import {
+  maxActionsPerChoice,
+  maxChoiceNameCharacters,
+  maxChoicesPerProposal,
+} from "./proposal.ts";
 
 export const ProposalRequestSchema = Schema.Struct({
   choices: Schema.Array(
@@ -38,18 +42,17 @@ const proposalJsonSchemaOf = async (
   properties: {
     choices: {
       type: "array",
-      description: "The buttons of the Proposal. Give exactly one Choice.",
+      description: `The buttons of the Proposal. Give 1 to ${maxChoicesPerProposal} Choices.`,
       items: {
         type: "object",
         properties: {
           name: {
             type: "string",
-            description: `The name of the button, at most ${maxChoiceNameCharacters} characters, that says what a tap does.`,
+            description: `The name of the button, at most ${maxChoiceNameCharacters} characters, that says what a tap does. Each button has its own name.`,
           },
           actions: {
             type: "array",
-            description:
-              "The tool calls that a tap on this button runs. Give exactly one.",
+            description: `The tool calls that a tap on this button runs, at most ${maxActionsPerChoice}. Give none only for the one Choice that answers no.`,
             items: {
               anyOf: await Promise.all(
                 Object.entries(actionTools).map(actionVariantOf)

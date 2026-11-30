@@ -62,3 +62,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0056: A Proactive Turn proposes, and a tap records an Outcome](0056-outcomes-of-proactive-proposals.md)
 - [0057: The Approval line of a calendar change names the event](0057-calendar-approval-lines-name-the-event.md)
 - [0058: Billy offers a Choice with make_proposal](0058-choice-proposals.md)
+- [0059: A Proposal is a menu of up to five Choices](0059-choice-menus.md)

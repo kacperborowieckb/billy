@@ -22,8 +22,12 @@ import {
   choiceNameRefusal,
   notAnActionRefusal,
   proposalShapeRefusal,
+  codeButtonNameRefusal,
+  doubleChoiceNameRefusal,
   draftChoiceProposal,
+  noActionChoiceOnlyRefusal,
   proposalTooLongRefusal,
+  secondNoActionChoiceRefusal,
   secretChoiceNameRefusal,
   unchangingActionRefusal,
   untrustedProposalRefusal,
@@ -180,6 +184,33 @@ const offer = (name: string, noteId: string) => ({
   input: { choices: [{ name, actions: [closeAction(noteId)] }] },
 });
 
+const offerMenu = (...choices: readonly unknown[]) => ({
+  callTool: makeProposalToolName,
+  input: { choices },
+});
+
+const taskTexts = ["buy milk", "call Ana", "pay rent", "water plants"];
+
+const shownDropChoiceOf = (text: string) =>
+  `Drop ${text}:\n- Close the Open Loop of Note "${text}" as dropped`;
+
+const menuOfferedTo = async (userId: number) => {
+  const ownerId = await ownerWithTasks(userId, ...taskTexts);
+  const noteIds = await noteIdsOf(ownerId, taskTexts);
+  scriptModel([
+    offerMenu(
+      ...noteIds.map((noteId, index) =>
+        choice(`Drop ${taskTexts[index]}`, closeAction(noteId))
+      ),
+      choice("Keep all")
+    ),
+    { say: "Four tasks are old." },
+  ]);
+  await say(userId, ownerId, "what is old?");
+  const [proposal] = await approvalsOf(ownerId);
+  return { ownerId, noteIds, proposal: proposal as ProposalRow };
+};
+
 const offeredTo = async (userId: number, name = "Drop it") => {
   const ownerId = await ownerWithTasks(userId, "buy milk");
   const noteId = await noteIdOf(ownerId, "buy milk");
@@ -302,7 +333,7 @@ const probeTool = ({
 
 const hourMillis = 60 * 60 * 1000;
 
-const probeDraftOf = async (ownerId: string, probe: ProbeTool) =>
+const probeDraftOf = async (ownerId: string, ...probes: ProbeTool[]) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       draftChoiceProposal(
@@ -313,14 +344,17 @@ const probeDraftOf = async (ownerId: string, probe: ProbeTool) =>
           tools: {},
           expiryMillis: 24 * hourMillis,
         },
-        { probe: probeTool(probe) },
+        Object.fromEntries(
+          probes.map((probe, index) => [`probe${index}`, probeTool(probe)])
+        ),
         {
           callId: "probe-call",
           name: makeProposalToolName,
           input: {
-            choices: [
-              { name: "Probe", actions: [{ tool: "probe", input: {} }] },
-            ],
+            choices: probes.map((_, index) => ({
+              name: `Probe ${index}`,
+              actions: [{ tool: `probe${index}`, input: {} }],
+            })),
           },
         }
       ).pipe(Effect.provide(Redactor.layer([])))
@@ -376,13 +410,15 @@ describe("an action of a Proposal", () => {
     });
   });
 
-  it("gives its Proposal the shorter expiry of its tool", async () => {
+  it("gives its Proposal the shortest expiry of the tools of its Choices", async () => {
     const ownerId = await addOwner(8825);
 
-    await probeDraftOf(ownerId, {
-      riskClass: "change",
-      approvalExpiryMillis: hourMillis,
-    });
+    await probeDraftOf(
+      ownerId,
+      { riskClass: "change" },
+      { riskClass: "change", approvalExpiryMillis: hourMillis },
+      { riskClass: "change", approvalExpiryMillis: 2 * hourMillis }
+    );
 
     const [row] = await rowsOf<{ created_at: string; expires_at: string }>(
       ownerId,
@@ -683,9 +719,28 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     const close = closeAction(noteId);
     const refusals: readonly (readonly [unknown[], string])[] = [
       [[], proposalShapeRefusal],
-      [[choice("A", close), choice("B", close)], proposalShapeRefusal],
+      [
+        ["A", "B", "C", "D", "E", "F"].map((name) => choice(name, close)),
+        proposalShapeRefusal,
+      ],
       [[choice("A", close, close)], proposalShapeRefusal],
-      [[choice("A")], proposalShapeRefusal],
+      [[choice("A")], noActionChoiceOnlyRefusal],
+      [[choice("A"), choice("B")], noActionChoiceOnlyRefusal],
+      [
+        [choice("A", close), choice("B"), choice("C")],
+        secondNoActionChoiceRefusal,
+      ],
+      [
+        [choice("Drop it", close), choice(" drop\n IT\u200B ")],
+        doubleChoiceNameRefusal,
+      ],
+      [[choice("Reject", close)], codeButtonNameRefusal],
+      [[choice("A", close), choice("\u2705 details 2")], codeButtonNameRefusal],
+      [[choice("A", close), choice(secret)], secretChoiceNameRefusal],
+      [
+        [choice("A", close), choice("B", closeAction(crypto.randomUUID()))],
+        "Nothing was closed.",
+      ],
       [[choice("x".repeat(33), close)], choiceNameRefusal],
       [[choice(" ​ ", close)], choiceNameRefusal],
       [[choice(secret, close)], secretChoiceNameRefusal],
@@ -774,23 +829,139 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(lastPromptText()).not.toContain(`${id}.2`);
   });
 
-  it("runs nothing and starts no reply Turn for a Choice with no action", async () => {
+  it("sends one button for each of five Choices with the lines under their names, and a tap runs only its Choice", async () => {
     const userId = 8815;
-    const ownerId = await ownerWithTasks(userId, "first");
-    const id = await draftedTwoChoices(ownerId, [
-      await noteIdOf(ownerId, "first"),
-    ]);
-    const callsBefore = fakeModel.doGenerateCalls.length;
+    const { ownerId, noteIds, proposal } = await menuOfferedTo(userId);
+    const sentText = [
+      ...taskTexts.map(shownDropChoiceOf),
+      "Keep all:\n- Nothing runs",
+    ].join("\n");
+    const request = fakeTelegram.sent.at(-1);
 
-    await telegramWebhook(
-      pressUpdate({ fromUserId: userId, data: `choose0:${id}`, messageId: 500 })
+    expect(request?.body.text).toBe(sentText);
+    expect(request?.body.reply_markup?.inline_keyboard).toEqual(
+      [...taskTexts.map((text) => `Drop ${text}`), "Keep all"].map(
+        (name, index) => [
+          {
+            text: name,
+            callback_data: `choose${index}:${proposal.pending_approval_id}`,
+          },
+        ]
+      )
     );
-    await idleInbox(ownerId);
+    expect(await openLoopsOf(ownerId)).toEqual(
+      [...taskTexts].toSorted().map((text) => [text, "open"])
+    );
+
+    scriptModel([{ say: "Dropped the call." }]);
+    await tap({ userId, ownerId, proposal, choice: 1 });
+    const callsAfterTap = fakeModel.doGenerateCalls.length;
+    await tap({ userId, ownerId, proposal, choice: 0 });
+    await tap({ userId, ownerId, proposal, choice: 4 });
+
+    expect(fakeTelegram.pressAnswers.slice(-2).map(({ text }) => text)).toEqual(
+      [alreadyAnsweredNotice, alreadyAnsweredNotice]
+    );
+
+    expect(fakeModel.doGenerateCalls).toHaveLength(callsAfterTap);
+    expect(await journalOf(ownerId, "OpenLoopClosed")).toMatchObject([
+      { noteId: noteIds[1] },
+    ]);
+    expect(await actionRunsOf(ownerId)).toEqual([
+      { action_index: 0, state: "executed" },
+    ]);
+    expect(await approvalsOf(ownerId)).toMatchObject([
+      { state: "executed", selected_choice: 1 },
+    ]);
+    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+      text: `${sentText}\nSelected "Drop call Ana", done`,
+      reply_markup: { inline_keyboard: [] },
+    });
+    expect(await conversationOf(ownerId)).toContain(
+      `selected \\"Drop call Ana\\", done`
+    );
+  });
+
+  it("runs nothing, closes the Proposal, and starts no reply Turn for a Choice with no action", async () => {
+    const userId = 8816;
+    const { ownerId, proposal } = await menuOfferedTo(userId);
+    const callsBefore = fakeModel.doGenerateCalls.length;
+    const sentBefore = fakeTelegram.sent.length;
+
+    await tap({ userId, ownerId, proposal, choice: 4 });
+    await tap({ userId, ownerId, proposal, choice: 0 });
 
     expect(fakeModel.doGenerateCalls).toHaveLength(callsBefore);
+    expect(fakeTelegram.sent).toHaveLength(sentBefore);
     expect(await approvalsOf(ownerId)).toMatchObject([
-      { state: "rejected", selected_choice: 0 },
+      { state: "rejected", selected_choice: 4 },
     ]);
-    expect(await openLoopsOf(ownerId)).toEqual([["first", "open"]]);
+    expect(await actionRunsOf(ownerId)).toEqual([]);
+    expect(await journalOf(ownerId, "OpenLoopClosed")).toEqual([]);
+    expect(await journalOf(ownerId, "ApprovalAnswered")).toMatchObject([
+      { answer: "choose", choice: 4 },
+    ]);
+    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+      reply_markup: { inline_keyboard: [] },
+    });
+    expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
+      '\nSelected "Keep all"'
+    );
+    expect(await conversationOf(ownerId)).toContain(
+      `\\"Keep all\\" (no action): selected \\"Keep all\\"`
+    );
+  });
+
+  it("keeps the buttons of two Proposals of one message apart", async () => {
+    const userId = 8817;
+    const ownerId = await ownerWithTasks(userId, "buy milk", "call Ana");
+    const [milk = "", call = ""] = await noteIdsOf(ownerId, [
+      "buy milk",
+      "call Ana",
+    ]);
+    scriptModel([
+      {
+        callTools: [milk, call].map((noteId) => ({
+          tool: makeProposalToolName,
+          input: offerMenu(
+            choice("Drop it", closeAction(noteId)),
+            choice("Keep it")
+          ).input,
+        })),
+      },
+      { say: "Two are old." },
+    ]);
+    await say(userId, ownerId, "what is old?");
+    const [first, second] = (await approvalsOf(ownerId)) as ProposalRow[];
+    if (first === undefined || second === undefined) {
+      throw new Error("Expected two Proposals");
+    }
+
+    expect(
+      fakeTelegram.sent
+        .slice(-2)
+        .map(({ body }) =>
+          body.reply_markup?.inline_keyboard?.flatMap((row) =>
+            row.map((button) =>
+              "callback_data" in button ? button.callback_data : ""
+            )
+          )
+        )
+    ).toEqual(
+      [first, second].map(({ pending_approval_id: id }) => [
+        `choose0:${id}`,
+        `choose1:${id}`,
+      ])
+    );
+
+    await tap({ userId, ownerId, proposal: second, choice: 1 });
+
+    expect(await approvalsOf(ownerId)).toMatchObject([
+      { state: "pending", selected_choice: null },
+      { state: "rejected", selected_choice: 1 },
+    ]);
+    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+      message_id: Number(second.channel_message_id),
+    });
   });
 });

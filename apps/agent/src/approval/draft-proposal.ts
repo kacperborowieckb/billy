@@ -6,6 +6,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
+import { looksLikeCodeButton } from "./code-button-labels.ts";
 import {
   CallRefused,
   checkedCallOf,
@@ -16,7 +17,12 @@ import type { ApprovalDrafting, DraftOutcome } from "./draft-approval.ts";
 import { PendingApprovals } from "./pending-approvals.ts";
 import { ProposalRequestSchema } from "./proposal-request.ts";
 import type { ProposalRequest } from "./proposal-request.ts";
-import { maxChoiceNameCharacters, shownProposalLinesOf } from "./proposal.ts";
+import {
+  maxActionsPerChoice,
+  maxChoiceNameCharacters,
+  maxChoicesPerProposal,
+  shownProposalLinesOf,
+} from "./proposal.ts";
 import type { ProposalChoice } from "./proposal.ts";
 
 const notMade = (reason: string) =>
@@ -27,7 +33,23 @@ export const untrustedProposalRefusal = notMade(
 );
 
 export const proposalShapeRefusal = notMade(
-  "Give exactly one Choice with exactly one action."
+  `Give 1 to ${maxChoicesPerProposal} Choices, each with at most ${maxActionsPerChoice} action.`
+);
+
+export const noActionChoiceOnlyRefusal = notMade(
+  "A Proposal needs a Choice with an action. When you have no change to offer, make no Proposal and write in your message."
+);
+
+export const secondNoActionChoiceRefusal = notMade(
+  "Only one Choice can have no action. Keep one such Choice and call make_proposal again."
+);
+
+export const doubleChoiceNameRefusal = notMade(
+  "Two buttons have the same name. Give each button its own name and call make_proposal again."
+);
+
+export const codeButtonNameRefusal = notMade(
+  "The name of a button looks like a button that code adds. Use a name that says what a tap does, and call make_proposal again."
 );
 
 export const choiceNameRefusal = notMade(
@@ -66,6 +88,9 @@ const checkedNameOf = Effect.fnUntraced(function* checkedNameOf(
   }
   if (name === "" || [...name].length > maxChoiceNameCharacters) {
     return yield* refusedWith(choiceNameRefusal);
+  }
+  if (looksLikeCodeButton(name)) {
+    return yield* refusedWith(codeButtonNameRefusal);
   }
   return name;
 });
@@ -114,36 +139,85 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   };
 });
 
-const onlyOneOf = <Item>(items: readonly Item[]) => {
-  const [first] = items;
-  return items.length === 1 ? Option.fromNullishOr(first) : Option.none();
+type RequestedChoices = ProposalRequest["choices"];
+
+const shapeRefusalOf = (choices: RequestedChoices) => {
+  if (
+    choices.length === 0 ||
+    choices.length > maxChoicesPerProposal ||
+    choices.some(({ actions }) => actions.length > maxActionsPerChoice)
+  ) {
+    return proposalShapeRefusal;
+  }
+  const choicesWithoutAction = choices.filter(
+    ({ actions }) => actions.length === 0
+  ).length;
+  if (choicesWithoutAction === choices.length) {
+    return noActionChoiceOnlyRefusal;
+  }
+  return choicesWithoutAction > 1 ? secondNoActionChoiceRefusal : undefined;
 };
+
+const requestedChoicesOf = Effect.fnUntraced(function* requestedChoicesOf(
+  input: unknown
+) {
+  const request = Schema.decodeUnknownOption(ProposalRequestSchema)(input);
+  if (Option.isNone(request)) {
+    return yield* refusedWith(proposalShapeRefusal);
+  }
+  const { choices } = request.value;
+  const refusal = shapeRefusalOf(choices);
+  if (refusal !== undefined) {
+    return yield* refusedWith(refusal);
+  }
+  return choices;
+});
+
+const checkedChoiceOf = Effect.fnUntraced(function* checkedChoiceOf(
+  check: ActionCheck,
+  { name: requestedName, actions }: RequestedChoices[number]
+) {
+  const name = yield* checkedNameOf(requestedName);
+  const checked = yield* Effect.forEach(
+    actions,
+    (action) => checkedActionOf(check, action),
+    { concurrency: 1 }
+  );
+  return {
+    choice: { name, actions: checked.map(({ action }) => action) },
+    expiriesMillis: checked.map(({ expiryMillis }) => expiryMillis),
+  };
+});
+
+const comparedNameOf = (name: string) => name.normalize("NFKC").toLowerCase();
+
+const namesDiffer = (choices: readonly ProposalChoice[]) =>
+  new Set(choices.map(({ name }) => comparedNameOf(name))).size ===
+  choices.length;
 
 const checkedProposalOf = Effect.fnUntraced(function* checkedProposalOf(
   check: ActionCheck,
   input: unknown
 ) {
-  const request = Schema.decodeUnknownOption(ProposalRequestSchema)(input);
-  const choice = request.pipe(
-    Option.flatMap(({ choices }) => onlyOneOf(choices))
+  const requested = yield* requestedChoicesOf(input);
+  const checked = yield* Effect.forEach(
+    requested,
+    (choice) => checkedChoiceOf(check, choice),
+    { concurrency: 1 }
   );
-  const action = choice.pipe(
-    Option.flatMap(({ actions }) => onlyOneOf(actions))
-  );
-  if (Option.isNone(choice) || Option.isNone(action)) {
-    return yield* refusedWith(proposalShapeRefusal);
+  const choices = checked.map(({ choice }) => choice);
+  if (!namesDiffer(choices)) {
+    return yield* refusedWith(doubleChoiceNameRefusal);
   }
-  const name = yield* checkedNameOf(choice.value.name);
-  const checked = yield* checkedActionOf(check, action.value);
-  const choices: readonly ProposalChoice[] = [
-    { name, actions: [checked.action] },
-  ];
   if (!fitsOneApprovalRow(shownProposalLinesOf({ choices }))) {
     return yield* refusedWith(proposalTooLongRefusal);
   }
   return {
     proposal: { choices },
-    expiryMillis: Math.min(check.drafting.expiryMillis, checked.expiryMillis),
+    expiryMillis: Math.min(
+      check.drafting.expiryMillis,
+      ...checked.flatMap(({ expiriesMillis }) => expiriesMillis)
+    ),
   };
 });
 

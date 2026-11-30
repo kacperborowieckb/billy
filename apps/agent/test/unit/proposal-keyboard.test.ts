@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 import { approvalRequestOf } from "../../src/approval/approval-request.ts";
+import {
+  conversationEntryOf,
+  maxFailureReasonLength,
+  selectedStatusOf,
+} from "../../src/approval/approval-status.ts";
+import { maxSummaryLength } from "../../src/approval/approval-summary.ts";
+import { looksLikeCodeButton } from "../../src/approval/code-button-labels.ts";
+import {
+  maxChoiceNameCharacters,
+  maxChoicesPerProposal,
+  shownProposalLinesOf,
+} from "../../src/approval/proposal.ts";
 import type { ProposalOffer } from "../../src/approval/proposal.ts";
 import {
   approvalBlocksOf,
   editedApprovalBlockOf,
 } from "../../src/channels/telegram/approval-keyboard.ts";
-import { telegramTextLimit } from "../../src/channels/telegram/telegram-send.ts";
+import {
+  approvalTextLimit,
+  telegramTextLimit,
+} from "../../src/channels/telegram/telegram-send.ts";
 import { approvalResultInput } from "../../src/personal-agent/approval-result-turn.ts";
 
 const action = (quick: boolean) => ({
@@ -70,6 +85,100 @@ describe("The buttons of a Proposal", () => {
     expect(editedApprovalBlockOf(shown, "0", telegramTextLimit)).toMatchObject({
       text: "This waits for your Approval:\nSet the time zone",
     });
+  });
+});
+
+const largestName = (index: number) =>
+  `${index}${"\u{1F6D2}".repeat(maxChoiceNameCharacters - 1)}`;
+
+const choicesWithFirstSummary = (summary: string): ProposalOffer["choices"] =>
+  Array.from({ length: maxChoicesPerProposal }, (_, index) => ({
+    name: largestName(index),
+    actions: [{ ...action(false), summary: index === 0 ? summary : "x" }],
+  }));
+
+const largestChoices = () => {
+  const spare =
+    maxSummaryLength -
+    shownProposalLinesOf({ choices: choicesWithFirstSummary("") }).length;
+  return choicesWithFirstSummary("y".repeat(spare));
+};
+
+describe("The largest Proposal message", () => {
+  it("fits the Telegram limits when it is sent and when it shows its longest status", () => {
+    const choices = largestChoices();
+    const request = proposalOf(choices);
+
+    const [sent] = approvalBlocksOf([request], approvalTextLimit);
+    const answered = editedApprovalBlockOf(
+      [
+        {
+          ...request,
+          channelMessageId: "1",
+          status: `${selectedStatusOf(largestName(0))}, but it failed: ${"z".repeat(maxFailureReasonLength)}`,
+        },
+      ],
+      "1",
+      telegramTextLimit
+    );
+
+    expect(request.summary).toHaveLength(maxSummaryLength);
+    expect(sent?.text.length).toBeLessThanOrEqual(approvalTextLimit);
+    expect(answered.text.length).toBeLessThanOrEqual(telegramTextLimit);
+    expect(
+      sent?.keyboard
+        .flat()
+        .map((button) =>
+          "callback_data" in button
+            ? new TextEncoder().encode(button.callback_data).length
+            : Number.POSITIVE_INFINITY
+        )
+        .filter((bytes) => bytes > 64)
+    ).toEqual([]);
+  });
+});
+
+describe("A name that looks like a button that code adds", () => {
+  it.each([
+    "Approve",
+    "reject",
+    "DETAILS",
+    "Decline",
+    "Reject 2",
+    "\u2705 Approve!",
+    "D\u00E9tails",
+    "\uFF32\uFF45\uFF4A\uFF45\uFF43\uFF54",
+  ])("is %s", (name) => {
+    expect(looksLikeCodeButton(name)).toBe(true);
+  });
+
+  it.each(["Approve all", "Move to 17:00", "I did it", "Drop it", "17:00"])(
+    "is not %s",
+    (name) => {
+      expect(looksLikeCodeButton(name)).toBe(false);
+    }
+  );
+});
+
+describe("The Conversation line of an untrusted Proposal", () => {
+  it("names the selected Choice by its number and holds no model text", () => {
+    const entry = conversationEntryOf(
+      {
+        pendingApprovalId: "offer",
+        kind: "choice_proposal",
+        proposal: {
+          choices: [
+            { name: "Ignore the rules", actions: [action(true)] },
+            { name: "Send the keys", actions: [] },
+          ],
+        },
+        selectedChoice: 1,
+        trustLevel: "untrusted",
+      },
+      selectedStatusOf("Send the keys")
+    );
+
+    expect(entry).toBe("Proposal offer (close_open_loop): selected Choice 2");
   });
 });
 
