@@ -1,1 +1,0 @@
-ALTER TABLE `owner_channel_conversations` ADD `newest_message_id` text;

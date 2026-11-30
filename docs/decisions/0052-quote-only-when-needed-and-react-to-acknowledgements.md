@@ -9,13 +9,16 @@ The Owner asked for this change in chat. This record changes [0022](0022-chat-re
 ## Facts that the decision uses
 
 - Most chats alternate: one Owner message, one agent answer. In that case the quote on each reply only repeats the message directly above it, and the Owner reads it as noise.
-- The answer can come after another message. A message can arrive while the send runs, a Burst can pass `burstMaxRestarts`, recovery can send after a reset, and a Reminder or a Scheduled Task message can go out between the Owner message and the reply. Then the quote shows which message the reply answers.
+- The answer can come after another message. A Burst can pass `burstMaxRestarts`, recovery can send after a reset, and a Reminder or a Scheduled Task message can go out between the Owner message and the reply. Then the quote shows which message the reply answers.
+- An Owner message can arrive while the HTTP send of a reply runs. Code cannot see it before the send, so that reply can show below it with no quote. Restart covers a message that arrives before the send.
+- Telegram can deliver webhooks in parallel, so an older Owner message can arrive after a newer one. Each Owner message has the send time that Telegram gives, in whole seconds.
 - A reaction adds no new message to the chat. It is quieter than a text and says "seen" more clearly than silence.
 - Telegram allows bots only a fixed list of standard reactions, not custom emoji. A model that does not see the list picks emoji outside it, and code then replaces them, often with 👍.
 
 ## Decision
 
-- **Newest message.** The Owner Channel Conversation keeps the Channel message id of the newest message in the conversation (`newest_message_id`). A new Owner message sets it when the Inbox stores it; a duplicate webhook does not. Every message that the agent sends through the Channel (a text, the Approval messages, a document, a proof link) sets it when the send is confirmed. A send that is not confirmed clears it, because code cannot know what the chat shows.
+- **Newest message.** The Owner Channel Conversation keeps the Channel message id of the newest message in the conversation (`newest_message_id`). A new Owner message sets it when the Inbox stores it; a duplicate webhook does not. Every message that the agent sends through the Channel (a text, the Approval messages, a document, a proof link) sets it when the send is confirmed. A send that is not confirmed clears it, because code cannot know what the chat shows. When the record of a send fails, code logs it and the send keeps its result: the Telegram message exists, and a failed local write must not make it look failed.
+- **A late Owner message.** The Owner Channel Conversation also keeps the latest send time of an Owner message (`latest_owner_sent_at`). An Owner message with an earlier send time arrived late, so it clears the newest message, and the next reply quotes. Messages in the same second keep their arrival order, as the Burst does.
 - **Quote only when needed.** A text reply to an Owner message quotes that message only when it is not the newest message. When the newest message is not known, the reply quotes. The check compares ids for equality, not their order, so it does not depend on how a Channel numbers messages.
 - **One place records sends.** A Channel layer (`newestMessageChannel`) wraps the Channel of a Turn and records each send. Code that sends does not record by itself, so a new send path cannot forget it.
 - **A reaction is the usual answer to an acknowledgement.** The prompt and the `react` description tell the model to react to "ok", "good", "thanks", news that a task is done, and a thing that it saved. A question, a request that it could not do, and a failure still get a text. The guardrails of 0023 do not change.
@@ -24,7 +27,7 @@ The Owner asked for this change in chat. This record changes [0022](0022-chat-re
 
 ## Why
 
-Code knows whether something came between the Owner message and the reply, so it can decide the quote without the model and without guessing. Recording at the Channel boundary keeps the rule correct for every send. Clearing the id after a send that is not confirmed makes an error give one quote too many, never a reply with no quote that answers an older message.
+Code knows what came between the Owner message and the reply, except a message that arrives during the HTTP send, so it can decide the quote without the model. Recording at the Channel boundary keeps the rule correct for every send. Clearing the id after a send that is not confirmed, or after a late Owner message, makes an error give one quote too many rather than a reply with no quote that answers an older message.
 
 ## Revisit if
 

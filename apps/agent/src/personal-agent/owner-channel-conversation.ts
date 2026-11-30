@@ -12,18 +12,42 @@ export interface OwnerChannelConversationRecord {
   readonly conversationId: string;
 }
 
+const sentBefore = (sentAt: string, latestSentAt: string | null) =>
+  latestSentAt !== null &&
+  DateTime.isLessThan(
+    DateTime.makeUnsafe(sentAt),
+    DateTime.makeUnsafe(latestSentAt)
+  );
+
 const makeOwnerChannelConversation = Effect.gen(
   function* makeOwnerChannelConversationEffect() {
     const { database } = yield* AgentStorage;
 
+    const latestOwnerSentAtIn = (conversationId: string) =>
+      database
+        .select({
+          latestOwnerSentAt: ownerChannelConversations.latestOwnerSentAt,
+        })
+        .from(ownerChannelConversations)
+        .where(
+          and(
+            eq(ownerChannelConversations.slot, onlySlot),
+            eq(ownerChannelConversations.conversationId, conversationId)
+          )
+        )
+        .pipe(Effect.map((rows) => rows.at(0)?.latestOwnerSentAt ?? null));
+
     const remember = Effect.fnUntraced(function* remember(
       message: OwnerMessage
     ) {
+      const latestSentAt = yield* latestOwnerSentAtIn(message.conversationId);
+      const arrivedLate = sentBefore(message.sentAt, latestSentAt);
       const conversation = {
         channel: message.channel,
         conversationId: message.conversationId,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
-        newestMessageId: message.channelMessageId,
+        newestMessageId: arrivedLate ? null : message.channelMessageId,
+        latestOwnerSentAt: arrivedLate ? latestSentAt : message.sentAt,
       };
       yield* database
         .insert(ownerChannelConversations)

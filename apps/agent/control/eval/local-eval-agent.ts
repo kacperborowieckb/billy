@@ -53,9 +53,17 @@ const firstMessageId = 1;
 
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
-  userId: number
+  userId: number,
+  messageId: number
 ) => {
-  const parts = sentSinceInput.filter((message) => message.chatId === userId);
+  const inChat = sentSinceInput.filter((message) => message.chatId === userId);
+  const quoting = inChat.filter(
+    (message) => message.replyToMessageId === messageId
+  );
+  const parts =
+    quoting.length > 0
+      ? quoting
+      : inChat.filter((message) => message.replyToMessageId === undefined);
   return parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
 };
 
@@ -137,7 +145,8 @@ export const startLocalEvalAgent = Effect.fnUntraced(
           : { forwardedFrom: event.forwardedFrom }),
         agentReply: replyAfter(
           telegram.sentTelegramMessages().slice(sentBeforeInput),
-          userId
+          userId,
+          messageId
         ),
       } satisfies Exchange;
     });

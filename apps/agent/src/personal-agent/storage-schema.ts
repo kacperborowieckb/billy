@@ -76,6 +76,7 @@ export const ownerChannelConversations = sqliteTable(
     conversationId: text("conversation_id").notNull(),
     recordedAt: text("recorded_at").notNull(),
     newestMessageId: text("newest_message_id"),
+    latestOwnerSentAt: text("latest_owner_sent_at"),
   },
   (table) => [
     check("owner_channel_conversations_one_row", sql`${table.slot} = 0`),

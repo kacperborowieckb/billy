@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3e311c3e-dde3-4540-bda1-dabdf1c0a323",
+  "id": "9c1094eb-c536-4f1e-b71f-d1c9f444efac",
   "prevIds": ["94c7af7a-6917-49c2-ace0-7142a342af34"],
   "ddl": [
     {
@@ -695,6 +695,16 @@
     {
       "table": "owner_channel_conversations",
       "name": "newest_message_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_channel_conversations",
+      "name": "latest_owner_sent_at",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

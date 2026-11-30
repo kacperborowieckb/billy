@@ -27,7 +27,14 @@ export const newestMessageChannel = Layer.effect(
           Effect.onExit((exit) =>
             ownerConversation
               .recordSent(message.conversationId, confirmedMessageIdOf(exit))
-              .pipe(Effect.orDie)
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logError(
+                    "The newest message was not recorded after a send",
+                    cause
+                  )
+                )
+              )
           )
         );
 

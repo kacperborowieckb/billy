@@ -33,14 +33,17 @@ const channelAnswering = (delivery: Delivery) =>
     })
   );
 
-const ownerMessage = (messageId: string) => ({
+const ownerMessage = (
+  messageId: string,
+  sentAt = "2026-11-30T09:00:00.000Z"
+) => ({
   _tag: "OwnerMessage" as const,
   channel: "telegram" as const,
   channelUpdateId: `update-${messageId}`,
   conversationId,
   channelMessageId: messageId,
   text: `message ${messageId}`,
-  sentAt: "2026-11-30T09:00:00.000Z",
+  sentAt,
 });
 
 const sendAnswered = (delivery: Delivery) =>
@@ -133,5 +136,45 @@ describe("The newest message of the Owner Channel Conversation", () => {
     );
 
     expect(newest).toEqual(["32"]);
+  });
+
+  it("is unknown when an older Owner message arrives after a newer one", async () => {
+    const newest = await inAgent(
+      "newest-after-late-webhook",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("33", "2026-11-30T09:00:05.000Z"));
+        yield* receiveEvent(ownerMessage("31", "2026-11-30T09:00:01.000Z"));
+        const afterLate = yield* newestOf(["31", "33"]);
+        yield* receiveEvent(ownerMessage("34", "2026-11-30T09:00:09.000Z"));
+        return { afterLate, afterNext: yield* newestOf(["31", "33", "34"]) };
+      })
+    );
+
+    expect(newest).toEqual({ afterLate: [], afterNext: ["34"] });
+  });
+
+  it("keeps a confirmed send confirmed when the newest message is not recorded", async () => {
+    const failingRecord = Layer.succeed(OwnerChannelConversation, {
+      remember: unused,
+      recordSent: () => Effect.die(new Error("storage is not available")),
+      isNewestMessage: unused,
+      current: unused(),
+    });
+    const delivery = await Effect.runPromise(
+      Channel.pipe(
+        Effect.flatMap((channel) =>
+          channel.send({ conversationId, text: "Done" })
+        ),
+        Effect.provide(newestMessageChannel),
+        Effect.provide(
+          Layer.merge(
+            channelAnswering({ _tag: "Confirmed", channelMessageId: "32" }),
+            failingRecord
+          )
+        )
+      )
+    );
+
+    expect(delivery).toEqual({ _tag: "Confirmed", channelMessageId: "32" });
   });
 });
