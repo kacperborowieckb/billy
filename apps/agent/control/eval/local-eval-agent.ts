@@ -1,9 +1,10 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type {
   AgentObservation,
   Exchange,
   JudgeResult,
+  ObservedToolCall,
 } from "../../eval/eval-contract.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import {
@@ -51,15 +52,33 @@ export type EvalRun = Readonly<Record<OwnerLabel, OwnerRun>>;
 const firstTelegramUserId = 1001;
 const firstMessageId = 1;
 
-const replyTo = (
-  sent: readonly FakeTelegramMessage[],
+const decodeWithoutTextOutcome = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ outcome: Schema.Literals(["reaction", "silent"]) })
+  )
+);
+
+const isAcceptedWithoutTextOutcome = (output: string) =>
+  Option.isSome(decodeWithoutTextOutcome(output));
+
+const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
+  toolCalls.filter(
+    (call) => !call.failed && isAcceptedWithoutTextOutcome(call.output)
+  ).length;
+
+const replyAfter = (
+  sentSinceInput: readonly FakeTelegramMessage[],
   userId: number,
   messageId: number
 ) => {
-  const parts = sent.filter(
-    (message) =>
-      message.chatId === userId && message.replyToMessageId === messageId
+  const inChat = sentSinceInput.filter((message) => message.chatId === userId);
+  const quoting = inChat.filter(
+    (message) => message.replyToMessageId === messageId
   );
+  const parts =
+    quoting.length > 0
+      ? quoting
+      : inChat.filter((message) => message.replyToMessageId === undefined);
   return parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
 };
 
@@ -107,6 +126,10 @@ export const startLocalEvalAgent = Effect.fnUntraced(
     ) {
       const messageId = nextMessageId;
       nextMessageId += 1;
+      const sentBeforeInput = telegram.sentTelegramMessages().length;
+      const outcomesBeforeInput = withoutTextOutcomeCount(
+        (yield* client.observe(ownerId)).toolCalls
+      );
       const webhook = yield* sendTelegramUpdate({
         workerUrl,
         webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
@@ -132,13 +155,21 @@ export const startLocalEvalAgent = Effect.fnUntraced(
           detail: `${webhook.status} ${webhook.text}`,
         });
       }
-      yield* client.settled(ownerId, event.text);
+      const settled = yield* client.settled(ownerId, event.text);
+      const answeredWithoutText =
+        withoutTextOutcomeCount(settled.toolCalls) > outcomesBeforeInput;
       return {
         ownerText: event.text,
         ...(event.forwardedFrom === undefined
           ? {}
           : { forwardedFrom: event.forwardedFrom }),
-        agentReply: replyTo(telegram.sentTelegramMessages(), userId, messageId),
+        agentReply: answeredWithoutText
+          ? null
+          : replyAfter(
+              telegram.sentTelegramMessages().slice(sentBeforeInput),
+              userId,
+              messageId
+            ),
       } satisfies Exchange;
     });
 

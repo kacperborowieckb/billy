@@ -90,7 +90,6 @@ describe("Owner texts, agent replies", () => {
     expect(fakeTelegram.sent[0]?.body).toEqual({
       chat_id: 5001,
       text: `${fakeReplyPrefix}hello agent`,
-      reply_parameters: { message_id: 31, allow_sending_without_reply: true },
     });
     expect(fakeTelegram.sent[0]?.url).toBe(
       `https://telegram.fake/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`

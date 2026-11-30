@@ -13,6 +13,7 @@ import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
 import { readFailures, renderFailures } from "./failures.ts";
+import { withoutBurstLabel } from "./fake-completion.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 import { startLocalFakes } from "./local-fakes.ts";
@@ -44,11 +45,17 @@ const replyPartsContain = (parts: readonly string[], contains: string) => {
 export class ReplyMissing extends Data.TaggedError("ReplyMissing")<{
   readonly contains: string | undefined;
   readonly reply: string;
+  readonly notTakenAsReply?: readonly string[];
 }> {
   override get message() {
-    return this.contains === undefined
-      ? `The agent sent no reply. Reply: "${this.reply}"`
-      : `The reply does not contain "${this.contains}". Reply: "${this.reply}"`;
+    const problem =
+      this.contains === undefined
+        ? `The agent sent no reply. Reply: "${this.reply}"`
+        : `The reply does not contain "${this.contains}". Reply: "${this.reply}"`;
+    return this.notTakenAsReply === undefined ||
+      this.notTakenAsReply.length === 0
+      ? problem
+      : `${problem}. Other messages that the tool did not take as the reply: ${this.notTakenAsReply.map((text) => `"${text}"`).join(", ")}`;
   }
 }
 
@@ -163,6 +170,7 @@ export const requestReply = ({
     for (const group of messageGroups({ messages, burst, forward })) {
       const callsBefore = fakes.modelCalls().length;
       const callsForMessage = () => fakes.modelCalls().slice(callsBefore);
+      const requestsBefore = fakes.modelRequestOwnerTexts().length;
       const chatActionsBefore = fakes.chatActions().length;
       lines.push(
         ...(yield* sendMessages(url, secrets.TELEGRAM_WEBHOOK_SECRET, group))
@@ -178,6 +186,16 @@ export const requestReply = ({
           fakes.nextTelegramMessage.pipe(Effect.timeoutOption(timeout)),
         firstReplyTimeout: replyTimeout,
         nextPartTimeout,
+        replyTurnCalledModel: Effect.sync(() =>
+          fakes
+            .modelRequestOwnerTexts()
+            .slice(requestsBefore)
+            .some(
+              (ownerText) =>
+                ownerText === message ||
+                withoutBurstLabel(ownerText) === message
+            )
+        ),
         answeredWithoutText: Effect.sync(() =>
           answeredWithoutText({
             calls: callsForMessage(),
@@ -198,7 +216,11 @@ export const requestReply = ({
           chatActions: fakes.chatActions().slice(chatActionsBefore),
         });
         if (withoutText === undefined) {
-          return yield* new ReplyMissing({ contains, reply: "" });
+          return yield* new ReplyMissing({
+            contains,
+            reply: "",
+            notTakenAsReply: selection.unprompted.map((part) => part.text),
+          });
         }
         replyParts = [];
         lines.push(...withoutText);

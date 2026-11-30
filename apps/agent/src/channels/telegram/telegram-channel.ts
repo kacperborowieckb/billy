@@ -8,7 +8,10 @@ import {
   editApprovalMessage,
   sendDocument,
 } from "./telegram-approval-answer.ts";
-import { telegramReactionFor } from "./telegram-reactions.ts";
+import {
+  telegramReactionFor,
+  telegramReactions,
+} from "./telegram-reactions.ts";
 import {
   failed,
   send,
@@ -119,5 +122,6 @@ export const telegramChannel = (config: TelegramConfig) =>
     sendDocument: sendDocument(config),
     react: react(config),
     allowedReaction: telegramReactionFor,
+    reactionChoices: [...telegramReactions],
     showTyping: showTyping(config),
   });

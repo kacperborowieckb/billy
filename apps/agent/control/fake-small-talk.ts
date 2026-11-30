@@ -1,4 +1,4 @@
-export const fakeSmallTalk = "ok";
+export const fakeSmallTalk = "👍";
 
 export const isFakeSmallTalk = (ownerText: string) =>
   ownerText.trim().toLowerCase() === fakeSmallTalk;

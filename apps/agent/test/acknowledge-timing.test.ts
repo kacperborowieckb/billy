@@ -62,6 +62,7 @@ const withRecordedTyping = <A>(
       sendOwnerProofLink: unused,
       answerPress: unused,
       allowedReaction: (emoji) => emoji,
+      reactionChoices: [],
     })
   );
   return Effect.runPromise(

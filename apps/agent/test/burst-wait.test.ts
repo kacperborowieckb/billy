@@ -89,8 +89,8 @@ describe(
       );
       expect(fakeTelegram.sent[0]?.body).toMatchObject({
         text: `${fakeReplyPrefix}${burstInputTexts("first", "second", "third").at(-1)}`,
-        reply_parameters: { message_id: 63 },
       });
+      expect(fakeTelegram.sent[0]?.body.reply_parameters).toBeUndefined();
       expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
 
       await send(13_101, "fourth", 64);
@@ -102,9 +102,7 @@ describe(
         ...burstInputTexts("first", "second", "third"),
         "fourth",
       ]);
-      expect(fakeTelegram.sent[1]?.body.reply_parameters).toMatchObject({
-        message_id: 64,
-      });
+      expect(fakeTelegram.sent[1]?.body.reply_parameters).toBeUndefined();
     });
 
     it("starts the Turn no later than the maximum wait under a steady stream of messages", async () => {
@@ -189,7 +187,7 @@ describe(
         fakeTelegram.sent.map(
           (message) => message.body.reply_parameters?.message_id
         )
-      ).toEqual([98]);
+      ).toEqual([undefined]);
       expect(await eventStates(ownerId)).toEqual(["done", "done"]);
     });
 
@@ -280,9 +278,7 @@ describe(
       await fireAlarm(ownerId);
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
       expect(fakeTelegram.sent).toHaveLength(1);
-      expect(fakeTelegram.sent[0]?.body.reply_parameters).toMatchObject({
-        message_id: 92,
-      });
+      expect(fakeTelegram.sent[0]?.body.reply_parameters).toBeUndefined();
     });
 
     it("still fires a Schedule that is due during the Quiet Gap on time", async () => {

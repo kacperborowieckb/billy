@@ -17,11 +17,12 @@ const ReactInputSchema = Schema.Struct({ emoji: Schema.String });
 
 export const reactTool = outcomeTool({
   description:
-    'End the Turn with one emoji reaction on the newest message of the Owner, and send no text. Use it when nothing needs to be said, such as after you saved what the Owner sent. Pick any emoji that fits, with some personality: "buy milk" can get ✍, "done with the report" can get 🔥. Never use it when something failed or when the Owner asked a question. Code refuses it after a failed change, and then you answer with text.',
+    'End the Turn with one emoji reaction on the newest message of the Owner, and send no text. It is the usual answer when nothing needs to be said. Use it for an acknowledgement such as "ok", "good", or "thanks". Also use it for news that a task is done, or a thing that you saved. Pick the emoji that fits this message, with some personality, and do not always pick the same one. For example, "buy milk" can get ✍, and "done with the report" can get 🔥. An "ok" to your plan can get 🫡. Use only an emoji from the list in the instructions. Never use it when something failed or when the Owner asked a question. Code refuses it after a failed change, and then you answer with text.',
   inputSchema: effectInputSchema(ReactInputSchema),
 });
 
-export const reactSection = `When the Owner sent something that needs no words back, such as a thing to keep or news that a task is done, you may call ${reactToolName} with one emoji instead of writing a reply, and write nothing else. Choose the emoji freely, and jokes are welcome. A reaction means that what the Owner asked for really happened. When something failed or the Owner asked a question, answer with text.`;
+export const reactSectionFor = (reactionChoices: readonly string[]) =>
+  `When the Owner sent something that needs no words back, call ${reactToolName} with one emoji instead of writing a reply, and write nothing else. A reaction is your usual answer to an acknowledgement such as "ok", "good", "thanks", or "got it". It is also the usual answer to news that a task is done, and to a thing that you saved. Choose the emoji that fits this message, change it from message to message, and jokes are welcome. Choose only from these reactions: ${reactionChoices.join(" ")}. A reaction means that what the Owner asked for really happened. When the Owner asked a question, asked for something that you could not do, or something failed, answer with text.`;
 
 const decodeReactInput = Schema.decodeUnknownOption(
   Schema.fromJsonString(ReactInputSchema)

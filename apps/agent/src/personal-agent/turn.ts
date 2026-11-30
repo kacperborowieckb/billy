@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { Channel } from "../channels/channel.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -37,7 +38,7 @@ import {
   recordOutcomesOfFinishedTurns,
 } from "./outcome-records.ts";
 import { ownerMessageTools } from "./owner-message-tools.ts";
-import { reactSection } from "./react-tool.ts";
+import { reactSectionFor } from "./react-tool.ts";
 import { staySilentSection } from "./stay-silent-tool.ts";
 import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
@@ -123,6 +124,7 @@ const answer = (
   const replyTo = newestEventOf(burst);
   return Effect.gen(function* answerEffect() {
     const toolServices = yield* agentToolServices;
+    const channel = yield* Channel;
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
     const ownerTools = ownerMessageTools(burst, { ...toolServices, behavior });
@@ -137,7 +139,10 @@ const answer = (
         event,
         replyTo,
         inputs: burstInputs(burst),
-        instructions: [staySilentSection, reactSection],
+        instructions: [
+          staySilentSection,
+          reactSectionFor(channel.reactionChoices),
+        ],
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
         approvals: { _tag: "AskOwner" },

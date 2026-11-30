@@ -42,6 +42,7 @@ import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import { Inbox } from "./inbox.ts";
+import { newestMessageChannel } from "./newest-message-channel.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { receiveEvent } from "./receive-event.ts";
@@ -120,7 +121,7 @@ export class PersonalAgent extends Agent<Env> {
           showTypingOnce(
             event.conversationId,
             this.behavior.typingRepeatMillis
-          ).pipe(Effect.provide(this.turnServices(this.env, this.ownerId)))
+          ).pipe(this.withTurnServices)
         )
       );
     }
@@ -129,9 +130,7 @@ export class PersonalAgent extends Agent<Env> {
 
   async showApprovalDetails(press: ApprovalDetailsPress): Promise<void> {
     await this.runtime.runPromise(
-      showApprovalDetails(press).pipe(
-        Effect.provide(this.turnServices(this.env, this.ownerId))
-      )
+      showApprovalDetails(press).pipe(this.withTurnServices)
     );
   }
 
@@ -150,9 +149,7 @@ export class PersonalAgent extends Agent<Env> {
 
   async receiveMcpConnected(copy: McpConnectedCopy): Promise<void> {
     await this.runtime.runPromise(
-      receiveMcpConnected(this.mcpCatalog, copy).pipe(
-        Effect.provide(this.turnServices(this.env, this.ownerId))
-      )
+      receiveMcpConnected(this.mcpCatalog, copy).pipe(this.withTurnServices)
     );
   }
 
@@ -197,7 +194,7 @@ export class PersonalAgent extends Agent<Env> {
     );
     await this.runtime.runPromise(
       expireDueApprovals.pipe(
-        Effect.provide(this.turnServices(this.env, this.ownerId)),
+        this.withTurnServices,
         Effect.catchCause((cause) =>
           Effect.logError("The due Pending Approvals did not expire", cause)
         )
@@ -215,6 +212,14 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
   }
+
+  private readonly withTurnServices = <A, E, R>(
+    effect: Effect.Effect<A, E, R>
+  ) =>
+    effect.pipe(
+      Effect.provide(newestMessageChannel),
+      Effect.provide(this.turnServices(this.env, this.ownerId))
+    );
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
     const sdkSchedules = await this.listSchedules();
@@ -275,7 +280,7 @@ export class PersonalAgent extends Agent<Env> {
   async runTurn(): Promise<void> {
     const { nextBurstIsDue } = await this.runtime.runPromise(
       takeTurn(this.ownerId, this.behavior, { tools: this.turnTools }).pipe(
-        Effect.provide(this.turnServices(this.env, this.ownerId))
+        this.withTurnServices
       )
     );
     if (nextBurstIsDue) {
