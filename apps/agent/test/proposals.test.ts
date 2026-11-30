@@ -29,8 +29,10 @@ import type { ModelPrompt, ScriptedReview } from "./fakes.ts";
 import {
   agentOf,
   approvalsOf,
+  buttonsOf,
   mcpCallOf,
   ownerWithConnection,
+  pendingProposals,
   press,
   pressApprove,
   say,
@@ -38,7 +40,7 @@ import {
   toolOutputOf,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
-import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import type { ProposalRow } from "./mcp-approval-flow.ts";
 
 const taskPrompt = "Tidy up my pages";
 
@@ -54,15 +56,6 @@ const asScriptedCall = ({ callTool, input }: ReturnType<typeof mcpCallOf>) => ({
   tool: callTool,
   input,
 });
-
-interface ProposalRow extends ApprovalRow {
-  readonly origin: string;
-  readonly trust_level: string;
-  readonly reviewer_reason: string | null;
-}
-
-const proposalsOf = async (ownerId: string) =>
-  (await approvalsOf(ownerId)) as ProposalRow[];
 
 const scheduledRunEventIdOf = async (ownerId: string) => {
   const row = await runInDurableObject(await agentOf(ownerId), (_, state) =>
@@ -113,15 +106,6 @@ const runTaskWith = async (
   return ownerId;
 };
 
-const pendingProposals = (ownerId: string, count: number) =>
-  vi.waitFor(async () => {
-    const rows = await proposalsOf(ownerId);
-    expect(rows.map((row) => row.state)).toEqual(
-      Array.from({ length: count }, () => "pending")
-    );
-    return rows;
-  });
-
 const settledRunEvents = (ownerId: string, state: "done" | "failed") =>
   vi.waitFor(
     async () => {
@@ -162,12 +146,6 @@ const assistantTextsOf = (prompt: ModelPrompt) =>
         )
       : []
   );
-
-const buttonsOf = (row: ProposalRow) => [
-  { text: "Approve", callback_data: `approve:${row.pending_approval_id}` },
-  { text: "Reject", callback_data: `reject:${row.pending_approval_id}` },
-  { text: "Details", callback_data: `details:${row.pending_approval_id}` },
-];
 
 beforeEach(() => {
   resetFakes();

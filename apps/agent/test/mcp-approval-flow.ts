@@ -38,6 +38,32 @@ export const statesOf = async (ownerId: string) => {
   return rows.map((row) => row.state);
 };
 
+export interface ProposalRow extends ApprovalRow {
+  readonly origin: string;
+  readonly trust_level: string;
+  readonly reviewer_reason: string | null;
+  readonly created_at: string;
+  readonly expires_at: string;
+}
+
+export const proposalsOf = async (ownerId: string) =>
+  (await approvalsOf(ownerId)) as ProposalRow[];
+
+export const pendingProposals = (ownerId: string, count: number) =>
+  vi.waitFor(async () => {
+    const rows = await proposalsOf(ownerId);
+    expect(rows.map((row) => row.state)).toEqual(
+      Array.from({ length: count }, () => "pending")
+    );
+    return rows;
+  });
+
+export const buttonsOf = (row: ApprovalRow) => [
+  { text: "Approve", callback_data: `approve:${row.pending_approval_id}` },
+  { text: "Reject", callback_data: `reject:${row.pending_approval_id}` },
+  { text: "Details", callback_data: `details:${row.pending_approval_id}` },
+];
+
 export const ownerWithConnection = async (
   telegramUserId: number,
   catalogId: string = testMcpCatalogId

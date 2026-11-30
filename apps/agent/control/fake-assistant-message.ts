@@ -62,7 +62,7 @@ export const fakeAssistantMessage = (
   systemText: string
 ) => {
   if (systemText.includes(proactiveMarker)) {
-    return fakeBriefMessage(systemText);
+    return fakeBriefMessage(systemText, toolResult);
   }
   if (systemText.includes(scheduledTaskMarker)) {
     return fakeScheduledTaskTurnMessage(ownerText, toolResult);

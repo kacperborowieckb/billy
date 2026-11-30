@@ -15,6 +15,7 @@ import { serverAnswerOf } from "../mcp/mcp-server-question.ts";
 import type { AnsweredServerQuestion } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
+import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {
   channelAnswerTimeoutMillis,
@@ -30,6 +31,10 @@ import type { ApprovedRun, ApprovalAnswerSettings } from "./approved-call.ts";
 import { Conversation } from "./conversation.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
+import {
+  recordOutcomeMetric,
+  recordOutcomeOfProposalAnswer,
+} from "./outcome-records.ts";
 
 const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
   eventId: string,
@@ -99,11 +104,26 @@ const pressMatchOf = (
 
 const runsCall = (event: ApprovalAnsweredEvent) => event.answer !== "reject";
 
-const answerPending = Effect.fnUntraced(function* answerPending(
-  event: ApprovalAnsweredEvent,
-  approval: PendingApproval,
-  run: ApprovedRun
-) {
+interface AnsweredPress {
+  readonly settings: ApprovalAnswerSettings;
+  readonly event: ApprovalAnsweredEvent;
+  readonly approval: PendingApproval;
+  readonly run: ApprovedRun;
+}
+
+interface PressAnswer {
+  readonly answered: boolean;
+  readonly outcome: Option.Option<RecordedOutcome>;
+}
+
+const lostPress: PressAnswer = { answered: false, outcome: Option.none() };
+
+const answerPending = Effect.fnUntraced(function* answerPending({
+  settings,
+  event,
+  approval,
+  run,
+}: AnsweredPress) {
   const pendingApprovals = yield* PendingApprovals;
   const answered = yield* pendingApprovals.answerPending({
     eventId: event.eventId,
@@ -116,8 +136,14 @@ const answerPending = Effect.fnUntraced(function* answerPending(
       pendingApprovalId: approval.pendingApprovalId,
       step: "answer_lost_to_another_press",
     });
+    return lostPress;
   }
-  return answered;
+  const outcome = yield* recordOutcomeOfProposalAnswer({
+    approval,
+    event,
+    responseWindowMillis: settings.behavior.proactiveResponseWindowMillis,
+  });
+  return { answered, outcome } satisfies PressAnswer;
 });
 
 const recordRunAndStatus = Effect.fnUntraced(function* recordRunAndStatus(
@@ -135,22 +161,12 @@ const recordRunAndStatus = Effect.fnUntraced(function* recordRunAndStatus(
   yield* appendApprovalStatus(eventId, approval);
 });
 
-interface AnsweredPress {
-  readonly settings: ApprovalAnswerSettings;
-  readonly event: ApprovalAnsweredEvent;
-  readonly approval: PendingApproval;
-  readonly run: ApprovedRun;
-}
-
 const answerAndRunInOneTransaction = Effect.fnUntraced(
-  function* answerAndRunInOneTransaction({
-    settings,
-    event,
-    approval,
-    run,
-  }: AnsweredPress) {
-    if (!(yield* answerPending(event, approval, run))) {
-      return;
+  function* answerAndRunInOneTransaction(press: AnsweredPress) {
+    const { settings, event, approval, run } = press;
+    const { answered, outcome } = yield* answerPending(press);
+    if (!answered) {
+      return outcome;
     }
     if (runsCall(event)) {
       yield* recordRunAndStatus(
@@ -158,9 +174,10 @@ const answerAndRunInOneTransaction = Effect.fnUntraced(
         approval,
         yield* runApprovedCall(settings, approval, run)
       );
-      return;
+      return outcome;
     }
     yield* appendApprovalStatus(event.eventId, approval);
+    return outcome;
   }
 );
 
@@ -176,18 +193,14 @@ const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
 });
 
 const answerThenRunOutsideTransaction = Effect.fnUntraced(
-  function* answerThenRunOutsideTransaction({
-    settings,
-    event,
-    approval,
-    run,
-  }: AnsweredPress) {
+  function* answerThenRunOutsideTransaction(press: AnsweredPress) {
+    const { settings, event, approval, run } = press;
     const { database } = yield* AgentStorage;
-    const answered = yield* database.transaction(() =>
-      answerPending(event, approval, run)
+    const { answered, outcome: proposalOutcome } = yield* database.transaction(
+      () => answerPending(press)
     );
     if (!answered) {
-      return;
+      return proposalOutcome;
     }
     const startedAt = yield* DateTime.now;
     const outcome = yield* runApprovedCall(settings, approval, run);
@@ -203,6 +216,7 @@ const answerThenRunOutsideTransaction = Effect.fnUntraced(
     yield* database.transaction(() =>
       recordRunAndStatus(event.eventId, approval, outcome)
     );
+    return proposalOutcome;
   }
 );
 
@@ -218,7 +232,7 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
       pendingApprovalId: approval.pendingApprovalId,
       step: "press_does_not_answer_this_kind",
     });
-    return;
+    return Option.none<RecordedOutcome>();
   }
   const press = { settings, event, approval, run: match.run };
   if (runsCall(event) && (yield* hasExternalEffect(settings, approval))) {
@@ -256,6 +270,7 @@ const answeredByEvent = Effect.fnUntraced(function* answeredByEvent(
 });
 
 const answerPress = Effect.fnUntraced(function* answerPress(
+  ownerId: OwnerId,
   settings: ApprovalAnswerSettings,
   event: ApprovalAnsweredEvent
 ) {
@@ -281,7 +296,10 @@ const answerPress = Effect.fnUntraced(function* answerPress(
     });
     return false;
   }
-  yield* answerAndRun(settings, event, approval.value);
+  const outcome = yield* answerAndRun(settings, event, approval.value);
+  if (Option.isSome(outcome)) {
+    yield* recordOutcomeMetric(ownerId, outcome.value);
+  }
   return yield* answeredByEvent(event);
 });
 
@@ -296,7 +314,8 @@ export const handleApprovalAnswered = Effect.fnUntraced(
     if (alreadyAnswered) {
       yield* settleLostRun(event);
     }
-    const answered = alreadyAnswered || (yield* answerPress(settings, event));
+    const answered =
+      alreadyAnswered || (yield* answerPress(ownerId, settings, event));
     if (answered) {
       yield* editApprovalMessage({
         conversationId: event.conversationId,
