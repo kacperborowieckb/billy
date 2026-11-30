@@ -14,6 +14,7 @@ import { noteText, openLoopText } from "./note-summary.ts";
 import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import type { NoteSource } from "./note.ts";
+import { isStillKeptAs } from "./notes.ts";
 import { OpenLoopInputSchema, openLoopRequestOf } from "./open-loop-input.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 
@@ -27,6 +28,9 @@ export const messageNotNamedMessage =
 
 export const messageOutsideBurstMessage = (message: number, count: number) =>
   `There is no Owner message ${message} in this Turn: its Owner messages are numbered 1 to ${count}. Nothing was kept. Call capture_note again with message set to the number in the [Message n of m] label of the message to keep.`;
+
+export const noteChangedSinceKeptMessage =
+  "A Note from this Owner message was kept before and differs now, so nothing was changed. Tell the Owner this, and call search_notes to see the Note.";
 
 export const noOwnerMessageMessage =
   "This Turn has no Owner message to keep, so nothing was kept. Ask the Owner to send what to keep.";
@@ -185,21 +189,30 @@ export const captureNoteTool = (
       },
       work: Effect.fnUntraced(function* captureNoteEffect(
         { text, url, source, linkedNoteIds, openLoopRequest },
-        { markedUntrusted }
+        { markedUntrusted, ownerApproval }
       ) {
-        const {
-          note,
-          alreadyKept,
-          linkedNoteIds: linked,
-        } = yield* notes.capture({
+        const request = {
           text,
           url,
+          linkedNoteIds,
+          openLoop: openLoopRequest,
+        };
+        const capture = yield* notes.capture({
+          ...request,
           source: markedUntrusted
             ? { ...source, trustLevel: "untrusted" }
             : source,
-          linkedNoteIds,
-          openLoop: openLoopRequest,
         });
+        const { note, alreadyKept, linkedNoteIds: linked } = capture;
+        if (
+          ownerApproval !== undefined &&
+          alreadyKept &&
+          !isStillKeptAs(capture, request)
+        ) {
+          return yield* new ToolFailed({
+            message: noteChangedSinceKeptMessage,
+          });
+        }
         return {
           noteId: note.noteId,
           text: textForModel(note),

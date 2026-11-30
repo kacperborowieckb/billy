@@ -20,7 +20,6 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
-import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -160,7 +159,7 @@ export const mainConversationTools = (
     burst,
     eventId
   );
-  return {
+  const callTools = {
     ...noteTools,
     [updateProfileToolName]: updateProfileTool(
       {
@@ -231,13 +230,15 @@ export const mainConversationTools = (
       { webSearch, journal, behavior, progress, redactor },
       eventId
     ),
-    [makeProposalToolName]: makeProposalTool({
-      [closeOpenLoopToolName]: noteTools[closeOpenLoopToolName],
-    }),
     [withdrawProposalToolName]: withdrawProposalTool(
       { withdrawProposal, progress, redactor },
       eventId
     ),
+  };
+  const { [callMcpToolToolName]: _serviceCalls, ...localTools } = callTools;
+  return {
+    ...callTools,
+    [makeProposalToolName]: makeProposalTool(localTools),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };

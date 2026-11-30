@@ -65,4 +65,5 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0059: A Proposal is a menu of up to five Choices](0059-choice-menus.md)
 - [0060: A Choice runs up to ten actions](0060-choice-with-several-actions.md)
 - [0061: Auto-review checks each action of a Choice](0061-auto-review-of-choices.md)
+- [0062: Each local change can be an action](0062-local-changes-as-actions.md)
 - [0063: Billy withdraws an open Proposal](0063-withdraw-a-proposal.md)

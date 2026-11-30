@@ -9,6 +9,7 @@ import { makeNoteLinks, uniqueNoteIds } from "./note-links.ts";
 import { toNote } from "./note-row.ts";
 import { hashOfNoteText } from "./note-text-hash.ts";
 import { makeNoteUpdates } from "./note-updates.ts";
+import { normalizeNoteText } from "./note.ts";
 import type { NoteSource, NoteSourceLocation, TrustLevel } from "./note.ts";
 import {
   bestMatchFirst,
@@ -16,7 +17,7 @@ import {
   matchesQuery,
   notesFts,
 } from "./notes-fts.ts";
-import { openOpenLoopOf } from "./open-loop-change.ts";
+import { openLoopChangeOf, openOpenLoopOf } from "./open-loop-change.ts";
 import type { OpenLoopRequest } from "./open-loop-change.ts";
 import { makeOpenLoopStore } from "./open-loop-store.ts";
 import { columnsOfOpenLoop } from "./open-loop.ts";
@@ -56,6 +57,18 @@ export interface Capture {
   readonly alreadyKept: boolean;
   readonly linkedNoteIds: readonly string[];
 }
+
+export const isStillKeptAs = (
+  { note, linkedNoteIds }: Capture,
+  request: Omit<CaptureRequest, "source">
+) =>
+  normalizeNoteText(note.text) === normalizeNoteText(request.text) &&
+  (request.url === undefined || note.url === request.url) &&
+  (request.openLoop === undefined ||
+    openLoopChangeOf(note.openLoop, request.openLoop) === undefined) &&
+  (request.linkedNoteIds ?? []).every((noteId) =>
+    linkedNoteIds.includes(noteId)
+  );
 
 export interface ListedNote extends Note {
   readonly linkedNoteIds: readonly string[];

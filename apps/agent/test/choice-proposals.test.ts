@@ -915,12 +915,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
         "Nothing was closed.",
       ],
       [
-        [
-          choice("A", close, {
-            tool: captureNoteToolName,
-            input: { text: "x" },
-          }),
-        ],
+        [choice("A", close, { tool: "send_money", input: {} })],
         notAnActionRefusal,
       ],
       [[choice("A")], noActionChoiceOnlyRefusal],
@@ -944,10 +939,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       [[choice("x".repeat(33), close)], choiceNameRefusal],
       [[choice(" ​ ", close)], choiceNameRefusal],
       [[choice(secret, close)], secretChoiceNameRefusal],
-      [
-        [choice("A", { tool: captureNoteToolName, input: { text: "x" } })],
-        notAnActionRefusal,
-      ],
+      [[choice("A", { tool: "send_money", input: {} })], notAnActionRefusal],
       [
         [choice("A", { tool: makeProposalToolName, input: {} })],
         notAnActionRefusal,

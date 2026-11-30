@@ -139,6 +139,7 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   }
   const { summary, ownerSummary, expectedFingerprint } = yield* checkedCallOf({
     tool,
+    summaryOf: tool.actionSummaryOf,
     input,
     trustLevel: drafting.trustLevel,
     sourceConnections: drafting.sourceConnections,

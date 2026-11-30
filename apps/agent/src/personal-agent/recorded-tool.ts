@@ -34,6 +34,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly riskClassOfInput?: undefined;
       readonly resolve?: undefined;
       readonly approvalSummary?: undefined;
+      readonly actionSummary?: undefined;
       readonly work: (
         input: Input,
         call: WorkCall
@@ -44,6 +45,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly riskClassOfInput?: (input: Input) => RiskClass;
       readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
       readonly approvalSummary: (target: Target) => string;
+      readonly actionSummary?: (target: Target) => string;
       readonly work: (
         target: Target,
         call: WorkCall
@@ -112,7 +114,11 @@ const approvalOf = <
   if (definition.approvalSummary === undefined) {
     return { riskClass: definition.riskClass };
   }
-  const { resolve, approvalSummary } = definition;
+  const { resolve, approvalSummary, actionSummary } = definition;
+  const summaryOf = (textOf: (target: Target) => string) => ({
+    isInput,
+    of: (input: Input) => resolve(input).pipe(Effect.map(textOf)),
+  });
   return {
     riskClass: definition.riskClass,
     ...(definition.riskClassOfInput === undefined
@@ -120,10 +126,10 @@ const approvalOf = <
       : {
           riskClassOfInput: { isInput, of: definition.riskClassOfInput },
         }),
-    approvalSummary: {
-      isInput,
-      of: (input) => resolve(input).pipe(Effect.map(approvalSummary)),
-    },
+    approvalSummary: summaryOf(approvalSummary),
+    ...(actionSummary === undefined
+      ? {}
+      : { actionSummary: summaryOf(actionSummary) }),
   };
 };
 

@@ -6,7 +6,7 @@ Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Untrusted Tur
 
 Date: 2026-11-30
 
-Partly superseded: [0059](0059-choice-menus.md) changes "The tool": `make_proposal` accepts one to five Choices.
+Partly superseded: [0059](0059-choice-menus.md) changes "The tool": `make_proposal` accepts one to five Choices. [0062](0062-local-changes-as-actions.md) changes "The tool" and "Quick actions": each local change can be an action, and more calls are undoable.
 
 Issue [#394](https://github.com/kacperborowieckb/billy/issues/394), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](0027-actions-and-approval.md) and [0052](0052-proposals.md). It builds the first path of the spec. Later records of #392 add the other parts.
 

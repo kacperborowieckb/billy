@@ -72,6 +72,7 @@ export const proactiveMessageBudgetTool = (
       riskClass: "read",
       riskClassOfInput: ({ sends }) =>
         sends === undefined ? "read" : "change",
+      undoable: ({ sends }) => sends !== undefined,
       resolve: requestedBudget,
       approvalSummary: (request) =>
         request._tag === "Read"

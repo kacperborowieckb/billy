@@ -51,6 +51,20 @@ export const ChoicesWithOneNoAnswerAtMostSchema = Schema.Array(
   Schema.makeFilter((choices) => choices.filter(hasNoAction).length <= 1)
 );
 
+const arraySizeKeywords: ReadonlySet<string> = new Set([
+  "maxItems",
+  "minItems",
+  "prefixItems",
+]);
+
+const withoutArraySizes = (schema: JSONSchema7): JSONSchema7 =>
+  JSON.parse(JSON.stringify(schema), (key, value: unknown) =>
+    arraySizeKeywords.has(key) &&
+    (typeof value === "number" || Array.isArray(value))
+      ? undefined
+      : value
+  );
+
 const actionVariantOf = async ([toolName, tool]: [
   string,
   AgentTool,
@@ -58,7 +72,7 @@ const actionVariantOf = async ([toolName, tool]: [
   type: "object",
   properties: {
     tool: { type: "string", enum: [toolName] },
-    input: await tool.inputJsonSchema(),
+    input: withoutArraySizes(await tool.inputJsonSchema()),
   },
   required: ["tool", "input"],
   additionalProperties: false,

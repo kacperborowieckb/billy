@@ -55,7 +55,7 @@ describe("Capabilities in the system prompt", () => {
     expect(prompt).not.toContain("Only reading tools run now");
   });
 
-  it("names the Approval buttons, where a Proposal comes from, and what has no button", async () => {
+  it("names the Approval buttons, where a Proposal comes from, and what Billy can offer", async () => {
     await addOwner(8307);
     await telegramWebhook(
       textUpdate({ fromUserId: 8307, text: "do you have buttons?" })
@@ -69,7 +69,10 @@ describe("Capabilities in the system prompt", () => {
       "A call that waits for Approval gets Approve, Reject, and Details"
     );
     expect(prompt).toContain(
-      'A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one only for a change in a connected service. It has the same three buttons. In your reply to the Owner, you can offer up to 5 buttons (make_proposal). Each button has the name that you give it and closes up to 10 Open Loops. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer.'
+      'A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one only for a change in a connected service. It has the same three buttons. In your reply to the Owner, you can offer up to 5 buttons (make_proposal). Each button has the name that you give it and makes up to 10 changes in your own data: Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes, or the disconnect of a service. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer.'
+    );
+    expect(prompt).toContain(
+      "When the Owner cannot undo a change, code also adds Details, and with only one button also Reject."
     );
     expect(prompt).toContain(
       "A question that a connected service asks during a call gets a button for each answer, and Decline. A call inside a scheduled or proactive run gets no such question buttons."
@@ -78,7 +81,7 @@ describe("Capabilities in the system prompt", () => {
       "In a Turn that read text from outside, a safety check reads each offered action with the name of its button, and it can remove a button before the Owner gets it. The tool result says which button is not offered."
     );
     expect(prompt).toContain(
-      "Every other change in your own data has no button today unless your call of it waits for Approval. So you cannot offer such a change as a button."
+      "You cannot offer a change in a connected service this way. A question"
     );
   });
 
