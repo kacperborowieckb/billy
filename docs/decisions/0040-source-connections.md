@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0055](0055-auto-review-of-proposals.md) changes the review rule: the reviewer checks an `untrusted` Proposal, also to a Connection that is not a source.
+
 Date: 2026-11-28
 
 Issue [#248](https://github.com/kacperborowieckb/billy/issues/248), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). The repository owner decided the source rule on 2026-11-28. This record extends [0027](0027-actions-and-approval.md) and [0036](0036-mcp-connections.md).

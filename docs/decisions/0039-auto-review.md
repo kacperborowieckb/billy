@@ -8,6 +8,8 @@ Partly superseded: [0046](0046-annotation-risk-classes.md) changes "When the rev
 
 Partly superseded: [0047](0047-auto-review-edit-by-id.md) changes "What the reviewer reads": a call by id can get `allow`, and the reply Turn after an Approve has current messages.
 
+Partly superseded: [0055](0055-auto-review-of-proposals.md) changes "When the reviewer runs" and "Side Sessions": code also reviews each `untrusted` Proposal, also a `needsApproval`-class call, and `allow` drafts it and never runs it.
+
 Date: 2026-11-28
 
 Issue [#140](https://github.com/kacperborowieckb/billy/issues/140), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). This record extends [0027](0027-actions-and-approval.md) and replaces the rule of the grilling of [#139](https://github.com/kacperborowieckb/billy/issues/139) that the reviewer can never approve.

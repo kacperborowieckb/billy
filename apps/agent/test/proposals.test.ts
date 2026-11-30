@@ -8,7 +8,10 @@ import {
   ownerMessageBurstOrigin,
 } from "../src/approval/approval-origin.ts";
 import { proposalLimitRefusal } from "../src/approval/draft-approval.ts";
-import { blockedCallReason } from "../src/approval/tool-gate.ts";
+import {
+  refusedByReviewReason,
+  reviewStoppedNotice,
+} from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
@@ -16,11 +19,13 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import {
   fakeMcpServer,
   fakeModel,
+  fakeReviewerModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
+  scriptReviewer,
 } from "./fakes.ts";
-import type { ModelPrompt } from "./fakes.ts";
+import type { ModelPrompt, ScriptedReview } from "./fakes.ts";
 import {
   agentOf,
   approvalsOf,
@@ -53,6 +58,7 @@ const asScriptedCall = ({ callTool, input }: ReturnType<typeof mcpCallOf>) => ({
 interface ProposalRow extends ApprovalRow {
   readonly origin: string;
   readonly trust_level: string;
+  readonly reviewer_reason: string | null;
 }
 
 const proposalsOf = async (ownerId: string) =>
@@ -188,6 +194,7 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
       const [proposal] = await pendingProposals(ownerId, 1);
 
       expect(fakeMcpServer.calls).toEqual([]);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(proposal?.trust_level).toBe("owner");
       expect(proposal?.origin).toBe(
         encodeApprovalOrigin({
@@ -349,29 +356,6 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
     expect(fakeMcpServer.calls).toEqual([]);
   });
 
-  it("is denied with no draft after the run read text from outside", async () => {
-    const ownerId = await runTaskWith(
-      9398,
-      [
-        mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
-        createPage("Plan"),
-        { say: "I would create the page." },
-      ],
-      1
-    );
-
-    await settledRunEvents(ownerId, "done");
-
-    expect(toolOutputOf()).toContain(blockedCallReason);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "search", arguments: { query: "pages" } },
-    ]);
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      "I would create the page."
-    );
-  });
-
   it("adds each Approval line to the Write-back, and a later Owner message Turn reads it", async () => {
     const ownerId = await runTaskWith(9399, [
       createPage("Plan"),
@@ -414,3 +398,211 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
     expect(writeBack?.content).not.toContain("proposed");
   });
 });
+
+const readPages = mcpCallOf(testMcpCatalogId, "search", { query: "pages" });
+
+const searchedOnly = [{ tool: "search", arguments: { query: "pages" } }];
+
+const proposedCalls = [
+  { riskClass: "change", call: renamePage },
+  { riskClass: "needsApproval", call: createPage("Plan") },
+];
+
+const refusal: ScriptedReview = {
+  answer: "refuse",
+  reason: "You did not ask for it.",
+};
+
+const stepShapes = [
+  {
+    shape: "after the step that read the text",
+    stepsOf: (call: ReturnType<typeof mcpCallOf>) => [readPages, call],
+  },
+  {
+    shape: "in the step that first reads the text",
+    stepsOf: (call: ReturnType<typeof mcpCallOf>) => [
+      { callTools: [asScriptedCall(readPages), asScriptedCall(call)] },
+    ],
+  },
+];
+
+describe(
+  "a Proposal of an untrusted Scheduled Task run",
+  multiTurnTimeout,
+  () => {
+    const drafted = proposedCalls.flatMap(({ riskClass, call }) =>
+      stepShapes.flatMap(({ shape, stepsOf }) =>
+        [
+          { answer: "allow" as const, reason: null },
+          { answer: "ask" as const, reason: "The title is not yours." },
+        ].map((review) => ({
+          name: `a ${riskClass} call ${shape} after ${review.answer}`,
+          steps: stepsOf(call),
+          review,
+        }))
+      )
+    );
+
+    it.each(drafted.map((row, index) => ({ ...row, userId: 9500 + index })))(
+      "is reviewed once and drafted as untrusted for $name, with no write before the tap",
+      async ({ userId, steps, review }) => {
+        scriptReviewer([
+          review.reason === null
+            ? { answer: "allow" }
+            : { answer: "ask", reason: review.reason },
+        ]);
+        const ownerId = await runTaskWith(userId, [
+          ...steps,
+          { say: "I can do it, tap Approve." },
+        ]);
+
+        const [proposal] = await pendingProposals(ownerId, 1);
+
+        expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+        expect(fakeMcpServer.calls).toEqual(searchedOnly);
+        expect(proposal?.trust_level).toBe("untrusted");
+        expect(proposal?.reviewer_reason).toBe(review.reason);
+        expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeDefined();
+        expect(
+          fakeTelegram.sent.at(-1)?.body.text?.includes("Why this asks")
+        ).toBe(review.reason !== null);
+      }
+    );
+
+    const refused = proposedCalls.flatMap(({ riskClass, call }) =>
+      stepShapes.map(({ shape, stepsOf }) => ({
+        name: `a ${riskClass} call ${shape}`,
+        steps: stepsOf(call),
+      }))
+    );
+
+    it.each(refused.map((row, index) => ({ ...row, userId: 9520 + index })))(
+      "has no draft after refuse for $name, and the model gets the reason",
+      async ({ userId, steps }) => {
+        scriptReviewer([refusal]);
+        const ownerId = await runTaskWith(
+          userId,
+          [...steps, { say: "I did not do it." }],
+          1
+        );
+        await settledRunEvents(ownerId, "done");
+
+        expect(toolOutputOf()).toContain(
+          refusedByReviewReason("You did not ask for it.")
+        );
+        expect(await approvalsOf(ownerId)).toEqual([]);
+        expect(fakeMcpServer.calls).toEqual(searchedOnly);
+        expect(fakeTelegram.sent.at(-1)?.body.text).toBe("I did not do it.");
+      }
+    );
+
+    const limit = defaultBehaviorConfig.maxProposalsPerRun;
+    const refusalLimit = defaultBehaviorConfig.autoReviewMaxRefusals;
+    const pages = Array.from({ length: refusalLimit + 1 }, (_, index) =>
+      createPage(`Page ${index}`)
+    );
+
+    it.each([
+      {
+        shape: "one model step",
+        userId: 9530,
+        steps: [
+          {
+            callTools: [readPages, ...pages].map((call) =>
+              asScriptedCall(call)
+            ),
+          },
+        ],
+      },
+      {
+        shape: "separate model steps",
+        userId: 9531,
+        steps: [readPages, ...pages],
+      },
+    ])(
+      "stops at the refusal limit with the fixed line and no more review, for calls of $shape",
+      async ({ userId, steps }) => {
+        scriptReviewer(pages.map(() => refusal));
+        const ownerId = await runTaskWith(userId, [...steps], 1);
+        await settledRunEvents(ownerId, "done");
+
+        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(reviewStoppedNotice);
+        expect(fakeReviewerModel.doGenerateCalls).toHaveLength(refusalLimit);
+        expect(await approvalsOf(ownerId)).toEqual([]);
+        expect(fakeMcpServer.calls).toEqual(searchedOnly);
+      }
+    );
+
+    it("reviews no call after the refusal limit, also not for a call of the same step that the reviewer could allow", async () => {
+      scriptReviewer([refusal, refusal, refusal, { answer: "allow" }]);
+      const ownerId = await runTaskWith(
+        9532,
+        [
+          {
+            callTools: [readPages, ...pages].map((call) =>
+              asScriptedCall(call)
+            ),
+          },
+        ],
+        1
+      );
+      await settledRunEvents(ownerId, "done");
+
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(refusalLimit);
+      expect(await approvalsOf(ownerId)).toEqual([]);
+    });
+
+    it("does not review a call that is over the Proposal limit", async () => {
+      scriptReviewer(
+        Array.from({ length: limit + 1 }, () => ({ answer: "allow" }))
+      );
+      const ownerId = await runTaskWith(9533, [
+        readPages,
+        {
+          callTools: pages
+            .slice(0, limit + 1)
+            .map((call) => asScriptedCall(call)),
+        },
+        { say: "Three changes wait for you." },
+      ]);
+
+      await pendingProposals(ownerId, limit);
+
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
+      expect(toolOutputOf()).toContain(proposalLimitRefusal(limit));
+      expect(fakeMcpServer.calls).toEqual(searchedOnly);
+    });
+
+    it("runs the stored call once after Approve, and the reply Turn is untrusted", async () => {
+      scriptReviewer([{ answer: "allow" }]);
+      const ownerId = await runTaskWith(9534, [
+        readPages,
+        createPage("Plan"),
+        { say: "I can create it, tap Approve." },
+      ]);
+      const [proposal] = await pendingProposals(ownerId, 1);
+      scriptModel([{ say: "The page is there." }]);
+      const sentBefore = fakeTelegram.sent.length;
+
+      await pressApprove(9534, proposal as ProposalRow);
+      await waitForSentAfter(sentBefore);
+
+      expect(fakeMcpServer.calls).toEqual([
+        ...searchedOnly,
+        { tool: "create_page", arguments: { title: "Plan" } },
+      ]);
+      await vi.waitFor(async () => {
+        const rows = await runInDurableObject(
+          await agentOf(ownerId),
+          (_, state) =>
+            state.storage.sql
+              .exec(
+                "SELECT trust_level FROM conversation_messages WHERE message LIKE '%The page is there.%'"
+              )
+              .toArray()
+        );
+        expect(rows).toEqual([{ trust_level: "untrusted" }]);
+      });
+    });
+  }
+);
