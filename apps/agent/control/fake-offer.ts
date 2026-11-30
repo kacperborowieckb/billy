@@ -149,6 +149,11 @@ const openLoopWith = (openLoops: readonly ListedOpenLoop[], words: string) =>
 const nothingMatches = (words: string) =>
   say(`Nothing open matches one of: ${words}`);
 
+type ProposalFor = (
+  openLoops: readonly ListedOpenLoop[],
+  words: string
+) => ReturnType<typeof say> | ReturnType<typeof toolCall>;
+
 const dropProposalFor = (
   openLoops: readonly ListedOpenLoop[],
   words: string
@@ -176,7 +181,7 @@ const menuProposalFor = (
 interface OpenLoopOffer {
   readonly words: string;
   readonly askForTap: string;
-  readonly proposalFor: typeof dropProposalFor;
+  readonly proposalFor: ProposalFor;
 }
 
 const openLoopOfferOf = (ownerText: string): OpenLoopOffer =>

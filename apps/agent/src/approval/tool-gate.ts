@@ -40,9 +40,9 @@ export const blockedCallReason =
 export const reviewStoppedReason =
   "A safety check refused several calls in this reply, so code runs no more changes. Do not call a tool again.";
 
-export const untrustedChangeWithoutOwnerReason = `This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
+export const reviewAskedChangeWithoutOwnerReason = `This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
 
-export const refusedChangeWithoutOwnerReason =
+export const reviewRefusedChangeWithoutOwnerReason =
   "A safety check refused this change, so it did not run. Do not try it again, and do not offer it. Tell the Owner in your message what you would change.";
 
 export const untrustedCallToAnotherConnectionReason =
@@ -65,14 +65,14 @@ const blocked: SettledGateDecision = {
   reason: blockedCallReason,
 };
 
-const untrustedChangeWithoutOwner: SettledGateDecision = {
+const reviewAskedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
-  reason: untrustedChangeWithoutOwnerReason,
+  reason: reviewAskedChangeWithoutOwnerReason,
 };
 
-const refusedChangeWithoutOwner: SettledGateDecision = {
+const reviewRefusedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
-  reason: refusedChangeWithoutOwnerReason,
+  reason: reviewRefusedChangeWithoutOwnerReason,
 };
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
@@ -170,6 +170,6 @@ export const decisionAfterReview = (
     return proposalDecisionAfterReview(verdict);
   }
   return verdict._tag === "Refuse"
-    ? refusedChangeWithoutOwner
-    : untrustedChangeWithoutOwner;
+    ? reviewRefusedChangeWithoutOwner
+    : reviewAskedChangeWithoutOwner;
 };

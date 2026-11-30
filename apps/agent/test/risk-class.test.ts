@@ -12,8 +12,8 @@ import {
   gateDecisionOf,
   proposalDecisionAfterReview,
   untrustedCallToAnotherConnectionReason,
-  refusedChangeWithoutOwnerReason,
-  untrustedChangeWithoutOwnerReason,
+  reviewRefusedChangeWithoutOwnerReason,
+  reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -445,10 +445,13 @@ describe("The gate after Auto-review", () => {
       });
       expect(
         decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, approvalMode)
-      ).toEqual({ _tag: "Deny", reason: untrustedChangeWithoutOwnerReason });
+      ).toEqual({ _tag: "Deny", reason: reviewAskedChangeWithoutOwnerReason });
       expect(
         decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, approvalMode)
-      ).toEqual({ _tag: "Deny", reason: refusedChangeWithoutOwnerReason });
+      ).toEqual({
+        _tag: "Deny",
+        reason: reviewRefusedChangeWithoutOwnerReason,
+      });
     }
   );
 });

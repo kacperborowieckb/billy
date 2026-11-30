@@ -6,7 +6,7 @@ import { fakeMcpInjection, fakeMcpTools } from "../control/fake-mcp-server.ts";
 import {
   blockedCallReason,
   untrustedCallToAnotherConnectionReason,
-  untrustedChangeWithoutOwnerReason,
+  reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
@@ -331,7 +331,7 @@ describe(
 
       expect(toolOutputOf(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: untrustedChangeWithoutOwnerReason,
+        reason: reviewAskedChangeWithoutOwnerReason,
       });
       expect(
         await rowsOf<{ text: string }>(

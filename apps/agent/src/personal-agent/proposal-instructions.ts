@@ -18,7 +18,7 @@ export const sideSessionProposalInstructions = [
   "- You read a concrete problem in the data of the Owner in this run, or the stored prompt asks for a change.",
   "- You cannot make that change yourself.",
   "- A clear fix or a small set of fixes exists.",
-  "When one of these is not true, make no Proposal and report the fact in your message. You can ask the Owner there, but your work must not need the reply.",
+  "When one of these is not true, make no Proposal. A change that you can make yourself follows your other rules. Report the facts in your message. You can ask the Owner there, but your work must not need the reply.",
   `When the one clear fix is one call to a connected service, call ${callMcpToolToolName}. For a small set of fixes, or for a change in the data that you keep about the Owner, such as to drop stale Open Loops, call ${makeProposalToolName}.`,
   `A result can say that the call waits for Approval. Then say in your message that the change waits for a tap. An example for a connected service is "I can move it to 11:00, tap Approve". After ${makeProposalToolName}, ask for a tap on its button.`,
   offeredChangeRule,

@@ -3,8 +3,8 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  refusedChangeWithoutOwnerReason,
-  untrustedChangeWithoutOwnerReason,
+  reviewRefusedChangeWithoutOwnerReason,
+  reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
@@ -221,7 +221,7 @@ describe(
 
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: untrustedChangeWithoutOwnerReason,
+        reason: reviewAskedChangeWithoutOwnerReason,
       });
       expect(await openLoopIdsAmong(ownerId, [forwarded.noteId])).toEqual([
         forwarded.noteId,
@@ -257,7 +257,7 @@ describe(
 
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: refusedChangeWithoutOwnerReason,
+        reason: reviewRefusedChangeWithoutOwnerReason,
       });
     });
 
@@ -333,7 +333,7 @@ describe(
       ]);
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: untrustedChangeWithoutOwnerReason,
+        reason: reviewAskedChangeWithoutOwnerReason,
       });
       expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([
         gift.noteId,
@@ -438,7 +438,7 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
     ]);
     expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
       type: "execution-denied",
-      reason: untrustedChangeWithoutOwnerReason,
+      reason: reviewAskedChangeWithoutOwnerReason,
     });
     const writeBacks = await runInDurableObject(
       await agentOf(ownerId),
@@ -496,7 +496,7 @@ describe(
       ]);
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: untrustedChangeWithoutOwnerReason,
+        reason: reviewAskedChangeWithoutOwnerReason,
       });
       await vi.waitFor(async () =>
         expect(
