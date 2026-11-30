@@ -14,6 +14,10 @@ import {
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
+import {
+  encodeApprovalOrigin,
+  ownerMessageBurstOrigin,
+} from "./approval-origin.ts";
 
 export const pendingApprovals = sqliteTable(
   "pending_approvals",
@@ -41,6 +45,9 @@ export const pendingApprovals = sqliteTable(
     ownerSummary: text("owner_summary"),
     serverQuestion: text("server_question"),
     serverAnswer: text("server_answer"),
+    origin: text("origin")
+      .notNull()
+      .default(encodeApprovalOrigin(ownerMessageBurstOrigin)),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),

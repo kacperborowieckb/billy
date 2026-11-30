@@ -1,6 +1,7 @@
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { ownerMessageBurstOrigin } from "../../src/approval/approval-origin.ts";
 import type { PendingApproval } from "../../src/approval/pending-approvals.ts";
 import type { Note } from "../../src/notes/notes.ts";
 import {
@@ -64,6 +65,7 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   result: null,
   reviewerReason: null,
   expectedFingerprint: null,
+  origin: ownerMessageBurstOrigin,
 });
 
 const nothingOpen: OpenItems = {

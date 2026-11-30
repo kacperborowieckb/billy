@@ -24,6 +24,7 @@ import type {
   ApprovalAnswering,
   ApprovalRunRecord,
 } from "./approval-answering.ts";
+import { ApprovalOriginSchema } from "./approval-origin.ts";
 import { encodeFrozenInput, insertDraft } from "./draft-insert.ts";
 import type { DraftRequest } from "./draft-insert.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
@@ -48,6 +49,7 @@ export const PendingApprovalSchema = Schema.Struct({
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
   expectedFingerprint: Schema.NullOr(Schema.String),
+  origin: Schema.fromJsonString(ApprovalOriginSchema),
 });
 
 export type PendingApproval = typeof PendingApprovalSchema.Type;
