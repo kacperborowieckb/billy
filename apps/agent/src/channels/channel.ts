@@ -14,12 +14,19 @@ export interface ShownServerQuestion {
   readonly choiceLabels: readonly string[];
 }
 
+export interface ShownProposal {
+  readonly choiceLabels: readonly string[];
+  readonly offersReject: boolean;
+  readonly offersDetails: boolean;
+}
+
 export interface ApprovalRequest {
   readonly pendingApprovalId: string;
   readonly summary: string;
   readonly codeSummary?: string;
   readonly reviewerReason?: string;
   readonly serverQuestion?: ShownServerQuestion;
+  readonly proposal?: ShownProposal;
 }
 
 export interface ApprovalMessage {

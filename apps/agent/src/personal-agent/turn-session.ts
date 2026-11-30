@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { approvalLineOf } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -208,7 +209,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           marker,
           text,
           steps,
-          proposedApprovalLines: proposals.map(({ summary }) => summary),
+          proposedApprovalLines: proposals.map(approvalLineOf),
         }),
         trustLevel: leastTrusted([
           trustLevel,

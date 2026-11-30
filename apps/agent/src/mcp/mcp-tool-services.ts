@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 
-import type { DraftRequest } from "../approval/draft-insert.ts";
+import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -44,7 +44,7 @@ export interface McpToolServices {
     revocation: McpRevocation
   ) => Effect.Effect<void>;
   readonly draftServerQuestion: (
-    request: DraftRequest
+    request: CallDraftRequest
   ) => Effect.Effect<DraftApproval>;
   readonly journal: Journal["Service"];
   readonly progress: TurnProgress["Service"];

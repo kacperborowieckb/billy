@@ -276,6 +276,8 @@ describe("the Pending Approval origin migration", () => {
       {
         ...before[0],
         origin: encodeApprovalOrigin(ownerMessageBurstOrigin),
+        proposal: null,
+        selected_choice: null,
       },
     ]);
   });

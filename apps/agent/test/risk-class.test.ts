@@ -51,8 +51,12 @@ const readTools = new Set([
   "search_web",
 ]);
 
-const expectedRiskClassOf = (toolName: string): RiskClass =>
-  readTools.has(toolName) ? "read" : "change";
+const expectedRiskClassOf = (toolName: string): RiskClass => {
+  if (toolName === "make_proposal") {
+    return "needsApproval";
+  }
+  return readTools.has(toolName) ? "read" : "change";
+};
 
 const burstOf = (forwardOrigin?: string): Burst => [
   {
@@ -113,7 +117,7 @@ const isWideInput = (value: unknown): value is z.infer<typeof WideInput> =>
   WideInput.safeParse(value).success;
 
 describe("Risk Class", () => {
-  it("is declared by every tool in every tool set, read for reading and outcome tools and change for the rest", async () => {
+  it("is declared by every tool in every tool set, read for reading and outcome tools, needsApproval for make_proposal, and change for the rest", async () => {
     const toolSets = await everyToolSet();
 
     for (const [toolSetName, tools] of Object.entries(toolSets)) {

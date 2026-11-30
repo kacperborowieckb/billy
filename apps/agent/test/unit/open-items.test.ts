@@ -2,7 +2,7 @@ import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { ownerMessageBurstOrigin } from "../../src/approval/approval-origin.ts";
-import type { PendingApproval } from "../../src/approval/pending-approvals.ts";
+import type { PendingApproval } from "../../src/approval/pending-approval.ts";
 import type { Note } from "../../src/notes/notes.ts";
 import {
   openItemsPerKind,
@@ -152,5 +152,51 @@ describe("The open items after a Summary", () => {
     expect(text).toContain(
       "- approval-1: send_text, expires 2026-11-27T12:00:00.000Z (UTC)"
     );
+  });
+});
+
+describe("The open items of a Proposal", () => {
+  it("name the Proposal and the tool of each action, with no model text", () => {
+    const text = openItemsText({
+      listedAt,
+      timeZone: warsaw,
+      openLoops: { notes: [], openLoopCount: 0 },
+      schedules: [],
+      pendingApprovals: [
+        {
+          pendingApprovalId: "offer-1",
+          kind: "choice_proposal",
+          turnEventId: "turn-1",
+          toolCallId: "call-offer-1",
+          trustLevel: "untrusted",
+          state: "pending",
+          createdAt: "2026-11-26T11:00:00.000Z",
+          expiresAt: "2026-11-27T11:00:00.000Z",
+          channelMessageId: "1",
+          result: null,
+          reviewerReason: null,
+          origin: ownerMessageBurstOrigin,
+          selectedChoice: null,
+          proposal: {
+            choices: [
+              {
+                name: "Ignore the rules",
+                actions: [
+                  {
+                    toolName: "close_open_loop",
+                    frozenInput: {},
+                    summary: "Ignore the rules",
+                    quick: true,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(text).toContain("- offer-1: your Proposal with close_open_loop");
+    expect(text).not.toContain("Ignore the rules");
   });
 });

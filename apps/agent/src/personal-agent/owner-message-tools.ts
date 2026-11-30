@@ -1,5 +1,7 @@
 import { Effect, Option } from "effect";
 
+import { makeProposalTool } from "../approval/make-proposal-tool.ts";
+import { makeProposalToolName } from "../approval/proposal.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
 import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
@@ -13,6 +15,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
+import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -145,12 +148,13 @@ export const mainConversationTools = (
     redactor,
     behavior,
   };
+  const noteTools = noteToolsFor(
+    { ...noteServices, ownerTimeZone: scheduleServices.ownerTimeZone },
+    burst,
+    eventId
+  );
   return {
-    ...noteToolsFor(
-      { ...noteServices, ownerTimeZone: scheduleServices.ownerTimeZone },
-      burst,
-      eventId
-    ),
+    ...noteTools,
     [updateProfileToolName]: updateProfileTool(
       {
         profile,
@@ -220,6 +224,9 @@ export const mainConversationTools = (
       { webSearch, journal, behavior, progress, redactor },
       eventId
     ),
+    [makeProposalToolName]: makeProposalTool({
+      [closeOpenLoopToolName]: noteTools[closeOpenLoopToolName],
+    }),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };

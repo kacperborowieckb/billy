@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
+import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
 import { Journal } from "../journal/journal.ts";
 import type { Burst } from "./burst.ts";
 import { Inbox } from "./inbox.ts";

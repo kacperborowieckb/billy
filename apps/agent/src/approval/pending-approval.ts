@@ -1,0 +1,138 @@
+import { Schema } from "effect";
+
+import {
+  ServerAnswerSchema,
+  ServerQuestionSchema,
+} from "../mcp/mcp-server-question.ts";
+import {
+  callApprovalKinds,
+  pendingApprovalStates,
+  trustLevels,
+} from "../personal-agent/storage-values.ts";
+import { ApprovalOriginSchema } from "./approval-origin.ts";
+import {
+  actionCallIdOf,
+  proposalSummaryOf,
+  ProposalOfferSchema,
+  toolNamesOfOffer,
+} from "./proposal.ts";
+
+const sharedFields = {
+  pendingApprovalId: Schema.String,
+  turnEventId: Schema.String,
+  toolCallId: Schema.String,
+  trustLevel: Schema.Literals(trustLevels),
+  state: Schema.Literals(pendingApprovalStates),
+  createdAt: Schema.String,
+  expiresAt: Schema.String,
+  channelMessageId: Schema.NullOr(Schema.String),
+  result: Schema.NullOr(Schema.String),
+  reviewerReason: Schema.NullOr(Schema.String),
+  origin: Schema.fromJsonString(ApprovalOriginSchema),
+};
+
+export const CallApprovalSchema = Schema.Struct({
+  ...sharedFields,
+  kind: Schema.Literals(callApprovalKinds),
+  toolName: Schema.String,
+  frozenInput: Schema.fromJsonString(Schema.Unknown),
+  summary: Schema.String,
+  ownerSummary: Schema.NullOr(Schema.String),
+  expectedFingerprint: Schema.NullOr(Schema.String),
+  serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
+  serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
+});
+
+export type CallApproval = typeof CallApprovalSchema.Type;
+
+export const ChoiceProposalSchema = Schema.Struct({
+  ...sharedFields,
+  kind: Schema.Literal("choice_proposal"),
+  proposal: Schema.fromJsonString(ProposalOfferSchema),
+  selectedChoice: Schema.NullOr(Schema.Int),
+});
+
+export type ChoiceProposal = typeof ChoiceProposalSchema.Type;
+
+export const PendingApprovalSchema = Schema.Union([
+  CallApprovalSchema,
+  ChoiceProposalSchema,
+]);
+
+export type PendingApproval = typeof PendingApprovalSchema.Type;
+
+export const decodePendingApproval = Schema.decodeUnknownSync(
+  PendingApprovalSchema
+);
+
+export const isChoiceProposal = <
+  Approval extends { readonly kind: PendingApproval["kind"] },
+>(
+  approval: Approval
+): approval is Extract<Approval, { readonly kind: "choice_proposal" }> =>
+  approval.kind === "choice_proposal";
+
+export const selectedChoiceOf = ({
+  proposal,
+  selectedChoice,
+}: Pick<ChoiceProposal, "proposal" | "selectedChoice">) =>
+  selectedChoice === null ? undefined : proposal.choices[selectedChoice];
+
+export const toolNamesOf = (approval: PendingApproval) =>
+  isChoiceProposal(approval)
+    ? toolNamesOfOffer(approval.proposal)
+    : [approval.toolName];
+
+export const approvalLineOf = (approval: PendingApproval) =>
+  isChoiceProposal(approval)
+    ? proposalSummaryOf(approval.proposal)
+    : approval.summary;
+
+export interface ApprovedToolCall {
+  readonly callId: string;
+  readonly toolName: string;
+  readonly frozenInput: unknown;
+  readonly expectedFingerprint: string | undefined;
+}
+
+export const approvedCallsOf = (
+  approval: PendingApproval
+): readonly ApprovedToolCall[] => {
+  if (!isChoiceProposal(approval)) {
+    const { pendingApprovalId, toolName, frozenInput } = approval;
+    return [
+      {
+        callId: pendingApprovalId,
+        toolName,
+        frozenInput,
+        expectedFingerprint: approval.expectedFingerprint ?? undefined,
+      },
+    ];
+  }
+  const actions = selectedChoiceOf(approval)?.actions ?? [];
+  return actions.map((action, actionIndex) => ({
+    callId: actionCallIdOf(approval.pendingApprovalId, actionIndex),
+    toolName: action.toolName,
+    frozenInput: action.frozenInput,
+    expectedFingerprint: action.expectedFingerprint,
+  }));
+};
+
+const OpenedApprovalSchema = Schema.Union([
+  CallApprovalSchema.mapFields((fields) => ({
+    pendingApprovalId: fields.pendingApprovalId,
+    kind: fields.kind,
+    toolName: fields.toolName,
+    serverQuestion: fields.serverQuestion,
+  })),
+  ChoiceProposalSchema.mapFields((fields) => ({
+    pendingApprovalId: fields.pendingApprovalId,
+    kind: fields.kind,
+    proposal: fields.proposal,
+  })),
+]);
+
+export const decodeOpenedApproval =
+  Schema.decodeUnknownSync(OpenedApprovalSchema);
+
+export type OpenedApproval = typeof OpenedApprovalSchema.Type;

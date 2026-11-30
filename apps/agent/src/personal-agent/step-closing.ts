@@ -88,7 +88,7 @@ export const approvalResultOf = (
   drafted._tag === "Drafted"
     ? {
         call: pendingCallOf(call),
-        output: waitingForApprovalOutput(drafted.draft.pendingApprovalId),
+        output: waitingForApprovalOutput(drafted.draft),
         failed: false,
       }
     : {

@@ -50,6 +50,7 @@ import m0048 from "./20261129025011_approval_owner_summary/migration.sql";
 import m0049 from "./20261129114214_server_questions/migration.sql";
 import m0050 from "./20261130120932_approval_origin/migration.sql";
 import m0051 from "./20261130131108_newest_message/migration.sql";
+import m0052 from "./20261130171835_choice_proposals/migration.sql";
 
 export default {
   migrations: {
@@ -105,5 +106,6 @@ export default {
     "20261129114214_server_questions": m0049,
     "20261130120932_approval_origin": m0050,
     "20261130131108_newest_message": m0051,
+    "20261130171835_choice_proposals": m0052,
   },
 };

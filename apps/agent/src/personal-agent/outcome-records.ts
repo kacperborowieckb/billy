@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 import type { Layer } from "effect";
 
 import { proactiveMessageOfProposal } from "../approval/approval-origin.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
@@ -42,6 +42,7 @@ export const recordOutcomeOfConnectedTurn = Effect.fnUntraced(
 interface ProposalAnswer {
   readonly approval: PendingApproval;
   readonly event: ApprovalAnsweredEvent;
+  readonly runsCalls: boolean;
   readonly responseWindowMillis: number;
 }
 
@@ -49,6 +50,7 @@ export const recordOutcomeOfProposalAnswer = Effect.fnUntraced(
   function* recordOutcomeOfProposalAnswer({
     approval,
     event,
+    runsCalls,
     responseWindowMillis,
   }: ProposalAnswer) {
     const eventId = proactiveMessageOfProposal(approval);
@@ -63,7 +65,7 @@ export const recordOutcomeOfProposalAnswer = Effect.fnUntraced(
     const proactiveMessages = yield* ProactiveMessages;
     return yield* proactiveMessages.recordOutcomeOfProposalAnswer(
       eventId,
-      event.answer
+      runsCalls
     );
   }
 );

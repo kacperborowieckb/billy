@@ -1,7 +1,6 @@
-import { DateTime, Duration, Effect, Option, Result } from "effect";
+import { Data, DateTime, Duration, Effect, Option } from "effect";
 
-import { toolNamed } from "../model-gateway/agent-tool.ts";
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -18,8 +17,17 @@ import { sendsUntrustedDataElsewhere } from "./tool-gate.ts";
 const waitingForApprovalOpening =
   "This call did not run. It waits for the Owner's Approval, id ";
 
-export const waitingForApprovalOutput = (pendingApprovalId: string) =>
-  `${waitingForApprovalOpening}${pendingApprovalId}. The Owner gets Approve and Reject buttons with your reply. Tell the Owner what waits for their Approval, and never say that it is done.`;
+const approvalWaits =
+  "The Owner gets Approve and Reject buttons with your reply. Tell the Owner what waits for their Approval, and never say that it is done.";
+
+const proposalWaits =
+  "It is your Proposal: the Owner gets its button after your reply, and nothing runs before a tap. Tell the Owner what you offer, and never say that it is done.";
+
+export const waitingForApprovalOutput = ({
+  pendingApprovalId,
+  proposal,
+}: Pick<DraftApproval, "pendingApprovalId" | "proposal">) =>
+  `${waitingForApprovalOpening}${pendingApprovalId}. ${proposal === undefined ? approvalWaits : proposalWaits}`;
 
 export const pendingApprovalIdOfOutput = (output: string) => {
   if (!output.startsWith(waitingForApprovalOpening)) {
@@ -58,8 +66,6 @@ export interface ApprovalDrafting {
   readonly origin?: ApprovalOrigin | undefined;
 }
 
-const refused = (reason: string): DraftOutcome => ({ _tag: "Refused", reason });
-
 export const holdsOperatorSecret = (
   redactor: Redactor["Service"],
   value: unknown
@@ -80,46 +86,45 @@ export const holdsOperatorSecret = (
   return false;
 };
 
-export const draftApproval = Effect.fnUntraced(function* draftApproval(
-  {
-    turnEventId,
-    trustLevel,
-    sourceConnections,
-    tools,
-    expiryMillis,
-    origin,
-  }: ApprovalDrafting,
-  call: ApprovalRequestedCall
-) {
+export class CallRefused extends Data.TaggedError("CallRefused")<{
+  readonly reason: string;
+}> {}
+
+const callRefused = (reason: string) => new CallRefused({ reason });
+
+export interface CheckableCall {
+  readonly tool: AgentTool;
+  readonly input: unknown;
+  readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
+}
+
+export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
+  tool,
+  input,
+  trustLevel,
+  sourceConnections,
+}: CheckableCall) {
   const redactor = yield* Redactor;
-  const pendingApprovals = yield* PendingApprovals;
-  const tool = toolNamed(tools, call.name);
-  if (tool === undefined) {
-    return refused(noSummaryRefusal);
+  if (holdsOperatorSecret(redactor, input)) {
+    return yield* callRefused(operatorSecretRefusal);
   }
-  if (holdsOperatorSecret(redactor, call.input)) {
-    return refused(operatorSecretRefusal);
-  }
-  const summary = yield* tool.approvalSummaryOf(call.input).pipe(
+  const summary = yield* tool.approvalSummaryOf(input).pipe(
     Effect.map(Option.getOrUndefined),
-    Effect.mapError(({ message }) => message),
-    Effect.result
+    Effect.mapError(({ message }) => callRefused(message))
   );
-  if (Result.isFailure(summary)) {
-    return refused(summary.failure);
+  if (summary === undefined) {
+    return yield* callRefused(noSummaryRefusal);
   }
-  if (summary.success === undefined) {
-    return refused(noSummaryRefusal);
-  }
-  const shownSummary = redactor.redact(summary.success);
+  const shownSummary = redactor.redact(summary);
   if (!fitsOneApprovalRow(shownSummary)) {
-    return refused(summaryTooLongRefusal);
+    return yield* callRefused(summaryTooLongRefusal);
   }
   const ownerSummary = yield* tool
-    .ownerSummaryOf(call.input, {
+    .ownerSummaryOf(input, {
       mayReachDestinations: !sendsUntrustedDataElsewhere({
         tool,
-        input: call.input,
+        input,
         trustLevel,
         sourceConnections,
       }),
@@ -128,22 +133,53 @@ export const draftApproval = Effect.fnUntraced(function* draftApproval(
       Effect.map(Option.map((text) => redactor.redact(text))),
       Effect.map(Option.filter(fitsOneApprovalRow))
     );
-  const now = yield* DateTime.now;
-  const draft = yield* pendingApprovals.draft({
-    turnEventId,
-    toolCallId: call.callId,
-    toolName: call.name,
-    frozenInput: call.input,
+  return {
     summary: shownSummary,
     ownerSummary: Option.getOrUndefined(ownerSummary),
-    reviewerReason: call.reviewerReason,
-    expectedFingerprint: tool.expectedFingerprintOf(call.input),
-    trustLevel,
-    origin,
-    expiresAt: DateTime.addDuration(
-      now,
-      Duration.millis(tool.approvalExpiryMillis ?? expiryMillis)
-    ),
-  });
-  return { _tag: "Drafted", draft } satisfies DraftOutcome;
+    expectedFingerprint: tool.expectedFingerprintOf(input),
+  };
 });
+
+export const expiryInstantAfter = (millis: number) =>
+  DateTime.now.pipe(
+    Effect.map((now) => DateTime.addDuration(now, Duration.millis(millis)))
+  );
+
+export const draftCallApproval = Effect.fnUntraced(
+  function* draftCallApproval(
+    {
+      turnEventId,
+      trustLevel,
+      sourceConnections,
+      expiryMillis,
+      origin,
+    }: ApprovalDrafting,
+    tool: AgentTool,
+    call: ApprovalRequestedCall
+  ) {
+    const pendingApprovals = yield* PendingApprovals;
+    const checked = yield* checkedCallOf({
+      tool,
+      input: call.input,
+      trustLevel,
+      sourceConnections,
+    });
+    const draft = yield* pendingApprovals.draft({
+      ...checked,
+      turnEventId,
+      toolCallId: call.callId,
+      toolName: call.name,
+      frozenInput: call.input,
+      reviewerReason: call.reviewerReason,
+      trustLevel,
+      origin,
+      expiresAt: yield* expiryInstantAfter(
+        tool.approvalExpiryMillis ?? expiryMillis
+      ),
+    });
+    return { _tag: "Drafted", draft } satisfies DraftOutcome;
+  },
+  Effect.catchTag("CallRefused", ({ reason }) =>
+    Effect.succeed<DraftOutcome>({ _tag: "Refused", reason })
+  )
+);

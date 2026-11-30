@@ -14,7 +14,7 @@ const FrozenCallSchema = Schema.fromJsonString(
 
 const decodeFrozenCall = Schema.decodeUnknownOption(FrozenCallSchema);
 
-const connectionOf = (frozenInput: string) =>
+const connectionOf = (frozenInput: string | null) =>
   Option.getOrUndefined(
     Option.map(decodeFrozenCall(frozenInput), ({ connection }) => connection)
   );

@@ -24,6 +24,9 @@ export const outcomeTool = <Input>(
   outsideDestinationsOf: () => [],
   expectedFingerprintOf: noExpectedFingerprint,
   hasCodeWrittenInput: false,
+  isUndoable: () => false,
+  decodedInputOf: () =>
+    Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   approvalSummaryOf: () => Effect.succeed(Option.none()),
   ownerSummaryOf: () => Effect.succeedNone,
   executeApproved: () =>

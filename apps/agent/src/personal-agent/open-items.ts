@@ -1,7 +1,8 @@
 import { DateTime, Effect, Option } from "effect";
 
 import { openApprovals } from "../approval/open-approvals.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import { isChoiceProposal, toolNamesOf } from "../approval/pending-approval.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { Notes } from "../notes/notes.ts";
@@ -73,11 +74,18 @@ const scheduleLine = (schedule: Schedule, timeZone: OwnerTimeZone) =>
       : [openLoopIdsText(schedule.openLoopIds)]),
   ].join(", ");
 
+const pendingCallText = (approval: PendingApproval) => {
+  const toolNames = toolNamesOf(approval).join(", ");
+  return isChoiceProposal(approval)
+    ? `your Proposal with ${toolNames}`
+    : toolNames;
+};
+
 const pendingApprovalLine = (
-  { pendingApprovalId, toolName, expiresAt }: PendingApproval,
+  approval: PendingApproval,
   timeZone: OwnerTimeZone
 ) =>
-  `- ${pendingApprovalId}: ${toolName}, expires ${timeText(DateTime.makeUnsafe(expiresAt), timeZone)}`;
+  `- ${approval.pendingApprovalId}: ${pendingCallText(approval)}, expires ${timeText(DateTime.makeUnsafe(approval.expiresAt), timeZone)}`;
 
 const section = (heading: string, lines: readonly string[]) =>
   lines.length === 0 ? [] : [heading, ...lines];

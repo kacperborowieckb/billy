@@ -12,7 +12,6 @@ import {
 } from "drizzle-orm";
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import type { ApprovalAnswer } from "../event.ts";
 import { answeringTurnEventIdOf } from "../journal/journal.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -172,13 +171,10 @@ export const makeProactiveOutcomes = (
     }
   );
 
-  const recordOutcomeOfProposalAnswer = (
-    eventId: string,
-    answer: ApprovalAnswer
-  ) =>
+  const recordOutcomeOfProposalAnswer = (eventId: string, runsCalls: boolean) =>
     settle({
       eventId,
-      ...outcomeOfProposalAnswer(answer),
+      ...outcomeOfProposalAnswer(runsCalls),
       connectedEventId: null,
     });
 

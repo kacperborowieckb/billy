@@ -1,6 +1,8 @@
 import { Effect, Option } from "effect";
 
 import { alreadyAnsweredNotice } from "../approval/approval-status.ts";
+import { isChoiceProposal } from "../approval/pending-approval.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { Channel } from "../channels/channel.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -17,6 +19,17 @@ export const detailsNotSentText =
 
 export const detailsFilenameOf = (pendingApprovalId: string) =>
   `approval-${pendingApprovalId}.txt`;
+
+const detailsOf = (approval: PendingApproval) =>
+  isChoiceProposal(approval)
+    ? approval.proposal.choices.map(({ name, actions }) => ({
+        name,
+        actions: actions.map(({ toolName, frozenInput }) => ({
+          tool: toolName,
+          input: frozenInput,
+        })),
+      }))
+    : approval.frozenInput;
 
 export const showApprovalDetails = Effect.fnUntraced(
   function* showApprovalDetails(press: ApprovalDetailsPress) {
@@ -36,9 +49,7 @@ export const showApprovalDetails = Effect.fnUntraced(
     const delivery = yield* channel.sendDocument({
       conversationId: press.conversationId,
       filename: detailsFilenameOf(press.pendingApprovalId),
-      text: redactor.redact(
-        JSON.stringify(approval.value.frozenInput, null, 2)
-      ),
+      text: redactor.redact(JSON.stringify(detailsOf(approval.value), null, 2)),
     });
     if (delivery._tag === "Failed") {
       yield* channel.send({

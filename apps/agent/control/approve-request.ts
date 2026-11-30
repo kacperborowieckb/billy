@@ -8,7 +8,7 @@ const scheduledRequestTimeout = "100 seconds";
 const answerTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressUpdateId = 1_000_000;
-const approveLabel = "Approve";
+const allowingPressData = /^(?:approve|choose0):/u;
 
 export class ApprovalMissing extends Data.TaggedError("ApprovalMissing")<{
   readonly step: string;
@@ -39,7 +39,9 @@ const eventually = <Value>({ step, timeout, read }: AwaitedValue<Value>) =>
   );
 
 const approveButtonOf = (message: FakeTelegramMessage) =>
-  message.buttons?.find(({ text }) => text === approveLabel);
+  message.buttons?.find(({ callback_data: data }) =>
+    allowingPressData.test(data ?? "")
+  );
 
 const callsText = (calls: readonly string[]) =>
   calls.length === 0 ? "none" : calls.join(", ");
@@ -61,7 +63,7 @@ export const approveNewestRequest = Effect.fnUntraced(
     mcpCalls,
   }: ApproveRequest) {
     const request = yield* eventually({
-      step: "a message with an Approve button",
+      step: "a message with an Approve button or a Choice",
       timeout: scheduledRequestTimeout,
       read: () =>
         sentMessages().findLast(

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0058](0058-choice-proposals.md) changes "What the Owner sees" and "Pending Approval": a Proposal has one button for each Choice, can hold several actions, and can have the state `withdrawn`.
+
 Partly superseded: [0052](0052-proposals.md) changes "Scope": a Side Session run can also create a Pending Approval, which is a Proposal.
 
 Partly superseded: [0040](0040-source-connections.md) changes "The gate": in an `untrusted` Turn, a call that sends data to a Connection that is not a source asks the Owner, also a `read` call.

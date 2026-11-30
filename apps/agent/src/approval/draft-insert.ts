@@ -12,6 +12,8 @@ import {
 } from "./approval-origin.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
+import { encodeProposalOffer } from "./proposal.ts";
+import type { ProposalOffer } from "./proposal.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -19,20 +21,29 @@ export const encodeFrozenInput = Schema.encodeSync(
   Schema.fromJsonString(Schema.Unknown)
 );
 
-export interface DraftRequest {
+interface SharedDraftRequest {
   readonly turnEventId: string;
   readonly toolCallId: string;
+  readonly reviewerReason?: string | undefined;
+  readonly trustLevel: TrustLevel;
+  readonly expiresAt: DateTime.Utc;
+  readonly origin?: ApprovalOrigin | undefined;
+}
+
+export interface CallDraftRequest extends SharedDraftRequest {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly summary: string;
   readonly ownerSummary?: string | undefined;
-  readonly reviewerReason?: string | undefined;
   readonly expectedFingerprint?: string | undefined;
-  readonly trustLevel: TrustLevel;
-  readonly expiresAt: DateTime.Utc;
   readonly serverQuestion?: ServerQuestion | undefined;
-  readonly origin?: ApprovalOrigin | undefined;
 }
+
+export interface ProposalDraftRequest extends SharedDraftRequest {
+  readonly proposal: ProposalOffer;
+}
+
+export type DraftRequest = CallDraftRequest | ProposalDraftRequest;
 
 const nextPosition = (database: Database) =>
   database
@@ -56,6 +67,28 @@ const originOfDraftIn = (database: Database, turnEventId: string) =>
       )
     );
 
+const kindColumnsOf = (request: DraftRequest) => {
+  if ("proposal" in request) {
+    return {
+      kind: "choice_proposal",
+      proposal: encodeProposalOffer(request.proposal),
+    } as const;
+  }
+  const { serverQuestion } = request;
+  return {
+    kind: serverQuestion === undefined ? "approval" : "server_question",
+    serverQuestion:
+      serverQuestion === undefined
+        ? null
+        : encodeServerQuestion(serverQuestion),
+    toolName: request.toolName,
+    frozenInput: encodeFrozenInput(request.frozenInput),
+    summary: request.summary,
+    ownerSummary: request.ownerSummary ?? null,
+    expectedFingerprint: request.expectedFingerprint ?? null,
+  } as const;
+};
+
 export const insertDraft = (
   database: Database,
   pendingApprovalId: string,
@@ -65,12 +98,7 @@ export const insertDraft = (
     Effect.gen(function* insertDraftEffect() {
       yield* database.insert(pendingApprovals).values({
         pendingApprovalId,
-        kind:
-          request.serverQuestion === undefined ? "approval" : "server_question",
-        serverQuestion:
-          request.serverQuestion === undefined
-            ? null
-            : encodeServerQuestion(request.serverQuestion),
+        ...kindColumnsOf(request),
         position: yield* nextPosition(database),
         origin:
           request.origin === undefined
@@ -78,12 +106,7 @@ export const insertDraft = (
             : encodeApprovalOrigin(request.origin),
         turnEventId: request.turnEventId,
         toolCallId: request.toolCallId,
-        toolName: request.toolName,
-        frozenInput: encodeFrozenInput(request.frozenInput),
-        summary: request.summary,
-        ownerSummary: request.ownerSummary ?? null,
         reviewerReason: request.reviewerReason ?? null,
-        expectedFingerprint: request.expectedFingerprint ?? null,
         trustLevel: request.trustLevel,
         state: "draft",
         createdAt: DateTime.formatIso(yield* DateTime.now),

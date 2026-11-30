@@ -7,6 +7,7 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
+import { makeProposalToolName } from "../src/approval/proposal.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-send.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
@@ -205,7 +206,9 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
         return Object.entries(tools)
           .filter(
             ([name, tool]) =>
-              (!tool.readsForEveryInput && name !== callMcpToolToolName) ||
+              (!tool.readsForEveryInput &&
+                name !== callMcpToolToolName &&
+                name !== makeProposalToolName) ||
               name === searchWebToolName
           )
           .map(([name]) => name);

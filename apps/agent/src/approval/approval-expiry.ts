@@ -3,9 +3,9 @@ import { DateTime, Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { decodePendingApproval } from "./pending-approval.ts";
+import type { PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
-import { decodePendingApproval } from "./pending-approvals.ts";
-import type { PendingApproval } from "./pending-approvals.ts";
 
 type Database = AgentStorage["Service"]["database"];
 

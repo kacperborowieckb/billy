@@ -1,13 +1,15 @@
 import { Data, DateTime, Duration, Effect, Option, Schedule } from "effect";
 
 import { approvalPathLog } from "../approval/approval-log.ts";
+import { approvalRequestOf } from "../approval/approval-request.ts";
 import { shownStatusOf } from "../approval/approval-status.ts";
-import { shownSummaryOf } from "../approval/approval-summary.ts";
-import { PendingApprovals } from "../approval/pending-approvals.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
+import {
+  draftApprovalOf,
+  PendingApprovals,
+} from "../approval/pending-approvals.ts";
 import { Channel } from "../channels/channel.ts";
 import type { ShownApproval } from "../channels/channel.ts";
-import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 
 export const channelAnswerTimeoutMillis = 3000;
 
@@ -34,14 +36,7 @@ const shownApprovalsOf = (
       ? []
       : [
           {
-            pendingApprovalId: row.pendingApprovalId,
-            ...shownSummaryOf(row),
-            ...(row.reviewerReason === null
-              ? {}
-              : { reviewerReason: row.reviewerReason }),
-            ...(row.serverQuestion === null
-              ? {}
-              : { serverQuestion: shownServerQuestionOf(row.serverQuestion) }),
+            ...approvalRequestOf(draftApprovalOf(row)),
             channelMessageId: row.channelMessageId,
             ...(status === undefined ? {} : { status }),
           },

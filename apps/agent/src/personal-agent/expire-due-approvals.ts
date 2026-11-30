@@ -8,7 +8,7 @@ import {
   conversationEntryOf,
   expiredStatus,
 } from "../approval/approval-status.ts";
-import type { PendingApproval } from "../approval/pending-approvals.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editApprovalMessage } from "./approval-message-edit.ts";
 import { Conversation } from "./conversation.ts";
