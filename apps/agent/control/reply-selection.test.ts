@@ -63,4 +63,31 @@ describe("selectReplyTo", () => {
       "late answer to input 8",
     ]);
   });
+
+  it("takes the unquoted messages right after the input as the reply", async () => {
+    const selection = await selectFrom([
+      message("part one", undefined),
+      message("part two", undefined),
+    ]);
+
+    expect(selection.replyParts.map((part) => part.text)).toEqual([
+      "part one",
+      "part two",
+    ]);
+    expect(selection.unprompted).toEqual([]);
+  });
+
+  it("keeps an unquoted Reminder after the quoted reply apart", async () => {
+    const selection = await selectFrom([
+      message("buy the gift", undefined),
+      message("answer", 9),
+      message("call mom", undefined),
+    ]);
+
+    expect(selection.replyParts.map((part) => part.text)).toEqual(["answer"]);
+    expect(selection.unprompted.map((part) => part.text)).toEqual([
+      "buy the gift",
+      "call mom",
+    ]);
+  });
 });

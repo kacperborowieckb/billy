@@ -116,6 +116,7 @@ export class Channel extends Context.Service<
       reaction: OutgoingReaction
     ) => Effect.Effect<ReactionDelivery>;
     readonly allowedReaction: (emoji: string) => string | undefined;
+    readonly reactionChoices: readonly string[];
     readonly showTyping: (
       conversationId: string
     ) => Effect.Effect<void, TypingNotShown>;

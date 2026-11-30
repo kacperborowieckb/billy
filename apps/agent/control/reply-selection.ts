@@ -24,13 +24,22 @@ export const selectReplyTo = Effect.fnUntraced(function* selectReplyTo({
   readonly nextPartTimeout: Duration.Input;
   readonly answeredWithoutText?: Effect.Effect<boolean>;
 }) {
-  const replyParts: FakeTelegramMessage[] = [];
+  const quotedParts: FakeTelegramMessage[] = [];
+  const unquotedParts: FakeTelegramMessage[] = [];
   const unprompted: FakeTelegramMessage[] = [];
+  const selection = (): ReplySelection =>
+    quotedParts.length > 0
+      ? {
+          replyParts: quotedParts,
+          unprompted: [...unquotedParts, ...unprompted],
+        }
+      : { replyParts: unquotedParts, unprompted };
   const firstReplyMillis = Duration.toMillis(firstReplyTimeout);
   const chunkMillis = Duration.toMillis(nextPartTimeout);
   let waitedMillis = 0;
   for (;;) {
-    const waitingForFirst = replyParts.length === 0;
+    const waitingForFirst =
+      quotedParts.length === 0 && unquotedParts.length === 0;
     const answeredBefore = waitingForFirst && (yield* answeredWithoutText);
     const timeout = waitingForFirst
       ? Math.min(chunkMillis, firstReplyMillis - waitedMillis)
@@ -45,10 +54,13 @@ export const selectReplyTo = Effect.fnUntraced(function* selectReplyTo({
       ) {
         continue;
       }
-      return { replyParts, unprompted } satisfies ReplySelection;
+      return selection();
     }
-    if (next.value.replyToMessageId === inputMessageId) {
-      replyParts.push(next.value);
+    const { replyToMessageId } = next.value;
+    if (replyToMessageId === inputMessageId) {
+      quotedParts.push(next.value);
+    } else if (replyToMessageId === undefined && quotedParts.length === 0) {
+      unquotedParts.push(next.value);
     } else {
       unprompted.push(next.value);
     }

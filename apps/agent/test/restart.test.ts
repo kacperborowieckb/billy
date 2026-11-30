@@ -199,7 +199,7 @@ describe(
 
       await advanceWhile(waitForSent(1));
       await allDone(ownerId, 2);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       expect(fakeModel.doGenerateCalls).toHaveLength(2);
       expect(ownerTextsOf(fakeModel.doGenerateCalls[1]?.prompt ?? [])).toEqual(
         burstInputTexts("first", "second")
@@ -276,7 +276,7 @@ describe(
         burstInputTexts("keep: dentist on Thursday", "and it is at 9")
       );
       expect(toolMessageCountOf(restarted)).toBe(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       const tags = await journalTags(ownerId);
       expect(tags.filter((tag) => tag === "NoteCaptured")).toHaveLength(1);
     });
@@ -299,7 +299,7 @@ describe(
 
       expect(await scheduleCount(ownerId)).toBe(1);
       expect(countOf(await journalTags(ownerId), "ScheduleSet")).toBe(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
     });
 
     it("restarts again for a message that arrives during the restarted Turn, and stops at burstMaxRestarts", async () => {
@@ -383,7 +383,7 @@ describe(
       await advanceWhile(waitForSent(2));
       await allDone(ownerId, 2);
 
-      expect(replyTargets()).toEqual([1, 2]);
+      expect(replyTargets()).toEqual([undefined, undefined]);
       expect(await supersededCount(ownerId)).toBe(0);
       expect(fakeModel.doGenerateCalls).toHaveLength(2);
       expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual([
@@ -418,7 +418,7 @@ describe(
       await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       expect(
         ownerTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       ).toEqual(burstInputTexts("first", "second"));
@@ -446,7 +446,7 @@ describe(
       await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
       const restarted = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
       expect(toolMessageCountOf(restarted)).toBe(1);
@@ -476,7 +476,7 @@ describe(
       await passTime(quietMillis + 100);
       await fireAlarm(ownerId);
       expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
       expect(await supersededCount(ownerId)).toBe(1);
       expect(countOf(await journalTags(ownerId), "ReplySent")).toBe(1);
@@ -508,7 +508,7 @@ describe(
         { timeout: 8000 }
       );
       expect(fakeTelegram.sent).toHaveLength(1);
-      expect(replyTargets()).toEqual([2]);
+      expect(replyTargets()).toEqual([undefined]);
       expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
       expect(fakeModel.doGenerateCalls).toHaveLength(3);
       const tags = await journalTags(ownerId);

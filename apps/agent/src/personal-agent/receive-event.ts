@@ -14,13 +14,11 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   const ownerConversation = yield* OwnerChannelConversation;
   const proactiveMessages = yield* ProactiveMessages;
 
-  if (event._tag === "OwnerMessage") {
-    yield* ownerConversation.remember(event);
-  }
   yield* database.transaction(() =>
     Effect.gen(function* storeAndConnect() {
       const eventId = yield* inbox.storeEvent(event);
       if (event._tag === "OwnerMessage" && Option.isSome(eventId)) {
+        yield* ownerConversation.remember(event);
         yield* proactiveMessages.connect(eventId.value);
       }
     })

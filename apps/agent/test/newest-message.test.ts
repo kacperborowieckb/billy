@@ -1,0 +1,137 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect, Layer } from "effect";
+import type { ManagedRuntime } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { Channel } from "../src/channels/channel.ts";
+import type { Delivery } from "../src/channels/channel.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { newestMessageChannel } from "../src/personal-agent/newest-message-channel.ts";
+import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import type { PersonalAgent } from "../src/personal-agent/personal-agent.ts";
+import { receiveEvent } from "../src/personal-agent/receive-event.ts";
+
+const conversationId = "7001";
+
+const unused = () => Effect.die(new Error("The test does not call this"));
+
+const channelAnswering = (delivery: Delivery) =>
+  Layer.succeed(
+    Channel,
+    Channel.of({
+      send: () => Effect.succeed(delivery),
+      sendWithApprovals: unused,
+      editApprovalMessage: unused,
+      sendDocument: unused,
+      sendOwnerProofLink: unused,
+      answerPress: unused,
+      react: unused,
+      allowedReaction: (emoji) => emoji,
+      reactionChoices: [],
+      showTyping: unused,
+    })
+  );
+
+const ownerMessage = (messageId: string) => ({
+  _tag: "OwnerMessage" as const,
+  channel: "telegram" as const,
+  channelUpdateId: `update-${messageId}`,
+  conversationId,
+  channelMessageId: messageId,
+  text: `message ${messageId}`,
+  sentAt: new Date().toISOString(),
+});
+
+const sendAnswered = (delivery: Delivery) =>
+  Channel.pipe(
+    Effect.flatMap((channel) => channel.send({ conversationId, text: "Done" })),
+    Effect.provide(newestMessageChannel),
+    Effect.provide(channelAnswering(delivery))
+  );
+
+const newestOf = (candidates: readonly string[]) =>
+  OwnerChannelConversation.pipe(
+    Effect.flatMap((ownerConversation) =>
+      Effect.all(
+        candidates.map((candidate) =>
+          ownerConversation
+            .isNewestMessage(conversationId, candidate)
+            .pipe(Effect.map((isNewest) => (isNewest ? [candidate] : [])))
+        )
+      )
+    ),
+    Effect.map((found) => found.flat())
+  );
+
+type AgentServices = ManagedRuntime.ManagedRuntime.Services<
+  PersonalAgent["runtime"]
+>;
+
+const inAgent = async <A, E>(
+  ownerId: string,
+  scenario: Effect.Effect<A, E, AgentServices>
+) =>
+  runInDurableObject(
+    await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
+    (instance) => instance.runtime.runPromise(scenario)
+  );
+
+describe("The newest message of the Owner Channel Conversation", () => {
+  it("is the Owner message until the agent sends a message after it", async () => {
+    const newest = await inAgent(
+      "newest-after-send",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("31"));
+        const beforeSend = yield* newestOf(["31", "32"]);
+        yield* sendAnswered({ _tag: "Confirmed", channelMessageId: "32" });
+        return { beforeSend, afterSend: yield* newestOf(["31", "32"]) };
+      })
+    );
+
+    expect(newest).toEqual({ beforeSend: ["31"], afterSend: ["32"] });
+  });
+
+  it("is a later Owner message once it is stored", async () => {
+    const newest = await inAgent(
+      "newest-later-owner-message",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("31"));
+        yield* receiveEvent(ownerMessage("33"));
+        return yield* newestOf(["31", "33"]);
+      })
+    );
+
+    expect(newest).toEqual(["33"]);
+  });
+
+  it("is unknown after a failed send, so the next reply quotes", async () => {
+    const newest = await inAgent(
+      "newest-after-failed-send",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("31"));
+        yield* sendAnswered({
+          _tag: "Failed",
+          reason: "Telegram could not be reached",
+        });
+        return yield* newestOf(["31"]);
+      })
+    );
+
+    expect(newest).toEqual([]);
+  });
+
+  it("does not go back to an Owner message when its webhook comes again", async () => {
+    const newest = await inAgent(
+      "newest-after-duplicate",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("31"));
+        yield* sendAnswered({ _tag: "Confirmed", channelMessageId: "32" });
+        yield* receiveEvent(ownerMessage("31"));
+        return yield* newestOf(["31", "32"]);
+      })
+    );
+
+    expect(newest).toEqual(["32"]);
+  });
+});

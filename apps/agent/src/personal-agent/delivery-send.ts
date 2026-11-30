@@ -71,13 +71,17 @@ export const recordSend = Effect.fnUntraced(function* recordSend<
 export const destinationOf = Effect.fnUntraced(function* destinationOf(
   event: InboxEvent
 ) {
-  if (event._tag === "OwnerMessage") {
-    return {
-      conversationId: event.conversationId,
-      inReplyTo: event.channelMessageId,
-    };
-  }
   const ownerConversation = yield* OwnerChannelConversation;
+  if (event._tag === "OwnerMessage") {
+    const { conversationId, channelMessageId } = event;
+    const answersNewestMessage = yield* ownerConversation.isNewestMessage(
+      conversationId,
+      channelMessageId
+    );
+    return answersNewestMessage
+      ? { conversationId }
+      : { conversationId, inReplyTo: channelMessageId };
+  }
   const current = yield* ownerConversation.current;
   return current === undefined
     ? undefined

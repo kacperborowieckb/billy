@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import type { OwnerMessage } from "../event.ts";
@@ -23,6 +23,7 @@ const makeOwnerChannelConversation = Effect.gen(
         channel: message.channel,
         conversationId: message.conversationId,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
+        newestMessageId: message.channelMessageId,
       };
       yield* database
         .insert(ownerChannelConversations)
@@ -32,6 +33,38 @@ const makeOwnerChannelConversation = Effect.gen(
           set: conversation,
         });
     });
+
+    const recordSent = (
+      conversationId: string,
+      channelMessageId: string | undefined
+    ) =>
+      database
+        .update(ownerChannelConversations)
+        .set({ newestMessageId: channelMessageId ?? null })
+        .where(
+          and(
+            eq(ownerChannelConversations.slot, onlySlot),
+            eq(ownerChannelConversations.conversationId, conversationId)
+          )
+        )
+        .pipe(Effect.asVoid);
+
+    const isNewestMessage = (
+      conversationId: string,
+      channelMessageId: string
+    ) =>
+      database
+        .select({ newestMessageId: ownerChannelConversations.newestMessageId })
+        .from(ownerChannelConversations)
+        .where(
+          and(
+            eq(ownerChannelConversations.slot, onlySlot),
+            eq(ownerChannelConversations.conversationId, conversationId)
+          )
+        )
+        .pipe(
+          Effect.map((rows) => rows.at(0)?.newestMessageId === channelMessageId)
+        );
 
     const current = database
       .select({
@@ -46,7 +79,7 @@ const makeOwnerChannelConversation = Effect.gen(
         )
       );
 
-    return { remember, current };
+    return { remember, recordSent, isNewestMessage, current };
   }
 );
 

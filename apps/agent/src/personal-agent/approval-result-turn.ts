@@ -5,6 +5,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { PendingApproval } from "../approval/pending-approvals.ts";
+import { Channel } from "../channels/channel.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -18,7 +19,7 @@ import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
-import { reactSection } from "./react-tool.ts";
+import { reactSectionFor } from "./react-tool.ts";
 import { unconfirmedToolMessage } from "./recorded-tool.ts";
 import { staySilentSection } from "./stay-silent-tool.ts";
 import type { FailureKind } from "./storage-values.ts";
@@ -237,6 +238,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
     return;
   }
   const openApprovals = yield* openApprovalsSection;
+  const channel = yield* Channel;
   const result = yield* runModelTurn({
     ownerId,
     behavior,
@@ -245,7 +247,10 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
       task: "reply",
       event,
       inputs: [approvalResultInput(approval)],
-      instructions: [staySilentSection, reactSection],
+      instructions: [
+        staySilentSection,
+        reactSectionFor(channel.reactionChoices),
+      ],
       tools: tools.value,
       trustLevel: approval.trustLevel,
       asksOwnerForApproval: true,

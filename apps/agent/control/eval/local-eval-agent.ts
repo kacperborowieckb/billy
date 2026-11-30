@@ -51,15 +51,11 @@ export type EvalRun = Readonly<Record<OwnerLabel, OwnerRun>>;
 const firstTelegramUserId = 1001;
 const firstMessageId = 1;
 
-const replyTo = (
-  sent: readonly FakeTelegramMessage[],
-  userId: number,
-  messageId: number
+const replyAfter = (
+  sentSinceInput: readonly FakeTelegramMessage[],
+  userId: number
 ) => {
-  const parts = sent.filter(
-    (message) =>
-      message.chatId === userId && message.replyToMessageId === messageId
-  );
+  const parts = sentSinceInput.filter((message) => message.chatId === userId);
   return parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
 };
 
@@ -107,6 +103,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
     ) {
       const messageId = nextMessageId;
       nextMessageId += 1;
+      const sentBeforeInput = telegram.sentTelegramMessages().length;
       const webhook = yield* sendTelegramUpdate({
         workerUrl,
         webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
@@ -138,7 +135,10 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         ...(event.forwardedFrom === undefined
           ? {}
           : { forwardedFrom: event.forwardedFrom }),
-        agentReply: replyTo(telegram.sentTelegramMessages(), userId, messageId),
+        agentReply: replyAfter(
+          telegram.sentTelegramMessages().slice(sentBeforeInput),
+          userId
+        ),
       } satisfies Exchange;
     });
 

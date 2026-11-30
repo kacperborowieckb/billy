@@ -250,6 +250,7 @@ const testChannel = Layer.succeed(Channel, {
   react: () =>
     answer.next === "never" ? Effect.never : Effect.succeed(answer.next),
   allowedReaction: (emoji) => emoji,
+  reactionChoices: [],
   showTyping: () => Effect.void,
   sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
 });
