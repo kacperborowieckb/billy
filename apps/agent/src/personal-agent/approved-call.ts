@@ -15,8 +15,9 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
+import type { Burst } from "./burst.ts";
 import { originBurstOf } from "./origin-burst.ts";
-import { ownerMessageTools } from "./owner-message-tools.ts";
+import { mainConversationTools } from "./owner-message-tools.ts";
 
 export interface ApprovalAnswerSettings {
   readonly behavior: BehaviorConfig;
@@ -32,28 +33,50 @@ const failedRun = (reason: string): ApprovalRunOutcome => ({
   reason,
 });
 
-export const toolsOfTurn = Effect.fnUntraced(function* toolsOfTurn(
-  { behavior, tools }: ApprovalAnswerSettings,
-  turnEventId: string
+const mainConversationToolsWith = Effect.fnUntraced(
+  function* mainConversationToolsWith(
+    { behavior, tools }: ApprovalAnswerSettings,
+    burst: Option.Option<Burst>,
+    eventId: string
+  ) {
+    return {
+      ...tools,
+      ...mainConversationTools(
+        burst,
+        { ...(yield* agentToolServices), behavior },
+        eventId
+      ),
+    } satisfies AgentTools;
+  }
+);
+
+export const toolsOfApproval = Effect.fnUntraced(function* toolsOfApproval(
+  settings: ApprovalAnswerSettings,
+  { origin, turnEventId }: PendingApproval,
+  recordingEventId: string
 ) {
+  if (origin._tag === "SideSessionRun") {
+    return Option.some<AgentTools>(
+      yield* mainConversationToolsWith(
+        settings,
+        Option.none(),
+        recordingEventId
+      )
+    );
+  }
   const burst = yield* originBurstOf(turnEventId);
   if (Option.isNone(burst)) {
     return Option.none<AgentTools>();
   }
-  return Option.some<AgentTools>({
-    ...tools,
-    ...ownerMessageTools(
-      burst.value,
-      { ...(yield* agentToolServices), behavior },
-      turnEventId
-    ),
-  });
+  return Option.some<AgentTools>(
+    yield* mainConversationToolsWith(settings, burst, recordingEventId)
+  );
 });
 
 export const turnToolsOf = (
   settings: ApprovalAnswerSettings,
   approval: PendingApproval
-) => toolsOfTurn(settings, approval.turnEventId);
+) => toolsOfApproval(settings, approval, approval.turnEventId);
 
 export interface ApprovedRun {
   readonly answerEventId: string;

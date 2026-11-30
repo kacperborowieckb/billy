@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9c1094eb-c536-4f1e-b71f-d1c9f444efac",
+  "id": "a0002f44-cf9b-46f2-8d21-f5c14b810eb1",
   "prevIds": ["94c7af7a-6917-49c2-ace0-7142a342af34"],
   "ddl": [
     {
@@ -687,26 +687,6 @@
       "name": "recorded_at",
       "type": "text",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "owner_channel_conversations",
-      "name": "newest_message_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "owner_channel_conversations",
-      "name": "latest_owner_sent_at",
-      "type": "text",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -1629,6 +1609,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_approvals",
+      "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{\"_tag\":\"OwnerMessageBurst\"}'",
       "generated": null,
       "entityType": "columns"
     },

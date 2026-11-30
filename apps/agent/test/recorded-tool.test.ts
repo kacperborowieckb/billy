@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { runToolEffect, ToolFailed } from "../src/model-gateway/agent-tool.ts";
@@ -233,7 +233,7 @@ describe("Recorded tool", () => {
                 progress,
                 redactor,
               },
-              [
+              Option.some([
                 {
                   _tag: "OwnerMessage",
                   eventId,
@@ -247,7 +247,8 @@ describe("Recorded tool", () => {
                   text: "red",
                   sentAt: new Date().toISOString(),
                 },
-              ]
+              ]),
+              eventId
             );
             yield* call(crashing, {
               input: { word: "red" },

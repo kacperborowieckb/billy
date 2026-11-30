@@ -1,4 +1,5 @@
-import { turnEventOf } from "../personal-agent/burst.ts";
+import type { Option } from "effect";
+
 import type { Burst } from "../personal-agent/burst.ts";
 import { captureNoteTool, captureNoteToolName } from "./capture-note-tool.ts";
 import {
@@ -19,8 +20,8 @@ import { updateNoteTool, updateNoteToolName } from "./update-note-tool.ts";
 
 export const noteToolsFor = (
   services: NoteToolServices,
-  burst: Burst,
-  eventId = turnEventOf(burst).eventId
+  burst: Option.Option<Burst>,
+  eventId: string
 ) => ({
   [captureNoteToolName]: captureNoteTool(services, burst, eventId),
   [updateNoteToolName]: updateNoteTool(services, eventId),

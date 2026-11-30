@@ -11,7 +11,7 @@ import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
-import { toolsOfTurn } from "./approved-call.ts";
+import { toolsOfApproval } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
@@ -227,7 +227,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn({
 }: ApprovalResult) {
   const inbox = yield* Inbox;
   const { behavior } = settings;
-  const tools = yield* toolsOfTurn(settings, event.eventId);
+  const tools = yield* toolsOfApproval(settings, approval, event.eventId);
   if (Option.isNone(tools)) {
     yield* approvalPathLog({
       pendingApprovalId: approval.pendingApprovalId,
