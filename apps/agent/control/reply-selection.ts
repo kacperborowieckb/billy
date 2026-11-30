@@ -17,12 +17,14 @@ export const selectReplyTo = Effect.fnUntraced(function* selectReplyTo({
   firstReplyTimeout,
   nextPartTimeout,
   answeredWithoutText = Effect.succeed(false),
+  replyTurnCalledModel = Effect.succeed(true),
 }: {
   readonly inputMessageId: number;
   readonly take: TakeTelegramMessage;
   readonly firstReplyTimeout: Duration.Input;
   readonly nextPartTimeout: Duration.Input;
   readonly answeredWithoutText?: Effect.Effect<boolean>;
+  readonly replyTurnCalledModel?: Effect.Effect<boolean>;
 }) {
   const quotedParts: FakeTelegramMessage[] = [];
   const unquotedParts: FakeTelegramMessage[] = [];
@@ -59,7 +61,11 @@ export const selectReplyTo = Effect.fnUntraced(function* selectReplyTo({
     const { replyToMessageId } = next.value;
     if (replyToMessageId === inputMessageId) {
       quotedParts.push(next.value);
-    } else if (replyToMessageId === undefined && quotedParts.length === 0) {
+    } else if (
+      replyToMessageId === undefined &&
+      quotedParts.length === 0 &&
+      (yield* replyTurnCalledModel)
+    ) {
       unquotedParts.push(next.value);
     } else {
       unprompted.push(next.value);

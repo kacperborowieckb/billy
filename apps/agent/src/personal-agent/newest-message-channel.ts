@@ -1,14 +1,10 @@
 import { Effect, Exit, Layer } from "effect";
 
 import { Channel } from "../channels/channel.ts";
+import type { Delivery } from "../channels/channel.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
-interface SentDelivery {
-  readonly _tag: string;
-  readonly channelMessageId?: string;
-}
-
-const confirmedMessageIdOf = (exit: Exit.Exit<SentDelivery>) =>
+const confirmedMessageIdOf = (exit: Exit.Exit<Delivery>) =>
   Exit.isSuccess(exit) && exit.value._tag === "Confirmed"
     ? exit.value.channelMessageId
     : undefined;
@@ -22,7 +18,7 @@ export const newestMessageChannel = Layer.effect(
     const recordingNewest =
       <
         Message extends { readonly conversationId: string },
-        Sent extends SentDelivery,
+        Sent extends Delivery,
       >(
         send: (message: Message) => Effect.Effect<Sent>
       ) =>

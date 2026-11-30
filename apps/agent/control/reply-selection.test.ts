@@ -9,14 +9,24 @@ const message = (
   replyToMessageId: number | undefined
 ): FakeTelegramMessage => ({ chatId: 1, text, replyToMessageId });
 
-const selectFrom = (arrivals: readonly FakeTelegramMessage[]) => {
+const selectFrom = (
+  arrivals: readonly FakeTelegramMessage[],
+  modelCalledFrom = 0
+) => {
   const queue = [...arrivals];
+  let taken = 0;
   return Effect.runPromise(
     selectReplyTo({
       inputMessageId: 9,
-      take: () => Effect.succeed(Option.fromNullishOr(queue.shift())),
+      take: () =>
+        Effect.sync(() => {
+          const next = queue.shift();
+          taken += next === undefined ? 0 : 1;
+          return Option.fromNullishOr(next);
+        }),
       firstReplyTimeout: "1 second",
       nextPartTimeout: "1 second",
+      replyTurnCalledModel: Effect.sync(() => taken > modelCalledFrom),
     })
   );
 };
@@ -88,6 +98,18 @@ describe("selectReplyTo", () => {
     expect(selection.unprompted.map((part) => part.text)).toEqual([
       "buy the gift",
       "call mom",
+    ]);
+  });
+
+  it("keeps an unquoted Reminder that arrives before the model call apart", async () => {
+    const selection = await selectFrom(
+      [message("buy the gift", undefined), message("answer", undefined)],
+      1
+    );
+
+    expect(selection.replyParts.map((part) => part.text)).toEqual(["answer"]);
+    expect(selection.unprompted.map((part) => part.text)).toEqual([
+      "buy the gift",
     ]);
   });
 });

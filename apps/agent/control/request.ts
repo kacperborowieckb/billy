@@ -166,6 +166,11 @@ export const requestReply = ({
           fakes.nextTelegramMessage.pipe(Effect.timeoutOption(timeout)),
         firstReplyTimeout: replyTimeout,
         nextPartTimeout,
+        replyTurnCalledModel: Effect.sync(() =>
+          callsForMessage().some((call) =>
+            call.lastUserMessage.includes(message)
+          )
+        ),
         answeredWithoutText: Effect.sync(() =>
           answeredWithoutText({
             calls: callsForMessage(),

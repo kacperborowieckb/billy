@@ -40,7 +40,7 @@ const ownerMessage = (messageId: string) => ({
   conversationId,
   channelMessageId: messageId,
   text: `message ${messageId}`,
-  sentAt: new Date().toISOString(),
+  sentAt: "2026-11-30T09:00:00.000Z",
 });
 
 const sendAnswered = (delivery: Delivery) =>
