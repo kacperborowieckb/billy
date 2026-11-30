@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { destinationOf } from "../src/personal-agent/delivery-send.ts";
 import { newestMessageChannel } from "../src/personal-agent/newest-message-channel.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -196,5 +197,25 @@ describe("The newest message of the Owner Channel Conversation", () => {
 
     expect(delivery).toEqual({ _tag: "Confirmed", channelMessageId: "32" });
     expect(recorded).toEqual([undefined]);
+  });
+
+  it("quotes the Owner message when the newest message cannot be read", async () => {
+    const failingRead = Layer.succeed(OwnerChannelConversation, {
+      remember: unused,
+      recordSent: unused,
+      isNewestMessage: () => Effect.die(new Error("storage is not available")),
+      current: unused(),
+    });
+    const destination = await Effect.runPromise(
+      destinationOf({
+        ...ownerMessage("31"),
+        eventId: "event-31",
+        sequence: 1,
+        receivedAt: "2026-11-30T09:00:00.000Z",
+        state: "pending",
+      }).pipe(Effect.provide(failingRead))
+    );
+
+    expect(destination).toEqual({ conversationId, inReplyTo: "31" });
   });
 });

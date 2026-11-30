@@ -74,10 +74,16 @@ export const destinationOf = Effect.fnUntraced(function* destinationOf(
   const ownerConversation = yield* OwnerChannelConversation;
   if (event._tag === "OwnerMessage") {
     const { conversationId, channelMessageId } = event;
-    const answersNewestMessage = yield* ownerConversation.isNewestMessage(
-      conversationId,
-      channelMessageId
-    );
+    const answersNewestMessage = yield* ownerConversation
+      .isNewestMessage(conversationId, channelMessageId)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError(
+            "The newest message was not read, so the reply quotes",
+            cause
+          ).pipe(Effect.as(false))
+        )
+      );
     return answersNewestMessage
       ? { conversationId }
       : { conversationId, inReplyTo: channelMessageId };
