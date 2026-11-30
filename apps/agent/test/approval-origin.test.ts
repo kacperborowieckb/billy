@@ -95,13 +95,28 @@ const approveAndWaitForReply = async (
   await waitForSentAfter(sentBefore, messages);
 };
 
-const replyTrustChangesOf = async (ownerId: string) =>
+const handledPressEventIds = (ownerId: string, presses: number) =>
+  vi.waitFor(async () => {
+    const rows = await runInDurableObject(await agentOf(ownerId), (_, state) =>
+      state.storage.sql
+        .exec<{ event_id: string }>(
+          "SELECT event_id FROM inbox_events WHERE kind = 'ApprovalAnswered' AND state = 'done' ORDER BY sequence"
+        )
+        .toArray()
+    );
+    expect(rows).toHaveLength(presses);
+    return rows.map((row) => row.event_id);
+  });
+
+const replyTrustChangesOf = async (ownerId: string, eventId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       TurnTraces.pipe(
         Effect.flatMap((traces) => traces.readReplies),
         Effect.map((stored) =>
-          stored.map(({ trace }) => trace.trustLevelChange?.toolName ?? null)
+          stored
+            .filter(({ trace }) => trace.eventId === eventId)
+            .map(({ trace }) => trace.trustLevelChange?.toolName ?? null)
         )
       )
     )
@@ -139,7 +154,7 @@ describe("the origin of a Pending Approval", multiTurnTimeout, () => {
 
       await approveAndWaitForReply(userId, approval);
       await pressApprove(userId, approval);
-      await vi.waitFor(() => expect(fakeTelegram.pressAnswers).toHaveLength(2));
+      const [answerEventId] = await handledPressEventIds(ownerId, 2);
 
       expect(fakeMcpServer.calls).toEqual([
         { tool: "create_page", arguments: { title: "New" } },
@@ -149,8 +164,9 @@ describe("the origin of a Pending Approval", multiTurnTimeout, () => {
       const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
       expect(prompt).toContain("hello from the main chat");
       expect(prompt).toContain("Page created");
-      const trustChanges = await replyTrustChangesOf(ownerId);
-      expect(trustChanges.at(-1)).toBe(changes);
+      expect(
+        await replyTrustChangesOf(ownerId, answerEventId as string)
+      ).toEqual([changes]);
     }
   );
 
@@ -198,7 +214,14 @@ describe("the origin of a Pending Approval", multiTurnTimeout, () => {
     );
     await waitForSentAfter(sentBefore);
 
-    expect(fakeMcpServer.calls).toHaveLength(2);
+    const createdPage = { tool: "create_page", arguments: { title: "New" } };
+    expect(fakeMcpServer.calls).toEqual([createdPage, createdPage]);
+    expect(fakeMcpServer.callParams.at(-1)).toMatchObject({
+      requestState: "state-1",
+      inputResponses: {
+        confirm: { action: "accept", content: { choice: "YES" } },
+      },
+    });
     expect(await statesOf(ownerId)).toEqual(["asked", "executed"]);
   });
 });
