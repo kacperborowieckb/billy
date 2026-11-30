@@ -130,7 +130,7 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 Vitest runs three projects.
 
 - `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. Each test file gets isolated storage.
-- `unit`: tests in `test/unit/` run in Node. They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper. A `.sql` import loads as its text, as in the Worker. Put a new test here when it can run in Node: each `worker` test file starts its own Miniflare and loads the whole Worker module graph (about 2.5 seconds of CPU), and a `unit` file costs almost nothing. That fixed cost is most of the time of the `Verify` job.
+- `unit`: tests in `test/unit/` run in Node. They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper. A `.sql` import loads as its text, as in the Worker. Put a new test here when it can run in Node. Each `worker` test file starts its own Miniflare. It also loads the whole Worker module graph, which uses about 2.5 seconds of CPU. A `unit` test file uses almost no time. The start cost of the `worker` files is most of the time of the `Verify` job.
 - `control`: tests in `control/` run in Node and check the control CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
 
 Local fixtures:
