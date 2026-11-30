@@ -69,7 +69,10 @@ describe("Capabilities in the system prompt", () => {
       "A call that waits for Approval gets Approve, Reject, and Details"
     );
     expect(prompt).toContain(
-      "It comes only from a scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up), has the same three buttons, and is only for a change in a connected service."
+      "It has the same three buttons. It comes only from a scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up). It is only for a change in a connected service."
+    );
+    expect(prompt).toContain(
+      "A call inside a scheduled or proactive run gets no such question buttons."
     );
     expect(prompt).toContain(
       "A change in your own data, such as closing an Open Loop, has no button today unless your call of it waits for Approval. So you cannot offer such a change as a button."
