@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -176,6 +177,14 @@ interface SentRun {
   readonly trustLevel: TrustLevel;
 }
 
+const waitingProposalsOf = Effect.fnUntraced(function* waitingProposalsOf(
+  runEventId: string
+) {
+  const pendingApprovals = yield* PendingApprovals;
+  const drafted = yield* pendingApprovals.forTurn(runEventId);
+  return drafted.filter(({ state }) => state === "pending");
+});
+
 const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   marker,
   eventId,
@@ -188,15 +197,22 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
 }: SentRun) {
   const conversation = yield* Conversation;
   const recordedContext = yield* (yield* TurnProgress).turnContextFor(eventId);
+  const proposals = yield* waitingProposalsOf(eventId);
   yield* conversation.append({
     eventId,
     recordedAs,
     rows: [
       {
         kind: "write_back",
-        message: writeBackMessageOf({ marker, text, steps }),
+        message: writeBackMessageOf({
+          marker,
+          text,
+          steps,
+          proposedApprovalLines: proposals.map(({ summary }) => summary),
+        }),
         trustLevel: leastTrusted([
           trustLevel,
+          trustLevelOfParts(proposals),
           trustLevelOfContent([turnContext, inputs, steps, text]),
         ]),
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
@@ -241,10 +257,16 @@ const failureNoticeWriteBackOf = Effect.fnUntraced(
   }
 );
 
+type Commit =
+  | ReturnType<typeof storeFinishedTurn>
+  | ReturnType<typeof writeBackOf>;
+
 export interface TurnSession {
   readonly kind: "MainConversation" | "SideSession";
   readonly request: typeof conversationRequest;
-  readonly commit: typeof storeFinishedTurn;
+  readonly commit: (
+    turn: FinishedTurn
+  ) => Effect.Effect<void, Effect.Error<Commit>, Effect.Services<Commit>>;
   readonly rememberFailureNotice: (
     eventId: string,
     text: string

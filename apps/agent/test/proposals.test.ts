@@ -20,6 +20,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import type { ModelPrompt } from "./fakes.ts";
 import {
   agentOf,
   approvalsOf,
@@ -116,19 +117,45 @@ const pendingProposals = (ownerId: string, count: number) =>
   });
 
 const settledRunEvents = (ownerId: string, state: "done" | "failed") =>
-  vi.waitFor(async () => {
-    const rows = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, durableState) =>
-        durableState.storage.sql
-          .exec(
-            "SELECT event_id FROM inbox_events WHERE kind = 'ScheduleFired' AND state = ?",
-            state
-          )
-          .toArray()
-    );
-    expect(rows).toHaveLength(1);
-  });
+  vi.waitFor(
+    async () => {
+      const rows = await runInDurableObject(
+        await agentOf(ownerId),
+        (_, durableState) =>
+          durableState.storage.sql
+            .exec(
+              "SELECT event_id FROM inbox_events WHERE kind = 'ScheduleFired' AND state = ?",
+              state
+            )
+            .toArray()
+      );
+      expect(rows).toHaveLength(1);
+    },
+    { timeout: 10_000 }
+  );
+
+const writeBacksOf = async (ownerId: string) => {
+  const rows = await runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec<{ trust_level: string; message: string }>(
+        "SELECT trust_level, message FROM conversation_messages WHERE kind = 'write_back'"
+      )
+      .toArray()
+  );
+  return rows.map(({ trust_level, message }) => ({
+    trustLevel: trust_level,
+    content: (JSON.parse(message) as { readonly content: string }).content,
+  }));
+};
+
+const assistantTextsOf = (prompt: ModelPrompt) =>
+  prompt.flatMap((message) =>
+    message.role === "assistant"
+      ? message.content.flatMap((part) =>
+          part.type === "text" ? [part.text] : []
+        )
+      : []
+  );
 
 const buttonsOf = (row: ProposalRow) => [
   { text: "Approve", callback_data: `approve:${row.pending_approval_id}` },
@@ -345,24 +372,45 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
     );
   });
 
-  it("names no tool call as done in the Write-back before the tap", async () => {
+  it("adds each Approval line to the Write-back, and a later Owner message Turn reads it", async () => {
     const ownerId = await runTaskWith(9399, [
       createPage("Plan"),
-      { say: "I can create it, tap Approve." },
+      createPage("Notes"),
+      { say: "I can create both, tap Approve." },
     ]);
     await settledRunEvents(ownerId, "done");
+    const [first, second] = await pendingProposals(ownerId, 2);
+    const [writeBack] = await writeBacksOf(ownerId);
 
-    const [writeBack] = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) =>
-        state.storage.sql
-          .exec<{ message: string }>(
-            "SELECT message FROM conversation_messages WHERE kind = 'write_back'"
-          )
-          .toArray()
+    expect(writeBack?.content).toMatch(
+      /^\[Scheduled Task, [^\]]+\] I can create both, tap Approve\.\n/u
     );
+    expect(writeBack?.content.split("\n")[1]).toBe(
+      `(proposed, waits for the Owner's answer: ${first?.summary}; proposed, waits for the Owner's answer: ${second?.summary})`
+    );
+    expect(writeBack?.trustLevel).toBe("owner");
 
-    expect(writeBack?.message).toContain("I can create it, tap Approve.");
-    expect(writeBack?.message).not.toContain("done in this run");
+    scriptModel([{ say: "The task asked me to." }]);
+    await say(9399, "why do you want to create it?", fakeTelegram.sent.length);
+
+    expect(
+      assistantTextsOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+    ).toContain(writeBack?.content);
+  });
+
+  it("names no Proposal in the Write-back of the failure notice, after the model failed and the draft is gone", async () => {
+    const ownerId = await greetedOwner(9400);
+    scriptModel([
+      createPage("Plan"),
+      ...Array.from({ length: 3 }, () => ({ error: "The gateway is down" })),
+    ]);
+
+    await fireScheduledTask(ownerId);
+    await settledRunEvents(ownerId, "failed");
+    const [writeBack] = await writeBacksOf(ownerId);
+
+    expect(await approvalsOf(ownerId)).toEqual([]);
+    expect(writeBack?.content).toContain("did not run");
+    expect(writeBack?.content).not.toContain("proposed");
   });
 });

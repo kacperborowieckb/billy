@@ -408,7 +408,7 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals
 
-Decision [0052](../decisions/0052-proposals.md), issue #377. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and the fake MCP server:
+Decisions [0052](../decisions/0052-proposals.md) and [0054](../decisions/0054-write-back-names-proposals.md), issues #377 and #376. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and the fake MCP server:
 
 - An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
@@ -416,7 +416,8 @@ Decision [0052](../decisions/0052-proposals.md), issue #377. `test/proposals.tes
 - A `stay_silent` call after a Proposal ends nothing: the run sends its text with the buttons.
 - A failed send leaves no Pending Approval.
 - After the run read an MCP result, a write is denied with the reason of a `blocked` call, with no draft.
-- The Write-back of the run names no change as done.
+- The Write-back of the run names no change as done. It holds `proposed, waits for the Owner's answer` with the Approval line of each Proposal, and a later Owner message Turn gets that row in its request.
+- A run whose model call fails after a draft writes the Write-back of its failure notice with no Proposal.
 
 `test/risk-class.test.ts` decides each write in a Turn with no Owner present: only an `owner` Turn that can propose asks, and every other one is denied, also for a source Connection. The Brief keeps its denials (`test/mcp-side-sessions.test.ts`).
 

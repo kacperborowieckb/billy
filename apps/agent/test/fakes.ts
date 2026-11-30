@@ -355,7 +355,8 @@ export type ScriptedModelStep =
           ) => Record<string, unknown>);
     } & ScriptedUsage);
 
-type ModelPrompt = MockLanguageModelV4["doGenerateCalls"][number]["prompt"];
+export type ModelPrompt =
+  MockLanguageModelV4["doGenerateCalls"][number]["prompt"];
 
 const userTextOf = (message: ModelPrompt[number]) =>
   message.role === "user"
