@@ -11,7 +11,8 @@ const message = (
 
 const selectFrom = (
   arrivals: readonly FakeTelegramMessage[],
-  modelCalledFrom = 0
+  modelCalledFrom = 0,
+  answeredWithoutText = false
 ) => {
   const queue = [...arrivals];
   let taken = 0;
@@ -27,6 +28,7 @@ const selectFrom = (
       firstReplyTimeout: "1 second",
       nextPartTimeout: "1 second",
       replyTurnCalledModel: Effect.sync(() => taken > modelCalledFrom),
+      answeredWithoutText: Effect.succeed(answeredWithoutText),
     })
   );
 };
@@ -108,6 +110,19 @@ describe("selectReplyTo", () => {
     );
 
     expect(selection.replyParts.map((part) => part.text)).toEqual(["answer"]);
+    expect(selection.unprompted.map((part) => part.text)).toEqual([
+      "buy the gift",
+    ]);
+  });
+
+  it("keeps an unquoted Reminder apart after a reaction or silence", async () => {
+    const selection = await selectFrom(
+      [message("buy the gift", undefined)],
+      0,
+      true
+    );
+
+    expect(selection.replyParts).toEqual([]);
     expect(selection.unprompted.map((part) => part.text)).toEqual([
       "buy the gift",
     ]);

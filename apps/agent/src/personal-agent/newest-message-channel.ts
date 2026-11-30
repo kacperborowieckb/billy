@@ -32,6 +32,19 @@ export const newestMessageChannel = Layer.effect(
                   Effect.logError(
                     "The newest message was not recorded after a send",
                     cause
+                  ).pipe(
+                    Effect.andThen(
+                      ownerConversation.recordSent(
+                        message.conversationId,
+                        undefined
+                      )
+                    ),
+                    Effect.catchCause((clearCause) =>
+                      Effect.logError(
+                        "The newest message was not cleared after a failed record",
+                        clearCause
+                      )
+                    )
                   )
                 )
               )

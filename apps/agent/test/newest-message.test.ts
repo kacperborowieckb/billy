@@ -99,8 +99,8 @@ describe("The newest message of the Owner Channel Conversation", () => {
     const newest = await inAgent(
       "newest-later-owner-message",
       Effect.gen(function* scenario() {
-        yield* receiveEvent(ownerMessage("31"));
-        yield* receiveEvent(ownerMessage("33"));
+        yield* receiveEvent(ownerMessage("31", "2026-11-30T09:00:01.000Z"));
+        yield* receiveEvent(ownerMessage("33", "2026-11-30T09:00:02.000Z"));
         return yield* newestOf(["31", "33"]);
       })
     );
@@ -153,10 +153,29 @@ describe("The newest message of the Owner Channel Conversation", () => {
     expect(newest).toEqual({ afterLate: [], afterNext: ["34"] });
   });
 
-  it("keeps a confirmed send confirmed when the newest message is not recorded", async () => {
+  it("follows arrival order for Owner messages with the same send time", async () => {
+    const newest = await inAgent(
+      "newest-same-second",
+      Effect.gen(function* scenario() {
+        yield* receiveEvent(ownerMessage("31", "2026-11-30T09:00:05.000Z"));
+        yield* receiveEvent(ownerMessage("33", "2026-11-30T09:00:05.000Z"));
+        return yield* newestOf(["31", "33"]);
+      })
+    );
+
+    expect(newest).toEqual(["33"]);
+  });
+
+  it("keeps a confirmed send confirmed and clears the newest message when its record fails", async () => {
+    const recorded: (string | undefined)[] = [];
     const failingRecord = Layer.succeed(OwnerChannelConversation, {
       remember: unused,
-      recordSent: () => Effect.die(new Error("storage is not available")),
+      recordSent: (_conversationId, channelMessageId) =>
+        channelMessageId === undefined
+          ? Effect.sync(() => {
+              recorded.push(channelMessageId);
+            })
+          : Effect.die(new Error("storage is not available")),
       isNewestMessage: unused,
       current: unused(),
     });
@@ -176,5 +195,6 @@ describe("The newest message of the Owner Channel Conversation", () => {
     );
 
     expect(delivery).toEqual({ _tag: "Confirmed", channelMessageId: "32" });
+    expect(recorded).toEqual([undefined]);
   });
 });

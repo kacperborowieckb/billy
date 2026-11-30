@@ -64,7 +64,8 @@ export const selectReplyTo = Effect.fnUntraced(function* selectReplyTo({
     } else if (
       replyToMessageId === undefined &&
       quotedParts.length === 0 &&
-      (yield* replyTurnCalledModel)
+      (yield* replyTurnCalledModel) &&
+      !(yield* answeredWithoutText)
     ) {
       unquotedParts.push(next.value);
     } else {

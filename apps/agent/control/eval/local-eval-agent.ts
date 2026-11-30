@@ -4,6 +4,7 @@ import type {
   AgentObservation,
   Exchange,
   JudgeResult,
+  ObservedToolCall,
 } from "../../eval/eval-contract.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import {
@@ -50,6 +51,19 @@ export type EvalRun = Readonly<Record<OwnerLabel, OwnerRun>>;
 
 const firstTelegramUserId = 1001;
 const firstMessageId = 1;
+
+const withoutTextOutcomeTools: ReadonlySet<string> = new Set([
+  "react",
+  "stay_silent",
+]);
+
+const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
+  toolCalls.filter(
+    (call) =>
+      withoutTextOutcomeTools.has(call.name) &&
+      !call.failed &&
+      call.output.includes('"outcome"')
+  ).length;
 
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
@@ -112,6 +126,9 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       const messageId = nextMessageId;
       nextMessageId += 1;
       const sentBeforeInput = telegram.sentTelegramMessages().length;
+      const outcomesBeforeInput = withoutTextOutcomeCount(
+        (yield* client.observe(ownerId)).toolCalls
+      );
       const webhook = yield* sendTelegramUpdate({
         workerUrl,
         webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
@@ -137,17 +154,21 @@ export const startLocalEvalAgent = Effect.fnUntraced(
           detail: `${webhook.status} ${webhook.text}`,
         });
       }
-      yield* client.settled(ownerId, event.text);
+      const settled = yield* client.settled(ownerId, event.text);
+      const answeredWithoutText =
+        withoutTextOutcomeCount(settled.toolCalls) > outcomesBeforeInput;
       return {
         ownerText: event.text,
         ...(event.forwardedFrom === undefined
           ? {}
           : { forwardedFrom: event.forwardedFrom }),
-        agentReply: replyAfter(
-          telegram.sentTelegramMessages().slice(sentBeforeInput),
-          userId,
-          messageId
-        ),
+        agentReply: answeredWithoutText
+          ? null
+          : replyAfter(
+              telegram.sentTelegramMessages().slice(sentBeforeInput),
+              userId,
+              messageId
+            ),
       } satisfies Exchange;
     });
 
