@@ -28,6 +28,11 @@ const directoryMigrations = await readD1Migrations({
 const isNodeBuiltin = (id: string) =>
   id.startsWith("node:") || builtinModules.includes(id);
 
+const sqlModuleOf = (sql: string) => ({
+  code: `export default ${JSON.stringify(sql)};`,
+  map: null,
+});
+
 export default defineConfig({
   test: {
     projects: [
@@ -46,6 +51,7 @@ export default defineConfig({
         test: {
           name: "worker",
           include: ["test/**/*.test.ts"],
+          exclude: ["test/unit/**"],
           setupFiles: ["./test/apply-migrations.ts"],
           provide: { directoryMigrations },
           deps: {
@@ -62,11 +68,38 @@ export default defineConfig({
                   "drizzle-orm/sqlite-core",
                   "@effect/sql-d1",
                   "@effect/sql-sqlite-do",
+                  "ai",
+                  "ai/test",
+                  "zod",
+                  "agents/lifecycle",
+                  "agents/mcp/client",
+                  "agents/mcp/do-oauth-client-provider",
+                  "@modelcontextprotocol/client",
+                  "@cfworker/json-schema",
+                  "@ai-sdk/openai-compatible",
+                  "effect/testing",
+                  "effect/sql/SqlError",
+                  "drizzle-orm/effect-core",
                 ],
                 rolldownOptions: { external: isNodeBuiltin },
               },
             },
           },
+        },
+      },
+      {
+        plugins: [
+          {
+            name: "sql-as-text",
+            enforce: "pre",
+            transform: (code: string, id: string) =>
+              id.endsWith(".sql") ? sqlModuleOf(code) : undefined,
+          },
+        ],
+        test: {
+          name: "unit",
+          include: ["test/unit/**/*.test.ts"],
+          environment: "node",
         },
       },
       {

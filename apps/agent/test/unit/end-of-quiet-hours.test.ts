@@ -1,8 +1,8 @@
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { endOfQuietHours } from "../src/time/quiet-hours.ts";
-import type { QuietHours } from "../src/time/quiet-hours.ts";
+import { endOfQuietHours } from "../../src/time/quiet-hours.ts";
+import type { QuietHours } from "../../src/time/quiet-hours.ts";
 
 const overnight: QuietHours = { start: "22:00", end: "08:00" };
 const daytime: QuietHours = { start: "13:00", end: "15:00" };

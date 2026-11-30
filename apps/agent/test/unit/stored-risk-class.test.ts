@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { JournalRecordSchema } from "../src/journal/journal.ts";
+import { JournalRecordSchema } from "../../src/journal/journal.ts";
 
 const RecordJsonSchema = Schema.fromJsonString(JournalRecordSchema);
 

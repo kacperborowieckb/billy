@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
-import { McpServerConnector } from "../src/mcp/mcp-server-connector.ts";
+import { toolCopyOf } from "../../src/mcp/mcp-hub-results.ts";
+import { McpServerConnector } from "../../src/mcp/mcp-server-connector.ts";
 import {
   fingerprintedMcpCopiesOf,
   mcpCallFingerprintOf,
-} from "../src/mcp/mcp-tool-fingerprint.ts";
-import { revokeTokens } from "../src/mcp/oauth-token-revocation.ts";
+} from "../../src/mcp/mcp-tool-fingerprint.ts";
+import { revokeTokens } from "../../src/mcp/oauth-token-revocation.ts";
 
 interface FakeConnection {
   connectionState: "ready";

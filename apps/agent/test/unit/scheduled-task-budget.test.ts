@@ -2,11 +2,11 @@ import { DateTime, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect, it } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
-import { scheduledTaskTokensSpentToday } from "../src/personal-agent/scheduled-task-budget.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { startOfLocalDay } from "../src/time/start-of-local-day.ts";
+import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
+import { UsageLedger } from "../../src/model-gateway/usage-ledger.ts";
+import { scheduledTaskTokensSpentToday } from "../../src/personal-agent/scheduled-task-budget.ts";
+import { OwnerPreferences } from "../../src/preferences/owner-preferences.ts";
+import { startOfLocalDay } from "../../src/time/start-of-local-day.ts";
 
 const { scheduledTaskDailyTokenBudget } = defaultBehaviorConfig;
 

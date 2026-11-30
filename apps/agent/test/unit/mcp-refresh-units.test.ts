@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { KeyedQueue } from "../src/mcp/keyed-queue.ts";
+import { KeyedQueue } from "../../src/mcp/keyed-queue.ts";
 import {
   authorizedFetch,
   isInsufficientScope,
-} from "../src/mcp/mcp-authorized-fetch.ts";
-import { McpCallGateway } from "../src/mcp/mcp-call-gateway.ts";
-import type { McpConnectionHealth } from "../src/mcp/mcp-connection-health.ts";
-import type { McpConnectionLedger } from "../src/mcp/mcp-connection-ledger.ts";
-import { McpRefreshUnavailableError } from "../src/mcp/mcp-refresh-unavailable-error.ts";
-import { McpToolCopySync } from "../src/mcp/mcp-tool-copy-sync.ts";
-import type { McpToolCopy } from "../src/mcp/mcp-tool-copy.ts";
+} from "../../src/mcp/mcp-authorized-fetch.ts";
+import { McpCallGateway } from "../../src/mcp/mcp-call-gateway.ts";
+import type { McpConnectionHealth } from "../../src/mcp/mcp-connection-health.ts";
+import type { McpConnectionLedger } from "../../src/mcp/mcp-connection-ledger.ts";
+import { McpRefreshUnavailableError } from "../../src/mcp/mcp-refresh-unavailable-error.ts";
+import { McpToolCopySync } from "../../src/mcp/mcp-tool-copy-sync.ts";
+import type { McpToolCopy } from "../../src/mcp/mcp-tool-copy.ts";
 
 const challenged = (status: number, challenge: string) =>
   new Response(null, { status, headers: { "WWW-Authenticate": challenge } });

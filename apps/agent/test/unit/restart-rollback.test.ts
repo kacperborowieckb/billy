@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   JournalRecordSchema,
   answeringTurnEventIdOf,
-} from "../src/journal/journal.ts";
-import type { JournalEntry } from "../src/journal/journal.ts";
-import { deliveryStateOfEntries } from "../src/personal-agent/delivery.ts";
-import { ReplyTurnTraceSchema } from "../src/tracing/turn-trace.ts";
+} from "../../src/journal/journal.ts";
+import type { JournalEntry } from "../../src/journal/journal.ts";
+import { deliveryStateOfEntries } from "../../src/personal-agent/delivery.ts";
+import { ReplyTurnTraceSchema } from "../../src/tracing/turn-trace.ts";
 
 const eventId = "turn-event";
 

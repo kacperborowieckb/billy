@@ -5,21 +5,21 @@ import { describe, expect, it } from "vitest";
 import {
   conversationEntryOf,
   failedStatus,
-} from "../src/approval/approval-status.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
-import { markUntrustedContent } from "../src/notes/note.ts";
-import type { TrustLevel } from "../src/notes/note.ts";
-import { untrustedContentStub } from "../src/personal-agent/conversation-stubs.ts";
-import { replied, storedFormOf } from "../src/personal-agent/stored-turn.ts";
-import { holdsOnlyStubs } from "../src/personal-agent/stub-reply.ts";
+} from "../../src/approval/approval-status.ts";
+import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
+import { testMcpCatalogEntry } from "../../src/mcp/mcp-test-catalog.ts";
+import { markUntrustedContent } from "../../src/notes/note.ts";
+import type { TrustLevel } from "../../src/notes/note.ts";
+import { untrustedContentStub } from "../../src/personal-agent/conversation-stubs.ts";
+import { replied, storedFormOf } from "../../src/personal-agent/stored-turn.ts";
+import { holdsOnlyStubs } from "../../src/personal-agent/stub-reply.ts";
 import {
   removedInputStub,
   storedCallIdOf,
-} from "../src/personal-agent/tool-call-stubs.ts";
-import { assistantPartsOf } from "../src/personal-agent/tool-steps.ts";
-import type { RecordedTurnContext } from "../src/personal-agent/turn-progress.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
+} from "../../src/personal-agent/tool-call-stubs.ts";
+import { assistantPartsOf } from "../../src/personal-agent/tool-steps.ts";
+import type { RecordedTurnContext } from "../../src/personal-agent/turn-progress.ts";
+import { Redactor } from "../../src/tracing/redactor.ts";
 
 const redactor = Effect.runSync(
   Redactor.pipe(Effect.provide(Redactor.layer([])))

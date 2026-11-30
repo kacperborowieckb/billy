@@ -1,7 +1,7 @@
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
+import { instantOfLocalDueTime } from "../../src/time/local-due-time.ts";
 
 const instantIn = (zoneName: string, local: string) => {
   const zone = DateTime.zoneMakeNamed(zoneName);

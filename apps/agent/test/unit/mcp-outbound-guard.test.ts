@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   guardedFetch,
   refusedReasonOf,
-} from "../src/mcp/mcp-outbound-guard.ts";
+} from "../../src/mcp/mcp-outbound-guard.ts";
 
 const refused = (url: string, allowed: readonly string[] = []) =>
   refusedReasonOf(new URL(url), allowed) !== undefined;

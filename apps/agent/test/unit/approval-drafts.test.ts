@@ -5,19 +5,19 @@ import {
   failedStatus,
   maxFailureReasonLength,
   maxStatusLength,
-} from "../src/approval/approval-status.ts";
+} from "../../src/approval/approval-status.ts";
 import {
   fitsOneApprovalRow,
   maxSummaryLength,
-} from "../src/approval/approval-summary.ts";
-import { holdsOperatorSecret } from "../src/approval/draft-approval.ts";
+} from "../../src/approval/approval-summary.ts";
+import { holdsOperatorSecret } from "../../src/approval/draft-approval.ts";
 import {
   allAnsweredNotice,
   approvalBlocksOf,
   editedApprovalBlockOf,
-} from "../src/channels/telegram/approval-keyboard.ts";
-import { telegramTextLimit } from "../src/channels/telegram/telegram-send.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
+} from "../../src/channels/telegram/approval-keyboard.ts";
+import { telegramTextLimit } from "../../src/channels/telegram/telegram-send.ts";
+import { Redactor } from "../../src/tracing/redactor.ts";
 
 const redactorWith = (secrets: readonly string[]) =>
   Effect.runSync(Redactor.pipe(Effect.provide(Redactor.layer(secrets))));

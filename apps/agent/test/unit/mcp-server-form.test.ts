@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { maxServerQuestionStatusLength } from "../src/approval/approval-status.ts";
-import { approvalBlocksOf } from "../src/channels/telegram/approval-keyboard.ts";
-import { approvalTextLimit } from "../src/channels/telegram/telegram-send.ts";
-import { serverQuestionFormOf } from "../src/mcp/mcp-server-form.ts";
-import { maxServerQuestionSummaryLength } from "../src/mcp/mcp-server-question-call.ts";
+import { maxServerQuestionStatusLength } from "../../src/approval/approval-status.ts";
+import { approvalBlocksOf } from "../../src/channels/telegram/approval-keyboard.ts";
+import { approvalTextLimit } from "../../src/channels/telegram/telegram-send.ts";
+import { serverQuestionFormOf } from "../../src/mcp/mcp-server-form.ts";
+import { maxServerQuestionSummaryLength } from "../../src/mcp/mcp-server-question-call.ts";
 import {
   serverChoiceLabelOf,
   serverQuestionLineOf,
   fitsOneMessage,
   maxServerQuestionLineLength,
   shownServerQuestionOf,
-} from "../src/mcp/mcp-server-question-text.ts";
+} from "../../src/mcp/mcp-server-question-text.ts";
 
 const formOf = (
   properties: Record<string, unknown>,
