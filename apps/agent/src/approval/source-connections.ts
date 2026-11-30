@@ -1,7 +1,9 @@
 import type { ModelMessage } from "ai";
 
-import { mcpConnectionOfCall } from "../mcp/mcp-connection-of-call.ts";
+import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
+import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import type { ResultSources } from "./result-sources.ts";
 
 export interface ToolResultOfTurn {
   readonly toolCallId: string;
@@ -39,6 +41,13 @@ export const toolResultsOf = (
   });
 };
 
+const declaredResultSources: ReadonlyMap<string, ResultSources> = new Map(
+  [callMcpToolResultSources, findMcpToolsResultSources].map((declared) => [
+    declared.toolName,
+    declared,
+  ])
+);
+
 export const mergedSourceConnections = (
   lists: readonly (readonly string[])[]
 ): readonly string[] => [...new Set(lists.flat())].toSorted();
@@ -53,7 +62,8 @@ export const sourceConnectionsOfResults = (
   mergedSourceConnections(
     results
       .filter((result) => holdsUntrustedContent(result.output))
-      .map(({ toolName, input, output }) =>
-        mcpConnectionOfCall(toolName, input, output)
+      .map(
+        ({ toolName, input, output }) =>
+          declaredResultSources.get(toolName)?.sourcesOf(input, output) ?? []
       )
   );

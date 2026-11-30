@@ -1,11 +1,13 @@
 import type { JSONValue } from "ai";
 import { Effect, Schema } from "effect";
 
+import { resultSources } from "../approval/result-sources.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { isPinnedMcpTool } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { untrustedFoundConnectionsOf } from "./mcp-found-connections.ts";
 import type { McpToolCopy } from "./mcp-tool-copy.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
@@ -38,6 +40,15 @@ const FindMcpToolsInput = Schema.Struct({
       })
     )
   ),
+});
+
+export const findMcpToolsResultSources = resultSources({
+  toolName: findMcpToolsToolName,
+  inputSchema: FindMcpToolsInput,
+  sourcesOf: ({ connection }, output) =>
+    connection === undefined
+      ? untrustedFoundConnectionsOf(output).map((found) => found.connection)
+      : [connection],
 });
 
 const words = (text: string) =>
