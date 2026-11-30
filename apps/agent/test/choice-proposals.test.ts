@@ -95,7 +95,7 @@ const actionRunsOf = (ownerId: string) =>
 const openLoopStatesOf = async (ownerId: string) => {
   const rows = await rowsOf<{ open_loop_state: string }>(
     ownerId,
-    "SELECT open_loop_state FROM notes ORDER BY captured_at, note_id"
+    "SELECT open_loop_state FROM notes ORDER BY rowid"
   );
   return rows.map((row) => row.open_loop_state);
 };
@@ -103,7 +103,7 @@ const openLoopStatesOf = async (ownerId: string) => {
 const noteIdsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ note_id: string }>(
     ownerId,
-    "SELECT note_id FROM notes ORDER BY captured_at, note_id"
+    "SELECT note_id FROM notes ORDER BY rowid"
   );
   return rows.map((row) => row.note_id);
 };
