@@ -518,6 +518,41 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("All four are dropped.");
   });
 
+  it("does not report a second close with another reason as done", async () => {
+    const ownerId = await ownerWithTasks(8832, "task a");
+    const noteId = await noteIdOf(ownerId, "task a");
+    scriptModel([
+      {
+        callTool: makeProposalToolName,
+        input: {
+          choices: [
+            choice("Close it", closeAction(noteId), {
+              tool: closeOpenLoopToolName,
+              input: { noteId, reason: "done" },
+            }),
+          ],
+        },
+      },
+      { say: "Offer." },
+    ]);
+    await say(8832, ownerId, "what is old?");
+    const [proposal] = await approvalsOf(ownerId);
+    scriptModel([{ say: "It is closed as dropped only." }]);
+
+    await tap({ userId: 8832, ownerId, proposal: proposal as ProposalRow });
+
+    expect(await actionRunsOf(ownerId)).toEqual([
+      { action_index: 0, state: "executed" },
+      { action_index: 1, state: "failed" },
+    ]);
+    expect(await journalOf(ownerId, "OpenLoopClosed")).toMatchObject([
+      { noteId, reason: "dropped" },
+    ]);
+    expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
+      '- Failed: Close the Open Loop of Note "task a" as done'
+    );
+  });
+
   it("stops at the first action that fails and says what ran, what failed, and what did not run", async () => {
     const texts = ["task a", "task b", "task c", "task d"];
     const { ownerId, proposal, noteIds } = await offeredAllTo(8831, texts);

@@ -436,6 +436,7 @@ Decisions [0058](../decisions/0058-choice-proposals.md), [0059](../decisions/005
 - Code that seeds the storage with three actions in one Choice shows that they run in order and stop at the first failure.
 - A Proposal with four actions shows one line for each action, in the order of the call. One tap runs each action one time in that order, the message shows `Done` for each, and the reply Turn gets all four calls. A second tap runs nothing.
 - When the second of four actions fails, the message shows `Done`, `Failed`, and two times `Did not run`, and the input of the reply Turn names the two actions that did not run, with no call of them.
+- Two closes of one Open Loop with different reasons: the first runs, the second is `Failed`, and one `OpenLoopClosed` entry holds the first reason.
 
 `test/choice-proposal-runs.test.ts` seeds a Proposal with three calls of the fake MCP server through the real draft and checks the second call: an error, a time limit, and a Server Question each stop the run, and a reset during it (a Restart) makes it `unconfirmed`. In each case the third call is never sent, the message and the reply Turn say so, and a second tap and a second alarm send no call again.
 
