@@ -7,9 +7,11 @@ import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
 import {
-  looksLikeCodeButton,
-  mixesLookAlikeAlphabets,
-} from "./code-button-labels.ts";
+  DifferentChoiceNamesSchema,
+  OneAlphabetPerWordNameSchema,
+  SizedChoiceNameSchema,
+  UnlikeCodeButtonNameSchema,
+} from "./choice-name-schemas.ts";
 import {
   CallRefused,
   checkedCallOf,
@@ -30,7 +32,6 @@ import {
   maxChoicesPerProposal,
   shownProposalLinesOf,
 } from "./proposal.ts";
-import type { ProposalChoice } from "./proposal.ts";
 
 const notMade = (reason: string) =>
   `No Proposal was made, and nothing waits for the Owner. ${reason}`;
@@ -89,6 +90,15 @@ export const proposalTooLongRefusal = notMade(
 
 const refusedWith = (reason: string) => new CallRefused({ reason });
 
+const decodedOrRefused = <Decoded>(
+  schema: Schema.Decoder<Decoded>,
+  input: unknown,
+  refusal: string
+) =>
+  Schema.decodeUnknownEffect(schema)(input).pipe(
+    Effect.mapError(() => refusedWith(refusal))
+  );
+
 const checkedNameOf = Effect.fnUntraced(function* checkedNameOf(
   requestedName: string
 ) {
@@ -97,16 +107,17 @@ const checkedNameOf = Effect.fnUntraced(function* checkedNameOf(
   if (holdsOperatorSecret(redactor, [requestedName, name])) {
     return yield* refusedWith(secretChoiceNameRefusal);
   }
-  if (name === "" || [...name].length > maxChoiceNameCharacters) {
-    return yield* refusedWith(choiceNameRefusal);
-  }
-  if (looksLikeCodeButton(name)) {
-    return yield* refusedWith(codeButtonNameRefusal);
-  }
-  if (mixesLookAlikeAlphabets(name)) {
-    return yield* refusedWith(mixedAlphabetNameRefusal);
-  }
-  return name;
+  yield* decodedOrRefused(SizedChoiceNameSchema, name, choiceNameRefusal);
+  yield* decodedOrRefused(
+    UnlikeCodeButtonNameSchema,
+    name,
+    codeButtonNameRefusal
+  );
+  return yield* decodedOrRefused(
+    OneAlphabetPerWordNameSchema,
+    name,
+    mixedAlphabetNameRefusal
+  );
 });
 
 interface ActionCheck {
@@ -151,15 +162,6 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   };
 });
 
-const decodedOrRefused = <Decoded>(
-  schema: Schema.Decoder<Decoded>,
-  input: unknown,
-  refusal: string
-) =>
-  Schema.decodeUnknownEffect(schema)(input).pipe(
-    Effect.mapError(() => refusedWith(refusal))
-  );
-
 const requestedChoicesOf = Effect.fnUntraced(function* requestedChoicesOf(
   input: unknown
 ) {
@@ -196,12 +198,6 @@ const checkedChoiceOf = Effect.fnUntraced(function* checkedChoiceOf(
   };
 });
 
-const comparedNameOf = (name: string) => name.normalize("NFKC").toLowerCase();
-
-const namesDiffer = (choices: readonly ProposalChoice[]) =>
-  new Set(choices.map(({ name }) => comparedNameOf(name))).size ===
-  choices.length;
-
 const checkedProposalOf = Effect.fnUntraced(function* checkedProposalOf(
   check: ActionCheck,
   input: unknown
@@ -213,9 +209,11 @@ const checkedProposalOf = Effect.fnUntraced(function* checkedProposalOf(
     { concurrency: 1 }
   );
   const choices = checked.map(({ choice }) => choice);
-  if (!namesDiffer(choices)) {
-    return yield* refusedWith(doubleChoiceNameRefusal);
-  }
+  yield* decodedOrRefused(
+    DifferentChoiceNamesSchema,
+    choices.map(({ name }) => name),
+    doubleChoiceNameRefusal
+  );
   if (!fitsOneApprovalRow(shownProposalLinesOf({ choices }))) {
     return yield* refusedWith(proposalTooLongRefusal);
   }
