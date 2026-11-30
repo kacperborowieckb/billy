@@ -20,6 +20,7 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
   fakeMcpServer,
   fakeMetrics,
@@ -778,6 +779,59 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
       await pendingProposals(ownerId, limit);
       expect(toolOutputOf(refusedTool)).toContain(proposalLimitRefusal(limit));
       expect(fakeMcpServer.calls).toEqual([]);
+    }
+  );
+
+  it.each([
+    {
+      name: "a follow-up of the agent",
+      userId: 7622,
+      flag: {},
+      setBy: "agent",
+      lineStart: "Set a follow-up, ",
+    },
+    {
+      name: "a Schedule of the Owner when the call says that the Owner asked",
+      userId: 7623,
+      flag: { ownerAskedForSchedule: true },
+      setBy: "owner",
+      lineStart: "Set Scheduled Task ",
+    },
+  ])(
+    "stores an offered Schedule after the tap as $name",
+    async ({ userId, flag, setBy, lineStart }) => {
+      const prompt = "Check the library book";
+      const { ownerId, proposal } = await briefOffering(userId, (noteId) => [
+        offerOf(
+          choice("Check later", {
+            tool: setScheduleToolName,
+            input: {
+              action: { _tag: "RunPrompt", prompt },
+              localDueTime: "2099-01-01T09:00",
+              openLoopIds: [noteId],
+              ...flag,
+            },
+          })
+        ),
+        { say: proposalText },
+      ]);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(lineStart);
+      scriptModel([{ say: "It is set." }]);
+
+      await press(
+        userId,
+        `choose0:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
+      );
+      await handledPresses(ownerId, 1);
+
+      expect(
+        await sqlIn(
+          ownerId,
+          "SELECT set_by FROM schedules WHERE text = ?",
+          prompt
+        )
+      ).toEqual([{ set_by: setBy }]);
     }
   );
 

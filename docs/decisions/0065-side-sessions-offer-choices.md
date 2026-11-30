@@ -21,6 +21,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - **Who can offer.** `make_proposal` is also in a Scheduled Task Turn and in a Proactive Turn (the Brief and a Follow-up). Compaction and the reviewer get no tool.
 - **Action tools.** A Side Session has the action tools of an Owner message Turn, also `call_mcp_tool` with the rules of [0064](0064-service-calls-as-actions.md), and also a tool that the run cannot call directly, such as a close of an Open Loop in a Scheduled Task Turn. Code takes them from the tool set of a tap: the main Conversation tools with no Owner message Burst. So the draft and the tap resolve one action in the same way, and a new Note is refused at the draft because it has no Owner message as its source.
 - **Server Question.** A direct call of a Side Session still makes none. A tap of a service action can make one, because the Owner is present at the tap ([0064](0064-service-calls-as-actions.md)).
+- **Offered Schedule.** `set_schedule` as an action follows the rules of a tap, not the rules of the run. A call with Open Loops and no `ownerAskedForSchedule` is a follow-up that the agent set, and its line says so. Each other offered Schedule is a Schedule of the Owner, because the Owner sets it with the tap. A direct call in a Proactive Turn always sets a follow-up.
 - **Open Loops.** A Scheduled Task Turn can list Open Loops, so that it can offer to close the stale ones.
 - **Nothing runs before a tap.** This is true at each Trust Level. An `untrusted` Proposal gets the reviews of 0061.
 - **Limit.** `maxProposalsPerRun` counts the Proposals of both mechanisms in one run.
@@ -33,11 +34,13 @@ The Brief and a Scheduled Task find old Open Loops and could only name them. The
 ## Rejected options
 
 - **Resolve actions with the tools of the run.** A Proactive Turn sets only follow-ups with `set_schedule`, so the draft would refuse or describe a call that the tap runs in another way.
+- **Keep each offered Schedule of a Proactive Turn a follow-up.** The Brief could then not offer a Reminder, which the run cannot set itself.
 - **Give a Scheduled Task Turn the local change tools.** A scheduled run would change data while the Owner is away.
 - **Remove `capture_note` from the actions of a Side Session.** It needs a second list of action tools. The refusal gives the reason.
 
 ## Known limits
 
+- The model can set `ownerAskedForSchedule` in an offered call of a run in which the Owner asked for nothing. After the tap, that Schedule also runs in Quiet Hours and does not count against the Budget. Its line does not say follow-up.
 - The schema of `make_proposal` adds input tokens to each Side Session, which count against the daily token Budgets.
 - A Side Session does not list the open Approvals, so it can offer again a change that an earlier Proposal still offers.
 - No real model run shows when a real model offers in a run ([0037](0037-agent-merge-and-automations.md)).

@@ -517,6 +517,7 @@ Decision [0065](../decisions/0065-side-sessions-offer-choices.md), issue #402. A
 - The Brief and a Follow-up offer two Choices with `make_proposal`: the message carries one button for each, the origin names the run and the Proactive Message, and nothing changes before a tap.
 - A tap on a Choice with an action records `acted`. A tap on a Choice with no action and a tap on Reject record `replied`.
 - A Brief offers a `call_mcp_tool` action: the server gets no call before the tap and one call after it, also after a second tap.
+- A Brief offers a Schedule for an Open Loop: after the tap it is a follow-up that the agent set, and with `ownerAskedForSchedule` it is a Schedule of the Owner. The line says follow-up only for the first one.
 - The Proposals of `make_proposal` and the MCP writes share one limit, in each order.
 - A new Note as an action is refused with the reason of `capture_note`, and nothing is stored.
 - In a Brief that read an MCP result, the reviewer checks the action one time: `allow` and `ask` store an `untrusted` Proposal, `refuse` stores nothing, and nothing changes.
