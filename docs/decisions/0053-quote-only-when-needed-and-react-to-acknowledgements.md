@@ -35,3 +35,4 @@ Code knows what came between the Owner message and the reply, with two known exc
 - The Owner still sees quotes they did not need, or misses a quote. Read the Journal and the Telegram message ids of that exchange.
 - Two weeks after this ships (2026-12-14), the Traces show that the model reacts to questions, or picks the same emoji most of the time.
 - A second Channel numbers or edits messages in a way that makes "the newest message" unclear.
+- A deploy is rolled back and then upgraded again. The older version does not record the newest message. After the upgrade, one reply can miss its quote. Clear `newest_message_id` when that happens.

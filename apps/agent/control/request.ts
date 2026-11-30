@@ -13,6 +13,7 @@ import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
 import { readFailures, renderFailures } from "./failures.ts";
+import { withoutBurstLabel } from "./fake-completion.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 import { startLocalFakes } from "./local-fakes.ts";
@@ -186,7 +187,14 @@ export const requestReply = ({
         firstReplyTimeout: replyTimeout,
         nextPartTimeout,
         replyTurnCalledModel: Effect.sync(() =>
-          fakes.modelRequestOwnerTexts().slice(requestsBefore).includes(message)
+          fakes
+            .modelRequestOwnerTexts()
+            .slice(requestsBefore)
+            .some(
+              (ownerText) =>
+                ownerText === message ||
+                withoutBurstLabel(ownerText) === message
+            )
         ),
         answeredWithoutText: Effect.sync(() =>
           answeredWithoutText({
