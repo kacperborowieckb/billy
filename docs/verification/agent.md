@@ -408,7 +408,7 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals
 
-Decision [0052](../decisions/0052-proposals.md), issues #377 and #376. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and the fake MCP server:
+Decisions [0052](../decisions/0052-proposals.md) and [0054](../decisions/0054-write-back-names-proposals.md), issues #377 and #376. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and the fake MCP server:
 
 - An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
