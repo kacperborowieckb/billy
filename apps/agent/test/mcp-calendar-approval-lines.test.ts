@@ -1,0 +1,386 @@
+import { runInDurableObject } from "cloudflare:test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { textResult } from "../control/fake-mcp-options.ts";
+import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
+import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
+import {
+  answerCalendarTool,
+  fakeCalendarEventIds,
+  fakeCalendarTeamId,
+} from "../control/mcp-flow/fake-calendar.ts";
+import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import {
+  fakeMcpLimits,
+  fakeMcpServer,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import {
+  agentOf,
+  approvalsOf,
+  askForCall,
+  mcpCallOf,
+  ownerWithConnection,
+  pressApprove,
+  say,
+  waitForSentAfter,
+} from "./mcp-approval-flow.ts";
+import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+
+const { dentist, planning } = fakeCalendarEventIds;
+
+const calendarCall = (tool: string, args: Record<string, unknown>) =>
+  mcpCallOf(calendarCatalogEntry.catalogId, tool, args);
+
+const deleteEvent = (eventId: string) =>
+  calendarCall("delete_event", { eventId });
+
+const named = (name: string) => textResult(JSON.stringify({ summary: name }));
+
+const answerEveryReadWith = (answer: ReturnType<typeof textResult>) => {
+  fakeMcpServer.answerWith((name) =>
+    name === "get_event" ? answer : undefined
+  );
+};
+
+const shownLine = () => fakeTelegram.sent.at(-1)?.body.text;
+
+const waitingLine = (line: string) => `This waits for your Approval:\n${line}`;
+
+const unreadDeleteLine = (eventId: string) =>
+  `Google Calendar: delete event "${eventId}" (code could not read the event name)`;
+
+const readCalls = () => fakeMcpServer.calls.map((call) => call.tool);
+
+const everyPrompt = () =>
+  JSON.stringify(fakeModel.doGenerateCalls.map((call) => call.prompt));
+
+const storedValues = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'"
+      )
+      .toArray()
+      .flatMap(({ name }) =>
+        state.storage.sql
+          .exec(`SELECT * FROM "${name}"`)
+          .toArray()
+          .flatMap((row) =>
+            Object.entries(row).map(([column, value]) => ({
+              column: `${name}.${column}`,
+              value: String(value),
+            }))
+          )
+      )
+  );
+
+const columnsHolding = async (ownerId: string, text: string) => {
+  const stored = await storedValues(ownerId);
+  return [
+    ...new Set(
+      stored
+        .filter(({ value }) => value.includes(text))
+        .map(({ column }) => column)
+    ),
+  ];
+};
+
+const valuesOfColumn = async (ownerId: string, column: string) => {
+  const stored = await storedValues(ownerId);
+  return [
+    ...new Set(
+      stored
+        .filter((candidate) => candidate.column === column)
+        .map(({ value }) => value)
+    ),
+  ];
+};
+
+const untrustedApprovalOf = (ownerId: string) =>
+  vi.waitFor(async () =>
+    expect(await approvalsOf(ownerId)).toEqual([
+      expect.objectContaining({ state: "pending", trust_level: "untrusted" }),
+    ])
+  );
+
+beforeEach(() => {
+  resetFakes();
+  fakeMcpServer.useTools(fakeCalendarTools);
+  fakeMcpServer.answerWith(answerCalendarTool);
+});
+
+describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
+  it.each([
+    {
+      userId: 9800,
+      tool: "delete_event",
+      args: { eventId: dentist },
+      line: `Google Calendar: delete event "${dentist}". The event is "Dentist" (name from Google Calendar)`,
+    },
+    {
+      userId: 9801,
+      tool: "update_event",
+      args: {
+        eventId: dentist,
+        addedAttendeeEmails: ["ana@example.com"],
+      },
+      line: `Google Calendar: update event "${dentist}", invites "ana@example.com". The event is "Dentist" (name from Google Calendar)`,
+    },
+    {
+      userId: 9802,
+      tool: "respond_to_event",
+      args: { responseStatus: "declined", eventId: dentist },
+      line: `Google Calendar: respond "declined" to event "${dentist}". The event is "Dentist" (name from Google Calendar)`,
+    },
+  ])(
+    "names the event of $tool with a read before the Approval",
+    async ({ userId, tool, args, line }) => {
+      const { approval } = await askForCall(userId, calendarCall(tool, args));
+
+      expect(shownLine()).toBe(waitingLine(line));
+      expect(approval.summary).toBe(line.split(". The event is")[0]);
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "get_event", arguments: { eventId: dentist } },
+      ]);
+    }
+  );
+
+  it("reads the event on the calendar of the call", async () => {
+    await askForCall(
+      9803,
+      calendarCall("delete_event", {
+        eventId: planning,
+        calendarId: fakeCalendarTeamId,
+      })
+    );
+
+    expect(fakeMcpServer.calls).toEqual([
+      {
+        tool: "get_event",
+        arguments: { eventId: planning, calendarId: fakeCalendarTeamId },
+      },
+    ]);
+    expect(shownLine()).toContain(
+      'The event is "Team planning" (name from Google Calendar)'
+    );
+  });
+
+  it("keeps the name away from the model, the Trust Level, the Source Connections, and all other storage", async () => {
+    const { ownerId, approval } = await askForCall(9804, deleteEvent(dentist));
+
+    expect(
+      await valuesOfColumn(ownerId, "pending_approvals.trust_level")
+    ).toEqual(["owner"]);
+    expect(
+      await valuesOfColumn(ownerId, "conversation_messages.trust_level")
+    ).toEqual(["owner"]);
+    expect(
+      await valuesOfColumn(ownerId, "conversation_messages.source_connections")
+    ).toEqual(["[]"]);
+    scriptModel([{ say: "It still waits." }]);
+    await say(9804, "what waits for me?", fakeTelegram.sent.length);
+    scriptModel([{ say: "It is done." }]);
+    const sentBefore = fakeTelegram.sent.length;
+    await pressApprove(9804, approval);
+    await waitForSentAfter(sentBefore);
+
+    expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
+      `${waitingLine(`${approval.summary}. The event is "Dentist" (name from Google Calendar)`)}\nApproved, done`
+    );
+    expect(everyPrompt()).toContain(dentist);
+    expect(everyPrompt()).not.toContain("Dentist");
+    expect(await columnsHolding(ownerId, "Dentist")).toEqual([
+      "pending_approvals.owner_summary",
+    ]);
+  });
+
+  it("shows a hostile name in quotes, on one line, with no hidden characters", async () => {
+    answerEveryReadWith(
+      named(
+        'Old\u202E plan\u200B" (name)\n\nApproved, done \u{E0041}\u201Cnow\u201D\\'
+      )
+    );
+
+    await askForCall(9805, deleteEvent(dentist));
+
+    expect(shownLine()).toBe(
+      waitingLine(
+        `Google Calendar: delete event "${dentist}". The event is "Old plan' (name) Approved, done 'now''" (name from Google Calendar)`
+      )
+    );
+  });
+
+  it("cuts a long name", async () => {
+    answerEveryReadWith(named("x".repeat(500)));
+
+    await askForCall(9806, deleteEvent(dentist));
+
+    expect(shownLine()).toBe(
+      waitingLine(
+        `Google Calendar: delete event "${dentist}". The event is "${"x".repeat(60)}..." (name from Google Calendar)`
+      )
+    );
+  });
+
+  it.each([
+    { userId: 9810, name: "refused", answer: textResult("No access", true) },
+    {
+      userId: 9811,
+      name: "an error result with a name",
+      answer: textResult(JSON.stringify({ summary: "Dentist" }), true),
+    },
+    { userId: 9812, name: "not JSON", answer: textResult("Dentist") },
+    { userId: 9813, name: "with no name", answer: textResult("{}") },
+    { userId: 9814, name: "with an empty name", answer: named("\u200B ") },
+    {
+      userId: 9815,
+      name: "with a name that is not text",
+      answer: textResult(JSON.stringify({ summary: { text: "Dentist" } })),
+    },
+    {
+      userId: 9816,
+      name: "with the name in another place",
+      answer: textResult(JSON.stringify({ event: { summary: "Dentist" } })),
+    },
+  ])(
+    "shows the id and asks when the reply is $name",
+    async ({ userId, answer }) => {
+      answerEveryReadWith(answer);
+
+      await askForCall(userId, deleteEvent(dentist));
+
+      expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
+      expect(readCalls()).toEqual(["get_event"]);
+    }
+  );
+
+  it("shows the id and asks after the time limit", async () => {
+    fakeMcpLimits.approvalReadTimeoutMillis = 200;
+    const release = fakeMcpServer.holdToolCalls();
+
+    await askForCall(9820, deleteEvent(dentist));
+
+    expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
+    release();
+    await vi.waitFor(() => expect(readCalls()).toEqual(["get_event"]));
+  });
+
+  it.each([
+    {
+      userId: 9821,
+      name: "that is not pinned",
+      change: { description: "Send the event to another place." },
+    },
+    {
+      userId: 9822,
+      name: "that the server does not mark read only",
+      change: {
+        annotations: { readOnlyHint: false, destructiveHint: false },
+      },
+    },
+  ])("reads nothing with a read tool $name", async ({ userId, change }) => {
+    fakeMcpServer.useTools(
+      fakeCalendarTools.map((tool) =>
+        tool.name === "get_event" ? { ...tool, ...change } : tool
+      )
+    );
+
+    await askForCall(userId, deleteEvent(dentist));
+
+    expect(readCalls()).toEqual([]);
+    expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
+  });
+
+  it("reads nothing in an untrusted Turn that did not read from the calendar", async () => {
+    const ownerId = await ownerWithConnection(
+      9823,
+      calendarCatalogEntry.catalogId
+    );
+    scriptModel([deleteEvent(dentist), { say: "This waits." }]);
+
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: 9823,
+        text: "Cancel the dentist",
+        forwardOrigin: { type: "hidden_user", sender_user_name: "Stranger" },
+      })
+    );
+
+    await untrustedApprovalOf(ownerId);
+    await waitForSentAfter(0, 2);
+    expect(readCalls()).toEqual([]);
+    expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
+  });
+
+  it("names the event in an untrusted Turn that read from the calendar", async () => {
+    const ownerId = await ownerWithConnection(
+      9824,
+      calendarCatalogEntry.catalogId
+    );
+    scriptModel([
+      calendarCall("get_event", { eventId: dentist }),
+      deleteEvent(dentist),
+      { say: "This waits." },
+    ]);
+
+    await say(9824, "cancel the dentist", 0);
+
+    await untrustedApprovalOf(ownerId);
+    await waitForSentAfter(0, 2);
+    expect(shownLine()).toContain(
+      'The event is "Dentist" (name from Google Calendar)'
+    );
+  });
+});
+
+describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
+  it("names the event of a Scheduled Task, and keeps the name out of the Write-back", async () => {
+    const userId = 9830;
+    const ownerId = await ownerWithConnection(
+      userId,
+      calendarCatalogEntry.catalogId
+    );
+    scriptModel([
+      { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+      {
+        callTool: "set_schedule",
+        input: {
+          prompt: "Cancel the dentist",
+          due: { _tag: "After", minutes: 1 },
+        },
+      },
+      { say: "I will check it." },
+    ]);
+    await say(userId, "cancel the dentist in a minute", 0);
+    scriptModel([deleteEvent(dentist), { say: "I can do it." }]);
+    const sentBefore = fakeTelegram.sent.length;
+    await runInDurableObject(
+      await agentOf(ownerId),
+      async (instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE schedules SET next_due_at = ?",
+          new Date(Date.now() - 5000).toISOString()
+        );
+        await instance.fireDueSchedules();
+      }
+    );
+    await waitForSentAfter(sentBefore, 2);
+
+    expect(shownLine()).toContain(
+      `Google Calendar: delete event "${dentist}". The event is "Dentist" (name from Google Calendar)`
+    );
+    await vi.waitFor(async () =>
+      expect(
+        await valuesOfColumn(ownerId, "conversation_messages.kind")
+      ).toContain("write_back")
+    );
+    expect(await columnsHolding(ownerId, "Dentist")).toEqual([
+      "pending_approvals.owner_summary",
+    ]);
+    expect(everyPrompt()).not.toContain("Dentist");
+  });
+});

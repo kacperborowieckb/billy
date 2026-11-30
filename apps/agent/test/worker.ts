@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { Effect, Layer } from "effect";
 import { z } from "zod";
 
+import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -102,10 +103,10 @@ const fakeTools: AgentTools = {
   },
 };
 
-const notionWithFakeReadPins = pinnedToFakeNotion([
-  "notion-fetch",
-  "notion-get-version-changes",
-]);
+const entriesWithFakeReadPins = [
+  pinnedToFakeNotion(["notion-fetch", "notion-get-version-changes"]),
+  pinnedToFakeCalendar(["get_event"]),
+];
 
 const operatorClientsOfFakes = () => fakeOperatorClients.secret;
 
@@ -132,9 +133,9 @@ export class PersonalAgent extends LivePersonalAgent {
   protected override readonly turnTools = fakeTools;
   protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
     (entry) =>
-      entry.catalogId === notionWithFakeReadPins.catalogId
-        ? notionWithFakeReadPins
-        : entry
+      entriesWithFakeReadPins.find(
+        ({ catalogId }) => catalogId === entry.catalogId
+      ) ?? entry
   );
 
   protected override readonly behavior = {

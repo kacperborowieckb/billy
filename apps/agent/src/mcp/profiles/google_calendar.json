@@ -46,8 +46,17 @@
     },
     {
       "name": "delete_event",
+      "summary": "delete event {eventId}[ on calendar {calendarId}][, notifications: {notificationLevel}]",
       "deletion": {
         "_tag": "Always"
+      },
+      "approvalRead": {
+        "_tag": "Name",
+        "readTool": "get_event",
+        "readArgumentOf": { "eventId": "eventId" },
+        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "nameField": "summary",
+        "one": "event"
       },
       "drafted": {
         "annotationRiskClass": "needsApproval",
@@ -56,6 +65,7 @@
     },
     {
       "name": "get_event",
+      "riskClass": "read",
       "fingerprint": "gURW2E_BgLOgfTxyUxLLmwrjemmM6iIcUjBdeOZsSck",
       "drafted": {
         "annotationRiskClass": "read",
@@ -80,8 +90,17 @@
     },
     {
       "name": "respond_to_event",
+      "summary": "respond {responseStatus} to event {eventId}[ on calendar {calendarId}][, comment {responseComment}][, notifications: {notificationLevel}]",
       "send": {
         "_tag": "Always"
+      },
+      "approvalRead": {
+        "_tag": "Name",
+        "readTool": "get_event",
+        "readArgumentOf": { "eventId": "eventId" },
+        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "nameField": "summary",
+        "one": "event"
       },
       "drafted": {
         "annotationRiskClass": "change",
@@ -127,6 +146,14 @@
       "permissionChange": {
         "_tag": "WhenAnySet",
         "arguments": ["visibility", "guestPermissions"]
+      },
+      "approvalRead": {
+        "_tag": "Name",
+        "readTool": "get_event",
+        "readArgumentOf": { "eventId": "eventId" },
+        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "nameField": "summary",
+        "one": "event"
       },
       "drafted": {
         "annotationRiskClass": "change",

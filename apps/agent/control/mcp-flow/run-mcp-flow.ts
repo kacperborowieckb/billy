@@ -2,12 +2,18 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Console, Effect } from "effect";
 
-import { clientTestMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
+import {
+  clientTestMcpCatalogEntry,
+  clientTestMcpCatalogId,
+} from "../../src/mcp/mcp-test-catalog.ts";
 import { startLocalFakes } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner, renderAddedOwner } from "../operator.ts";
+import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
+import { fakeCalendarOrigin } from "./fake-calendar.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
+import { calendarLinesNameTheEvent } from "./flow-calendar.ts";
 import { changedToolsRunNothing } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
@@ -85,22 +91,38 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
   return buttonUrl;
 });
 
+const signInRunOf = (
+  { owner, workerUrl, botToken }: FlowRun,
+  buttonUrl: URL
+) => ({
+  owner,
+  workerUrl,
+  botToken,
+  telegramUserId: flowTelegramUserId,
+  buttonUrl,
+});
+
 const signInWithTheOtherMethods = Effect.fnUntraced(
-  function* signInWithTheOtherMethods(
-    { owner, workerUrl, botToken }: FlowRun,
-    buttonUrl: URL
-  ) {
-    const run = {
-      owner,
-      workerUrl,
-      botToken,
-      telegramUserId: flowTelegramUserId,
-      buttonUrl,
-    };
+  function* signInWithTheOtherMethods(run: FlowRun, buttonUrl: URL) {
+    const signInRun = signInRunOf(run, buttonUrl);
     yield* Console.log("\n== 13. Connect with a pre-registered client");
-    yield* signInWithPreRegisteredClient(run);
+    yield* signInWithPreRegisteredClient(
+      signInRun,
+      clientTestMcpCatalogEntry(flowTestServerUrl)
+    );
     yield* Console.log("\n== 14. Connect with an API key");
-    yield* signInWithApiKey(run);
+    yield* signInWithApiKey(signInRun);
+  }
+);
+
+const calendarChangesNameTheEvent = Effect.fnUntraced(
+  function* calendarChangesNameTheEvent(run: FlowRun, buttonUrl: URL) {
+    yield* Console.log("\n== 15. A calendar change names the event");
+    yield* signInWithPreRegisteredClient(
+      signInRunOf(run, buttonUrl),
+      calendarCatalogEntry
+    );
+    yield* calendarLinesNameTheEvent(run);
   }
 );
 
@@ -325,13 +347,21 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     },
     secrets: {
       ...secrets,
-      MCP_OAUTH_CLIENTS: JSON.stringify({
-        [clientTestMcpCatalogId]: {
-          issuer: new URL(flowTestServerUrl).origin,
-          client_id: flowOperatorClient.clientId,
-          client_secret: flowOperatorClient.clientSecret,
-        },
-      }),
+      MCP_OAUTH_CLIENTS: JSON.stringify(
+        Object.fromEntries(
+          [
+            [clientTestMcpCatalogId, new URL(flowTestServerUrl).origin],
+            [calendarCatalogEntry.catalogId, fakeCalendarOrigin],
+          ].map(([catalogId, issuer]) => [
+            catalogId,
+            {
+              issuer,
+              client_id: flowOperatorClient.clientId,
+              client_secret: flowOperatorClient.clientSecret,
+            },
+          ])
+        )
+      ),
     },
   });
   yield* Console.log(
@@ -380,8 +410,9 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* changedToolsRunNothing(run);
   yield* disconnect(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);
+  yield* calendarChangesNameTheEvent(run, buttonUrl);
 
-  yield* Console.log("\n== 15. Journal");
+  yield* Console.log("\n== 16. Journal");
   yield* checkFlowJournal(yield* observe, owner.seen);
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

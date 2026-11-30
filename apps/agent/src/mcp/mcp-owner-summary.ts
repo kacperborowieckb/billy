@@ -7,11 +7,14 @@ import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpChangeSummaryOf, shownMcpChangesIn } from "./mcp-change-summary.ts";
 import { failureReasonOf } from "./mcp-failure.ts";
+import { quotedFieldIn } from "./mcp-line-text.ts";
+import { mcpNameSummaryOf } from "./mcp-name-summary.ts";
 import { readForOwner } from "./mcp-owner-read.ts";
 import type { McpOwnerReading } from "./mcp-owner-read.ts";
-import { mcpTitleSummaryOf, quotedTitleIn } from "./mcp-title-summary.ts";
+import { mcpTitleSummaryOf } from "./mcp-title-summary.ts";
 import type { McpCallInput } from "./mcp-tool-services.ts";
 
+const maxShownNameCharacters = 60;
 const maxReadTitles = 20;
 const concurrentReads = 5;
 
@@ -38,15 +41,34 @@ const codeSummaryOf = ({
 
 const unreadSummaryOf = (
   call: Pick<SummarizedCall<McpApprovalRead>, "entry" | "input" | "read">
-) =>
-  call.read._tag === "Titles"
-    ? `${codeSummaryOf(call)} (code could not read the title)`
-    : mcpChangeSummaryOf({
-        summary: codeSummaryOf(call),
-        displayName: call.entry.displayName,
-        note: call.read.note,
+) => {
+  const { entry, read } = call;
+  const summary = codeSummaryOf(call);
+  switch (read._tag) {
+    case "Titles": {
+      return `${summary} (code could not read the title)`;
+    }
+    case "Changes": {
+      return mcpChangeSummaryOf({
+        summary,
+        displayName: entry.displayName,
+        note: read.note,
         shownChanges: Option.none(),
       });
+    }
+    case "Name": {
+      return mcpNameSummaryOf({
+        summary,
+        displayName: entry.displayName,
+        read,
+        quotedName: Option.none(),
+      });
+    }
+    default: {
+      return read satisfies never;
+    }
+  }
+};
 
 const titleSummaryOf = Effect.fnUntraced(function* titleSummaryOf(
   call: SummarizedCall<Extract<McpApprovalRead, { _tag: "Titles" }>>
@@ -64,7 +86,9 @@ const titleSummaryOf = Effect.fnUntraced(function* titleSummaryOf(
         Effect.map((resultText) => ({
           id,
           quotedTitle: resultText.pipe(
-            Option.flatMap((text) => quotedTitleIn(text, read.titleField))
+            Option.flatMap((text) =>
+              quotedFieldIn(text, read.titleField, maxShownNameCharacters)
+            )
           ),
         }))
       ),
@@ -78,23 +102,36 @@ const titleSummaryOf = Effect.fnUntraced(function* titleSummaryOf(
   });
 });
 
-const changeReadArgumentsOf = (
-  read: Extract<McpApprovalRead, { _tag: "Changes" }>,
+const requiredReadArgumentsOf = (
+  readArgumentOf: Readonly<Record<string, string>>,
   args: Readonly<Record<string, unknown>>
 ) =>
   Option.all(
-    Object.entries(read.readArgumentOf).map(([argument, readArgument]) =>
+    Object.entries(readArgumentOf).map(([argument, readArgument]) =>
       decodeText(args[argument]).pipe(
         Option.map((value) => [readArgument, value] as const)
       )
     )
   ).pipe(Option.map((pairs) => Object.fromEntries(pairs)));
 
+const givenReadArgumentsOf = (
+  readArgumentOf: Readonly<Record<string, string>>,
+  args: Readonly<Record<string, unknown>>
+) =>
+  Object.fromEntries(
+    Object.entries(readArgumentOf).flatMap(([argument, readArgument]) =>
+      args[argument] === undefined ? [] : [[readArgument, args[argument]]]
+    )
+  );
+
 const changeSummaryOf = Effect.fnUntraced(function* changeSummaryOf(
   call: SummarizedCall<Extract<McpApprovalRead, { _tag: "Changes" }>>
 ) {
   const { entry, input, read, readOf } = call;
-  const readArguments = changeReadArgumentsOf(read, input.arguments ?? {});
+  const readArguments = requiredReadArgumentsOf(
+    read.readArgumentOf,
+    input.arguments ?? {}
+  );
   const resultText = Option.isSome(readArguments)
     ? yield* readOf(readArguments.value)
     : Option.none<string>();
@@ -105,6 +142,50 @@ const changeSummaryOf = Effect.fnUntraced(function* changeSummaryOf(
     shownChanges: resultText.pipe(Option.flatMap(shownMcpChangesIn)),
   });
 });
+
+const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
+  call: SummarizedCall<Extract<McpApprovalRead, { _tag: "Name" }>>
+) {
+  const { entry, input, read, readOf } = call;
+  const args = input.arguments ?? {};
+  const readArguments = requiredReadArgumentsOf(read.readArgumentOf, args).pipe(
+    Option.map((required) => ({
+      ...required,
+      ...givenReadArgumentsOf(read.optionalReadArgumentOf, args),
+    }))
+  );
+  const resultText = Option.isSome(readArguments)
+    ? yield* readOf(readArguments.value)
+    : Option.none<string>();
+  return mcpNameSummaryOf({
+    summary: codeSummaryOf(call),
+    displayName: entry.displayName,
+    read,
+    quotedName: resultText.pipe(
+      Option.flatMap((text) =>
+        quotedFieldIn(text, read.nameField, maxShownNameCharacters)
+      )
+    ),
+  });
+});
+
+const readSummaryOf = (call: SummarizedCall<McpApprovalRead>) => {
+  const { read } = call;
+  switch (read._tag) {
+    case "Titles": {
+      return titleSummaryOf({ ...call, read });
+    }
+    case "Changes": {
+      return changeSummaryOf({ ...call, read });
+    }
+    case "Name": {
+      return nameSummaryOf({ ...call, read });
+    }
+    default: {
+      return read satisfies never;
+    }
+  }
+};
 
 export const mcpOwnerSummaryOf = Effect.fnUntraced(function* mcpOwnerSummaryOf(
   { services, eventId }: Pick<McpOwnerReading, "services" | "eventId">,
@@ -134,17 +215,13 @@ export const mcpOwnerSummaryOf = Effect.fnUntraced(function* mcpOwnerSummaryOf(
           arguments: args,
         })
       : Effect.succeed(Option.none<string>());
-  const call = { entry, input, readOf };
-  const summary =
-    read._tag === "Titles"
-      ? titleSummaryOf({ ...call, read })
-      : changeSummaryOf({ ...call, read });
+  const call = { entry, input, read, readOf };
   return Option.some(
-    yield* summary.pipe(
+    yield* readSummaryOf(call).pipe(
       Effect.catchDefect((defect) =>
         Effect.logWarning("The Owner Summary was not read", {
           reason: failureReasonOf(defect),
-        }).pipe(Effect.as(unreadSummaryOf({ ...call, read })))
+        }).pipe(Effect.as(unreadSummaryOf(call)))
       )
     )
   );

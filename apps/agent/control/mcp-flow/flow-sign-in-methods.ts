@@ -1,10 +1,7 @@
 import { Console, Effect } from "effect";
 
-import {
-  apiKeyTestMcpCatalogId,
-  clientTestMcpCatalogEntry,
-  clientTestMcpCatalogId,
-} from "../../src/mcp/mcp-test-catalog.ts";
+import type { McpCatalogEntry } from "../../src/mcp/mcp-catalog.ts";
+import { apiKeyTestMcpCatalogId } from "../../src/mcp/mcp-test-catalog.ts";
 import { flowCheck } from "./flow-checks.ts";
 import type { FlowOwner } from "./flow-owner.ts";
 import {
@@ -68,10 +65,16 @@ const expectConnected = Effect.fnUntraced(function* expectConnected(
 });
 
 export const signInWithPreRegisteredClient = Effect.fnUntraced(
-  function* signInWithPreRegisteredClient(run: SignInMethodRun) {
+  function* signInWithPreRegisteredClient(
+    run: SignInMethodRun,
+    requested: McpCatalogEntry
+  ) {
     const { workerUrl, buttonUrl } = run;
-    const login = yield* loginFor(run, clientTestMcpCatalogId);
-    yield* consentOf(run, login, ["PreRegistered", serverOrigin]);
+    const login = yield* loginFor(run, requested.catalogId);
+    yield* consentOf(run, login, [
+      "PreRegistered",
+      new URL(requested.serverUrl).origin,
+    ]);
     yield* Console.log("Edge: consent page, client mode PreRegistered");
     const started = yield* edgeRequest(new URL(buttonUrl.pathname, workerUrl), {
       method: "POST",
@@ -79,7 +82,6 @@ export const signInWithPreRegisteredClient = Effect.fnUntraced(
     });
     const link = continueLinkPattern.exec(started.body)?.groups?.["url"];
     const authorization = new URL(link?.replaceAll("&amp;", "&") ?? workerUrl);
-    const requested = clientTestMcpCatalogEntry(flowTestServerUrl);
     const scope = requested.authorizationRequest?.scopes?.join(" ");
     const parameters = Object.entries(
       requested.authorizationRequest?.parameters ?? {}
@@ -107,7 +109,7 @@ export const signInWithPreRegisteredClient = Effect.fnUntraced(
       callback.status === 200,
       `${callback.status} ${callback.body}`
     );
-    yield* expectConnected(run, "Client test server");
+    yield* expectConnected(run, requested.displayName);
     yield* Console.log(
       "The fake server accepts only the Operator client with client_secret_basic, and the Connection is ready."
     );

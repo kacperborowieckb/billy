@@ -11,6 +11,8 @@ const LineTextSchema = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1), Schema.isMaxLength(maxLineTextLength))
 );
 
+const ReadArgumentsSchema = Schema.Record(Schema.String, ArgumentNameSchema);
+
 export const McpApprovalReadSchema = Schema.TaggedUnion({
   Titles: {
     readTool: Schema.String,
@@ -23,8 +25,15 @@ export const McpApprovalReadSchema = Schema.TaggedUnion({
   },
   Changes: {
     readTool: Schema.String,
-    readArgumentOf: Schema.Record(Schema.String, ArgumentNameSchema),
+    readArgumentOf: ReadArgumentsSchema,
     note: LineTextSchema,
+  },
+  Name: {
+    readTool: Schema.String,
+    readArgumentOf: ReadArgumentsSchema,
+    optionalReadArgumentOf: ReadArgumentsSchema,
+    nameField: ArgumentNameSchema,
+    one: LineTextSchema,
   },
 });
 

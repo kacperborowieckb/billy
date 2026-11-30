@@ -1,29 +1,11 @@
-import { Option, Schema } from "effect";
+import { Option } from "effect";
 
 import type { McpApprovalRead } from "./mcp-approval-read.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
 
 type TitlesRead = Extract<McpApprovalRead, { readonly _tag: "Titles" }>;
 
-const maxShownTitleCharacters = 60;
 const maxShownIdCharacters = 60;
-
-const decodeRecord = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
-);
-
-const decodeTitle = Schema.decodeUnknownOption(Schema.String);
-
-export const quotedTitleIn = (
-  resultText: string,
-  titleField: string
-): Option.Option<string> =>
-  decodeRecord(resultText).pipe(
-    Option.flatMap((record) => decodeTitle(record[titleField])),
-    Option.flatMap((title) =>
-      Option.fromNullishOr(quotedServiceText(title, maxShownTitleCharacters))
-    )
-  );
 
 export interface TitledTarget {
   readonly id: string;
