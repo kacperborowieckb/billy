@@ -1,5 +1,5 @@
 import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
-import type { ModelMessage } from "ai";
+import type { LanguageModelUsage, ModelMessage } from "ai";
 import { Clock, Context, Effect, Layer, Schedule } from "effect";
 
 import type { ApprovalMode, ReviewVerdict } from "../approval/tool-gate.ts";
@@ -60,6 +60,7 @@ export interface ModelReply {
   readonly endedWith: readonly PendingToolCall[];
   readonly awaitingApproval: readonly ApprovalRequestedCall[];
   readonly reachedOutputLimit: boolean;
+  readonly textTokensApartFromReasoning: number | undefined;
 }
 
 const firstRetryDelay = "1 second";
@@ -169,13 +170,18 @@ const retryingModelCalls = (
     },
   });
 
+const textTokensApartFromReasoningOf = ({
+  outputTokenDetails: { textTokens = 0, reasoningTokens = 0 },
+}: LanguageModelUsage) =>
+  textTokens > 0 && reasoningTokens > 0 ? textTokens : undefined;
+
 const replyOf = (
   route: ResolvedRoute,
   text: string,
   steps: readonly ModelStep[]
-): Omit<
+): Pick<
   ModelReply,
-  "endedWith" | "awaitingApproval" | "reachedOutputLimit"
+  "modelId" | "reasoningEffort" | "text" | "usage" | "steps"
 > => ({
   modelId: route.model.modelId,
   reasoningEffort: route.reasoningEffort,
@@ -275,6 +281,10 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
         endedWith,
         awaitingApproval,
         reachedOutputLimit: lastStep?.finishReason === "length",
+        textTokensApartFromReasoning:
+          lastStep === undefined
+            ? undefined
+            : textTokensApartFromReasoningOf(lastStep.usage),
       } satisfies ModelReply;
     });
 

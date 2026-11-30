@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0067](0067-compaction-output-limit.md) changes "The limit applies to the prose": the model call has its own output limit, and code checks the size of the Summary prose alone.
+
 Date: 2026-11-26
 
 Ticket [#228](https://github.com/kacperborowieckb/billy/issues/228) of [#182](https://github.com/kacperborowieckb/billy/issues/182). The repository owner chose the direction "Code lists open items" on 2026-11-26. It supersedes one rule of [0033](0033-prompt-and-conversation-architecture.md), "Untrusted Content and Stubs": the prompt of the `compaction` task says "name Notes by id". All other rules of 0033 and [0034](0034-architecture-review-changes.md) stay in force.

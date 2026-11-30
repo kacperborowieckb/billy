@@ -30,6 +30,7 @@ const repliedWith = (steps: readonly ModelStep[]): ModelOutcome => ({
     endedWith: [],
     awaitingApproval: [],
     reachedOutputLimit: false,
+    textTokensApartFromReasoning: undefined,
   },
 });
 
