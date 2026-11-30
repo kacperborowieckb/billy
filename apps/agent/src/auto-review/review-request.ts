@@ -15,7 +15,11 @@ export type ReviewedMessage = typeof ReviewedMessageSchema.Type;
 export const ReviewRequestSchema = Schema.Struct({
   currentTime: Schema.String,
   ownerMessages: Schema.Array(ReviewedMessageSchema),
-  plannedCall: Schema.Struct({ tool: Schema.String, input: Schema.Unknown }),
+  plannedCall: Schema.Struct({
+    tool: Schema.String,
+    input: Schema.Unknown,
+    buttonName: Schema.optionalKey(Schema.String),
+  }),
 });
 
 export type ReviewRequest = typeof ReviewRequestSchema.Type;

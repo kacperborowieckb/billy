@@ -13,6 +13,7 @@ import { makeProposalToolName } from "../src/approval/proposal.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import { alwaysAskReview } from "../src/model-gateway/tool-approval.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
@@ -103,6 +104,7 @@ const offeredPageCalls = async (userId: number, secondTool: string) => {
               trustLevel: "owner",
               sourceConnections: [],
               tools: {},
+              callReview: alwaysAskReview,
               expiryMillis: defaultBehaviorConfig.pendingApprovalExpiryMillis,
             },
             { [callMcpToolToolName]: tools[callMcpToolToolName] },

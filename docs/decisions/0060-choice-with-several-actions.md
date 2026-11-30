@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Draft": a refusal of the reviewer removes only the Choice of the action.
+
 Date: 2026-11-30
 
 Issue [#397](https://github.com/kacperborowieckb/billy/issues/397), part of [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0058](0058-choice-proposals.md) and [0059](0059-choice-menus.md).

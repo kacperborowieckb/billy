@@ -25,6 +25,7 @@ export interface ReviewedCall {
   readonly toolCallId: string;
   readonly toolName: string;
   readonly input: unknown;
+  readonly buttonName?: string;
 }
 
 export interface CallReview {

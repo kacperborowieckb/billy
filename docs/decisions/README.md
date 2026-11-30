@@ -64,3 +64,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0058: Billy offers a Choice with make_proposal](0058-choice-proposals.md)
 - [0059: A Proposal is a menu of up to five Choices](0059-choice-menus.md)
 - [0060: A Choice runs up to ten actions](0060-choice-with-several-actions.md)
+- [0061: Auto-review checks each action of a Choice](0061-auto-review-of-choices.md)

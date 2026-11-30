@@ -4,7 +4,7 @@ import {
   maxShownValueCodeLength,
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
-import { quoted } from "./approval-summary.ts";
+import { quoted, shortenedTo } from "./approval-summary.ts";
 import { isChoiceProposal, selectedChoiceOf } from "./pending-approval.ts";
 import type {
   CallApproval,
@@ -27,15 +27,8 @@ const failedStatusPrefix = "Approved, but it failed: ";
 
 export const maxFailureReasonLength = 200;
 
-const ellipsis = "...";
-
-const boundedReason = (reason: string) => {
-  if (reason.length <= maxFailureReasonLength) {
-    return reason;
-  }
-  const cut = reason.slice(0, maxFailureReasonLength - ellipsis.length);
-  return `${cut.isWellFormed() ? cut : cut.slice(0, -1)}${ellipsis}`;
-};
+const boundedReason = (reason: string) =>
+  shortenedTo(maxFailureReasonLength, reason);
 
 const failedStatusWithoutReason = "Approved, but it failed";
 
