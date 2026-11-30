@@ -10,6 +10,7 @@ import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
 import {
   ChatCompletionBodySchema,
   lastOwnerText,
+  withoutBurstLabel,
   instructionsAndContextOf,
   toolResultOf,
 } from "./fake-completion.ts";
@@ -134,7 +135,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
     const ownerText = lastOwnerText(completion.messages);
-    modelRequestOwnerTexts.push(ownerText);
+    modelRequestOwnerTexts.push(withoutBurstLabel(ownerText));
     if (ownerText.startsWith(unavailableModelPrefix)) {
       sendJson(response, 429, {
         error: { message: "The fake model is unavailable for this message" },

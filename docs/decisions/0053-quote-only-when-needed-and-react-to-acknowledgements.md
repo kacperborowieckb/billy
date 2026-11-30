@@ -28,7 +28,7 @@ The Owner asked for this change in chat. This record changes [0022](0022-chat-re
 
 ## Why
 
-Code knows what came between the Owner message and the reply. The one exception is a message that arrives during the HTTP send. So code decides the quote without the model. Recording at the Channel boundary keeps the rule correct for every send. Code clears the id after a send that is not confirmed and after a late Owner message. Then an error gives one quote too many. It does not give a reply with no quote that answers an older message.
+Code knows what came between the Owner message and the reply, with two known exceptions. A message can arrive during the HTTP send. An agent message can go out while the webhook of an earlier Owner message is still on its way. Apart from these, code decides the quote without the model. Recording at the Channel boundary keeps the rule correct for every send. Code clears the id after a send that is not confirmed and after a late Owner message. Then such an error gives one quote too many. It does not give a reply with no quote that answers an older message.
 
 ## Revisit if
 

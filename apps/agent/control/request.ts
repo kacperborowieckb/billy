@@ -186,10 +186,7 @@ export const requestReply = ({
         firstReplyTimeout: replyTimeout,
         nextPartTimeout,
         replyTurnCalledModel: Effect.sync(() =>
-          fakes
-            .modelRequestOwnerTexts()
-            .slice(requestsBefore)
-            .some((ownerText) => ownerText.includes(message))
+          fakes.modelRequestOwnerTexts().slice(requestsBefore).includes(message)
         ),
         answeredWithoutText: Effect.sync(() =>
           answeredWithoutText({
