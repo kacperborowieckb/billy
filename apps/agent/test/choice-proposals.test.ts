@@ -1327,15 +1327,16 @@ describe(
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe("These are old.");
     });
 
-    it("keeps the reason of an ask with the name of its Choice on the message", async () => {
+    it("keeps the reason of each ask with the name of its Choice on the message", async () => {
       const { ownerId } = await offeredAfterOutsideText(
         8834,
-        [allow, ask("You did not ask for this.")],
+        [ask("You did not ask for this."), ask("You asked to keep it.")],
         "buy milk",
         "call Ana"
       );
 
-      const reason = '"Drop call Ana": You did not ask for this.';
+      const reason =
+        '"Drop buy milk": You did not ask for this.\n"Drop call Ana": You asked to keep it.';
       expect(await approvalsOf(ownerId)).toMatchObject([
         { state: "pending", reviewer_reason: reason },
       ]);
@@ -1343,7 +1344,7 @@ describe(
         `\nWhy this asks: ${reason}`
       );
       expect(await conversationOf(ownerId)).not.toContain(
-        "You did not ask for this."
+        "You asked to keep it."
       );
     });
 

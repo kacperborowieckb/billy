@@ -21,7 +21,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - **Order.** All checks of code come first, for all Choices. Then code reviews the actions one at a time, in the order of the Choices. A Choice with no action runs nothing, so it gets no review.
 - **Input.** The reviewer gets what 0039 names, for the tool and the frozen input of one action, and the name of its Choice. The name has the markers of Untrusted Content, and the instructions of the reviewer say that it is data. The reviewer gets no code summary, no Owner Summary, no other Choice, no tool result, and no other text of the model. The instructions say to refuse a name that says another thing than the call does.
 - **`refuse`.** Code removes the Choice and reviews no later action of it. The tool result names the button that is not offered and gives the reason. When no Choice with an action stays, code stores nothing.
-- **`ask`.** The Choice stays. The message has one reason line, because a Pending Approval keeps one reason. It is the first reason in the order of the Choices. When the message offers more than one Choice with an action, code writes the name of the Choice before the reason. A failed, late, or invalid review and a spent budget are `ask` with no reason.
+- **`ask`.** The Choice stays. The message keeps each reason, one line for each different reason of a Choice, in the order of the Choices. When the message offers more than one Choice with an action, code writes the name of the Choice before each reason. The lines go in the one reason value of the Pending Approval. When the code lines and the reason lines are longer than 3900 characters, code cuts each reason line to the same share of the room. It never cuts a code line. A failed, late, or invalid review and a spent budget are `ask` with no reason.
 - **`allow`.** The Choice stays. No answer of the reviewer runs a call.
 - **Refusal limit.** Each `refuse` counts against `autoReviewMaxRefusals`. When the count reaches the limit, code reviews no more actions, stores nothing of that Proposal, also a Choice that the reviewer allowed before, and sends the fixed line of 0039.
 - **Expiry and buttons.** The expiry and the button layout come from the Choices that stay.
@@ -35,7 +35,9 @@ A Proposal arrives unasked, and its button has a name that the model wrote. A na
 
 - **One review of the whole `make_proposal` call.** One planted action would drop each Choice, and the model would not know which one.
 - **One review for each Choice with all its actions.** The review request and the fixed set describe one planned call.
-- **A reason for each Choice on the message.** It needs a stored reason for each Choice and room for it under the message limit. The code lines already show what each button does.
+- **Only the first reason.** The Owner would not see why the reviewer asks about another button.
+- **A stored reason for each Choice.** It needs a new field of the offer and a second rule that removes the reasons after the answer. One reason value already goes away then.
+- **A refusal of a Proposal whose reasons do not fit.** The length of a reviewer answer would then drop a good offer.
 - **Reviews at the same time.** The refusal limit could then not stop a later review.
 
 ## Known limits
@@ -52,4 +54,4 @@ No new stored format. A version before this record refuses `make_proposal` in an
 ## Revisit if
 
 - A real model run shows that the reviewer refuses offers that Owners want, or allows a name that does not fit its action.
-- Owners need the reason of each Choice.
+- A Choice holds several actions and Owners see reason lines that are cut too short to read.

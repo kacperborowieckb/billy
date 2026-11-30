@@ -1,13 +1,16 @@
 import { Effect } from "effect";
 
 import type { CallReview } from "../model-gateway/tool-approval.ts";
-import { quoted } from "./approval-summary.ts";
+import { quoted, shortenedTo } from "./approval-summary.ts";
 import { CallRefused } from "./draft-approval.ts";
+import { shownProposalLinesOf } from "./proposal.ts";
 import type { ProposalChoice } from "./proposal.ts";
 import {
   proposalDecisionAfterReview,
   reviewStoppedReason,
 } from "./tool-gate.ts";
+
+export const maxReviewedProposalLength = 3900;
 
 export const removedChoiceNoticeOf = (name: string, reason: string) =>
   `The button ${quoted(name)} is not offered. ${reason}`;
@@ -21,7 +24,7 @@ type ReviewedChoice<Checked> =
   | {
       readonly _tag: "Kept";
       readonly checked: Checked;
-      readonly askReason: string | undefined;
+      readonly askReasons: readonly string[];
     }
   | { readonly _tag: "Removed"; readonly notice: string };
 
@@ -31,7 +34,7 @@ const reviewedChoiceOf = Effect.fnUntraced(function* reviewedChoiceOf<
   Checked extends { readonly choice: ProposalChoice },
 >({ callReview, toolCallId }: ChoiceReview, checked: Checked) {
   const { name, actions } = checked.choice;
-  let askReason: string | undefined;
+  const askReasons = new Set<string>();
   for (const { toolName, frozenInput } of actions) {
     const decision = proposalDecisionAfterReview(
       yield* callReview.verdictOf({
@@ -50,29 +53,48 @@ const reviewedChoiceOf = Effect.fnUntraced(function* reviewedChoiceOf<
         notice: removedChoiceNoticeOf(name, decision.reason),
       } satisfies ReviewedChoice<Checked>;
     }
-    askReason ??= decision.reviewerReason;
+    if (decision.reviewerReason !== undefined) {
+      askReasons.add(decision.reviewerReason);
+    }
   }
-  return { _tag: "Kept", checked, askReason } satisfies ReviewedChoice<Checked>;
+  return {
+    _tag: "Kept",
+    checked,
+    askReasons: [...askReasons],
+  } satisfies ReviewedChoice<Checked>;
 });
 
 interface KeptChoice<Checked> {
   readonly checked: Checked;
-  readonly askReason: string | undefined;
+  readonly askReasons: readonly string[];
 }
+
+const linesWithin = (maxLength: number, lines: readonly string[]) => {
+  if (lines.join("\n").length <= maxLength) {
+    return lines;
+  }
+  const lineBreaks = lines.length - 1;
+  const share = Math.floor((maxLength - lineBreaks) / lines.length);
+  return lines.map((line) => shortenedTo(share, line));
+};
 
 const reviewerReasonOf = <Checked extends { readonly choice: ProposalChoice }>(
   kept: readonly KeptChoice<Checked>[]
 ) => {
-  const asked = kept.find(({ askReason }) => askReason !== undefined);
-  if (asked?.askReason === undefined) {
+  const choices = kept.map(({ checked }) => checked.choice);
+  const namesChoices =
+    choices.filter(({ actions }) => actions.length > 0).length > 1;
+  const lines = kept.flatMap(({ checked, askReasons }) =>
+    askReasons.map((reason) =>
+      namesChoices ? `${quoted(checked.choice.name)}: ${reason}` : reason
+    )
+  );
+  if (lines.length === 0) {
     return;
   }
-  const offeredActions = kept.filter(
-    ({ checked }) => checked.choice.actions.length > 0
-  );
-  return offeredActions.length > 1
-    ? `${quoted(asked.checked.choice.name)}: ${asked.askReason}`
-    : asked.askReason;
+  const room =
+    maxReviewedProposalLength - shownProposalLinesOf({ choices }).length;
+  return linesWithin(room, lines).join("\n");
 };
 
 export const reviewedChoicesOf = Effect.fnUntraced(function* reviewedChoicesOf<
