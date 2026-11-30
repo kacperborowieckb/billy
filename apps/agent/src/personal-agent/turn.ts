@@ -23,13 +23,13 @@ import {
   turnEventOf,
 } from "./burst.ts";
 import type { Burst } from "./burst.ts";
-import { chatTurnInstructions } from "./chat-turn-instructions.ts";
 import { compactWhenOverLimit } from "./compaction.ts";
 import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
 import { fail, failWithNotice } from "./delivery.ts";
 import { handleFiredSchedule } from "./fired-schedule.ts";
 import { Inbox } from "./inbox.ts";
+import { mainConversationInstructions } from "./main-conversation-instructions.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
@@ -138,7 +138,7 @@ const answer = (
         event,
         replyTo,
         inputs: burstInputs(burst),
-        instructions: chatTurnInstructions(channel.reactionChoices),
+        instructions: mainConversationInstructions(channel.reactionChoices),
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
         approvals: { _tag: "AskOwner" },

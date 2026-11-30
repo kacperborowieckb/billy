@@ -10,6 +10,8 @@ Partly superseded: [0047](0047-auto-review-edit-by-id.md) changes "What the revi
 
 Partly superseded: [0055](0055-auto-review-of-proposals.md) changes "When the reviewer runs" and "Side Sessions": code also reviews each `untrusted` Proposal, also a `needsApproval`-class call, and `allow` drafts it and never runs it.
 
+Partly superseded: [0066](0066-offer-rules-in-each-turn.md) changes "Side Sessions": an `ask` and a `refuse` deny a change with different reasons.
+
 Partly superseded: [0061](0061-auto-review-of-choices.md) changes "When the reviewer runs" and "What the reviewer reads": code reviews each action of an `untrusted` Proposal with the name of its Choice, also a `needsApproval`-class call.
 
 Date: 2026-11-28

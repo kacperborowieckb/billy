@@ -403,14 +403,15 @@ export const instructionsAndContextOf = (prompt: ModelPrompt) =>
 export const offeredChangeRulePhrase =
   "Never ask the Owner to type yes when a button can do the work. Never say that an offered change is done.";
 
-export const chatProposalRulePhrases = [
+export const mainConversationRulePhrases = [
   "When the Owner asks for a change, do it with its own tool.",
-  "When you see a change that the Owner did not ask for, and a clear fix or a small set of fixes exists, call make_proposal. A change that these instructions tell you to make yourself, such as to keep a Note or to set a follow-up, needs no Proposal.",
+  "Offer a change that the Owner did not ask for with make_proposal, when a clear fix or a small set of fixes exists.",
+  "Some instructions tell you to make a change yourself, such as to keep a Note or to set a follow-up. Such a change needs no Proposal.",
   "When no clear action exists, ask the Owner or report the fact in your reply.",
 ];
 
-export const proposalRulePhrases = [
-  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run, or the stored prompt asks for a change that you cannot make yourself.\n- A clear fix or a small set of fixes exists.\nWhen one of these is not true, make no Proposal: report the fact in your message, or ask the Owner there.\nWhen the one clear fix is one call to a connected service, call call_mcp_tool. For a small set of fixes, or for a change in the data that you keep about the Owner, such as to drop stale Open Loops, call make_proposal.",
+export const sideSessionRulePhrases = [
+  "Make a Proposal only when all of these are true:\n- You read a concrete problem in the data of the Owner in this run, or the stored prompt asks for a change.\n- You cannot make that change yourself.\n- A clear fix or a small set of fixes exists.\nWhen one of these is not true, make no Proposal and report the fact in your message. You can ask the Owner there, but your work must not need the reply.\nWhen the one clear fix is one call to a connected service, call call_mcp_tool. For a small set of fixes, or for a change in the data that you keep about the Owner, such as to drop stale Open Loops, call make_proposal.",
   'Then say in your message that the change waits for a tap. An example for a connected service is "I can move it to 11:00, tap Approve". After make_proposal, ask for a tap on its button.',
 ];
 

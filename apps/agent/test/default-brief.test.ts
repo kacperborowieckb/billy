@@ -29,10 +29,10 @@ import {
   fakeTelegram,
   resetFakes,
   scriptModel,
-  chatProposalRulePhrases,
+  mainConversationRulePhrases,
   instructionsAndContextOf,
   offeredChangeRulePhrase,
-  proposalRulePhrases,
+  sideSessionRulePhrases,
 } from "./fakes.ts";
 import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -303,10 +303,10 @@ describe("a Brief that fires", () => {
     expect(instructionsAndContext).toContain(
       "Do not close one to tidy up: offer to close a stale one with make_proposal."
     );
-    for (const phrase of [...proposalRulePhrases, offeredChangeRulePhrase]) {
+    for (const phrase of [...sideSessionRulePhrases, offeredChangeRulePhrase]) {
       expect(instructionsAndContext).toContain(phrase);
     }
-    for (const phrase of chatProposalRulePhrases) {
+    for (const phrase of mainConversationRulePhrases) {
       expect(instructionsAndContext).not.toContain(phrase);
     }
     expect((call.tools ?? []).map((tool) => tool.name).toSorted()).toEqual([

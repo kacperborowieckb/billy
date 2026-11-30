@@ -149,18 +149,13 @@ const openLoopWith = (openLoops: readonly ListedOpenLoop[], words: string) =>
 const nothingMatches = (words: string) =>
   say(`Nothing open matches one of: ${words}`);
 
-const fakeDropOffer = (ownerText: string, toolResult: string | undefined) => {
-  if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
-  }
-  const listed = decodeListed(toolResult);
-  if (Option.isNone(listed)) {
-    return say("I can drop it, tap the button.");
-  }
-  const words = ownerText.slice(fakeOfferPrefix.length);
+const dropProposalFor = (
+  openLoops: readonly ListedOpenLoop[],
+  words: string
+) => {
   const wanted = words.split("; ");
   const matches = wanted.flatMap((part) => {
-    const match = openLoopWith(listed.value.openLoops, part);
+    const match = openLoopWith(openLoops, part);
     return match === undefined ? [] : [match];
   });
   return matches.length < wanted.length
@@ -168,19 +163,46 @@ const fakeDropOffer = (ownerText: string, toolResult: string | undefined) => {
     : fakeDropProposalOf(matches);
 };
 
-const fakeMenuOffer = (ownerText: string, toolResult: string | undefined) => {
-  if (toolResult === undefined) {
-    return toolCall("list_open_loops", {});
-  }
-  const listed = decodeListed(toolResult);
-  if (Option.isNone(listed)) {
-    return say("Did you do it? Choose and tap the button.");
-  }
-  const words = ownerText.slice(fakeMenuOfferPrefix.length);
-  const match = openLoopWith(listed.value.openLoops, words);
+const menuProposalFor = (
+  openLoops: readonly ListedOpenLoop[],
+  words: string
+) => {
+  const match = openLoopWith(openLoops, words);
   return match === undefined
     ? nothingMatches(words)
     : fakeMenuProposalOf(match);
+};
+
+interface OpenLoopOffer {
+  readonly words: string;
+  readonly askForTap: string;
+  readonly proposalFor: typeof dropProposalFor;
+}
+
+const openLoopOfferOf = (ownerText: string): OpenLoopOffer =>
+  ownerText.startsWith(fakeMenuOfferPrefix)
+    ? {
+        words: ownerText.slice(fakeMenuOfferPrefix.length),
+        askForTap: "Did you do it? Choose and tap the button.",
+        proposalFor: menuProposalFor,
+      }
+    : {
+        words: ownerText.slice(fakeOfferPrefix.length),
+        askForTap: "I can drop it, tap the button.",
+        proposalFor: dropProposalFor,
+      };
+
+const fakeOpenLoopOffer = (
+  { words, askForTap, proposalFor }: OpenLoopOffer,
+  toolResult: string | undefined
+) => {
+  if (toolResult === undefined) {
+    return toolCall("list_open_loops", {});
+  }
+  return Option.match(decodeListed(toolResult), {
+    onNone: () => say(askForTap),
+    onSome: ({ openLoops }) => proposalFor(openLoops, words),
+  });
 };
 
 const fakeWithdrawal = (
@@ -214,7 +236,5 @@ export const fakeOfferMessage = (
   if (ownerText.startsWith(fakeServiceOfferPrefix)) {
     return fakeServiceOffer(ownerText, toolResult);
   }
-  return ownerText.startsWith(fakeMenuOfferPrefix)
-    ? fakeMenuOffer(ownerText, toolResult)
-    : fakeDropOffer(ownerText, toolResult);
+  return fakeOpenLoopOffer(openLoopOfferOf(ownerText), toolResult);
 };

@@ -67,12 +67,12 @@ describe("Capabilities in the system prompt", () => {
     const prompt = systemPromptOfFirstCall();
     for (const sentence of [
       "Approval: a call that waits for Approval gets Approve, Reject, and Details.",
-      "A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one change in a connected service as a Proposal with Approve, Reject, and Details. In your reply to the Owner, and in such a run, you can also offer Choices (make_proposal). One message has at most 3 Proposals.",
-      "Choices: 1 to 5 buttons. Each Choice has the name that you give it and makes up to 10 changes: in your own data (Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes), in a connected service (an action of call_mcp_tool), or the disconnect of a service.",
+      "A scheduled or proactive run is a Scheduled Task, the Brief, or a follow-up. Such a run can send one change in a connected service as a Proposal. That Proposal has Approve, Reject, and Details. In your reply to the Owner, and in such a run, you can also offer Choices (make_proposal). One message has at most 3 Proposals.",
+      "Choices: 1 to 5 buttons. Each Choice has the name that you give it and makes up to 10 changes. A change can be in your own data: Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, and mutes. It can also be in a connected service (an action of call_mcp_tool), or the disconnect of a service.",
       'one of them can instead change nothing, as a "no" answer. A scheduled or proactive run cannot offer to keep a new Note.',
       "When the Owner cannot undo a change, code also adds Details, and with only one button also Reject.",
       "It makes the changes in order and stops at the first one that fails, is not confirmed, or gets a question of a service. A text message never runs a Proposal. A Proposal that the Owner does not answer expires, and a later tap runs nothing.",
-      "In a Turn that read text from outside, a safety check reads each offered action with the name of its button, and it can remove a button before the Owner gets it.",
+      "In a Turn that read text from outside, a safety check reads each offered action with the name of its button. It can remove a button before the Owner gets it.",
       "A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
       "Withdraw an open Proposal of yours (withdraw_proposal), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw an Approval or a question of a service, and a scheduled or proactive run cannot withdraw.",
     ]) {

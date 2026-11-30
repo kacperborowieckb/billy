@@ -475,10 +475,11 @@ Known limits: no real model run shows whether a real model writes correct argume
 
 Decision [0066](../decisions/0066-offer-rules-in-each-turn.md), issue #403. The tests read the system text that each Turn kind sends to the scripted model:
 
-- `test/request-layout.test.ts`: an Owner message Turn holds the offer rules of the chat and not the rules of a run, and the text is the same for two Owners and two Turns.
-- `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the chat.
-- `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts`: a Scheduled Task Turn and the Brief hold the rules of a run and not the rules of the chat, and the Brief tells the model to offer to close a stale Open Loop.
-- `test/capabilities.test.ts`: the capability list names the buttons, both forms of a Proposal, the Choices, what a tap does, the limits, and `withdraw_proposal`.
+- `test/request-layout.test.ts`: an Owner message Turn holds the offer rules of the main Conversation and not those of a Side Session. The text is the same for two Owners and two Turns.
+- `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the main Conversation.
+- `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts`: a Scheduled Task Turn and the Brief hold only the Side Session rules. The Brief tells the model to offer to close a stale Open Loop.
+- `test/capabilities.test.ts`: the capability list names the buttons, both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
+- `test/risk-class.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change suggests an offer after `ask` and forbids it after `refuse`.
 
 On the local Worker, these commands show a "Drop all" Proposal and its tap, a menu and its tap, and a withdrawal after a text answer:
 
@@ -488,7 +489,7 @@ pnpm control request --approve --message "todo: buy milk" --message "offer menu:
 pnpm control request --message "todo: buy milk" --message "offer menu: milk" --message "done: milk" --message "withdraw offer" --contains "withdrawn"
 ```
 
-Known limits: the scripted model decides to offer, and the text answer and the withdrawal are two scripted messages. No real model run shows when a real model offers, follows the rules, or withdraws after a text answer.
+Known limits: the scripted model decides to offer. The text answer and the withdrawal are two scripted messages. No real model run shows when a real model offers, follows the rules, or withdraws after a text answer.
 
 ### Withdrawal of a Proposal
 

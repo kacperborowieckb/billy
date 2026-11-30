@@ -1,4 +1,5 @@
 import type { TrustLevel } from "../notes/note.ts";
+import { makeProposalToolName } from "./proposal-tool-names.ts";
 import type { RiskClass, RiskClassified } from "./risk-class.ts";
 
 export interface GatedTool extends RiskClassified {
@@ -39,8 +40,10 @@ export const blockedCallReason =
 export const reviewStoppedReason =
   "A safety check refused several calls in this reply, so code runs no more changes. Do not call a tool again.";
 
-export const untrustedChangeWithoutOwnerReason =
-  "This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not try it again. Tell the Owner in your message what you would change.";
+export const untrustedChangeWithoutOwnerReason = `This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
+
+export const refusedChangeWithoutOwnerReason =
+  "A safety check refused this change, so it did not run. Do not try it again, and do not offer it. Tell the Owner in your message what you would change.";
 
 export const untrustedCallToAnotherConnectionReason =
   "This run read text from outside, and this call sends data to an outside destination that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
@@ -65,6 +68,11 @@ const blocked: SettledGateDecision = {
 const untrustedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedChangeWithoutOwnerReason,
+};
+
+const refusedChangeWithoutOwner: SettledGateDecision = {
+  _tag: "Deny",
+  reason: refusedChangeWithoutOwnerReason,
 };
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
@@ -158,7 +166,10 @@ export const decisionAfterReview = (
   if (verdict._tag === "Allow") {
     return run;
   }
-  return approvalMode === "AskOwner"
-    ? proposalDecisionAfterReview(verdict)
+  if (approvalMode === "AskOwner") {
+    return proposalDecisionAfterReview(verdict);
+  }
+  return verdict._tag === "Refuse"
+    ? refusedChangeWithoutOwner
     : untrustedChangeWithoutOwner;
 };

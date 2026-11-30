@@ -12,6 +12,7 @@ import {
   gateDecisionOf,
   proposalDecisionAfterReview,
   untrustedCallToAnotherConnectionReason,
+  refusedChangeWithoutOwnerReason,
   untrustedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
@@ -437,20 +438,17 @@ describe("The gate after Auto-review", () => {
   });
 
   it.each(["Propose", "Unavailable"] as const)(
-    "only runs an allowed call in the mode %s, and denies every other answer with the reason of that Turn",
+    "only runs an allowed call in the mode %s, and suggests an offer only when the reviewer asks",
     (approvalMode) => {
       expect(decisionAfterReview({ _tag: "Allow" }, approvalMode)).toEqual({
         _tag: "Run",
       });
-      for (const verdict of [
-        { _tag: "Ask", reason: "Not clear" },
-        { _tag: "Refuse", reason: "Refused" },
-      ] as const) {
-        expect(decisionAfterReview(verdict, approvalMode)).toEqual({
-          _tag: "Deny",
-          reason: untrustedChangeWithoutOwnerReason,
-        });
-      }
+      expect(
+        decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, approvalMode)
+      ).toEqual({ _tag: "Deny", reason: untrustedChangeWithoutOwnerReason });
+      expect(
+        decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, approvalMode)
+      ).toEqual({ _tag: "Deny", reason: refusedChangeWithoutOwnerReason });
     }
   );
 });

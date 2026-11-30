@@ -71,7 +71,7 @@ import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
-  chatProposalRulePhrases,
+  mainConversationRulePhrases,
   fakeBurstWait,
   fakeModel,
   fakeReviewerModel,
@@ -267,6 +267,8 @@ const tap = async ({ userId, ownerId, proposal, choice = 0 }: Tap) => {
   );
   await idleInbox(ownerId);
 };
+
+const inPromptJson = (text: string) => JSON.stringify(text).slice(1, -1);
 
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
@@ -708,10 +710,10 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(reply).toContain(`${proposal.pending_approval_id}.0`);
     expect(reply).toContain("The Owner tapped a button of your Proposal");
     for (const phrase of [
-      ...chatProposalRulePhrases,
+      ...mainConversationRulePhrases,
       offeredChangeRulePhrase,
     ]) {
-      expect(reply).toContain(JSON.stringify(phrase).slice(1, -1));
+      expect(reply).toContain(inPromptJson(phrase));
     }
     expect(reply).toContain('"alreadyClosed":false');
     expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({

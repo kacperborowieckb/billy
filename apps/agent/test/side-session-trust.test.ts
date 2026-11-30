@@ -2,7 +2,10 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { untrustedChangeWithoutOwnerReason } from "../src/approval/tool-gate.ts";
+import {
+  refusedChangeWithoutOwnerReason,
+  untrustedChangeWithoutOwnerReason,
+} from "../src/approval/tool-gate.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
@@ -240,7 +243,7 @@ describe(
       expect(await openLoopIdsAmong(ownerId, [forwarded.noteId])).toEqual([]);
     });
 
-    it("denies a call that the reviewer refuses with the reason of a Side Session", async () => {
+    it("denies a call that the reviewer refuses, and tells the model not to offer it", async () => {
       const ownerId = await ownerInWarsaw(9811);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
@@ -254,7 +257,7 @@ describe(
 
       expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
         type: "execution-denied",
-        reason: untrustedChangeWithoutOwnerReason,
+        reason: refusedChangeWithoutOwnerReason,
       });
     });
 

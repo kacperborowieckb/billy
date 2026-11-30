@@ -28,10 +28,10 @@ import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { toolsOfApproval } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
-import { chatTurnInstructions } from "./chat-turn-instructions.ts";
 import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
+import { mainConversationInstructions } from "./main-conversation-instructions.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
@@ -298,7 +298,7 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
       task: "reply",
       event,
       inputs: [input],
-      instructions: chatTurnInstructions(channel.reactionChoices),
+      instructions: mainConversationInstructions(channel.reactionChoices),
       tools: tools.value,
       trustLevel: approval.trustLevel,
       approvals: { _tag: "AskOwner" },

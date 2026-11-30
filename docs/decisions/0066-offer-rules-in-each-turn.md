@@ -4,33 +4,43 @@ Status: accepted
 
 Date: 2026-11-30
 
-Issue [#403](https://github.com/kacperborowieckb/billy/issues/403), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0019](0019-proactivity.md), [0052](0052-proposals.md), [0063](0063-withdraw-a-proposal.md), and [0065](0065-side-sessions-offer-choices.md). All rules of those records stay in force.
+Issue [#403](https://github.com/kacperborowieckb/billy/issues/403), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0052](0052-proposals.md), [0063](0063-withdraw-a-proposal.md), and [0065](0065-side-sessions-offer-choices.md).
+
+It supersedes these rules. All other rules of the named records stay in force.
+
+- [0019](0019-proactivity.md), "Which scope": the agent asks one short question whether to cover the whole kind. The agent now offers the whole kind with a button and asks no yes or no question. It still saves the default in the same Turn.
+- [0039](0039-auto-review.md), "Side Sessions": "Every other answer denies it with the reason that an `untrusted` Side Session already used." An `ask` and a `refuse` now have different reasons.
 
 ## Decision
 
-- **Two rule sets.** A Turn in the chat (an Owner message Turn and the reply Turn after an answer) and a Side Session (a Scheduled Task Turn and a Proactive Turn) each get their own rules after the system text that all Turn kinds share. Compaction and the reviewer get neither.
-- **In the chat.** When the Owner asks for a change, the model does it with its own tool. When the model sees a change that the Owner did not ask for, and a clear fix or a small set of fixes exists, it calls `make_proposal`. A change that another instruction tells the model to make itself, such as to keep a Note or to set a follow-up, needs no Proposal. With no clear action, it asks or reports in text.
-- **In a Side Session.** The model proposes when a clear fix exists for a concrete problem that it read in the run, or for a change that the stored prompt asks for and that the run cannot make. Otherwise it reports the fact or asks in its message. A Proactive Turn offers to close a stale Open Loop and does not close it to tidy up.
-- **In both.** The model never asks the Owner to type yes when a button can do the work, and never says that an offered change is done.
-- **The question about a mute.** After "less of this", when the scope is not clear, the model still saves the default and asks one short question ([0019](0019-proactivity.md)). The question now comes with a button that mutes the whole kind. An answer in words that asks for the whole kind runs the tool, as before.
-- **Capability list.** The shared system text names the Approval buttons, both forms of a Proposal, the Choices, what a tap does, the limits, the buttons of a Server Question, and `withdraw_proposal`.
+- **Two rule sets.** The main Conversation and a Side Session each get their own rules after the shared system text. Compaction and the reviewer get neither.
+- **Main Conversation.** This is an Owner message Turn and the reply Turn after an answer. When the Owner asks for a change, the model does it with its own tool.
+- **Offers in the main Conversation.** The model offers a change that the Owner did not ask for with `make_proposal`, when a clear fix or a small set of fixes exists. A change that another instruction tells it to make itself needs no Proposal. With no clear action, it asks or reports in text.
+- **Side Session.** This is a Scheduled Task Turn and a Proactive Turn. The model proposes when all of these are true: it read a concrete problem, or the stored prompt asks for a change; it cannot make the change itself; a clear fix exists. If not, it reports the fact. It can also ask, when the work does not need the reply.
+- **Stale Open Loops.** A Proactive Turn offers to close a stale Open Loop. It does not close one to tidy up.
+- **Both.** The model never asks the Owner to type yes when a button can do the work. It never says that an offered change is done.
+- **Denied change.** In an `untrusted` Side Session, the reason after `ask` tells the model to offer the change when the fix is clear. The reason after `refuse` tells it to make no offer.
+- **Capability list.** The shared system text names the buttons, both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
 
 ## Why
 
-A rule such as "do what the Owner asks" is wrong in a run that has no Owner and cannot change data. One rule set for each kind of session keeps each instruction true where the model reads it. A typed yes cannot run a Proposal, so a question that waits for one leads to a second request for a tap.
+A rule such as "do what the Owner asks" is wrong in a run that has no Owner and cannot change data. One rule set for each kind of session keeps each instruction true where the model reads it. A typed yes cannot run a Proposal, so a yes or no question leads to a second request for a tap.
+
+The old reason of a denied change told the model to report it only in text. An offer is safe there, because it needs a tap and a review. A refused change gets no offer, because each refused review counts against the refusal limit.
 
 ## Rejected options
 
-- **One rule set in the shared system text.** It needs exceptions for each Turn kind, and each exception is a conflict that the model must resolve.
-- **Keep the question about a mute with no button.** The Owner would type yes, and the model would then ask for a tap or guess what the yes means.
+- **One rule set in the shared system text.** It needs exceptions for each Turn kind, and the model must resolve each exception.
+- **Keep the question about a mute.** The Owner would type yes, and the model would then ask for a tap.
+- **One reason for each denied change.** A suggestion to offer a refused change makes more refused reviews. At the limit, the Owner gets only a fixed line.
 
 ## Known limits
 
-- The tests check the text that each Turn kind sends. A scripted model decides what to offer, so no run shows when a real model offers, follows these rules, or accepts the action schema. Real model runs need the approval of the repository owner ([0037](0037-agent-merge-and-automations.md)).
+- The tests check the text that each Turn kind sends. A scripted model decides what to offer. No run shows when a real model offers, follows these rules, or accepts the action schema. Real model runs need the approval of the repository owner ([0037](0037-agent-merge-and-automations.md)).
 
 ## Rollback
 
-No stored format changes. A version before this record has the earlier instructions.
+No stored format changes. A version before this record has the earlier instructions and reasons.
 
 ## Revisit if
 
