@@ -409,7 +409,7 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals
 
-Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write-back-names-proposals.md), and [0055](../decisions/0055-auto-review-of-proposals.md), issues #377, #376, and #374. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
+Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write-back-names-proposals.md), [0055](../decisions/0055-auto-review-of-proposals.md), and [0056](../decisions/0056-outcomes-of-proactive-proposals.md), issues #377, #376, #374, and #375. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
 
 - An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap, and the reviewer gets no call. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
@@ -424,11 +424,23 @@ Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write
 - The Write-back of the run names no change as done. It holds `proposed, waits for the Owner's answer` with the Approval line of each Proposal, and a later Owner message Turn gets that row in its request.
 - A run whose model call fails after a draft writes the Write-back of its failure notice with no Proposal.
 
-`test/risk-class.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief keeps its denials (`test/mcp-side-sessions.test.ts`).
+`test/risk-class.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief denies a `blocked` call with no draft (`test/mcp-side-sessions.test.ts`).
+
+`test/proactive-proposals.test.ts` checks the Proactive Turns through the same fakes:
+
+- The Brief and a Follow-up with a `change` call, a `needsApproval` call, and a destructive call draft a Proposal, and the message carries the buttons. The server gets no call before a tap. The origin names the run and the Proactive Message.
+- In a Brief that read an MCP result, a write goes to Auto-review: `allow` drafts an `untrusted` Proposal, and `refuse` drafts nothing. The server gets only the read.
+- A message with two Proposals counts as one send for the Budget.
+- A Brief that Quiet Hours held makes no model call and no draft. After the hold it drafts, and the expiry is `pendingApprovalExpiryMillis` after that draft.
+- Approve records `acted` and Reject records `replied`. An Approve changes `replied`, from a connected Owner message or from a Reject of another Proposal, to `acted`. A Reject after an Approve changes nothing.
+- A tap records the Outcome when the confirmed send has no sent time yet, as after a reset. After a reset during a send that Telegram did not confirm, a tap records the Outcome and the message counts as one send.
+- A tap on an expired Proposal and a tap on a Proposal of an owner Scheduled Task record no Outcome.
 
 `pnpm control request --mcp --approve --message "zone: Europe/Warsaw" --message "task: propose page: Plan" --wait-for-later-message --contains "tap Approve"` shows the path on the local Worker: the fake model of the Scheduled Task Turn calls `create_page`, the command prints the buttons and the fake MCP server calls before the tap, presses Approve, waits for the answer, and prints the calls again.
 
-Known limits: the scripted model decides to call the write tool. The Scheduled Task instructions do not yet tell a real model when to propose ([#378](https://github.com/kacperborowieckb/billy/issues/378)), and no Eval Case or real model run covers it. No real reviewer run measured how often it refuses a Proposal that the Owner wants.
+`pnpm control request --mcp --approve --message "zone: Europe/Warsaw" --message "todo: propose page: Plan" --message "brief soon" --wait-for-later-message --contains "tap Approve"` shows the same path for the Brief. It does not show the Outcome; `test/proactive-proposals.test.ts` does.
+
+Known limits: the scripted model decides to call the write tool. No test sends a merged Proactive Message with a Proposal. The Side Session instructions do not yet tell a real model when to propose ([#378](https://github.com/kacperborowieckb/billy/issues/378)), and no Eval Case or real model run covers it. No real reviewer run measured how often it refuses a Proposal that the Owner wants.
 
 ### MCP Connections: the OAuth flow of the library (not used)
 

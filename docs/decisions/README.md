@@ -59,3 +59,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0053: Quote only when needed, and react to acknowledgements](0053-quote-only-when-needed-and-react-to-acknowledgements.md)
 - [0054: The Write-back names each Proposal that waits](0054-write-back-names-proposals.md)
 - [0055: Auto-review checks an untrusted Proposal first](0055-auto-review-of-proposals.md)
+- [0056: A Proactive Turn proposes, and a tap records an Outcome](0056-outcomes-of-proactive-proposals.md)

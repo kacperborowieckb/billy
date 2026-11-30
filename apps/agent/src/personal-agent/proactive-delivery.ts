@@ -1,0 +1,30 @@
+import { Effect } from "effect";
+
+import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { deliveryStateOf } from "./delivery.ts";
+
+interface DeliveredProactiveMessage {
+  readonly eventId: string;
+  readonly responseWindowMillis: number;
+  readonly tappedMessageId?: string;
+}
+
+export const recordDeliveredProactiveMessage = Effect.fnUntraced(
+  function* recordDeliveredProactiveMessage({
+    eventId,
+    responseWindowMillis,
+    tappedMessageId,
+  }: DeliveredProactiveMessage) {
+    const state = yield* deliveryStateOf(eventId);
+    const sentMessageId =
+      state._tag === "Sent" ? state.channelMessageId : tappedMessageId;
+    if (sentMessageId !== undefined) {
+      const proactiveMessages = yield* ProactiveMessages;
+      yield* proactiveMessages.recordSent(
+        eventId,
+        sentMessageId,
+        responseWindowMillis
+      );
+    }
+  }
+);

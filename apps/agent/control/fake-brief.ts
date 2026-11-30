@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { nextLocalMinute } from "./fake-schedule.ts";
 
 export const fakeBriefMoveMessageText = "brief soon";
@@ -68,7 +69,21 @@ export const fakeBriefMoveMessage = (
   };
 };
 
-export const fakeBriefMessage = (systemText: string) => ({
-  role: "assistant",
-  content: `${fakeBriefPrefix}${systemText.split("\n").filter((line) => /^- \S+ \(/u.test(line)).length} open Open Loops`,
-});
+export const fakeBriefMessage = (
+  systemText: string,
+  toolResult: string | undefined
+) => {
+  const openLoops = systemText
+    .split("\n")
+    .filter((line) => /^- \S+ \(/u.test(line));
+  const proposing = openLoops.find((line) => line.includes(fakeProposalPrefix));
+  return proposing === undefined
+    ? {
+        role: "assistant",
+        content: `${fakeBriefPrefix}${openLoops.length} open Open Loops`,
+      }
+    : fakeProposalMessage(
+        proposing.slice(proposing.indexOf(fakeProposalPrefix)),
+        toolResult
+      );
+};

@@ -269,36 +269,20 @@ describe(
   "an MCP call that is not read in a Side Session",
   multiTurnTimeout,
   () => {
-    it.each([
-      [9953, "a needsApproval tool", callOf("create_page", { title: "Plan" })],
-      [
-        9957,
-        "a change tool",
-        callOf("rename_page", { id: "1", title: "Plan" }),
-      ],
-      [
-        9958,
-        "a tool with no profile class that the server marks destructive",
-        callOf("archive_page", { id: "1" }),
-      ],
-      [9959, "a blocked tool", callOf("wipe_workspace")],
-    ])(
-      "denies %s in the Brief, with the reason and no Pending Approval",
-      async (telegramUserId, _, call) => {
-        const ownerId = await ownerWithConnection(telegramUserId);
-        scriptModel([call, { say: "I could not do it" }]);
+    it("denies a blocked tool in the Brief, with the reason and no Pending Approval", async () => {
+      const ownerId = await ownerWithConnection(9959);
+      scriptModel([callOf("wipe_workspace"), { say: "I could not do it" }]);
 
-        await runBrief(ownerId);
+      await runBrief(ownerId);
 
-        expect(toolOutputOf(callMcpToolToolName)).toEqual({
-          type: "execution-denied",
-          reason: blockedCallReason,
-        });
-        expect(fakeMcpServer.calls).toEqual([]);
-        expect(await pendingApprovalCount(ownerId)).toBe(0);
-        expect(fakeTelegram.sent[1]?.body.text).toBe("I could not do it");
-      }
-    );
+      expect(toolOutputOf(callMcpToolToolName)).toEqual({
+        type: "execution-denied",
+        reason: blockedCallReason,
+      });
+      expect(fakeMcpServer.calls).toEqual([]);
+      expect(await pendingApprovalCount(ownerId)).toBe(0);
+      expect(fakeTelegram.sent[1]?.body.text).toBe("I could not do it");
+    });
   }
 );
 

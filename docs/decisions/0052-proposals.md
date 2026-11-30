@@ -6,6 +6,8 @@ Date: 2026-11-30
 
 Partly superseded: [0055](0055-auto-review-of-proposals.md) changes "Otherwise denied": in an `untrusted` run of a Turn that can propose, a write becomes a Proposal after Auto-review.
 
+Partly superseded: [0056](0056-outcomes-of-proactive-proposals.md) changes "Who can propose": a Proactive Turn proposes too.
+
 Issue [#377](https://github.com/kacperborowieckb/billy/issues/377), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record builds on [0027](0027-actions-and-approval.md), [0036](0036-mcp-connections.md), and [0040](0040-source-connections.md).
 
 It supersedes these rules. All other rules of the named records stay in force.

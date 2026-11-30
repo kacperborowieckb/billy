@@ -10,7 +10,7 @@ import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
-import { deliveryStateOf, fail } from "./delivery.ts";
+import { fail } from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
 import { completeMergedSchedules, mergedSchedulesFor } from "./fired-merge.ts";
 import type { MergedSchedule } from "./fired-merge.ts";
@@ -18,6 +18,7 @@ import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { runModelTurn } from "./model-turn.ts";
+import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
 import { proactiveReach } from "./proactive-reach.ts";
 import {
   proactiveInstructions,
@@ -139,16 +140,11 @@ const finishSentProactiveMessage = Effect.fnUntraced(
     startedAt,
   }: SentProactiveMessage) {
     const schedules = yield* Schedules;
-    const proactiveMessages = yield* ProactiveMessages;
 
-    const state = yield* deliveryStateOf(event.eventId);
-    if (state._tag === "Sent") {
-      yield* proactiveMessages.recordSent(
-        event.eventId,
-        state.channelMessageId,
-        behavior.proactiveResponseWindowMillis
-      );
-    }
+    yield* recordDeliveredProactiveMessage({
+      eventId: event.eventId,
+      responseWindowMillis: behavior.proactiveResponseWindowMillis,
+    });
     yield* completeMergedSchedules(event.eventId);
     yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
     yield* recordProactiveMessageSent(
@@ -209,6 +205,14 @@ export const runProactiveMessage = Effect.fnUntraced(
         instructions: [proactiveInstructions],
         tools: proactiveTools(event.eventId, { ...toolServices, behavior }),
         trustLevel: "owner",
+        approvals: {
+          _tag: "Propose",
+          origin: {
+            _tag: "SideSessionRun",
+            runEventId: event.eventId,
+            proactiveMessageEventId: event.eventId,
+          },
+        },
         prepare: proactivePreparation(behavior, event, merged),
         tracesSendFailure: true,
         traceOf: (model) =>
