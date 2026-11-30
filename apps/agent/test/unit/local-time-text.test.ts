@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { quoted } from "../src/approval/approval-summary.ts";
+import { quoted } from "../../src/approval/approval-summary.ts";
 import {
   localDueTimeText,
   recurrenceText,
-} from "../src/time/local-time-text.ts";
+} from "../../src/time/local-time-text.ts";
 
 describe("Plain words for an Approval summary", () => {
   it("writes a local due time with its weekday", () => {

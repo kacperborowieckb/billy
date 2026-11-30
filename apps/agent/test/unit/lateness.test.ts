@@ -1,13 +1,13 @@
 import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import {
   isLate,
   lateByMillisOf,
   lateReminderText,
   lateScheduledTaskText,
-} from "../src/schedule/lateness.ts";
+} from "../../src/schedule/lateness.ts";
 
 const due = DateTime.makeUnsafe("2027-01-14T08:00:00Z");
 const { reminderGraceMillis } = defaultBehaviorConfig;

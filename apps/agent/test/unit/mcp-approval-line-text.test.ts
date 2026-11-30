@@ -1,9 +1,9 @@
 import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { editedApprovalBlockOf } from "../src/channels/telegram/approval-keyboard.ts";
-import { shownMcpChangesIn } from "../src/mcp/mcp-change-summary.ts";
-import { quotedServiceText } from "../src/mcp/mcp-line-text.ts";
+import { editedApprovalBlockOf } from "../../src/channels/telegram/approval-keyboard.ts";
+import { shownMcpChangesIn } from "../../src/mcp/mcp-change-summary.ts";
+import { quotedServiceText } from "../../src/mcp/mcp-line-text.ts";
 
 const shownChanges = (result: unknown) =>
   Option.getOrUndefined(

@@ -1,9 +1,9 @@
 import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { turnTrustGiven } from "../src/approval/turn-trust.ts";
-import type { TurnTrustSource } from "../src/approval/turn-trust.ts";
-import { markUntrustedContent } from "../src/notes/note.ts";
+import { turnTrustGiven } from "../../src/approval/turn-trust.ts";
+import type { TurnTrustSource } from "../../src/approval/turn-trust.ts";
+import { markUntrustedContent } from "../../src/notes/note.ts";
 
 const ownerMessageTurn = {
   trustLevel: "owner",

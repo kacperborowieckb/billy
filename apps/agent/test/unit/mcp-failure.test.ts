@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { failureReasonOf } from "../src/mcp/mcp-failure.ts";
+import { failureReasonOf } from "../../src/mcp/mcp-failure.ts";
 
 describe("the reason of an MCP failure", () => {
   it("names a known SQL limit that sits deep in the cause chain", () => {

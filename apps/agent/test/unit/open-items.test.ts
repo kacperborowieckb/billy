@@ -1,15 +1,15 @@
 import { DateTime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import type { PendingApproval } from "../src/approval/pending-approvals.ts";
-import type { Note } from "../src/notes/notes.ts";
+import type { PendingApproval } from "../../src/approval/pending-approvals.ts";
+import type { Note } from "../../src/notes/notes.ts";
 import {
   openItemsPerKind,
   openItemsText,
   openLoopIdsPerSchedule,
-} from "../src/personal-agent/open-items.ts";
-import type { OpenItems } from "../src/personal-agent/open-items.ts";
-import type { Schedule } from "../src/schedule/schedules.ts";
+} from "../../src/personal-agent/open-items.ts";
+import type { OpenItems } from "../../src/personal-agent/open-items.ts";
+import type { Schedule } from "../../src/schedule/schedules.ts";
 
 const listedAt = DateTime.makeUnsafe("2026-11-26T12:00:00Z");
 

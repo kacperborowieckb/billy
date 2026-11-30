@@ -1,9 +1,9 @@
 import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import type { ModelStep } from "../src/model-gateway/model-step.ts";
-import { stepMessagesOfReply } from "../src/personal-agent/turn-record.ts";
-import type { ModelOutcome } from "../src/personal-agent/turn-record.ts";
+import type { ModelStep } from "../../src/model-gateway/model-step.ts";
+import { stepMessagesOfReply } from "../../src/personal-agent/turn-record.ts";
+import type { ModelOutcome } from "../../src/personal-agent/turn-record.ts";
 
 const usage = {
   inputTokens: undefined,

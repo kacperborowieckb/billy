@@ -1,9 +1,9 @@
 import { DateTime, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { nextOccurrence } from "../src/time/next-occurrence.ts";
-import { RecurrenceRuleSchema } from "../src/time/recurrence-rule.ts";
-import type { RecurrenceRule } from "../src/time/recurrence-rule.ts";
+import { nextOccurrence } from "../../src/time/next-occurrence.ts";
+import { RecurrenceRuleSchema } from "../../src/time/recurrence-rule.ts";
+import type { RecurrenceRule } from "../../src/time/recurrence-rule.ts";
 
 const nextIso = (rule: RecurrenceRule, after: string, zoneName: string) => {
   const zone = DateTime.zoneMakeNamed(zoneName);
