@@ -191,12 +191,12 @@ describe("Model Gateway transport", () => {
         modelTasks.map((task) => [task, decoded[decoded.tasks[task]]])
       )
     ).toStrictEqual({
-      reply: { model: flash, reasoningEffort: "none" },
-      scheduled_task: { model: flash, reasoningEffort: "none" },
-      proactive: { model: flash, reasoningEffort: "none" },
-      eval_judge: { model: flash, reasoningEffort: "low" },
-      compaction: { model: flash, reasoningEffort: "none" },
-      auto_review: { model: flash, reasoningEffort: "none" },
+      reply: { model: flash, reasoningEffort: "high" },
+      scheduled_task: { model: flash, reasoningEffort: "high" },
+      proactive: { model: flash, reasoningEffort: "high" },
+      eval_judge: { model: flash, reasoningEffort: "high" },
+      compaction: { model: flash, reasoningEffort: "high" },
+      auto_review: { model: flash, reasoningEffort: "high" },
     });
   });
 
