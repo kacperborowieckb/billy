@@ -1,7 +1,12 @@
+import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import {
   listLinkedNotesTool,
   listLinkedNotesToolName,
 } from "../notes/list-linked-notes-tool.ts";
+import {
+  listOpenLoopsTool,
+  listOpenLoopsToolName,
+} from "../notes/list-open-loops-tool.ts";
 import {
   searchNotesTool,
   searchNotesToolName,
@@ -12,18 +17,16 @@ import {
 } from "../schedule/list-schedules-tool.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
-import { scheduleToolServicesOf } from "./owner-message-tools.ts";
+import {
+  scheduleToolServicesOf,
+  sideSessionProposalTool,
+} from "./owner-message-tools.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
 import { sideSessionMcpTools } from "./side-session-mcp-tools.ts";
 
-export type ScheduledTaskToolServices = Omit<
-  OwnerMessageToolServices,
-  "profile"
->;
-
 export const scheduledTaskTools = (
   eventId: string,
-  services: ScheduledTaskToolServices
+  services: OwnerMessageToolServices
 ) => {
   const { notes, progress, redactor } = services;
   const scheduleServices = scheduleToolServicesOf(services, "owner-message");
@@ -36,8 +39,10 @@ export const scheduledTaskTools = (
   return {
     [searchNotesToolName]: searchNotesTool(noteServices, eventId),
     [listLinkedNotesToolName]: listLinkedNotesTool(noteServices, eventId),
+    [listOpenLoopsToolName]: listOpenLoopsTool(noteServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
     [searchWebToolName]: searchWebTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),
+    [makeProposalToolName]: sideSessionProposalTool(services, eventId),
   };
 };

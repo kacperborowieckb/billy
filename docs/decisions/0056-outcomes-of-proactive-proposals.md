@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Who can propose", "Outcome", and "No new Outcome": a Side Session also offers Choices with `make_proposal`, and a tap on a Choice records an Outcome.
+
 Date: 2026-11-30
 
 Issue [#375](https://github.com/kacperborowieckb/billy/issues/375), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0019](0019-proactivity.md), [0052](0052-proposals.md), and [0055](0055-auto-review-of-proposals.md).

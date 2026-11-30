@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { fakeOfferMessage, fakeOfferPrefix } from "./fake-offer.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { nextLocalMinute } from "./fake-schedule.ts";
 
@@ -76,6 +77,14 @@ export const fakeBriefMessage = (
   const openLoops = systemText
     .split("\n")
     .filter((line) => /^- \S+ \(/u.test(line));
+  const offering = openLoops.find((line) => line.includes(fakeOfferPrefix));
+  if (offering !== undefined) {
+    return fakeOfferMessage(
+      offering.slice(offering.indexOf(fakeOfferPrefix)),
+      toolResult,
+      systemText
+    );
+  }
   const proposing = openLoops.find((line) => line.includes(fakeProposalPrefix));
   return proposing === undefined
     ? {

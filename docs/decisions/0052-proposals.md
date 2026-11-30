@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Other calls do not change": a Side Session can offer a local change with `make_proposal`.
+
 Date: 2026-11-30
 
 Partly superseded: [0058](0058-choice-proposals.md) changes "Term", "Limit", and the rejected option "A separate propose tool": Billy also offers a Proposal with `make_proposal` in the main Conversation.

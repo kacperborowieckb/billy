@@ -7,10 +7,6 @@ import {
   pendingApprovalIdLength,
 } from "./pending-approval-id.ts";
 
-export const makeProposalToolName = "make_proposal";
-
-export const withdrawProposalToolName = "withdraw_proposal";
-
 export const maxChoicesPerProposal = 5;
 
 export const maxActionsPerChoice = 10;

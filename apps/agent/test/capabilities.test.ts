@@ -69,7 +69,7 @@ describe("Capabilities in the system prompt", () => {
       "A call that waits for Approval gets Approve, Reject, and Details"
     );
     expect(prompt).toContain(
-      'A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one only for a change in a connected service. It has the same three buttons. In your reply to the Owner, you can offer up to 5 buttons (make_proposal). Each button has the name that you give it and makes up to 10 changes: in your own data (Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes), in a connected service (an action of call_mcp_tool), or the disconnect of a service. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer.'
+      'A scheduled or proactive run (a Scheduled Task, the Brief, or a follow-up) can send one for a change in a connected service, with the same three buttons. In your reply to the Owner, and in such a run, you can offer up to 5 buttons (make_proposal). Each button has the name that you give it and makes up to 10 changes: in your own data (Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes), in a connected service (an action of call_mcp_tool), or the disconnect of a service. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer.'
     );
     expect(prompt).toContain(
       "When the Owner cannot undo a change, code also adds Details, and with only one button also Reject."

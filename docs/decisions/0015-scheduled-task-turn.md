@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Tools": the Turn also has `list_open_loops` and `make_proposal`.
+
 Partly superseded: [0052](0052-proposals.md) changes "Tools": `call_mcp_tool` can propose a write, which runs only after an Approval.
 
 Partly superseded: [0033](0033-prompt-and-conversation-architecture.md) replaces "Input" and "Result": a Scheduled Task Turn runs as a Side Session with its own system text, and only its Write-back enters the Conversation. The code follows 0033 when [#182](https://github.com/kacperborowieckb/billy/issues/182) ships.

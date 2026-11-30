@@ -9,7 +9,7 @@ import {
   fakeCalendarEventIds,
   fakeCalendarTeamId,
 } from "../control/mcp-flow/fake-calendar.ts";
-import { makeProposalToolName } from "../src/approval/proposal.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import {

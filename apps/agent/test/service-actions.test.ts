@@ -7,10 +7,8 @@ import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { unchangingActionRefusal } from "../src/approval/draft-proposal.ts";
 import { removedChoiceNoticeOf } from "../src/approval/proposal-review.ts";
-import {
-  makeProposalToolName,
-  ProposalOfferSchema,
-} from "../src/approval/proposal.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { ProposalOfferSchema } from "../src/approval/proposal.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";

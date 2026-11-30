@@ -308,6 +308,7 @@ describe("a Brief that fires", () => {
       "list_linked_notes",
       "list_open_loops",
       "list_schedules",
+      "make_proposal",
       "search_notes",
       "search_web",
       "set_schedule",

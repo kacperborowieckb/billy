@@ -87,14 +87,13 @@ export const say = async (
   );
 };
 
-export const toolOutputOf = () => {
+export const toolOutputOf = (toolName: string = callMcpToolToolName) => {
   const prompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
   const part = prompt
     .flatMap((message) => (message.role === "tool" ? message.content : []))
     .findLast(
       (candidate) =>
-        candidate.type === "tool-result" &&
-        candidate.toolName === callMcpToolToolName
+        candidate.type === "tool-result" && candidate.toolName === toolName
     );
   return JSON.stringify(part?.type === "tool-result" ? part.output : undefined);
 };

@@ -13,7 +13,7 @@ import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import {
   makeProposalToolName,
   withdrawProposalToolName,
-} from "../src/approval/proposal.ts";
+} from "../src/approval/proposal-tool-names.ts";
 import { withdrawalRefusalMessages } from "../src/approval/withdraw-proposal-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
