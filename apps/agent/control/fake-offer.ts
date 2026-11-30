@@ -4,6 +4,9 @@ export const fakeOfferPrefix = "offer drop: ";
 export const fakeProposalTapOpening =
   "The Owner tapped a button of your Proposal";
 const unrunActionsText = "so they did not run";
+export const fakeWithdrawalText = "withdraw offer";
+
+const listedProposalId = /^- (?<id>[A-Za-z0-9_-]{12}) \(your Proposal/mu;
 
 const ListedOpenLoopsSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -38,6 +41,7 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
 const say = (content: string) => ({ role: "assistant", content });
 
 export const isFakeOffer = (ownerText: string) =>
+  ownerText === fakeWithdrawalText ||
   ownerText.startsWith(fakeOfferPrefix) ||
   ownerText.startsWith(fakeProposalTapOpening);
 
@@ -69,10 +73,28 @@ const fakeProposalOf = (openLoops: readonly ListedOpenLoop[]) =>
     ],
   });
 
+const fakeWithdrawal = (
+  toolResult: string | undefined,
+  instructionsAndContext: string
+) => {
+  if (toolResult !== undefined) {
+    return say(`Withdrawal result: ${toolResult}`);
+  }
+  const pendingApprovalId = listedProposalId.exec(instructionsAndContext)
+    ?.groups?.["id"];
+  return pendingApprovalId === undefined
+    ? say("No Proposal waits.")
+    : toolCall("withdraw_proposal", { pendingApprovalId });
+};
+
 export const fakeOfferMessage = (
   ownerText: string,
-  toolResult: string | undefined
+  toolResult: string | undefined,
+  instructionsAndContext: string
 ) => {
+  if (ownerText === fakeWithdrawalText) {
+    return fakeWithdrawal(toolResult, instructionsAndContext);
+  }
   if (ownerText.startsWith(fakeProposalTapOpening)) {
     return fakeTapAnswer(ownerText, toolResult);
   }

@@ -37,6 +37,7 @@ import { TurnProgress } from "./turn-progress.ts";
 import { responseMessagesOf, stepMessagesOfReply } from "./turn-record.ts";
 import { recordSuperseded, restartCountForTurn } from "./turn-restart.ts";
 import type { Restart } from "./turn-restart.ts";
+import { showProposalsWithdrawnBy } from "./withdrawn-proposals.ts";
 
 export const runModelTurn = <Failure, Requirements>({
   ownerId,
@@ -61,6 +62,7 @@ export const runModelTurn = <Failure, Requirements>({
     const earlier = yield* progress.completedFor(eventId);
     const stepsLeft = behavior.maxToolSteps - stepsUsed;
     if (stepsLeft <= 0) {
+      yield* showProposalsWithdrawnBy(eventId);
       return yield* failAtStepLimit({
         ownerId,
         session,
@@ -112,6 +114,7 @@ export const runModelTurn = <Failure, Requirements>({
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
     });
+    yield* showProposalsWithdrawnBy(eventId);
     const { outcome } = decided;
     yield* recordModelSteps({
       ownerId,

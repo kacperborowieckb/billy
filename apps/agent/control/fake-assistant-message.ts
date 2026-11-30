@@ -119,7 +119,7 @@ export const fakeAssistantMessage = (
     return fakeOpenLoopMessage(ownerText, toolResult);
   }
   if (isFakeOffer(ownerText)) {
-    return fakeOfferMessage(ownerText, toolResult);
+    return fakeOfferMessage(ownerText, toolResult, systemText);
   }
   return ownerText.startsWith(fakeKeepPrefix)
     ? fakeKeepMessage(ownerText, toolResult)

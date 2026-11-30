@@ -3,9 +3,9 @@ import { DateTime, Effect, Option } from "effect";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import {
-  conversationEntryOf,
   lateNoticeOf,
   statusOfApproval,
+  withdrawnNotice,
 } from "../approval/approval-status.ts";
 import {
   approvedCallsOf,
@@ -33,6 +33,7 @@ import {
   approvalRunOf,
   recordApprovedCallSteps,
 } from "./approval-result-turn.ts";
+import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { runApprovedCall, turnToolsOf } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { Conversation } from "./conversation.ts";
@@ -60,17 +61,7 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
     yield* conversation.append({
       eventId,
       recordedAs: `${eventId}:approval-status`,
-      rows: [
-        {
-          kind: "approval_status",
-          message: {
-            role: "assistant",
-            content: conversationEntryOf(answered.value, status),
-          },
-          trustLevel: "owner",
-          sourceConnections: [],
-        },
-      ],
+      rows: [approvalStatusRowOf(answered.value, status)],
     });
   }
 });
@@ -312,6 +303,12 @@ const answerPress = Effect.fnUntraced(function* answerPress(
       pendingApprovalId: event.pendingApprovalId,
       step: "press_found_no_open_approval",
     });
+    if (notice === withdrawnNotice) {
+      yield* editApprovalMessage({
+        conversationId: event.conversationId,
+        pendingApprovalId: event.pendingApprovalId,
+      });
+    }
     return false;
   }
   const outcome = yield* answerAndRun(settings, event, approval.value);

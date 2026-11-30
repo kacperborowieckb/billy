@@ -33,6 +33,8 @@ import {
 } from "./pending-approval.ts";
 import type { CallApproval, PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
+import { withdrawalRefusalOf } from "./proposal-withdrawal.ts";
+import type { WithdrawalRequest } from "./proposal-withdrawal.ts";
 import { pendingApprovalIdOfCallId } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
 
@@ -272,6 +274,34 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     return true;
   });
 
+  const withdraw = ({ eventId, pendingApprovalId }: WithdrawalRequest) =>
+    database.transaction(() =>
+      Effect.gen(function* withdrawEffect() {
+        const refusal = withdrawalRefusalOf(
+          yield* byId(pendingApprovalId),
+          yield* DateTime.now
+        );
+        if (refusal !== undefined) {
+          return Option.some(refusal);
+        }
+        yield* database
+          .update(pendingApprovals)
+          .set({ state: "withdrawn" })
+          .where(
+            and(
+              eq(pendingApprovals.pendingApprovalId, pendingApprovalId),
+              eq(pendingApprovals.state, "pending")
+            )
+          );
+        yield* journal.append({
+          _tag: "ApprovalWithdrawn",
+          eventId,
+          pendingApprovalId,
+        });
+        return Option.none();
+      })
+    );
+
   const answeredIdsAmong = (toolCallIds: readonly string[]) =>
     database
       .select({ pendingApprovalId: pendingApprovals.pendingApprovalId })
@@ -358,6 +388,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     openUnconfirmedDrafts,
     byId,
     answerPending,
+    withdraw,
     adoptServerQuestions,
     recordRun,
   };

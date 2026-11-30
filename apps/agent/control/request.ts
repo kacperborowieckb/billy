@@ -16,6 +16,7 @@ import { readFailures, renderFailures } from "./failures.ts";
 import { withoutBurstLabel } from "./fake-completion.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
+import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
@@ -32,6 +33,9 @@ const sampleTelegramUserId = 424_242;
 const replyTimeout = "30 seconds";
 const nextPartTimeout = "1 second";
 const laterMessageTimeout = "100 seconds";
+
+const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
+  `Telegram editMessageText of message ${messageId} with ${buttons.length} buttons: "${text}"`;
 
 const collapseWhitespace = (text: string) => text.replaceAll(/\s+/gu, " ");
 
@@ -172,6 +176,7 @@ export const requestReply = ({
       const callsForMessage = () => fakes.modelCalls().slice(callsBefore);
       const requestsBefore = fakes.modelRequestOwnerTexts().length;
       const chatActionsBefore = fakes.chatActions().length;
+      const editsBefore = fakes.edits().length;
       lines.push(
         ...(yield* sendMessages(url, secrets.TELEGRAM_WEBHOOK_SECRET, group))
       );
@@ -231,7 +236,8 @@ export const requestReply = ({
         renderChatActions(
           fakes.chatActions().slice(chatActionsBefore, sent.chatActionsBefore)
         ),
-        `Telegram sendMessage to chat ${sent.chatId}, reply to message ${sent.replyToMessageId ?? "none"}: "${replyParts.join("")}"`
+        `Telegram sendMessage to chat ${sent.chatId}, reply to message ${sent.replyToMessageId ?? "none"}: "${replyParts.join("")}"`,
+        ...fakes.edits().slice(editsBefore).map(editLine)
       );
     }
     if (fakeMcp !== undefined) {
@@ -261,7 +267,7 @@ export const requestReply = ({
       telegramUserId: sampleTelegramUserId,
       sentMessages: fakes.sentTelegramMessages,
       mcpCalls: () => fakeMcp?.calls() ?? [],
-      nextEdit: fakes.nextEdit,
+      edits: fakes.edits,
     });
     if (contains === undefined) {
       lines.push(...(yield* approvalLines));

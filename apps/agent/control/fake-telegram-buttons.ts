@@ -19,6 +19,7 @@ export const ReplyMarkupSchema = Schema.Struct({
 export interface FakeTelegramEdit {
   readonly messageId: number;
   readonly text: string;
+  readonly buttons: readonly FakeTelegramButton[];
 }
 
 export interface FakeTelegramDocument {
@@ -29,6 +30,7 @@ export interface FakeTelegramDocument {
 const EditBodySchema = Schema.Struct({
   message_id: Schema.Number,
   text: Schema.String,
+  reply_markup: Schema.optionalKey(ReplyMarkupSchema),
 });
 
 const documentPath = /^\/telegram\/bot[^/]+\/sendDocument$/u;
@@ -57,6 +59,7 @@ const documentOf = async (request: IncomingMessage) => {
 export const fakeTelegramButtons = Effect.fnUntraced(
   function* fakeTelegramButtons() {
     const edits = yield* Queue.unbounded<FakeTelegramEdit>();
+    const madeEdits: FakeTelegramEdit[] = [];
     const documents = yield* Queue.unbounded<FakeTelegramDocument>();
 
     const answer = async (
@@ -70,10 +73,13 @@ export const fakeTelegramButtons = Effect.fnUntraced(
         const edit = Schema.decodeUnknownSync(EditBodySchema)(
           await readBody(request)
         );
-        Queue.offerUnsafe(edits, {
+        const made = {
           messageId: edit.message_id,
           text: edit.text,
-        });
+          buttons: edit.reply_markup?.inline_keyboard.flat() ?? [],
+        };
+        madeEdits.push(made);
+        Queue.offerUnsafe(edits, made);
       } else if (!pressAnswerPath.test(path)) {
         return false;
       }
@@ -84,6 +90,7 @@ export const fakeTelegramButtons = Effect.fnUntraced(
     return {
       answer,
       nextEdit: Queue.take(edits),
+      edits: () => [...madeEdits],
       nextDocument: Queue.take(documents),
     };
   }
