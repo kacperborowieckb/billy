@@ -92,20 +92,25 @@ const actionRunsOf = (ownerId: string) =>
     "SELECT action_index, state FROM proposal_action_runs ORDER BY action_index"
   );
 
-const openLoopStatesOf = async (ownerId: string) => {
-  const rows = await rowsOf<{ open_loop_state: string }>(
+const noteOf = async (ownerId: string, text: string) => {
+  const [note] = await rowsOf<{ note_id: string; open_loop_state: string }>(
     ownerId,
-    "SELECT open_loop_state FROM notes ORDER BY rowid"
+    `SELECT note_id, open_loop_state FROM notes WHERE text = '${text}'`
   );
-  return rows.map((row) => row.open_loop_state);
+  return { noteId: note?.note_id ?? "", state: note?.open_loop_state };
 };
 
-const noteIdsOf = async (ownerId: string) => {
-  const rows = await rowsOf<{ note_id: string }>(
-    ownerId,
-    "SELECT note_id FROM notes ORDER BY rowid"
-  );
-  return rows.map((row) => row.note_id);
+const noteIdOf = async (ownerId: string, text: string) => {
+  const note = await noteOf(ownerId, text);
+  return note.noteId;
+};
+
+const noteIdsOf = (ownerId: string, texts: readonly string[]) =>
+  Promise.all(texts.map((text) => noteIdOf(ownerId, text)));
+
+const openLoopStatesOf = async (ownerId: string, ...texts: string[]) => {
+  const notes = await Promise.all(texts.map((text) => noteOf(ownerId, text)));
+  return notes.map((note) => note.state);
 };
 
 const journalOf = async (ownerId: string, kind: string) => {
@@ -178,7 +183,7 @@ const offer = (name: string, noteId: string) => ({
 
 const offeredTo = async (userId: number, name = "Drop it") => {
   const ownerId = await ownerWithTasks(userId, "buy milk");
-  const [noteId = ""] = await noteIdsOf(ownerId);
+  const noteId = await noteIdOf(ownerId, "buy milk");
   scriptModel([offer(name, noteId), { say: "The milk task is old." }]);
   await say(userId, ownerId, "what is old?");
   const [proposal] = await approvalsOf(ownerId);
@@ -396,7 +401,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("sends the named button with the code line and changes nothing before the tap", async () => {
     const { ownerId, noteId, proposal } = await offeredTo(8801);
 
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
     expect(proposal).toMatchObject({
       kind: "choice_proposal",
       tool_name: null,
@@ -445,7 +450,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     const { ownerId, noteId, proposal } = await offeredTo(8802);
     scriptModel([keep("call Ana"), { say: "Kept." }]);
     await say(8802, ownerId, "keep: call Ana");
-    const [, secondNoteId = ""] = await noteIdsOf(ownerId);
+    const secondNoteId = await noteIdOf(ownerId, "call Ana");
     scriptModel([
       offer("Drop that too", secondNoteId),
       { say: "Dropped. The call is old too." },
@@ -457,7 +462,10 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     const reply = lastPromptText();
     await tap({ userId: 8802, ownerId, proposal });
 
-    expect(await openLoopStatesOf(ownerId)).toEqual(["closed", "open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk", "call Ana")).toEqual([
+      "closed",
+      "open",
+    ]);
     expect(await journalOf(ownerId, "OpenLoopClosed")).toMatchObject([
       { noteId },
     ]);
@@ -497,7 +505,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(lastPromptText()).toContain(
       `- ${proposal.pending_approval_id} (your Proposal): \\"Drop it\\"`
     );
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
@@ -511,7 +519,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     await tap({ userId: 8804, ownerId, proposal });
 
     expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(expiredNotice);
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
     expect(await actionRunsOf(ownerId)).toEqual([]);
   });
 
@@ -520,13 +528,13 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
     await tap({ userId: 8805, ownerId, proposal, choice: 1 });
 
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
   it("refuses silence while the Proposal waits to be sent", async () => {
     const ownerId = await ownerWithTasks(8806, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     scriptModel([
       offer("Drop it", noteId),
       { callTool: staySilentToolName, input: {} },
@@ -541,7 +549,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
   it("deletes the draft when the send fails", async () => {
     const ownerId = await ownerWithTasks(8807, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     scriptModel([offer("Drop it", noteId), { say: "Offer." }]);
     fakeTelegram.answerWith("refuse");
 
@@ -552,7 +560,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
   it("deletes the draft when the model call after it fails", async () => {
     const ownerId = await ownerWithTasks(8808, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     scriptModel([
       offer("Drop it", noteId),
       ...Array.from({ length: modelAttempts }, () => ({ error: "down" })),
@@ -565,7 +573,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
   it("deletes the draft of a Turn that a Restart replaces", async () => {
     const ownerId = await ownerWithTasks(8809, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     fakeBurstWait.quietMillis = 200;
     fakeBurstWait.maxWaitMillis = 60_000;
     scriptModel([
@@ -588,7 +596,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     await idleInbox(ownerId);
 
     expect(await approvalsOf(ownerId)).toEqual([]);
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "buy milk")).toEqual(["open"]);
   });
 
   it("never runs the action again after a reset during the reply Turn", async () => {
@@ -622,7 +630,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
   it("offers at most the limit of Proposals in one message", async () => {
     const ownerId = await ownerWithTasks(8811, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     const limit = defaultBehaviorConfig.maxProposalsPerRun;
     scriptModel([
       {
@@ -642,7 +650,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
   it("makes no Proposal in a Turn that read text from outside", async () => {
     const ownerId = await ownerWithTasks(8812, "buy milk");
-    const [noteId = ""] = await noteIdsOf(ownerId);
+    const noteId = await noteIdOf(ownerId, "buy milk");
     scriptModel([offer("Drop it", noteId), { say: "I cannot offer it." }]);
 
     await telegramWebhook(
@@ -662,14 +670,16 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("stores nothing and gives the model the reason for a Proposal that code refuses", async () => {
     const userId = 8813;
     const emptyLine = 'Close the Open Loop of Note "" as dropped';
-    const ownerId = await ownerWithTasks(
-      userId,
+    const texts = [
       "buy milk",
       "y".repeat(maxSummaryLength),
-      "z".repeat(maxSummaryLength - emptyLine.length)
+      "z".repeat(maxSummaryLength - emptyLine.length),
+    ];
+    const ownerId = await ownerWithTasks(userId, ...texts);
+    const [noteId = "", longNoteId = "", fullNoteId = ""] = await noteIdsOf(
+      ownerId,
+      texts
     );
-    const [noteId = "", longNoteId = "", fullNoteId = ""] =
-      await noteIdsOf(ownerId);
     const secret = env.AI_GATEWAY_TOKEN;
     const close = closeAction(noteId);
     const refusals: readonly (readonly [unknown[], string])[] = [
@@ -733,7 +743,10 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("stores several Choices and runs the actions of the selected one in order until one fails", async () => {
     const userId = 8814;
     const ownerId = await ownerWithTasks(userId, "first", "third");
-    const [first = "", third = ""] = await noteIdsOf(ownerId);
+    const [first = "", third = ""] = await noteIdsOf(ownerId, [
+      "first",
+      "third",
+    ]);
     const id = await draftedTwoChoices(ownerId, [
       first,
       crypto.randomUUID(),
@@ -753,7 +766,10 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       { action_index: 0, state: "executed" },
       { action_index: 1, state: "failed" },
     ]);
-    expect(await openLoopStatesOf(ownerId)).toEqual(["closed", "open"]);
+    expect(await openLoopStatesOf(ownerId, "first", "third")).toEqual([
+      "closed",
+      "open",
+    ]);
     expect(lastPromptText()).toContain(`${id}.0`);
     expect(lastPromptText()).toContain(`${id}.1`);
     expect(lastPromptText()).not.toContain(`${id}.2`);
@@ -762,7 +778,9 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
   it("runs nothing and starts no reply Turn for a Choice with no action", async () => {
     const userId = 8815;
     const ownerId = await ownerWithTasks(userId, "first");
-    const id = await draftedTwoChoices(ownerId, await noteIdsOf(ownerId));
+    const id = await draftedTwoChoices(ownerId, [
+      await noteIdOf(ownerId, "first"),
+    ]);
     const callsBefore = fakeModel.doGenerateCalls.length;
 
     await telegramWebhook(
@@ -774,6 +792,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toMatchObject([
       { state: "rejected", selected_choice: 0 },
     ]);
-    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+    expect(await openLoopStatesOf(ownerId, "first")).toEqual(["open"]);
   });
 });
