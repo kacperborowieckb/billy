@@ -25,6 +25,7 @@ import {
   codeButtonNameRefusal,
   doubleChoiceNameRefusal,
   draftChoiceProposal,
+  mixedAlphabetNameRefusal,
   noActionChoiceOnlyRefusal,
   proposalTooLongRefusal,
   secondNoActionChoiceRefusal,
@@ -736,6 +737,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
       ],
       [[choice("Reject", close)], codeButtonNameRefusal],
       [[choice("A", close), choice("\u2705 details 2")], codeButtonNameRefusal],
+      [[choice("\u0410pprove", close)], mixedAlphabetNameRefusal],
       [[choice("A", close), choice(secret)], secretChoiceNameRefusal],
       [
         [choice("A", close), choice("B", closeAction(crypto.randomUUID()))],

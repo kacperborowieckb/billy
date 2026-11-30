@@ -21,3 +21,18 @@ const codeButtonLooks: ReadonlySet<string> = new Set(
 
 export const looksLikeCodeButton = (name: string) =>
   codeButtonLooks.has(lookOf(name));
+
+const betweenWords = /[^\p{L}\p{M}]+/u;
+
+const latinLetter = /\p{Script=Latin}/u;
+
+const letterOfAnAlphabetThatLooksLatin =
+  /[\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Coptic}\p{Script=Cyrillic}\p{Script=Greek}]/u;
+
+export const mixesLookAlikeAlphabets = (name: string) =>
+  name
+    .split(betweenWords)
+    .some(
+      (word) =>
+        latinLetter.test(word) && letterOfAnAlphabetThatLooksLatin.test(word)
+    );

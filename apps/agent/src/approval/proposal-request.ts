@@ -9,18 +9,47 @@ import {
   maxChoicesPerProposal,
 } from "./proposal.ts";
 
+const RequestedActionsSchema = Schema.Array(
+  Schema.Struct({ tool: Schema.String, input: Schema.Unknown })
+);
+
+const RequestedChoiceSchema = Schema.Struct({
+  name: Schema.String,
+  actions: RequestedActionsSchema,
+});
+
 export const ProposalRequestSchema = Schema.Struct({
-  choices: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      actions: Schema.Array(
-        Schema.Struct({ tool: Schema.String, input: Schema.Unknown })
-      ),
-    })
-  ),
+  choices: Schema.Array(RequestedChoiceSchema),
 });
 
 export type ProposalRequest = typeof ProposalRequestSchema.Type;
+
+export type RequestedAction = (typeof RequestedActionsSchema.Type)[number];
+
+export type RequestedChoice = typeof RequestedChoiceSchema.Type;
+
+export const SizedProposalRequestSchema = Schema.Struct({
+  choices: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      actions: RequestedActionsSchema.check(
+        Schema.isMaxLength(maxActionsPerChoice)
+      ),
+    })
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(maxChoicesPerProposal)),
+});
+
+const hasNoAction = ({ actions }: RequestedChoice) => actions.length === 0;
+
+export const ChoicesWithAnActionSchema = Schema.Array(
+  RequestedChoiceSchema
+).check(Schema.makeFilter((choices) => !choices.every(hasNoAction)));
+
+export const ChoicesWithOneNoAnswerAtMostSchema = Schema.Array(
+  RequestedChoiceSchema
+).check(
+  Schema.makeFilter((choices) => choices.filter(hasNoAction).length <= 1)
+);
 
 const actionVariantOf = async ([toolName, tool]: [
   string,

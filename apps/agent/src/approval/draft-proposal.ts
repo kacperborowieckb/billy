@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { shownLineTextOf } from "../mcp/mcp-line-text.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -6,7 +6,10 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
-import { looksLikeCodeButton } from "./code-button-labels.ts";
+import {
+  looksLikeCodeButton,
+  mixesLookAlikeAlphabets,
+} from "./code-button-labels.ts";
 import {
   CallRefused,
   checkedCallOf,
@@ -15,8 +18,12 @@ import {
 } from "./draft-approval.ts";
 import type { ApprovalDrafting, DraftOutcome } from "./draft-approval.ts";
 import { PendingApprovals } from "./pending-approvals.ts";
-import { ProposalRequestSchema } from "./proposal-request.ts";
-import type { ProposalRequest } from "./proposal-request.ts";
+import {
+  ChoicesWithAnActionSchema,
+  ChoicesWithOneNoAnswerAtMostSchema,
+  SizedProposalRequestSchema,
+} from "./proposal-request.ts";
+import type { RequestedAction, RequestedChoice } from "./proposal-request.ts";
 import {
   maxActionsPerChoice,
   maxChoiceNameCharacters,
@@ -50,6 +57,10 @@ export const doubleChoiceNameRefusal = notMade(
 
 export const codeButtonNameRefusal = notMade(
   "The name of a button looks like a button that code adds. Use a name that says what a tap does, and call make_proposal again."
+);
+
+export const mixedAlphabetNameRefusal = notMade(
+  "A word in the name of a button mixes two alphabets. Write each word in one alphabet and call make_proposal again."
 );
 
 export const choiceNameRefusal = notMade(
@@ -92,10 +103,11 @@ const checkedNameOf = Effect.fnUntraced(function* checkedNameOf(
   if (looksLikeCodeButton(name)) {
     return yield* refusedWith(codeButtonNameRefusal);
   }
+  if (mixesLookAlikeAlphabets(name)) {
+    return yield* refusedWith(mixedAlphabetNameRefusal);
+  }
   return name;
 });
-
-type RequestedAction = ProposalRequest["choices"][number]["actions"][number];
 
 interface ActionCheck {
   readonly drafting: ApprovalDrafting;
@@ -139,43 +151,38 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   };
 });
 
-type RequestedChoices = ProposalRequest["choices"];
-
-const shapeRefusalOf = (choices: RequestedChoices) => {
-  if (
-    choices.length === 0 ||
-    choices.length > maxChoicesPerProposal ||
-    choices.some(({ actions }) => actions.length > maxActionsPerChoice)
-  ) {
-    return proposalShapeRefusal;
-  }
-  const choicesWithoutAction = choices.filter(
-    ({ actions }) => actions.length === 0
-  ).length;
-  if (choicesWithoutAction === choices.length) {
-    return noActionChoiceOnlyRefusal;
-  }
-  return choicesWithoutAction > 1 ? secondNoActionChoiceRefusal : undefined;
-};
+const decodedOrRefused = <Decoded>(
+  schema: Schema.Decoder<Decoded>,
+  input: unknown,
+  refusal: string
+) =>
+  Schema.decodeUnknownEffect(schema)(input).pipe(
+    Effect.mapError(() => refusedWith(refusal))
+  );
 
 const requestedChoicesOf = Effect.fnUntraced(function* requestedChoicesOf(
   input: unknown
 ) {
-  const request = Schema.decodeUnknownOption(ProposalRequestSchema)(input);
-  if (Option.isNone(request)) {
-    return yield* refusedWith(proposalShapeRefusal);
-  }
-  const { choices } = request.value;
-  const refusal = shapeRefusalOf(choices);
-  if (refusal !== undefined) {
-    return yield* refusedWith(refusal);
-  }
-  return choices;
+  const { choices } = yield* decodedOrRefused(
+    SizedProposalRequestSchema,
+    input,
+    proposalShapeRefusal
+  );
+  yield* decodedOrRefused(
+    ChoicesWithAnActionSchema,
+    choices,
+    noActionChoiceOnlyRefusal
+  );
+  return yield* decodedOrRefused(
+    ChoicesWithOneNoAnswerAtMostSchema,
+    choices,
+    secondNoActionChoiceRefusal
+  );
 });
 
 const checkedChoiceOf = Effect.fnUntraced(function* checkedChoiceOf(
   check: ActionCheck,
-  { name: requestedName, actions }: RequestedChoices[number]
+  { name: requestedName, actions }: RequestedChoice
 ) {
   const name = yield* checkedNameOf(requestedName);
   const checked = yield* Effect.forEach(

@@ -13,7 +13,7 @@ It supersedes this rule. All other rules of 0058 stay in force.
 ## Decision
 
 - **Choices.** A Proposal has one to five Choices, and at least one of them has an action. At most one Choice has no action. It is the "no" answer of the Proposal. Code adds no "no" button to a Proposal with two or more Choices.
-- **Names.** Two names of a Proposal differ after cleaning, also when only the case or the Unicode compatibility form differs. A name cannot look like a button that code adds: Approve, Reject, Details, or Decline. Code compares only the letters, so a number, a space, an accent, or a symbol does not make a name differ.
+- **Names.** Two names of a Proposal differ after cleaning, also when only the case or the Unicode compatibility form differs. A name cannot look like a button that code adds: Approve, Reject, Details, or Decline. Code compares only the letters, so a number, a space, an accent, or a symbol does not make a name differ. A word of a name cannot mix Latin letters with Armenian, Cherokee, Coptic, Cyrillic, or Greek letters, which can look the same.
 - **Code lines.** Code writes the line "Nothing runs" under the name of a Choice with no action, so each name has a line and no line of another Choice reads as its own.
 - **One refusal.** One refused Choice, name, or action refuses the whole call, and code stores nothing.
 - **Answer.** A tap answers the whole Proposal. The Conversation line names the selected Choice. For an `untrusted` Proposal it holds no name, so it gives the number of the Choice.
@@ -27,7 +27,7 @@ The Owner often has more than one good answer, for example "I did it" or "Drop i
 
 - **A "no" button that code adds.** It is useless in many menus, and Billy knows when it helps.
 - **A cut or a number on a name that is too long or double**, as for a Server Question. Billy writes the name and can write it again, so code refuses the call.
-- **A check for letters of another script that look the same.** It needs a table of look-alike letters. The code lines and the tap stay the protection.
+- **A table of letters that look the same.** It is never complete. The rule of one alphabet in a word needs no table. It does not find a whole word of another alphabet, or two Latin letters that look the same, for example a capital I and a small L. The code lines and the tap stay the protection.
 
 ## Revisit if
 

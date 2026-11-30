@@ -7,7 +7,10 @@ import {
   selectedStatusOf,
 } from "../../src/approval/approval-status.ts";
 import { maxSummaryLength } from "../../src/approval/approval-summary.ts";
-import { looksLikeCodeButton } from "../../src/approval/code-button-labels.ts";
+import {
+  looksLikeCodeButton,
+  mixesLookAlikeAlphabets,
+} from "../../src/approval/code-button-labels.ts";
 import {
   maxChoiceNameCharacters,
   maxChoicesPerProposal,
@@ -158,6 +161,24 @@ describe("A name that looks like a button that code adds", () => {
       expect(looksLikeCodeButton(name)).toBe(false);
     }
   );
+});
+
+describe("A name with a word of two alphabets", () => {
+  it.each(["\u0410pprove", "Rej\u0435ct 2", "Dr\u03BFp it"])(
+    "is found in %s",
+    (name) => {
+      expect(mixesLookAlikeAlphabets(name)).toBe(true);
+    }
+  );
+
+  it.each([
+    "Drop it",
+    "\u041A\u0443\u043F\u0438\u0442\u044C iPhone",
+    "iPhone-\u043E\u0432",
+    "PDF\u3092\u9001\u308B",
+  ])("is not found in %s", (name) => {
+    expect(mixesLookAlikeAlphabets(name)).toBe(false);
+  });
 });
 
 describe("The Conversation line of an untrusted Proposal", () => {
