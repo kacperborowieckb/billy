@@ -12,7 +12,7 @@ The Owner asked for this change in chat. This record changes [0022](0022-chat-re
 - The answer can come after another message. A Burst can pass `burstMaxRestarts`, recovery can send after a reset, and a Reminder or a Scheduled Task message can go out between the Owner message and the reply. Then the quote shows which message the reply answers.
 - An Owner message can arrive while the HTTP send of a reply runs. Code cannot see it before the send, so that reply can show below it with no quote. Restart covers a message that arrives before the send.
 - Telegram can deliver webhooks in parallel, so an older Owner message can arrive after a newer one. Each Owner message has the send time that Telegram gives, in whole seconds.
-- Known gap: an Owner message whose webhook arrives after an agent message that went out later (for example a Reminder) can still get a reply with no quote. Code does not compare the Telegram send time with the Worker clock, because the two clocks differ. A fix needs the Channel order of messages.
+- Known gap: an agent message, for example a Reminder, can go out while the webhook of an earlier Owner message is still on its way. The reply to that Owner message can then have no quote. Code does not compare the Telegram send time with the Worker clock, because the two clocks differ. A fix needs the Channel order of messages.
 - A reaction adds no new message to the chat. It is quieter than a text and says "seen" more clearly than silence.
 - Telegram allows bots only a fixed list of standard reactions, not custom emoji. A model that does not see the list picks emoji outside it, and code then replaces them, often with 👍.
 
