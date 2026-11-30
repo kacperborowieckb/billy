@@ -1,35 +1,6 @@
 import { Option, Schema } from "effect";
 
 import { holdsUntrustedContent } from "../notes/note.ts";
-import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
-
-const decodeTarget = Schema.decodeUnknownOption(
-  Schema.Struct({ connection: Schema.String })
-);
-
-const mcpToolNames: ReadonlySet<string> = new Set([
-  callMcpToolToolName,
-  findMcpToolsToolName,
-]);
-
-export const mcpConnectionOfCall = (
-  toolName: string,
-  input: unknown,
-  output: unknown
-): readonly string[] =>
-  mcpToolNames.has(toolName)
-    ? decodeTarget(input).pipe(
-        Option.match({
-          onNone: () =>
-            toolName === findMcpToolsToolName
-              ? untrustedFoundConnectionsOf(output).map(
-                  ({ connection }) => connection
-                )
-              : [],
-          onSome: ({ connection }) => [connection],
-        })
-      )
-    : [];
 
 const AllConnectionsAnswerSchema = Schema.Struct({
   connections: Schema.Array(Schema.Unknown),

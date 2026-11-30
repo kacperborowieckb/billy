@@ -5,7 +5,7 @@ import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
 import type { McpCallOutput } from "../mcp/mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
-import { foundConnectionsOf } from "../mcp/mcp-connection-of-call.ts";
+import { foundConnectionsOf } from "../mcp/mcp-found-connections.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,

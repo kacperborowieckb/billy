@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
+import { findMcpToolsResultSources } from "../src/mcp/find-mcp-tools-tool.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
 import {
   mcpArgumentProblemOf,
@@ -14,7 +15,6 @@ import {
   mcpCatalogProblems,
 } from "../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
-import { mcpConnectionOfCall } from "../src/mcp/mcp-connection-of-call.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
 import { mcpResultIdsOf } from "../src/mcp/mcp-result-ids.ts";
 import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
@@ -246,11 +246,10 @@ describe("the source Connections of a search with no connection", () => {
     };
 
     expect(
-      mcpConnectionOfCall(findMcpToolsToolName, { query: "event" }, output)
+      findMcpToolsResultSources.sourcesOf({ query: "event" }, output)
     ).toEqual(["google_calendar"]);
     expect(
-      mcpConnectionOfCall(
-        findMcpToolsToolName,
+      findMcpToolsResultSources.sourcesOf(
         { connection: "notion", query: "event" },
         output
       )
