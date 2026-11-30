@@ -133,13 +133,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
 
   const isAlreadySet = (request: SetScheduleRequest) =>
     queries
-      .findByRequest(
-        request.sourceEventId,
-        requestKeyOf({
-          ...request,
-          openLoopIds: [...new Set(request.openLoopIds)],
-        })
-      )
+      .findByRequest(request.sourceEventId, requestKeyOf(request))
       .pipe(Effect.map(Option.isSome));
 
   const change = (request: ScheduleChangeRequest) =>

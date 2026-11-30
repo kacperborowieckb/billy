@@ -7,6 +7,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
+import type { ApprovalSummaryOf } from "./approval-summary.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
@@ -100,6 +101,7 @@ const callRefused = (reason: string) => new CallRefused({ reason });
 
 export interface CheckableCall {
   readonly tool: AgentTool;
+  readonly summaryOf: ApprovalSummaryOf;
   readonly input: unknown;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
@@ -107,6 +109,7 @@ export interface CheckableCall {
 
 export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   tool,
+  summaryOf,
   input,
   trustLevel,
   sourceConnections,
@@ -115,7 +118,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   if (holdsOperatorSecret(redactor, input)) {
     return yield* callRefused(operatorSecretRefusal);
   }
-  const summary = yield* tool.approvalSummaryOf(input).pipe(
+  const summary = yield* summaryOf(input).pipe(
     Effect.map(Option.getOrUndefined),
     Effect.mapError(({ message }) => callRefused(message))
   );
@@ -166,6 +169,7 @@ export const draftCallApproval = Effect.fnUntraced(
     const pendingApprovals = yield* PendingApprovals;
     const checked = yield* checkedCallOf({
       tool,
+      summaryOf: tool.approvalSummaryOf,
       input: call.input,
       trustLevel,
       sourceConnections,

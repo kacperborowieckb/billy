@@ -5,7 +5,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
-import { noteText, openLoopText } from "./note-summary.ts";
+import { noteListText, noteText, openLoopText } from "./note-summary.ts";
 import {
   noteToolFailureMessage,
   unknownNotesMessage,
@@ -89,11 +89,12 @@ const resolveUpdate = ({
       toolName: updateNoteToolName,
       consequence: "Nothing was changed.",
     });
-    const [note] = yield* knownNotesOf(
+    const knownNotes = yield* knownNotesOf(
       notes,
       [noteId, ...linkedNoteIds, ...unlinkedNoteIds],
       { consequence: "Nothing was changed.", readFailed: noteNotUpdatedMessage }
     );
+    const [note] = knownNotes;
     if (note === undefined) {
       return yield* new ToolFailed({
         message: unknownNotesMessage([noteId], "Nothing was changed."),
@@ -101,6 +102,7 @@ const resolveUpdate = ({
     }
     return {
       note,
+      knownNotes,
       text,
       linkedNoteIds,
       unlinkedNoteIds,
@@ -135,6 +137,25 @@ export const updateNoteTool = (
           ...(unlinkedNoteIds.length === 0
             ? []
             : [`unlink ${countOf(unlinkedNoteIds.length, "Note", "Notes")}`]),
+          ...(openLoop === undefined ? [] : [openLoopText(openLoop)]),
+        ].join(", "),
+      actionSummary: ({
+        note,
+        knownNotes,
+        text,
+        linkedNoteIds,
+        unlinkedNoteIds,
+        openLoop,
+      }) =>
+        [
+          `Change ${noteText(note)}`,
+          ...(text === undefined ? [] : [`new text ${quoted(text)}`]),
+          ...(linkedNoteIds.length === 0
+            ? []
+            : [`link to ${noteListText(knownNotes, linkedNoteIds)}`]),
+          ...(unlinkedNoteIds.length === 0
+            ? []
+            : [`unlink ${noteListText(knownNotes, unlinkedNoteIds)}`]),
           ...(openLoop === undefined ? [] : [openLoopText(openLoop)]),
         ].join(", "),
       description:

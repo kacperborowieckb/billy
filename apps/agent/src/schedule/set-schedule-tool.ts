@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { closedOpenLoopsAmong, knownNotesOf } from "../notes/known-notes.ts";
+import { noteListText } from "../notes/note-summary.ts";
 import { noteToolFailureMessage } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
@@ -17,6 +18,7 @@ import {
 } from "./schedule-room.ts";
 import { scheduleActionText, scheduleDueText } from "./schedule-summary.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
+import { isStillSetAs } from "./schedule.ts";
 import {
   followUpWithFixedPrompt,
   SetScheduleInput,
@@ -41,6 +43,9 @@ export const dueAndRepeatGivenMessage = `Both a local due time and a repeat rule
 
 export const mutedOpenLoopsMessage = (noteIds: readonly string[]) =>
   `The Owner asked for less of these Open Loops: ${noteIds.join(", ")}. No Schedule was set. They appear only in the Brief. Set no follow-up for them.`;
+
+export const scheduleChangedSinceSetMessage =
+  "This Schedule was set before and was changed or ended since, so nothing was changed. Tell the Owner this, and call list_schedules to see the active Schedules.";
 
 export const followUpNeedsOpenLoopsMessage = `A follow-up needs at least one Open Loop and the RunPrompt Action, so no Schedule was set. Pass the ids of the Open Loops in openLoopIds, with a RunPrompt action, and call ${setScheduleToolName} again.`;
 
@@ -97,7 +102,7 @@ const resolveSet = (
     if (Option.isNone(due)) {
       return yield* new ToolFailed({ message: noDueGivenMessage });
     }
-    yield* knownNotesOf(
+    const knownNotes = yield* knownNotesOf(
       notes,
       [...(noteId === undefined ? [] : [noteId]), ...openLoopIds],
       {
@@ -149,6 +154,7 @@ const resolveSet = (
       setBy,
       noteId,
       openLoopIds,
+      knownNotes,
       due: due.value,
       timeZone: timeZone.value,
       dueText: scheduleDueText({ localDueTime, repeat }),
@@ -174,6 +180,24 @@ export const setScheduleTool = (
       resolve: resolveSet(services, eventId),
       approvalSummary: ({ action, dueText }) =>
         `Set ${scheduleActionText(action)}, ${dueText}`,
+      actionSummary: ({
+        action,
+        dueText,
+        setBy,
+        noteId,
+        openLoopIds,
+        knownNotes,
+      }) =>
+        [
+          `Set ${setBy === "agent" ? "a follow-up, " : ""}${scheduleActionText(action)}, ${dueText}`,
+          ...(noteId === undefined
+            ? []
+            : [`about ${noteListText(knownNotes, [noteId])}`]),
+          ...(openLoopIds.length === 0
+            ? []
+            : [`for ${noteListText(knownNotes, openLoopIds)}`]),
+        ].join(", "),
+      undoable: () => true,
       description:
         "Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule): set one before the due date of an Open Loop, and one when an Open Loop had no change for about a day. When a follow-up fires, you can set the next one the same way. Use it for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Say that the Schedule is set only after it succeeded, and give the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.",
       inputSchema: SetScheduleInput,
@@ -183,31 +207,37 @@ export const setScheduleTool = (
           unknownNotesConsequence: "No Schedule was set.",
           otherwise: scheduleNotSetMessage,
         }),
-      work: Effect.fnUntraced(function* storeScheduleEffect({
-        action,
-        setBy,
-        noteId,
-        openLoopIds,
-        due,
-        timeZone,
-      }) {
+      work: Effect.fnUntraced(function* storeScheduleEffect(
+        { action, setBy, noteId, openLoopIds, due, timeZone },
+        { ownerApproval }
+      ) {
+        const request = {
+          action,
+          setBy,
+          noteId,
+          openLoopIds,
+          dueAt: due.dueAt,
+          repeat: due.repeat,
+          sourceEventId: eventId,
+          activeScheduledTaskLimit: maxActiveScheduledTasks,
+          activeAgentScheduleLimit: maxActiveAgentSchedules,
+        };
         const { schedule: stored, alreadySet } = yield* schedules
-          .set({
-            action,
-            setBy,
-            noteId,
-            openLoopIds,
-            dueAt: due.dueAt,
-            repeat: due.repeat,
-            sourceEventId: eventId,
-            activeScheduledTaskLimit: maxActiveScheduledTasks,
-            activeAgentScheduleLimit: maxActiveAgentSchedules,
-          })
+          .set(request)
           .pipe(
             refuseAtScheduledTaskLimit,
             refuseAtAgentScheduleLimit,
             refuseNotOpenLoops
           );
+        if (
+          ownerApproval !== undefined &&
+          alreadySet &&
+          !isStillSetAs(stored, request)
+        ) {
+          return yield* new ToolFailed({
+            message: scheduleChangedSinceSetMessage,
+          });
+        }
         return {
           ...scheduleOf(stored, timeZone),
           timeZone: DateTime.zoneToString(timeZone),

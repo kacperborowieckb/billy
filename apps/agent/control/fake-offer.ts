@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 export const fakeOfferPrefix = "offer drop: ";
+export const fakeProfileOfferPrefix = "offer remember: ";
 export const fakeProposalTapOpening =
   "The Owner tapped a button of your Proposal";
 const unrunActionsText = "so they did not run";
@@ -23,6 +24,11 @@ const ClosedOpenLoopSchema = Schema.fromJsonString(
   })
 );
 
+const KeptProfileEntrySchema = Schema.fromJsonString(
+  Schema.Struct({ entryId: Schema.String, text: Schema.String })
+);
+
+const decodeKept = Schema.decodeUnknownOption(KeptProfileEntrySchema);
 const decodeListed = Schema.decodeUnknownOption(ListedOpenLoopsSchema);
 const decodeClosed = Schema.decodeUnknownOption(ClosedOpenLoopSchema);
 
@@ -40,16 +46,39 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
 
 const say = (content: string) => ({ role: "assistant", content });
 
+const offerOf = (name: string, tool: string, input: Record<string, unknown>) =>
+  toolCall("make_proposal", {
+    choices: [{ name, actions: [{ tool, input }] }],
+  });
+
+const fakeProfileOffer = (ownerText: string, toolResult: string | undefined) =>
+  toolResult === undefined
+    ? offerOf("Remember it", "update_profile", {
+        action: "add",
+        kind: "fact",
+        text: ownerText.slice(fakeProfileOfferPrefix.length),
+      })
+    : say("I can remember it, tap the button.");
+
 export const isFakeOffer = (ownerText: string) =>
   ownerText === fakeWithdrawalText ||
   ownerText.startsWith(fakeOfferPrefix) ||
+  ownerText.startsWith(fakeProfileOfferPrefix) ||
   ownerText.startsWith(fakeProposalTapOpening);
 
-const fakeTapAnswer = (ownerText: string, toolResult: string | undefined) => {
+const tappedTextOf = (toolResult: string | undefined) => {
   const closed = decodeClosed(toolResult);
-  const answer = Option.isSome(closed)
-    ? `Tapped: ${closed.value.openLoop.state} ${closed.value.text}`
-    : "Tapped, but it was not closed.";
+  if (Option.isSome(closed)) {
+    return `Tapped: ${closed.value.openLoop.state} ${closed.value.text}`;
+  }
+  return Option.match(decodeKept(toolResult), {
+    onNone: () => "Tapped, but nothing changed.",
+    onSome: ({ text }) => `Tapped: remembered ${text}`,
+  });
+};
+
+const fakeTapAnswer = (ownerText: string, toolResult: string | undefined) => {
+  const answer = tappedTextOf(toolResult);
   return say(
     ownerText.includes(unrunActionsText)
       ? `${answer} Some actions did not run.`
@@ -97,6 +126,9 @@ export const fakeOfferMessage = (
   }
   if (ownerText.startsWith(fakeProposalTapOpening)) {
     return fakeTapAnswer(ownerText, toolResult);
+  }
+  if (ownerText.startsWith(fakeProfileOfferPrefix)) {
+    return fakeProfileOffer(ownerText, toolResult);
   }
   if (toolResult === undefined) {
     return toolCall("list_open_loops", {});

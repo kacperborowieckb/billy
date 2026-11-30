@@ -47,6 +47,7 @@ export interface AgentTool extends GatedTool {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
+  readonly actionSummaryOf: ApprovalSummaryOf;
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
@@ -106,6 +107,7 @@ export type ToolApproval<Input> =
       readonly riskClass: "read";
       readonly riskClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
+      readonly actionSummary?: undefined;
       readonly approvalExpiryMillis?: undefined;
       readonly offeredActionTools?: undefined;
     }
@@ -114,6 +116,7 @@ export type ToolApproval<Input> =
       readonly offeredActionTools: AgentTools;
       readonly riskClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
+      readonly actionSummary?: undefined;
       readonly approvalExpiryMillis?: undefined;
     }
   | {
@@ -121,6 +124,7 @@ export type ToolApproval<Input> =
       readonly offeredActionTools?: undefined;
       readonly riskClassOfInput?: InputRiskClass<Input>;
       readonly approvalSummary: InputApprovalSummary<Input>;
+      readonly actionSummary?: InputApprovalSummary<Input>;
       readonly approvalExpiryMillis?: number;
     };
 
@@ -252,7 +256,9 @@ const executeApprovedOf =
             definition.execute(input, {
               toolCallId,
               modelStepKey: 0,
-              markedUntrusted: false,
+              markedUntrusted:
+                ownerApproval.questionTurn.trustLevel === "untrusted" &&
+                inputCheckOf(definition.marksItsWorkUntrusted)(input),
               ownerApproval,
             })
           )
@@ -321,6 +327,9 @@ export const agentTool = <Input, Output>(
           ),
         }),
     approvalSummaryOf: approvalSummaryOf(definition.approvalSummary),
+    actionSummaryOf: approvalSummaryOf(
+      definition.actionSummary ?? definition.approvalSummary
+    ),
     ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
     ...(definition.approvalExpiryMillis === undefined
       ? {}

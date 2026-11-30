@@ -114,6 +114,14 @@ export const requestKeyOf = ({
     repeat === undefined
       ? [DateTime.formatIso(dueAt)]
       : [encodeRule(repeat.rule), DateTime.zoneToString(repeat.timeZone)],
-    ...(openLoopIds.length === 0 ? [] : [openLoopIds.toSorted()]),
+    ...(openLoopIds.length === 0 ? [] : [[...new Set(openLoopIds)].toSorted()]),
     ...(setBy === "agent" ? ["agent"] : []),
   ]);
+
+export const isStillSetAs = (stored: Schedule, request: SetScheduleRequest) =>
+  stored.state === "active" &&
+  requestKeyOf({
+    ...stored,
+    dueAt: stored.nextDueAt,
+    sourceEventId: request.sourceEventId,
+  }) === requestKeyOf(request);

@@ -72,6 +72,9 @@ const kindsOf = (loops: readonly Pick<Note, "openLoop">[]) => [
   ),
 ];
 
+const allOfKindText = (kind: string) =>
+  `all Open Loops of kind ${quoted(kind)}`;
+
 export const muteProactiveMessageTool = (
   {
     preferences,
@@ -159,8 +162,26 @@ export const muteProactiveMessageTool = (
       openLoops: loops.filter(({ noteId }) =>
         requested.openLoopIds.includes(noteId)
       ),
+      kindSources:
+        input.scope === "kind" && input.kind === undefined ? loops : [],
     } as const;
   });
+
+  type MuteRequest = Effect.Success<ReturnType<typeof resolveMuteTargets>>;
+
+  const muteLineOf = (
+    request: MuteRequest,
+    kindTextsOf: (
+      change: Extract<MuteRequest, { readonly _tag: "Change" }>
+    ) => readonly string[]
+  ) => {
+    if (request._tag === "List") {
+      return "Show what is muted";
+    }
+    const verb = request.action === "mute" ? "Mute" : "Remove the Mute of";
+    const named = [...request.openLoops.map(noteText), ...kindTextsOf(request)];
+    return `${verb} ${named.join(", ")}`;
+  };
 
   const resolveMute = (input: typeof MuteInput.Type) =>
     resolveMuteTargets(input).pipe(
@@ -177,19 +198,17 @@ export const muteProactiveMessageTool = (
       name: muteProactiveMessageToolName,
       riskClass: "change",
       resolve: resolveMute,
-      approvalSummary: (request) => {
-        if (request._tag === "List") {
-          return "Show what is muted";
-        }
-        const verb = request.action === "mute" ? "Mute" : "Remove the Mute of";
-        const named = [
-          ...request.openLoops.map(noteText),
-          ...request.targets.kinds.map(
-            (kind) => `all Open Loops of kind ${quoted(kind)}`
-          ),
-        ];
-        return `${verb} ${named.join(", ")}`;
-      },
+      approvalSummary: (request) =>
+        muteLineOf(request, ({ targets }) => targets.kinds.map(allOfKindText)),
+      actionSummary: (request) =>
+        muteLineOf(request, ({ targets, kindSources }) =>
+          kindSources.length === 0
+            ? targets.kinds.map(allOfKindText)
+            : [
+                `all Open Loops of the kind that ${kindSources.map(noteText).join(", ")} has at the tap, now ${targets.kinds.map((kind) => quoted(kind)).join(", ")}`,
+              ]
+        ),
+      undoable: ({ action }) => action !== "list",
       description:
         'Save, undo, or list the Owner\'s request for less of a kind of Proactive Message. Call it with action mute when the Owner says "less of this", "stop nagging me about this", or similar, as a message right after a Proactive Message. The default scope is the Open Loops of that message. When it is not clear whether the Owner means these Open Loops or all Open Loops of their kind, save the default now and ask one short question; call it again with scope kind and the openLoopIds from the first result only if the Owner says all, because a later message is not connected to the Proactive Message. An undo with scope kind also removes the Open Loop mutes of those kinds. A muted Open Loop or kind gets no follow-up of its own and appears only in the Brief. This means less often, not never. When the Owner wants it to stop for good, close the Open Loop or cancel the Schedule with the other tools instead. Call it with action undo when the Owner wants the mute removed. Say that you changed a mute only after the tool succeeded.',
       inputSchema: MuteInput,
