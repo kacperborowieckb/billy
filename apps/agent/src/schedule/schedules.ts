@@ -35,6 +35,12 @@ export type {
   SetScheduleRequest,
 } from "./schedule.ts";
 
+export interface ScheduleUndoRequest {
+  readonly scheduleId: string;
+  readonly changedAt: string;
+  readonly eventId: string;
+}
+
 export interface AlarmClock {
   readonly setAt: (dueAt: Option.Option<DateTime.Utc>) => Promise<void>;
 }
@@ -175,6 +181,30 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const cancel = (request: ScheduleCancelRequest) =>
     rearmedTransaction(cancelActive(request));
 
+  const isUnchangedSinceSet = Effect.fnUntraced(function* isUnchangedSinceSet({
+    scheduleId,
+    changedAt,
+  }: Pick<ScheduleUndoRequest, "scheduleId" | "changedAt">) {
+    const active = yield* queries.activeRowById(scheduleId);
+    const now = yield* DateTime.now;
+    return (
+      Option.isSome(active) &&
+      active.value.changedAt === changedAt &&
+      DateTime.isGreaterThan(DateTime.makeUnsafe(active.value.nextDueAt), now)
+    );
+  });
+
+  const cancelUnchanged = Effect.fnUntraced(function* cancelUnchanged(
+    request: ScheduleUndoRequest
+  ) {
+    return (yield* isUnchangedSinceSet(request))
+      ? yield* cancelActive(request)
+      : Option.none<Schedule>();
+  });
+
+  const cancelIfUnchanged = (request: ScheduleUndoRequest) =>
+    rearmedTransaction(cancelUnchanged(request));
+
   const completeDue = Effect.fnUntraced(function* completeDue(
     scheduleId: string,
     dueAt: string,
@@ -244,6 +274,8 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     set,
     change,
     cancel,
+    cancelIfUnchanged,
+    isUnchangedSinceSet,
     complete,
     hold,
     moveRepeatingToTimeZone,

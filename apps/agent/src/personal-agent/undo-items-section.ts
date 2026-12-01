@@ -1,0 +1,93 @@
+import { Effect } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { Notes } from "../notes/notes.ts";
+import { ChangeUndos } from "../receipt/change-undos.ts";
+import type { RecordedUndo, UndoableItem } from "../receipt/change-undos.ts";
+import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import { Schedules } from "../schedule/schedules.ts";
+import type { Burst } from "./burst.ts";
+
+const undoPageSize = 50;
+
+export const undoItemsRule = `These changes of Receipts can still be undone. When the Owner asks in words to undo one, call ${undoReceiptItemToolName} with its id. Code puts back exactly that change. Each line shows only the id and the kind of change. When the Owner does not say which change and more than one line fits, ask which one, and never guess an id:`;
+
+const itemLine = ({ itemId, ownerLine }: UndoableItem) =>
+  `- ${itemId}: ${ownerLine}`;
+
+const repliedNoLongerUndoableLine =
+  'The message that the Owner replies to held changes that can no longer be undone. When the Owner says "undo that", do not undo another item. Say that it cannot be undone.';
+
+const repliedLine = (items: readonly UndoableItem[]) =>
+  `The message that the Owner replies to holds ${items.map(({ itemId }) => itemId).join(", ")}. An undo of "that" means ${items.length === 1 ? "this item" : "one of these items"}.`;
+
+const repliedLinesOf = (valid: readonly UndoableItem[], heldCount: number) => {
+  if (valid.length > 0) {
+    return [repliedLine(valid)];
+  }
+  return heldCount > 0 ? [repliedNoLongerUndoableLine] : [];
+};
+
+export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
+  behavior: BehaviorConfig,
+  repliedToChannelMessageIds: readonly string[]
+) {
+  const undos = yield* ChangeUndos;
+  const services = { schedules: yield* Schedules, notes: yield* Notes };
+  const validOf = (recorded: readonly RecordedUndo[]) =>
+    Effect.all(
+      recorded.map((item) =>
+        isInverseStillValid(services, item.inverse).pipe(
+          Effect.orDie,
+          Effect.map((valid) => (valid ? [item] : []))
+        )
+      )
+    ).pipe(Effect.map((kept) => kept.flat()));
+  const newestValid = Effect.fnUntraced(function* newestValid() {
+    const found: RecordedUndo[] = [];
+    for (
+      let offset = 0;
+      found.length < behavior.maxListedUndoItems;
+      offset += undoPageSize
+    ) {
+      const page = yield* undos
+        .undoablePage({ limit: undoPageSize, offset })
+        .pipe(Effect.orDie);
+      if (page.length === 0) {
+        break;
+      }
+      found.push(...(yield* validOf(page)));
+    }
+    return found.slice(0, behavior.maxListedUndoItems);
+  });
+  const repliedItems = (yield* Effect.all(
+    repliedToChannelMessageIds.map((channelMessageId) =>
+      undos.undoableOfReplyTo(channelMessageId).pipe(Effect.orDie)
+    )
+  )).flat();
+  const named = yield* validOf(repliedItems);
+  const items = [
+    ...named,
+    ...(yield* newestValid()).filter(
+      (item) => !named.some(({ itemId }) => itemId === item.itemId)
+    ),
+  ].slice(0, behavior.maxListedUndoItems);
+  const repliedLines = repliedLinesOf(named, repliedItems.length);
+  if (items.length === 0 && repliedLines.length === 0) {
+    return [];
+  }
+  return [
+    [
+      ...(items.length === 0 ? [] : [undoItemsRule, ...items.map(itemLine)]),
+      ...repliedLines,
+    ].join("\n"),
+  ];
+});
+
+export const repliedToIdsOf = (burst: Burst) =>
+  burst.flatMap((event) =>
+    event.repliedToChannelMessageId === undefined
+      ? []
+      : [event.repliedToChannelMessageId]
+  );

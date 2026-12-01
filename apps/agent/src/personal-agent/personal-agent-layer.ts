@@ -12,6 +12,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
+import { ChangeUndos } from "../receipt/change-undos.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
@@ -68,6 +69,7 @@ export const personalAgentLayer = (
     OwnerChannelConversation.layer,
     McpConnections.layer(mcpCatalog, operatorClients),
     TurnProgress.layer,
+    ChangeUndos.layer,
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId)
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));

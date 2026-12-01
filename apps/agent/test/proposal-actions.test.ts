@@ -44,6 +44,7 @@ import {
   nothingToMuteMessage,
 } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
+import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
@@ -659,6 +660,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
             const tools = noteToolsFor(
               {
                 notes: yield* Notes,
+                undos: yield* ChangeUndos,
                 progress: yield* TurnProgress,
                 redactor: yield* Redactor,
                 ownerTimeZone: Effect.succeed(Option.none()),

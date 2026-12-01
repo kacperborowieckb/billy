@@ -1,0 +1,192 @@
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { journalEntries } from "../personal-agent/storage-schema.ts";
+import { receiptUndos } from "./receipt-undo-schema.ts";
+import { UndoInverseJsonSchema } from "./undo-inverse.ts";
+import type { UndoInverse } from "./undo-inverse.ts";
+
+export const receiptItemIdOf = (sequence: number) => `u${sequence}`;
+
+const ItemIdSchema = Schema.TemplateLiteralParser([
+  "u",
+  Schema.NumberFromString,
+]);
+
+const decodeItemId = Schema.decodeUnknownOption(ItemIdSchema);
+
+export const sequenceOfReceiptItemId = (itemId: string) =>
+  decodeItemId(itemId.trim()).pipe(Option.map(([, sequence]) => sequence));
+
+export interface UndoableItem {
+  readonly itemId: string;
+  readonly ownerLine: string;
+}
+
+export interface RecordedUndo extends UndoableItem {
+  readonly itemSequence: number;
+  readonly inverse: UndoInverse;
+  readonly undone: boolean;
+  readonly listed: boolean;
+}
+
+export interface PageRequest {
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export interface UndoRecordRequest {
+  readonly eventId: string;
+  readonly toolCallId: string;
+  readonly inverse: UndoInverse;
+}
+
+export interface ListedCall {
+  readonly callId: string;
+  readonly ownerLine: string;
+}
+
+const encodeInverse = Schema.encodeSync(UndoInverseJsonSchema);
+const decodeInverse = Schema.decodeUnknownSync(UndoInverseJsonSchema);
+
+type Database = AgentStorage["Service"]["database"];
+
+export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(
+  database: Database,
+  eventId: string,
+  calls: readonly ListedCall[]
+) {
+  yield* database
+    .update(receiptUndos)
+    .set({ listed: false, ownerLine: null })
+    .where(eq(receiptUndos.eventId, eventId));
+  yield* Effect.forEach(
+    calls,
+    ({ callId, ownerLine }) =>
+      database
+        .update(receiptUndos)
+        .set({ listed: true, ownerLine })
+        .where(
+          and(
+            eq(receiptUndos.eventId, eventId),
+            eq(receiptUndos.toolCallId, callId)
+          )
+        ),
+    { discard: true }
+  );
+});
+
+const toItem = ({
+  sequence,
+  ownerLine,
+}: typeof receiptUndos.$inferSelect): UndoableItem => ({
+  itemId: receiptItemIdOf(sequence),
+  ownerLine: ownerLine ?? "",
+});
+
+const toRecorded = (row: typeof receiptUndos.$inferSelect): RecordedUndo => ({
+  ...toItem(row),
+  itemSequence: row.sequence,
+  inverse: decodeInverse(row.inverse),
+  undone: row.undoneAt !== null,
+  listed: row.listed,
+});
+
+const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
+  const { database } = yield* AgentStorage;
+
+  const record = Effect.fnUntraced(function* record({
+    eventId,
+    toolCallId,
+    inverse,
+  }: UndoRecordRequest) {
+    yield* database
+      .insert(receiptUndos)
+      .values({
+        eventId,
+        toolCallId,
+        inverse: encodeInverse(inverse),
+        recordedAt: DateTime.formatIso(yield* DateTime.now),
+      })
+      .onConflictDoNothing();
+  });
+
+  const stillUndoable = and(
+    eq(receiptUndos.listed, true),
+    isNull(receiptUndos.undoneAt)
+  );
+
+  const undoablePage = ({ limit, offset }: PageRequest) =>
+    database
+      .select()
+      .from(receiptUndos)
+      .where(stillUndoable)
+      .orderBy(desc(receiptUndos.sequence))
+      .limit(limit)
+      .offset(offset)
+      .pipe(Effect.map((rows) => rows.map(toRecorded)));
+
+  const undoableOfReplyTo = Effect.fnUntraced(function* undoableOfReplyTo(
+    channelMessageId: string
+  ) {
+    const sent = yield* database
+      .select({ eventId: journalEntries.eventId })
+      .from(journalEntries)
+      .where(
+        and(
+          eq(journalEntries.kind, "ReplySent"),
+          sql`json_extract(${journalEntries.record}, '$.channelMessageId') = ${channelMessageId}`
+        )
+      );
+    if (sent.length === 0) {
+      return [];
+    }
+    const rows = yield* database
+      .select()
+      .from(receiptUndos)
+      .where(
+        and(
+          stillUndoable,
+          inArray(
+            receiptUndos.eventId,
+            sent.map(({ eventId }) => eventId)
+          )
+        )
+      )
+      .orderBy(desc(receiptUndos.sequence));
+    return rows.map(toRecorded);
+  });
+
+  const find = Effect.fnUntraced(function* find(sequence: number) {
+    const [row] = yield* database
+      .select()
+      .from(receiptUndos)
+      .where(eq(receiptUndos.sequence, sequence));
+    return row === undefined
+      ? Option.none<RecordedUndo>()
+      : Option.some(toRecorded(row));
+  });
+
+  const markUndone = Effect.fnUntraced(function* markUndone(sequence: number) {
+    yield* database
+      .update(receiptUndos)
+      .set({ undoneAt: DateTime.formatIso(yield* DateTime.now) })
+      .where(eq(receiptUndos.sequence, sequence));
+  });
+
+  return {
+    record,
+    undoablePage,
+    undoableOfReplyTo,
+    find,
+    markUndone,
+  };
+});
+
+export class ChangeUndos extends Context.Service<
+  ChangeUndos,
+  Effect.Success<typeof makeChangeUndos>
+>()("ChangeUndos") {
+  static readonly layer = Layer.effect(ChangeUndos, makeChangeUndos);
+}

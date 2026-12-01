@@ -40,6 +40,7 @@ const runPromptSchedule = (scheduleId: string): Schedule => ({
   openLoopIds: ["note-1"],
   nextDueAt: DateTime.makeUnsafe("2026-11-27T08:00:00Z"),
   createdAt: listedAt,
+  changedAt: listedAt,
   repeat: {
     rule: { _tag: "Daily", time: "09:00" },
     timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),

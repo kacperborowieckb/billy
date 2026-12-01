@@ -83,6 +83,8 @@ const makeNotes = (ownerId: OwnerId) =>
     const {
       journalOpenLoopChange,
       closeOpenLoop,
+      reopenOpenLoop,
+      isUnchangedSinceClose,
       closedInEvent,
       listOpenLoops,
       openLoopsAmong,
@@ -259,6 +261,8 @@ const makeNotes = (ownerId: OwnerId) =>
       update,
       byIds,
       closeOpenLoop,
+      reopenOpenLoop,
+      isUnchangedSinceClose,
       closedInEvent,
       listOpenLoops,
       openLoopsAmong,

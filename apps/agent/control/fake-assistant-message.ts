@@ -43,6 +43,7 @@ import {
   fakeTimeZoneMessage,
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
+import { fakeUndoMessage, isFakeUndoRequest } from "./fake-undo.ts";
 import {
   fakeWebSearchMessage,
   fakeWebSearchPrefix,
@@ -124,6 +125,19 @@ const fakeScheduleOrFollowUpMessage = (
     ? fakeFollowUpRequest(ownerText, toolResult, systemText)
     : fakeScheduleMessage(ownerText, toolResult, systemText);
 
+const isFakeCancelOrUndo = (ownerText: string) =>
+  ownerText.startsWith(fakeCancelReminderPrefix) ||
+  isFakeUndoRequest(withoutBurstLabel(ownerText));
+
+const fakeCancelOrUndoMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  ownerText.startsWith(fakeCancelReminderPrefix)
+    ? fakeCancelReminderMessage(ownerText, toolResult)
+    : fakeUndoMessage(toolResult, systemText);
+
 export const fakeAssistantMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -166,8 +180,8 @@ export const fakeAssistantMessage = (
   if (isFakeScheduleOrFollowUpRequest(request)) {
     return fakeScheduleOrFollowUpMessage(request, toolResult, systemText);
   }
-  if (ownerText.startsWith(fakeCancelReminderPrefix)) {
-    return fakeCancelReminderMessage(ownerText, toolResult);
+  if (isFakeCancelOrUndo(ownerText)) {
+    return fakeCancelOrUndoMessage(ownerText, toolResult, systemText);
   }
   if (request.startsWith(fakeWebSearchPrefix)) {
     return fakeWebSearchMessage(request, toolResult);

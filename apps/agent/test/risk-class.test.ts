@@ -56,6 +56,7 @@ const readTools = new Set([
   "proactive_message_budget",
   "search_web",
   "withdraw_proposal",
+  "undo_receipt_item",
 ]);
 
 const expectedRiskClassOf = (toolName: string): RiskClass => {

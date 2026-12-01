@@ -16,6 +16,7 @@ import {
   unconfirmedToolMessage,
 } from "../src/personal-agent/recorded-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { changing } from "../src/receipt/tool-change.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
 import { resetFakes } from "./fakes.ts";
@@ -233,6 +234,7 @@ describe("Recorded tool", () => {
               {
                 notes,
                 ownerTimeZone: Effect.succeedNone,
+                undos: yield* ChangeUndos,
                 progress,
                 redactor,
               },

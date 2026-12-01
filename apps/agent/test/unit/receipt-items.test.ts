@@ -113,6 +113,7 @@ describe("the items of a Receipt for changes that did not run", () => {
         toolName: "change_word",
         meteredTool: "change_word",
         connection: "",
+        callId: "call",
         ownerLine: "Not done: 1 change to a Note",
       },
     ]);

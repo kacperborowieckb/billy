@@ -8,6 +8,7 @@ export default defineConfig({
     "./src/personal-agent/conversation-schema.ts",
     "./src/personal-agent/turn-progress-schema.ts",
     "./src/personal-agent/prefix-cache-schema.ts",
+    "./src/receipt/receipt-undo-schema.ts",
     "./src/preferences/preferences-schema.ts",
     "./src/proactive/proactive-schema.ts",
     "./src/schedule/schedule-open-loops-schema.ts",

@@ -7,6 +7,7 @@ import {
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { listReceiptCalls } from "../receipt/change-undos.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -225,6 +226,17 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     eventId: string,
     receipt: Option.Option<Receipt>
   ) {
+    yield* listReceiptCalls(
+      database,
+      eventId,
+      Option.match(receipt, {
+        onNone: () => [],
+        onSome: ({ items }) =>
+          items.flatMap(({ callId, ownerLine }) =>
+            callId === undefined ? [] : [{ callId, ownerLine }]
+          ),
+      })
+    );
     if (Option.isNone(receipt)) {
       yield* database
         .delete(turnReceipts)

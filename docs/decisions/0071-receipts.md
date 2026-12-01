@@ -8,9 +8,9 @@ Partly superseded: [0077](0077-follow-up-focus.md) changes "What gets an item": 
 
 Date: 2026-12-01
 
-Issues [#453](https://github.com/kacperborowieckb/billy/issues/453) and [#456](https://github.com/kacperborowieckb/billy/issues/456), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0023](0023-reaction-outcome.md), [0027](0027-actions-and-approval.md), [0033](0033-prompt-and-conversation-architecture.md), and [0039](0039-auto-review.md). It changes one rule of 0039. All other rules of those records stay in force.
+Issues [#453](https://github.com/kacperborowieckb/billy/issues/453), [#456](https://github.com/kacperborowieckb/billy/issues/456), and [#459](https://github.com/kacperborowieckb/billy/issues/459), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0023](0023-reaction-outcome.md), [0027](0027-actions-and-approval.md), [0033](0033-prompt-and-conversation-architecture.md), and [0039](0039-auto-review.md). It changes one rule of 0039. All other rules of those records stay in force.
 
-The later tickets of #451 add their rules to this record: more cases of items, and undo.
+The later tickets of #451 add their rules to this record: more cases of items, and more kinds of undo.
 
 ## Decision
 
@@ -61,9 +61,21 @@ This changes "Limits" of [0039](0039-auto-review.md). A Turn that stops at the r
 - A reply with a Receipt and no text of the model gets no reply row, so it leaves no row of model text ([0038](0038-conversation-tool-history.md)).
 - Later requests send the row like each other row, so the request prefix stays append-only.
 
+### Undo
+
+The Owner undoes a change of a Receipt in words, for example "undo that". Code puts back exactly that change. The model only finds the item. This ticket builds the path for two changes: a new Schedule and a closed Open Loop. [#460](https://github.com/kacperborowieckb/billy/issues/460) adds the others.
+
+- **The inverse.** A tool that can be undone stores one inverse when its call ran and changed something, in the same transaction as the call. The table `receipt_undos` holds it, keyed by the Turn Event id and the tool call id, with a counter for the id of the item. The inverse is a frozen call, as data: the inverse of a new Schedule cancels that Schedule, and it holds the Schedule id and its `changedAt` time from the write. The inverse of a closed Open Loop opens it again, and it holds the Note id, the earlier fields of the Open Loop (kind and due time), and the closed fields (kind, due time, reason, and the `lastCheckedAt` time that the close wrote). A call that changed nothing stores none.
+- **The item id.** It is `u` and the counter, for example `u12`. A Receipt item holds the tool call id. When code keeps the Receipt of a Turn, it marks the inverses of the items that the Receipt names as listed, and it unmarks the other inverses of that Turn. So only an item of a Receipt can be undone. A change that the Owner asked for, with no item, cannot.
+- **The tool.** `undo_receipt_item` takes the id of one item. Its Risk Class is `read`, so it runs in every Turn, with no Pending Approval and no review, and it is not a change of the unasked count. It is in the tool set of an Owner message Turn, the reply Turn, and the main Conversation. A Side Session and a Scheduled Task Turn do not get it.
+- **The refusals.** Code refuses, with a reason for the model, when the id is unknown or its item is not listed, when the item was already undone, and when the state changed after the change. A Schedule changed when it is no longer active, when its `changedAt` time is not the stored one, or when its next due time has passed, so a Schedule that fired is refused. An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too. The undo and the mark that the item is undone are one transaction, so an item is undone once. A refused undo changes nothing and gives no Receipt line.
+- **The Turn Context Block.** The Owner message Turn lists the newest items that can still be undone, with their ids and the line of their Receipt item, up to `maxListedUndoItems` (first value 5). Code reads the stored inverses from the newest, 50 at a time, and checks the state of each with the same test as the undo, until the list is full or the inverses end. So an item that would be refused does not take a place. When the Owner message is a reply to a message of Billy, code finds the Turn that sent that message from the `ReplySent` entries of the Journal, with no limit on the age of the message. When that Turn has items that can be undone, the block names them.
+- **The Receipt line.** A successful undo gives one item of the case `undone`, for example "Undone: Schedule cancelled". It is always in the Receipt of its Turn, as a `saved` item is. The line names the kind of change that was put back with words of code, never text of an input.
+- **The metric.** A delivered `undone` item writes one data point of the kind `undo` in addition to its `receipt_item` point, in the layout of the Approval tap points. It holds the Owner Id, the Event id, and the tool of the change that was put back. The Journal entry of the revert (`ScheduleCancelled` or `OpenLoopOpened`) is its record.
+
 ### The system text
 
-It tells the model that code adds these lines, that it must not write or repeat them, and that it must never say that a change of a "not done" or "not confirmed" line is done. It also says when "Done" and "Not confirmed" lines come.
+It names the undo tool and says that code adds one "Undone" line. It tells the model that code adds these lines, that it must not write or repeat them, and that it must never say that a change of a "not done" or "not confirmed" line is done. It also says when "Done" and "Not confirmed" lines come.
 
 ### The metric
 
@@ -84,6 +96,8 @@ Only the model learned that a change did not run, and its reply could still say 
 
 ## Rollback
 
+The migration `receipt_undos` adds the table `receipt_undos`. A version before it ignores the table and the `undone` item: it cannot decode a stored Receipt that holds one, so a run that is not settled at the rollback fails when it reads its Receipt. A rollback does not undo the migration.
+
 The migration `receipts` adds the table `turn_receipts` and widens the check of the row kind. It rebuilds `conversation_messages` and keeps its row counter. No stored row changes.
 
 The rollback limit: a version before this record reads and sends the `receipt` rows, but it does not read `turn_receipts`. So a run that is not settled at the rollback sends its message without the lines, and stores no row for them. A rollback does not undo the migration.
@@ -94,6 +108,10 @@ A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stop
 
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does ([0039](0039-auto-review.md)). A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the "not done" lines, and no "done" line.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
+
+- The Open Loop test uses the `lastCheckedAt` time, so any later write to that Note makes the undo refuse, also a write that did not change the Open Loop.
+- The undo tool is not in the tool set of a Scheduled Task Turn or a Proactive Turn, because [0072](0072-prompt-origin-and-agent-run-tools.md) fixes the small tool set of a run that an agent-written prompt starts, and a Scheduled Task Turn and a Proactive Turn list no items. "In every Turn" in the ticket means every Trust Level of an Owner message Turn, as in [0075](0075-write-classes.md).
+- The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 
 ## Revisit if
 

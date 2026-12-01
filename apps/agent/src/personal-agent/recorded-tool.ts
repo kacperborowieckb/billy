@@ -20,6 +20,7 @@ import type {
   ChangeResult,
   DeclaredChange,
   SavedItem,
+  UndoneItem,
 } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
@@ -88,6 +89,7 @@ export type RecordedToolDefinition<
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
   readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
+  readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
 };
 
 export const unconfirmedToolMessage =
@@ -206,6 +208,9 @@ export const recordedTool = <
     ...(definition.savedItemsOf === undefined
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
+    ...(definition.undoneItemsOf === undefined
+      ? {}
+      : { undoneItemsOf: definition.undoneItemsOf }),
     ...(definition.undoable === undefined
       ? {}
       : {

@@ -16,6 +16,7 @@ import type { ChangeResult } from "./tool-change.ts";
 
 export const receiptCases = [
   "saved",
+  "undone",
   "done",
   "unconfirmed",
   "not_done",
@@ -43,13 +44,15 @@ const namesItem = (
 ) =>
   scope._tag === "EveryChange" ||
   itemCase === "saved" ||
+  itemCase === "undone" ||
   itemCase === "not_done" ||
   (itemCase === "done" && scope.unallowedCalls.has(toolCallId));
 
-type OutcomeCase = Exclude<ReceiptCase, "saved">;
+type OutcomeCase = Exclude<ReceiptCase, "saved" | "undone">;
 
 const labelOfCase: Readonly<Record<ReceiptCase, string>> = {
   saved: "Saved",
+  undone: "Undone",
   done: "Done",
   unconfirmed: "Not confirmed",
   not_done: "Not done",
@@ -71,6 +74,7 @@ const itemFields = {
   meteredTool: Schema.String,
   connection: Schema.String,
   ownerLine: Schema.String,
+  callId: Schema.optionalKey(Schema.String),
 };
 
 const ReceiptItemSchema = Schema.Union([
@@ -78,6 +82,12 @@ const ReceiptItemSchema = Schema.Union([
     case: Schema.Literal("saved"),
     ...itemFields,
     savedAs: Schema.String,
+  }),
+  Schema.Struct({
+    case: Schema.Literal("undone"),
+    ...itemFields,
+    undoneAs: Schema.String,
+    undoneTool: Schema.String,
   }),
   Schema.Struct({
     case: Schema.Literals(["done", "unconfirmed", "not_done"]),
@@ -117,13 +127,13 @@ const caseOfOutput = (
   }
 };
 
-const meteredItemOf = ({ toolName, input }: ToolCallPart) => {
+const meteredItemOf = ({ toolName, input, toolCallId }: ToolCallPart) => {
   const { tool: meteredTool, connection } = meteredCallOf({
     toolName,
     input,
     riskClass: undefined,
   });
-  return { toolName, meteredTool, connection };
+  return { toolName, meteredTool, connection, callId: toolCallId };
 };
 
 const savedItemsOfCall = (
@@ -136,6 +146,19 @@ const savedItemsOfCall = (
         case: "saved",
         ...meteredItemOf(call),
         ...saved,
+      }))
+    : [];
+
+const undoneItemsOfCall = (
+  tool: AgentTool,
+  call: ToolCallPart,
+  output: ToolOutput
+): readonly ReceiptItem[] =>
+  output.type === "json"
+    ? tool.undoneItemsOf(output.value).map((undone) => ({
+        case: "undone",
+        ...meteredItemOf(call),
+        ...undone,
       }))
     : [];
 
@@ -167,6 +190,7 @@ const itemsOfCall = (
     ? []
     : [
         ...savedItemsOfCall(tool, call, output),
+        ...undoneItemsOfCall(tool, call, output),
         ...outcomeItemsOfCall(tool, call, output),
       ];
 };
@@ -238,8 +262,19 @@ export const messageWithReceipt = (
 const calledAs = ({ toolName, connection }: ReceiptItem) =>
   connection === "" ? toolName : `${toolName} (${connection})`;
 
-const modelNameOf = (item: ReceiptItem) =>
-  item.case === "saved" ? item.savedAs : calledAs(item);
+const modelNameOf = (item: ReceiptItem) => {
+  switch (item.case) {
+    case "saved": {
+      return item.savedAs;
+    }
+    case "undone": {
+      return item.undoneAs;
+    }
+    default: {
+      return calledAs(item);
+    }
+  }
+};
 
 const modelSentenceOf = (
   items: readonly ReceiptItem[],

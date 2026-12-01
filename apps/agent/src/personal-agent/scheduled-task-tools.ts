@@ -28,11 +28,12 @@ export const scheduledTaskTools = (
   eventId: string,
   services: OwnerMessageToolServices
 ) => {
-  const { notes, progress, redactor } = services;
+  const { notes, undos, progress, redactor } = services;
   const scheduleServices = scheduleToolServicesOf(services, "owner-message");
   const noteServices = {
     notes,
     ownerTimeZone: scheduleServices.ownerTimeZone,
+    undos,
     progress,
     redactor,
   };

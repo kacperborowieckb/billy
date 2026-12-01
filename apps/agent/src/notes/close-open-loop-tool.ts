@@ -1,4 +1,4 @@
-import { Cause, Effect, Option, Schema } from "effect";
+import { Cause, DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -9,6 +9,7 @@ import { noteText } from "./note-summary.ts";
 import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import { OpenLoopClosedReasonSchema } from "./open-loop.ts";
+import type { OpenLoop } from "./open-loop.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 
 export const closeOpenLoopToolName = "close_open_loop";
@@ -33,6 +34,11 @@ const CloseOpenLoopInput = Schema.Struct({
         "Why it is closed: done when the Owner did it, dropped when the Owner will not do it, replaced when another Note takes its place.",
     })
   ),
+});
+
+const storedOpenLoopFields = ({ kind, dueAt }: OpenLoop) => ({
+  kind,
+  ...(dueAt === undefined ? {} : { dueAt: DateTime.formatIso(dueAt) }),
 });
 
 const closeFailureMessage = (cause: Cause.Cause<unknown>) => {
@@ -73,7 +79,7 @@ const resolveClose = (notes: NoteToolServices["notes"], eventId: string) =>
   });
 
 export const closeOpenLoopTool = (
-  { notes, ownerTimeZone, progress, redactor }: NoteToolServices,
+  { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -90,15 +96,37 @@ export const closeOpenLoopTool = (
         "Close the open Open Loop of one Note when the Owner says that it is done, dropped, or replaced. The Note stays. Fails with a message when no Note has the id or the Note has no open Open Loop. Say that it is closed only after it succeeded.",
       inputSchema: CloseOpenLoopInput,
       failureMessage: closeFailureMessage,
-      work: Effect.fnUntraced(function* closeOpenLoopEffect({
-        note: target,
-        reason,
-      }) {
-        const { note, alreadyClosed } = yield* notes.closeOpenLoop({
+      work: Effect.fnUntraced(function* closeOpenLoopEffect(
+        { note: target, reason },
+        { toolCallId }
+      ) {
+        const { note, alreadyClosed, openedAs } = yield* notes.closeOpenLoop({
           noteId: target.noteId,
           eventId,
           reason,
         });
+        if (
+          !alreadyClosed &&
+          openedAs !== undefined &&
+          note.openLoop?._tag === "Closed"
+        ) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "ReopenOpenLoop",
+                noteId: note.noteId,
+                earlier: storedOpenLoopFields(openedAs),
+                closed: {
+                  ...storedOpenLoopFields(note.openLoop),
+                  reason: note.openLoop.reason,
+                  checkedAt: note.lastCheckedAt,
+                },
+              },
+            })
+            .pipe(Effect.orDie);
+        }
         return {
           noteId: note.noteId,
           text: textForModel(note),
