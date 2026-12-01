@@ -1,0 +1,1 @@
+ALTER TABLE `turn_context_blocks` ADD `start_trust_level` text DEFAULT 'owner' NOT NULL;

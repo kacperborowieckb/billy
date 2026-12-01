@@ -85,6 +85,7 @@ export const runModelTurn = <Failure, Requirements>({
       ],
       inputs: kind.inputs,
       earlier,
+      trustLevel: kind.trustLevel,
     });
     const { system, ownerContext, turnContext, messages } = sessionRequest;
     const tracedRequest = yield* tracedRequestOf(

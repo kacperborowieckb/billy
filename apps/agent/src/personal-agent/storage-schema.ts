@@ -21,6 +21,7 @@ import {
   openLoopClosedReasons,
   profileEntryKinds,
   profileEntrySources,
+  promptOrigins,
   scheduleActions,
   scheduleSetBy,
   scheduleStates,
@@ -212,6 +213,9 @@ export const schedules = sqliteTable(
     action: text("action", { enum: scheduleActions }).notNull(),
     setBy: text("set_by", { enum: scheduleSetBy }).notNull(),
     text: text("text").notNull(),
+    promptOrigin: text("prompt_origin", { enum: promptOrigins })
+      .notNull()
+      .default("model_text"),
     noteId: text("note_id").references(() => notes.noteId),
     nextDueAt: text("next_due_at").notNull(),
     recurrence: text("recurrence"),

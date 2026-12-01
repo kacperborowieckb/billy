@@ -6,6 +6,7 @@ import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -58,6 +59,7 @@ const messagesOfToolCall = (
 export interface RecordedTurnContext {
   readonly text: string;
   readonly sourceConnections: readonly string[];
+  readonly startTrustLevel: TrustLevel;
 }
 
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
@@ -170,11 +172,12 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
 
   const recordTurnContext = Effect.fnUntraced(function* recordTurnContext(
     eventId: string,
-    { text, sourceConnections }: RecordedTurnContext
+    { text, sourceConnections, startTrustLevel }: RecordedTurnContext
   ) {
     const row = {
       text,
       sourceConnections,
+      startTrustLevel,
       recordedAt: DateTime.formatIso(yield* DateTime.now),
     };
     yield* database
@@ -190,6 +193,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .select({
         text: turnContextBlocks.text,
         sourceConnections: turnContextBlocks.sourceConnections,
+        startTrustLevel: turnContextBlocks.startTrustLevel,
       })
       .from(turnContextBlocks)
       .where(eq(turnContextBlocks.eventId, eventId))

@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import { Journal } from "../journal/journal.ts";
 import { makeNoteLinks } from "../notes/note-links.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { promptOriginOf } from "./prompt-origin.ts";
 import { columnsOfAction } from "./schedule-action.ts";
 import type { makeScheduleQueries } from "./schedule-queries.ts";
 import { recurrenceValuesOf, requestKeyOf, toSchedule } from "./schedule.ts";
@@ -60,6 +61,7 @@ export const makeWriteSchedule = Effect.fnUntraced(function* makeWriteSchedule(
       ownerId,
       ...columnsOfAction(request.action),
       setBy: request.setBy,
+      promptOrigin: promptOriginOf({ ...request, openLoopIds }),
       noteId: request.noteId ?? null,
       nextDueAt: DateTime.formatIso(request.dueAt),
       ...recurrenceValuesOf(request.repeat),

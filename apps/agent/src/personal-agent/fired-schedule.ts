@@ -4,6 +4,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
@@ -154,12 +155,13 @@ export const handleFiredSchedule = Effect.fnUntraced(
     const schedule = yield* schedules.byId(event.scheduleId);
 
     const progress = yield* TurnProgress;
-    const session = sideSession(
-      yield* progress.keepWriteBackMarker(
+    const session = sideSession({
+      marker: yield* progress.keepWriteBackMarker(
         event.eventId,
         yield* writeBackMarkerOf(behavior, event, schedule)
-      )
-    );
+      ),
+      promptTrustLevel: trustLevelOfPrompts(Option.toArray(schedule)),
+    });
 
     yield* recover({ ownerId, behavior, event, schedule });
     const outcome = yield* settleFromJournal(event, {

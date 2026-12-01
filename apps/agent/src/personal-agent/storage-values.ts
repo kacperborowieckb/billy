@@ -106,6 +106,8 @@ export const scheduleActions = ["send_text", "run_prompt"] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;
 
+export const promptOrigins = ["owner_asked", "code", "model_text"] as const;
+
 export const scheduleStates = ["active", "done", "cancelled"] as const;
 
 export const modelTasks = [

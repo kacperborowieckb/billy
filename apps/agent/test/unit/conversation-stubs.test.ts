@@ -257,7 +257,11 @@ describe("The stored form of an untrusted Turn", () => {
     };
 
     const rows = await storedRows([mcpCall, result as ModelMessage], {
-      recordedContext: { text: "now", sourceConnections: ["notion"] },
+      recordedContext: {
+        text: "now",
+        sourceConnections: ["notion"],
+        startTrustLevel: "owner",
+      },
     });
 
     expect(rows.map((row) => row.sourceConnections)).toEqual([

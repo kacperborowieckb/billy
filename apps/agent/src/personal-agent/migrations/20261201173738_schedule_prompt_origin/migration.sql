@@ -1,0 +1,1 @@
+ALTER TABLE `schedules` ADD `prompt_origin` text DEFAULT 'model_text' NOT NULL;

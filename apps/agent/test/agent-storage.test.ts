@@ -185,7 +185,7 @@ describe("Personal Agent migrations", () => {
     });
   });
 
-  it("creates the triggers that keep the Journal and the Traces append-only and the Note search in step", async () => {
+  it("creates the triggers that keep the Journal and the Traces append-only, the Note search in step, and a changed prompt without a code origin", async () => {
     const agent = await freshAgent("owner-journal-triggers");
 
     await runInDurableObject(agent, async (_instance, state) => {
@@ -203,6 +203,7 @@ describe("Personal Agent migrations", () => {
         "notes_fts_delete",
         "notes_fts_insert",
         "notes_fts_update",
+        "schedules_changed_code_prompt",
         "turn_traces_no_recent_delete",
         "turn_traces_no_update",
       ]);

@@ -13,6 +13,7 @@ import { nextOccurrence } from "../time/next-occurrence.ts";
 import { traceRetentionAlarmAt } from "../tracing/trace-retention.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { earlierOf } from "./outcome-alarm-queries.ts";
+import { promptOriginOf } from "./prompt-origin.ts";
 import { columnsOfAction } from "./schedule-action.ts";
 import { makeScheduleMoves } from "./schedule-moves.ts";
 import { makeScheduleQueries } from "./schedule-queries.ts";
@@ -99,21 +100,36 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     return Option.fromNullishOr(schedule);
   });
 
+  const actionValuesOf = Effect.fnUntraced(function* actionValuesOf({
+    scheduleId,
+    action,
+    activeScheduledTaskLimit,
+  }: ScheduleChangeRequest) {
+    if (action === undefined) {
+      return {};
+    }
+    const current = yield* withLinks(yield* queries.activeRowById(scheduleId));
+    if (Option.isNone(current)) {
+      return {};
+    }
+    if (
+      action._tag === "RunPrompt" &&
+      current.value.action._tag !== "RunPrompt"
+    ) {
+      yield* requireRoomForScheduledTask(activeScheduledTaskLimit);
+    }
+    return {
+      ...columnsOfAction(action),
+      promptOrigin: promptOriginOf({ ...current.value, action }),
+    };
+  });
+
   const changeActive = Effect.fnUntraced(function* changeActive(
     request: ScheduleChangeRequest
   ) {
-    if (request.action?._tag === "RunPrompt") {
-      const current = yield* queries.activeRowById(request.scheduleId);
-      if (
-        Option.isSome(current) &&
-        toSchedule(current.value).action._tag !== "RunPrompt"
-      ) {
-        yield* requireRoomForScheduledTask(request.activeScheduledTaskLimit);
-      }
-    }
     const changed = yield* queries.updateActive(request.scheduleId, {
       changedAt: DateTime.formatIso(yield* DateTime.now),
-      ...(request.action === undefined ? {} : columnsOfAction(request.action)),
+      ...(yield* actionValuesOf(request)),
       ...(request.dueAt === undefined
         ? {}
         : {

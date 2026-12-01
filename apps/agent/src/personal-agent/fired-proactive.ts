@@ -4,6 +4,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { lateProactiveMessageText } from "../schedule/lateness.ts";
+import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { RunPrompt } from "../schedule/schedule-action.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -206,7 +207,10 @@ export const runProactiveMessage = Effect.fnUntraced(
         ],
         instructions: [proactiveInstructions],
         tools: proactiveTools(event.eventId, { ...toolServices, behavior }),
-        trustLevel: "owner",
+        trustLevel: trustLevelOfPrompts([
+          schedule,
+          ...merged.map(({ schedule: other }) => other),
+        ]),
         approvals: {
           _tag: "Propose",
           origin: {

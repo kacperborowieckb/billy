@@ -7,6 +7,12 @@ import {
 } from "./fake-brief.ts";
 import { withoutBurstLabel } from "./fake-completion.ts";
 import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
+import {
+  fakeFollowUpClosePrefix,
+  fakeFollowUpRequest,
+  fakeFollowUpRequestPrefix,
+  fakeFollowUpRun,
+} from "./fake-follow-up.ts";
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, fakeKeepPrefix } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
@@ -73,6 +79,15 @@ const fakeScheduledTaskTurnMessage = (
     : fakeScheduledTaskMessage(prompt);
 };
 
+const fakeProactiveTurnMessage = (
+  prompt: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  prompt.startsWith(fakeFollowUpClosePrefix)
+    ? fakeFollowUpRun(prompt, toolResult)
+    : fakeBriefMessage(systemText, toolResult);
+
 const fakeStyleRuleOrEchoMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -96,13 +111,26 @@ const fakePreferenceMessage = (
     ? fakeIdentityMessage(ownerText, toolResult, systemText)
     : fakeTimeZoneMessage(ownerText, toolResult, systemText);
 
+const isFakeScheduleOrFollowUpRequest = (ownerText: string) =>
+  isFakeScheduleRequest(ownerText) ||
+  ownerText.startsWith(fakeFollowUpRequestPrefix);
+
+const fakeScheduleOrFollowUpMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  ownerText.startsWith(fakeFollowUpRequestPrefix)
+    ? fakeFollowUpRequest(ownerText, toolResult, systemText)
+    : fakeScheduleMessage(ownerText, toolResult, systemText);
+
 export const fakeAssistantMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
   if (systemText.includes(proactiveMarker)) {
-    return fakeBriefMessage(systemText, toolResult);
+    return fakeProactiveTurnMessage(ownerText, toolResult, systemText);
   }
   if (systemText.includes(scheduledTaskMarker)) {
     return fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
@@ -135,8 +163,8 @@ export const fakeAssistantMessage = (
   if (isFakePreferenceMessage(request)) {
     return fakePreferenceMessage(request, toolResult, systemText);
   }
-  if (isFakeScheduleRequest(request)) {
-    return fakeScheduleMessage(request, toolResult, systemText);
+  if (isFakeScheduleOrFollowUpRequest(request)) {
+    return fakeScheduleOrFollowUpMessage(request, toolResult, systemText);
   }
   if (ownerText.startsWith(fakeCancelReminderPrefix)) {
     return fakeCancelReminderMessage(ownerText, toolResult);

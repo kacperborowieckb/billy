@@ -10,6 +10,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -217,7 +218,7 @@ describe("a follow-up set in a proactive Turn", () => {
     expect(stored).toMatchObject({
       action: "run_prompt",
       set_by: "agent",
-      text: followUpPrompt,
+      text: fixedFollowUpPrompt([note.noteId]),
       state: "active",
     });
     expect(await linksOf(ownerId)).toEqual([
@@ -415,7 +416,9 @@ describe("the limit of active agent Schedules", () => {
       ),
     });
     const rows = await schedulesOf(ownerId);
-    expect(rows.filter((row) => row.text === followUpPrompt)).toEqual([]);
+    expect(
+      rows.filter((row) => row.text === fixedFollowUpPrompt([note.noteId]))
+    ).toEqual([]);
   });
 
   it("does not count Scheduled Tasks that the Owner set", async () => {
@@ -441,7 +444,9 @@ describe("the limit of active agent Schedules", () => {
     await briefFires(ownerId, 1);
 
     const rows = await schedulesOf(ownerId);
-    expect(rows.filter((row) => row.text === followUpPrompt)).toHaveLength(1);
+    expect(
+      rows.filter((row) => row.text === fixedFollowUpPrompt([note.noteId]))
+    ).toHaveLength(1);
   });
 });
 
@@ -454,7 +459,7 @@ describe("a follow-up that fires", () => {
     await briefFires(ownerId, 1);
     scriptModel([{ say: "Did you buy the gift for Ana?" }]);
 
-    await makeAgentSchedulesDue(ownerId, followUpPrompt);
+    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
     expect(fakeTelegram.sent[2]?.body.text).toBe(
@@ -489,7 +494,7 @@ describe("a follow-up that fires", () => {
     await briefFires(ownerId, 1);
     scriptModel([{ say: "Did you buy the gift for Ana?" }]);
 
-    await makeAgentSchedulesDue(ownerId, followUpPrompt);
+    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
     expect(fakeTelegram.sent[2]?.body.text).toBe(
@@ -520,7 +525,7 @@ describe("a follow-up that fires", () => {
     );
     const callsBefore = fakeModel.doGenerateCalls.length;
 
-    await makeAgentSchedulesDue(ownerId, followUpPrompt);
+    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
 
     await vi.waitFor(async () => {
       const [stored] = await schedulesOf(ownerId);
@@ -551,7 +556,7 @@ describe("a follow-up that fires", () => {
     );
     scriptModel([{ say: "Did you buy the gift for Ana?" }]);
 
-    await makeAgentSchedulesDue(ownerId, followUpPrompt);
+    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
     const instructionsAndContext = instructionsAndContextOf(

@@ -42,6 +42,7 @@ interface SessionRequestInput {
   readonly situation: readonly string[];
   readonly inputs: readonly ModelMessage[];
   readonly earlier: readonly ModelMessage[];
+  readonly trustLevel: TrustLevel;
 }
 
 interface SessionRequestParts {
@@ -49,18 +50,17 @@ interface SessionRequestParts {
   readonly turnContext: string;
   readonly ownerContext: ModelMessage;
   readonly rows: readonly StoredConversationRow[];
+  readonly historyTrustLevel: TrustLevel;
   readonly requestSourceConnections: readonly string[];
   readonly tail: readonly ModelMessage[];
 }
 
 export interface SessionRequest extends SessionRequestParts {
   readonly messages: readonly ModelMessage[];
-  readonly historyTrustLevel: TrustLevel;
 }
 
 const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
   ...parts,
-  historyTrustLevel: trustLevelOfParts(parts.rows),
   messages: [
     parts.ownerContext,
     ...parts.rows.map((row) => row.message),
@@ -93,6 +93,7 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   situation,
   inputs,
   earlier,
+  trustLevel,
 }: SessionRequestInput) {
   const conversation = yield* Conversation;
   const rows = yield* conversation.uncompactedRows;
@@ -108,12 +109,14 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   yield* (yield* TurnProgress).recordTurnContext(eventId, {
     text: turnContext,
     sourceConnections: requestSourceConnections,
+    startTrustLevel: trustLevel,
   });
   return sessionRequestOf({
     system: systemPrompt({ behavior, instructions }),
     turnContext,
     ownerContext,
     rows,
+    historyTrustLevel: trustLevelOfParts(rows),
     requestSourceConnections,
     tail: [...withTurnContext(turnContext, inputs), ...earlier],
   });
@@ -133,24 +136,32 @@ const newRunBlock = Effect.fnUntraced(function* newRunBlock(
       ...situation,
     ]),
     sourceConnections: sourceConnectionsOfRows(recentChat),
-  } satisfies RecordedTurnContext;
+  };
 });
 
-const recordedRunBlockOr = Effect.fnUntraced(function* recordedRunBlockOr<
+const keptRunBlockOr = Effect.fnUntraced(function* keptRunBlockOr<
   Failure,
   Requirements,
 >(
   eventId: string,
-  build: Effect.Effect<RecordedTurnContext, Failure, Requirements>
+  trustLevel: TrustLevel,
+  build: Effect.Effect<
+    Omit<RecordedTurnContext, "startTrustLevel">,
+    Failure,
+    Requirements
+  >
 ) {
   const progress = yield* TurnProgress;
   const recorded = yield* progress.turnContextFor(eventId);
-  if (recorded !== undefined) {
-    return recorded;
+  const block = recorded ?? { ...(yield* build), startTrustLevel: trustLevel };
+  const kept = {
+    ...block,
+    startTrustLevel: leastTrusted([block.startTrustLevel, trustLevel]),
+  };
+  if (kept.startTrustLevel !== recorded?.startTrustLevel) {
+    yield* progress.recordTurnContext(eventId, kept);
   }
-  const block = yield* build;
-  yield* progress.recordTurnContext(eventId, block);
-  return block;
+  return kept;
 });
 
 const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
@@ -161,13 +172,15 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     situation,
     inputs,
     earlier,
+    trustLevel,
   }: SessionRequestInput) {
     const ownerContext = yield* ownerContextOf(
       behavior,
       yield* identityWithoutOffer
     );
-    const block = yield* recordedRunBlockOr(
+    const block = yield* keptRunBlockOr(
       eventId,
+      trustLevel,
       newRunBlock(behavior, situation)
     );
     return sessionRequestOf({
@@ -175,6 +188,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
       turnContext: block.text,
       ownerContext,
       rows: [],
+      historyTrustLevel: block.startTrustLevel,
       requestSourceConnections: block.sourceConnections,
       tail: [...withTurnContext(block.text, inputs), ...earlier],
     });
@@ -230,6 +244,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
         }),
         trustLevel: leastTrusted([
           trustLevel,
+          recordedContext?.startTrustLevel ?? "owner",
           trustLevelOfParts(proposals),
           trustLevelOfContent([turnContext, inputs, steps, text]),
         ]),
@@ -239,8 +254,13 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   });
 });
 
+interface SideSessionRun {
+  readonly marker: WriteBackMarker;
+  readonly promptTrustLevel: TrustLevel;
+}
+
 const writeBackOf = (
-  marker: WriteBackMarker,
+  { marker, promptTrustLevel }: SideSessionRun,
   { eventId, turnContext, inputs, steps, ending, trustLevel }: FinishedTurn
 ) =>
   ending._tag === "Replied"
@@ -251,13 +271,13 @@ const writeBackOf = (
         inputs,
         steps,
         text: ending.text,
-        trustLevel,
+        trustLevel: leastTrusted([trustLevel, promptTrustLevel]),
       })
     : Effect.void;
 
 const failureNoticeWriteBackOf = Effect.fnUntraced(
   function* failureNoticeWriteBackOf(
-    marker: WriteBackMarker,
+    { marker, promptTrustLevel }: SideSessionRun,
     eventId: string,
     text: string
   ) {
@@ -270,7 +290,7 @@ const failureNoticeWriteBackOf = Effect.fnUntraced(
       inputs: [],
       steps: yield* progress.completedFor(eventId),
       text,
-      trustLevel: "owner",
+      trustLevel: promptTrustLevel,
     });
   }
 );
@@ -320,10 +340,10 @@ export const mainConversation: TurnSession = {
   rememberFailureNotice: failureNoticeReceiptOf,
 };
 
-export const sideSession = (marker: WriteBackMarker): TurnSession => ({
+export const sideSession = (run: SideSessionRun): TurnSession => ({
   kind: "SideSession",
   request: sideSessionRequest,
-  commit: (turn) => writeBackOf(marker, turn),
+  commit: (turn) => writeBackOf(run, turn),
   rememberFailureNotice: (eventId, text) =>
-    failureNoticeWriteBackOf(marker, eventId, text),
+    failureNoticeWriteBackOf(run, eventId, text),
 });
