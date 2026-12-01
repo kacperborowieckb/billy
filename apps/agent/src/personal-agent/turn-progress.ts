@@ -16,6 +16,7 @@ import {
   turnModelSteps,
   turnProgress,
   turnReceipts,
+  turnUnallowedChanges,
   writeBackMarkers,
 } from "./turn-progress-schema.ts";
 import type { WriteBackMarker } from "./write-back.ts";
@@ -26,6 +27,20 @@ const checkMessage = Schema.decodeUnknownEffect(ModelMessageSchema);
 const ReceiptJsonSchema = Schema.fromJsonString(ReceiptSchema);
 const encodeReceipt = Schema.encodeSync(ReceiptJsonSchema);
 const decodeReceipt = Schema.decodeUnknownEffect(ReceiptJsonSchema);
+
+const unallowedChangeColumns = {
+  sequence: turnUnallowedChanges.sequence,
+  toolCallId: turnUnallowedChanges.toolCallId,
+};
+
+export interface UnallowedChange {
+  readonly sequence: number;
+  readonly toolCallId: string;
+}
+
+export const callIdsOf = (
+  changes: readonly UnallowedChange[]
+): ReadonlySet<string> => new Set(changes.map(({ toolCallId }) => toolCallId));
 
 export interface ToolCallProgress {
   readonly eventId: string;
@@ -232,6 +247,30 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       : Option.some(yield* decodeReceipt(row.receipt));
   }, Effect.orDie);
 
+  const keepUnallowedChange = (eventId: string, toolCallId: string) =>
+    database
+      .insert(turnUnallowedChanges)
+      .values({ eventId, toolCallId })
+      .returning(unallowedChangeColumns)
+      .pipe(
+        Effect.flatMap(([change]) => Effect.fromNullishOr(change)),
+        Effect.orDie
+      );
+
+  const forgetUnallowedChange = ({ sequence }: UnallowedChange) =>
+    database
+      .delete(turnUnallowedChanges)
+      .where(eq(turnUnallowedChanges.sequence, sequence))
+      .pipe(Effect.orDie);
+
+  const unallowedChangesFor = (eventId: string) =>
+    database
+      .select(unallowedChangeColumns)
+      .from(turnUnallowedChanges)
+      .where(eq(turnUnallowedChanges.eventId, eventId))
+      .orderBy(asc(turnUnallowedChanges.sequence))
+      .pipe(Effect.orDie);
+
   const keepWriteBackMarker = Effect.fnUntraced(function* keepWriteBackMarker(
     eventId: string,
     marker: WriteBackMarker
@@ -272,6 +311,11 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         ),
         Effect.andThen(
           database
+            .delete(turnUnallowedChanges)
+            .where(inArray(turnUnallowedChanges.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
             .delete(writeBackMarkers)
             .where(inArray(writeBackMarkers.eventId, [...eventIds]))
         )
@@ -284,6 +328,9 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     keepWriteBackMarker,
     keepReceipt,
     receiptFor,
+    keepUnallowedChange,
+    forgetUnallowedChange,
+    unallowedChangesFor,
     forgetSettled,
     markModelStep,
     usedStepCount,

@@ -8,6 +8,8 @@ Partly superseded: [0033](0033-prompt-and-conversation-architecture.md) changes 
 
 Partly superseded: [0038](0038-conversation-tool-history.md) changes "How code checks it" as 0033 changed it: code also reads the Trust Level of the stored Conversation rows, so a later Turn can start `untrusted` from them.
 
+Partly superseded: [0075](0075-write-classes.md) lets an undoable local change run in a Turn that starts `untrusted` from its context.
+
 Date: 2026-11-22
 
 Partly superseded by [0032](0032-pending-approval-keeps-its-trust.md): the list of three paths and the marker check now have a fourth path, the open Pending Approvals of an untrusted Turn.

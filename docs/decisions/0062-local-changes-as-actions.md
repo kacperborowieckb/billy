@@ -8,6 +8,8 @@ Partly superseded: [0068](0068-billy-identity.md) adds a change of the Identity 
 
 Partly superseded: [0069](0069-short-action-forms.md) changes "Schema of an action": the schema holds one short input form for each action tool, which code derives from its input schema.
 
+Partly superseded: [0075](0075-write-classes.md) changes "Undoable calls": the gate also reads the declaration.
+
 Date: 2026-11-30
 
 Partly superseded: [0064](0064-service-calls-as-actions.md) changes "Action tools": a call of a connected service can be an action.

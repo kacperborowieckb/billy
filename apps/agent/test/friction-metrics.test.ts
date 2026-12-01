@@ -85,10 +85,10 @@ const forwardWithRequest = async (userId: number, request: string) => {
   await telegramWebhook(textUpdate({ fromUserId: userId, text: request }));
 };
 
-const reminderCall = {
+const scheduledTaskCall = {
   callTool: setScheduleToolName,
   input: {
-    action: { _tag: "SendText", text: "PRIVATE-REMINDER-TEXT" },
+    action: { _tag: "RunPrompt", prompt: "PRIVATE-REMINDER-TEXT" },
     localDueTime: "2099-11-26T09:00",
     ownerAskedForSchedule: true,
   },
@@ -127,7 +127,7 @@ describe(
   () => {
     it("records the Risk Class path for each call of an owner Turn, with no argument and no result", async () => {
       const ownerId = await ownerInWarsaw(9901);
-      scriptModel([searchCall, reminderCall, { say: "PRIVATE-REPLY" }]);
+      scriptModel([searchCall, scheduledTaskCall, { say: "PRIVATE-REPLY" }]);
 
       await telegramWebhook(
         textUpdate({ fromUserId: 9901, text: "PRIVATE-OWNER-TEXT" })
@@ -196,7 +196,7 @@ describe(
 
     it("records the Auto-review path for a change that the reviewer allows", async () => {
       await ownerInWarsaw(9904);
-      scriptModel([reminderCall, { say: "Reminder set." }]);
+      scriptModel([scheduledTaskCall, { say: "Reminder set." }]);
       scriptReviewer([{ answer: "allow" }]);
 
       await forwardWithRequest(9904, "Remind me about this dinner");
@@ -209,7 +209,7 @@ describe(
 
     it("records no point for a change that the reviewer refuses", async () => {
       await ownerInWarsaw(9905);
-      scriptModel([reminderCall, { say: "I did not set it." }]);
+      scriptModel([scheduledTaskCall, { say: "I did not set it." }]);
       scriptReviewer([{ answer: "refuse", reason: "Not asked" }]);
 
       await forwardWithRequest(9905, "What is this about?");

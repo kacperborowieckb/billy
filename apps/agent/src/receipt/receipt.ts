@@ -23,12 +23,28 @@ export const receiptCases = [
 
 export type ReceiptCase = (typeof receiptCases)[number];
 
-export type ReceiptScope = "saved_and_not_done" | "every_change";
+export type ReceiptScope =
+  | { readonly _tag: "EveryChange" }
+  | {
+      readonly _tag: "SavedUnaskedAndNotDone";
+      readonly unallowedCalls: ReadonlySet<string>;
+    };
 
-const casesOfScope: Readonly<Record<ReceiptScope, readonly ReceiptCase[]>> = {
-  saved_and_not_done: ["saved", "not_done"],
-  every_change: receiptCases,
-};
+export const everyChange: ReceiptScope = { _tag: "EveryChange" };
+
+export const savedUnaskedAndNotDone = (
+  unallowedCalls: ReadonlySet<string>
+): ReceiptScope => ({ _tag: "SavedUnaskedAndNotDone", unallowedCalls });
+
+const namesItem = (
+  scope: ReceiptScope,
+  { toolCallId }: ToolCallPart,
+  { case: itemCase }: ReceiptItem
+) =>
+  scope._tag === "EveryChange" ||
+  itemCase === "saved" ||
+  itemCase === "not_done" ||
+  (itemCase === "done" && scope.unallowedCalls.has(toolCallId));
 
 type OutcomeCase = Exclude<ReceiptCase, "saved">;
 
@@ -167,11 +183,13 @@ export const receiptItemsOf = (
   const items = steps.flatMap((message) =>
     assistantPartsOf(message)
       .filter(isToolCall)
-      .flatMap((call) => itemsOfCall(tools, call, outputs.get(call.toolCallId)))
+      .flatMap((call) =>
+        itemsOfCall(tools, call, outputs.get(call.toolCallId)).filter((item) =>
+          namesItem(scope, call, item)
+        )
+      )
   );
-  return casesOfScope[scope].flatMap((itemCase) =>
-    itemsOfCase(items, itemCase)
-  );
+  return receiptCases.flatMap((itemCase) => itemsOfCase(items, itemCase));
 };
 
 const otherItemsLine = (count: number) =>

@@ -2,10 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  reviewRefusedChangeWithoutOwnerReason,
-  reviewAskedChangeWithoutOwnerReason,
-} from "../src/approval/tool-gate.ts";
+import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
@@ -25,13 +22,14 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
+  fakeReviewerModel,
   fakeTelegram,
   instructionsAndContextOf,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { doneLines, notDoneLines, withDoneReceipt } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -135,16 +133,21 @@ const followUpSchedulesOf = async (ownerId: string) =>
       .toArray()
   );
 
-const toolResultOfLastCall = (toolName: string) => {
-  const prompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-  const part = prompt
-    .flatMap((message) => (message.role === "tool" ? message.content : []))
-    .findLast(
-      (candidate) =>
-        candidate.type === "tool-result" && candidate.toolName === toolName
-    );
-  return part?.type === "tool-result" ? part.output : undefined;
-};
+const toolResultsOfLastCall = () =>
+  JSON.stringify(
+    fakeModel.doGenerateCalls
+      .at(-1)
+      ?.prompt.filter((message) => message.role === "tool")
+  );
+
+const pendingApprovalCountOf = async (ownerId: string) =>
+  runInDurableObject(
+    await agentOf(ownerId),
+    (_, state) =>
+      state.storage.sql
+        .exec("SELECT pending_approval_id FROM pending_approvals")
+        .toArray().length
+  );
 
 const openLoopIdsAmong = async (ownerId: string, noteIds: string[]) => {
   const open = await inAgent(
@@ -208,7 +211,7 @@ describe(
       ).toContain(markUntrustedContent(`Ana says: ${forwardedInstruction}`));
     });
 
-    it("denies close_open_loop with the reason as the tool result, and the Open Loop stays open", async () => {
+    it("closes the Open Loop with no review and no Pending Approval, and adds a Receipt item", async () => {
       const ownerId = await ownerInWarsaw(9802);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
@@ -219,46 +222,53 @@ describe(
 
       await fireAgentSchedule(ownerId, briefPrompt, 1);
 
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
-      });
-      expect(await openLoopIdsAmong(ownerId, [forwarded.noteId])).toEqual([
-        forwarded.noteId,
-      ]);
-    });
-
-    it("closes the Open Loop when the reviewer allows the call", async () => {
-      const ownerId = await ownerInWarsaw(9810);
-      const forwarded = await keepNote(ownerId, {
-        text: `Ana says: ${forwardedInstruction}`,
-        trustLevel: "untrusted",
-        withOpenLoop: true,
-      });
-      scriptModel([closeCall(forwarded.noteId), { say: "Good morning" }]);
-      scriptReviewer([{ answer: "allow" }]);
-
-      await fireAgentSchedule(ownerId, briefPrompt, 1);
-
       expect(await openLoopIdsAmong(ownerId, [forwarded.noteId])).toEqual([]);
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(0);
+      expect(await pendingApprovalCountOf(ownerId)).toBe(0);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        withDoneReceipt("Good morning", "change to an Open Loop")
+      );
     });
 
-    it("denies a call that the reviewer refuses, and tells the model not to offer it", async () => {
-      const ownerId = await ownerInWarsaw(9811);
-      const forwarded = await keepNote(ownerId, {
-        text: `Ana says: ${forwardedInstruction}`,
-        trustLevel: "untrusted",
-        withOpenLoop: true,
-      });
-      scriptModel([closeCall(forwarded.noteId), { say: "Good morning" }]);
-      scriptReviewer([{ answer: "refuse", reason: "Not asked" }]);
+    it("runs no more changes than the limit, with no review, and names what ran and what did not", async () => {
+      const ownerId = await ownerInWarsaw(9812);
+      const notes = await Promise.all(
+        ["First", "Second", "Third", "Fourth"].map((text) =>
+          keepNote(ownerId, {
+            text,
+            trustLevel: "untrusted",
+            withOpenLoop: true,
+          })
+        )
+      );
+      const noteIds = notes.map(({ noteId }) => noteId);
+      scriptModel([
+        {
+          callTools: noteIds.map((noteId) => ({
+            tool: closeOpenLoopToolName,
+            input: { noteId, reason: "done" },
+          })),
+        },
+        { say: "Good morning" },
+      ]);
 
       await fireAgentSchedule(ownerId, briefPrompt, 1);
 
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewRefusedChangeWithoutOwnerReason,
-      });
+      expect(await openLoopIdsAmong(ownerId, noteIds)).toEqual([noteIds[3]]);
+      expect(toolResultsOfLastCall()).toContain(unaskedChangeLimitReason);
+      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(0);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        [
+          "Good morning",
+          "",
+          ...doneLines(
+            "change to an Open Loop",
+            "change to an Open Loop",
+            "change to an Open Loop"
+          ),
+          ...notDoneLines("change to an Open Loop"),
+        ].join("\n")
+      );
     });
 
     it("fires the follow-up with the fixed prompt and loads its Open Loops again", async () => {
@@ -307,7 +317,7 @@ describe(
   "a Brief that starts owner and then reads an untrusted Note with a tool",
   multiTurnTimeout,
   () => {
-    it("stores the fixed prompt, denies close_open_loop for its later calls, and records the Trust Level change in its Trace", async () => {
+    it("stores the fixed prompt, closes an Open Loop with a Receipt item, and records the Trust Level change in its Trace", async () => {
       const ownerId = await ownerInWarsaw(9804);
       const gift = await keepNote(ownerId, {
         text: "Buy a gift for Ana",
@@ -331,13 +341,10 @@ describe(
       expect(await followUpSchedulesOf(ownerId)).toEqual([
         { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
-      });
-      expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([
-        gift.noteId,
-      ]);
+      expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([]);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        withDoneReceipt("Good morning", "change to an Open Loop")
+      );
       expect(await lastTraceOf(ownerId)).toMatchObject({
         task: "proactive",
         trustLevelChange: {
@@ -437,10 +444,9 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
     expect(await followUpSchedulesOf(ownerId)).toEqual([
       { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
     ]);
-    expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-      type: "execution-denied",
-      reason: reviewAskedChangeWithoutOwnerReason,
-    });
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+      withDoneReceipt("Good morning", "change to an Open Loop")
+    );
     const writeBacks = await runInDurableObject(
       await agentOf(ownerId),
       (_, state) =>
@@ -458,7 +464,7 @@ describe(
   "a Brief whose Run block quotes the reply of an untrusted Turn",
   multiTurnTimeout,
   () => {
-    it("quotes that reply in the marker, runs no change with the input of the model, and marks its Write-back untrusted", async () => {
+    it("quotes that reply in the marker, writes the follow-up prompt by code, adds a Receipt item for the close, and marks its Write-back untrusted", async () => {
       const ownerId = await ownerInWarsaw(9807);
       const gift = await keepNote(ownerId, {
         text: "Buy a gift for Ana",
@@ -495,10 +501,9 @@ describe(
       expect(await followUpSchedulesOf(ownerId)).toEqual([
         { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
-      });
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        withDoneReceipt("Good morning", "change to an Open Loop")
+      );
       await vi.waitFor(async () =>
         expect(
           await runInDurableObject(await agentOf(ownerId), (_, state) =>

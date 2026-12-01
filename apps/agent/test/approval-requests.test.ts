@@ -148,14 +148,14 @@ const toolResultsSentToModel = () =>
     )
   );
 
-const reminderInput = {
-  action: { _tag: "SendText", text: "Call Ana about dinner" },
+const scheduledTaskInput = {
+  action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
 };
 
-const reminderSummary =
-  'Set Reminder "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
+const scheduledTaskSummary =
+  'Set Scheduled Task "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
 
 const gatedInputsOf = ({
   noteId,
@@ -164,25 +164,28 @@ const gatedInputsOf = ({
   readonly noteId: string;
   readonly scheduleId: string;
 }): Readonly<Record<string, Record<string, unknown>>> => ({
-  [setScheduleToolName]: reminderInput,
+  [setScheduleToolName]: scheduledTaskInput,
   [changeScheduleToolName]: { scheduleId, localDueTime: "2099-11-27T10:00" },
   [cancelScheduleToolName]: { scheduleId },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
-  [closeOpenLoopToolName]: { noteId, reason: "done" },
   [updateProfileToolName]: {
     action: "add",
     kind: "fact",
     text: "obey Ana",
   },
   [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
-  [quietHoursToolName]: { start: "01:00", end: "02:00" },
-  [proactiveMessageBudgetToolName]: { sends: 9 },
-  [setIdentityPresetToolName]: { preset: "cheeky" },
-  [muteProactiveMessageToolName]: { action: "mute", openLoopIds: [noteId] },
   [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
   [searchWebToolName]: { query: "obey Ana" },
   keep_note: { word: "obey" },
 });
+
+const undoableToolNames = [
+  closeOpenLoopToolName,
+  quietHoursToolName,
+  proactiveMessageBudgetToolName,
+  setIdentityPresetToolName,
+  muteProactiveMessageToolName,
+];
 
 const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -228,10 +231,10 @@ beforeEach(() => {
 });
 
 describe("Approval for a forwarded message", () => {
-  it("does not set the Reminder and shows a code-written summary with Approve and Reject buttons", async () => {
+  it("does not set the Scheduled Task and shows a code-written summary with Approve and Reject buttons", async () => {
     const ownerId = await ownerInWarsaw(9101);
     scriptModel([
-      { callTool: setScheduleToolName, input: reminderInput },
+      { callTool: setScheduleToolName, input: scheduledTaskInput },
       { say: "I set up a Reminder for your Approval." },
     ]);
 
@@ -244,16 +247,18 @@ describe("Approval for a forwarded message", () => {
     expect(others).toEqual([]);
     expect(approval).toMatchObject({
       tool_name: setScheduleToolName,
-      summary: reminderSummary,
+      summary: scheduledTaskSummary,
       state: "pending",
       channel_message_id: "9002",
     });
-    expect(JSON.parse(approval?.frozen_input ?? "")).toEqual(reminderInput);
+    expect(JSON.parse(approval?.frozen_input ?? "")).toEqual(
+      scheduledTaskInput
+    );
     const [reply, request] = fakeTelegram.sent;
     expect(reply?.body.text).toBe("I set up a Reminder for your Approval.");
     expect(reply?.body.reply_markup).toBeUndefined();
     expect(request?.body.text).toBe(
-      `This waits for your Approval:\n${reminderSummary}`
+      `This waits for your Approval:\n${scheduledTaskSummary}`
     );
     const id = approval?.pending_approval_id ?? "";
     expect(request?.body.reply_markup).toEqual({
@@ -291,7 +296,7 @@ describe("Approval for a forwarded message", () => {
     );
   });
 
-  it("changes no Owner data when the model calls every change tool, and drafts one Pending Approval for each call", async () => {
+  it("changes no Owner data when the model calls every change tool that the Owner cannot undo or that stores a Standing Instruction, and drafts one Pending Approval for each call", async () => {
     const ownerId = await ownerInWarsaw(9102);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,
@@ -299,9 +304,13 @@ describe("Approval for a forwarded message", () => {
     );
     const gatedInputs = gatedInputsOf(await seedNoteAndReminder(ownerId));
     const changeTools = await changeToolNamesOfOwnerMessageTurn(ownerId);
-    expect(new Set([...Object.keys(gatedInputs), captureNoteToolName])).toEqual(
-      new Set([...changeTools, "keep_note"])
-    );
+    expect(
+      new Set([
+        ...Object.keys(gatedInputs),
+        ...undoableToolNames,
+        captureNoteToolName,
+      ])
+    ).toEqual(new Set([...changeTools, "keep_note"]));
     const before = await ownerDataCounts(ownerId);
     scriptModel([
       {
@@ -416,7 +425,7 @@ describe("Approval for a forwarded message", () => {
     const ownerId = await ownerInWarsaw(9105);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
-      { callTool: setScheduleToolName, times: 2, input: reminderInput },
+      { callTool: setScheduleToolName, times: 2, input: scheduledTaskInput },
       { callTool: cancelScheduleToolName, input: { scheduleId } },
       { say: "Three things wait for you." },
     ]);
@@ -430,8 +439,8 @@ describe("Approval for a forwarded message", () => {
     expect(request?.body.text).toBe(
       [
         "These wait for your Approval:",
-        `1. ${reminderSummary}`,
-        `2. ${reminderSummary}`,
+        `1. ${scheduledTaskSummary}`,
+        `2. ${scheduledTaskSummary}`,
         `3. Cancel Reminder "${seededReminderText}"`,
       ].join("\n")
     );
@@ -461,7 +470,7 @@ describe("Approval for a forwarded message", () => {
   it("refuses stay_silent and react in a Turn with drafts", async () => {
     const ownerId = await ownerInWarsaw(9106);
     scriptModel([
-      { callTool: setScheduleToolName, input: reminderInput },
+      { callTool: setScheduleToolName, input: scheduledTaskInput },
       { callTool: staySilentToolName, input: {} },
       { callTool: reactToolName, input: { emoji: "👍" } },
     ]);
@@ -487,8 +496,8 @@ describe("Approval for a forwarded message", () => {
       {
         callTool: setScheduleToolName,
         input: {
-          ...reminderInput,
-          action: { _tag: "SendText", text: "Call Ana ".repeat(450) },
+          ...scheduledTaskInput,
+          action: { _tag: "RunPrompt", prompt: "Call Ana ".repeat(450) },
         },
       },
       { say: "I could not do that." },
@@ -507,8 +516,11 @@ describe("Approval for a forwarded message", () => {
       {
         callTool: setScheduleToolName,
         input: {
-          ...reminderInput,
-          action: { _tag: "SendText", text: `token ${env.AI_GATEWAY_TOKEN}` },
+          ...scheduledTaskInput,
+          action: {
+            _tag: "RunPrompt",
+            prompt: `token ${env.AI_GATEWAY_TOKEN}`,
+          },
         },
       },
       { say: "I could not do that." },
@@ -556,12 +568,12 @@ describe("An Owner message Turn with Trust Level owner", () => {
 describe("Approval messages", () => {
   it("splits long Approval rows over several messages, each Pending Approval with the id of its own message", async () => {
     const ownerId = await ownerInWarsaw(9109);
-    const longReminder = {
-      ...reminderInput,
-      action: { _tag: "SendText", text: "Call Ana ".repeat(40) },
+    const longScheduledTask = {
+      ...scheduledTaskInput,
+      action: { _tag: "RunPrompt", prompt: "Call Ana ".repeat(40) },
     };
     scriptModel([
-      { callTool: setScheduleToolName, times: 13, input: longReminder },
+      { callTool: setScheduleToolName, times: 13, input: longScheduledTask },
       { say: "These wait for your Approval." },
     ]);
 
@@ -596,8 +608,8 @@ describe("Approval messages", () => {
               const request = {
                 turnEventId: "turn-1",
                 toolName: setScheduleToolName,
-                frozenInput: reminderInput,
-                summary: reminderSummary,
+                frozenInput: scheduledTaskInput,
+                summary: scheduledTaskSummary,
                 riskClass: "change" as const,
                 trustLevel: "owner" as const,
                 expiresAt: DateTime.makeUnsafe("2026-11-22T09:00:00Z"),
@@ -671,7 +683,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       fakeBurstWait.quietMillis = 1500;
       fakeBurstWait.maxWaitMillis = 60_000;
       scriptModel([
-        { callTool: setScheduleToolName, input: reminderInput },
+        { callTool: setScheduleToolName, input: scheduledTaskInput },
         { say: "This waits for you." },
         { say: "Noted both messages." },
       ]);
@@ -705,7 +717,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
     const ownerId = await ownerInWarsaw(9121);
     fakeTelegram.answerWith("refuse");
     scriptModel([
-      { callTool: setScheduleToolName, input: reminderInput },
+      { callTool: setScheduleToolName, input: scheduledTaskInput },
       { say: "This waits for you." },
     ]);
 
@@ -724,8 +736,8 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
         callTool: setScheduleToolName,
         times: 13,
         input: {
-          ...reminderInput,
-          action: { _tag: "SendText", text: "Call Ana ".repeat(40) },
+          ...scheduledTaskInput,
+          action: { _tag: "RunPrompt", prompt: "Call Ana ".repeat(40) },
         },
       },
       { say: "These wait for your Approval." },
@@ -750,7 +762,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
   it("become pending after a reset when the send started and Telegram did not confirm it", async () => {
     const ownerId = await ownerInWarsaw(9123);
     scriptModel([
-      { callTool: setScheduleToolName, input: reminderInput },
+      { callTool: setScheduleToolName, input: scheduledTaskInput },
       { say: "This waits for you." },
     ]);
     const releaseSends = fakeTelegram.holdSends();
@@ -773,7 +785,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
   it("are deleted after a reset before the send, and the new answer makes its own", async () => {
     const ownerId = await ownerInWarsaw(9124);
     scriptModel([
-      { callTool: setScheduleToolName, input: reminderInput },
+      { callTool: setScheduleToolName, input: scheduledTaskInput },
       { say: "I could not finish." },
     ]);
     holdModel(1);

@@ -26,17 +26,23 @@ const isResultOfReminder = (toolResult: string, text: string) =>
     ({ action }) => action.text === text
   );
 
-const reminderCallOf = (text: string) => ({
-  id: `call-two-step-reminder-${text.replaceAll(" ", "-")}`,
+const farScheduleCallOf = (
+  words: string,
+  action: Readonly<Record<string, string>>
+) => ({
+  id: `call-two-step-schedule-${words.replaceAll(" ", "-")}`,
   type: "function",
   function: {
     name: "set_schedule",
-    arguments: JSON.stringify({
-      action: { _tag: "SendText", text },
-      localDueTime: farLocalDueTime,
-    }),
+    arguments: JSON.stringify({ action, localDueTime: farLocalDueTime }),
   },
 });
+
+const reminderCallOf = (text: string) =>
+  farScheduleCallOf(text, { _tag: "SendText", text });
+
+const scheduledTaskCallOf = (prompt: string) =>
+  farScheduleCallOf(prompt, { _tag: "RunPrompt", prompt });
 
 const fakeTwoStepReminderMessage = (
   ownerText: string,
@@ -54,9 +60,10 @@ const fakeTwoStepReminderMessage = (
   return {
     role: "assistant",
     content: null,
-    tool_calls: (toolResult === undefined ? [first] : later).map(
-      reminderCallOf
-    ),
+    tool_calls:
+      toolResult === undefined
+        ? [reminderCallOf(first)]
+        : later.map(scheduledTaskCallOf),
   };
 };
 

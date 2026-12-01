@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0075](0075-write-classes.md) changes "Denied change": an `untrusted` Side Session runs an undoable local change, and the reason of a denied change says so.
+
 Date: 2026-11-30
 
 Issue [#403](https://github.com/kacperborowieckb/billy/issues/403), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0052](0052-proposals.md), [0063](0063-withdraw-a-proposal.md), and [0065](0065-side-sessions-offer-choices.md).

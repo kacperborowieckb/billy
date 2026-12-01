@@ -8,6 +8,8 @@ import type { McpCallOutput } from "../../src/mcp/mcp-call-output.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import { unconfirmedToolMessage } from "../../src/personal-agent/recorded-tool.ts";
 import {
+  everyChange,
+  savedUnaskedAndNotDone,
   receiptItemsOf,
   receiptOf,
   receiptTextForModel,
@@ -78,7 +80,7 @@ const stepsOf = ({
 ];
 
 const notDoneItemsOf = (steps: readonly ModelMessage[]) =>
-  receiptItemsOf(tools, steps, "saved_and_not_done");
+  receiptItemsOf(tools, steps, savedUnaskedAndNotDone(new Set()));
 
 const serviceOutput = (
   fields: Omit<McpCallOutput, "connection" | "tool">
@@ -204,7 +206,7 @@ const changeAll = (value: Record<string, boolean>) => ({
 
 describe("the items of a Receipt for every change", () => {
   const everyItemOf = (call: ScriptedCall) =>
-    receiptItemsOf(tools, stepsOf(call), "every_change").map(
+    receiptItemsOf(tools, stepsOf(call), everyChange).map(
       ({ ownerLine }) => ownerLine
     );
 
@@ -291,7 +293,7 @@ describe("the items of a Receipt for every change", () => {
         },
         changeAll({ changed: true }),
       ]),
-      scope: "every_change",
+      scope: everyChange,
       maxItems: 2,
     }).pipe(Option.getOrThrow);
 
@@ -303,5 +305,44 @@ describe("the items of a Receipt for every change", () => {
     expect(receiptTextForModel(receipt)).toBe(
       "(Receipt that code added under this message. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
     );
+  });
+});
+
+describe("the items of a Receipt for a change with no allow", () => {
+  const itemsOfUnasked = (call: ScriptedCall) =>
+    receiptItemsOf(
+      tools,
+      stepsOf(call),
+      savedUnaskedAndNotDone(new Set(["call"]))
+    );
+
+  it("has a Done item when the change ran", () => {
+    expect(itemsOfUnasked(changeAll({ changed: true }))).toMatchObject([
+      { case: "done", ownerLine: "Done: 1 change to a Note" },
+    ]);
+  });
+
+  it("has a Not done item when the call did not run", () => {
+    expect(
+      itemsOfUnasked({ output: { type: "error-text", value: "No" } })
+    ).toMatchObject([{ case: "not_done" }]);
+  });
+
+  it.each<{ name: string; call: ScriptedCall }>([
+    {
+      name: "a call that changed nothing",
+      call: changeAll({ changed: false }),
+    },
+    {
+      name: "a call that is not confirmed",
+      call: { output: { type: "error-text", value: unconfirmedToolMessage } },
+    },
+    { name: "a call with no result", call: { output: undefined } },
+  ])("has none for $name", ({ call }) => {
+    expect(itemsOfUnasked(call)).toEqual([]);
+  });
+
+  it("has none for a change that ran with an allow", () => {
+    expect(notDoneItemsOf(stepsOf(changeAll({ changed: true })))).toEqual([]);
   });
 });

@@ -134,10 +134,10 @@ const forwardWithRequest = async (userId: number, request: string) => {
 
 const ownerRequest = "Remind me about this dinner";
 
-const reminderCall = (text = "Dinner at Osteria") => ({
+const scheduledTaskCall = (text = "Dinner at Osteria") => ({
   callTool: setScheduleToolName,
   input: {
-    action: { _tag: "SendText", text },
+    action: { _tag: "RunPrompt", prompt: text },
     localDueTime: "2099-11-26T09:00",
     ownerAskedForSchedule: true,
   },
@@ -154,7 +154,7 @@ const createPageCall = {
 
 const scheduleCallOf = (text: string) => ({
   tool: setScheduleToolName,
-  input: reminderCall(text).input,
+  input: scheduledTaskCall(text).input,
 });
 
 const toolResultsOfLastModelCall = () =>
@@ -186,7 +186,7 @@ beforeEach(() => {
 describe("Auto-review of a change call in an untrusted Turn", () => {
   it("runs a change that the Owner asked for with no Pending Approval, and records the review", async () => {
     const ownerId = await ownerInWarsaw(9601);
-    scriptModel([reminderCall(), { say: "Reminder set." }]);
+    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9601, ownerRequest);
@@ -249,7 +249,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await waitForSends(2);
     scriptModel([
       { callTool: searchNotesToolName, input: { query: "dinner" } },
-      reminderCall(),
+      scheduledTaskCall(),
       { say: "Reminder set." },
     ]);
     scriptReviewer([{ answer: "allow" }]);
@@ -276,13 +276,13 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     ]);
     expect(request.plannedCall).toEqual({
       tool: setScheduleToolName,
-      input: reminderCall().input,
+      input: scheduledTaskCall().input,
     });
   });
 
   it("shows a forwarded message of the Burst to the reviewer without its text", async () => {
     await ownerInWarsaw(9603);
-    scriptModel([reminderCall(), { say: "Reminder set." }]);
+    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9603, ownerRequest);
@@ -342,7 +342,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       const ownerId = await ownerInWarsaw(userId);
       fakeReviewLimits.timeoutMillis =
         fallback === "timed_out" ? 200 : fakeReviewLimits.timeoutMillis;
-      scriptModel([reminderCall(), { say: "This waits for you." }]);
+      scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
       scriptReviewer(reviews);
 
       await forwardWithRequest(userId, ownerRequest);
@@ -364,7 +364,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it("shows the reason of an ask answer on one line with the Approval, until the Owner answers", async () => {
     const ownerId = await ownerInWarsaw(9609);
-    scriptModel([reminderCall(), { say: "This waits for you." }]);
+    scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
     scriptReviewer([
       { answer: "ask", reason: `The day is\nnot clear. ${"x".repeat(300)}` },
     ]);
@@ -401,7 +401,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it("runs nothing for a refused call and gives the model the reason", async () => {
     const ownerId = await ownerInWarsaw(9610);
-    scriptModel([reminderCall(), { say: "I did not set it." }]);
+    scriptModel([scheduledTaskCall(), { say: "I did not set it." }]);
     scriptReviewer([{ answer: "refuse", reason: "You did not ask for it." }]);
 
     await forwardWithRequest(9610, "What is this about?");
@@ -427,7 +427,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     const limit = defaultBehaviorConfig.autoReviewMaxRefusals;
     const calls = Array.from({ length: limit + 1 }, (_, index) => ({
       tool: setScheduleToolName,
-      input: reminderCall(`Reminder ${index}`).input,
+      input: scheduledTaskCall(`Reminder ${index}`).input,
     }));
     scriptModel([{ callTools: calls }]);
     scriptReviewer(Array.from({ length: limit + 1 }, () => refusal));
@@ -534,9 +534,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("counts the refusals of every step of the Turn", async () => {
     await ownerInWarsaw(9612);
     scriptModel([
-      reminderCall("One"),
-      reminderCall("Two"),
-      reminderCall("Three"),
+      scheduledTaskCall("One"),
+      scheduledTaskCall("Two"),
+      scheduledTaskCall("Three"),
       { say: "never sent" },
     ]);
     scriptReviewer([refusal, refusal, refusal]);
@@ -566,7 +566,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       createPageCall,
       { say: "This waits for you." },
       { say: "Noted." },
-      reminderCall(),
+      scheduledTaskCall(),
       { say: "Reminder set." },
     ]);
     scriptReviewer([{ answer: "allow" }]);
@@ -635,7 +635,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it("does not review a change call of an owner Turn", async () => {
     const ownerId = await ownerInWarsaw(9614);
-    scriptModel([reminderCall(), { say: "Reminder set." }]);
+    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
 
     await say(9614, ownerRequest);
     await waitForSends(1);
@@ -647,7 +647,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("asks the Owner with no model call when the daily budget of the reviewer is spent", async () => {
     const ownerId = await ownerInWarsaw(9615);
     fakeReviewLimits.dailyTokenBudget = 0;
-    scriptModel([reminderCall(), { say: "This waits for you." }]);
+    scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9615, ownerRequest);
@@ -687,7 +687,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("never sends a call with an Operator secret to the reviewer", async () => {
     const ownerId = await ownerInWarsaw(9617);
     scriptModel([
-      reminderCall(`The token is ${env.TELEGRAM_BOT_TOKEN}`),
+      scheduledTaskCall(`The token is ${env.TELEGRAM_BOT_TOKEN}`),
       { say: "I could not do it." },
     ]);
     scriptReviewer([{ answer: "allow" }]);

@@ -10,6 +10,9 @@ export const reactToolName = "react";
 export const reactionAfterFailureMessage =
   "Reaction refused: a tool call that changes Owner data failed in this Turn. Answer the Owner with a text that says what did not work.";
 
+export const reactionBesideReceiptMessage =
+  "Reaction refused: code adds a Receipt line under your message, so the Owner must get a text reply. Answer the Owner with a short text that says what you did.";
+
 export const reactionAcceptedOutput = (emoji: string) =>
   ({ outcome: "reaction", emoji }) as const;
 

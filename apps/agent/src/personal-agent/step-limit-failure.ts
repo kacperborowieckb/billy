@@ -4,13 +4,13 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { receiptOf } from "../receipt/receipt.ts";
+import { savedUnaskedAndNotDone, receiptOf } from "../receipt/receipt.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { unanswered } from "./stored-turn.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
-import { TurnProgress } from "./turn-progress.ts";
+import { callIdsOf, TurnProgress } from "./turn-progress.ts";
 import { stepLimitReason } from "./turn-record.ts";
 import type { TurnSession } from "./turn-session.ts";
 
@@ -39,7 +39,9 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     receiptOf({
       tools: kind.tools,
       steps: earlier,
-      scope: "saved_and_not_done",
+      scope: savedUnaskedAndNotDone(
+        callIdsOf(yield* progress.unallowedChangesFor(eventId))
+      ),
       maxItems: behavior.maxReceiptItems,
     })
   );

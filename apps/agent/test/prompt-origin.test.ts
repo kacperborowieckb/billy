@@ -6,7 +6,6 @@ import {
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { reviewAskedChangeWithoutOwnerReason } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
@@ -34,6 +33,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { doneLines } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -486,9 +486,10 @@ describe(
     it("offers only the fixed tool set, starts untrusted, and stores the fixed prompt for its next follow-up", async () => {
       const ownerId = await ownerInWarsaw(9953);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
+      const passport = await keepOpenLoop(ownerId, "Renew the passport");
       await seedFollowUp(ownerId, modelPrompt, [gift.noteId]);
       scriptModel([
-        closeCall(gift.noteId),
+        closeCall(passport.noteId),
         followUpCall(modelPrompt, [gift.noteId]),
         { say: "Is the gift still open?" },
       ]);
@@ -502,13 +503,16 @@ describe(
         agentRunToolNames,
         agentRunToolNames,
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
+      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+        type: "json",
+        value: { alreadyClosed: false },
       });
-      expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([
-        gift.noteId,
-      ]);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        doneLines("change to an Open Loop").join("\n")
+      );
+      expect(
+        await openLoopIdsAmong(ownerId, [gift.noteId, passport.noteId])
+      ).toEqual([gift.noteId]);
       const origins = await originsByTextOf(ownerId);
       expect(origins[fixedFollowUpPrompt([gift.noteId])]).toBe("code");
       await vi.waitFor(async () =>
@@ -536,10 +540,13 @@ describe(
       expect(await mergesOf(ownerId)).toEqual([
         { lead: lead.scheduleId, merged: [merged.scheduleId] },
       ]);
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
+      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+        type: "json",
+        value: { alreadyClosed: false },
       });
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        doneLines("change to an Open Loop").join("\n")
+      );
     });
 
     it("keeps the start Trust Level with its Run block", async () => {
@@ -605,10 +612,13 @@ describe(
           { trust_level: "untrusted" },
         ])
       );
-      expect(toolResultOfLastCall(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
+      expect(toolResultOfLastCall(closeOpenLoopToolName)).toMatchObject({
+        type: "json",
+        value: { alreadyClosed: false },
       });
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        doneLines("change to an Open Loop").join("\n")
+      );
     });
 
     it("marks the Write-back untrusted when recovery after a reset writes it", async () => {

@@ -29,6 +29,7 @@ import {
   approvalTextLimit,
   telegramTextLimit,
 } from "../../src/channels/telegram/telegram-send.ts";
+import { alwaysAskReview } from "../../src/model-gateway/tool-approval.ts";
 import { approvalResultInput } from "../../src/personal-agent/approval-result-turn.ts";
 
 const action = (quick: boolean) => ({
@@ -170,6 +171,7 @@ describe("The largest reviewed Proposal", () => {
         {
           toolCallId: "offer",
           callReview: {
+            ...alwaysAskReview,
             verdictOf: () =>
               Effect.sync(() => {
                 reviewCount += 1;
@@ -178,7 +180,6 @@ describe("The largest reviewed Proposal", () => {
                   reason: `${reviewCount}`.padEnd(maxReviewerReasonLength, "r"),
                 } as const;
               }),
-            stopsTurn: () => false,
           },
         },
         choices.map((choice) => ({ choice }))

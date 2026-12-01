@@ -6,11 +6,16 @@ import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
-import { receiptItemsOf } from "../receipt/receipt.ts";
-import { reactToolName, reactionAfterFailureMessage } from "./react-tool.ts";
+import { savedUnaskedAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
+import {
+  reactToolName,
+  reactionAfterFailureMessage,
+  reactionBesideReceiptMessage,
+} from "./react-tool.ts";
 import {
   silenceAfterChangeMessage,
   silenceAfterFailureMessage,
+  silenceBesideReceiptMessage,
   staySilentToolName,
 } from "./stay-silent-tool.ts";
 
@@ -47,6 +52,7 @@ interface OutcomeToolCall {
   readonly tools: AgentTools;
   readonly approvalWaits: boolean;
   readonly textReplyNeeded: boolean;
+  readonly unallowedChanges: ReadonlySet<string>;
 }
 
 const failedOutputTypes: ReadonlySet<string> = new Set([
@@ -114,6 +120,7 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     tools,
     approvalWaits,
     textReplyNeeded,
+    unallowedChanges,
   }: OutcomeToolCall) {
     if (
       !(name in tools) ||
@@ -128,18 +135,24 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
       return textReplyNeededMessage;
     }
     const stepMessages = steps.flatMap((step) => step.responseMessages);
+    const items = receiptItemsOf(
+      tools,
+      [...earlierMessages, ...stepMessages],
+      savedUnaskedAndNotDone(unallowedChanges)
+    );
     const changeFailed =
       aChangingCallFailed(tools, earlierMessages, "recorded") ||
       aChangingCallFailed(tools, stepMessages, "exact") ||
-      receiptItemsOf(
-        tools,
-        [...earlierMessages, ...stepMessages],
-        "saved_and_not_done"
-      ).length > 0;
+      items.some((item) => item.case !== "done");
     if (changeFailed) {
       return name === reactToolName
         ? reactionAfterFailureMessage
         : silenceAfterFailureMessage;
+    }
+    if (items.length > 0) {
+      return name === reactToolName
+        ? reactionBesideReceiptMessage
+        : silenceBesideReceiptMessage;
     }
     if (name === reactToolName) {
       return;

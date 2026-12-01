@@ -256,7 +256,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       {
         callTool: setScheduleToolName,
         input: {
-          action: { _tag: "SendText", text: "Call Ana about dinner" },
+          action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
           localDueTime: "2099-11-26T09:00",
           ownerAskedForSchedule: true,
         },

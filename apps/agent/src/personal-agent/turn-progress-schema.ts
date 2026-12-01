@@ -40,6 +40,16 @@ export const turnReceipts = sqliteTable("turn_receipts", {
   recordedAt: text("recorded_at").notNull(),
 });
 
+export const turnUnallowedChanges = sqliteTable(
+  "turn_unallowed_changes",
+  {
+    sequence: integer("sequence").primaryKey({ autoIncrement: true }),
+    eventId: text("event_id").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+  },
+  (table) => [index("turn_unallowed_changes_event").on(table.eventId)]
+);
+
 export const writeBackMarkers = sqliteTable(
   "write_back_markers",
   {

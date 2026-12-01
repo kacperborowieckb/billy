@@ -139,6 +139,7 @@ export const changeScheduleTool = (
       name: changeScheduleToolName,
       change: changing("change to a Schedule"),
       riskClass: "change",
+      storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
       resolve: resolveChange(services),
       approvalSummary: ({ schedule, action, dueText }) => {
         const changes = [

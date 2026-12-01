@@ -77,6 +77,7 @@ export type RecordedToolDefinition<
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
+  readonly storesStandingInstruction?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
 };
@@ -197,6 +198,14 @@ export const recordedTool = <
           undoable: {
             isInput: Schema.is(definition.inputSchema),
             holds: definition.undoable,
+          },
+        }),
+    ...(definition.storesStandingInstruction === undefined
+      ? {}
+      : {
+          standingInstruction: {
+            isInput: Schema.is(definition.inputSchema),
+            holds: definition.storesStandingInstruction,
           },
         }),
     ...(definition.marksItsWorkUntrusted === undefined

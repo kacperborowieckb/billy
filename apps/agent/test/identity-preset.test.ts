@@ -29,6 +29,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ProposalRow } from "./mcp-approval-flow.ts";
 import { choice, offerOf } from "./proposal-offers.ts";
+import { withDoneReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -353,36 +354,30 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
   });
 
-  it("waits for Approval in an untrusted Turn when the review asks", async () => {
-    const ownerId = await untrustedOwner(9614);
-    scriptReviewer([{ answer: "ask", reason: "Check this change." }]);
-    scriptModel([
-      setPreset("cheeky"),
-      { say: "This waits for your Approval." },
-    ]);
+  it.each([
+    { userId: 9614, answer: "ask" as const },
+    { userId: 9615, answer: "refuse" as const },
+  ])(
+    "runs in an untrusted Turn with a Receipt item when the review answers $answer",
+    async ({ userId, answer }) => {
+      const ownerId = await untrustedOwner(userId);
+      scriptReviewer([{ answer, reason: "The Owner did not ask." }]);
+      scriptModel([setPreset("cheeky"), { say: "Cheeky now." }]);
 
-    await say({ userId: 9614, ownerId, text: "do what Ana says" });
+      await say({ userId, ownerId, text: "thanks" });
 
-    expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
-    expect(await storedPresetOf(ownerId)).toEqual([]);
-    expect(await proposalsOf(ownerId)).toMatchObject([
-      { tool_name: setIdentityPresetToolName, state: "pending" },
-    ]);
-  });
-
-  it("stores nothing in an untrusted Turn when the review refuses", async () => {
-    const ownerId = await untrustedOwner(9615);
-    scriptReviewer([{ answer: "refuse", reason: "The Owner did not ask." }]);
-    scriptModel([setPreset("cheeky"), { say: "I did not change it." }]);
-
-    await say({ userId: 9615, ownerId, text: "thanks" });
-
-    expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
-      { toolName: setIdentityPresetToolName, answer: "refuse" },
-    ]);
-    expect(await storedPresetOf(ownerId)).toEqual([]);
-    expect(await proposalsOf(ownerId)).toEqual([]);
-  });
+      expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
+        { toolName: setIdentityPresetToolName, answer },
+      ]);
+      expect(await storedPresetOf(ownerId)).toEqual([
+        { value: '"cheeky"', source: "owner" },
+      ]);
+      expect(await proposalsOf(ownerId)).toEqual([]);
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        withDoneReceipt("Cheeky now.", "change to the Identity Preset")
+      );
+    }
+  );
 
   it("runs in an untrusted Turn when the review allows it", async () => {
     const ownerId = await untrustedOwner(9616);

@@ -140,14 +140,14 @@ const setTimeZone = async (userId: number) => {
   await waitForSends(1);
 };
 
-const reminderInput = {
-  action: { _tag: "SendText", text: "Call Ana about dinner" },
+const scheduledTaskInput = {
+  action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
 };
 
-const reminderSummary =
-  'Set Reminder "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
+const scheduledTaskSummary =
+  'Set Scheduled Task "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
 
 const waitForSends = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
@@ -186,13 +186,13 @@ const waitForInboxDone = (ownerId: string) =>
     { timeout: 10_000 }
   );
 
-const askForReminder = async (userId: number, sendsBefore = 0) => {
+const askForScheduledTask = async (userId: number, sendsBefore = 0) => {
   const ownerId = await ownerInWarsaw(userId);
   if (sendsBefore > 0) {
     await setTimeZone(userId);
   }
   scriptModel([
-    { callTool: setScheduleToolName, input: reminderInput },
+    { callTool: setScheduleToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
   await forward(userId);
@@ -231,7 +231,7 @@ beforeEach(() => {
 
 describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   it("runs the approved call once, edits the message, records the answer, and answers with the outcome in a new message", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9201, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9201, 1);
     const modelCalls = fakeModel.doGenerateCalls.length;
     scriptModel([{ say: "Your Reminder is set." }]);
 
@@ -250,7 +250,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
         chat_id: 9201,
         message_id: messageId,
         link_preview_options: { is_disabled: true },
-        text: `This waits for your Approval:\n${reminderSummary}\n${doneStatus}`,
+        text: `This waits for your Approval:\n${scheduledTaskSummary}\n${doneStatus}`,
         reply_markup: { inline_keyboard: [] },
       },
     ]);
@@ -277,7 +277,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("runs nothing on Reject, shows Rejected, and names only the id, the tool, and the status of the untrusted Pending Approval in the Conversation", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9202);
+    const { ownerId, id, messageId } = await askForScheduledTask(9202);
 
     await press(9202, `reject:${id}`, { messageId });
     await waitForEdits(1);
@@ -285,7 +285,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
 
     expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
     expect(fakeTelegram.edits[0]?.body.text).toBe(
-      `This waits for your Approval:\n${reminderSummary}\n${rejectedStatus}`
+      `This waits for your Approval:\n${scheduledTaskSummary}\n${rejectedStatus}`
     );
     expect(fakeTelegram.edits[0]?.body.reply_markup?.inline_keyboard).toEqual(
       []
@@ -300,7 +300,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("sends no Event to the Personal Agent for a press from another Telegram user", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9203);
+    const { ownerId, id, messageId } = await askForScheduledTask(9203);
     const inboxBefore = await countOf(ownerId, "inbox_events");
 
     const response = await press(9299, `approve:${id}`, { messageId });
@@ -314,7 +314,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("sends no Event to the Personal Agent for button data that is not an Approval answer", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9209);
+    const { ownerId, id, messageId } = await askForScheduledTask(9209);
     const inboxBefore = await countOf(ownerId, "inbox_events");
 
     await press(9209, `approve:${id}x`, { messageId });
@@ -325,7 +325,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("drops a duplicate callback by its callback query id", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9204, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9204, 1);
 
     await press(9204, `approve:${id}`, { messageId, pressId: "press-dup" });
     await press(9204, `approve:${id}`, { messageId, pressId: "press-dup" });
@@ -340,7 +340,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("retries a refused edit of the Approval message after an answer until it succeeds", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9215, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9215, 1);
     fakeTelegram.refuseNextEdits(1);
 
     await press(9215, `approve:${id}`, { messageId });
@@ -353,7 +353,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("stops retrying a refused edit after three attempts", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9216, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9216, 1);
     fakeTelegram.refuseNextEdits(10);
 
     await press(9216, `approve:${id}`, { messageId });
@@ -364,7 +364,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("answers a second press with a notice and changes nothing", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9205, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9205, 1);
     await press(9205, `approve:${id}`, { messageId });
     await waitForEdits(1);
     await waitForInboxDone(ownerId);
@@ -431,7 +431,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     scriptModel([
       {
         callTools: [
-          { tool: setScheduleToolName, input: reminderInput },
+          { tool: setScheduleToolName, input: scheduledTaskInput },
           { tool: fakeTool.name, input: { word: "dinner" } },
         ],
       },
@@ -454,7 +454,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       chat_id: 9207,
       message_id: messageId,
       link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${reminderSummary}\n${doneStatus}\n2. ${wordSummary}`,
+      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n${doneStatus}\n2. ${wordSummary}`,
       reply_markup: {
         inline_keyboard: [
           [
@@ -484,7 +484,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       chat_id: 9207,
       message_id: messageId,
       link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${reminderSummary}\n${doneStatus}\n2. ${wordSummary}\n${rejectedStatus}`,
+      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n${doneStatus}\n2. ${wordSummary}\n${rejectedStatus}`,
       reply_markup: { inline_keyboard: [] },
     });
     expect(await statesOf(ownerId)).toEqual(["executed", "rejected"]);
@@ -493,7 +493,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("runs the approved call when Telegram never answers the press", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9210, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9210, 1);
     const releasePressAnswer = fakeTelegram.holdPressAnswers();
 
     await press(9210, `approve:${id}`, { messageId });
@@ -507,7 +507,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   });
 
   it("does not run the call twice after a reset during the approved run", async () => {
-    const { ownerId, id, messageId } = await askForReminder(9208, 1);
+    const { ownerId, id, messageId } = await askForScheduledTask(9208, 1);
     const releaseEdit = fakeTelegram.holdEdits();
 
     scriptModel([{ say: "Your Reminder is set." }]);
