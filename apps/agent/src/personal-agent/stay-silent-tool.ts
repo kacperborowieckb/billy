@@ -11,6 +11,9 @@ export const silenceAfterChangeMessage =
 export const silenceAfterFailureMessage =
   "Silence refused: a tool call that changes Owner data failed in this Turn. Answer the Owner with a text that says what did not work.";
 
+export const silenceBesideReceiptMessage =
+  "Silence refused: code adds a Receipt line under your message, so the Owner must get a text reply. Answer the Owner with a short text that says what you did.";
+
 export const silenceAcceptedOutput = { outcome: "silent" } as const;
 
 export const staySilentTool = outcomeTool({

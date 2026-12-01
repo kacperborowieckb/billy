@@ -193,11 +193,13 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             approvalWaits: false,
             textReplyNeeded,
+            unallowedChanges: yield* callReview.unallowedChanges,
           }));
         return reactionInstead
           ? replied(steps, "reaction", { emoji: defaultReaction })
           : replied(steps, "reply");
       }
+      const unallowedChanges = yield* callReview.unallowedChanges;
       const refusals: readonly (string | undefined)[] = yield* Effect.all(
         calls.map((call) =>
           refusalOfOutcomeTool({
@@ -208,6 +210,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             approvalWaits: drafts.length > 0,
             textReplyNeeded,
+            unallowedChanges,
           })
         )
       );

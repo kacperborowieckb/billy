@@ -14,8 +14,14 @@ import {
   untrustedCallToAnotherConnectionReason,
   reviewRefusedChangeWithoutOwnerReason,
   reviewAskedChangeWithoutOwnerReason,
+  writeClassOf,
 } from "../src/approval/tool-gate.ts";
-import type { ApprovalMode } from "../src/approval/tool-gate.ts";
+import type {
+  ApprovalMode,
+  GateDecision,
+  GatedTool,
+  WriteClass,
+} from "../src/approval/tool-gate.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
@@ -110,6 +116,8 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   hasCodeWrittenInput,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
+  isUndoable: () => false,
+  storesStandingInstruction: () => false,
 });
 
 const WideInput = z.object({ wide: z.boolean() });
@@ -222,15 +230,13 @@ describe("The gate", () => {
 
   it("runs a change call of a tool that marks its work untrusted in an untrusted Turn, and asks for any higher class", () => {
     const tool = {
-      ...riskClassified("change", {
-        isInput: isWideInput,
-        of: (input) => (input.wide ? "needsApproval" : "change"),
-      }),
+      ...gatedTool(
+        riskClassified("change", {
+          isInput: isWideInput,
+          of: (input) => (input.wide ? "needsApproval" : "change"),
+        })
+      ),
       marksItsWorkUntrusted: () => true,
-      writesOnlyFromOwnerWords: false,
-      hasCodeWrittenInput: false,
-      outsideDestinationsOf: () => [],
-      sendsOnlyBoundedValues: () => false,
     };
     const untrustedCall = {
       tool,
@@ -247,6 +253,178 @@ describe("The gate", () => {
         _tag: "AskOwner",
       }
     );
+  });
+});
+
+const approvalModes = ["AskOwner", "Propose", "Unavailable"] as const;
+
+const writeToolOf = (
+  writeClass: WriteClass,
+  riskClass: RiskClass = "change",
+  hasCodeWrittenInput = false
+) => ({
+  ...gatedTool(riskClassified(riskClass), hasCodeWrittenInput),
+  isUndoable: () =>
+    writeClass === "undoable_local" || writeClass === "standing_instruction",
+  storesStandingInstruction: () => writeClass === "standing_instruction",
+  outsideDestinationsOf: () =>
+    writeClass === "outbound" ? ["connection-a"] : [],
+});
+
+const tagsOf = (
+  tool: GatedTool,
+  trustLevel: "owner" | "untrusted"
+): readonly GateDecision["_tag"][] =>
+  approvalModes.map(
+    (approvalMode) =>
+      gateDecisionOf({
+        tool,
+        input: {},
+        trustLevel,
+        sourceConnections: ["connection-a"],
+        approvalMode,
+      })._tag
+  );
+
+describe("The gate by write class", () => {
+  it.each<{
+    writeClass: WriteClass;
+    owner: readonly GateDecision["_tag"][];
+    untrusted: readonly GateDecision["_tag"][];
+  }>([
+    {
+      writeClass: "undoable_local",
+      owner: ["Run", "Run", "Run"],
+      untrusted: [
+        "RunUndoableChange",
+        "RunUndoableChange",
+        "RunUndoableChange",
+      ],
+    },
+    {
+      writeClass: "standing_instruction",
+      owner: ["Run", "Run", "Run"],
+      untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
+    },
+    {
+      writeClass: "other_local",
+      owner: ["Run", "Run", "Run"],
+      untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
+    },
+    {
+      writeClass: "outbound",
+      owner: ["Run", "AskOwner", "Deny"],
+      untrusted: ["AskReviewer", "AskOwner", "Deny"],
+    },
+  ])(
+    "decides a $writeClass change call for each Trust Level and approval mode",
+    ({ writeClass, owner, untrusted }) => {
+      const tool = writeToolOf(writeClass);
+
+      expect(writeClassOf(tool, {})).toBe(writeClass);
+      expect(tagsOf(tool, "owner")).toEqual(owner);
+      expect(tagsOf(tool, "untrusted")).toEqual(untrusted);
+    }
+  );
+
+  it("runs a change that writes only from the words of the Owner, also when it stores a Standing Instruction", () => {
+    const tool = {
+      ...writeToolOf("standing_instruction"),
+      writesOnlyFromOwnerWords: true,
+    };
+
+    expect(tagsOf(tool, "untrusted")).toEqual(["Run", "Run", "Run"]);
+  });
+
+  it.each<{
+    writeClass: WriteClass;
+    untrusted: readonly GateDecision["_tag"][];
+  }>([
+    {
+      writeClass: "undoable_local",
+      untrusted: [
+        "RunUndoableChange",
+        "RunCodeWrittenInput",
+        "RunCodeWrittenInput",
+      ],
+    },
+    {
+      writeClass: "standing_instruction",
+      untrusted: ["AskReviewer", "RunCodeWrittenInput", "RunCodeWrittenInput"],
+    },
+  ])(
+    "keeps the code-written input of a $writeClass call in a run that cannot ask",
+    ({ writeClass, untrusted }) => {
+      expect(
+        tagsOf(writeToolOf(writeClass, "change", true), "untrusted")
+      ).toEqual(untrusted);
+    }
+  );
+
+  it.each<{ riskClass: RiskClass; tag: GateDecision["_tag"] }>([
+    { riskClass: "read", tag: "Run" },
+    { riskClass: "needsApproval", tag: "AskOwner" },
+    { riskClass: "blocked", tag: "Deny" },
+  ])(
+    "decides a $riskClass call by its Risk Class, also when the Owner can undo it",
+    ({ riskClass, tag }) => {
+      expect(
+        tagsOf(writeToolOf("undoable_local", riskClass), "untrusted")
+      ).toEqual([tag, tag, tag]);
+    }
+  );
+
+  it("takes the write class of each local change from the declarations of its tool", async () => {
+    const { ownerMessage } = await everyToolSet();
+    const classOf = (toolName: string, input: unknown) => {
+      const tool = ownerMessage?.[toolName];
+      return tool === undefined ? undefined : writeClassOf(tool, input);
+    };
+    const runPrompt = { _tag: "RunPrompt", prompt: "List my tasks" };
+    const due = { localDueTime: "2099-01-01T09:00" };
+
+    expect({
+      close: classOf("close_open_loop", { noteId: "a", reason: "done" }),
+      reminder: classOf("set_schedule", {
+        action: { _tag: "SendText", text: "Pay Ana" },
+        ...due,
+      }),
+      mute: classOf("mute_proactive_message", { action: "mute" }),
+      unmute: classOf("mute_proactive_message", { action: "undo" }),
+      quietHours: classOf("quiet_hours", { start: "22:00", end: "07:00" }),
+      budget: classOf("proactive_message_budget", { sends: 2 }),
+      preset: classOf("set_identity_preset", { preset: "cheeky" }),
+      prompt: classOf("set_schedule", { action: runPrompt, ...due }),
+      newPrompt: classOf("change_schedule", {
+        scheduleId: "a",
+        action: runPrompt,
+      }),
+      newTime: classOf("change_schedule", { scheduleId: "a", ...due }),
+      cancel: classOf("cancel_schedule", { scheduleId: "a" }),
+      noteEdit: classOf("update_note", { noteId: "a", text: "b" }),
+      timeZone: classOf("set_time_zone", { timeZone: "Europe/Warsaw" }),
+      profileRemoval: classOf("update_profile", {
+        action: "remove",
+        entryId: "a",
+      }),
+      habit: classOf("learn_style", {}),
+    }).toEqual({
+      close: "undoable_local",
+      reminder: "undoable_local",
+      mute: "undoable_local",
+      unmute: "undoable_local",
+      quietHours: "undoable_local",
+      budget: "undoable_local",
+      preset: "undoable_local",
+      prompt: "standing_instruction",
+      newPrompt: "standing_instruction",
+      newTime: "other_local",
+      cancel: "other_local",
+      noteEdit: "other_local",
+      timeZone: "other_local",
+      profileRemoval: "standing_instruction",
+      habit: "standing_instruction",
+    });
   });
 });
 
@@ -606,6 +784,7 @@ const silenceRefusalAfter = async (
           tools: refusalTools,
           approvalWaits: false,
           textReplyNeeded: false,
+          unallowedChanges: new Set(),
         })
       )
   );

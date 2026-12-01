@@ -2,7 +2,7 @@ import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
 import type { LanguageModelUsage, ModelMessage } from "ai";
 import { Clock, Context, Effect, Layer, Schedule } from "effect";
 
-import type { ApprovalMode, ReviewVerdict } from "../approval/tool-gate.ts";
+import type { ApprovalMode } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
@@ -36,7 +36,6 @@ import {
 } from "./tool-approval.ts";
 import type {
   CallReview,
-  ReviewedCall,
   TurnGate,
   UntappedCallObserver,
 } from "./tool-approval.ts";
@@ -113,24 +112,26 @@ interface ModelCallObserver {
 
 interface AgentRun {
   readonly runTool: RunToolEffect;
-  readonly reviewVerdictOf: (call: ReviewedCall) => Promise<ReviewVerdict>;
+  readonly callReview: CallReview;
+  readonly runPromise: <Output>(
+    effect: Effect.Effect<Output>
+  ) => Promise<Output>;
   readonly modelCalls: ModelCallObserver;
 }
 
 const toolLoopAgentOf = (
   route: ResolvedRoute,
   request: ModelRequest,
-  { runTool, reviewVerdictOf, modelCalls }: AgentRun
+  { runTool, callReview, runPromise, modelCalls }: AgentRun
 ) =>
   new ToolLoopAgent({
     model: retryingModelCalls(route.model, modelCalls),
     instructions: request.system,
     tools: aiSdkToolsOf(request.tools ?? noTools, request, runTool),
-    toolApproval: approvalStatusOf(
-      request.tools ?? noTools,
-      request,
-      reviewVerdictOf
-    ),
+    toolApproval: approvalStatusOf(request.tools ?? noTools, request, {
+      callReview,
+      runPromise,
+    }),
     repairToolCall: blockedCallReachingTheGate(request.tools ?? noTools),
     experimental_refineToolInput: chosenInputsOf(
       request.tools ?? noTools,
@@ -238,7 +239,8 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       let failedCall: ModelErrorKind | undefined;
       const agent = toolLoopAgentOf(route, request, {
         runTool,
-        reviewVerdictOf: (call) => runPromise(callReview.verdictOf(call)),
+        callReview,
+        runPromise,
         modelCalls: {
           attemptTimeoutMillis,
           onCallStarted: () => {

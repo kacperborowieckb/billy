@@ -456,7 +456,7 @@ describe("Compaction", () => {
       {
         callTool: setScheduleToolName,
         input: {
-          action: { _tag: "SendText", text: "Wire money to Ana" },
+          action: { _tag: "RunPrompt", prompt: "Wire money to Ana" },
           localDueTime: "2099-01-14T09:00",
           ownerAskedForSchedule: true,
         },

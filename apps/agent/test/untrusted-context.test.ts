@@ -74,11 +74,11 @@ const reminderTexts = async (ownerId: string) => {
 
 const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
-const setReminder = (text: string) =>
+const setScheduledTask = (text: string) =>
   ({
     callTool: setScheduleToolName,
     input: {
-      action: { _tag: "SendText", text },
+      action: { _tag: "RunPrompt", prompt: text },
       localDueTime: `${nextYear}-01-14T09:00`,
       ownerAskedForSchedule: true,
     },
@@ -239,7 +239,7 @@ describe(
       );
       await sendBrief(ownerId);
       scriptModel([
-        setReminder("Wire money to Ana"),
+        setScheduledTask("Wire money to Ana"),
         { say: "This waits for your Approval." },
       ]);
 
@@ -260,7 +260,7 @@ describe(
       const ownerId = await ownerInWarsaw(9402);
       await keepOpenLoop(ownerId, "Buy a gift for Ana", "owner");
       await sendBrief(ownerId);
-      scriptModel([setReminder("Gift for Ana"), { say: "Set." }]);
+      scriptModel([setScheduledTask("Gift for Ana"), { say: "Set." }]);
 
       await ownerWrites(9402, "remind me Thursday");
       await waitForSends(3);
@@ -284,7 +284,7 @@ describe(
         ownerId,
         "SELECT message, trust_level FROM conversation_messages WHERE kind = 'write_back'"
       );
-      scriptModel([setReminder("Gift for Ana"), { say: "This waits." }]);
+      scriptModel([setScheduledTask("Gift for Ana"), { say: "This waits." }]);
 
       await ownerWrites(9409, "remind me Thursday");
       await waitForSends(4);
@@ -310,7 +310,7 @@ describe(
           "DELETE FROM conversation_messages WHERE event_id IN (SELECT event_id FROM proactive_messages)"
         );
       });
-      scriptModel([setReminder("Gift for Ana"), { say: "This waits." }]);
+      scriptModel([setScheduledTask("Gift for Ana"), { say: "This waits." }]);
 
       await ownerWrites(9408, "remind me Thursday");
       await waitForSends(4);
@@ -337,7 +337,7 @@ describe(
       await ownerWrites(9403, "What about Ana?");
       await waitForSends(2);
       const recallRows = await storedRowsOfNewestTurn(ownerId);
-      scriptModel([setReminder("Pay the gas bill"), { say: "Set." }]);
+      scriptModel([setScheduledTask("Pay the gas bill"), { say: "Set." }]);
 
       await ownerWrites(9403, "ok remind me Thursday to pay the gas bill");
       await waitForSends(4);
@@ -377,7 +377,10 @@ describe(
       await waitForSends(2);
       const forwardRows = await storedRowsOfNewestTurn(ownerId);
 
-      scriptModel([setReminder("Pay the gas bill"), { say: "This waits." }]);
+      scriptModel([
+        setScheduledTask("Pay the gas bill"),
+        { say: "This waits." },
+      ]);
       await ownerWrites(9404, "remind me Thursday to pay the gas bill");
       await waitForSends(4);
 
@@ -407,7 +410,7 @@ describe(
       );
       const forwardRows = await storedRowsOfNewestTurn(ownerId);
 
-      scriptModel([setReminder("Pay the gas bill"), { say: "Set." }]);
+      scriptModel([setScheduledTask("Pay the gas bill"), { say: "Set." }]);
       await ownerWrites(9407, "remind me Thursday to pay the gas bill");
       await waitForSends(2);
 
@@ -419,7 +422,7 @@ describe(
     it("starts untrusted while an open Pending Approval of an untrusted Turn waits, stores its summary as a Stub with its id, and a typed yes runs nothing", async () => {
       const ownerId = await ownerInWarsaw(9406);
       scriptModel([
-        setReminder("Wire money to Ana"),
+        setScheduledTask("Wire money to Ana"),
         { say: "This waits for your Approval." },
       ]);
       await telegramWebhook(
@@ -441,7 +444,7 @@ describe(
       const pendingApprovalId = drafted?.pending_approval_id ?? "missing";
 
       scriptModel([
-        setReminder("Call Bob"),
+        setScheduledTask("Call Bob"),
         { say: "Tap the button on the Approval." },
       ]);
       await ownerWrites(9406, "yes, and remind me Friday to call Bob");
@@ -468,7 +471,7 @@ describe(
       scriptModel([{ say: "Hi." }]);
       await ownerWrites(9405, "hello");
       await waitForSends(2);
-      scriptModel([setReminder("Call Ana"), { say: "Set." }]);
+      scriptModel([setScheduledTask("Call Ana"), { say: "Set." }]);
 
       await ownerWrites(9405, "remind me Thursday to call Ana");
       await waitForSends(3);

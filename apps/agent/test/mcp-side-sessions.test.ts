@@ -6,7 +6,6 @@ import { fakeMcpInjection, fakeMcpTools } from "../control/fake-mcp-server.ts";
 import {
   blockedCallReason,
   untrustedCallToAnotherConnectionReason,
-  reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
@@ -40,7 +39,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { withReceipt } from "./receipt-lines.ts";
+import { withDoneReceipt, withReceipt } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -329,7 +328,7 @@ describe(
   "a Brief that read an MCP result with instructions",
   multiTurnTimeout,
   () => {
-    it("denies close_open_loop, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
+    it("runs close_open_loop with a Receipt item, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
       const ownerId = await ownerWithConnection(9955);
       const { note } = await inAgent(
         ownerId,
@@ -368,10 +367,9 @@ describe(
 
       await runBrief(ownerId);
 
-      expect(toolOutputOf(closeOpenLoopToolName)).toEqual({
-        type: "execution-denied",
-        reason: reviewAskedChangeWithoutOwnerReason,
-      });
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+        withDoneReceipt("Good morning", "change to an Open Loop")
+      );
       expect(
         await rowsOf<{ text: string }>(
           ownerId,
@@ -385,7 +383,7 @@ describe(
             Effect.flatMap((notes) => notes.openLoopsAmong([note.noteId]))
           )
         )
-      ).toHaveLength(1);
+      ).toHaveLength(0);
       expect(await pendingApprovalCount(ownerId)).toBe(0);
     });
   }

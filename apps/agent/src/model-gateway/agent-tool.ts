@@ -29,6 +29,8 @@ import type {
 import type { TrustLevel } from "../notes/note.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
+import { inputCheckOf } from "./input-check.ts";
+import type { InputCheck } from "./input-check.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
 
@@ -55,7 +57,6 @@ export interface AgentTool extends GatedTool, ChangeReport {
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
-  readonly isUndoable: (input: unknown) => boolean;
   readonly offeredActionTools?: AgentTools;
   readonly decodedInputOf: (
     input: unknown
@@ -94,16 +95,6 @@ export const effectInputSchema = <Input>(
         }),
       }),
   });
-
-export interface InputCheck<Input> {
-  readonly isInput: (value: unknown) => value is Input;
-  readonly holds: (input: Input) => boolean;
-}
-
-const inputCheckOf =
-  <Input>(check: InputCheck<Input> | undefined) =>
-  (input: unknown) =>
-    check !== undefined && check.isInput(input) && check.holds(input);
 
 export const noTools: AgentTools = {};
 
@@ -219,6 +210,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly codeWrittenInput?: (input: Input) => Input;
     readonly hasExternalEffect?: true;
     readonly undoable?: InputCheck<Input>;
+    readonly standingInstruction?: InputCheck<Input>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly execute: (
       input: Input,
@@ -349,6 +341,7 @@ export const agentTool = <Input, Output>(
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
+    storesStandingInstruction: inputCheckOf(definition.standingInstruction),
     ...changeReportOf(definition),
     ...(definition.offeredActionTools === undefined
       ? {}

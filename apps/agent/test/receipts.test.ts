@@ -40,7 +40,7 @@ import {
   seededNoteText,
   seedNoteAndReminder,
 } from "./owner-with-data.ts";
-import { notDoneLines, withReceipt } from "./receipt-lines.ts";
+import { doneLines, notDoneLines, withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const unknownNoteId = "00000000-0000-4000-8000-000000000000";
@@ -159,6 +159,15 @@ const reminderFor = (text: string) => ({
   },
 });
 
+const scheduledTaskFor = (prompt: string) => ({
+  tool: setScheduleToolName,
+  input: {
+    action: { _tag: "RunPrompt", prompt },
+    localDueTime: "2099-01-01T09:00",
+    ownerAskedForSchedule: true,
+  },
+});
+
 const createPage = {
   tool: callMcpToolToolName,
   input: {
@@ -180,7 +189,7 @@ beforeEach(() => {
 });
 
 describe("the Receipt of a run", { timeout: 40_000 }, () => {
-  it("has one line for a refused, a denied, and a failed change, and none for a change that ran or that waits for a tap", async () => {
+  it("has one line for an unasked, a denied, and a failed change, and none for a change that the Owner asked for or that waits for a tap", async () => {
     const userId = 8401;
     const ownerId = await ownerInWarsaw(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
@@ -225,18 +234,21 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
     await forwardedWithRequest(userId, ownerId);
 
-    const lines = notDoneLines(
-      "new Schedule",
-      "change to the Profile",
-      "change to a Note"
-    );
     expect(sentTexts()[0]).toBe(
-      ["Here is what I did.", "", ...lines].join("\n")
+      [
+        "Here is what I did.",
+        "",
+        ...doneLines("new Schedule"),
+        ...notDoneLines("change to the Profile", "change to a Note"),
+      ].join("\n")
     );
     expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     expect(sentTexts().slice(1).join("\n")).not.toContain("Not done");
     const entries = await changeEntriesOf(ownerId);
-    expect(entries.slice(entriesBefore.length)).toEqual(["OpenLoopClosed"]);
+    expect(entries.slice(entriesBefore.length)).toEqual([
+      "OpenLoopClosed",
+      "ScheduleSet",
+    ]);
     const rows = await conversationOf(ownerId);
     expect(rows.slice(-2)).toEqual([
       {
@@ -248,13 +260,17 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         kind: "receipt",
         trustLevel: "owner",
         content:
-          "(Receipt that code added under this message. Not done: set_schedule, update_profile, update_note.)",
+          "(Receipt that code added under this message. Done: set_schedule. Not done: update_profile, update_note.)",
       },
     ]);
     expect(receiptPoints().map(({ blobs }) => blobs)).toEqual(
-      ["set_schedule", "update_profile", "update_note"].map((tool) => [
+      [
+        ["done", "set_schedule"],
+        ["not_done", "update_profile"],
+        ["not_done", "update_note"],
+      ].map(([result, tool]) => [
         "receipt_item",
-        "not_done",
+        result,
         "",
         tool,
         expect.any(String),
@@ -471,9 +487,9 @@ const startRunToTheRefusalLimit = async (
       say: refusedModelText,
       callTools: [
         ...callsOfTheStopStep,
-        reminderFor("One"),
-        reminderFor("Two"),
-        reminderFor("Three"),
+        scheduledTaskFor("One"),
+        scheduledTaskFor("Two"),
+        scheduledTaskFor("Three"),
       ],
     },
   ]);

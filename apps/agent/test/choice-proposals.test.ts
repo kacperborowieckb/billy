@@ -1489,12 +1489,12 @@ describe(
       const ownerId = await addOwner(8859);
       const reviewedCalls: ReviewedCall[] = [];
       const callReview: CallReview = {
+        ...alwaysAskReview,
         verdictOf: (call) =>
           Effect.sync(() => {
             reviewedCalls.push(call);
             return { _tag: "Allow" } as const;
           }),
-        stopsTurn: () => false,
       };
 
       await runInDurableObject(await agentOf(ownerId), (instance) =>

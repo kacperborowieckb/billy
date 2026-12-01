@@ -78,4 +78,5 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0072: A stored prompt keeps its origin, and a run of an agent Schedule has a fixed tool set](0072-prompt-origin-and-agent-run-tools.md)
 - [0073: A bounded read runs in every run](0073-bounded-read.md)
 - [0074: The next Brief names an Approval that expired](0074-brief-names-expired-approvals.md)
+- [0075: An undoable local change runs in every Turn](0075-write-classes.md)
 - [0076: The style writer learns style rules from the Owner's own messages](0076-style-writer.md)

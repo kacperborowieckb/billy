@@ -148,6 +148,7 @@ export const updateProfileTool = (
       name: updateProfileToolName,
       change: changing("change to the Profile"),
       riskClass: "change",
+      storesStandingInstruction: () => true,
       resolve: resolveChange(services),
       approvalSummary: (change) =>
         change._tag === "Add"

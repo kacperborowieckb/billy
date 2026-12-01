@@ -1,13 +1,15 @@
 import type { ToolApprovalStatus } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import {
   decisionAfterReview,
   gateDecisionOf,
   reviewStoppedReason,
+  unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
 import type {
   ApprovalMode,
+  GateDecision,
   ReviewVerdict,
   SettledGateDecision,
 } from "../approval/tool-gate.ts";
@@ -36,14 +38,25 @@ export interface ReviewedCall {
   readonly buttonName?: string;
 }
 
+export type UndoableChangeReview = "ReviewOwnerRequest" | "NoOwnerRequest";
+
 export interface CallReview {
   readonly verdictOf: (call: ReviewedCall) => Effect.Effect<ReviewVerdict>;
   readonly stopsTurn: () => boolean;
+  readonly changeLimitReached: Effect.Effect<boolean>;
+  readonly admitUndoableChange: (
+    call: ReviewedCall,
+    review: UndoableChangeReview
+  ) => Effect.Effect<Option.Option<string>>;
+  readonly unallowedChanges: Effect.Effect<ReadonlySet<string>>;
 }
 
 export const alwaysAskReview: CallReview = {
   verdictOf: () => Effect.succeed({ _tag: "Ask" }),
   stopsTurn: () => false,
+  changeLimitReached: Effect.succeed(false),
+  admitUndoableChange: () => Effect.succeedNone,
+  unallowedChanges: Effect.succeed(new Set<string>()),
 };
 
 const stopsChange = (
@@ -79,11 +92,64 @@ const approvalStatusOfDecision = (
     : { type: "user-approval", reason: decision.reviewerReason };
 };
 
+const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
+  decision._tag !== "Deny" &&
+  decision._tag !== "AskOwner" &&
+  tool.riskClassOf(input) === "change";
+
+interface DecidedCall {
+  readonly tool: AgentTool;
+  readonly call: ReviewedCall;
+  readonly turnGate: TurnGate;
+  readonly callReview: CallReview;
+}
+
+const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
+  tool,
+  call,
+  turnGate,
+  callReview,
+}: DecidedCall) {
+  const decision = toolInputGateOf(tool, turnGate)(call.input);
+  if (
+    runsAChange(tool, call.input, decision) &&
+    (yield* callReview.changeLimitReached)
+  ) {
+    return { _tag: "Deny", reason: unaskedChangeLimitReason } as const;
+  }
+  if (decision._tag === "AskReviewer") {
+    return decisionAfterReview(
+      yield* callReview.verdictOf(call),
+      turnGate.approvalMode
+    );
+  }
+  if (decision._tag !== "RunUndoableChange") {
+    return decision;
+  }
+  const refusal = yield* callReview.admitUndoableChange(
+    call,
+    turnGate.approvalMode === "AskOwner"
+      ? "ReviewOwnerRequest"
+      : "NoOwnerRequest"
+  );
+  return Option.match(refusal, {
+    onNone: () => decision,
+    onSome: (reason) => ({ _tag: "Deny", reason }) as const,
+  });
+});
+
+interface Reviewing {
+  readonly callReview: CallReview;
+  readonly runPromise: <Output>(
+    effect: Effect.Effect<Output>
+  ) => Promise<Output>;
+}
+
 export const approvalStatusOf =
   (
     tools: AgentTools,
     turnGate: TurnGate,
-    reviewVerdictOf: (call: ReviewedCall) => Promise<ReviewVerdict>
+    { callReview, runPromise }: Reviewing
   ) =>
   async ({
     toolCall,
@@ -94,14 +160,10 @@ export const approvalStatusOf =
     if (tool === undefined) {
       return "not-applicable";
     }
-    const decision = toolInputGateOf(tool, turnGate)(toolCall.input);
     return approvalStatusOfDecision(
-      decision._tag === "AskReviewer"
-        ? decisionAfterReview(
-            await reviewVerdictOf(toolCall),
-            turnGate.approvalMode
-          )
-        : decision
+      await runPromise(
+        settledDecisionOf({ tool, call: toolCall, turnGate, callReview })
+      )
     );
   };
 

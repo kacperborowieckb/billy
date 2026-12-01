@@ -36,6 +36,7 @@ export interface BehaviorConfig {
   readonly autoReviewRecentOwnerMessages: number;
   readonly autoReviewTimeoutMillis: number;
   readonly autoReviewMaxRefusals: number;
+  readonly maxUnaskedChangesPerRun: number;
   readonly autoReviewDailyTokenBudget: number;
   readonly compactionHistoryTokenLimit: number;
   readonly compactionKeptTokens: number;
@@ -81,6 +82,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   autoReviewRecentOwnerMessages: 10,
   autoReviewTimeoutMillis: 45_000,
   autoReviewMaxRefusals: 3,
+  maxUnaskedChangesPerRun: 3,
   autoReviewDailyTokenBudget: 200_000,
   compactionHistoryTokenLimit: 30_000,
   compactionKeptTokens: 8000,

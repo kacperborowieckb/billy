@@ -8,7 +8,25 @@ export interface GatedTool extends RiskClassified {
   readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
+  readonly isUndoable: (input: unknown) => boolean;
+  readonly storesStandingInstruction: (input: unknown) => boolean;
 }
+
+export type WriteClass =
+  | "undoable_local"
+  | "standing_instruction"
+  | "other_local"
+  | "outbound";
+
+export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
+  if (tool.outsideDestinationsOf(input).length > 0) {
+    return "outbound";
+  }
+  if (tool.storesStandingInstruction(input)) {
+    return "standing_instruction";
+  }
+  return tool.isUndoable(input) ? "undoable_local" : "other_local";
+};
 
 export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
 
@@ -25,6 +43,7 @@ export type SettledGateDecision =
   | { readonly _tag: "RunCodeWrittenInput" }
   | { readonly _tag: "RunMarkedUntrusted" }
   | { readonly _tag: "RunBoundedRead" }
+  | { readonly _tag: "RunUndoableChange" }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | { readonly _tag: "Deny"; readonly reason: string };
 
@@ -36,6 +55,7 @@ export const untappedPaths = [
   "risk_class",
   "code_input",
   "marked_untrusted",
+  "undoable_change",
   "auto_review",
   "bounded_read",
 ] as const;
@@ -49,6 +69,7 @@ const untappedPathOfDecision: Readonly<
   RunCodeWrittenInput: "code_input",
   RunMarkedUntrusted: "marked_untrusted",
   RunBoundedRead: "bounded_read",
+  RunUndoableChange: "undoable_change",
   AskReviewer: "auto_review",
   AskOwner: undefined,
   Deny: undefined,
@@ -68,7 +89,12 @@ export const blockedCallReason =
 export const reviewStoppedReason =
   "A safety check refused several calls in this reply, so code runs no more changes. Do not call a tool again.";
 
-export const reviewAskedChangeWithoutOwnerReason = `This run read text from outside, and it cannot ask the Owner for Approval, so this change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
+export const reviewAskedChangeWithoutOwnerReason = `This run read text from outside, and it cannot ask the Owner for Approval, so it makes only a change that the Owner can undo. This change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
+
+export const unaskedChangeLimitReason = `This run reached its limit of changes that the Owner did not ask for, so code runs no more changes in it, and this change did not run. Do not call this tool for it again. When the fix is clear, offer the change with ${makeProposalToolName}. Otherwise, tell the Owner in your message what you would change.`;
+
+export const operatorSecretChangeReason =
+  "This call holds a secret of the Operator, so it did not run. Tell the Owner that you could not do it.";
 
 export const reviewRefusedChangeWithoutOwnerReason =
   "A safety check refused this change, so it did not run. Do not try it again, and do not offer it. Tell the Owner in your message what you would change.";
@@ -85,6 +111,8 @@ const runCodeWrittenInput: SettledGateDecision = {
 const runMarkedUntrusted: SettledGateDecision = { _tag: "RunMarkedUntrusted" };
 
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
+
+const runUndoableChange: SettledGateDecision = { _tag: "RunUndoableChange" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
@@ -133,7 +161,12 @@ const changeDecision = ({
   if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;
   }
-  return tool.marksItsWorkUntrusted(input) ? runMarkedUntrusted : askReviewer;
+  if (tool.marksItsWorkUntrusted(input)) {
+    return runMarkedUntrusted;
+  }
+  return writeClassOf(tool, input) === "undoable_local"
+    ? runUndoableChange
+    : askReviewer;
 };
 
 const decisionOfClass: Readonly<

@@ -28,6 +28,7 @@ export const outcomeTool = <Input>(
   hasCodeWrittenInput: false,
   writesOnlyFromOwnerWords: false,
   isUndoable: () => false,
+  storesStandingInstruction: () => false,
   ...changeReportOf({}),
   decodedInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

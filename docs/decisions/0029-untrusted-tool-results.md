@@ -12,6 +12,8 @@ Partly superseded: [0036](0036-mcp-connections.md) replaces "The exception of `c
 
 Partly superseded: [0038](0038-conversation-tool-history.md) adds that a later Turn can start `untrusted` from the stored Conversation.
 
+Partly superseded: [0075](0075-write-classes.md) lets an undoable local change run in an `untrusted` Turn, with no Approval.
+
 Date: 2026-11-21
 
 Ticket [#146](https://github.com/kacperborowieckb/billy/issues/146) of spec [#139](https://github.com/kacperborowieckb/billy/issues/139). It builds on [0027](0027-actions-and-approval.md) and adds rules that 0027 does not give. All rules of 0027 and [0028](0028-approval-requests-in-telegram.md) stay in force.

@@ -4,7 +4,11 @@ import { Clock, Effect, Option } from "effect";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
-import { receiptOf } from "../receipt/receipt.ts";
+import {
+  everyChange,
+  savedUnaskedAndNotDone,
+  receiptOf,
+} from "../receipt/receipt.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { tracedRequestOf } from "../tracing/traced-request.ts";
@@ -99,13 +103,6 @@ export const runModelTurn = <Failure, Requirements>({
     );
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
-    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
-      receiptOf({
-        tools: kind.tools,
-        steps,
-        scope: callReview.stopsTurn() ? "every_change" : "saved_and_not_done",
-        maxItems: behavior.maxReceiptItems,
-      });
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);
     const decided = yield* generateWithOutcomeTools({
       eventId,
@@ -127,6 +124,16 @@ export const runModelTurn = <Failure, Requirements>({
       textReplyNeeded: kind.needsTextReply === true,
     });
     yield* showProposalsWithdrawnBy(eventId);
+    const unallowedChanges = yield* callReview.unallowedChanges;
+    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
+      receiptOf({
+        tools: kind.tools,
+        steps,
+        scope: callReview.stopsTurn()
+          ? everyChange
+          : savedUnaskedAndNotDone(unallowedChanges),
+        maxItems: behavior.maxReceiptItems,
+      });
     const { outcome } = decided;
     yield* recordModelSteps({
       ownerId,
@@ -287,4 +294,4 @@ export const runModelTurn = <Failure, Requirements>({
       outcomeKind,
     });
     return sent;
-  });
+  }).pipe(Effect.scoped);

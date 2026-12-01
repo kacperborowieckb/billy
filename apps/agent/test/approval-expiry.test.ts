@@ -135,14 +135,14 @@ const forward = (userId: number) =>
     })
   );
 
-const reminderInput = {
-  action: { _tag: "SendText", text: "Call Ana about dinner" },
+const scheduledTaskInput = {
+  action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
   ownerAskedForSchedule: true,
 };
 
-const reminderSummary =
-  'Set Reminder "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
+const scheduledTaskSummary =
+  'Set Scheduled Task "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
 
 const wordSummary = 'Keep the word "dinner"';
 
@@ -164,9 +164,9 @@ const askForApprovals = async (
   return { ownerId, approvals: await pendingApprovalsOf(ownerId) };
 };
 
-const askForReminder = async (userId: number) => {
+const askForScheduledTask = async (userId: number) => {
   const { ownerId, approvals } = await askForApprovals(userId, [
-    { tool: setScheduleToolName, input: reminderInput },
+    { tool: setScheduleToolName, input: scheduledTaskInput },
   ]);
   const [approval] = approvals;
   return {
@@ -187,7 +187,7 @@ beforeEach(() => {
 describe("Pending Approvals expire", { timeout: 40_000 }, () => {
   it("arms the alarm at the expiry instant and expires the Pending Approval there with no model call, also after a reset", async () => {
     const { ownerId, id, turnEventId, expiresAt, messageId } =
-      await askForReminder(7301);
+      await askForScheduledTask(7301);
     expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(expiresAt)]);
     const modelCalls = fakeModel.doGenerateCalls.length;
     const traces = await countOf(ownerId, "turn_traces");
@@ -206,7 +206,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
         chat_id: 7301,
         message_id: messageId,
         link_preview_options: { is_disabled: true },
-        text: `This waits for your Approval:\n${reminderSummary}\n${expiredStatus}`,
+        text: `This waits for your Approval:\n${scheduledTaskSummary}\n${expiredStatus}`,
         reply_markup: { inline_keyboard: [] },
       },
     ]);
@@ -227,7 +227,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
   });
 
   it("retries a refused edit of the expired Approval message until it succeeds", async () => {
-    const { ownerId, id, messageId } = await askForReminder(7311);
+    const { ownerId, id, messageId } = await askForScheduledTask(7311);
     fakeTelegram.refuseNextEdits(1);
     await makeDue(ownerId, id);
 
@@ -238,7 +238,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
       chat_id: 7311,
       message_id: messageId,
       link_preview_options: { is_disabled: true },
-      text: `This waits for your Approval:\n${reminderSummary}\n${expiredStatus}`,
+      text: `This waits for your Approval:\n${scheduledTaskSummary}\n${expiredStatus}`,
       reply_markup: { inline_keyboard: [] },
     });
     const [approval] = await pendingApprovalsOf(ownerId);
@@ -246,7 +246,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
   });
 
   it("runs nothing on a press after expiry and answers This expired", async () => {
-    const { ownerId, id, messageId } = await askForReminder(7302);
+    const { ownerId, id, messageId } = await askForScheduledTask(7302);
     await makeDue(ownerId, id);
     await fireTheAlarm(ownerId);
 
@@ -268,7 +268,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
 
   it("uses the tool's own expiry over the default and expires only the due row of a message", async () => {
     const { ownerId, approvals } = await askForApprovals(7303, [
-      { tool: setScheduleToolName, input: reminderInput },
+      { tool: setScheduleToolName, input: scheduledTaskInput },
       { tool: fakeTool.name, input: { word: "dinner" } },
     ]);
     const [reminder, word] = approvals;
@@ -287,7 +287,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
       chat_id: 7303,
       message_id: Number(reminder?.channel_message_id),
       link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${reminderSummary}\n2. ${wordSummary}\n${expiredStatus}`,
+      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n2. ${wordSummary}\n${expiredStatus}`,
       reply_markup: {
         inline_keyboard: [
           [
