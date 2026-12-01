@@ -2,6 +2,7 @@ import { DateTime, Option, Schema } from "effect";
 
 import type { schedules } from "../personal-agent/storage-schema.ts";
 import type {
+  promptOrigins,
   scheduleSetBy,
   scheduleStates,
 } from "../personal-agent/storage-values.ts";
@@ -20,6 +21,7 @@ export interface Schedule {
   readonly scheduleId: string;
   readonly setBy: (typeof scheduleSetBy)[number];
   readonly action: ScheduleAction;
+  readonly promptOrigin: (typeof promptOrigins)[number];
   readonly noteId: string | undefined;
   readonly openLoopIds: readonly string[];
   readonly nextDueAt: DateTime.Utc;
@@ -86,6 +88,7 @@ export const toSchedule = (
   scheduleId: row.scheduleId,
   setBy: row.setBy,
   action: actionOfColumns({ action: row.action, text: row.text }),
+  promptOrigin: row.promptOrigin,
   noteId: row.noteId ?? undefined,
   openLoopIds,
   nextDueAt: DateTime.makeUnsafe(row.nextDueAt),

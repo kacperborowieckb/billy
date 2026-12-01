@@ -3,6 +3,7 @@ import { Clock, DateTime, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { lateScheduledTaskText } from "../schedule/lateness.ts";
+import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { RunPrompt } from "../schedule/schedule-action.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -144,7 +145,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       inputs: [scheduledTaskInputMessage(action.prompt)],
       instructions: [scheduledTaskInstructions],
       tools: scheduledTaskTools(event.eventId, { ...toolServices, behavior }),
-      trustLevel: "owner",
+      trustLevel: trustLevelOfPrompts([schedule]),
       approvals: {
         _tag: "Propose",
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },

@@ -56,6 +56,10 @@ import m0054 from "./20261201093307_identity_preset/migration.sql";
 import m0055 from "./20261201152437_replied_to_message/migration.sql";
 import m0056 from "./20261201155816_approval_risk_class/migration.sql";
 import m0057 from "./20261201165654_receipts/migration.sql";
+import m0058 from "./20261201173738_schedule_prompt_origin/migration.sql";
+import m0059 from "./20261201173739_schedule_prompt_origin_backfill/migration.sql";
+import m0060 from "./20261201173740_turn_context_start_trust_level/migration.sql";
+import m0061 from "./20261201175628_prompt_origin_guard/migration.sql";
 
 export default {
   migrations: {
@@ -117,5 +121,9 @@ export default {
     "20261201152437_replied_to_message": m0055,
     "20261201155816_approval_risk_class": m0056,
     "20261201165654_receipts": m0057,
+    "20261201173738_schedule_prompt_origin": m0058,
+    "20261201173739_schedule_prompt_origin_backfill": m0059,
+    "20261201173740_turn_context_start_trust_level": m0060,
+    "20261201175628_prompt_origin_guard": m0061,
   },
 };

@@ -350,7 +350,7 @@ describe(
 );
 
 describe("a Brief with only owner Open Loops", multiTurnTimeout, () => {
-  it("stores the prompt that the model wrote and closes an Open Loop", async () => {
+  it("stores the fixed prompt in place of the prompt that the model wrote, and closes an Open Loop", async () => {
     const ownerId = await ownerInWarsaw(9805);
     const gift = await keepNote(ownerId, {
       text: "Buy a gift for Ana",
@@ -371,7 +371,7 @@ describe("a Brief with only owner Open Loops", multiTurnTimeout, () => {
     await fireAgentSchedule(ownerId, briefPrompt, 1);
 
     expect(await followUpSchedulesOf(ownerId)).toEqual([
-      { text: "Check on the gift for Ana", set_by: "agent" },
+      { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
     ]);
     expect(
       await openLoopIdsAmong(ownerId, [gift.noteId, passport.noteId])
@@ -415,6 +415,7 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
           progress.recordTurnContext(fired?.event_id ?? "", {
             text: recordedRunBlock,
             sourceConnections: [],
+            startTrustLevel: "owner",
           })
         )
       )

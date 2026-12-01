@@ -23,6 +23,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -288,7 +289,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     const [followUp] = await rowsOf<{ next_due_at: string }>(
       ownerId,
       "SELECT next_due_at FROM schedules WHERE text = ?",
-      "Ask about the dentist"
+      fixedFollowUpPrompt([followedId])
     );
     const followUpDue = localTimeOf(
       DateTime.makeUnsafe(followUp?.next_due_at ?? ""),

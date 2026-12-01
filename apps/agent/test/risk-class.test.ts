@@ -260,15 +260,18 @@ const sideSessionCall = (
 });
 
 describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
-  it("runs a change call of an owner Side Session with the input of the model", () => {
-    expect(gateDecisionOf(sideSessionCall("owner", true))).toEqual({
-      _tag: "Run",
-    });
-  });
+  it.each(["owner", "untrusted"] as const)(
+    "runs a change call of an %s Side Session with the input that code writes, when the tool has one",
+    (trustLevel) => {
+      expect(gateDecisionOf(sideSessionCall(trustLevel, true))).toEqual({
+        _tag: "RunCodeWrittenInput",
+      });
+    }
+  );
 
-  it("runs a change call of an untrusted Side Session with the input that code writes, when the tool has one", () => {
-    expect(gateDecisionOf(sideSessionCall("untrusted", true))).toEqual({
-      _tag: "RunCodeWrittenInput",
+  it("runs a change call of an owner Side Session with the input of the model, when the tool has no code-written input", () => {
+    expect(gateDecisionOf(sideSessionCall("owner", false))).toEqual({
+      _tag: "Run",
     });
   });
 

@@ -115,21 +115,19 @@ export const sendsUntrustedDataElsewhere = ({
     .outsideDestinationsOf(input)
     .some((destination) => !sourceConnections.includes(destination));
 
-const untrustedChangeDecision = ({
+const changeDecision = ({
   tool,
+  input,
+  trustLevel,
   approvalMode,
-}: GatedCall): GateDecision =>
-  approvalMode !== "AskOwner" && tool.hasCodeWrittenInput
-    ? runCodeWrittenInput
-    : askReviewer;
-
-const changeDecision = (call: GatedCall): GateDecision => {
-  if (call.trustLevel === "owner" || call.tool.writesOnlyFromOwnerWords) {
+}: GatedCall): GateDecision => {
+  if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {
+    return runCodeWrittenInput;
+  }
+  if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;
   }
-  return call.tool.marksItsWorkUntrusted(call.input)
-    ? runMarkedUntrusted
-    : untrustedChangeDecision(call);
+  return tool.marksItsWorkUntrusted(input) ? runMarkedUntrusted : askReviewer;
 };
 
 const decisionOfClass: Readonly<
