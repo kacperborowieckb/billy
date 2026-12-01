@@ -4,6 +4,8 @@ const text = { type: "string" };
 
 const texts = { type: "array", items: text };
 
+const instant = { type: "string", format: "date-time" };
+
 const eventSchema = (
   properties: Record<string, unknown>,
   required: readonly string[]
@@ -16,6 +18,20 @@ const eventSchema = (
 const changing = { readOnlyHint: false, destructiveHint: false };
 
 export const fakeCalendarTools: readonly FakeMcpTool[] = [
+  {
+    name: "list_events",
+    description: "Returns events on the given calendar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        startTime: instant,
+        endTime: instant,
+        pageSize: { type: "integer", format: "int32" },
+        fullText: text,
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
   {
     name: "get_event",
     description: "Returns a single event on the given calendar.",

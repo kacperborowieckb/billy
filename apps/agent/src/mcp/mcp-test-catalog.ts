@@ -24,6 +24,12 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       name: "fetch",
       fingerprint: "xMHAAHKI4ndzJfPdkw8LnMBabO_YFYnJhv82UnlaZ5A",
       riskClass: "read",
+      idArguments: ["id"],
+    },
+    {
+      name: "list_changes",
+      fingerprint: "a0dUexh8Ew0PISn5URbj9OPq2kkvyHFfbzjiuBO-iC0",
+      riskClass: "read",
     },
     {
       name: "big_dump",

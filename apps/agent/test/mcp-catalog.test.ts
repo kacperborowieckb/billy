@@ -394,6 +394,7 @@ describe("the Risk Class of an MCP tool", () => {
   const expectedClasses: Readonly<Record<string, string>> = {
     search: "read",
     fetch: "read",
+    list_changes: "read",
     big_dump: "read",
     slow_read: "read",
     failing_read: "read",

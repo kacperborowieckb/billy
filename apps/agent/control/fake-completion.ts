@@ -59,3 +59,10 @@ export const toolResultOf = (
     ? last.content
     : undefined;
 };
+
+export const toolResultsOf = (
+  messages: (typeof ChatCompletionBodySchema.Type)["messages"]
+) =>
+  messages.flatMap(({ role, content }) =>
+    role === "tool" && typeof content === "string" ? [content] : []
+  );

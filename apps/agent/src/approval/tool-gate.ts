@@ -7,6 +7,7 @@ export interface GatedTool extends RiskClassified {
   readonly writesOnlyFromOwnerWords: boolean;
   readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
+  readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
 }
 
 export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
@@ -23,6 +24,7 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunCodeWrittenInput" }
   | { readonly _tag: "RunMarkedUntrusted" }
+  | { readonly _tag: "RunBoundedRead" }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | { readonly _tag: "Deny"; readonly reason: string };
 
@@ -35,6 +37,7 @@ export const untappedPaths = [
   "code_input",
   "marked_untrusted",
   "auto_review",
+  "bounded_read",
 ] as const;
 
 export type UntappedPath = (typeof untappedPaths)[number];
@@ -45,6 +48,7 @@ const untappedPathOfDecision: Readonly<
   Run: "risk_class",
   RunCodeWrittenInput: "code_input",
   RunMarkedUntrusted: "marked_untrusted",
+  RunBoundedRead: "bounded_read",
   AskReviewer: "auto_review",
   AskOwner: undefined,
   Deny: undefined,
@@ -79,6 +83,8 @@ const runCodeWrittenInput: SettledGateDecision = {
 };
 
 const runMarkedUntrusted: SettledGateDecision = { _tag: "RunMarkedUntrusted" };
+
+const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
@@ -152,15 +158,25 @@ const unattendedOutsideWriteDecision = ({
 }: GatedCall): SettledGateDecision =>
   approvalMode === "Propose" ? askOwner : blocked;
 
+const untrustedDataElsewhereDecision = (
+  { tool, input, approvalMode }: GatedCall,
+  riskClass: RiskClass
+): SettledGateDecision => {
+  if (riskClass === "read" && tool.sendsOnlyBoundedValues(input)) {
+    return runBoundedRead;
+  }
+  return approvalMode === "AskOwner"
+    ? askOwner
+    : callToAnotherConnectionWithoutOwner;
+};
+
 export const gateDecisionOf = (call: GatedCall): GateDecision => {
   const riskClass = call.tool.riskClassOf(call.input);
   if (call.approvalMode !== "AskOwner" && writesOutside(call, riskClass)) {
     return unattendedOutsideWriteDecision(call);
   }
   if (riskClass !== "blocked" && sendsUntrustedDataElsewhere(call)) {
-    return call.approvalMode === "AskOwner"
-      ? askOwner
-      : callToAnotherConnectionWithoutOwner;
+    return untrustedDataElsewhereDecision(call, riskClass);
   }
   return decisionOfClass[riskClass](call);
 };

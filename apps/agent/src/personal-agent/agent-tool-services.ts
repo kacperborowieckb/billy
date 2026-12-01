@@ -52,6 +52,8 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
     isSetUp: connections.isSetUp,
     states,
     copies,
+    readIds: yield* connections.readIds,
+    rememberReadIds: connections.rememberReadIds,
     hub: yield* McpHubPort,
     draftServerQuestion: drafting(yield* PendingApprovals),
     requestConnect: connections.requestConnect,

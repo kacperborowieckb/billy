@@ -31,6 +31,11 @@ export const answerCalendarTool = (
   name: string,
   args: Record<string, unknown>
 ) => {
+  if (name === "list_events") {
+    return textResult(
+      JSON.stringify({ events: events.map(({ summary }) => ({ summary })) })
+    );
+  }
   if (name !== "get_event") {
     return textResult(`ran ${name}`);
   }

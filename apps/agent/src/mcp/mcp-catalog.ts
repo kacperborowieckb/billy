@@ -66,6 +66,10 @@ const maxSummaryTemplateLength = 300;
 const maxModelNoteLength = 300;
 const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 
+const McpFieldNameSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(fieldNamePattern))
+);
+
 const McpToolNameSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(toolNamePattern))
 );
@@ -87,9 +91,7 @@ const McpCatalogToolSchema = Schema.Struct({
   riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
   riskClassBySelection: Schema.optionalKey(McpSelectedRiskClassSchema),
   ...mcpAlwaysAskFields,
-  confirmationArgument: Schema.optionalKey(
-    Schema.String.pipe(Schema.check(Schema.isPattern(fieldNamePattern)))
-  ),
+  confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
   modelNote: Schema.optionalKey(
     Schema.String.pipe(
@@ -115,12 +117,11 @@ const McpCatalogToolSchema = Schema.Struct({
   approvalRead: Schema.optionalKey(McpApprovalReadSchema),
   resultIds: Schema.optionalKey(
     Schema.Struct({
-      field: Schema.String.pipe(
-        Schema.check(Schema.isPattern(fieldNamePattern))
-      ),
+      field: McpFieldNameSchema,
       shape: McpIdShapeSchema,
     })
   ),
+  idArguments: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
 });
 
 export const McpCatalogEntrySchema = Schema.Struct({
@@ -235,6 +236,11 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         ...summaryProblemsOf(catalogId, tool),
         ...approvalReadProblemsOf(decoded.success, tool)
       );
+      if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
+        problems.push(
+          `${catalogId} declares id arguments for ${tool.name}, which has no pin`
+        );
+      }
       if (tool.resultIds !== undefined && tool.riskClass !== "read") {
         problems.push(
           `${catalogId} declares result ids for ${tool.name}, which is not a read tool`
