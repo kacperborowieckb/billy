@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { Channel } from "../../src/channels/channel.ts";
@@ -12,6 +12,7 @@ import {
   telegramParts,
   telegramTextLimit,
 } from "../../src/channels/telegram/telegram-send.ts";
+import { textMessageFrom } from "../../src/channels/telegram/update.ts";
 
 const fakeTelegramApi = (refuseFrom = Number.POSITIVE_INFINITY) => {
   const texts: string[] = [];
@@ -414,5 +415,42 @@ describe("Telegram Owner proof link", () => {
 
     expect(delivery._tag).toBe("Failed");
     expect(requested).toBe(false);
+  });
+});
+
+const decodedMessageOf = (replyFields: object) =>
+  Option.getOrThrow(
+    textMessageFrom({
+      update_id: 1,
+      message: {
+        message_id: 12,
+        date: 1_794_000_000,
+        chat: { id: 7, type: "private" },
+        from: { id: 7, is_bot: false },
+        text: "that one",
+        ...replyFields,
+      },
+    })
+  ).message;
+
+describe("Telegram replied-to message", () => {
+  it("gives the id of the message that a private text message replies to", () => {
+    const message = decodedMessageOf({
+      reply_to_message: { message_id: 9, text: "Follow-up set" },
+    });
+
+    expect(message.repliedToChannelMessageId).toBe("9");
+  });
+
+  it.each([
+    { name: "is no reply", replyFields: {} },
+    {
+      name: "replies to a message of another chat",
+      replyFields: { external_reply: { message_id: 9 } },
+    },
+  ])("gives no id when the message $name", ({ replyFields }) => {
+    expect(decodedMessageOf(replyFields)).not.toHaveProperty(
+      "repliedToChannelMessageId"
+    );
   });
 });

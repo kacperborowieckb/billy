@@ -53,6 +53,7 @@ import m0051 from "./20261130131108_newest_message/migration.sql";
 import m0052 from "./20261130171835_choice_proposals/migration.sql";
 import m0053 from "./20261201085311_profile_entry_source/migration.sql";
 import m0054 from "./20261201093307_identity_preset/migration.sql";
+import m0055 from "./20261201152437_replied_to_message/migration.sql";
 
 export default {
   migrations: {
@@ -111,5 +112,6 @@ export default {
     "20261130171835_choice_proposals": m0052,
     "20261201085311_profile_entry_source": m0053,
     "20261201093307_identity_preset": m0054,
+    "20261201152437_replied_to_message": m0055,
   },
 };

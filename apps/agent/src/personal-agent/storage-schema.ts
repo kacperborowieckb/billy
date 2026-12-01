@@ -38,6 +38,7 @@ export const inboxEvents = sqliteTable(
     channelUpdateId: text("channel_update_id"),
     conversationId: text("conversation_id"),
     channelMessageId: text("channel_message_id"),
+    repliedToChannelMessageId: text("replied_to_channel_message_id"),
     text: text("text"),
     forwardOrigin: text("forward_origin"),
     sentAt: text("sent_at"),
@@ -64,7 +65,7 @@ export const inboxEvents = sqliteTable(
     ),
     check(
       "inbox_events_fields_check",
-      sql`(${table.kind} = 'OwnerMessage' AND ${table.channel} IS NOT NULL AND ${table.channelUpdateId} IS NOT NULL AND ${table.conversationId} IS NOT NULL AND ${table.channelMessageId} IS NOT NULL AND ${table.text} IS NOT NULL AND ${table.sentAt} IS NOT NULL AND ${table.scheduleId} IS NULL AND ${table.dueAt} IS NULL AND ${table.pressId} IS NULL AND ${table.pendingApprovalId} IS NULL AND ${table.answer} IS NULL) OR (${table.kind} = 'ScheduleFired' AND ${table.scheduleId} IS NOT NULL AND ${table.dueAt} IS NOT NULL AND ${table.channel} IS NULL AND ${table.channelUpdateId} IS NULL AND ${table.conversationId} IS NULL AND ${table.channelMessageId} IS NULL AND ${table.text} IS NULL AND ${table.forwardOrigin} IS NULL AND ${table.sentAt} IS NULL AND ${table.pressId} IS NULL AND ${table.pendingApprovalId} IS NULL AND ${table.answer} IS NULL) OR (${table.kind} = 'ApprovalAnswered' AND ${table.channel} IS NOT NULL AND ${table.pressId} IS NOT NULL AND ${table.conversationId} IS NOT NULL AND ${table.channelMessageId} IS NOT NULL AND ${table.pendingApprovalId} IS NOT NULL AND ${table.answer} IS NOT NULL AND ${table.channelUpdateId} IS NULL AND ${table.text} IS NULL AND ${table.forwardOrigin} IS NULL AND ${table.sentAt} IS NULL AND ${table.scheduleId} IS NULL AND ${table.dueAt} IS NULL)`
+      sql`(${table.kind} = 'OwnerMessage' AND ${table.channel} IS NOT NULL AND ${table.channelUpdateId} IS NOT NULL AND ${table.conversationId} IS NOT NULL AND ${table.channelMessageId} IS NOT NULL AND ${table.text} IS NOT NULL AND ${table.sentAt} IS NOT NULL AND ${table.scheduleId} IS NULL AND ${table.dueAt} IS NULL AND ${table.pressId} IS NULL AND ${table.pendingApprovalId} IS NULL AND ${table.answer} IS NULL) OR (${table.kind} = 'ScheduleFired' AND ${table.scheduleId} IS NOT NULL AND ${table.dueAt} IS NOT NULL AND ${table.channel} IS NULL AND ${table.channelUpdateId} IS NULL AND ${table.conversationId} IS NULL AND ${table.channelMessageId} IS NULL AND ${table.repliedToChannelMessageId} IS NULL AND ${table.text} IS NULL AND ${table.forwardOrigin} IS NULL AND ${table.sentAt} IS NULL AND ${table.pressId} IS NULL AND ${table.pendingApprovalId} IS NULL AND ${table.answer} IS NULL) OR (${table.kind} = 'ApprovalAnswered' AND ${table.channel} IS NOT NULL AND ${table.pressId} IS NOT NULL AND ${table.conversationId} IS NOT NULL AND ${table.channelMessageId} IS NOT NULL AND ${table.pendingApprovalId} IS NOT NULL AND ${table.answer} IS NOT NULL AND ${table.channelUpdateId} IS NULL AND ${table.repliedToChannelMessageId} IS NULL AND ${table.text} IS NULL AND ${table.forwardOrigin} IS NULL AND ${table.sentAt} IS NULL AND ${table.scheduleId} IS NULL AND ${table.dueAt} IS NULL)`
     ),
   ]
 );
