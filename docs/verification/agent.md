@@ -702,6 +702,7 @@ Decision [0071](../decisions/0071-receipts.md), issue #459. `test/receipt-undo.t
 - A closed Open Loop is open again with its kind, and a new Schedule is cancelled. The message holds one "Undone" line, the stored inverse is marked undone, no Pending Approval exists, and one `undo` data point has the tool of the change that was put back.
 - A second undo of the same item is refused with its reason, and writes no second point.
 - An unknown id is refused. A Schedule that is done, a Schedule that is still active with another `changedAt` time, an Open Loop whose fields changed after the close, and an Open Loop with the same fields and another `lastCheckedAt` time are refused and stay as they are. After a refused undo, the item is not in the next Turn Context Block.
+- A follow-up with a Focus (#461) is cancelled by the undo, and its Receipt line is "Follow-up set".
 - A failed undo cannot end the Turn with `stay_silent` or `react`: code refuses it, so the Owner gets a reply.
 - When the replied-to message holds only items that cannot be undone any more, the block says so and does not present another item as "that".
 - The Turn Context Block lists the item with its id and its line. When the Owner message is a reply to the message that holds the item, the block names it. The system text names the undo tool.

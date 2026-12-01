@@ -225,6 +225,9 @@ type TurnLevelMetric = Exclude<
   | ModelStepMetric
   | FrictionMetric
   | ReceiptItemMetric
+  | UndoMetric
+  | StyleWriterRunMetric
+  | FollowUpFocusReviewMetric
 >;
 
 const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
@@ -271,6 +274,9 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
     return trustDataPointOf(metric);
   }
   return metric.kind === "receipt_item" ||
+    metric.kind === "undo" ||
+    metric.kind === "style_writer_run" ||
+    metric.kind === "follow_up_focus_review"
     ? trustDataPointOf({ ...metric, path: "", riskClass: undefined })
     : turnLevelDataPointOf(metric);
 };

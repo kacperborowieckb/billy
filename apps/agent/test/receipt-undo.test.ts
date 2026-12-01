@@ -374,6 +374,41 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     expect(lastPromptText()).not.toContain("u1: Done");
   });
 
+  it("cancels a follow-up with a Focus", async () => {
+    const userId = 8610;
+    const ownerId = await ownerInWarsaw(userId);
+    const { noteId } = await seedNoteAndReminder(ownerId);
+    scriptModel([
+      {
+        callTools: [
+          {
+            tool: setScheduleToolName,
+            input: {
+              action: { _tag: "RunPrompt", prompt: "PROMPT-OF-THE-MODEL" },
+              localDueTime: "2099-01-01T09:00",
+              openLoopIds: [noteId],
+              focus: "Ask if Anna answered",
+            },
+          },
+        ],
+      },
+      { say: "Saved." },
+    ]);
+    await say(userId, ownerId, { text: "Anna's dinner is Friday" });
+    expect(sentTexts()[0]).toContain("Follow-up set:");
+
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cancelled." }]);
+    await say(userId, ownerId, { text: "undo that" });
+
+    expect(sentTexts().at(-1)).toBe("Cancelled.\n\nUndone: Schedule cancelled");
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT state FROM schedules WHERE set_by = 'agent'"
+      )
+    ).toEqual([{ state: "cancelled" }]);
+  });
+
   it("lists the newest items in the context and names the item of the message that the Owner replies to", async () => {
     const userId = 8605;
     const ownerId = await ownerInWarsaw(userId);
