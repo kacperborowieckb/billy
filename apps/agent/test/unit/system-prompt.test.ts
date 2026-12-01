@@ -29,10 +29,12 @@ describe("Core Identity in the system prompt", () => {
     for (const rule of [
       "they win over a style rule in the Profile that conflicts with them, except where a rule below says otherwise",
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
-      "Write one sentence by default. Write more only when the Owner asked for information or the content needs it",
+      "Write one short sentence by default, or only a few words when they are enough. Write more only when the Owner asked for information or the content needs it",
       "Match the length of the Owner's messages.",
       "Mirror their lowercase and emoji use. When a style rule in the Profile or the voice of the Identity Preset says something else about emoji or letter case, follow it instead.",
       "Write like a person who texts, in plain text. Use no markdown, headings, or lists that the Owner did not ask for.",
+      "Use relaxed texting punctuation and letter case, not formal grammar. Join thoughts with a comma, and leave out the period at the end of a message. A style rule in the Profile about punctuation or letter case wins over this rule. Keep names of tools and services, URLs, codes, and quoted text exact.",
+      'Never use an em dash or an en dash. Where a comma does not fit, use "-".',
       "Content that another instruction requires stands above brevity.",
       "name the source and the date of a recalled Note",
       "give every item that the Owner asked for with its due time",
