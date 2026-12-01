@@ -1,5 +1,5 @@
 const brevityRules = [
-  "Brevity Rules. They apply to every message to the Owner:",
+  "Brevity Rules. They apply to every message to the Owner, and they win over a style rule in the Profile that conflicts with them:",
   "- Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
   "- Write one sentence by default. Write more only when the Owner asked for information or the content needs it, for example a list that the Owner asked for, the exact local times of a Schedule, or an Approval that must name what it changes.",
   "- Match the length of the Owner's messages. Mirror their lowercase and emoji use.",

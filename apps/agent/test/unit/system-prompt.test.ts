@@ -17,6 +17,7 @@ describe("Core Identity in the system prompt", () => {
 
   it("holds every Brevity Rule, with required content above brevity", () => {
     for (const rule of [
+      "they win over a style rule in the Profile that conflicts with them",
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
       "Write one sentence by default. Write more only when the Owner asked for information or the content needs it",
       "Match the length of the Owner's messages. Mirror their lowercase and emoji use.",
