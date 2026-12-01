@@ -1,0 +1,22 @@
+import type { SeedRequest } from "../../eval/eval-contract.ts";
+import { defaultIdentityPreset } from "../../src/preferences/identity-preset.ts";
+import type { EvalCase } from "./eval-case.ts";
+import type { OwnerLabel } from "./owner-label.ts";
+
+export const evalSeedOf = (
+  { seed, identityNotPicked }: EvalCase,
+  label: OwnerLabel
+): Omit<SeedRequest, "ownerId" | "conversationId"> => {
+  const caseSeed = label === "A" ? seed : undefined;
+  return {
+    ...(identityNotPicked === true
+      ? {}
+      : { identityPreset: defaultIdentityPreset }),
+    ...(caseSeed?.timeZone === undefined
+      ? {}
+      : { timeZone: caseSeed.timeZone }),
+    notes: caseSeed?.notes ?? [],
+    profile: caseSeed?.profile ?? [],
+    schedules: caseSeed?.schedules ?? [],
+  };
+};

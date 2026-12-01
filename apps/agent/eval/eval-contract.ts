@@ -11,6 +11,7 @@ import {
   profileEntryKinds,
   profileEntrySources,
 } from "../src/personal-agent/storage-values.ts";
+import { IdentityPresetSchema } from "../src/preferences/identity-preset.ts";
 import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
 import {
   LocalClockTimeSchema,
@@ -73,6 +74,7 @@ export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
   timeZone: Schema.optionalKey(NonEmptyString),
+  identityPreset: Schema.optionalKey(IdentityPresetSchema),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),

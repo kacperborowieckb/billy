@@ -1,0 +1,61 @@
+import { Effect, Schema } from "effect";
+
+import { quoted } from "../approval/approval-summary.ts";
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { Redactor } from "../tracing/redactor.ts";
+import {
+  identityPresetKeys,
+  IdentityPresetSchema,
+  identityPresetTexts,
+} from "./identity-preset.ts";
+import type { IdentityPreset } from "./identity-preset.ts";
+import type { OwnerPreferences } from "./owner-preferences.ts";
+
+export const setIdentityPresetToolName = "set_identity_preset";
+
+export const identityPresetNotChangedMessage =
+  "The Identity Preset was not changed. Tell the Owner that you could not change it.";
+
+export interface IdentityPresetToolServices {
+  readonly preferences: OwnerPreferences["Service"];
+  readonly progress: TurnProgress["Service"];
+  readonly redactor: Redactor["Service"];
+}
+
+const SetIdentityPresetInput = Schema.Struct({
+  preset: IdentityPresetSchema.pipe(
+    Schema.annotate({ description: "The Identity Preset to use from now on." })
+  ),
+});
+
+const voiceList = identityPresetKeys
+  .map((preset) => `${preset}: ${identityPresetTexts[preset].voice}`)
+  .join(" ");
+
+const actionLineOf = (preset: IdentityPreset) => {
+  const { title, sample } = identityPresetTexts[preset];
+  return `Set the Identity Preset to ${title}, for example ${quoted(sample)}`;
+};
+
+export const setIdentityPresetTool = (
+  { preferences, progress, redactor }: IdentityPresetToolServices,
+  eventId: string
+) =>
+  recordedTool(
+    { eventId, progress, redactor },
+    {
+      name: setIdentityPresetToolName,
+      riskClass: "change",
+      undoable: () => true,
+      resolve: ({ preset }) => Effect.succeed(preset),
+      approvalSummary: actionLineOf,
+      description: `Set the Identity Preset of the Owner: the voice of every message that you write. ${voiceList} A preset never changes the length of a message. Call it when the Owner asks in words to change how you sound, with the preset that fits the request best. It returns the preset, its voice, and whether it changed. Write your reply after the change in the returned voice.`,
+      inputSchema: SetIdentityPresetInput,
+      failureMessage: identityPresetNotChangedMessage,
+      work: Effect.fnUntraced(function* identityPresetEffect(preset) {
+        const result = yield* preferences.setIdentityPreset(preset, eventId);
+        return { ...result, voice: identityPresetTexts[result.preset].voice };
+      }),
+    }
+  );

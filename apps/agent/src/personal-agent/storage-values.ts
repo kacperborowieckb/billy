@@ -77,6 +77,7 @@ export const ownerPreferenceKeys = [
   "quiet_hours",
   "muted_proactive_messages",
   "proactive_message_budget",
+  "identity_preset",
 ] as const;
 
 export const ownerPreferenceSources = ["owner"] as const;

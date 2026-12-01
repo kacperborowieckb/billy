@@ -21,6 +21,7 @@ import type {
   DraftRequest,
   ProposalDraftRequest,
 } from "./draft-insert.ts";
+import { proposalWithActionExists } from "./offered-actions.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
 import {
   journalFieldsOf,
@@ -139,6 +140,9 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       .pipe(
         Effect.map((rows) => rows.map((row) => decodePendingApproval(row)))
       );
+
+  const hasProposalWithAction = (toolName: string) =>
+    proposalWithActionExists(database, toolName);
 
   const journalOpened = Effect.fnUntraced(function* journalOpened(
     turnEventId: string,
@@ -383,6 +387,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     draftProposal,
     settleApproved,
     forTurn,
+    hasProposalWithAction,
     openDrafts,
     dropDrafts,
     openUnconfirmedDrafts,

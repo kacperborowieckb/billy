@@ -30,6 +30,8 @@ const preferencesWith = (timeZone: string | undefined) =>
       proactiveMessageBudget: () => Effect.die("not used"),
       setProactiveMessageBudget: () => Effect.die("not used"),
       changeProactiveMutes: () => Effect.die("not used"),
+      identityPreset: Effect.die("not used"),
+      setIdentityPreset: () => Effect.die("not used"),
     })
   );
 

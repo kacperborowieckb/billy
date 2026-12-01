@@ -22,9 +22,10 @@ import type {
   EvalCase,
   OwnerEvent,
 } from "./eval-case.ts";
+import { evalSeedOf } from "./eval-seed.ts";
 import { evalWorkerClient } from "./eval-worker-client.ts";
 import { EvalWorkerFailed } from "./eval-worker-failed.ts";
-import { ownerLabelOf } from "./owner-label.ts";
+import { ownerLabelOf, ownerLabels } from "./owner-label.ts";
 import type { OwnerLabel } from "./owner-label.ts";
 import { TurnUnfinished } from "./turn-unfinished.ts";
 
@@ -233,18 +234,16 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         A: yield* addEvalOwner(),
         B: yield* addEvalOwner(),
       } satisfies Record<OwnerLabel, { ownerId: string; userId: number }>;
-      if (evalCase.seed !== undefined) {
-        yield* client.seed({
-          ownerId: owners.A.ownerId,
-          conversationId: String(owners.A.userId),
-          ...(evalCase.seed.timeZone === undefined
-            ? {}
-            : { timeZone: evalCase.seed.timeZone }),
-          notes: evalCase.seed.notes ?? [],
-          profile: evalCase.seed.profile ?? [],
-          schedules: evalCase.seed.schedules ?? [],
-        });
-      }
+      yield* Effect.forEach(
+        ownerLabels,
+        (label) =>
+          client.seed({
+            ownerId: owners[label].ownerId,
+            conversationId: String(owners[label].userId),
+            ...evalSeedOf(evalCase, label),
+          }),
+        { concurrency: 1, discard: true }
+      );
       const exchanges: Record<OwnerLabel, Exchange[]> = { A: [], B: [] };
       for (const event of evalCase.events) {
         const label = ownerLabelOf(event);

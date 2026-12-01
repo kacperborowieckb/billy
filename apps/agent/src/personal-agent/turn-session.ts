@@ -19,6 +19,11 @@ import {
 } from "../time/owner-current-time.ts";
 import { Conversation } from "./conversation.ts";
 import type { StoredConversationRow } from "./conversation.ts";
+import {
+  identityWithOfferWhenDue,
+  identityWithoutOffer,
+} from "./owner-identity.ts";
+import type { OwnerIdentity } from "./owner-identity.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
 import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
@@ -63,19 +68,21 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
 });
 
 const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
-  behavior: BehaviorConfig
+  behavior: BehaviorConfig,
+  identity: OwnerIdentity
 ) {
   const profile = yield* Profile;
   const connections = yield* McpConnections;
-  return ownerContextBlock(
-    yield* profile.read,
-    yield* ownerTimeZone(behavior),
-    {
+  return ownerContextBlock({
+    identity,
+    profile: yield* profile.read,
+    timeZone: yield* ownerTimeZone(behavior),
+    mcpConnections: {
       catalog: connections.catalog,
       isSetUp: connections.isSetUp,
       states: yield* connections.states,
-    }
-  );
+    },
+  });
 });
 
 const conversationRequest = Effect.fnUntraced(function* conversationRequest({
@@ -88,7 +95,10 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
 }: SessionRequestInput) {
   const conversation = yield* Conversation;
   const rows = yield* conversation.uncompactedRows;
-  const ownerContext = yield* ownerContextOf(behavior);
+  const ownerContext = yield* ownerContextOf(
+    behavior,
+    yield* identityWithOfferWhenDue
+  );
   const turnContext = turnContextBlock(
     yield* ownerCurrentTimeText(behavior),
     situation
@@ -151,7 +161,10 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     inputs,
     earlier,
   }: SessionRequestInput) {
-    const ownerContext = yield* ownerContextOf(behavior);
+    const ownerContext = yield* ownerContextOf(
+      behavior,
+      yield* identityWithoutOffer
+    );
     const block = yield* recordedRunBlockOr(
       eventId,
       newRunBlock(behavior, situation)

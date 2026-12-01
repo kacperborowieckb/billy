@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { decodeSetPreset } from "./fake-identity.ts";
 
 export const fakeOfferPrefix = "offer drop: ";
 export const fakeMenuOfferPrefix = "offer menu: ";
@@ -100,6 +101,10 @@ const tappedTextOf = (toolResult: string | undefined) => {
   if (Option.isSome(called)) {
     const { connection, tool, status } = called.value;
     return `Tapped: ${connection} ${tool} ${status}`;
+  }
+  const preset = decodeSetPreset(toolResult);
+  if (Option.isSome(preset)) {
+    return `Tapped: voice ${preset.value.preset}`;
   }
   return Option.match(decodeKept(toolResult), {
     onNone: () => "Tapped, but nothing changed.",

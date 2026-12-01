@@ -34,8 +34,10 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import {
   muteProactiveMessageToolName,
@@ -386,6 +388,16 @@ const cases: readonly ActionCase[] = [
     undoable: true,
     data: preference("proactive_message_budget"),
     changedTo: [["1"]],
+  },
+  {
+    name: "set the Identity Preset",
+    tool: setIdentityPresetToolName,
+    seed: [],
+    input: () => ({ preset: "sharp" }),
+    line: `Set the Identity Preset to Sharp, for example "${identityPresetTexts.sharp.sample}"`,
+    undoable: true,
+    data: preference("identity_preset"),
+    changedTo: [['"sharp"']],
   },
   {
     name: "mute the kind of an Open Loop",
