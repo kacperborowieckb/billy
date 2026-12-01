@@ -8,6 +8,7 @@ import type {
 import {
   trustLevels,
   profileEntryKinds,
+  profileEntrySources,
 } from "../../src/personal-agent/storage-values.ts";
 import { Count, owner, TextIncludesSchema } from "./check-fields.ts";
 import type { CheckOutcome } from "./check-outcome.ts";
@@ -57,6 +58,7 @@ const ProfileEntryMatchesCheckSchema = Schema.Struct({
   ...owner,
   textIncludes: TextIncludesSchema,
   kind: Schema.optionalKey(Schema.Literals(profileEntryKinds)),
+  source: Schema.optionalKey(Schema.Literals(profileEntrySources)),
 });
 
 const ProfileEntryCountCheckSchema = Schema.Struct({
@@ -226,15 +228,18 @@ export const evaluateCodeCheck = (
     }
     case "profile_entry_matches": {
       return {
-        label: `profile_entry_matches: a Profile entry${check.kind === undefined ? "" : ` of kind ${check.kind}`} includes ${quotedParts(check.textIncludes)}`,
+        label: `profile_entry_matches: a Profile entry${check.kind === undefined ? "" : ` of kind ${check.kind}`}${check.source === undefined ? "" : ` of source ${check.source}`} includes ${quotedParts(check.textIncludes)}`,
         passed: observation.profile.some(
           (entry) =>
             (check.kind === undefined || entry.kind === check.kind) &&
+            (check.source === undefined || entry.source === check.source) &&
             includesAll(entry.text, check.textIncludes)
         ),
         detail: listed(
           "Profile entry",
-          observation.profile.map((entry) => `${entry.kind}: ${entry.text}`),
+          observation.profile.map(
+            (entry) => `${entry.kind} (${entry.source}): ${entry.text}`
+          ),
           "Profile entries"
         ),
       };

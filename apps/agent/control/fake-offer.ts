@@ -69,6 +69,7 @@ const fakeProfileOffer = (ownerText: string, toolResult: string | undefined) =>
     ? offerOf("Remember it", "update_profile", {
         action: "add",
         kind: "fact",
+        source: "owner",
         text: ownerText.slice(fakeProfileOfferPrefix.length),
       })
     : say("I can remember it, tap the button.");

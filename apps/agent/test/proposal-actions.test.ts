@@ -323,7 +323,12 @@ const cases: readonly ActionCase[] = [
     name: "add to the Profile",
     tool: updateProfileToolName,
     seed: [],
-    input: () => ({ action: "add", kind: "fact", text: "Lives in Warsaw" }),
+    input: () => ({
+      action: "add",
+      kind: "fact",
+      source: "owner",
+      text: "Lives in Warsaw",
+    }),
     line: 'Add to the Profile: "Lives in Warsaw"',
     undoable: false,
     data: "SELECT text FROM profile_entries",
@@ -335,7 +340,12 @@ const cases: readonly ActionCase[] = [
     seed: [
       {
         tool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "Likes tea" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "Likes tea",
+        },
       },
     ],
     input: ({ entryId }) => ({
@@ -668,6 +678,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     const proposal = await offer({ userId, ownerId }, updateProfileToolName, {
       action: "add",
       kind: "fact",
+      source: "owner",
       text: "Lives in Warsaw",
     });
     const modelCalls = fakeModel.doGenerateCalls.length;
@@ -707,7 +718,12 @@ describe("each local change as an action", multiTurnTimeout, () => {
               actions: [
                 {
                   tool: updateProfileToolName,
-                  input: { action: "add", kind: "fact", text: "Likes tea" },
+                  input: {
+                    action: "add",
+                    kind: "fact",
+                    source: "owner",
+                    text: "Likes tea",
+                  },
                 },
               ],
             },
@@ -740,7 +756,12 @@ describe("each local change as an action", multiTurnTimeout, () => {
               actions: [
                 {
                   tool: updateProfileToolName,
-                  input: { action: "add", kind: "fact", text: "Likes tea" },
+                  input: {
+                    action: "add",
+                    kind: "fact",
+                    source: "owner",
+                    text: "Likes tea",
+                  },
                 },
                 {
                   tool: disconnectMcpConnectionToolName,

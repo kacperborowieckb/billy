@@ -69,7 +69,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Document**: something the agent writes, for itself or for the Owner. A Note is the main kind.
 - **Note**: a small, linked unit of memory with metadata: source, trust level, and the date it was last checked.
 - **Open Loop**: something that the Owner or the agent expects to come back to. Optional metadata on a Note: a kind (free text, for example task), a state (`open`, or `closed` with the reason `done`, `dropped`, or `replaced`), an optional due date, and (later) the Schedules that check on it. A fact has no Open Loop.
-- **Profile**: the short core facts and style rules about the Owner. The agent adds them to every Turn, and compaction never drops them.
+- **Profile**: the short core facts and style rules about the Owner. Each entry has a source: `owner` for a fact or a rule that the Owner states or asks to keep, `agent` for a Learned Style Rule. The agent adds them to every Turn, and compaction never drops them.
 - **Skill**: repeated work saved for reuse, with the tools it names. Loaded only when needed. Not built. The workflows spec ([#187](https://github.com/kacperborowieckb/billy/issues/187)) decides its first form.
 - **Journal**: the append-only log of every action and its result for one Owner. The agent reads it and cannot edit it.
 - **Journal Entry**: one record in the Journal.
@@ -88,6 +88,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Identity**: how Billy is one character in every message. It has three layers, from fixed to adaptive: the Core Identity, a voice that the Owner picks, and style rules that Billy learns (decision 0068). It is not a Channel Identity.
 - **Core Identity**: the fixed layer of the Identity, code-written text in the system prompt that is the same for every Owner. It names Billy and holds the Brevity Rules. No other layer changes it.
 - **Brevity Rules**: the part of the Core Identity that limits each message to the intent. They are in the prompt only: code does not count words and does not retry a long reply. Content that another instruction requires stands above them.
+- **Learned Style Rule**: the adaptive layer of the Identity, a short `style_rule` Profile entry of the source `agent` that Billy adds after a correction, a "less of this" about its style, or a repeated pattern (decision 0068). Only an Owner message Turn that is not `untrusted` adds one, and the Behavior Config caps their number (`maxLearnedStyleRules`). A style rule of the source `owner` wins over it, and the Brevity Rules win over both.
 - **Behavior Config**: the typed defaults for each Instance (quiet hours, budgets, proactivity limits, the default reaction, the Burst wait and restart limits, the token limits of Compaction, and the retention period of Traces).
 - **Owner Preferences**: values in the Personal Agent that override the Behavior Config for one Owner, for example Quiet Hours or a "less of this" reply. Each stored value records its source (`owner` now).
 - **Mute**: the Owner Preference from a "less of this" reply: the Open Loops of a Proactive Message, or their kind. A muted Open Loop gets no follow-up of its own and appears only in the Brief. "Less" means less often, not never; "stop" closes the Open Loop or cancels the Schedule. The Owner can undo it in the chat.

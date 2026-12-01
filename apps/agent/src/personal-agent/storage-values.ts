@@ -70,6 +70,8 @@ export const openLoopClosedReasons = ["done", "dropped", "replaced"] as const;
 
 export const profileEntryKinds = ["fact", "style_rule"] as const;
 
+export const profileEntrySources = ["owner", "agent"] as const;
+
 export const ownerPreferenceKeys = [
   "time_zone",
   "quiet_hours",

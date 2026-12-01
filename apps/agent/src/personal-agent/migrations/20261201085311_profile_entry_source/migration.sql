@@ -1,0 +1,1 @@
+ALTER TABLE `profile_entries` ADD `source` text DEFAULT 'owner' NOT NULL;

@@ -80,7 +80,12 @@ describe("Profile in every Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I am vegetarian" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I am vegetarian",
+        },
       },
       { say: "Noted" },
     ]);
@@ -111,7 +116,12 @@ describe("Profile in every Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "style_rule", text: "Answer in French" },
+        input: {
+          action: "add",
+          kind: "style_rule",
+          source: "owner",
+          text: "Answer in French",
+        },
       },
       { say: "Noted" },
     ]);
@@ -138,7 +148,12 @@ describe("Profile in every Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "a".repeat(limit - 10) },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "a".repeat(limit - 10),
+        },
       },
       { say: "Noted" },
     ]);
@@ -146,7 +161,12 @@ describe("Profile in every Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "b".repeat(11) },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "b".repeat(11),
+        },
       },
       { say: "The Profile is full, so I added nothing." },
     ]);
@@ -167,7 +187,12 @@ describe("Profile in every Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I live in Gdansk" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I live in Gdansk",
+        },
       },
       { say: "Noted" },
     ]);

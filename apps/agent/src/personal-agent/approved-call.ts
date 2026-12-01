@@ -45,9 +45,8 @@ const mainConversationToolsWith = Effect.fnUntraced(
     return {
       ...tools,
       ...mainConversationTools(
-        burst,
-        { ...(yield* agentToolServices), behavior },
-        eventId
+        { burst, eventId, addsLearnedStyleRules: false },
+        { ...(yield* agentToolServices), behavior }
       ),
     } satisfies AgentTools;
   }

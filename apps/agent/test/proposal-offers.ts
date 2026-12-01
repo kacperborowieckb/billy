@@ -15,6 +15,6 @@ export const offerToRemember = (name: string) =>
   offerOf(
     choice(name, {
       tool: updateProfileToolName,
-      input: { action: "add", kind: "fact", text: name },
+      input: { action: "add", kind: "fact", source: "owner", text: name },
     })
   );

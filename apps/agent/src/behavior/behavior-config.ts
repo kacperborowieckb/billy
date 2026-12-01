@@ -5,6 +5,7 @@ export interface BehaviorConfig {
   readonly maxToolSteps: number;
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
+  readonly maxLearnedStyleRules: number;
   readonly maxStoredToolResultCharacters: number;
   readonly mcpConnectTimeoutMillis: number;
   readonly mcpCallTimeoutMillis: number;
@@ -45,6 +46,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxToolSteps: 8,
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,
+  maxLearnedStyleRules: 5,
   maxStoredToolResultCharacters: 4000,
   mcpConnectTimeoutMillis: 30_000,
   mcpCallTimeoutMillis: 30_000,

@@ -11,6 +11,7 @@ import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { textOfAction } from "../src/schedule/schedule-action.ts";
 import type { Schedule } from "../src/schedule/schedule.ts";
@@ -142,9 +143,10 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
     (entry) =>
       profile.add({
         kind: entry.kind,
+        source: entry.source ?? "owner",
         text: entry.text,
         eventId: seedEventId,
-        characterLimit: defaultBehaviorConfig.maxProfileCharacters,
+        limits: profileLimitsOf(defaultBehaviorConfig),
       }),
     { discard: true }
   );
@@ -302,7 +304,11 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   return {
     pendingEventCount,
     notes: (yield* notes.list).map((note) => observedNote(note, now, timeZone)),
-    profile: (yield* profile.read).map(({ kind, text }) => ({ kind, text })),
+    profile: (yield* profile.read).map(({ kind, source, text }) => ({
+      kind,
+      source,
+      text,
+    })),
     toolCalls: observedToolCalls(turns),
     usage: (yield* usage.read).map(observedUsage),
     schedules: (yield* schedules.listActive).map((schedule) =>

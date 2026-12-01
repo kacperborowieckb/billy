@@ -631,7 +631,12 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptModel([
       {
         callTool: "update_profile",
-        input: { action: "add", kind: "fact", text: "Likes Osteria" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "Likes Osteria",
+        },
       },
       { say: "This waits for you." },
     ]);
