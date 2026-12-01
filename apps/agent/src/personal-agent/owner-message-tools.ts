@@ -53,6 +53,10 @@ import {
   updateProfileToolName,
 } from "../profile/update-profile-tool.ts";
 import {
+  undoReceiptItemTool,
+  undoReceiptItemToolName,
+} from "../receipt/undo-receipt-item-tool.ts";
+import {
   cancelScheduleTool,
   cancelScheduleToolName,
 } from "../schedule/cancel-schedule-tool.ts";
@@ -107,11 +111,18 @@ export const scheduleToolServicesOf = (
     preferences,
     notes,
     behavior,
+    undos,
     progress,
     redactor,
   }: Pick<
     OwnerMessageToolServices,
-    "behavior" | "notes" | "preferences" | "progress" | "redactor" | "schedules"
+    | "behavior"
+    | "notes"
+    | "preferences"
+    | "progress"
+    | "redactor"
+    | "schedules"
+    | "undos"
   >,
   turnOrigin: ScheduleToolServices["turnOrigin"]
 ): ScheduleToolServices => ({
@@ -122,6 +133,7 @@ export const scheduleToolServicesOf = (
     Effect.orDie
   ),
   mutedAmong: (noteIds) => mutedAmong({ preferences, notes }, noteIds),
+  undos,
   progress,
   redactor,
   maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
@@ -154,13 +166,14 @@ const callToolsOf = (
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
-  const { progress, redactor } = noteServices;
+  const { progress, redactor, undos } = noteServices;
   const scheduleServices = scheduleToolServicesOf(
     {
       schedules,
       preferences,
       notes: noteServices.notes,
       behavior,
+      undos,
       progress,
       redactor,
     },
@@ -237,6 +250,10 @@ const callToolsOf = (
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
     [changeScheduleToolName]: changeScheduleTool(scheduleServices, eventId),
     [cancelScheduleToolName]: cancelScheduleTool(scheduleServices, eventId),
+    [undoReceiptItemToolName]: undoReceiptItemTool(
+      { undos, schedules, notes: noteServices.notes, progress, redactor },
+      eventId
+    ),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
     [callMcpToolToolName]: callMcpToolTool(mcpServices, eventId),
     [connectMcpServerToolName]: connectMcpServerTool(mcpServices, eventId),

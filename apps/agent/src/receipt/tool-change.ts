@@ -53,20 +53,29 @@ export interface SavedItem {
   readonly savedAs: string;
 }
 
+export interface UndoneItem {
+  readonly ownerLine: string;
+  readonly undoneAs: string;
+  readonly undoneTool: string;
+}
+
 export interface ChangeReport {
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
+  readonly undoneItemsOf: (output: unknown) => readonly UndoneItem[];
 }
 
 export const changeReportOf = ({
   changeOf = changingNothing,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
+  undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
   changeOf,
   changeResultOf,
   savedItemsOf,
+  undoneItemsOf,
 });
 
 export const changeOfDeclared =

@@ -17,14 +17,29 @@ export const recordReceiptMetrics = Effect.fnUntraced(
     yield* Effect.forEach(
       receipt.value.items,
       (item) =>
-        metrics.record({
-          kind: "receipt_item",
-          ownerId,
-          eventId,
-          result: item.case,
-          tool: item.meteredTool,
-          connection: item.connection,
-        }),
+        metrics
+          .record({
+            kind: "receipt_item",
+            ownerId,
+            eventId,
+            result: item.case,
+            tool: item.meteredTool,
+            connection: item.connection,
+          })
+          .pipe(
+            Effect.andThen(
+              item.case === "undone"
+                ? metrics.record({
+                    kind: "undo",
+                    ownerId,
+                    eventId,
+                    result: "undone",
+                    tool: item.undoneTool,
+                    connection: item.connection,
+                  })
+                : Effect.void
+            )
+          ),
       { discard: true }
     );
   }

@@ -1,0 +1,157 @@
+import { Effect, Option, Schema } from "effect";
+
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { Notes } from "../notes/notes.ts";
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { Schedules } from "../schedule/schedules.ts";
+import type { Redactor } from "../tracing/redactor.ts";
+import { sequenceOfReceiptItemId } from "./change-undos.ts";
+import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
+import type { UndoneItem } from "./tool-change.ts";
+import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
+import type { InverseServices } from "./undo-inverse-state.ts";
+
+export const undoReceiptItemToolName = "undo_receipt_item";
+
+export const undoPutBackWords = [
+  "Schedule cancelled",
+  "Open Loop opened again",
+] as const;
+
+export const unknownReceiptItemMessage = `No change of a Receipt that can still be undone has this id, so nothing was put back. Use an id from the list of Receipt items in the Turn context. Never guess an id.`;
+
+export const alreadyUndoneMessage =
+  "This Receipt item was already undone, so nothing was put back. Tell the Owner that it is already undone.";
+
+export const changedSinceMessage =
+  "The state changed after this change, for example the Schedule fired or was changed, so nothing was put back. Tell the Owner that you cannot undo it.";
+
+export const undoNotCompletedMessage =
+  "Nothing was put back. Tell the Owner that you could not undo it.";
+
+const UndoInput = Schema.Struct({
+  itemId: Schema.String.pipe(
+    Schema.check(Schema.isPattern(/\S/u)),
+    Schema.annotate({
+      description:
+        "The id of the Receipt item to undo, from the list of Receipt items in the Turn context.",
+    })
+  ),
+});
+
+const UndoOutput = Schema.Struct({
+  undone: Schema.Literal(true),
+  itemId: Schema.String,
+  putBack: Schema.Literals(undoPutBackWords),
+  undoneTool: Schema.String,
+});
+
+const decodeOutput = Schema.decodeUnknownOption(UndoOutput);
+
+const undoneItemsOf = (output: unknown): readonly UndoneItem[] =>
+  Option.match(decodeOutput(output), {
+    onNone: () => [],
+    onSome: ({ itemId, putBack, undoneTool }) => [
+      {
+        ownerLine: `Undone: ${putBack}`,
+        undoneAs: `${putBack} (${itemId})`,
+        undoneTool,
+      },
+    ],
+  });
+
+export interface UndoToolServices {
+  readonly undos: ChangeUndos["Service"];
+  readonly schedules: Schedules["Service"];
+  readonly notes: Notes["Service"];
+  readonly progress: TurnProgress["Service"];
+  readonly redactor: Redactor["Service"];
+}
+
+const putBackOf = {
+  CancelSchedule: { putBack: "Schedule cancelled", undoneTool: "set_schedule" },
+  ReopenOpenLoop: {
+    putBack: "Open Loop opened again",
+    undoneTool: "close_open_loop",
+  },
+} as const;
+
+const runInverse = (
+  { schedules, notes }: InverseServices,
+  eventId: string,
+  { inverse }: RecordedUndo
+): Effect.Effect<boolean, unknown> => {
+  switch (inverse._tag) {
+    case "CancelSchedule": {
+      return schedules
+        .cancelIfUnchanged({
+          scheduleId: inverse.scheduleId,
+          changedAt: inverse.changedAt,
+          eventId,
+        })
+        .pipe(Effect.map(Option.isSome));
+    }
+    case "ReopenOpenLoop": {
+      return notes
+        .reopenOpenLoop({
+          ...closedOpenLoopOf(inverse),
+          eventId,
+          earlier: openOpenLoopOf(inverse),
+        })
+        .pipe(Effect.map(({ _tag }) => _tag === "Reopened"));
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
+export const undoReceiptItemTool = (
+  services: UndoToolServices,
+  eventId: string
+) =>
+  recordedTool(
+    {
+      eventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    },
+    {
+      name: undoReceiptItemToolName,
+      riskClass: "read",
+      description:
+        'Undo one change of a Receipt: code puts back the state from before that change and nothing else. Give the id of the Receipt item from the list in the Turn context. Use it when the Owner asks in words to undo a change that the Receipt shows, for example "undo that". It never asks the Owner to tap. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
+      inputSchema: UndoInput,
+      undoneItemsOf,
+      failureMessage: undoNotCompletedMessage,
+      work: Effect.fnUntraced(function* undoEffect({ itemId }) {
+        const sequence = sequenceOfReceiptItemId(itemId);
+        const recorded = Option.isNone(sequence)
+          ? Option.none<RecordedUndo>()
+          : yield* services.undos.find(sequence.value).pipe(Effect.orDie);
+        if (Option.isNone(recorded) || !recorded.value.listed) {
+          return yield* new ToolFailed({ message: unknownReceiptItemMessage });
+        }
+        if (recorded.value.undone) {
+          return yield* new ToolFailed({ message: alreadyUndoneMessage });
+        }
+        const done = yield* runInverse(services, eventId, recorded.value).pipe(
+          Effect.mapError(
+            () => new ToolFailed({ message: undoNotCompletedMessage })
+          )
+        );
+        if (!done) {
+          return yield* new ToolFailed({ message: changedSinceMessage });
+        }
+        yield* services.undos
+          .markUndone(recorded.value.itemSequence)
+          .pipe(Effect.orDie);
+        return {
+          undone: true as const,
+          itemId,
+          ...putBackOf[recorded.value.inverse._tag],
+        };
+      }),
+    }
+  );

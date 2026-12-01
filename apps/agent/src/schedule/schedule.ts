@@ -26,6 +26,7 @@ export interface Schedule {
   readonly openLoopIds: readonly string[];
   readonly nextDueAt: DateTime.Utc;
   readonly createdAt: DateTime.Utc;
+  readonly changedAt: DateTime.Utc;
   readonly repeat: Repeat | undefined;
   readonly state: (typeof scheduleStates)[number];
 }
@@ -93,6 +94,7 @@ export const toSchedule = (
   openLoopIds,
   nextDueAt: DateTime.makeUnsafe(row.nextDueAt),
   createdAt: DateTime.makeUnsafe(row.createdAt),
+  changedAt: DateTime.makeUnsafe(row.changedAt),
   repeat: repeatOf(row),
   state: row.state,
 });

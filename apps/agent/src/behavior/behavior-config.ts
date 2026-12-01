@@ -33,6 +33,7 @@ export interface BehaviorConfig {
   readonly pendingApprovalExpiryMillis: number;
   readonly maxProposalsPerRun: number;
   readonly maxReceiptItems: number;
+  readonly maxListedUndoItems: number;
   readonly autoReviewRecentOwnerMessages: number;
   readonly autoReviewTimeoutMillis: number;
   readonly autoReviewMaxRefusals: number;
@@ -80,6 +81,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   pendingApprovalExpiryMillis: 24 * 60 * 60 * 1000,
   maxProposalsPerRun: 3,
   maxReceiptItems: 5,
+  maxListedUndoItems: 5,
   autoReviewRecentOwnerMessages: 10,
   autoReviewTimeoutMillis: 45_000,
   autoReviewMaxRefusals: 3,

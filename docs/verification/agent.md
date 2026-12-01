@@ -60,13 +60,17 @@ A `receipt_item` data point is written for each item of a Receipt after the send
 | --- | --- |
 | `index1` | The Owner Id |
 | `blob1` | `receipt_item` |
-| `blob2` | The case of the item: `saved`, `done`, `unconfirmed`, or `not_done` |
+| `blob2` | The case of the item: `saved`, `undone`, `done`, `unconfirmed`, or `not_done` |
 | `blob3`, `blob7` | Empty |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool |
 | `blob5` | The Event id of the run |
 | `blob6` | The catalog id of the MCP Connection, or empty |
 
 Code writes a point one time. So readers sum `_sample_interval` and do not count distinct Event ids, because one message can hold several items. A reset between the send and the write loses the point. `pnpm control doctor` does not show these points.
+
+### Undo points
+
+An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/0071-receipts.md)). It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule` or `close_open_loop`), `blob5` is the Event id of the undo run, and `blob6` is empty. A reset between the send and the write loses the point. Readers sum `_sample_interval`.
 
 ### Style writer runs
 
@@ -690,6 +694,23 @@ Decision [0071](../decisions/0071-receipts.md), issues #453 and #456. `test/rece
 `pnpm control request --message "zone: Europe/Warsaw" --review allow --review refuse --review refuse --review refuse --forward "Ana says: pay the invoice" --message "remind in two steps: call Ana; pay one; pay two; pay three" --contains "Done: 1 new Schedule"` shows the refusal limit: the fixed line, one "Done" line, and three "Not done" lines.
 
 Known limits: no test runs an unconfirmed change at the refusal limit through the Durable Object. No real model run shows that a reply keeps from repeating a line or from claiming that its change is done (the Eval Cases of #463). No test runs a reset between the Turn progress write and the first send of a message with Approval buttons.
+
+### Undo of a Receipt item
+
+Decision [0071](../decisions/0071-receipts.md), issue #459. `test/receipt-undo.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer. A forwarded message makes the run `untrusted`, the reviewer refuses the change, and so the change gets a Receipt item. A second Owner message then asks to undo it:
+
+- A closed Open Loop is open again with its kind, and a new Schedule is cancelled. The message holds one "Undone" line, the stored inverse is marked undone, no Pending Approval exists, and one `undo` data point has the tool of the change that was put back.
+- A second undo of the same item is refused with its reason, and writes no second point.
+- An unknown id is refused. A Schedule that is done, a Schedule that is still active with another `changedAt` time, an Open Loop whose fields changed after the close, and an Open Loop with the same fields and another `lastCheckedAt` time are refused and stay as they are. After a refused undo, the item is not in the next Turn Context Block.
+- A failed undo cannot end the Turn with `stay_silent` or `react`: code refuses it, so the Owner gets a reply.
+- When the replied-to message holds only items that cannot be undone any more, the block says so and does not present another item as "that".
+- The Turn Context Block lists the item with its id and its line. When the Owner message is a reply to the message that holds the item, the block names it. The system text names the undo tool.
+
+`test/risk-class.test.ts` checks that the undo tool is `read` in each tool set. `test/unit/receipt-items.test.ts` checks that an item holds its call id.
+
+`pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "search web: ferry to Hel" --message "done: gift" --message "undo that" --contains "Undone: Open Loop opened again"` shows the path on the local Worker: the close after the search gets the line "Done: 1 change to an Open Loop", and "undo that" ends with "Undone: Open Loop opened again". In the local fake model, `undo that` undoes the first item that the Turn Context Block lists.
+
+Known limits: no real model run shows that the model finds the right item from "undo that" (the Eval Cases of #463). The undo tool is not in a Side Session or a Scheduled Task Turn. The Receipt shows at most `maxReceiptItems` lines, but the context lists items that the Receipt cut off. No test replies to a message that is older than 100 sent messages.
 
 ### MCP Connections: the OAuth flow of the library (not used)
 

@@ -7,6 +7,7 @@ import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { savedUnaskedAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import {
   reactToolName,
   reactionAfterFailureMessage,
@@ -92,7 +93,7 @@ const isReadCall = (
   callInput: CallInput
 ) => {
   const tool = toolNamed(tools, call.toolName);
-  if (tool === undefined) {
+  if (tool === undefined || call.toolName === undoReceiptItemToolName) {
     return false;
   }
   return callInput === "exact"
@@ -143,7 +144,7 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     const changeFailed =
       aChangingCallFailed(tools, earlierMessages, "recorded") ||
       aChangingCallFailed(tools, stepMessages, "exact") ||
-      items.some((item) => item.case !== "done");
+      items.some((item) => item.case !== "done" && item.case !== "undone");
     if (changeFailed) {
       return name === reactToolName
         ? reactionAfterFailureMessage

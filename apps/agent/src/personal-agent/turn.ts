@@ -43,6 +43,7 @@ import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
 import { restartOf, restartSection } from "./turn-restart.ts";
 import { mainConversation } from "./turn-session.ts";
+import { repliedToIdsOf, undoItemsSection } from "./undo-items-section.ts";
 
 interface TurnSettings {
   readonly behavior: BehaviorConfig;
@@ -126,6 +127,7 @@ const answer = (
     const channel = yield* Channel;
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
+    const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
     const ownerTools = ownerMessageTools(burst, { ...toolServices, behavior });
 
     yield* linkBurst(burst);
@@ -146,7 +148,11 @@ const answer = (
           ...preparation,
           listsUntrustedPendingApproval:
             openApprovals.listsUntrustedPendingApproval,
-          situation: [...openApprovals.situation, ...preparation.situation],
+          situation: [
+            ...openApprovals.situation,
+            ...undoItems,
+            ...preparation.situation,
+          ],
         }),
         traceOf: (model) => traceOf({ event, ...model }),
         restartSection,

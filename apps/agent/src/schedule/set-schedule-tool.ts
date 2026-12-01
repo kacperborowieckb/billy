@@ -200,6 +200,7 @@ export const setScheduleTool = (
 ) => {
   const {
     schedules,
+    undos,
     progress,
     redactor,
     maxActiveScheduledTasks,
@@ -254,7 +255,7 @@ export const setScheduleTool = (
         }),
       work: Effect.fnUntraced(function* storeScheduleEffect(
         { action, setBy, noteId, openLoopIds, due, timeZone },
-        { ownerApproval, followUpFocus }
+        { ownerApproval, followUpFocus, toolCallId }
       ) {
         const request = {
           action,
@@ -282,6 +283,19 @@ export const setScheduleTool = (
           return yield* new ToolFailed({
             message: scheduleChangedSinceSetMessage,
           });
+        }
+        if (!alreadySet) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "CancelSchedule",
+                scheduleId: stored.scheduleId,
+                changedAt: DateTime.formatIso(stored.changedAt),
+              },
+            })
+            .pipe(Effect.orDie);
         }
         return {
           ...scheduleOf(stored, timeZone),

@@ -86,6 +86,11 @@ export interface ReceiptItemMetric extends Omit<FrictionFields, "riskClass"> {
   readonly result: (typeof receiptCases)[number];
 }
 
+export interface UndoMetric extends Omit<FrictionFields, "riskClass"> {
+  readonly kind: "undo";
+  readonly result: "undone";
+}
+
 export interface StyleWriterRunMetric extends Omit<
   FrictionFields,
   "riskClass"
@@ -149,6 +154,7 @@ export type OperatorMetric =
       readonly latencyMillis: number;
     }
   | ReceiptItemMetric
+  | UndoMetric
   | StyleWriterRunMetric
   | FollowUpFocusReviewMetric
   | {
@@ -219,8 +225,6 @@ type TurnLevelMetric = Exclude<
   | ModelStepMetric
   | FrictionMetric
   | ReceiptItemMetric
-  | StyleWriterRunMetric
-  | FollowUpFocusReviewMetric
 >;
 
 const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
@@ -267,8 +271,6 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
     return trustDataPointOf(metric);
   }
   return metric.kind === "receipt_item" ||
-    metric.kind === "style_writer_run" ||
-    metric.kind === "follow_up_focus_review"
     ? trustDataPointOf({ ...metric, path: "", riskClass: undefined })
     : turnLevelDataPointOf(metric);
 };

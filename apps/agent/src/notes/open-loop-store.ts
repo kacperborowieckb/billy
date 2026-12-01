@@ -10,8 +10,12 @@ import { toNote } from "./note-row.ts";
 import { makeNoteRows } from "./note-rows.ts";
 import type { Note } from "./notes.ts";
 import type { OpenLoopChange } from "./open-loop-change.ts";
-import { dueAtOfOpenLoop } from "./open-loop.ts";
-import type { OpenLoopClosedReason } from "./open-loop.ts";
+import { dueAtOfOpenLoop, isSameOpenLoop } from "./open-loop.ts";
+import type {
+  OpenLoopClosed,
+  OpenLoopClosedReason,
+  OpenLoopOpen,
+} from "./open-loop.ts";
 
 export interface CloseOpenLoopRequest {
   readonly noteId: string;
@@ -19,9 +23,27 @@ export interface CloseOpenLoopRequest {
   readonly reason: OpenLoopClosedReason;
 }
 
+export interface ReopenOpenLoopRequest {
+  readonly noteId: string;
+  readonly eventId: string;
+  readonly closed: OpenLoopClosed;
+  readonly closedCheckedAt: string;
+  readonly earlier: OpenLoopOpen;
+}
+
+export type ClosedOpenLoopCheck = Pick<
+  ReopenOpenLoopRequest,
+  "noteId" | "closed" | "closedCheckedAt"
+>;
+
+export type OpenLoopReopen =
+  | { readonly _tag: "Reopened"; readonly note: Note }
+  | { readonly _tag: "ChangedSince" };
+
 export interface OpenLoopClose {
   readonly note: Note;
   readonly alreadyClosed: boolean;
+  readonly openedAs: OpenLoopOpen | undefined;
 }
 
 export interface OpenLoopPageRequest {
@@ -88,7 +110,11 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
     const current = yield* ownNote(noteId);
     const { openLoop } = current;
     if (yield* closedInEvent(current, request)) {
-      return { note: current, alreadyClosed: true } satisfies OpenLoopClose;
+      return {
+        note: current,
+        alreadyClosed: true,
+        openedAs: undefined,
+      } satisfies OpenLoopClose;
     }
     if (openLoop?._tag !== "Open") {
       return yield* new NoOpenLoop({ noteId });
@@ -102,8 +128,45 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
       noteId,
       reason,
     });
-    return { note, alreadyClosed: false } satisfies OpenLoopClose;
+    return {
+      note,
+      alreadyClosed: false,
+      openedAs: openLoop,
+    } satisfies OpenLoopClose;
   });
+
+  const isUnchangedSinceClose = Effect.fnUntraced(
+    function* isUnchangedSinceClose({
+      noteId,
+      closed,
+      closedCheckedAt,
+    }: ClosedOpenLoopCheck) {
+      const current = yield* ownNote(noteId);
+      return (
+        current.openLoop !== undefined &&
+        isSameOpenLoop(current.openLoop, closed) &&
+        current.lastCheckedAt === closedCheckedAt
+      );
+    }
+  );
+
+  const writeReopen = Effect.fnUntraced(function* writeReopen(
+    request: ReopenOpenLoopRequest
+  ) {
+    const { noteId, eventId, earlier } = request;
+    if (!(yield* isUnchangedSinceClose(request))) {
+      return { _tag: "ChangedSince" } satisfies OpenLoopReopen;
+    }
+    const note = yield* changeNote(noteId, { openLoop: earlier });
+    yield* journalOpenLoopChange(eventId, noteId, {
+      openLoop: earlier,
+      record: "OpenLoopOpened",
+    });
+    return { _tag: "Reopened", note } satisfies OpenLoopReopen;
+  });
+
+  const reopenOpenLoop = (request: ReopenOpenLoopRequest) =>
+    database.transaction(() => writeReopen(request));
 
   const closeOpenLoop = (request: CloseOpenLoopRequest) =>
     database.transaction(() => writeClose(request));
@@ -148,6 +211,8 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
     journalOpenLoopChange,
     closedInEvent,
     closeOpenLoop,
+    reopenOpenLoop,
+    isUnchangedSinceClose,
     listOpenLoops,
     openLoopsAmong,
   };
