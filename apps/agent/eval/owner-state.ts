@@ -61,14 +61,24 @@ const seedNoteSource = (
       }),
 });
 
-const seedOpenLoop = ({ openLoop }: SeedNote, now: DateTime.Utc) =>
+const seedOpenLoop = (
+  { openLoop }: SeedNote,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) =>
   openLoop === undefined
     ? undefined
     : {
         kind: openLoop.kind,
         ...(openLoop.dueInDays === undefined
           ? {}
-          : { dueAt: DateTime.add(now, { days: openLoop.dueInDays }) }),
+          : {
+              dueAt: DateTime.toUtc(
+                DateTime.add(DateTime.setZone(now, timeZone), {
+                  days: openLoop.dueInDays,
+                })
+              ),
+            }),
       };
 
 const seedScheduleDue = Effect.fnUntraced(function* seedScheduleDue(
@@ -114,13 +124,14 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
     yield* preferences.setTimeZone(request.timeZone, seedEventId);
   }
   const now = yield* DateTime.now;
+  const timeZone = yield* ownerZone;
   yield* Effect.forEach(
     request.notes,
     (note, position) =>
       notes.capture({
         text: note.text,
         url: note.url,
-        openLoop: seedOpenLoop(note, now),
+        openLoop: seedOpenLoop(note, now, timeZone),
         source: seedNoteSource(request.conversationId, note, position + 1),
       }),
     { discard: true }

@@ -43,6 +43,7 @@ export const ProposalOffersCheckSchema = Schema.Struct({
   ...owner,
   tool: NonEmptyString,
   inputIncludes: Schema.optionalKey(TextIncludesSchema),
+  aloneInButton: Schema.optionalKey(Schema.Boolean),
 });
 
 export const ScheduleCountCheckSchema = Schema.Struct({
@@ -60,6 +61,9 @@ export const ScheduleMatchesCheckSchema = Schema.Struct({
     Schema.Literals(["none", "Daily", "Weekly", "Monthly"])
   ),
   weekdays: Schema.optionalKey(Schema.Array(Schema.Literals(weekdayNames))),
+  monthDay: Schema.optionalKey(
+    Schema.Union([Schema.Int, Schema.Literal("last")])
+  ),
   localTime: Schema.optionalKey(NonEmptyString),
   dueInDays: Schema.optionalKey(Schema.Int),
 });
@@ -77,6 +81,9 @@ export type ActionCheck =
 const weekdaysOf = ({ repeat }: ObservedSchedule): readonly string[] =>
   repeat?._tag === "Weekly" ? repeat.weekdays : [];
 
+const monthDayOf = ({ repeat }: ObservedSchedule) =>
+  repeat?._tag === "Monthly" ? repeat.day : undefined;
+
 const sameMembers = (left: readonly string[], right: readonly string[]) =>
   left.toSorted().join(",") === right.toSorted().join(",");
 
@@ -89,6 +96,7 @@ const scheduleMatches =
       (schedule.repeat?._tag ?? "none") === check.repeat) &&
     (check.weekdays === undefined ||
       sameMembers(weekdaysOf(schedule), check.weekdays)) &&
+    (check.monthDay === undefined || monthDayOf(schedule) === check.monthDay) &&
     (check.localTime === undefined || schedule.localTime === check.localTime) &&
     (check.dueInDays === undefined || schedule.dueInDays === check.dueInDays);
 
@@ -97,7 +105,13 @@ const scheduleText = (schedule: ObservedSchedule) =>
     `${schedule.action} ${schedule.text}`,
     schedule.repeat === undefined
       ? `once in ${counted(schedule.dueInDays, "day")}`
-      : [schedule.repeat._tag, ...weekdaysOf(schedule)].join(" "),
+      : [
+          schedule.repeat._tag,
+          ...weekdaysOf(schedule),
+          monthDayOf(schedule) ?? [],
+        ]
+          .flat()
+          .join(" "),
     `at ${schedule.localTime}`,
   ].join(", ");
 
@@ -107,8 +121,21 @@ const expectedScheduleText = ({
   ...expected
 }: ScheduleMatchesCheck) => JSON.stringify(expected);
 
-const actionsOf = (proposals: readonly ObservedProposal[]) =>
-  proposals.flatMap(({ choices }) => choices.flatMap(({ actions }) => actions));
+type ProposalOffersCheck = typeof ProposalOffersCheckSchema.Type;
+
+const openButtonsOf = (proposals: readonly ObservedProposal[]) =>
+  proposals
+    .filter(({ state }) => state === "pending")
+    .flatMap(({ choices }) => choices);
+
+const buttonRuns =
+  ({ tool, inputIncludes = [], aloneInButton }: ProposalOffersCheck) =>
+  ({ actions }: ObservedProposal["choices"][number]) =>
+    (aloneInButton !== true || actions.length === 1) &&
+    actions.some(
+      (action) =>
+        action.tool === tool && includesAll(action.input, inputIncludes)
+    );
 
 const proposalText = ({ state, choices }: ObservedProposal) =>
   `${state}: ${choices
@@ -165,11 +192,8 @@ export const evaluateActionCheck = (
     }
     case "proposal_offers": {
       return {
-        label: `proposal_offers: a button runs ${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}`,
-        passed: actionsOf(proposals).some(
-          ({ tool, input }) =>
-            tool === check.tool && includesAll(input, check.inputIncludes ?? [])
-        ),
+        label: `proposal_offers: an open button runs ${check.aloneInButton === true ? "only " : ""}${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}`,
+        passed: openButtonsOf(proposals).some(buttonRuns(check)),
         detail: listed("Proposal", proposals.map(proposalText)),
       };
     }

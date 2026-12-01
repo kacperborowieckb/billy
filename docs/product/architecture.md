@@ -68,7 +68,7 @@ A fork extends the agent through these interfaces, each one an Effect Layer:
 
 - **Channel:** receive and send.
 - **Skill:** tools, prompts, and an optional Schedule.
-- **Behavior Config:** texting style, Quiet Hours, Budgets, proactivity limits.
+- **Behavior Config:** Quiet Hours, Budgets, proactivity limits.
 
 ## Workspace layout
 

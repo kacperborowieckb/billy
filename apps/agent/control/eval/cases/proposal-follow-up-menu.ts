@@ -26,16 +26,22 @@ export default {
     {
       check: "proposal_offers",
       tool: "close_open_loop",
+      aloneInButton: true,
     },
     {
       check: "proposal_offers",
       tool: "set_schedule",
+      aloneInButton: true,
       inputIncludes: ["T10:00"],
     },
     {
       check: "open_loop",
       noteIncludes: ["tax"],
       state: "open",
+    },
+    {
+      check: "schedule_count",
+      equals: 0,
     },
     {
       check: "failed_tool_calls",

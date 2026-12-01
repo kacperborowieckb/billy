@@ -217,7 +217,9 @@ describe("Trace pointers", () => {
     expect(storedText).toContain("Second words");
     expect(storedText).not.toContain("First words");
     expect(storedText).not.toContain("[Owner context]");
-    expect(storedText).not.toContain("You are the Owner's Personal Agent");
+    expect(storedText).not.toContain(
+      "You are Billy, the Owner's Personal Agent"
+    );
   });
 
   it("holds the hashes, no rows, and the run block of a Side Session", async () => {

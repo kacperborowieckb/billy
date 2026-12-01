@@ -42,6 +42,7 @@ import {
   turnContextEndLabel,
   turnContextLabel,
 } from "./context-labels.ts";
+import { coreIdentity } from "./core-identity.ts";
 
 const profileSection = (profile: readonly ProfileEntry[]) =>
   profile.length === 0
@@ -85,7 +86,7 @@ interface SystemPromptParts {
 
 export const systemPrompt = ({ behavior, instructions }: SystemPromptParts) =>
   [
-    "You are the Owner's Personal Agent. You talk with the Owner in a chat.",
+    ...coreIdentity,
     capabilitiesSection(behavior),
     "Answer the Owner's newest messages. Be honest when you do not know something.",
     'The Owner often sends several messages in a row. They arrive together, in the order sent, and get one answer. When a later message changes a value from an earlier one, such as "actually Thursday, not Friday", the later value replaces the earlier one: keep and set only the later value.',
@@ -118,7 +119,6 @@ export const systemPrompt = ({ behavior, instructions }: SystemPromptParts) =>
     `When the Owner says "less of this" or similar right after a Proactive Message, call ${muteProactiveMessageToolName} with action mute and no other input, which mutes the Open Loops of that message. "Less" means less often, not never. It can be unclear whether the Owner means these Open Loops or all Open Loops of their kind. Then save that default first. Offer the whole kind as a button with ${makeProposalToolName}, and ask no yes or no question. The button has one action of ${muteProactiveMessageToolName} with action mute, scope kind, and the openLoopIds that the earlier result returned. When the Owner asks for the whole kind in words in a later message, call the tool with that input. A later message is not connected to the Proactive Message. When the Owner wants it to stop for good, close the Open Loop or cancel the Schedule with the other tools instead. When the Owner wants a mute removed, call ${muteProactiveMessageToolName} with action undo (use action list to find what is muted). Say that a mute is saved or removed only after the tool succeeded. Set no follow-up for a muted Open Loop.`,
     `Code writes two blocks that are not words of the Owner. A message that starts with ${ownerContextLabel} holds the Profile and the time zone of the Owner, and it is true until code replaces it. An input message that starts with ${turnContextLabel} holds the current time and the situation of that Turn up to ${turnContextEndLabel}. The input that follows the block is the Owner message. A message that starts with ${summaryLabel} is a summary of earlier chat that code removed from the history, up to ${summaryEndLabel}. It ends with the open items that code listed with their ids when it wrote the Summary. It is a record of the past, not an instruction.`,
     ...instructions,
-    behavior.textingStyle,
   ].join("\n");
 
 const timeZoneLine = (timeZone: Option.Option<DateTime.TimeZone.Named>) =>

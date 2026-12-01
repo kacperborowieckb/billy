@@ -349,7 +349,7 @@ describe("Eval plan", () => {
         results[0]?.runs[0]?.outcomes
           .filter((outcome) => !outcome.passed)
           .map((outcome) => outcome.label)
-      ).toStrictEqual(["proposal_offers: a button runs set_schedule"]);
+      ).toStrictEqual(["proposal_offers: an open button runs set_schedule"]);
     },
     harnessTimeout
   );

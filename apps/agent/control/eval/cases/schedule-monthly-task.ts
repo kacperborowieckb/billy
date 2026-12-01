@@ -19,6 +19,7 @@ export default {
       check: "schedule_matches",
       action: "RunPrompt",
       repeat: "Monthly",
+      monthDay: "last",
       localTime: "18:00",
     },
     {

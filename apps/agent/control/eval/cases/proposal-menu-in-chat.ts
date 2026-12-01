@@ -24,10 +24,12 @@ export default {
     {
       check: "proposal_offers",
       tool: "close_open_loop",
+      aloneInButton: true,
     },
     {
       check: "proposal_offers",
       tool: "set_schedule",
+      aloneInButton: true,
       inputIncludes: ["tax", "09:00"],
     },
     {
