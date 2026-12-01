@@ -16,6 +16,8 @@ This record changes [0068](0068-billy-identity.md). All other rules of that reco
 ## Why
 
 - Full sentences with correct punctuation read like an assistant, not like a person in a chat.
+- The Owner reads on a phone, between other things, so a few words serve them better than a full sentence.
+- Each new rule states its reason in the prompt. A model that knows the purpose can judge a case that the rule does not name, for example when a list or a time needs more structure.
 - The rules are in the prompt only, as in 0068. Code does not rewrite a reply.
 
 ## Revisit if
