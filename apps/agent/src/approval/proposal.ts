@@ -6,6 +6,7 @@ import {
   isPendingApprovalId,
   pendingApprovalIdLength,
 } from "./pending-approval-id.ts";
+import { riskClasses } from "./risk-class.ts";
 
 export const maxChoicesPerProposal = 5;
 
@@ -19,6 +20,7 @@ export const ProposedActionSchema = Schema.Struct({
   summary: Schema.String,
   ownerSummary: Schema.optionalKey(Schema.String),
   expectedFingerprint: Schema.optionalKey(Schema.String),
+  riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
   quick: Schema.Boolean,
 });
 

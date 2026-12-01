@@ -20,6 +20,7 @@ import { serverAnswerResultLine } from "../src/personal-agent/approval-result-tu
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
+  fakeMetrics,
   fakeModel,
   fakeTelegram,
   resetFakes,
@@ -337,6 +338,18 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
         },
       }),
     ]);
+    expect(fakeMetrics.frictionDataPoints.map(({ blobs }) => blobs)).toEqual([
+      [
+        "approval_answer",
+        "approved",
+        "button",
+        "search",
+        expect.any(String),
+        testMcpCatalogId,
+        "read",
+        question.pending_approval_id,
+      ],
+    ]);
   });
 
   it("sends decline on Decline, and the reply Turn gets the denial of the service as failed text inside the markers", async () => {
@@ -350,6 +363,9 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
     });
     const prompt = promptText();
     expect(prompt).toContain("with decline");
+    expect(
+      fakeMetrics.frictionDataPoints.map(({ blobs }) => blobs?.slice(0, 3))
+    ).toEqual([["approval_answer", "rejected", "button"]]);
     expect(prompt).toContain(
       JSON.stringify(
         markUntrustedContent(

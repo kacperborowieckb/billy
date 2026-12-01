@@ -1,5 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 
+import type { RiskClass } from "../approval/risk-class.ts";
+import type { UntappedPath } from "../approval/tool-gate.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { proactiveOutcomes } from "../personal-agent/storage-values.ts";
@@ -9,6 +11,11 @@ import type {
   PlannedMiss,
   SessionTask,
 } from "../personal-agent/storage-values.ts";
+import { frictionKinds } from "./friction-values.ts";
+import type {
+  ApprovalAnswerPath,
+  ApprovalAnswerResult,
+} from "./friction-values.ts";
 import { noEarlierCallMinutes, noPlannedMiss } from "./hit-rate-values.ts";
 
 export const turnMetricResults = [
@@ -48,8 +55,32 @@ export interface ModelStepMetric {
   readonly plannedMiss: PlannedMiss | undefined;
 }
 
+interface FrictionFields {
+  readonly ownerId: OwnerId;
+  readonly eventId: string;
+  readonly subjectId: string;
+  readonly tool: string;
+  readonly connection: string;
+  readonly riskClass: RiskClass | undefined;
+}
+
+export interface ApprovalAnswerMetric extends FrictionFields {
+  readonly kind: "approval_answer";
+  readonly result: ApprovalAnswerResult;
+  readonly path: ApprovalAnswerPath;
+}
+
+export interface UntappedCallMetric extends FrictionFields {
+  readonly kind: "untapped_call";
+  readonly result: "ran";
+  readonly path: UntappedPath;
+}
+
+export type FrictionMetric = ApprovalAnswerMetric | UntappedCallMetric;
+
 export type OperatorMetric =
   | ModelStepMetric
+  | FrictionMetric
   | {
       readonly kind: "turn";
       readonly ownerId: OwnerId;
@@ -134,6 +165,25 @@ const modelStepDataPointOf = (
   ],
 });
 
+const isFrictionMetric = (metric: OperatorMetric): metric is FrictionMetric =>
+  frictionKinds.some((kind) => kind === metric.kind);
+
+const frictionDataPointOf = (
+  metric: FrictionMetric
+): AnalyticsEngineDataPoint => ({
+  indexes: [metric.ownerId],
+  blobs: [
+    metric.kind,
+    metric.result,
+    metric.path,
+    metric.tool,
+    metric.eventId,
+    metric.connection,
+    metric.riskClass ?? "",
+    metric.subjectId,
+  ],
+});
+
 const outcomeAndFailureBlobs = (metric: OperatorMetric) => {
   if (metric.kind === "turn") {
     return [metric.outcome ?? "", metric.failureKind ?? ""];
@@ -146,6 +196,9 @@ const outcomeAndFailureBlobs = (metric: OperatorMetric) => {
 const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   if (metric.kind === "model_step") {
     return modelStepDataPointOf(metric);
+  }
+  if (isFrictionMetric(metric)) {
+    return frictionDataPointOf(metric);
   }
   const usage = metric.kind === "turn" ? metric.usage : undefined;
   return {

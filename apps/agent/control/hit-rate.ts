@@ -1,10 +1,19 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { turnModelTasks } from "../src/personal-agent/storage-values.ts";
 import {
   cacheLifetimeMinutes,
   noPlannedMiss,
 } from "../src/tracing/hit-rate-values.ts";
+import {
+  QueriedCount,
+  readOperatorMetric,
+  unreadableMetricLabel,
+} from "./operator-metric-query.ts";
+import type {
+  OperatorMetricRead,
+  OperatorMetricSourceResult,
+} from "./operator-metric-query.ts";
 
 export const hitRateWindowHours = 24;
 
@@ -22,14 +31,6 @@ export const stepGroups = [
 ] as const;
 
 type StepGroupName = (typeof stepGroups)[number]["name"];
-
-export interface HitRateSource {
-  readonly accountId: string;
-  readonly apiToken: string;
-  readonly apiBaseUrl: string;
-  readonly dataset: string;
-  readonly fetch: typeof fetch;
-}
 
 export interface StepGroupTokens {
   readonly inputTokens: number;
@@ -49,79 +50,6 @@ export interface HitRateFinding {
   readonly label: string;
 }
 
-const defaultApiBaseUrl = "https://api.cloudflare.com/client/v4";
-
-export type HitRateSourceResult =
-  | { readonly _tag: "NotConfigured" }
-  | { readonly _tag: "Invalid"; readonly reason: string }
-  | { readonly _tag: "Ready"; readonly source: HitRateSource };
-
-const isDatasetName = Schema.is(
-  Schema.String.pipe(Schema.check(Schema.isPattern(/^[a-z0-9_]+$/u)))
-);
-
-const loopbackHosts: ReadonlySet<string> = new Set([
-  "127.0.0.1",
-  "localhost",
-  "[::1]",
-]);
-
-const TokenSafeApiUrl = Schema.URLFromString.pipe(
-  Schema.check(
-    Schema.makeFilter(
-      (url: URL) =>
-        url.protocol === "https:" ||
-        (url.protocol === "http:" && loopbackHosts.has(url.hostname))
-    )
-  )
-);
-
-const tokenMayGoTo = (apiBaseUrl: string) =>
-  Option.isSome(Schema.decodeUnknownOption(TokenSafeApiUrl)(apiBaseUrl));
-
-const invalid = (reason: string): HitRateSourceResult => ({
-  _tag: "Invalid",
-  reason,
-});
-
-export const hitRateSourceOf = (
-  environment: Readonly<Record<string, string | undefined>>,
-  dataset: string | undefined,
-  fetchImplementation: typeof fetch = fetch
-): HitRateSourceResult => {
-  const accountId = environment.CLOUDFLARE_ACCOUNT_ID;
-  const apiToken = environment.CLOUDFLARE_API_TOKEN;
-  if (
-    accountId === undefined ||
-    accountId === "" ||
-    apiToken === undefined ||
-    apiToken === ""
-  ) {
-    return { _tag: "NotConfigured" };
-  }
-  if (dataset === undefined || !isDatasetName(dataset)) {
-    return invalid(
-      "the OPERATOR_METRICS binding in wrangler.jsonc has no dataset name of lowercase letters, digits, and underscores"
-    );
-  }
-  const apiBaseUrl = environment.CLOUDFLARE_API_BASE_URL ?? defaultApiBaseUrl;
-  if (!tokenMayGoTo(apiBaseUrl)) {
-    return invalid(
-      "CLOUDFLARE_API_BASE_URL must use https (http only for a loopback address)"
-    );
-  }
-  return {
-    _tag: "Ready",
-    source: {
-      accountId,
-      apiToken,
-      apiBaseUrl,
-      dataset,
-      fetch: fetchImplementation,
-    },
-  };
-};
-
 export const hitRateQuery = (dataset: string) =>
   [
     "SELECT if(double6 >= 2, 'in_turn', 'cross_turn') AS step_group,",
@@ -136,28 +64,19 @@ export const hitRateQuery = (dataset: string) =>
     "GROUP BY step_group",
   ].join(" ");
 
-const TokenCount = Schema.Union([Schema.Number, Schema.NumberFromString]);
-
-const HitRateRowsSchema = Schema.Struct({
-  data: Schema.Array(
-    Schema.Struct({
-      step_group: Schema.Literals(["in_turn", "cross_turn"]),
-      input_tokens: TokenCount,
-      cached_tokens: TokenCount,
-    })
-  ),
+const HitRateRowSchema = Schema.Struct({
+  step_group: Schema.Literals(["in_turn", "cross_turn"]),
+  input_tokens: QueriedCount,
+  cached_tokens: QueriedCount,
 });
 
 const noTokens: StepGroupTokens = { inputTokens: 0, cachedTokens: 0 };
 
-const unreadable = (reason: string): HitRateResult => ({
-  _tag: "Unreadable",
-  reason,
-});
-
-const measuredOf = (rows: typeof HitRateRowsSchema.Type): HitRateResult => {
+const measuredOf = (
+  rows: readonly (typeof HitRateRowSchema.Type)[]
+): HitRateResult => {
   const tokensOf = (name: StepGroupName): StepGroupTokens => {
-    const row = rows.data.find((candidate) => candidate.step_group === name);
+    const row = rows.find((candidate) => candidate.step_group === name);
     return row === undefined
       ? noTokens
       : { inputTokens: row.input_tokens, cachedTokens: row.cached_tokens };
@@ -171,47 +90,17 @@ const measuredOf = (rows: typeof HitRateRowsSchema.Type): HitRateResult => {
   };
 };
 
-const queryHitRate = (source: HitRateSource) =>
-  Effect.tryPromise(async () => {
-    const response = await source.fetch(
-      `${source.apiBaseUrl}/accounts/${source.accountId}/analytics_engine/sql`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${source.apiToken}` },
-        body: hitRateQuery(source.dataset),
-      }
-    );
-    return response.ok
-      ? {
-          status: response.status,
-          body: (await response.json()) as unknown,
-        }
-      : { status: response.status, body: undefined };
-  }).pipe(
-    Effect.flatMap(({ status, body }) =>
-      body === undefined
-        ? Effect.succeed(unreadable(`HTTP ${status}`))
-        : Schema.decodeUnknownEffect(HitRateRowsSchema)(body).pipe(
-            Effect.map(measuredOf),
-            Effect.orElseSucceed(() =>
-              unreadable("the answer has an unknown shape")
-            )
-          )
-    ),
-    Effect.orElseSucceed(() => unreadable("the request failed"))
-  );
+const hitRateOfRead = (
+  read: OperatorMetricRead<readonly (typeof HitRateRowSchema.Type)[]>
+): HitRateResult => (read._tag === "Read" ? measuredOf(read.rows) : read);
 
 export const readHitRate = (
-  configured: HitRateSourceResult
-): Effect.Effect<HitRateResult> => {
-  if (configured._tag === "NotConfigured") {
-    return Effect.succeed({ _tag: "NotConfigured" });
-  }
-  if (configured._tag === "Invalid") {
-    return Effect.succeed(unreadable(configured.reason));
-  }
-  return queryHitRate(configured.source);
-};
+  configured: OperatorMetricSourceResult
+): Effect.Effect<HitRateResult> =>
+  readOperatorMetric(configured, {
+    sqlOf: hitRateQuery,
+    rowSchema: HitRateRowSchema,
+  }).pipe(Effect.map(hitRateOfRead));
 
 const percent = (ratio: number) => `${(ratio * 100).toFixed(1)}%`;
 
@@ -225,7 +114,7 @@ export const hitRateFindings = (
     return [
       {
         ok: false,
-        label: `The Operator metric could not be read: ${result.reason}`,
+        label: unreadableMetricLabel(result.reason),
       },
     ];
   }

@@ -20,6 +20,7 @@ import {
   encodeApprovalOrigin,
   ownerMessageBurstOrigin,
 } from "./approval-origin.ts";
+import { riskClasses } from "./risk-class.ts";
 
 export const pendingApprovals = sqliteTable(
   "pending_approvals",
@@ -44,6 +45,7 @@ export const pendingApprovals = sqliteTable(
     result: text("result"),
     reviewerReason: text("reviewer_reason"),
     expectedFingerprint: text("expected_fingerprint"),
+    riskClass: text("risk_class", { enum: riskClasses }),
     ownerSummary: text("owner_summary"),
     serverQuestion: text("server_question"),
     serverAnswer: text("server_answer"),

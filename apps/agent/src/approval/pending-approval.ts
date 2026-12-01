@@ -19,6 +19,7 @@ import {
   ProposalOfferSchema,
   toolNamesOfOffer,
 } from "./proposal.ts";
+import { riskClasses } from "./risk-class.ts";
 
 const sharedFields = {
   pendingApprovalId: Schema.String,
@@ -42,6 +43,7 @@ export const CallApprovalSchema = Schema.Struct({
   summary: Schema.String,
   ownerSummary: Schema.NullOr(Schema.String),
   expectedFingerprint: Schema.NullOr(Schema.String),
+  riskClass: Schema.NullOr(Schema.Literals(riskClasses)),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
   serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
 });

@@ -27,6 +27,8 @@ import type {
   ServerQuestion,
 } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { reportingUntappedRun } from "./untapped-run.ts";
+import type { UntappedRunObserver } from "./untapped-run.ts";
 
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{
   readonly message: string;
@@ -68,7 +70,11 @@ export interface AgentTool extends GatedTool {
     frozenInput: unknown,
     approved: ApprovedCall
   ) => Effect.Effect<unknown, ToolFailed>;
-  readonly toAiSdkTool: (runEffect: RunToolEffect, gate: ToolInputGate) => Tool;
+  readonly toAiSdkTool: (
+    runEffect: RunToolEffect,
+    gate: ToolInputGate,
+    ranWithoutTap?: UntappedRunObserver
+  ) => Tool;
 }
 
 export type AgentTools = Readonly<Record<string, AgentTool>>;
@@ -304,26 +310,44 @@ interface GatedRun<Input> {
   readonly modelStepKey: number;
 }
 
+interface RunGate extends Pick<RiskClassified, "riskClassOf"> {
+  readonly decisionOf: ToolInputGate;
+  readonly ranWithoutTap: UntappedRunObserver | undefined;
+}
+
 const gatedRun = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  gate: ToolInputGate,
+  { decisionOf, riskClassOf, ranWithoutTap }: RunGate,
   { input, ...call }: GatedRun<Input>
 ) => {
-  const decision = gate(input);
+  const decision = decisionOf(input);
   if (decision._tag === "Deny") {
     return Effect.fail(new ToolFailed({ message: decision.reason }));
   }
-  const { codeWrittenInput } = definition;
-  return definition.execute(
-    codeWrittenInput !== undefined && decision._tag === "RunCodeWrittenInput"
-      ? codeWrittenInput(input)
-      : input,
-    {
-      ...call,
-      markedUntrusted: decision._tag === "RunMarkedUntrusted",
-      ownerApproval: undefined,
-    }
-  );
+  const { codeWrittenInput, approvedRunOutcomeOf } = definition;
+  return definition
+    .execute(
+      codeWrittenInput !== undefined && decision._tag === "RunCodeWrittenInput"
+        ? codeWrittenInput(input)
+        : input,
+      {
+        ...call,
+        markedUntrusted: decision._tag === "RunMarkedUntrusted",
+        ownerApproval: undefined,
+      }
+    )
+    .pipe(
+      reportingUntappedRun({
+        decision,
+        call: {
+          toolCallId: call.toolCallId,
+          input,
+          riskClass: riskClassOf(input),
+        },
+        ranWithoutTap,
+        approvedRunOutcomeOf,
+      })
+    );
 };
 
 export const agentTool = <Input, Output>(
@@ -370,7 +394,7 @@ export const agentTool = <Input, Output>(
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
-    toAiSdkTool: (runEffect, gate) =>
+    toAiSdkTool: (runEffect, gate, ranWithoutTap) =>
       definition.riskClass === "blocked"
         ? blockedAiSdkTool(definition, runEffect)
         : tool<Input, unknown, Record<string, unknown>>({
@@ -378,11 +402,15 @@ export const agentTool = <Input, Output>(
             inputSchema: definition.inputSchema,
             execute: (input: Input, { toolCallId, messages }) =>
               runEffect(
-                gatedRun(definition, gate, {
-                  input,
-                  toolCallId,
-                  modelStepKey: messages.length,
-                })
+                gatedRun(
+                  definition,
+                  {
+                    decisionOf: gate,
+                    riskClassOf: classified.riskClassOf,
+                    ranWithoutTap,
+                  },
+                  { input, toolCallId, modelStepKey: messages.length }
+                )
               ),
           }),
   };

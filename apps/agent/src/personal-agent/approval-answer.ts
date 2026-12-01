@@ -37,6 +37,7 @@ import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { runApprovedCall, turnToolsOf } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { Conversation } from "./conversation.ts";
+import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import {
@@ -67,6 +68,7 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
 });
 
 interface AnsweredPress {
+  readonly ownerId: OwnerId;
   readonly settings: ApprovalAnswerSettings;
   readonly event: ApprovalAnsweredEvent;
   readonly approval: PendingApproval;
@@ -95,10 +97,7 @@ const answerPending = Effect.fnUntraced(function* answerPending({
       pendingApprovalId,
       step: "answer_lost_to_another_press",
     });
-    return {
-      toRun: Option.none<PendingApproval>(),
-      outcome: Option.none<RecordedOutcome>(),
-    };
+    return Option.none();
   }
   const outcome = yield* recordOutcomeOfProposalAnswer({
     approval,
@@ -108,14 +107,37 @@ const answerPending = Effect.fnUntraced(function* answerPending({
   });
   if (!match.runsCalls) {
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
-    return { toRun: Option.none<PendingApproval>(), outcome };
+    return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
   }
   if (isChoiceProposal(approval)) {
     const actionRuns = yield* ProposalActionRuns;
     yield* actionRuns.start(pendingApprovalId, 0);
   }
-  return { toRun: yield* pendingApprovals.byId(pendingApprovalId), outcome };
+  return Option.some({
+    toRun: yield* pendingApprovals.byId(pendingApprovalId),
+    outcome,
+  });
 });
+
+const answerResultOf = ({ runsCalls, run }: MatchedPress) =>
+  runsCalls && run.serverAnswer?.answer.action !== "decline"
+    ? "approved"
+    : "rejected";
+
+const recordButtonAnswerMetric = ({
+  ownerId,
+  event,
+  approval,
+  match,
+}: AnsweredPress) =>
+  recordApprovalAnswerMetric({
+    ownerId,
+    eventId: event.eventId,
+    approval,
+    selectedChoice: match.selectedChoice,
+    result: answerResultOf(match),
+    path: "button",
+  });
 
 interface RunningCall {
   readonly eventId: string;
@@ -178,9 +200,12 @@ const answerThenRunCalls = Effect.fnUntraced(function* answerThenRunCalls(
   press: AnsweredPress
 ) {
   const { database } = yield* AgentStorage;
-  const { toRun, outcome } = yield* database.transaction(() =>
-    answerPending(press)
-  );
+  const answered = yield* database.transaction(() => answerPending(press));
+  if (Option.isNone(answered)) {
+    return Option.none<RecordedOutcome>();
+  }
+  yield* recordButtonAnswerMetric(press);
+  const { toRun, outcome } = answered.value;
   if (Option.isNone(toRun)) {
     return outcome;
   }
@@ -214,10 +239,9 @@ const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
 });
 
 const answerAndRun = Effect.fnUntraced(function* answerAndRun(
-  settings: ApprovalAnswerSettings,
-  event: ApprovalAnsweredEvent,
-  approval: PendingApproval
+  unmatched: Omit<AnsweredPress, "match">
 ) {
+  const { settings, event, approval } = unmatched;
   const { database } = yield* AgentStorage;
   const match = pressMatchOf(event, approval);
   if (match._tag === "OtherKind") {
@@ -227,7 +251,7 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
     });
     return Option.none<RecordedOutcome>();
   }
-  const press = { settings, event, approval, match };
+  const press = { ...unmatched, match };
   if (match.runsCalls && (yield* hasExternalEffect(settings, approval))) {
     return yield* answerThenRunCalls(press);
   }
@@ -311,7 +335,12 @@ const answerPress = Effect.fnUntraced(function* answerPress(
     }
     return false;
   }
-  const outcome = yield* answerAndRun(settings, event, approval.value);
+  const outcome = yield* answerAndRun({
+    ownerId,
+    settings,
+    event,
+    approval: approval.value,
+  });
   if (Option.isSome(outcome)) {
     yield* recordOutcomeMetric(ownerId, outcome.value);
   }

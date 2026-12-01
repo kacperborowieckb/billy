@@ -94,7 +94,12 @@ describe("the choice Proposal migration", () => {
     );
 
     expect(after).toEqual(
-      before.map((row) => ({ ...row, proposal: null, selected_choice: null }))
+      before.map((row) => ({
+        ...row,
+        proposal: null,
+        selected_choice: null,
+        risk_class: null,
+      }))
     );
     expect(broken).toBe("refused");
   });

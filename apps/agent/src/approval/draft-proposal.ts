@@ -211,6 +211,7 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
       summary,
       ...(ownerSummary === undefined ? {} : { ownerSummary }),
       ...(expectedFingerprint === undefined ? {} : { expectedFingerprint }),
+      riskClass,
       quick:
         tool.isUndoable(input) &&
         tool.hasExternalEffect !== true &&
