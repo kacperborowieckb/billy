@@ -92,6 +92,14 @@ const storedPresetOf = (ownerId: string) =>
     "SELECT value, source FROM owner_preferences WHERE key = 'identity_preset'"
   );
 
+const journalRecordsOf = async (ownerId: string, kind: string) => {
+  const rows = await rowsOf<{ record: string }>(
+    ownerId,
+    `SELECT record FROM journal_entries WHERE kind = '${kind}' ORDER BY sequence`
+  );
+  return rows.map((row) => JSON.parse(row.record));
+};
+
 const presetChoice = (preset: IdentityPreset) =>
   choice(identityPresetTexts[preset].title, {
     tool: setIdentityPresetToolName,
@@ -247,6 +255,13 @@ describe(
       ]);
       await say({ userId: 9606, ownerId, text: "hi" });
 
+      expect(await proposalsOf(ownerId)).toMatchObject([
+        {
+          state: "pending",
+          proposal: expect.stringContaining('"toolName":"update_profile"'),
+        },
+      ]);
+
       await say({ userId: 9606, ownerId, text: "hello again" });
 
       expect(lastOwnerContext()).toContain(identityNotPickedLine);
@@ -265,9 +280,10 @@ describe(
       scriptModel([setPreset("cheeky"), { say: "Cheeky now." }]);
       await say({ userId: 9607, ownerId, text: "switch to Cheeky" });
 
-      expect(await scheduledRunContext(ownerId)).toContain(
-        identityPresetTexts.cheeky.voice
-      );
+      const withChoice = await scheduledRunContext(ownerId);
+
+      expect(withChoice).toContain(identityPresetTexts.cheeky.voice);
+      expect(withChoice).not.toContain(identityNotPickedLine);
     });
   }
 );
@@ -301,13 +317,9 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(toolOutputOf(setIdentityPresetToolName)).toContain(
       identityPresetTexts.sharp.voice
     );
-    const journal = await rowsOf<{ record: string }>(
-      ownerId,
-      "SELECT record FROM journal_entries WHERE kind = 'OwnerPreferenceChanged'"
-    );
-    expect(journal.map((row) => JSON.parse(row.record))).toMatchObject([
-      { preference: "identity_preset", value: "sharp" },
-    ]);
+    expect(
+      await journalRecordsOf(ownerId, "OwnerPreferenceChanged")
+    ).toMatchObject([{ preference: "identity_preset", value: "sharp" }]);
   });
 
   it("stores the default preset when the Owner picks it, so code stops asking", async () => {
@@ -347,6 +359,9 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
 
     await say({ userId: 9615, ownerId, text: "thanks" });
 
+    expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
+      { toolName: setIdentityPresetToolName, answer: "refuse" },
+    ]);
     expect(await storedPresetOf(ownerId)).toEqual([]);
     expect(await proposalsOf(ownerId)).toEqual([]);
   });
@@ -358,6 +373,9 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
 
     await say({ userId: 9616, ownerId, text: "be more serious" });
 
+    expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
+      { toolName: setIdentityPresetToolName, answer: "allow" },
+    ]);
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"sharp"', source: "owner" },
     ]);
@@ -429,13 +447,27 @@ describe("the Identity Preset migration", () => {
         )
       );
       return state.storage.sql
-        .exec("SELECT key, value FROM owner_preferences ORDER BY key")
+        .exec(
+          "SELECT key, value, source, source_event_id, changed_at FROM owner_preferences ORDER BY key"
+        )
         .toArray();
     });
 
     expect(rows).toEqual([
-      { key: "identity_preset", value: '"sharp"' },
-      { key: "time_zone", value: '"Europe/Warsaw"' },
+      {
+        key: "identity_preset",
+        value: '"sharp"',
+        source: "owner",
+        source_event_id: "event-new",
+        changed_at: "2026-01-02T00:00:00.000Z",
+      },
+      {
+        key: "time_zone",
+        value: '"Europe/Warsaw"',
+        source: "owner",
+        source_event_id: "event-old",
+        changed_at: "2026-01-01T00:00:00.000Z",
+      },
     ]);
   });
 });

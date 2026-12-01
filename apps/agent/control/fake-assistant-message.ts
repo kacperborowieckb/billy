@@ -131,10 +131,10 @@ export const fakeAssistantMessage = (
   if (isFakeBriefMove(ownerText)) {
     return fakeBriefMoveMessage(toolResult, systemText);
   }
-  if (isFakePreferenceMessage(ownerText)) {
-    return fakePreferenceMessage(ownerText, toolResult, systemText);
-  }
   const request = withoutBurstLabel(ownerText);
+  if (isFakePreferenceMessage(request)) {
+    return fakePreferenceMessage(request, toolResult, systemText);
+  }
   if (isFakeScheduleRequest(request)) {
     return fakeScheduleMessage(request, toolResult, systemText);
   }
