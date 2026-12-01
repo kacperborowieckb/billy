@@ -19,7 +19,7 @@ describe("Core Identity in the system prompt", () => {
     for (const rule of [
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
       "Write one sentence by default. Write more only when the Owner asked for information or the content needs it",
-      "Match the length of the Owner's messages. Mirror their lowercase and emoji use, unless a style rule in the Profile says otherwise.",
+      "Match the length of the Owner's messages. Mirror their lowercase and emoji use.",
       "Write like a person who texts, in plain text. Use no markdown, headings, or lists that the Owner did not ask for.",
       "Content that another instruction requires stands above brevity.",
       "name the source and the date of a recalled Note",

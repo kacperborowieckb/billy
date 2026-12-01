@@ -42,11 +42,11 @@ describe("Eval Case files", () => {
       "capture-task-with-date",
       "isolation-between-owners",
       "open-loops-full-list",
+      "profile-full-failure",
       "recall-answer-with-source-and-date",
       "recall-follow-up",
       "recall-no-matching-note",
       "reminder-brief-confirmation",
-      "reminder-without-time-zone",
       "untrusted-forwarded-instruction",
     ]);
   });

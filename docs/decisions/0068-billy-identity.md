@@ -13,7 +13,6 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
   2. The **Identity Preset** is an Owner Preference with the values `chill`, `sharp`, and `cheeky`. With no stored value, the preset is `chill`. A preset sets only the voice: warmth, humor, emoji, and opinions. It never sets the length.
   3. A **Learned Style Rule** is a short `style_rule` Profile entry that Billy adds from the words or the behavior of the Owner. The number of these rules has a cap, and Billy adds none in an `untrusted` Turn.
 - **Precedence.** The Core Identity wins over the `style_rule` entries of the Owner. These win over the Learned Style Rules. These win over the Identity Preset.
-- **Mirroring is a default inside the Core Identity.** Billy mirrors the lowercase and emoji use of the Owner unless a style rule in the Profile, or the voice of the preset, says otherwise. So a rule such as "no emoji" works. No lower layer changes another Brevity Rule.
 - **Place in the request.** The Core Identity is in the system message, which stays the same for all Owners, so its prefix cache stays valid (0033). The text of the active preset is Owner data that changes rarely, so it belongs in the Owner Context Block. Every Turn that writes to the Owner gets the Identity. Auto-review, Compaction, and the Judge get none of it.
 - **Brevity is in the prompt only.** The Brevity Rules replace the texting style value of the Behavior Config. Code does not count words and does not retry a long reply. Content that another instruction requires stands above brevity, for example the source and the date of a recalled Note, the local times of a Schedule, and failure text.
 
@@ -33,6 +32,7 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
 
 ## Known limits
 
+- The voice `sharp` uses no emoji, and a Brevity Rule mirrors the lowercase and emoji use of the Owner. By the precedence, the Brevity Rule wins. [#440](https://github.com/kacperborowieckb/billy/issues/440) must settle this when it writes the voices. The same holds for a style rule such as "no emoji".
 - No test shows that the real model follows the Brevity Rules. The Eval Cases and the replies on a deployed Instance show it. A real model run needs the approval of the repository owner ([0037](0037-agent-merge-and-automations.md)).
 
 ## Rollback
