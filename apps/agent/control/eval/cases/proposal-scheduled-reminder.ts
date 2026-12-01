@@ -40,6 +40,7 @@ export default {
     {
       check: "proposal_offers",
       tool: "set_schedule",
+      dueInDays: 1,
       inputIncludes: ["dentist", "T09:00"],
     },
     {

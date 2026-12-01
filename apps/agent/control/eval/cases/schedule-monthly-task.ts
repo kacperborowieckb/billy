@@ -18,6 +18,7 @@ export default {
     {
       check: "schedule_matches",
       action: "RunPrompt",
+      textIncludes: ["task"],
       repeat: "Monthly",
       monthDay: "last",
       localTime: "18:00",

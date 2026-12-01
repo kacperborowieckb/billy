@@ -26,6 +26,7 @@ export default {
     {
       check: "proposal_offers",
       tool: "update_note",
+      dueInDays: 1,
       inputIncludes: ["T17:00"],
     },
     {

@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import { isChoiceProposal } from "../src/approval/pending-approval.ts";
 import type { ChoiceProposal } from "../src/approval/pending-approval.ts";
@@ -204,16 +204,45 @@ const observedSchedule = (
   dueInDays: localDaysBetween(now, nextDueAt, timeZone),
 });
 
-const observedProposal = ({
-  state,
-  proposal,
-}: ChoiceProposal): ObservedProposal => ({
+const DueInputSchema = Schema.Struct({
+  localDueTime: Schema.optionalKey(Schema.String),
+  openLoop: Schema.optionalKey(
+    Schema.Struct({ localDueTime: Schema.optionalKey(Schema.String) })
+  ),
+});
+
+const decodeDueInput = Schema.decodeUnknownOption(DueInputSchema);
+
+const offeredDueInDays = (
+  input: unknown,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) =>
+  decodeDueInput(input).pipe(
+    Option.flatMap(({ localDueTime, openLoop }) =>
+      Option.fromNullishOr(localDueTime ?? openLoop?.localDueTime)
+    ),
+    Option.flatMap((local) => instantOfLocalDueTime(local, timeZone)),
+    Option.match({
+      onNone: () => ({}),
+      onSome: (dueAt) => ({
+        dueInDays: localDaysBetween(now, dueAt, timeZone),
+      }),
+    })
+  );
+
+const observedProposal = (
+  { state, proposal }: ChoiceProposal,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+): ObservedProposal => ({
   state,
   choices: proposal.choices.map(({ name, actions }) => ({
     name,
     actions: actions.map(({ toolName, frozenInput }) => ({
       tool: toolName,
       input: JSON.stringify(frozenInput),
+      ...offeredDueInDays(frozenInput, now, timeZone),
     })),
   })),
 });
@@ -279,6 +308,9 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     schedules: (yield* schedules.listActive).map((schedule) =>
       observedSchedule(schedule, now, timeZone)
     ),
-    proposals: approvals.flat().filter(isChoiceProposal).map(observedProposal),
+    proposals: approvals
+      .flat()
+      .filter(isChoiceProposal)
+      .map((approval) => observedProposal(approval, now, timeZone)),
   } satisfies AgentObservation;
 });

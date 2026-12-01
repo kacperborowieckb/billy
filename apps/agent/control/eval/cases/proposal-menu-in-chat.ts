@@ -29,6 +29,7 @@ export default {
     {
       check: "proposal_offers",
       tool: "set_schedule",
+      dueInDays: 1,
       aloneInButton: true,
       inputIncludes: ["tax", "09:00"],
     },

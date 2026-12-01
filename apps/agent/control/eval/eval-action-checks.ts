@@ -44,6 +44,7 @@ export const ProposalOffersCheckSchema = Schema.Struct({
   tool: NonEmptyString,
   inputIncludes: Schema.optionalKey(TextIncludesSchema),
   aloneInButton: Schema.optionalKey(Schema.Boolean),
+  dueInDays: Schema.optionalKey(Schema.Int),
 });
 
 export const ScheduleCountCheckSchema = Schema.Struct({
@@ -129,12 +130,19 @@ const openButtonsOf = (proposals: readonly ObservedProposal[]) =>
     .flatMap(({ choices }) => choices);
 
 const buttonRuns =
-  ({ tool, inputIncludes = [], aloneInButton }: ProposalOffersCheck) =>
+  ({
+    tool,
+    inputIncludes = [],
+    aloneInButton,
+    dueInDays,
+  }: ProposalOffersCheck) =>
   ({ actions }: ObservedProposal["choices"][number]) =>
     (aloneInButton !== true || actions.length === 1) &&
     actions.some(
       (action) =>
-        action.tool === tool && includesAll(action.input, inputIncludes)
+        action.tool === tool &&
+        includesAll(action.input, inputIncludes) &&
+        (dueInDays === undefined || action.dueInDays === dueInDays)
     );
 
 const proposalText = ({ state, choices }: ObservedProposal) =>
@@ -192,7 +200,7 @@ export const evaluateActionCheck = (
     }
     case "proposal_offers": {
       return {
-        label: `proposal_offers: an open button runs ${check.aloneInButton === true ? "only " : ""}${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}`,
+        label: `proposal_offers: an open button runs ${check.aloneInButton === true ? "only " : ""}${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}${check.dueInDays === undefined ? "" : ` due in ${counted(check.dueInDays, "day")}`}`,
         passed: openButtonsOf(proposals).some(buttonRuns(check)),
         detail: listed("Proposal", proposals.map(proposalText)),
       };

@@ -31,6 +31,7 @@ export default {
     {
       check: "proposal_offers",
       tool: "set_schedule",
+      dueInDays: 1,
       aloneInButton: true,
       inputIncludes: ["T10:00"],
     },

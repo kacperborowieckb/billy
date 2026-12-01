@@ -167,14 +167,18 @@ export const ObservedScheduleSchema = Schema.Struct({
 
 export type ObservedSchedule = typeof ObservedScheduleSchema.Type;
 
+export const ObservedActionSchema = Schema.Struct({
+  tool: Schema.String,
+  input: Schema.String,
+  dueInDays: Schema.optionalKey(Schema.Int),
+});
+
 export const ObservedProposalSchema = Schema.Struct({
   state: Schema.Literals(pendingApprovalStates),
   choices: Schema.Array(
     Schema.Struct({
       name: Schema.String,
-      actions: Schema.Array(
-        Schema.Struct({ tool: Schema.String, input: Schema.String })
-      ),
+      actions: Schema.Array(ObservedActionSchema),
     })
   ),
 });
