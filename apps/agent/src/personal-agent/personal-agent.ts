@@ -193,7 +193,7 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
     await this.runtime.runPromise(
-      expireDueApprovals.pipe(
+      expireDueApprovals(this.ownerId).pipe(
         this.withTurnServices,
         Effect.catchCause((cause) =>
           Effect.logError("The due Pending Approvals did not expire", cause)

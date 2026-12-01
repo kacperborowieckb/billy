@@ -5,13 +5,15 @@ import nodePath from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { readApprovalTaps } from "./approval-taps.ts";
 import {
   diagnose,
   isHealthy,
   operatorMetricsDatasetOf,
   renderDiagnosis,
 } from "./doctor.ts";
-import { hitRateSourceOf, readHitRate } from "./hit-rate.ts";
+import { readHitRate } from "./hit-rate.ts";
+import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import { wranglerConfigPath } from "./workspace.ts";
 
 const secretValues = {
@@ -120,7 +122,7 @@ const hitRateOf = async (answer: Response) => {
   const requests: Request[] = [];
   const result = await Effect.runPromise(
     readHitRate(
-      hitRateSourceOf(
+      operatorMetricSourceOf(
         {
           CLOUDFLARE_ACCOUNT_ID: "account-1",
           CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
@@ -173,6 +175,7 @@ describe("doctor Hit Rate check", () => {
     expect(query).toContain("FROM assistant_operator_metrics");
     expect(query).toContain("blob1 = 'model_step'");
     expect(query).toContain("blob2 = 'none'");
+    expect(query).toMatch(/ FORMAT JSON$/u);
     expect(query).toContain(
       "blob6 IN ('reply', 'scheduled_task', 'proactive')"
     );
@@ -230,7 +233,7 @@ describe("doctor Hit Rate check", () => {
 
   it("skips the check without Cloudflare credentials", async () => {
     const hitRate = await Effect.runPromise(
-      readHitRate(hitRateSourceOf({}, "assistant_operator_metrics"))
+      readHitRate(operatorMetricSourceOf({}, "assistant_operator_metrics"))
     );
     const diagnosis = {
       ...diagnose(instanceWith({ devVars: secretValues })),
@@ -264,7 +267,7 @@ describe("doctor Hit Rate check", () => {
       const requests: Request[] = [];
       const hitRate = await Effect.runPromise(
         readHitRate(
-          hitRateSourceOf(
+          operatorMetricSourceOf(
             {
               CLOUDFLARE_ACCOUNT_ID: "account-1",
               CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
@@ -294,6 +297,123 @@ describe("doctor Hit Rate check", () => {
   it("reads the dataset of the Operator metric from the Wrangler config", () => {
     expect(operatorMetricsDatasetOf(wranglerConfigPath)).toBe(
       "assistant_operator_metrics"
+    );
+  });
+});
+
+const approvalTapsOf = async (answer: Response) => {
+  const requests: Request[] = [];
+  const approvalTaps = await Effect.runPromise(
+    readApprovalTaps(
+      operatorMetricSourceOf(
+        {
+          CLOUDFLARE_ACCOUNT_ID: "account-1",
+          CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
+          CLOUDFLARE_API_BASE_URL: "https://cloudflare.fake/client/v4",
+        },
+        "assistant_operator_metrics",
+        (input, init) => {
+          requests.push(new Request(input, init));
+          return Promise.resolve(answer);
+        }
+      )
+    )
+  );
+  const diagnosis = {
+    ...diagnose(instanceWith({ devVars: secretValues })),
+    approvalTaps,
+  };
+  return { requests, diagnosis, report: renderDiagnosis(diagnosis) };
+};
+
+const tapsRow = (
+  week: string,
+  ownerId: string,
+  [kind, result, path, points]: readonly [
+    string,
+    string,
+    string,
+    number | string,
+  ]
+) => ({ owner_id: ownerId, week, kind, result, path, points });
+
+describe("doctor Approval taps", () => {
+  it("shows the taps and the share of approvals for each Owner and week, newest week first", async () => {
+    const earlier = "2026-11-23 00:00:00";
+    const later = "2026-11-30 00:00:00";
+    const { requests, diagnosis, report } = await approvalTapsOf(
+      metricAnswer([
+        tapsRow(earlier, "owner-1", [
+          "approval_answer",
+          "approved",
+          "button",
+          1,
+        ]),
+        tapsRow(later, "owner-2", ["untapped_call", "ran", "auto_review", "3"]),
+        tapsRow(later, "owner-1", ["approval_answer", "rejected", "button", 1]),
+        tapsRow(later, "owner-1", ["untapped_call", "ran", "risk_class", 40]),
+        tapsRow(later, "owner-1", ["approval_answer", "expired", "expiry", 4]),
+        tapsRow(later, "owner-1", [
+          "approval_answer",
+          "approved",
+          "button",
+          "5",
+        ]),
+      ])
+    );
+
+    expect(isHealthy(diagnosis)).toBe(true);
+    expect(report).toContain(
+      [
+        "Approval taps (Operator metric, per Owner and week from Monday 00:00 UTC, last 4 weeks)",
+        "  week of 2026-11-30, Owner owner-1: 6 Approval taps, 83.3% approved",
+        "    approval_answer: approved by button 5, expired by expiry 4, rejected by button 1",
+        "    untapped_call: ran by risk_class 40",
+        "  week of 2026-11-30, Owner owner-2: 0 Approval taps",
+        "    untapped_call: ran by auto_review 3",
+        "  week of 2026-11-23, Owner owner-1: 1 Approval taps, 100.0% approved",
+        "    approval_answer: approved by button 1",
+      ].join("\n")
+    );
+    const query = (await requests[0]?.text()) ?? "";
+    expect(query).toContain("SUM(_sample_interval) AS points");
+    expect(query).toMatch(/ FORMAT JSON$/u);
+    expect(query).toContain("toStartOfWeek(timestamp) AS week");
+    expect(query).toContain("blob1 IN ('approval_answer', 'untapped_call')");
+    expect(query).toContain("INTERVAL '21' DAY");
+    expect(report).not.toContain("value-of-cloudflare-api-token-5d1e");
+  });
+
+  it("says when there are no data points", async () => {
+    const { diagnosis, report } = await approvalTapsOf(metricAnswer([]));
+
+    expect(isHealthy(diagnosis)).toBe(true);
+    expect(report).toContain("no Approval answers and no calls without a tap");
+  });
+
+  it("fails when the metric cannot be read", async () => {
+    const { diagnosis, report } = await approvalTapsOf(
+      new Response("forbidden", { status: 403 })
+    );
+
+    expect(isHealthy(diagnosis)).toBe(false);
+    expect(report).toContain(
+      "problem  The Operator metric could not be read: HTTP 403"
+    );
+  });
+
+  it("skips the section without Cloudflare credentials", async () => {
+    const approvalTaps = await Effect.runPromise(
+      readApprovalTaps(operatorMetricSourceOf({}, "assistant_operator_metrics"))
+    );
+    const diagnosis = {
+      ...diagnose(instanceWith({ devVars: secretValues })),
+      approvalTaps,
+    };
+
+    expect(isHealthy(diagnosis)).toBe(true);
+    expect(renderDiagnosis(diagnosis)).toContain(
+      "skipped  Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"
     );
   });
 });

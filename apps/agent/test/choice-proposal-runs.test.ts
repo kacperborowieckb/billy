@@ -13,6 +13,7 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeMetrics,
   fakeMcpLimits,
   fakeMcpServer,
   fakeModel,
@@ -254,6 +255,11 @@ describe(
       await tapAll();
       await runDurableObjectAlarm(await agentOf(ownerId));
       expect(calledTools()).toEqual(["create_page", "slow_write"]);
+      expect(
+        fakeMetrics.frictionDataPoints.map(({ blobs }) => blobs?.slice(0, 4))
+      ).toEqual([
+        ["approval_answer", "approved", "button", "create_page,slow_write"],
+      ]);
     });
   }
 );

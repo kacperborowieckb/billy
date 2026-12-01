@@ -14,12 +14,20 @@ import type {
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
+import type { UntappedRun } from "./untapped-run.ts";
 
 export interface TurnGate {
   readonly trust: TurnTrust;
   readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
+  readonly ranWithoutTap?: UntappedCallObserver;
 }
+
+export interface UntappedCall extends UntappedRun {
+  readonly toolName: string;
+}
+
+export type UntappedCallObserver = (call: UntappedCall) => Effect.Effect<void>;
 
 export interface ReviewedCall {
   readonly toolCallId: string;

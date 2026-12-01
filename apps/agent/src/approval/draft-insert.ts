@@ -14,6 +14,7 @@ import type { ApprovalOrigin } from "./approval-origin.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { encodeProposalOffer } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
+import type { RiskClass } from "./risk-class.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -34,6 +35,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly summary: string;
+  readonly riskClass: RiskClass;
   readonly ownerSummary?: string | undefined;
   readonly expectedFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
@@ -86,6 +88,7 @@ const kindColumnsOf = (request: DraftRequest) => {
     summary: request.summary,
     ownerSummary: request.ownerSummary ?? null,
     expectedFingerprint: request.expectedFingerprint ?? null,
+    riskClass: request.riskClass,
   } as const;
 };
 

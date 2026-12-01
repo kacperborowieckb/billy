@@ -605,6 +605,7 @@ describe("Approval messages", () => {
                 toolName: setScheduleToolName,
                 frozenInput: reminderInput,
                 summary: reminderSummary,
+                riskClass: "change" as const,
                 trustLevel: "owner" as const,
                 expiresAt: DateTime.makeUnsafe("2026-11-22T09:00:00Z"),
               };

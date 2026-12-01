@@ -20,6 +20,7 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
+import type { ServerAnswer } from "../mcp/mcp-server-question.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
@@ -37,6 +38,7 @@ import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { runApprovedCall, turnToolsOf } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { Conversation } from "./conversation.ts";
+import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import {
@@ -67,6 +69,7 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
 });
 
 interface AnsweredPress {
+  readonly ownerId: OwnerId;
   readonly settings: ApprovalAnswerSettings;
   readonly event: ApprovalAnsweredEvent;
   readonly approval: PendingApproval;
@@ -95,10 +98,7 @@ const answerPending = Effect.fnUntraced(function* answerPending({
       pendingApprovalId,
       step: "answer_lost_to_another_press",
     });
-    return {
-      toRun: Option.none<PendingApproval>(),
-      outcome: Option.none<RecordedOutcome>(),
-    };
+    return Option.none();
   }
   const outcome = yield* recordOutcomeOfProposalAnswer({
     approval,
@@ -108,14 +108,42 @@ const answerPending = Effect.fnUntraced(function* answerPending({
   });
   if (!match.runsCalls) {
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
-    return { toRun: Option.none<PendingApproval>(), outcome };
+    return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
   }
   if (isChoiceProposal(approval)) {
     const actionRuns = yield* ProposalActionRuns;
     yield* actionRuns.start(pendingApprovalId, 0);
   }
-  return { toRun: yield* pendingApprovals.byId(pendingApprovalId), outcome };
+  return Option.some({
+    toRun: yield* pendingApprovals.byId(pendingApprovalId),
+    outcome,
+  });
 });
+
+interface ButtonAnswer extends Omit<
+  Parameters<typeof recordApprovalAnswerMetric>[0],
+  "result" | "path"
+> {
+  readonly runsCalls: boolean;
+  readonly serverAnswer?: ServerAnswer | undefined;
+}
+
+const recordButtonAnswerMetric = ({
+  runsCalls,
+  serverAnswer,
+  ...answer
+}: ButtonAnswer) =>
+  recordApprovalAnswerMetric({
+    ...answer,
+    result:
+      runsCalls && serverAnswer?.action !== "decline" ? "approved" : "rejected",
+    path: "button",
+  });
+
+const storedAnswerOf = (approval: PendingApproval) =>
+  isChoiceProposal(approval)
+    ? { selectedChoice: approval.selectedChoice ?? undefined }
+    : { serverAnswer: approval.serverAnswer ?? undefined };
 
 interface RunningCall {
   readonly eventId: string;
@@ -178,11 +206,13 @@ const answerThenRunCalls = Effect.fnUntraced(function* answerThenRunCalls(
   press: AnsweredPress
 ) {
   const { database } = yield* AgentStorage;
-  const { toRun, outcome } = yield* database.transaction(() =>
-    answerPending(press)
-  );
+  const answered = yield* database.transaction(() => answerPending(press));
+  if (Option.isNone(answered)) {
+    return Option.none();
+  }
+  const { toRun, outcome } = answered.value;
   if (Option.isNone(toRun)) {
-    return outcome;
+    return Option.some({ outcome });
   }
   const approval = toRun.value;
   const calls = approvedCallsOf(approval);
@@ -196,7 +226,7 @@ const answerThenRunCalls = Effect.fnUntraced(function* answerThenRunCalls(
       break;
     }
   }
-  return outcome;
+  return Option.some({ outcome });
 });
 
 const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
@@ -214,10 +244,9 @@ const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
 });
 
 const answerAndRun = Effect.fnUntraced(function* answerAndRun(
-  settings: ApprovalAnswerSettings,
-  event: ApprovalAnsweredEvent,
-  approval: PendingApproval
+  unmatched: Omit<AnsweredPress, "match">
 ) {
+  const { settings, event, approval } = unmatched;
   const { database } = yield* AgentStorage;
   const match = pressMatchOf(event, approval);
   if (match._tag === "OtherKind") {
@@ -227,11 +256,23 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
     });
     return Option.none<RecordedOutcome>();
   }
-  const press = { settings, event, approval, match };
-  if (match.runsCalls && (yield* hasExternalEffect(settings, approval))) {
-    return yield* answerThenRunCalls(press);
+  const press = { ...unmatched, match };
+  const answered =
+    match.runsCalls && (yield* hasExternalEffect(settings, approval))
+      ? yield* answerThenRunCalls(press)
+      : yield* database.transaction(() => answerThenRunCalls(press));
+  if (Option.isNone(answered)) {
+    return Option.none<RecordedOutcome>();
   }
-  return yield* database.transaction(() => answerThenRunCalls(press));
+  yield* recordButtonAnswerMetric({
+    ownerId: unmatched.ownerId,
+    eventId: event.eventId,
+    approval,
+    selectedChoice: match.selectedChoice,
+    runsCalls: match.runsCalls,
+    serverAnswer: match.run.serverAnswer?.answer,
+  });
+  return answered.value.outcome;
 });
 
 const lostCallIndexOf = Effect.fnUntraced(function* lostCallIndexOf(
@@ -246,6 +287,7 @@ const lostCallIndexOf = Effect.fnUntraced(function* lostCallIndexOf(
 });
 
 const settleLostRun = Effect.fnUntraced(function* settleLostRun(
+  ownerId: OwnerId,
   event: ApprovalAnsweredEvent
 ) {
   const { database } = yield* AgentStorage;
@@ -267,6 +309,13 @@ const settleLostRun = Effect.fnUntraced(function* settleLostRun(
       { result: "unconfirmed" }
     )
   );
+  yield* recordButtonAnswerMetric({
+    ownerId,
+    eventId: event.eventId,
+    approval,
+    runsCalls: true,
+    ...storedAnswerOf(approval),
+  });
 });
 
 const answeredByEvent = Effect.fnUntraced(function* answeredByEvent(
@@ -311,7 +360,12 @@ const answerPress = Effect.fnUntraced(function* answerPress(
     }
     return false;
   }
-  const outcome = yield* answerAndRun(settings, event, approval.value);
+  const outcome = yield* answerAndRun({
+    ownerId,
+    settings,
+    event,
+    approval: approval.value,
+  });
   if (Option.isSome(outcome)) {
     yield* recordOutcomeMetric(ownerId, outcome.value);
   }
@@ -327,7 +381,7 @@ export const handleApprovalAnswered = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const alreadyAnswered = yield* answeredByEvent(event);
     if (alreadyAnswered) {
-      yield* settleLostRun(event);
+      yield* settleLostRun(ownerId, event);
     }
     const answered =
       alreadyAnswered || (yield* answerPress(ownerId, settings, event));

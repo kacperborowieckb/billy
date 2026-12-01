@@ -22,6 +22,7 @@ import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { unconfirmedToolMessage } from "../src/personal-agent/recorded-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeMetrics,
   fakeMcpLimits,
   fakeMcpServer,
   fakeModel,
@@ -316,6 +317,11 @@ describe("Approval for an MCP call that changes a service", () => {
       expect(await statesOf(ownerId)).toEqual(["unconfirmed"])
     );
     expect(fakeMcpServer.calls).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(
+        fakeMetrics.frictionDataPoints.map(({ blobs }) => blobs?.slice(0, 4))
+      ).toEqual([["approval_answer", "approved", "button", "slow_write"]])
+    );
   });
 });
 

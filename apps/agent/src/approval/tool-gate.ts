@@ -30,6 +30,29 @@ export type GateDecision =
   | SettledGateDecision
   | { readonly _tag: "AskReviewer" };
 
+export const untappedPaths = [
+  "risk_class",
+  "code_input",
+  "marked_untrusted",
+  "auto_review",
+] as const;
+
+export type UntappedPath = (typeof untappedPaths)[number];
+
+const untappedPathOfDecision: Readonly<
+  Record<GateDecision["_tag"], UntappedPath | undefined>
+> = {
+  Run: "risk_class",
+  RunCodeWrittenInput: "code_input",
+  RunMarkedUntrusted: "marked_untrusted",
+  AskReviewer: "auto_review",
+  AskOwner: undefined,
+  Deny: undefined,
+};
+
+export const untappedPathOf = ({ _tag }: GateDecision) =>
+  untappedPathOfDecision[_tag];
+
 export type ReviewVerdict =
   | { readonly _tag: "Allow" }
   | { readonly _tag: "Ask"; readonly reason?: string }

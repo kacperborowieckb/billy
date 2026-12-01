@@ -10,6 +10,7 @@ import {
   turnContextLabel,
 } from "../src/personal-agent/context-labels.ts";
 import { burstMessageLabel } from "../src/personal-agent/event-message.ts";
+import { frictionKinds } from "../src/tracing/friction-values.ts";
 import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
 import { WebSearchFailed } from "../src/web-search/web-search-failed.ts";
 import { WebSearch } from "../src/web-search/web-search.ts";
@@ -295,12 +296,20 @@ const metricsState = { failing: false };
 const isModelStepPoint = (dataPoint: AnalyticsEngineDataPoint) =>
   dataPoint.blobs?.[0] === "model_step";
 
+const isFrictionPoint = (dataPoint: AnalyticsEngineDataPoint) =>
+  frictionKinds.some((kind) => dataPoint.blobs?.[0] === kind);
+
 export const fakeMetrics = {
   get dataPoints(): readonly AnalyticsEngineDataPoint[] {
-    return recordedDataPoints.filter((point) => !isModelStepPoint(point));
+    return recordedDataPoints.filter(
+      (point) => !(isModelStepPoint(point) || isFrictionPoint(point))
+    );
   },
   get modelStepDataPoints(): readonly AnalyticsEngineDataPoint[] {
     return recordedDataPoints.filter(isModelStepPoint);
+  },
+  get frictionDataPoints(): readonly AnalyticsEngineDataPoint[] {
+    return recordedDataPoints.filter(isFrictionPoint);
   },
   failWrites: () => {
     metricsState.failing = true;

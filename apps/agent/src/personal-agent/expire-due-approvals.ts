@@ -1,4 +1,4 @@
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import {
   approvalsDueToExpire,
@@ -6,10 +6,12 @@ import {
 } from "../approval/approval-expiry.ts";
 import { expiredStatus } from "../approval/approval-status.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
+import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editMessageOfApproval } from "./approval-message-edit.ts";
 import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { Conversation } from "./conversation.ts";
+import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 
 const oneApprovalOfEachMessage = (due: readonly PendingApproval[]) => [
   ...new Map(
@@ -28,18 +30,29 @@ const expireWithConversationEntry = Effect.fnUntraced(
   ) {
     const { database } = yield* AgentStorage;
     const conversation = yield* Conversation;
-    if (yield* expireApproval(database, approval, now)) {
-      yield* conversation.append({
-        eventId: approval.turnEventId,
-        recordedAs: approval.pendingApprovalId,
-        rows: [approvalStatusRowOf(approval, expiredStatus)],
-      });
+    if (!(yield* expireApproval(database, approval, now))) {
+      return Option.none<PendingApproval>();
     }
+    yield* conversation.append({
+      eventId: approval.turnEventId,
+      recordedAs: approval.pendingApprovalId,
+      rows: [approvalStatusRowOf(approval, expiredStatus)],
+    });
+    return Option.some(approval);
   }
 );
 
-export const expireDueApprovals = Effect.gen(
-  function* expireDueApprovalsEffect() {
+const recordExpiryMetric = (ownerId: OwnerId, approval: PendingApproval) =>
+  recordApprovalAnswerMetric({
+    ownerId,
+    eventId: approval.turnEventId,
+    approval,
+    result: "expired",
+    path: "expiry",
+  });
+
+export const expireDueApprovals = Effect.fnUntraced(
+  function* expireDueApprovals(ownerId: OwnerId) {
     const { database } = yield* AgentStorage;
     const now = yield* DateTime.now;
     const due = yield* approvalsDueToExpire(database, now);
@@ -51,12 +64,17 @@ export const expireDueApprovals = Effect.gen(
       editMessageOfApproval,
       { discard: true }
     );
-    yield* database.transaction(() =>
+    const expired = yield* database.transaction(() =>
       Effect.forEach(
         due,
         (approval) => expireWithConversationEntry(approval, now),
-        { discard: true }
+        { concurrency: 1 }
       )
+    );
+    yield* Effect.forEach(
+      expired.flatMap(Option.toArray),
+      (approval) => recordExpiryMetric(ownerId, approval),
+      { discard: true }
     );
   }
 );

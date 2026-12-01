@@ -652,6 +652,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
               toolName: closeOpenLoopToolName,
               frozenInput: { noteId, reason: "dropped" },
               summary: 'Close the Open Loop of Note "buy milk" as dropped',
+              riskClass: "change",
               quick: true,
             },
           ],

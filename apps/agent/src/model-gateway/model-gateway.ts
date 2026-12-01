@@ -34,7 +34,13 @@ import {
   toolInputGateOf,
   blockedCallReachingTheGate,
 } from "./tool-approval.ts";
-import type { CallReview, ReviewedCall, TurnGate } from "./tool-approval.ts";
+import type {
+  CallReview,
+  ReviewedCall,
+  TurnGate,
+  UntappedCallObserver,
+} from "./tool-approval.ts";
+import type { UntappedRunObserver } from "./untapped-run.ts";
 import { sumUsage, UsageLedger } from "./usage-ledger.ts";
 import type { Usage } from "./usage-ledger.ts";
 
@@ -47,6 +53,7 @@ export interface ModelRequest {
   readonly trust: TurnTrust;
   readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
+  readonly ranWithoutTap?: UntappedCallObserver;
   readonly stepLimit: number;
   readonly maxOutputTokens?: number;
 }
@@ -65,6 +72,14 @@ export interface ModelReply {
 
 const firstRetryDelay = "1 second";
 
+const untappedRunObserverOf = (
+  toolName: string,
+  { ranWithoutTap }: TurnGate
+): UntappedRunObserver | undefined =>
+  ranWithoutTap === undefined
+    ? undefined
+    : (run) => ranWithoutTap({ ...run, toolName });
+
 const aiSdkToolsOf = (
   tools: AgentTools,
   turnGate: TurnGate,
@@ -73,7 +88,11 @@ const aiSdkToolsOf = (
   Object.fromEntries(
     Object.entries(tools).map(([name, agentTool]) => [
       name,
-      agentTool.toAiSdkTool(runTool, toolInputGateOf(agentTool, turnGate)),
+      agentTool.toAiSdkTool(
+        runTool,
+        toolInputGateOf(agentTool, turnGate),
+        untappedRunObserverOf(name, turnGate)
+      ),
     ])
   );
 

@@ -18,6 +18,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeMetrics,
   fakeModel,
   fakeTelegram,
   fakeTool,
@@ -528,6 +529,11 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(
       fakeTelegram.sent.filter(
         (request) => request.body.text === "Your Reminder is set."
+      )
+    ).toHaveLength(1);
+    expect(
+      fakeMetrics.frictionDataPoints.filter(
+        ({ blobs }) => blobs?.[0] === "approval_answer"
       )
     ).toHaveLength(1);
   });

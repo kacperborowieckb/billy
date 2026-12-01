@@ -2,6 +2,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { readApprovalTaps } from "./approval-taps.ts";
 import { reviewSetCommand } from "./auto-review/review-set-command.ts";
 import {
   bundleTargets,
@@ -24,9 +25,10 @@ import {
   featureMapPath,
   writeFeatureMap,
 } from "./feature-map.ts";
-import { hitRateSourceOf, readHitRate } from "./hit-rate.ts";
+import { readHitRate } from "./hit-rate.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
 import { runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
+import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import {
   addOwner,
   localWorkerUrl,
@@ -43,14 +45,21 @@ const doctor = Command.make("doctor", {}, () =>
     const dataset = yield* Effect.sync(() =>
       operatorMetricsDatasetOf(wranglerConfigPath)
     );
-    const hitRate = yield* readHitRate(hitRateSourceOf(process.env, dataset));
-    const diagnosis = { ...configured, hitRate };
+    const source = operatorMetricSourceOf(process.env, dataset);
+    const { hitRate, approvalTaps } = yield* Effect.all(
+      {
+        hitRate: readHitRate(source),
+        approvalTaps: readApprovalTaps(source),
+      },
+      { concurrency: "unbounded" }
+    );
+    const diagnosis = { ...configured, hitRate, approvalTaps };
     yield* Console.log(renderDiagnosis(diagnosis));
     yield* exitWithFailureWhen(!isHealthy(diagnosis));
   })
 ).pipe(
   Command.withDescription(
-    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit. Never prints secret values."
+    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit, and show for each Owner and week the Approval taps, the share of approvals, and the calls that ran with no tap. Never prints secret values."
   )
 );
 
