@@ -195,7 +195,10 @@ const briefRecurrenceOf = async (ownerId: string) => {
   return rows.map(({ recurrence }) => recurrence);
 };
 
-const withBrief = async (ownerId: string) =>
+const withBrief = async (
+  ownerId: string,
+  localTime: string = defaultBehaviorConfig.quietHours.end
+) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       Effect.gen(function* withBriefEffect() {
@@ -203,7 +206,7 @@ const withBrief = async (ownerId: string) =>
           { schedules: yield* Schedules, journal: yield* Journal },
           {
             timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
-            localTime: defaultBehaviorConfig.quietHours.end,
+            localTime,
             eventId: "setup",
           }
         );
@@ -334,6 +337,30 @@ describe("undo of a preference, a mute, or a style rule", () => {
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
     await say(userId, ownerId, "undo that");
 
+    expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
+  });
+
+  it("leaves a Brief that the change did not move", async () => {
+    const userId = 8741;
+    const ownerId = await ownerInWarsaw(userId);
+    await withBrief(ownerId, "09:30");
+    const [original] = await briefRecurrenceOf(ownerId);
+    scriptReviewer([refused]);
+    scriptModel([
+      {
+        callTools: [
+          { tool: quietHoursToolName, input: { start: "21:00", end: "09:30" } },
+        ],
+      },
+      { say: "Done." },
+    ]);
+    await forwardedThenSay(userId, ownerId, "change it");
+    expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
+
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
+    await say(userId, ownerId, "undo that");
+
+    expect(await storedOf(ownerId, "quiet_hours")).toEqual([]);
     expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
   });
 

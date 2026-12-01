@@ -167,7 +167,7 @@ const runInverse = (
         })
         .pipe(
           Effect.tap((restored) =>
-            restored && inverse.key === "quiet_hours"
+            restored && inverse.briefMoved === true
               ? moveBriefBackWithQuietHours(services, inverse, eventId)
               : Effect.void
           )

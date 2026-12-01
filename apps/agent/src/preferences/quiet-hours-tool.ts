@@ -122,25 +122,28 @@ export const quietHoursTool = (
         const result = yield* withPreferenceUndo(
           { preferences, undos },
           { key: "quiet_hours", eventId, toolCallId },
-          preferences.setQuietHours(
-            request.quietHours,
-            defaultQuietHours,
-            eventId
-          )
-        );
-        const briefMoved = yield* moveBriefToNewQuietHoursEnd(
-          { schedules, journal },
-          {
-            oldEnd: result.previous.end,
-            newEnd: result.quietHours.end,
-            eventId,
-          }
+          Effect.gen(function* changeQuietHoursEffect() {
+            const changed = yield* preferences.setQuietHours(
+              request.quietHours,
+              defaultQuietHours,
+              eventId
+            );
+            const briefMoved = yield* moveBriefToNewQuietHoursEnd(
+              { schedules, journal },
+              {
+                oldEnd: changed.previous.end,
+                newEnd: changed.quietHours.end,
+                eventId,
+              }
+            );
+            return { ...changed, briefMoved };
+          })
         );
         return {
           ...result.quietHours,
           source: result.source,
           changed: result.changed,
-          briefMoved,
+          briefMoved: result.briefMoved,
         };
       }),
     }

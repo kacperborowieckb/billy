@@ -51,6 +51,7 @@ export const UndoInverseSchema = Schema.Union([
       value: Schema.String,
       changedAt: Schema.String,
     }),
+    briefMoved: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.TaggedStruct("RestoreStyleRules", {
     removedAgain: Schema.Array(Schema.String),

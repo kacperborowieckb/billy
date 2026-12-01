@@ -17,7 +17,10 @@ export interface PreferenceUndoCall {
 
 export const withPreferenceUndo = Effect.fnUntraced(
   function* withPreferenceUndo<
-    Result extends { readonly changed: boolean },
+    Result extends {
+      readonly changed: boolean;
+      readonly briefMoved?: boolean;
+    },
     Failure,
   >(
     { preferences, undos }: PreferenceUndoServices,
@@ -50,6 +53,7 @@ export const withPreferenceUndo = Effect.fnUntraced(
               value: after.value.value,
               changedAt: after.value.changedAt,
             },
+            ...(result.briefMoved === true ? { briefMoved: true } : {}),
           },
         })
         .pipe(Effect.orDie);
