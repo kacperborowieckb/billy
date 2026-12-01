@@ -170,6 +170,22 @@ export const deliveryStateOf = (eventId: string) =>
     Effect.map(deliveryStateOfEntries)
   );
 
+export const mayHaveReachedOwner = (state: DeliveryState) => {
+  switch (state._tag) {
+    case "Sent":
+    case "Unconfirmed": {
+      return true;
+    }
+    case "SendFailed":
+    case "SendFailureRecorded": {
+      return state.failureKind === unconfirmedSend.failureKind;
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
 export const send = Effect.fnUntraced(function* send(
   event: InboxEvent,
   text: string,

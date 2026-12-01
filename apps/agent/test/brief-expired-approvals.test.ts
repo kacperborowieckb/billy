@@ -3,10 +3,13 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
+import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { expiredApprovalsRule } from "../src/personal-agent/expired-approvals-section.ts";
+import { Inbox } from "../src/personal-agent/inbox.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -167,6 +170,18 @@ const makeBriefDue = async (ownerId: string) => {
   );
 };
 
+const startBriefSendWithNoAnswer = Effect.gen(function* unansweredSend() {
+  const inbox = yield* Inbox;
+  const journal = yield* Journal;
+  const proactiveMessages = yield* ProactiveMessages;
+  yield* storeDueScheduleEvents;
+  const [event] = yield* inbox.pending;
+  const eventId = event?.eventId ?? "";
+  yield* proactiveMessages.plan(eventId, []);
+  yield* journal.append({ _tag: "ReplyPlanned", eventId, text: briefReply });
+  yield* journal.append({ _tag: "SendStarted", eventId });
+});
+
 const runBlockOfLastCall = () => {
   const message = fakeModel.doGenerateCalls
     .at(-1)
@@ -196,8 +211,8 @@ const fireBrief = async (ownerId: string, reply: string) => {
   return runBlockOfLastCall();
 };
 
-const failBrief = async (ownerId: string) => {
-  failModel(10);
+const failBrief = async (ownerId: string, breakIt: () => void) => {
+  breakIt();
   await makeBriefDue(ownerId);
   await runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.fireDueSchedules()
@@ -299,22 +314,51 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
     expect(third).not.toContain(`- ${asked.pending_approval_id}`);
   });
 
-  it("lists the Approval again after a Brief that did not reach the Owner", async () => {
-    const ownerId = await ownerWithBrief(9802);
-    await fireBrief(ownerId, "Good morning.");
+  it.each([
+    {
+      failure: "a failed model call",
+      telegramUserId: 9802,
+      breakIt: () => failModel(10),
+    },
+    {
+      failure: "a refused send",
+      telegramUserId: 9805,
+      breakIt: () => fakeTelegram.answerWith("refuse"),
+    },
+  ])(
+    "lists the Approval again after a Brief with $failure",
+    async ({ telegramUserId, breakIt }) => {
+      const ownerId = await ownerWithBrief(telegramUserId);
+      await fireBrief(ownerId, "Good morning.");
+      const asked = await askInTurn({ ownerId, telegramUserId }, archivePage);
+      const expiresAt = await expireNow(ownerId, asked);
+      await failBrief(ownerId, breakIt);
+      resetFakes();
+
+      const next = await fireBrief(ownerId, briefReply);
+
+      expect(next).toContain(
+        `${expiredApprovalsRule}\n${entryOf(asked, expiresAt)}`
+      );
+    }
+  );
+
+  it("does not list the Approval again after a Brief with an unconfirmed send", async () => {
+    const ownerId = await ownerWithBrief(9806);
     const asked = await askInTurn(
-      { ownerId, telegramUserId: 9802 },
+      { ownerId, telegramUserId: 9806 },
       archivePage
     );
-    const expiresAt = await expireNow(ownerId, asked);
-    await failBrief(ownerId);
-    resetFakes();
+    await expireNow(ownerId, asked);
+    await makeBriefDue(ownerId);
+    await runInDurableObject(await agentOf(ownerId), async (instance) => {
+      await instance.runtime.runPromise(startBriefSendWithNoAnswer);
+      await instance.runTurn();
+    });
 
-    const next = await fireBrief(ownerId, briefReply);
+    const next = await fireBrief(ownerId, "Good morning.");
 
-    expect(next).toContain(
-      `${expiredApprovalsRule}\n${entryOf(asked, expiresAt)}`
-    );
+    expect(next).not.toContain(expiredApprovalsRule);
   });
 
   it("lists an Approval that passed its expiry before the alarm marked it", async () => {

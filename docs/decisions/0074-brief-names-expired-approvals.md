@@ -10,7 +10,7 @@ Ticket [#464](https://github.com/kacperborowieckb/billy/issues/464), part of spe
 
 - **What the Brief lists.** The Run block of the Brief lists each Approval of the gate that expired with no answer. An Approval of the gate is a Pending Approval of the kind `approval` that is not a Proposal. An expired Proposal and an expired Server Question are not listed. A follow-up and a Scheduled Task get no list.
 - **An entry.** It is the line of the Summary open items ([0035](0035-summary-open-items.md)): the id, the tool, and the local time of the expiry. It holds no summary, no input, and no text of a service, also for an `owner` Approval. So the list adds no Untrusted Content and does not change the Trust Level of the run.
-- **One Brief.** The list covers the time from the plan of the last Brief that reached the Owner to the plan of this Brief. Code reads both times from `proactive_messages`. A Brief with no confirmed send does not move the start, so the next Brief lists the Approval again. A Pending Approval that is past its expiry counts as expired, also before the alarm marks it.
+- **One Brief.** The list covers the time from the plan of the last Brief that can have reached the Owner to the plan of this Brief. Code reads both plan times from `proactive_messages` and the Delivery state of the earlier Brief from the Journal. A Brief with a sent or an unconfirmed Delivery moves the start, because its message can be in the chat. A Brief with a failed model call or a failed send does not, so the next Brief lists the Approval again. A Pending Approval that is past its expiry counts as expired, also before the alarm marks it.
 - **The rule for the model.** Code writes it above the lines in the Run block: name each Approval, offer the change again with `make_proposal` when it still fits, and do not guess a change. The stored prompt of the Brief does not change.
 
 ## Why
@@ -24,6 +24,7 @@ Code finds the Brief by its stored prompt when it has no `BriefCreated` Journal 
 ## Rejected options
 
 - **A column on `pending_approvals` that marks a listed Approval.** It needs a migration, and code must set it at each way that a Brief reaches the Owner. The first Brief after the deploy would list every old expired Approval, or a data migration must mark them.
+- **List the Approval again after an unconfirmed Delivery.** The Owner can then get it in two Briefs, and #464 asks for one.
 - **A new Journal record of the listed ids.** The two times already give the same result.
 - **The summary of an `owner` Approval in the entry.** #451 fixes the entry to what the Summary open items hold.
 
@@ -31,9 +32,11 @@ Code finds the Brief by its stored prompt when it has no `BriefCreated` Journal 
 
 - An entry names only the tool, and for a connected service the tool is `call_mcp_tool`. The model can name the change only when the chat lines of the Run block show it. Otherwise it says only that an Approval expired, and it cannot offer the change again.
 - In an `untrusted` Brief, Auto-review checks the new offer ([0061](0061-auto-review-of-choices.md)) and can refuse it.
-- A Brief whose send is not confirmed counts as not sent, unless the Owner taps one of its buttons. The next Brief can then name the Approval a second time.
+- An unconfirmed Brief that did not reach the Owner takes its list with it. No later Brief names those Approvals.
+- Code treats a send that Telegram did not answer in a running Turn as failed. When Telegram got such a Brief, the next Brief names the Approval a second time.
+- A Brief that code sends in parts counts as failed when a later part fails, so the next Brief names its Approvals again.
 - An Owner who cancelled the Brief gets no list.
-- When no earlier Brief reached the Owner, the Brief lists every expired Approval of the gate.
+- When no earlier Brief can have reached the Owner, the Brief lists every expired Approval of the gate.
 - Only scripted and fake models test this rule. The real model check waits for [#463](https://github.com/kacperborowieckb/billy/issues/463).
 
 ## Rollback
