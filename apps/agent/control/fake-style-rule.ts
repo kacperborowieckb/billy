@@ -27,9 +27,13 @@ export const isFakeStyleRuleMessage = (ownerText: string) =>
 const profileEntriesIn = (systemText: string) =>
   [...systemText.matchAll(profileLine)].map(({ groups }) => ({
     entryId: groups?.["entryId"] ?? "",
+    kind: groups?.["kind"] ?? "",
     source: groups?.["source"] ?? "",
     text: groups?.["text"] ?? "",
   }));
+
+const styleRulesIn = (systemText: string) =>
+  profileEntriesIn(systemText).filter(({ kind }) => kind === "style_rule");
 
 const said = (content: string) => ({ role: "assistant", content });
 
@@ -69,7 +73,7 @@ export const fakeStyleRuleMessage = (
   systemText: string
 ) => {
   if (ownerText === fakeRulesQuestion) {
-    const entries = profileEntriesIn(systemText).map(
+    const entries = styleRulesIn(systemText).map(
       ({ source, text }) => `${text} (source ${source})`
     );
     return said(`Rules: ${entries.join("; ") || "none"}`);
@@ -88,9 +92,7 @@ export const fakeStyleRuleMessage = (
     return forgotten(toolResult);
   }
   const wanted = ownerText.slice(fakeForgetRulePrefix.length);
-  const entry = profileEntriesIn(systemText).find(
-    ({ text }) => text === wanted
-  );
+  const entry = styleRulesIn(systemText).find(({ text }) => text === wanted);
   return entry === undefined
     ? said(`No rule: ${wanted}`)
     : profileCall({ action: "remove", entryId: entry.entryId });
