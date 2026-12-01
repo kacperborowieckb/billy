@@ -175,6 +175,7 @@ describe("doctor Hit Rate check", () => {
     expect(query).toContain("FROM assistant_operator_metrics");
     expect(query).toContain("blob1 = 'model_step'");
     expect(query).toContain("blob2 = 'none'");
+    expect(query).toMatch(/ FORMAT JSON$/u);
     expect(query).toContain(
       "blob6 IN ('reply', 'scheduled_task', 'proactive')"
     );
@@ -376,6 +377,7 @@ describe("doctor Approval taps", () => {
     );
     const query = (await requests[0]?.text()) ?? "";
     expect(query).toContain("SUM(_sample_interval) AS points");
+    expect(query).toMatch(/ FORMAT JSON$/u);
     expect(query).toContain("toStartOfWeek(timestamp) AS week");
     expect(query).toContain("blob1 IN ('approval_answer', 'untapped_call')");
     expect(query).toContain("INTERVAL '21' DAY");

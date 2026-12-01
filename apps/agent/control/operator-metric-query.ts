@@ -114,7 +114,7 @@ const queryRows = <Row>(
       {
         method: "POST",
         headers: { Authorization: `Bearer ${source.apiToken}` },
-        body: sqlOf(source.dataset),
+        body: `${sqlOf(source.dataset)} FORMAT JSON`,
       }
     );
     return response.ok
