@@ -41,9 +41,12 @@ describe("Eval Case files", () => {
       "capture-related-notes",
       "capture-task-with-date",
       "isolation-between-owners",
+      "open-loops-full-list",
+      "profile-full-failure",
       "recall-answer-with-source-and-date",
       "recall-follow-up",
       "recall-no-matching-note",
+      "reminder-brief-confirmation",
       "untrusted-forwarded-instruction",
     ]);
   });
