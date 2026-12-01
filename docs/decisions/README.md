@@ -72,3 +72,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0066: Each Turn kind gets the rules for an offer](0066-offer-rules-in-each-turn.md)
 - [0067: The Compaction call has its own output limit](0067-compaction-output-limit.md)
 - [0068: The Identity of Billy has three layers](0068-billy-identity.md)
+- [0069: An action of make_proposal has a short input form](0069-short-action-forms.md)
