@@ -82,6 +82,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import type { ScriptedReview } from "./fakes.ts";
+import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -626,7 +627,7 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
       ).slice(1, -1)
     );
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      "I dropped a, then I stopped."
+      withReceipt("I dropped a, then I stopped.", "change to an Open Loop")
     );
   });
 });

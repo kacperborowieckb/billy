@@ -4,6 +4,7 @@ import { Clock, Effect, Option } from "effect";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
+import { receiptOf } from "../receipt/receipt.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { tracedRequestOf } from "../tracing/traced-request.ts";
@@ -72,6 +73,12 @@ export const runModelTurn = <Failure, Requirements>({
         behavior,
       });
     }
+    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
+      receiptOf({
+        tools: kind.tools,
+        steps,
+        maxItems: behavior.maxReceiptItems,
+      });
     const sessionRequest = yield* session.request({
       eventId,
       behavior,
@@ -188,18 +195,22 @@ export const runModelTurn = <Failure, Requirements>({
     yield* recordTrace(true);
 
     const keptSteps = (turnMessages: readonly ModelMessage[]) =>
-      keepFinishedSteps({ eventId, earlier, turnMessages });
+      keepFinishedSteps({
+        eventId,
+        earlier,
+        turnMessages,
+        receiptOf: receiptOfSteps,
+      });
     const endFailed = Effect.fnUntraced(function* endFailed(
       failure: TurnFailure,
       steps: Option.Option<readonly ModelMessage[]>
     ) {
       yield* dropDraftsOf(eventId);
-      yield* finished(
-        Option.isSome(steps)
-          ? steps.value
-          : yield* progress.completedFor(eventId),
-        unanswered
-      );
+      const committed = Option.isSome(steps)
+        ? steps.value
+        : yield* progress.completedFor(eventId);
+      yield* progress.keepReceipt(eventId, receiptOfSteps(committed));
+      yield* finished(committed, unanswered);
       yield* recordMetric("model_failed", { failureKind: failure.kind });
       return { _tag: "Failed", failure } satisfies ModelTurnResult;
     });

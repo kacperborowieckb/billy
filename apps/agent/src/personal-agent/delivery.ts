@@ -203,7 +203,7 @@ export const send = Effect.fnUntraced(function* send(
     event,
     text,
     replyTo,
-    attempt: (destination) => channel.send({ ...destination, text }),
+    attempt: (message) => channel.send(message),
   });
 });
 

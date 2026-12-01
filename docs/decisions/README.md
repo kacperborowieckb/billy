@@ -74,4 +74,5 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0068: The Identity of Billy has three layers](0068-billy-identity.md)
 - [0069: An action of make_proposal has a short input form](0069-short-action-forms.md)
 - [0070: Billy texts like a person](0070-human-texting-voice.md)
+- [0071: Receipts](0071-receipts.md)
 - [0074: The next Brief names an Approval that expired](0074-brief-names-expired-approvals.md)

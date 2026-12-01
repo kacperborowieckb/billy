@@ -14,6 +14,8 @@ import type {
   ToolApproval,
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
+import { changeOfDeclared } from "../receipt/tool-change.ts";
+import type { DeclaredChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
@@ -35,6 +37,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
+      readonly change?: undefined;
       readonly work: (
         input: Input,
         call: WorkCall
@@ -46,6 +49,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
       readonly approvalSummary: (target: Target) => string;
       readonly actionSummary?: (target: Target) => string;
+      readonly change: DeclaredChange<Input>;
       readonly work: (
         target: Target,
         call: WorkCall
@@ -74,10 +78,14 @@ export type RecordedToolDefinition<
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
+  readonly reportsNotRun?: (output: unknown) => boolean;
 };
 
 export const unconfirmedToolMessage =
   "It is not confirmed that this call ran. Tell the Owner that you cannot confirm it, and never say that it is done.";
+
+export const isUnconfirmedToolMessage = (message: string) =>
+  message.startsWith(unconfirmedToolMessage);
 
 const toolFailedFrom =
   (
@@ -172,6 +180,17 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
+    ...(definition.change === undefined
+      ? {}
+      : {
+          changeOf: changeOfDeclared(
+            definition.change,
+            Schema.is(definition.inputSchema)
+          ),
+        }),
+    ...(definition.reportsNotRun === undefined
+      ? {}
+      : { reportsNotRun: definition.reportsNotRun }),
     ...(definition.undoable === undefined
       ? {}
       : {

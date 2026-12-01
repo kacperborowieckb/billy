@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { activeScheduleOf } from "./active-schedule.ts";
 import { noActiveScheduleMessage } from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
@@ -32,6 +33,7 @@ export const cancelScheduleTool = (
       riskClass: "change",
       resolve: ({ scheduleId }) =>
         activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
+      change: changing("change to a Schedule"),
       approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",

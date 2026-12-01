@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { quoted } from "../approval/approval-summary.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import { changing } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import {
   identityPresetKeys,
@@ -49,6 +50,7 @@ export const setIdentityPresetTool = (
       riskClass: "change",
       undoable: () => true,
       resolve: ({ preset }) => Effect.succeed(preset),
+      change: changing("change to the Identity Preset"),
       approvalSummary: actionLineOf,
       description: `Set the Identity Preset of the Owner: the voice of every message that you write. ${voiceList} A preset never changes the length of a message. Call it when the Owner asks in words to change how you sound, with the preset that fits the request best. It returns the preset, its voice, and whether it changed. Write your reply after the change in the returned voice.`,
       inputSchema: SetIdentityPresetInput,

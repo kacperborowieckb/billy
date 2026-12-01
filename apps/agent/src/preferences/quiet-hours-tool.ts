@@ -89,6 +89,10 @@ export const quietHoursTool = (
       riskClass: "read",
       riskClassOfInput: ({ start, end }) =>
         start === undefined && end === undefined ? "read" : "change",
+      change: {
+        words: "change to Quiet Hours",
+        reads: ({ start, end }) => start === undefined && end === undefined,
+      },
       undoable: ({ start, end }) => start !== undefined && end !== undefined,
       resolve: requestedQuietHours,
       approvalSummary: (request) =>

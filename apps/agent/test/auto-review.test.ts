@@ -35,6 +35,7 @@ import {
 } from "./fakes.ts";
 import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -68,10 +69,10 @@ const pendingApprovalsOf = (ownerId: string) =>
     channel_message_id: string;
   }>(ownerId, "SELECT * FROM pending_approvals ORDER BY position");
 
-const newestConversationRowOf = async (ownerId: string) => {
+const newestReplyRowOf = async (ownerId: string) => {
   const rows = await rowsOf<{ trust_level: string; message: string }>(
     ownerId,
-    "SELECT trust_level, message FROM conversation_messages ORDER BY sequence DESC LIMIT 1"
+    "SELECT trust_level, message FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence DESC LIMIT 1"
   );
   return rows[0];
 };
@@ -411,7 +412,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(toolResultsOfLastModelCall()).toContain(
       refusedByReviewReason("You did not ask for it.")
     );
-    expect(fakeTelegram.sent[0]?.body.text).toBe("I did not set it.");
+    expect(fakeTelegram.sent[0]?.body.text).toBe(
+      withReceipt("I did not set it.", "new Schedule")
+    );
   });
 
   const refusal: ScriptedReview = {
@@ -432,7 +435,15 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await forwardWithRequest(9611, "What is this about?");
     await advanceWhile(waitForSends(1));
 
-    expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
+    expect(fakeTelegram.sent[0]?.body.text).toBe(
+      withReceipt(
+        reviewStoppedNotice,
+        "new Schedule",
+        "new Schedule",
+        "new Schedule",
+        "new Schedule"
+      )
+    );
     expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
     expect(fakeModel.doGenerateCalls).toHaveLength(1);
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
@@ -458,7 +469,16 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await forwardWithRequest(9618, ownerRequest);
     await advanceWhile(waitForSends(1));
 
-    expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
+    expect(fakeTelegram.sent[0]?.body.text).toBe(
+      withReceipt(
+        reviewStoppedNotice,
+        "new Schedule",
+        "new Schedule",
+        "new Schedule",
+        "new Schedule",
+        "new Note"
+      )
+    );
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
     expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toEqual([]);
   });
@@ -485,10 +505,17 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       await forwardWithRequest(userId, "What is this about?");
       await advanceWhile(waitForSends(1));
 
-      expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
+      expect(fakeTelegram.sent[0]?.body.text).toBe(
+        withReceipt(
+          reviewStoppedNotice,
+          "new Schedule",
+          "new Schedule",
+          "new Schedule"
+        )
+      );
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
       await vi.waitFor(async () =>
-        expect(await newestConversationRowOf(ownerId)).toEqual({
+        expect(await newestReplyRowOf(ownerId)).toEqual({
           trust_level: "untrusted",
           message: JSON.stringify({
             role: "assistant",
@@ -517,7 +544,14 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await forwardWithRequest(9612, "What is this about?");
     await advanceWhile(waitForSends(1));
 
-    expect(fakeTelegram.sent[0]?.body.text).toBe(reviewStoppedNotice);
+    expect(fakeTelegram.sent[0]?.body.text).toBe(
+      withReceipt(
+        reviewStoppedNotice,
+        "new Schedule",
+        "new Schedule",
+        "new Schedule"
+      )
+    );
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });
 

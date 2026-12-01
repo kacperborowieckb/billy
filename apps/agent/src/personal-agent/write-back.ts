@@ -13,6 +13,8 @@ import { listLinkedNotesToolName } from "../notes/list-linked-notes-tool.ts";
 import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
+import { receiptTextForModel } from "../receipt/receipt.ts";
+import type { Receipt } from "../receipt/receipt.ts";
 import { briefPrompt } from "../schedule/brief-prompt.ts";
 import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
 import type { Schedule } from "../schedule/schedule.ts";
@@ -249,6 +251,7 @@ export interface WriteBack {
   readonly text: string;
   readonly steps: readonly ModelMessage[];
   readonly proposedApprovalLines: readonly string[];
+  readonly receipt: Option.Option<Receipt>;
 }
 
 export const writeBackMessageOf = ({
@@ -256,10 +259,12 @@ export const writeBackMessageOf = ({
   text,
   steps,
   proposedApprovalLines,
+  receipt,
 }: WriteBack): ModelMessage => ({
   role: "assistant",
   content: [
     `${markerText(marker)} ${text}`,
     ...runLineOf(steps, proposedApprovalLines),
+    ...Option.toArray(receipt).map(receiptTextForModel),
   ].join("\n"),
 });

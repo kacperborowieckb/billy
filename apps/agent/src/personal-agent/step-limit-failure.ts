@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { receiptOf } from "../receipt/receipt.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { unanswered } from "./stored-turn.ts";
@@ -32,9 +33,18 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
   behavior,
 }: StepLimitFailure<Failure, Requirements>) {
   const { eventId } = kind.event;
+  const progress = yield* TurnProgress;
+  yield* progress.keepReceipt(
+    eventId,
+    receiptOf({
+      tools: kind.tools,
+      steps: earlier,
+      maxItems: behavior.maxReceiptItems,
+    })
+  );
   yield* session.commit({
     eventId,
-    turnContext: (yield* (yield* TurnProgress).turnContextFor(eventId))?.text,
+    turnContext: (yield* progress.turnContextFor(eventId))?.text,
     inputs: kind.inputs,
     steps: earlier,
     ending: unanswered,

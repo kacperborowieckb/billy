@@ -27,6 +27,8 @@ import type {
   ServerQuestion,
 } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { changeReportOf } from "../receipt/tool-change.ts";
+import type { ChangeReport } from "../receipt/tool-change.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
 
@@ -45,7 +47,7 @@ export type ToolInputGate = (input: unknown) => GateDecision;
 
 export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
-export interface AgentTool extends GatedTool {
+export interface AgentTool extends GatedTool, ChangeReport {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
@@ -216,25 +218,26 @@ export interface ToolCall {
   readonly ownerApproval: OwnerApproval | undefined;
 }
 
-type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
-  readonly description: string;
-  readonly inputSchema: FlexibleSchema<Input>;
-  readonly marksItsWorkUntrusted?: InputCheck<Input>;
-  readonly refusalWhenUntrusted?: InputRefusal<Input>;
-  readonly outsideDestinations?: InputDestinations<Input>;
-  readonly expectedFingerprint?: InputFingerprint<Input>;
-  readonly chosenInput?: InputChoice<Input>;
-  readonly actionInput?: InputChoice<Input>;
-  readonly ownerSummary?: InputOwnerSummary<Input>;
-  readonly codeWrittenInput?: (input: Input) => Input;
-  readonly hasExternalEffect?: true;
-  readonly undoable?: InputCheck<Input>;
-  readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
-  readonly execute: (
-    input: Input,
-    call: ToolCall
-  ) => Effect.Effect<Output, ToolFailed>;
-};
+type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
+  Partial<ChangeReport> & {
+    readonly description: string;
+    readonly inputSchema: FlexibleSchema<Input>;
+    readonly marksItsWorkUntrusted?: InputCheck<Input>;
+    readonly refusalWhenUntrusted?: InputRefusal<Input>;
+    readonly outsideDestinations?: InputDestinations<Input>;
+    readonly expectedFingerprint?: InputFingerprint<Input>;
+    readonly chosenInput?: InputChoice<Input>;
+    readonly actionInput?: InputChoice<Input>;
+    readonly ownerSummary?: InputOwnerSummary<Input>;
+    readonly codeWrittenInput?: (input: Input) => Input;
+    readonly hasExternalEffect?: true;
+    readonly undoable?: InputCheck<Input>;
+    readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
+    readonly execute: (
+      input: Input,
+      call: ToolCall
+    ) => Effect.Effect<Output, ToolFailed>;
+  };
 
 const anyInputWithSchemaOf = <Input>(
   schema: FlexibleSchema<Input>
@@ -359,6 +362,7 @@ export const agentTool = <Input, Output>(
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
+    ...changeReportOf(definition),
     ...(definition.offeredActionTools === undefined
       ? {}
       : { offeredActionTools: definition.offeredActionTools }),

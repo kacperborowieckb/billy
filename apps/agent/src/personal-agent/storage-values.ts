@@ -45,6 +45,7 @@ export const conversationRowKinds = [
   "reply",
   "write_back",
   "approval_status",
+  "receipt",
   "summary",
 ] as const;
 

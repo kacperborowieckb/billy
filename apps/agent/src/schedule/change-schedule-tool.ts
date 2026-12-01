@@ -3,6 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import {
   localDueTimeFormat,
   LocalDueTimeSchema,
@@ -136,6 +137,7 @@ export const changeScheduleTool = (
     { eventId, progress, redactor },
     {
       name: changeScheduleToolName,
+      change: changing("change to a Schedule"),
       riskClass: "change",
       resolve: resolveChange(services),
       approvalSummary: ({ schedule, action, dueText }) => {

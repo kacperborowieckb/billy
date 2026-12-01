@@ -21,6 +21,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
+import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -157,7 +158,7 @@ describe("Learned Style Rules", () => {
     expect(await profileOf(ownerId)).toEqual([]);
     expect(toolResults()).toContain(learnedStyleRuleUntrustedMessage);
     expect(fakeTelegram.sent.map(({ body }) => body.text)).toEqual([
-      "I kept my style.",
+      withReceipt("I kept my style.", "change to the Profile"),
     ]);
   });
 

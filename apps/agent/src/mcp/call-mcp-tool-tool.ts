@@ -14,7 +14,7 @@ import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
-import { truncatedNotice } from "./mcp-call-output.ts";
+import { reportsMcpCallNotRun, truncatedNotice } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -33,6 +33,7 @@ import {
   callRefusalOf,
   entryOrFail,
   expectedMcpFingerprintOf,
+  mcpCallChangeOf,
   mcpCallRiskClass,
   mcpCopyOf,
   reconnectInstruction,
@@ -69,6 +70,14 @@ const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
   input_unsupported:
     "The service asks for input that Billy cannot show yet, so the call was not made. Tell the Owner that it was not done.",
 };
+
+const reasonsOfCallsNotMade: ReadonlySet<FailedOutcome["reason"]> = new Set([
+  "not_connected",
+  "needs_sign_in",
+  "insufficient_scope",
+  "definition_changed",
+  "input_unsupported",
+]);
 
 const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
   "needs_sign_in",
@@ -133,6 +142,9 @@ const outputOf = ({
       tool,
       status,
       notice: failureNotices[outcome.reason],
+      ...(reasonsOfCallsNotMade.has(outcome.reason)
+        ? { notMade: true as const }
+        : {}),
     };
   }
   const truncated = outcome.text.length > limit;
@@ -192,6 +204,7 @@ const notReadyOutputOf = (
     tool: input.tool,
     status: "failed",
     notice: callRefusalOf(services, input) ?? "",
+    notMade: true,
   };
 };
 
@@ -284,6 +297,10 @@ export const callMcpToolTool = (
       riskClassOfInput: ofChosenCall(services, "read", (call) =>
         mcpCallRiskClass(services, call)
       ),
+      change: ofChosenCall(services, undefined, (call) =>
+        mcpCallChangeOf(services, call)
+      ),
+      reportsNotRun: reportsMcpCallNotRun,
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
       ),

@@ -3,6 +3,7 @@ import type { FlexibleSchema } from "ai";
 import { Effect, Option } from "effect";
 
 import { riskClassified } from "../approval/risk-class.ts";
+import { changeReportOf } from "../receipt/tool-change.ts";
 import { noExpectedFingerprint, noRefusal, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
 
@@ -26,6 +27,7 @@ export const outcomeTool = <Input>(
   hasCodeWrittenInput: false,
   refusalWhenUntrustedOf: noRefusal,
   isUndoable: () => false,
+  ...changeReportOf({}),
   decodedInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   approvalSummaryOf: () => Effect.succeed(Option.none()),
