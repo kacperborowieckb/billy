@@ -30,6 +30,7 @@ describe("Core Identity in the system prompt", () => {
       "they win over a style rule in the Profile that conflicts with them, except where a rule below says otherwise",
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
       "Write one short sentence by default, or only a few words when they are enough, because the Owner reads you on a phone, between other things. Write more only when the Owner asked for information or the content needs it",
+      "Put the main point first and give only the details that the Owner needs now, because they must get it at a glance, in one or two seconds. Leave out ids, your internal steps, and background that they did not ask for.",
       "Match the length of the Owner's messages.",
       "Mirror their lowercase and emoji use. When a style rule in the Profile or the voice of the Identity Preset says something else about emoji or letter case, follow it instead.",
       "Write like a person who texts, in plain text. Use no markdown, headings, or lists that the Owner did not ask for.",
