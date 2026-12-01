@@ -30,6 +30,6 @@ The tool also passes a `CodeRabbit` check that ended as skipped or neutral, whic
 
 ## After merge
 
-The repository owner's production Instance exists and is in use. Deploys stay the repository owner's: a deploy is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)).
+The repository owner's production Instance exists and is in use. Deploys stay the repository owner's: an agent deploys only when the repository owner tells it to, and the instruction authorizes that deploy only ([decision 0037](../decisions/0037-agent-merge-and-automations.md)).
 
 No post-merge check or running-version check exists yet. #431 adds one and then rewrites this section.
