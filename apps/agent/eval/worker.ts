@@ -4,6 +4,7 @@ import { edge } from "../src/edge/edge.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
+  BackgroundRunRequestSchema,
   evalRoutes,
   JudgeRequestSchema,
   ObservationRequestSchema,
@@ -50,6 +51,18 @@ const evalHandlers: Record<
             OwnerIdSchema.make(ownerId)
           );
           return agent.observe();
+        })
+      )
+    ),
+  [evalRoutes.backgroundRun]: (request, env) =>
+    readBody(request, BackgroundRunRequestSchema).pipe(
+      Effect.flatMap((run) =>
+        Effect.promise(async () => {
+          const agent = await evalPersonalAgentFor(
+            env,
+            OwnerIdSchema.make(run.ownerId)
+          );
+          return agent.backgroundRun(run);
         })
       )
     ),

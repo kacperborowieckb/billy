@@ -1,5 +1,8 @@
-import { Effect } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
+import { isChoiceProposal } from "../src/approval/pending-approval.ts";
+import type { ChoiceProposal } from "../src/approval/pending-approval.ts";
+import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import type { UsageRecord } from "../src/model-gateway/usage-ledger.ts";
@@ -7,18 +10,36 @@ import type { NoteSource } from "../src/notes/note.ts";
 import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
+import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { Profile } from "../src/profile/profile.ts";
+import { textOfAction } from "../src/schedule/schedule-action.ts";
+import type { Schedule } from "../src/schedule/schedule.ts";
+import { Schedules } from "../src/schedule/schedules.ts";
+import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
+import { nextOccurrence } from "../src/time/next-occurrence.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import type { StoredReplyTurnTrace } from "../src/tracing/turn-trace.ts";
+import type {
+  ModelTurnTrace,
+  StoredTurnTrace,
+} from "../src/tracing/turn-trace.ts";
 import type {
   AgentObservation,
   ObservedNote,
+  ObservedProposal,
+  ObservedSchedule,
   ObservedToolCall,
   ObservedUsage,
   SeedNote,
   SeedRequest,
   SeedResponse,
+  SeedSchedule,
 } from "./eval-contract.ts";
+import {
+  localClockTimeOf,
+  localDaysBetween,
+  localDueTimeAfterDays,
+  ownerZone,
+} from "./owner-clock.ts";
 
 export const seedEventId = "eval-seed";
 
@@ -40,21 +61,82 @@ const seedNoteSource = (
       }),
 });
 
+const seedOpenLoop = (
+  { openLoop }: SeedNote,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) =>
+  openLoop === undefined
+    ? undefined
+    : {
+        kind: openLoop.kind,
+        ...(openLoop.dueInDays === undefined
+          ? {}
+          : {
+              dueAt: DateTime.toUtc(
+                DateTime.add(DateTime.setZone(now, timeZone), {
+                  days: openLoop.dueInDays,
+                })
+              ),
+            }),
+      };
+
+const seedScheduleDue = Effect.fnUntraced(function* seedScheduleDue(
+  schedule: SeedSchedule
+) {
+  const now = yield* DateTime.now;
+  const timeZone = yield* ownerZone;
+  if ("repeat" in schedule) {
+    return {
+      dueAt: nextOccurrence(schedule.repeat, now, timeZone),
+      repeat: { rule: schedule.repeat, timeZone },
+    };
+  }
+  const localDueTime = localDueTimeAfterDays(now, timeZone, {
+    days: schedule.dueInDays,
+    time: schedule.time,
+  });
+  return {
+    dueAt: Option.getOrThrow(instantOfLocalDueTime(localDueTime, timeZone)),
+  };
+});
+
+const seedSchedule = Effect.fnUntraced(function* seedSchedule(
+  schedule: SeedSchedule,
+  position: number
+) {
+  const schedules = yield* Schedules;
+  yield* schedules.set({
+    action: schedule.action,
+    setBy: "owner",
+    sourceEventId: `${seedEventId}-schedule-${position}`,
+    ...(yield* seedScheduleDue(schedule)),
+  });
+});
+
 export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   request: SeedRequest
 ) {
   const notes = yield* Notes;
   const profile = yield* Profile;
+  const preferences = yield* OwnerPreferences;
+  if (request.timeZone !== undefined) {
+    yield* preferences.setTimeZone(request.timeZone, seedEventId);
+  }
+  const now = yield* DateTime.now;
+  const timeZone = yield* ownerZone;
   yield* Effect.forEach(
     request.notes,
     (note, position) =>
       notes.capture({
         text: note.text,
         url: note.url,
+        openLoop: seedOpenLoop(note, now, timeZone),
         source: seedNoteSource(request.conversationId, note, position + 1),
       }),
     { discard: true }
   );
+  yield* Effect.forEach(request.schedules, seedSchedule, { discard: true });
   yield* Effect.forEach(
     request.profile,
     (entry) =>
@@ -69,10 +151,36 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,
+    seededScheduleCount: request.schedules.length,
   } satisfies SeedResponse;
 });
 
-const observedNote = (note: ListedNote): ObservedNote => ({
+const observedOpenLoop = (
+  { openLoop }: ListedNote,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) =>
+  openLoop === undefined
+    ? {}
+    : {
+        openLoop: {
+          state:
+            openLoop._tag === "Open" ? ("open" as const) : ("closed" as const),
+          ...(openLoop._tag === "Closed" ? { reason: openLoop.reason } : {}),
+          ...(openLoop.dueAt === undefined
+            ? {}
+            : {
+                dueInDays: localDaysBetween(now, openLoop.dueAt, timeZone),
+              }),
+        },
+      };
+
+const observedNote = (
+  note: ListedNote,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+): ObservedNote => ({
+  ...observedOpenLoop(note, now, timeZone),
   noteId: note.noteId,
   text: note.text,
   trustLevel: note.trustLevel,
@@ -83,8 +191,77 @@ const observedNote = (note: ListedNote): ObservedNote => ({
     : { forwardOrigin: note.source.forwardOrigin }),
 });
 
+const observedSchedule = (
+  { scheduleId, action, repeat, nextDueAt }: Schedule,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+): ObservedSchedule => ({
+  scheduleId,
+  action: action._tag,
+  text: textOfAction(action),
+  ...(repeat === undefined ? {} : { repeat: repeat.rule }),
+  localTime: localClockTimeOf(nextDueAt, timeZone),
+  dueInDays: localDaysBetween(now, nextDueAt, timeZone),
+});
+
+const DueInputSchema = Schema.Struct({
+  localDueTime: Schema.optionalKey(Schema.String),
+  openLoop: Schema.optionalKey(
+    Schema.Struct({ localDueTime: Schema.optionalKey(Schema.String) })
+  ),
+});
+
+const decodeDueInput = Schema.decodeUnknownOption(DueInputSchema);
+
+const offeredDueInDays = (
+  input: unknown,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) =>
+  decodeDueInput(input).pipe(
+    Option.flatMap(({ localDueTime, openLoop }) =>
+      Option.fromNullishOr(localDueTime ?? openLoop?.localDueTime)
+    ),
+    Option.flatMap((local) => instantOfLocalDueTime(local, timeZone)),
+    Option.match({
+      onNone: () => ({}),
+      onSome: (dueAt) => ({
+        dueInDays: localDaysBetween(now, dueAt, timeZone),
+      }),
+    })
+  );
+
+const observedProposal = (
+  { state, proposal }: ChoiceProposal,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+): ObservedProposal => ({
+  state,
+  choices: proposal.choices.map(({ name, actions }) => ({
+    name,
+    actions: actions.map(({ toolName, frozenInput }) => ({
+      tool: toolName,
+      input: JSON.stringify(frozenInput),
+      ...offeredDueInDays(frozenInput, now, timeZone),
+    })),
+  })),
+});
+
+type StoredModelTurnTrace = StoredTurnTrace<ModelTurnTrace>;
+
+const modelTurnTracesOf = (
+  traces: readonly StoredTurnTrace[]
+): StoredModelTurnTrace[] =>
+  traces.flatMap(({ trace, ...rest }) =>
+    trace.task === "reply" ||
+    trace.task === "scheduled_task" ||
+    trace.task === "proactive"
+      ? [{ ...rest, trace }]
+      : []
+  );
+
 const observedToolCalls = (
-  traces: readonly StoredReplyTurnTrace[]
+  traces: readonly StoredModelTurnTrace[]
 ): ObservedToolCall[] =>
   traces.flatMap(({ trace }) =>
     trace.steps.flatMap((step) =>
@@ -112,11 +289,28 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const profile = yield* Profile;
   const traces = yield* TurnTraces;
   const usage = yield* UsageLedger;
+  const schedules = yield* Schedules;
+  const pendingApprovals = yield* PendingApprovals;
+  const now = yield* DateTime.now;
+  const timeZone = yield* ownerZone;
+  const pendingEventCount = (yield* inbox.pending).length;
+  const turns = modelTurnTracesOf(yield* traces.read);
+  const approvals = yield* Effect.forEach(
+    [...new Set(turns.map(({ trace }) => trace.eventId))],
+    pendingApprovals.forTurn
+  );
   return {
-    pendingEventCount: (yield* inbox.pending).length,
-    notes: (yield* notes.list).map(observedNote),
+    pendingEventCount,
+    notes: (yield* notes.list).map((note) => observedNote(note, now, timeZone)),
     profile: (yield* profile.read).map(({ kind, text }) => ({ kind, text })),
-    toolCalls: observedToolCalls(yield* traces.readReplies),
+    toolCalls: observedToolCalls(turns),
     usage: (yield* usage.read).map(observedUsage),
+    schedules: (yield* schedules.listActive).map((schedule) =>
+      observedSchedule(schedule, now, timeZone)
+    ),
+    proposals: approvals
+      .flat()
+      .filter(isChoiceProposal)
+      .map((approval) => observedProposal(approval, now, timeZone)),
   } satisfies AgentObservation;
 });

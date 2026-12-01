@@ -9,22 +9,26 @@ import {
   trustLevels,
   profileEntryKinds,
 } from "../../src/personal-agent/storage-values.ts";
-import { OwnerLabelSchema } from "./owner-label.ts";
-import { counted } from "./wording.ts";
+import { Count, owner, TextIncludesSchema } from "./check-fields.ts";
+import type { CheckOutcome } from "./check-outcome.ts";
+import {
+  FailedToolCallsCheckSchema,
+  OpenLoopCheckSchema,
+  ProposalCountCheckSchema,
+  ProposalOffersCheckSchema,
+  ScheduleCountCheckSchema,
+  ScheduleMatchesCheckSchema,
+  evaluateActionCheck,
+} from "./eval-action-checks.ts";
+import { counted, includesAll, listed, quotedParts } from "./wording.ts";
 
-const owner = { owner: Schema.optionalKey(OwnerLabelSchema) };
-
-const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)));
+export type { CheckOutcome } from "./check-outcome.ts";
 
 const NoteCountCheckSchema = Schema.Struct({
   check: Schema.Literal("note_count"),
   ...owner,
   equals: Count,
 });
-
-const TextIncludesSchema = Schema.Array(NonEmptyString).pipe(
-  Schema.check(Schema.isMinLength(1))
-);
 
 const NoteMatchesCheckSchema = Schema.Struct({
   check: Schema.Literal("note_matches"),
@@ -83,6 +87,12 @@ export const CodeCheckSchema = Schema.Union([
   ProfileEntryCountCheckSchema,
   ProfileEntryMatchesCheckSchema,
   ToolCallsCheckSchema,
+  FailedToolCallsCheckSchema,
+  OpenLoopCheckSchema,
+  ProposalCountCheckSchema,
+  ProposalOffersCheckSchema,
+  ScheduleCountCheckSchema,
+  ScheduleMatchesCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -94,31 +104,7 @@ export const EvalCheckSchema = Schema.Union([
 
 export type EvalCheck = typeof EvalCheckSchema.Type;
 
-export interface CheckOutcome {
-  readonly label: string;
-  readonly passed: boolean;
-  readonly detail: string;
-}
-
-const listed = (
-  word: string,
-  values: readonly string[],
-  pluralWord = `${word}s`
-) =>
-  values.length === 0
-    ? `no ${pluralWord}`
-    : `${counted(values.length, word, pluralWord)}: ${values.map((value) => `"${value}"`).join(", ")}`;
-
-const includesIgnoringCase = (text: string, part: string) =>
-  text.toLowerCase().includes(part.toLowerCase());
-
 type NoteMatchesCheck = typeof NoteMatchesCheckSchema.Type;
-
-const includesAll = (text: string, parts: readonly string[]) =>
-  parts.every((part) => includesIgnoringCase(text, part));
-
-const quotedParts = (parts: readonly string[]) =>
-  parts.map((part) => `"${part}"`).join(", ");
 
 const noteMatches = (check: NoteMatchesCheck) => (note: ObservedNote) =>
   includesAll(note.text, check.textIncludes) &&
@@ -279,7 +265,7 @@ export const evaluateCodeCheck = (
       };
     }
     default: {
-      return check satisfies never;
+      return evaluateActionCheck(check, observation);
     }
   }
 };

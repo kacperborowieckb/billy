@@ -8,8 +8,11 @@ import {
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
 import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
+import { startBackgroundRun } from "./background-run.ts";
 import type {
   AgentObservation,
+  BackgroundRunRequest,
+  BackgroundRunResponse,
   SeedRequest,
   SeedResponse,
 } from "./eval-contract.ts";
@@ -38,6 +41,10 @@ export class EvalPersonalAgent extends PersonalAgent {
 
   seed(request: SeedRequest): Promise<SeedResponse> {
     return this.runtime.runPromise(seedOwnerState(request));
+  }
+
+  backgroundRun(request: BackgroundRunRequest): Promise<BackgroundRunResponse> {
+    return this.runtime.runPromise(startBackgroundRun(request));
   }
 
   observe(): Promise<AgentObservation> {
