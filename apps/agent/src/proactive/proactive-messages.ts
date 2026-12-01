@@ -1,8 +1,11 @@
-import { and, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer } from "effect";
+import { and, eq, gte, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { ScheduleFiredEvent } from "../personal-agent/inbox.ts";
+import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import type { Period } from "../time/period.ts";
 import {
   decodeOpenLoopIds,
   encodeOpenLoopIds,
@@ -121,8 +124,45 @@ const makeProactiveMessages = Effect.gen(
       return row?.sent ?? 0;
     });
 
+    const periodSinceLastSent = Effect.fnUntraced(
+      function* periodSinceLastSent({
+        eventId,
+        scheduleId,
+      }: Pick<ScheduleFiredEvent, "eventId" | "scheduleId">) {
+        const [lastSent] = yield* database
+          .select({ plannedAt: max(proactiveMessages.plannedAt) })
+          .from(proactiveMessages)
+          .innerJoin(
+            inboxEvents,
+            eq(inboxEvents.eventId, proactiveMessages.eventId)
+          )
+          .where(
+            and(
+              eq(inboxEvents.scheduleId, scheduleId),
+              isNotNull(proactiveMessages.sentAt)
+            )
+          );
+        const [current] = yield* database
+          .select({ plannedAt: proactiveMessages.plannedAt })
+          .from(proactiveMessages)
+          .where(eq(proactiveMessages.eventId, eventId));
+        if (current === undefined) {
+          return yield* Effect.die(
+            new Error(`No Proactive Message is planned for ${eventId}`)
+          );
+        }
+        return {
+          after: Option.fromNullishOr(lastSent?.plannedAt).pipe(
+            Option.map((plannedAt) => DateTime.makeUnsafe(plannedAt))
+          ),
+          upTo: DateTime.makeUnsafe(current.plannedAt),
+        } satisfies Period;
+      }
+    );
+
     return {
       plan,
+      periodSinceLastSent,
       sentSince,
       plannedOpenLoops,
       recordSent,

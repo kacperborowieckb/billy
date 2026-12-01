@@ -81,11 +81,12 @@ const pendingCallText = (approval: PendingApproval) => {
     : toolNames;
 };
 
-const pendingApprovalLine = (
+export const approvalItemLine = (
   approval: PendingApproval,
+  expiry: "expires" | "expired",
   timeZone: OwnerTimeZone
 ) =>
-  `- ${approval.pendingApprovalId}: ${pendingCallText(approval)}, expires ${timeText(DateTime.makeUnsafe(approval.expiresAt), timeZone)}`;
+  `- ${approval.pendingApprovalId}: ${pendingCallText(approval)}, ${expiry} ${timeText(DateTime.makeUnsafe(approval.expiresAt), timeZone)}`;
 
 const section = (heading: string, lines: readonly string[]) =>
   lines.length === 0 ? [] : [heading, ...lines];
@@ -116,7 +117,7 @@ export const openItemsText = ({
     ]),
     ...section("Pending Approvals that wait for the Owner:", [
       ...shownApprovals.map((approval) =>
-        pendingApprovalLine(approval, timeZone)
+        approvalItemLine(approval, "expires", timeZone)
       ),
       ...moreLine(pendingApprovals.length - shownApprovals.length, ""),
     ]),

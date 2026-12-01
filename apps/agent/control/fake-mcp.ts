@@ -9,6 +9,8 @@ export const fakeMcpPrefix = "mcp: ";
 
 export const fakeSecondMcpPrefix = "mcp-second: ";
 
+export const fakeArchiveMcpPrefix = "mcp-archive: ";
+
 const toolCall = (id: string, name: string, input: unknown) => ({
   role: "assistant",
   content: null,
@@ -45,7 +47,8 @@ const titlesOf = (result: string) => {
 
 export const isFakeMcpMessage = (ownerText: string) =>
   ownerText.startsWith(fakeMcpPrefix) ||
-  ownerText.startsWith(fakeSecondMcpPrefix);
+  ownerText.startsWith(fakeSecondMcpPrefix) ||
+  ownerText.startsWith(fakeArchiveMcpPrefix);
 
 const searchCall = (id: string, connection: string, query: string) =>
   toolCall(id, "call_mcp_tool", {
@@ -86,13 +89,29 @@ const readPathMessage = (query: string, toolResult: string | undefined) => {
   };
 };
 
+const archiveMessage = (id: string, toolResult: string | undefined) =>
+  toolResult === undefined
+    ? toolCall("call-mcp-archive", "call_mcp_tool", {
+        connection: testMcpCatalogId,
+        tool: "archive_page",
+        arguments: { id },
+      })
+    : { role: "assistant", content: "I can archive the page, tap Approve." };
+
 export const fakeMcpMessage = (
   ownerText: string,
   toolResult: string | undefined
-) =>
-  ownerText.startsWith(fakeSecondMcpPrefix)
+) => {
+  if (ownerText.startsWith(fakeArchiveMcpPrefix)) {
+    return archiveMessage(
+      ownerText.slice(fakeArchiveMcpPrefix.length),
+      toolResult
+    );
+  }
+  return ownerText.startsWith(fakeSecondMcpPrefix)
     ? secondConnectionMessage(
         ownerText.slice(fakeSecondMcpPrefix.length),
         toolResult
       )
     : readPathMessage(ownerText.slice(fakeMcpPrefix.length), toolResult);
+};

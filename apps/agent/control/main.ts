@@ -209,6 +209,12 @@ const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    expireApprovals: Flag.Boolean("expire-approvals").pipe(
+      Flag.withDescription(
+        "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
+      ),
+      Flag.withDefault(false)
+    ),
   },
   ({
     contains,
@@ -218,10 +224,12 @@ const request = Command.make(
     forward,
     mcp,
     approve,
+    expireApprovals,
     failures: showFailures,
   }) =>
     requestReply({
       approve,
+      expireApprovals,
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
       contains: Option.getOrUndefined(contains),
