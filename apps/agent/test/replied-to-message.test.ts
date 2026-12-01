@@ -33,6 +33,15 @@ const inPersonalAgent = async <A, E>(
     instance.runtime.runPromise(effect)
   );
 
+const inboxRowsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec(
+        "SELECT replied_to_channel_message_id AS repliedTo, state FROM inbox_events"
+      )
+      .toArray()
+  );
+
 const ownerMessage = (channelMessageId: string) => ({
   _tag: "OwnerMessage" as const,
   channel: "telegram" as const,
@@ -100,29 +109,26 @@ describe("the message that an Owner message replies to", () => {
         replyToMessageId: repliedToMessageId,
       })
     );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 10_000,
-    });
-
-    const stored = await runInDurableObject(
-      await agentOf(ownerId),
-      (_, state) =>
-        state.storage.sql
-          .exec("SELECT replied_to_channel_message_id AS id FROM inbox_events")
-          .toArray()
+    await vi.waitFor(
+      async () =>
+        expect(await inboxRowsOf(ownerId)).toEqual([
+          { repliedTo: String(repliedToMessageId), state: "done" },
+        ]),
+      { timeout: 10_000 }
     );
-    expect(stored).toEqual([{ id: String(repliedToMessageId) }]);
+
     const prompt = fakeModel.doGenerateCalls[0]?.prompt ?? [];
     expect(ownerTextsOf(prompt)).toEqual(["that one"]);
     expect(JSON.stringify(prompt)).not.toContain(String(repliedToMessageId));
-    expect(fakeTelegram.sent[0]?.body).toEqual({
-      chat_id: 9702,
-      text: `${fakeReplyPrefix}that one`,
-    });
+    expect(fakeTelegram.sent.map((sent) => sent.body)).toEqual([
+      { chat_id: 9702, text: `${fakeReplyPrefix}that one` },
+    ]);
     const history = await inPersonalAgent(
       ownerId,
       Conversation.pipe(Effect.flatMap((conversation) => conversation.history))
     );
+    expect(history).toMatchObject([{ role: "user" }, { role: "assistant" }]);
+    expect(JSON.stringify(history)).toContain(`${fakeReplyPrefix}that one`);
     expect(JSON.stringify(history)).not.toContain(String(repliedToMessageId));
   });
 
