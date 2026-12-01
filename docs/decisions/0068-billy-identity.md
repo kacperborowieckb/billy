@@ -35,6 +35,7 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
 - **Voices.** `chill`: "Warm, dry humor, rare emoji, mirrors the Owner." `sharp`: "No jokes, no emoji, facts only." `cheeky`: "Opinions, gentle teasing, beaver puns."
 - **Tool.** `set_identity_preset` sets the preset. Its Risk Class is `change`. So it is an action of a Choice (0062), and in an `untrusted` Turn it passes Auto-review like each local change. The change is undoable, so an offer of presets shows one button for each preset and no Reject or Details.
 - **Sample with each button.** The code line of an action holds the sample. So each button of an offer has a sample that code wrote, also when the model writes none.
+- **Reminders.** A Reminder sends fixed text with no model call, so no preset can apply when it is sent. The system prompt tells the model to write that text plain, with no voice of a preset. So a stored Reminder fits the preset that is active at its due time. The reply that confirms a Reminder uses the active preset.
 - **Onboarding offer.** The Owner Context Block says that the Owner has not picked an Identity only when no preset is stored, no Proposal with an action of `set_identity_preset` is stored in any state, and the Turn is not a scheduled or proactive run. The system prompt tells the model to offer the three presets with `make_proposal` in a reply where the offer fits. A Proposal that the Owner ignores, rejects, or lets expire stops the offer for good. Code drops the draft of a Proposal whose message was not sent, so that offer does not count.
 
 ## Why
@@ -54,6 +55,7 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
 - **Presets that set the length.** Brevity would then differ between Owners and conflict with the Brevity Rules.
 - **A code message that offers the presets.** The offer would arrive apart from the first answer, and code would need a new message kind. The model puts it into a reply with the buttons that exist.
 - **A stored flag that says Billy offered.** It repeats what the stored Proposals show.
+- **A model call that rewrites a Reminder in the active preset when it is sent.** A Reminder would then need the model, tokens, and a new failure case, and could change what the Owner asked to hear.
 - **A word counter, a length cap, or a retry in code.** It is a later decision, only if the prompt is not sufficient.
 
 ## Known limits
@@ -61,6 +63,7 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
 - The main Conversation does not go back to `owner` after an `untrusted` reply ([0038](0038-conversation-tool-history.md)). So after the first such reply, for example after a forwarded message or a read of a service, Billy adds no more Learned Style Rules in that Conversation. The Owner can still state a rule, which goes through Auto-review. A change of this needs a new decision about what makes a Turn safe for a Learned Style Rule.
 - Code cannot tell a rule that the Owner states from a rule that the model words as the Owner's. In a trusted Turn, a model that gives the source `owner` to its own rule passes the cap.
 - The model makes the offer. Code cannot force it. Until a Proposal with a preset action exists, each Owner message Turn asks again.
+- The plain text of a Reminder is a prompt rule only. A Reminder that was stored before this rule keeps its text, also when it has the voice of an earlier preset.
 - A Proposal of a scheduled or proactive run that holds a preset action also stops the offer, also when it offers one preset only.
 - No test shows that the real model follows the Brevity Rules, writes in the voice of a preset, makes the offer, or picks the right preset for words such as "be more serious". The Eval Cases and the replies on a deployed Instance show it. A real model run needs the approval of the repository owner ([0037](0037-agent-merge-and-automations.md)).
 

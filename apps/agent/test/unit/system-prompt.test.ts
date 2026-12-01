@@ -88,6 +88,7 @@ describe("the Identity Preset in the Owner Context Block", () => {
       "call set_identity_preset with the preset that fits best, and say that you changed it only after the tool succeeded",
       `When the Owner Context Block says "${identityNotPickedLine}", offer the Identity Presets in a reply where the offer fits`,
       "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of set_identity_preset",
+      "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
     ]) {
       expect(prompt).toContain(rule);
     }
