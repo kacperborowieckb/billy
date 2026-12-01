@@ -2,9 +2,10 @@ import { Effect, Schema } from "effect";
 
 import { shownLineTextOf } from "../mcp/mcp-line-text.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { inputFormOf } from "./action-form.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
 import {
   DifferentChoiceNamesSchema,
@@ -33,6 +34,7 @@ import {
   maxChoicesPerProposal,
   shownProposalLinesOf,
 } from "./proposal.ts";
+import { unknownFieldsOf } from "./unknown-fields.ts";
 
 const notMade = (reason: string) =>
   `No Proposal was made, and nothing waits for the Owner. ${reason}`;
@@ -73,9 +75,20 @@ export const notAnActionRefusal = notMade(
   "That tool cannot be an action. Use only a tool that make_proposal lists, or tell the Owner in your message what you would change."
 );
 
-export const actionInputRefusal = notMade(
-  "The input of the action does not match the input of its tool. Check it and call make_proposal again."
-);
+const actionInputRefusal = ({
+  toolName,
+  issue,
+  form,
+}: {
+  readonly toolName: string;
+  readonly issue: string;
+  readonly form: string;
+}) =>
+  notMade(
+    `The input of the ${toolName} action is wrong. ${issue}\nIts form is: ${form}\nCorrect the input and call make_proposal again.`
+  );
+
+const maxInputIssueCharacters = 500;
 
 export const unchangingActionRefusal = notMade(
   "An action must be a change that the Owner can allow with a tap."
@@ -122,6 +135,48 @@ interface ActionCheck {
   readonly actionTools: AgentTools;
 }
 
+interface RequestedToolInput {
+  readonly tool: AgentTool;
+  readonly toolName: string;
+  readonly requestedInput: unknown;
+}
+
+const refusedInput = Effect.fnUntraced(function* refusedInput(
+  { tool, toolName }: RequestedToolInput,
+  issue: string
+) {
+  const redactor = yield* Redactor;
+  const form = yield* Effect.promise(() => inputFormOf(tool));
+  return yield* refusedWith(
+    actionInputRefusal({
+      toolName,
+      issue: redactor.redact(issue).slice(0, maxInputIssueCharacters),
+      form,
+    })
+  );
+});
+
+const decodedActionInputOf = Effect.fnUntraced(function* decodedActionInputOf(
+  request: RequestedToolInput
+) {
+  const { tool, requestedInput } = request;
+  const decoded = yield* tool
+    .decodedInputOf(requestedInput)
+    .pipe(
+      Effect.catchTag("ToolFailed", ({ message }) =>
+        refusedInput(request, message)
+      )
+    );
+  const unknownFields = unknownFieldsOf(requestedInput, decoded);
+  if (unknownFields.length > 0) {
+    return yield* refusedInput(
+      request,
+      `Its form has no field named ${unknownFields.join(", ")}.`
+    );
+  }
+  return decoded;
+});
+
 const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   { drafting, actionTools }: ActionCheck,
   { tool: toolName, input: requestedInput }: RequestedAction
@@ -130,9 +185,11 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   if (tool === undefined || tool.offeredActionTools !== undefined) {
     return yield* refusedWith(notAnActionRefusal);
   }
-  const decodedInput = yield* tool
-    .decodedInputOf(requestedInput)
-    .pipe(Effect.mapError(() => refusedWith(actionInputRefusal)));
+  const decodedInput = yield* decodedActionInputOf({
+    tool,
+    toolName,
+    requestedInput,
+  });
   const input = yield* tool
     .actionInputOf(decodedInput)
     .pipe(Effect.mapError(({ message }) => refusedWith(notMade(message))));

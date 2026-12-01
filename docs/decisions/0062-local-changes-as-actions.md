@@ -6,6 +6,8 @@ Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Context 
 
 Partly superseded: [0068](0068-billy-identity.md) adds a change of the Identity Preset to "Undoable calls".
 
+Partly superseded: [0069](0069-short-action-forms.md) changes "Schema of an action": the schema holds one short input form for each action tool, which code derives from its input schema.
+
 Date: 2026-11-30
 
 Partly superseded: [0064](0064-service-calls-as-actions.md) changes "Action tools": a call of a connected service can be an action.

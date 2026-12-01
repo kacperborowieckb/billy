@@ -473,13 +473,6 @@ const cases: readonly ActionCase[] = [
   },
 ];
 
-const ActionSchemaSchema = Schema.Struct({
-  properties: Schema.Struct({
-    tool: Schema.Struct({ enum: Schema.Tuple([Schema.String]) }),
-    input: Schema.Unknown,
-  }),
-});
-
 const decodeProposalSchema = Schema.decodeUnknownSync(
   Schema.Struct({
     properties: Schema.Struct({
@@ -488,7 +481,13 @@ const decodeProposalSchema = Schema.decodeUnknownSync(
           properties: Schema.Struct({
             actions: Schema.Struct({
               items: Schema.Struct({
-                anyOf: Schema.Array(ActionSchemaSchema),
+                properties: Schema.Struct({
+                  tool: Schema.Struct({ enum: Schema.Array(Schema.String) }),
+                  input: Schema.Struct({
+                    type: Schema.Literal("object"),
+                    description: Schema.String,
+                  }),
+                }),
               }),
             }),
           }),
@@ -498,12 +497,17 @@ const decodeProposalSchema = Schema.decodeUnknownSync(
   })
 );
 
-const arraySizeKeywords = new Set(["minItems", "maxItems", "prefixItems"]);
+const decodeToolFields = Schema.decodeUnknownSync(
+  Schema.Struct({
+    properties: Schema.Record(Schema.String, Schema.Unknown),
+  })
+);
 
-const withoutArraySizes = (schema: unknown): unknown =>
-  JSON.parse(JSON.stringify(schema), (key, value: unknown) =>
-    arraySizeKeywords.has(key) ? undefined : value
-  );
+const formLineOf = (description: string, toolName: string) => {
+  const lines = description.split("\n");
+  const header = lines.findIndex((line) => line.startsWith(`${toolName}: `));
+  return header === -1 ? "" : (lines[header + 1] ?? "");
+};
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -547,7 +551,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     }
   );
 
-  it("derives one action schema for each tool of the table, with no keyword that the record excludes", async () => {
+  it("derives one short input form for each tool of the table, with every field of the tool", async () => {
     await ownerWith(9150, []);
 
     const tools = (fakeModel.doGenerateCalls.at(-1)?.tools ?? []).flatMap(
@@ -556,25 +560,33 @@ describe("each local change as an action", multiTurnTimeout, () => {
     const inputSchemaOf = (name: string) =>
       tools.find((tool) => tool.name === name)?.inputSchema;
     const proposalSchema = inputSchemaOf(makeProposalToolName);
-    const actionSchemas =
+    const { tool, input } =
       decodeProposalSchema(proposalSchema).properties.choices.items.properties
-        .actions.items.anyOf;
-    const offeredNames = actionSchemas.map(
-      ({ properties }) => properties.tool.enum[0]
-    );
+        .actions.items.properties;
 
-    expect(offeredNames.toSorted()).toEqual(
+    expect(tool.enum.toSorted()).toEqual(
       [
-        ...new Set([...cases.map(({ tool }) => tool), callMcpToolToolName]),
+        ...new Set([
+          ...cases.map((actionCase) => actionCase.tool),
+          callMcpToolToolName,
+        ]),
       ].toSorted()
     );
-    for (const { properties } of actionSchemas) {
-      expect(properties.input).toEqual(
-        withoutArraySizes(inputSchemaOf(properties.tool.enum[0]))
+    for (const toolName of tool.enum) {
+      const form = formLineOf(input.description, toolName);
+      const fields = Object.keys(
+        decodeToolFields(inputSchemaOf(toolName)).properties
       );
+      expect(form).toMatch(/^input \{.*\}$/u);
+      for (const field of fields) {
+        expect(form).toMatch(new RegExp(`[{ ]${field}\\??: `, "u"));
+      }
     }
-    expect(JSON.stringify(proposalSchema)).not.toMatch(
-      /"(?:oneOf|\$ref|minItems|maxItems|prefixItems)":/u
+    expect(formLineOf(input.description, setScheduleToolName)).toContain(
+      'repeat?: {_tag: "Daily", time: string as HH:mm} | {_tag: "Weekly"'
+    );
+    expect(formLineOf(input.description, setScheduleToolName)).toContain(
+      "localDueTime?: string as YYYY-MM-DDTHH:mm"
     );
   });
 

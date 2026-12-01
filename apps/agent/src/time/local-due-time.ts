@@ -3,11 +3,12 @@ import { DateTime, Option, Schema } from "effect";
 export const localDueTimePattern =
   /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hour>\d{2}):(?<minute>\d{2})$/u;
 
-export const LocalDueTimeSchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(localDueTimePattern))
-);
-
 export const localDueTimeFormat = "YYYY-MM-DDTHH:mm";
+
+export const LocalDueTimeSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(localDueTimePattern)),
+  Schema.annotate({ title: localDueTimeFormat })
+);
 
 interface LocalParts {
   readonly year: number;

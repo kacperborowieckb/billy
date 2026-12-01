@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "The tool": a Scheduled Task Turn and a Proactive Turn also have `make_proposal`.
 
+Partly superseded: [0069](0069-short-action-forms.md) changes "Schema of an action": the schema holds one short input form for each action tool and not its input schema.
+
 Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Untrusted Turns": Auto-review checks each action of such a Proposal, and code no longer refuses it.
 
 Date: 2026-11-30
