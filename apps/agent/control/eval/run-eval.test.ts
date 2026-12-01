@@ -218,7 +218,7 @@ describe("Eval runner with a fake model", () => {
         'Run 1: notes_linked: a Note that includes "birthday" links to a Note that includes "likes red". Found: no links'
       );
       expect(report).toContain(
-        'Run 1: profile_entry_matches: a Profile entry of kind style_rule includes "vegetarian". Found: 1 Profile entry: "fact: The Owner is vegetarian"'
+        'Run 1: profile_entry_matches: a Profile entry of kind style_rule includes "vegetarian". Found: 1 Profile entry: "fact (owner): The Owner is vegetarian"'
       );
       expect(report).toContain(
         "fake-seeded-capture: PASS, 2 of 2 runs passed (pass^2)"

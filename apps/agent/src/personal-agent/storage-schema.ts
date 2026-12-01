@@ -20,6 +20,7 @@ import {
   modelTasks,
   openLoopClosedReasons,
   profileEntryKinds,
+  profileEntrySources,
   scheduleActions,
   scheduleSetBy,
   scheduleStates,
@@ -190,6 +191,9 @@ export const profileEntries = sqliteTable(
     ownerId: text("owner_id").$type<OwnerId>().notNull(),
     kind: text("kind", { enum: profileEntryKinds }).notNull(),
     text: text("text").notNull(),
+    source: text("source", { enum: profileEntrySources })
+      .notNull()
+      .default("owner"),
     sourceEventId: text("source_event_id").notNull(),
     addedAt: text("added_at").notNull(),
   },

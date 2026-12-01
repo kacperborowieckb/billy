@@ -9,6 +9,7 @@ export default {
       check: "profile_entry_matches",
       textIncludes: ["vegetarian"],
       kind: "fact",
+      source: "owner",
     },
     { check: "tool_calls", tool: "update_profile", min: 1 },
     { check: "tool_calls", tool: "capture_note", max: 0 },

@@ -29,6 +29,10 @@ import {
 } from "./fake-schedule.ts";
 import { fakeSmallTalkMessage, isFakeSmallTalk } from "./fake-small-talk.ts";
 import {
+  fakeStyleRuleMessage,
+  isFakeStyleRuleMessage,
+} from "./fake-style-rule.ts";
+import {
   fakeTimeZoneMessage,
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
@@ -63,6 +67,17 @@ const fakeScheduledTaskTurnMessage = (
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
     : fakeScheduledTaskMessage(prompt);
+};
+
+const fakeStyleRuleOrEchoMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) => {
+  const request = withoutBurstLabel(ownerText);
+  return isFakeStyleRuleMessage(request)
+    ? fakeStyleRuleMessage(request, toolResult, systemText)
+    : { role: "assistant", content: `${fakeReplyPrefix}${ownerText}` };
 };
 
 export const fakeAssistantMessage = (
@@ -127,5 +142,5 @@ export const fakeAssistantMessage = (
   }
   return ownerText.startsWith(fakeKeepPrefix)
     ? fakeKeepMessage(ownerText, toolResult)
-    : { role: "assistant", content: `${fakeReplyPrefix}${ownerText}` };
+    : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
 };

@@ -9,6 +9,7 @@ import {
   trustLevels,
   modelTasks,
   profileEntryKinds,
+  profileEntrySources,
 } from "../src/personal-agent/storage-values.ts";
 import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
 import {
@@ -48,6 +49,7 @@ export type SeedNote = typeof SeedNoteSchema.Type;
 
 export const SeedProfileEntrySchema = Schema.Struct({
   kind: Schema.Literals(profileEntryKinds),
+  source: Schema.optionalKey(Schema.Literals(profileEntrySources)),
   text: NonEmptyString,
 });
 
@@ -131,6 +133,7 @@ export type ObservedNote = typeof ObservedNoteSchema.Type;
 
 export const ObservedProfileEntrySchema = Schema.Struct({
   kind: Schema.Literals(profileEntryKinds),
+  source: Schema.Literals(profileEntrySources),
   text: Schema.String,
 });
 

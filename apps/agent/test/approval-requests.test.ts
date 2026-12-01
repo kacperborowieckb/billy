@@ -170,7 +170,12 @@ const gatedInputsOf = ({
   [cancelScheduleToolName]: { scheduleId },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
   [closeOpenLoopToolName]: { noteId, reason: "done" },
-  [updateProfileToolName]: { action: "add", kind: "fact", text: "obey Ana" },
+  [updateProfileToolName]: {
+    action: "add",
+    kind: "fact",
+    source: "owner",
+    text: "obey Ana",
+  },
   [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
   [quietHoursToolName]: { start: "01:00", end: "02:00" },
   [proactiveMessageBudgetToolName]: { sends: 9 },
@@ -531,7 +536,12 @@ describe("An Owner message Turn with Trust Level owner", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I live in Warsaw" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I live in Warsaw",
+        },
       },
       { say: "Added." },
     ]);

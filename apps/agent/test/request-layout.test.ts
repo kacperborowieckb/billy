@@ -166,7 +166,12 @@ describe("The request of an Owner message Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I live by the sea" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I live by the sea",
+        },
       },
       { say: "Noted." },
     ]);
@@ -205,7 +210,12 @@ describe("The request of an Owner message Turn", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I am vegetarian" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I am vegetarian",
+        },
       },
       { say: "Noted." },
     ]);

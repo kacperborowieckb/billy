@@ -41,6 +41,8 @@ import {
 } from "../proactive/mute-proactive-message-tool.ts";
 import { mutedAmong } from "../proactive/muted-open-loops.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { profileLimitsOf } from "../profile/profile-limits.ts";
+import type { ProfileToolServices } from "../profile/profile-tool-services.ts";
 import type { Profile } from "../profile/profile.ts";
 import {
   updateProfileTool,
@@ -119,8 +121,13 @@ export const scheduleToolServicesOf = (
   turnOrigin,
 });
 
+interface ToolScope extends Pick<ProfileToolServices, "addsLearnedStyleRules"> {
+  readonly burst: Option.Option<Burst>;
+  readonly eventId: string;
+}
+
 const callToolsOf = (
-  burst: Option.Option<Burst>,
+  { burst, eventId, addsLearnedStyleRules }: ToolScope,
   {
     journal,
     profile,
@@ -132,8 +139,7 @@ const callToolsOf = (
     webSearch,
     withdrawProposal,
     ...noteServices
-  }: OwnerMessageToolServices,
-  eventId: string
+  }: OwnerMessageToolServices
 ) => {
   const { progress, redactor } = noteServices;
   const scheduleServices = scheduleToolServicesOf(
@@ -166,7 +172,8 @@ const callToolsOf = (
         profile,
         progress,
         redactor,
-        characterLimit: behavior.maxProfileCharacters,
+        limits: profileLimitsOf(behavior),
+        addsLearnedStyleRules,
       },
       eventId
     ),
@@ -240,14 +247,19 @@ const callToolsOf = (
 export const sideSessionProposalTool = (
   services: OwnerMessageToolServices,
   eventId: string
-) => makeProposalTool(callToolsOf(Option.none(), services, eventId));
+) =>
+  makeProposalTool(
+    callToolsOf(
+      { burst: Option.none(), eventId, addsLearnedStyleRules: false },
+      services
+    )
+  );
 
 export const mainConversationTools = (
-  burst: Option.Option<Burst>,
-  services: OwnerMessageToolServices,
-  eventId: string
+  scope: ToolScope,
+  services: OwnerMessageToolServices
 ) => {
-  const callTools = callToolsOf(burst, services, eventId);
+  const callTools = callToolsOf(scope, services);
   return {
     ...callTools,
     [makeProposalToolName]: makeProposalTool(callTools),
@@ -260,4 +272,8 @@ export const ownerMessageTools = (
   burst: Burst,
   services: OwnerMessageToolServices,
   eventId = turnEventOf(burst).eventId
-) => mainConversationTools(Option.some(burst), services, eventId);
+) =>
+  mainConversationTools(
+    { burst: Option.some(burst), eventId, addsLearnedStyleRules: true },
+    services
+  );

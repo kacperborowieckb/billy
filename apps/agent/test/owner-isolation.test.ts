@@ -132,9 +132,10 @@ describe("Owner isolation", () => {
             Effect.flatMap((profile) =>
               profile.add({
                 kind: "fact",
+                source: "owner",
                 text: "alpha-secret-diet",
                 eventId: "isolation-profile-event",
-                characterLimit: 100,
+                limits: { characters: 100, learnedStyleRules: 5 },
               })
             )
           )

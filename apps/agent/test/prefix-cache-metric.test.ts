@@ -123,7 +123,12 @@ describe("Hit Rate metric of each model step", () => {
     scriptModel([
       {
         callTool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "I am vegetarian" },
+        input: {
+          action: "add",
+          kind: "fact",
+          source: "owner",
+          text: "I am vegetarian",
+        },
       },
       { say: "Noted" },
     ]);
