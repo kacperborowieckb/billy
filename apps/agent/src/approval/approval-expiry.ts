@@ -1,9 +1,10 @@
-import { and, asc, eq, lte, min } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, min } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { decodePendingApproval } from "./pending-approval.ts";
+import type { Period } from "../time/period.ts";
+import { decodePendingApproval, isProposal } from "./pending-approval.ts";
 import type { PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 
@@ -35,6 +36,35 @@ export const approvalsDueToExpire = (database: Database, now: DateTime.Utc) =>
     .where(pendingBy(now))
     .orderBy(asc(pendingApprovals.position))
     .pipe(Effect.map((rows) => rows.map((row) => decodePendingApproval(row))));
+
+export const unansweredGateApprovalsExpiredIn = (
+  database: Database,
+  { after, upTo }: Period
+) =>
+  database
+    .select()
+    .from(pendingApprovals)
+    .where(
+      and(
+        eq(pendingApprovals.kind, "approval"),
+        inArray(pendingApprovals.state, ["pending", "expired"]),
+        lte(pendingApprovals.expiresAt, DateTime.formatIso(upTo)),
+        after.pipe(
+          Option.map((instant) =>
+            gt(pendingApprovals.expiresAt, DateTime.formatIso(instant))
+          ),
+          Option.getOrUndefined
+        )
+      )
+    )
+    .orderBy(asc(pendingApprovals.position))
+    .pipe(
+      Effect.map((rows) =>
+        rows
+          .map((row) => decodePendingApproval(row))
+          .filter((approval) => !isProposal(approval))
+      )
+    );
 
 export const expireApproval = Effect.fnUntraced(function* expireApproval(
   database: Database,

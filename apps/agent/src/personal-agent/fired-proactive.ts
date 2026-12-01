@@ -12,6 +12,7 @@ import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { fail } from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
+import { expiredApprovalsSection } from "./expired-approvals-section.ts";
 import { completeMergedSchedules, mergedSchedulesFor } from "./fired-merge.ts";
 import type { MergedSchedule } from "./fired-merge.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
@@ -79,6 +80,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation(
         timeZone,
         { recentOutcomes, mutedOpenLoopIds: mutedIds }
       ),
+      ...(yield* expiredApprovalsSection(event, timeZone)),
     ],
     lateText: (text: string) =>
       lateNotice._tag === "None"

@@ -38,6 +38,7 @@ export interface FailedDelivery {
   readonly _tag: "Failed";
   readonly reason: string;
   readonly httpStatus?: number | undefined;
+  readonly mayBeInChat?: true | undefined;
 }
 
 export type ApprovalDelivery =

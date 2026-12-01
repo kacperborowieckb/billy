@@ -30,6 +30,11 @@ const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
 
 const sampleTelegramUserId = 424_242;
+
+const workerMainOf = (expireApprovals: boolean | undefined) =>
+  expireApprovals === true
+    ? { main: "control/short-approval-expiry-worker.ts" }
+    : {};
 const replyTimeout = "30 seconds";
 const nextPartTimeout = "1 second";
 const laterMessageTimeout = "100 seconds";
@@ -122,6 +127,7 @@ export const requestReply = ({
   burst = false,
   mcp = false,
   approve = false,
+  expireApprovals,
   failures = false,
   forward,
 }: {
@@ -131,6 +137,7 @@ export const requestReply = ({
   readonly burst?: boolean;
   readonly mcp?: boolean;
   readonly approve?: boolean;
+  readonly expireApprovals?: boolean;
   readonly failures?: boolean;
   readonly forward?: string | undefined;
 }) =>
@@ -139,6 +146,7 @@ export const requestReply = ({
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
+      ...workerMainOf(expireApprovals),
       vars: {
         TELEGRAM_API_URL: fakes.telegramApiUrl,
         AI_GATEWAY_URL: fakes.aiGatewayUrl,

@@ -70,6 +70,20 @@ export const fakeBriefMoveMessage = (
   };
 };
 
+const expiredApprovalLine = /^- \S+: (?<tool>.+), expired /u;
+
+const briefSummaryOf = (systemText: string, openLoopCount: number) => {
+  const expiredTools = systemText
+    .split("\n")
+    .flatMap((line) => expiredApprovalLine.exec(line)?.groups?.["tool"] ?? []);
+  return [
+    `${fakeBriefPrefix}${openLoopCount} open Open Loops`,
+    ...(expiredTools.length === 0
+      ? []
+      : [`expired Approvals: ${expiredTools.join(", ")}`]),
+  ].join(", ");
+};
+
 export const fakeBriefMessage = (
   systemText: string,
   toolResult: string | undefined
@@ -89,7 +103,7 @@ export const fakeBriefMessage = (
   return proposing === undefined
     ? {
         role: "assistant",
-        content: `${fakeBriefPrefix}${openLoops.length} open Open Loops`,
+        content: briefSummaryOf(systemText, openLoops.length),
       }
     : fakeProposalMessage(
         proposing.slice(proposing.indexOf(fakeProposalPrefix)),

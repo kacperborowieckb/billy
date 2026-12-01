@@ -1,8 +1,9 @@
-import { and, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import {
   decodeOpenLoopIds,
   encodeOpenLoopIds,
@@ -121,8 +122,23 @@ const makeProactiveMessages = Effect.gen(
       return row?.sent ?? 0;
     });
 
+    const plansOf = (scheduleId: string) =>
+      database
+        .select({
+          eventId: proactiveMessages.eventId,
+          plannedAt: proactiveMessages.plannedAt,
+        })
+        .from(proactiveMessages)
+        .innerJoin(
+          inboxEvents,
+          eq(inboxEvents.eventId, proactiveMessages.eventId)
+        )
+        .where(eq(inboxEvents.scheduleId, scheduleId))
+        .orderBy(desc(proactiveMessages.plannedAt));
+
     return {
       plan,
+      plansOf,
       sentSince,
       plannedOpenLoops,
       recordSent,
