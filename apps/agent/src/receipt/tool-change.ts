@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 export type ChangeWords =
   | "new Note"
   | "change to a Note"
@@ -13,6 +15,13 @@ export type ChangeWords =
   | "change in a connected service"
   | "disconnect of a service";
 
+export type ChangeResult =
+  | "ran"
+  | "changed_nothing"
+  | "not_run"
+  | "unconfirmed"
+  | "waits";
+
 export interface ToolChange {
   readonly words: ChangeWords;
 }
@@ -25,15 +34,27 @@ export const changing = (words: ChangeWords): ToolChange => ({ words });
 
 export const changingNothing = (): ToolChange | undefined => undefined;
 
+const saysThatNothingChanged = Schema.is(
+  Schema.Union([
+    Schema.Struct({ changed: Schema.Literal(false) }),
+    Schema.Struct({ alreadyKept: Schema.Literal(true) }),
+    Schema.Struct({ alreadySet: Schema.Literal(true) }),
+    Schema.Struct({ alreadyClosed: Schema.Literal(true) }),
+  ])
+);
+
+const changeResultOfRun = (output: unknown): ChangeResult =>
+  saysThatNothingChanged(output) ? "changed_nothing" : "ran";
+
 export interface ChangeReport {
   readonly changeOf: (input: unknown) => ToolChange | undefined;
-  readonly reportsNotRun: (output: unknown) => boolean;
+  readonly changeResultOf: (output: unknown) => ChangeResult;
 }
 
 export const changeReportOf = ({
   changeOf = changingNothing,
-  reportsNotRun = () => false,
-}: Partial<ChangeReport>): ChangeReport => ({ changeOf, reportsNotRun });
+  changeResultOf = changeResultOfRun,
+}: Partial<ChangeReport>): ChangeReport => ({ changeOf, changeResultOf });
 
 export const changeOfDeclared =
   <Input>(

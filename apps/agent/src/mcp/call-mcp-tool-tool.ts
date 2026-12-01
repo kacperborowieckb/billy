@@ -14,7 +14,7 @@ import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
-import { reportsMcpCallNotRun, truncatedNotice } from "./mcp-call-output.ts";
+import { mcpChangeResultOf, truncatedNotice } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -300,7 +300,7 @@ export const callMcpToolTool = (
       change: ofChosenCall(services, undefined, (call) =>
         mcpCallChangeOf(services, call)
       ),
-      reportsNotRun: reportsMcpCallNotRun,
+      changeResultOf: mcpChangeResultOf,
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
       ),

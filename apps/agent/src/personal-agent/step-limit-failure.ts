@@ -39,6 +39,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     receiptOf({
       tools: kind.tools,
       steps: earlier,
+      scope: "not_done_only",
       maxItems: behavior.maxReceiptItems,
     })
   );

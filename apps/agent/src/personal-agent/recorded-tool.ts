@@ -15,7 +15,7 @@ import type {
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
-import type { DeclaredChange } from "../receipt/tool-change.ts";
+import type { ChangeResult, DeclaredChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
@@ -78,7 +78,7 @@ export type RecordedToolDefinition<
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
-  readonly reportsNotRun?: (output: unknown) => boolean;
+  readonly changeResultOf?: (output: unknown) => ChangeResult;
 };
 
 export const unconfirmedToolMessage =
@@ -188,9 +188,9 @@ export const recordedTool = <
             Schema.is(definition.inputSchema)
           ),
         }),
-    ...(definition.reportsNotRun === undefined
+    ...(definition.changeResultOf === undefined
       ? {}
-      : { reportsNotRun: definition.reportsNotRun }),
+      : { changeResultOf: definition.changeResultOf }),
     ...(definition.undoable === undefined
       ? {}
       : {

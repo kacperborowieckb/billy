@@ -20,6 +20,7 @@ import {
 import { runEvalCommand } from "./eval/eval-command.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
 import { readFailures, renderFailures } from "./failures.ts";
+import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
 import {
   featureMapIsCurrent,
   featureMapPath,
@@ -200,6 +201,12 @@ const request = Command.make(
       ),
       Flag.optional
     ),
+    review: Flag.Literals("review", scriptedReviewChoices).pipe(
+      Flag.withDescription(
+        "The answer of the fake reviewer to the next review. Repeat the flag, one for each review in order. After the last one, the fake reviewer uses its default answer."
+      ),
+      Flag.atLeast(0)
+    ),
     failures: Flag.Boolean("failures").pipe(
       Flag.withDescription(
         "After the messages, print the failed Turns of the Owner through the Operator route, as the failures command does. A message that starts with 'model unavailable: ' makes the fake model answer HTTP 429."
@@ -234,9 +241,11 @@ const request = Command.make(
     mcp,
     approve,
     expireApprovals,
+    review,
     failures: showFailures,
   }) =>
     requestReply({
+      reviewAnswers: review.map(scriptedReviewOf),
       approve,
       expireApprovals,
       failures: showFailures,
