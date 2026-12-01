@@ -668,7 +668,6 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "Likes Osteria",
         },
       },

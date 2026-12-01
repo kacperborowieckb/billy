@@ -115,6 +115,7 @@ export const modelTasks = [
   "eval_judge",
   "compaction",
   "auto_review",
+  "style_writer",
 ] as const;
 
 export const turnModelTasks = ["reply", "scheduled_task", "proactive"] as const;

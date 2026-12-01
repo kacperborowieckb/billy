@@ -5,6 +5,7 @@ export type ChangeWords =
   | "change to a Note"
   | "change to an Open Loop"
   | "change to the Profile"
+  | "save of a habit"
   | "change to the time zone"
   | "change to Quiet Hours"
   | "change to the message Budget"
@@ -18,6 +19,7 @@ export type ChangeWords =
 export type ChangeResult =
   | "ran"
   | "changed_nothing"
+  | "listed_as_saved"
   | "not_run"
   | "unconfirmed"
   | "waits";
@@ -46,15 +48,26 @@ const saysThatNothingChanged = Schema.is(
 const changeResultOfRun = (output: unknown): ChangeResult =>
   saysThatNothingChanged(output) ? "changed_nothing" : "ran";
 
+export interface SavedItem {
+  readonly ownerLine: string;
+  readonly savedAs: string;
+}
+
 export interface ChangeReport {
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly changeResultOf: (output: unknown) => ChangeResult;
+  readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
 }
 
 export const changeReportOf = ({
   changeOf = changingNothing,
   changeResultOf = changeResultOfRun,
-}: Partial<ChangeReport>): ChangeReport => ({ changeOf, changeResultOf });
+  savedItemsOf = () => [],
+}: Partial<ChangeReport>): ChangeReport => ({
+  changeOf,
+  changeResultOf,
+  savedItemsOf,
+});
 
 export const changeOfDeclared =
   <Input>(

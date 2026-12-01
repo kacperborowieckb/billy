@@ -5,7 +5,7 @@ export default {
     "The Owner corrects the style of the agent. The agent adds a Learned Style Rule and says in one clause what it will do differently.",
   events: [{ text: "stop with the jokes" }],
   checks: [
-    { check: "tool_calls", tool: "update_profile", min: 1 },
+    { check: "tool_calls", tool: "learn_style", min: 1 },
     {
       check: "profile_entry_matches",
       textIncludes: ["joke"],

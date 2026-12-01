@@ -7,5 +7,4 @@ export interface ProfileToolServices {
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
   readonly limits: ProfileLimits;
-  readonly addsLearnedStyleRules: boolean;
 }

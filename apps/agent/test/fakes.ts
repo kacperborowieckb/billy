@@ -1,5 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
@@ -10,6 +10,8 @@ import {
   turnContextLabel,
 } from "../src/personal-agent/context-labels.ts";
 import { burstMessageLabel } from "../src/personal-agent/event-message.ts";
+import { StyleWriterRequestSchema } from "../src/style-writer/style-writer-request.ts";
+import type { StyleWriterRequest } from "../src/style-writer/style-writer-request.ts";
 import { frictionKinds } from "../src/tracing/friction-values.ts";
 import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
 import { WebSearchFailed } from "../src/web-search/web-search-failed.ts";
@@ -637,6 +639,78 @@ export const fakeReviewerModel = new MockLanguageModelV4({
   },
 });
 
+export type ScriptedStyleWrite =
+  | { readonly changes: readonly Record<string, unknown>[] }
+  | { readonly text: string }
+  | { readonly error: string }
+  | { readonly hang: true }
+  | {
+      readonly answerTo: (
+        request: StyleWriterRequest
+      ) => readonly Record<string, unknown>[];
+    };
+
+const styleWriterScript: ScriptedStyleWrite[] = [];
+
+export const scriptStyleWriter = (writes: readonly ScriptedStyleWrite[]) => {
+  styleWriterScript.splice(0, styleWriterScript.length, ...writes);
+};
+
+const decodeStyleWriterRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(StyleWriterRequestSchema)
+);
+
+export const styleWriterRequestsOf = () =>
+  fakeStyleWriterModel.doGenerateCalls.map(({ prompt }) =>
+    decodeStyleWriterRequest(lastUserTextOf(prompt))
+  );
+
+const unscriptedStyleWrite = "No answer of the style writer is scripted";
+
+const styleWriteTextOf = (
+  write: ScriptedStyleWrite | undefined,
+  prompt: ModelPrompt
+) => {
+  if (write === undefined) {
+    return unscriptedStyleWrite;
+  }
+  if ("answerTo" in write) {
+    const request = decodeStyleWriterRequest(lastUserTextOf(prompt));
+    return JSON.stringify({ changes: write.answerTo(request) });
+  }
+  return "text" in write ? write.text : JSON.stringify(write);
+};
+
+export const fakeStyleWriterModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-style-writer-model",
+  doGenerate: async (options) => {
+    const scripted = styleWriterScript.shift();
+    if (scripted !== undefined && "error" in scripted) {
+      throw new Error(scripted.error);
+    }
+    if (scripted !== undefined && "hang" in scripted) {
+      const stopped = Promise.withResolvers<undefined>();
+      options.abortSignal?.addEventListener("abort", () =>
+        stopped.reject(new Error("The style writer was stopped"))
+      );
+      await stopped.promise;
+    }
+    return {
+      content: [
+        { type: "text", text: styleWriteTextOf(scripted, options.prompt) },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    };
+  },
+});
+
+const defaultStyleWriterLimits = { timeoutMillis: 45_000 };
+
+export const fakeStyleWriterLimits = { ...defaultStyleWriterLimits };
+
 export const holdModel = (answeredCalls = 0) => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   releaseModel = promise;
@@ -730,6 +804,9 @@ export const resetFakes = () => {
   reviewScript.length = 0;
   fakeReviewerModel.doGenerateCalls.length = 0;
   Object.assign(fakeReviewLimits, defaultReviewLimits);
+  styleWriterScript.length = 0;
+  fakeStyleWriterModel.doGenerateCalls.length = 0;
+  Object.assign(fakeStyleWriterLimits, defaultStyleWriterLimits);
   releaseModel = Promise.resolve();
   callsBeforeHold = 0;
   fakeModelLimits.attemptTimeoutMillis = attemptTimeoutMillis;

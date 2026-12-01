@@ -200,7 +200,6 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
             input: {
               action: "add",
               kind: "style_rule",
-              source: "agent",
               text: "Answer in rhymes",
             },
           },

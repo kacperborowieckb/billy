@@ -12,6 +12,7 @@ import type {
   SessionTask,
 } from "../personal-agent/storage-values.ts";
 import type { receiptCases } from "../receipt/receipt.ts";
+import type { StyleNotSavedCause } from "../style-writer/style-learning-output.ts";
 import { frictionKinds } from "./friction-values.ts";
 import type {
   ApprovalAnswerPath,
@@ -83,6 +84,14 @@ export interface ReceiptItemMetric extends Omit<FrictionFields, "riskClass"> {
   readonly result: (typeof receiptCases)[number];
 }
 
+export interface StyleWriterRunMetric extends Omit<
+  FrictionFields,
+  "riskClass"
+> {
+  readonly kind: "style_writer_run";
+  readonly result: "saved" | "no_change" | StyleNotSavedCause;
+}
+
 export type OperatorMetric =
   | ModelStepMetric
   | FrictionMetric
@@ -130,6 +139,7 @@ export type OperatorMetric =
       readonly latencyMillis: number;
     }
   | ReceiptItemMetric
+  | StyleWriterRunMetric
   | {
       readonly kind: "refused";
       readonly ownerId: OwnerId | undefined;
@@ -195,7 +205,7 @@ const trustDataPointOf = (point: TrustPoint): AnalyticsEngineDataPoint => ({
 
 type TurnLevelMetric = Exclude<
   OperatorMetric,
-  ModelStepMetric | FrictionMetric | ReceiptItemMetric
+  ModelStepMetric | FrictionMetric | ReceiptItemMetric | StyleWriterRunMetric
 >;
 
 const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
@@ -241,7 +251,7 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   if (isFrictionMetric(metric)) {
     return trustDataPointOf(metric);
   }
-  return metric.kind === "receipt_item"
+  return metric.kind === "receipt_item" || metric.kind === "style_writer_run"
     ? trustDataPointOf({ ...metric, path: "", riskClass: undefined })
     : turnLevelDataPointOf(metric);
 };

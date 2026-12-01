@@ -18,8 +18,7 @@ import {
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
-import { agentTool, noRefusal } from "../src/model-gateway/agent-tool.ts";
+import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -35,8 +34,7 @@ import {
   staySilentTool,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
-import { fakeWebSearchLayer } from "./fakes.ts";
+import { fakeTurnServicesOf } from "./worker.ts";
 
 const readTools = new Set([
   "search_notes",
@@ -98,10 +96,8 @@ const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
             scheduledTask: scheduledTaskTools("event-1", services),
           };
         }).pipe(
-          Effect.provide(fakeWebSearchLayer),
-          Effect.provide(Redactor.layer([env.AI_GATEWAY_TOKEN])),
           Effect.provide(
-            mcpHubClient(env.MCP_HUB, OwnerIdSchema.make("risk-class-owner"))
+            fakeTurnServicesOf(OwnerIdSchema.make("risk-class-owner"))
           )
         )
       )
@@ -110,7 +106,7 @@ const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
 const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   ...tool,
   marksItsWorkUntrusted: () => false,
-  refusalWhenUntrustedOf: noRefusal,
+  writesOnlyFromOwnerWords: false,
   hasCodeWrittenInput,
   outsideDestinationsOf: () => [],
 });
@@ -230,7 +226,7 @@ describe("The gate", () => {
         of: (input) => (input.wide ? "needsApproval" : "change"),
       }),
       marksItsWorkUntrusted: () => true,
-      refusalWhenUntrustedOf: noRefusal,
+      writesOnlyFromOwnerWords: false,
       hasCodeWrittenInput: false,
       outsideDestinationsOf: () => [],
     };

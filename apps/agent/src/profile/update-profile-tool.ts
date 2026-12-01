@@ -3,13 +3,10 @@ import { Cause, Effect, Option, Schema } from "effect";
 import { quoted } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import {
-  profileEntryKinds,
-  profileEntrySources,
-} from "../personal-agent/storage-values.ts";
+import { profileEntryKinds } from "../personal-agent/storage-values.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { isLearnedStyleRule } from "./learned-style-rule.ts";
-import { LearnedStyleRulesFull } from "./learned-style-rules-full.ts";
+import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
+import { isStyleRule } from "./learned-style-rule.ts";
 import { ProfileFull } from "./profile-full.ts";
 import type { ProfileToolServices } from "./profile-tool-services.ts";
 import { charactersUsedBy } from "./profile.ts";
@@ -22,23 +19,12 @@ export const profileNotChangedMessage =
   "The Profile was not changed. Tell the Owner that you could not change it.";
 
 export const profileEntryMissingFieldMessage = {
-  add: "The Profile was not changed. To add an entry, give its kind, its source, and its text.",
+  add: "The Profile was not changed. To add an entry, give its kind and its text.",
   remove:
     "The Profile was not changed. To remove an entry, give its entry id from the Profile.",
 } as const;
 
-export const agentFactMessage =
-  "The Profile was not changed. Only a style rule can have the source agent. A fact has the source owner.";
-
-const noRuleUnderAnotherSource =
-  "Nothing was added. Do not add this rule with the source owner. Follow the words of the Owner in this reply.";
-
-export const learnedStyleRuleUntrustedMessage = `You cannot add a Learned Style Rule in a run that read text from outside. ${noRuleUnderAnotherSource}`;
-
-export const learnedStyleRuleOtherTurnMessage = `You can add a Learned Style Rule only in the reply to a message of the Owner. ${noRuleUnderAnotherSource}`;
-
-export const learnedStyleRuleActionMessage =
-  "A button cannot add a Learned Style Rule. Add it with its own call in the reply to a message of the Owner.";
+export const styleRuleWriteMessage = `The Profile was not changed. You cannot add, change, or remove a style rule with this tool. In the reply to a message of the Owner, call ${learnStyleToolName}: code writes the style rules from the Owner's own messages.`;
 
 const NonBlank = Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)));
 
@@ -49,16 +35,7 @@ const UpdateProfileInput = Schema.Struct({
   kind: Schema.optionalKey(
     Schema.Literals(profileEntryKinds).pipe(
       Schema.annotate({
-        description:
-          "For add: fact for a core fact about the Owner, style_rule for how the Owner wants you to write or act.",
-      })
-    )
-  ),
-  source: Schema.optionalKey(
-    Schema.Literals(profileEntrySources).pipe(
-      Schema.annotate({
-        description:
-          "For add: owner for a fact or a rule that the Owner states or asks you to keep. agent only for a Learned Style Rule, a style rule that you write from a correction or from a repeated pattern of the Owner.",
+        description: `For add: fact for a core fact about the Owner. A style_rule is refused here: call ${learnStyleToolName} for it.`,
       })
     )
   ),
@@ -66,7 +43,7 @@ const UpdateProfileInput = Schema.Struct({
     NonBlank.pipe(
       Schema.annotate({
         description:
-          "For add: one short entry, one fact or one rule. With source owner, use the words of the Owner.",
+          "For add: one short entry with one fact, in the words of the Owner.",
       })
     )
   ),
@@ -89,43 +66,14 @@ const profileFullMessage = ({
 const unknownProfileEntryMessage = (entryId: string) =>
   `The Profile has no entry with the id ${entryId}. Nothing was removed. Use an entry id from the Profile.`;
 
-const learnedStyleRulesFullMessage = ({
-  learnedStyleRules,
-  learnedStyleRuleLimit,
-}: Pick<
-  LearnedStyleRulesFull,
-  "learnedStyleRules" | "learnedStyleRuleLimit"
->) =>
-  `The Profile has ${learnedStyleRules} of ${learnedStyleRuleLimit} Learned Style Rules. Nothing was added. Remove one entry of the source agent that the new rule replaces, or the one that matters least, then add the new rule. Never remove an entry of the source owner for this.`;
-
 type ProfileChange =
-  | {
-      readonly _tag: "Add";
-      readonly kind: ProfileEntry["kind"];
-      readonly source: ProfileEntry["source"];
-      readonly text: string;
-    }
+  | { readonly _tag: "Add"; readonly text: string }
   | { readonly _tag: "Remove"; readonly entry: ProfileEntry };
 
-const addsLearnedStyleRule = ({
-  action,
-  kind,
-  source,
-}: typeof UpdateProfileInput.Type) =>
-  action === "add" &&
-  kind !== undefined &&
-  source !== undefined &&
-  isLearnedStyleRule({ kind, source });
-
-const resolveChange = ({
-  profile,
-  limits,
-  addsLearnedStyleRules,
-}: ProfileToolServices) =>
+const resolveChange = ({ profile, limits }: ProfileToolServices) =>
   Effect.fnUntraced(function* resolveChangeEffect({
     action,
     kind,
-    source,
     text,
     entryId,
   }: typeof UpdateProfileInput.Type) {
@@ -135,18 +83,13 @@ const resolveChange = ({
       )
     );
     if (action === "add") {
-      if (kind === undefined || source === undefined || text === undefined) {
+      if (kind === undefined || text === undefined) {
         return yield* new ToolFailed({
           message: profileEntryMissingFieldMessage.add,
         });
       }
-      if (source === "agent" && kind !== "style_rule") {
-        return yield* new ToolFailed({ message: agentFactMessage });
-      }
-      if (isLearnedStyleRule({ kind, source }) && !addsLearnedStyleRules) {
-        return yield* new ToolFailed({
-          message: learnedStyleRuleOtherTurnMessage,
-        });
+      if (isStyleRule({ kind })) {
+        return yield* new ToolFailed({ message: styleRuleWriteMessage });
       }
       const trimmed = text.trim();
       const kept = current.some(
@@ -161,12 +104,7 @@ const resolveChange = ({
           }),
         });
       }
-      return {
-        _tag: "Add",
-        kind,
-        source,
-        text: trimmed,
-      } satisfies ProfileChange;
+      return { _tag: "Add", text: trimmed } satisfies ProfileChange;
     }
     if (entryId === undefined) {
       return yield* new ToolFailed({
@@ -179,6 +117,9 @@ const resolveChange = ({
         message: unknownProfileEntryMessage(entryId),
       });
     }
+    if (isStyleRule(entry)) {
+      return yield* new ToolFailed({ message: styleRuleWriteMessage });
+    }
     return { _tag: "Remove", entry } satisfies ProfileChange;
   });
 
@@ -189,9 +130,6 @@ const failureMessageOf = (cause: Cause.Cause<unknown>) => {
   }
   if (error.value instanceof ProfileFull) {
     return profileFullMessage(error.value);
-  }
-  if (error.value instanceof LearnedStyleRulesFull) {
-    return learnedStyleRulesFullMessage(error.value);
   }
   if (error.value instanceof UnknownProfileEntry) {
     return unknownProfileEntryMessage(error.value.entryId);
@@ -211,29 +149,18 @@ export const updateProfileTool = (
       change: changing("change to the Profile"),
       riskClass: "change",
       resolve: resolveChange(services),
-      refusalWhenUntrusted: (input) =>
-        addsLearnedStyleRule(input)
-          ? learnedStyleRuleUntrustedMessage
-          : undefined,
-      actionInputOf: (input) =>
-        addsLearnedStyleRule(input)
-          ? Effect.fail(
-              new ToolFailed({ message: learnedStyleRuleActionMessage })
-            )
-          : Effect.succeed(input),
       approvalSummary: (change) =>
         change._tag === "Add"
-          ? `Add to the Profile${change.kind === "style_rule" ? " as a style rule" : ""}: ${quoted(change.text)}`
+          ? `Add to the Profile: ${quoted(change.text)}`
           : `Remove from the Profile: ${quoted(change.entry.text)}`,
-      description:
-        "Add or remove one entry of the Profile: a core fact or a style rule about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves, asks for, or shows you about your style, and keep it short. Fails when the Profile has no room. A Learned Style Rule (source agent) also fails when you have too many of them, in a run that read text from outside, and outside the reply to a message of the Owner.",
+      description: `Add or remove one core fact of the Profile about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
       inputSchema: UpdateProfileInput,
       failureMessage: failureMessageOf,
       work: Effect.fnUntraced(function* updateProfileEffect(change) {
         if (change._tag === "Add") {
           const { entry, alreadyKept, charactersUsed } = yield* profile.add({
-            kind: change.kind,
-            source: change.source,
+            kind: "fact",
+            source: "owner",
             text: change.text,
             eventId,
             limits,

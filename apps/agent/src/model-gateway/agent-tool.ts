@@ -105,20 +105,6 @@ const inputCheckOf =
   (input: unknown) =>
     check !== undefined && check.isInput(input) && check.holds(input);
 
-export interface InputRefusal<Input> {
-  readonly isInput: (value: unknown) => value is Input;
-  readonly of: (input: Input) => string | undefined;
-}
-
-const refusalOf =
-  <Input>(refusal: InputRefusal<Input> | undefined) =>
-  (input: unknown) =>
-    refusal !== undefined && refusal.isInput(input)
-      ? refusal.of(input)
-      : undefined;
-
-export const noRefusal = refusalOf<unknown>(undefined);
-
 export const noTools: AgentTools = {};
 
 export const toolNamed = (
@@ -223,7 +209,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly description: string;
     readonly inputSchema: FlexibleSchema<Input>;
     readonly marksItsWorkUntrusted?: InputCheck<Input>;
-    readonly refusalWhenUntrusted?: InputRefusal<Input>;
+    readonly writesOnlyFromOwnerWords?: true;
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
@@ -369,7 +355,7 @@ export const agentTool = <Input, Output>(
     ...classified,
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
-    refusalWhenUntrustedOf: refusalOf(definition.refusalWhenUntrusted),
+    writesOnlyFromOwnerWords: definition.writesOnlyFromOwnerWords === true,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
     ...(definition.chosenInput === undefined

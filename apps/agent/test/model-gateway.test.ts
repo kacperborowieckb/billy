@@ -75,6 +75,7 @@ describe("Model Gateway transport", () => {
             eval_judge: "secondary",
             compaction: "primary",
             auto_review: "reviewer",
+            style_writer: "secondary",
           },
         },
         fetch: recordingFetch,
@@ -197,6 +198,7 @@ describe("Model Gateway transport", () => {
       eval_judge: { model: flash, reasoningEffort: "high" },
       compaction: { model: flash, reasoningEffort: "high" },
       auto_review: { model: flash, reasoningEffort: "high" },
+      style_writer: { model: flash, reasoningEffort: "high" },
     });
     expect(decoded.tasks).toStrictEqual({
       reply: "primary",
@@ -205,6 +207,7 @@ describe("Model Gateway transport", () => {
       eval_judge: "secondary",
       compaction: "primary",
       auto_review: "reviewer",
+      style_writer: "primary",
     });
   });
 

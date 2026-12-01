@@ -102,7 +102,7 @@ export const runModelTurn = <Failure, Requirements>({
       receiptOf({
         tools: kind.tools,
         steps,
-        scope: callReview.stopsTurn() ? "every_change" : "not_done_only",
+        scope: callReview.stopsTurn() ? "every_change" : "saved_and_not_done",
         maxItems: behavior.maxReceiptItems,
       });
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);

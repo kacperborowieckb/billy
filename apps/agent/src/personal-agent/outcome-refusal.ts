@@ -134,7 +134,7 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
       receiptItemsOf(
         tools,
         [...earlierMessages, ...stepMessages],
-        "not_done_only"
+        "saved_and_not_done"
       ).length > 0;
     if (changeFailed) {
       return name === reactToolName

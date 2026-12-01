@@ -130,6 +130,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     kind: Schema.Literals(profileEntryKinds),
   },
   ProfileEntryRemoved: { eventId: Schema.String, entryId: Schema.String },
+  StyleWriterStarted: { eventId: Schema.String },
   ScheduleSet: { eventId: Schema.String, scheduleId: Schema.String },
   ScheduleChanged: { eventId: Schema.String, scheduleId: Schema.String },
   ScheduleCancelled: { eventId: Schema.String, scheduleId: Schema.String },
