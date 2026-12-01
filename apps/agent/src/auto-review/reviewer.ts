@@ -1,7 +1,7 @@
 import { Context, Effect, Schema } from "effect";
 
 import { ReviewFailed } from "./review-failed.ts";
-import type { ReviewRequest } from "./review-request.ts";
+import type { FocusReviewRequest, ReviewRequest } from "./review-request.ts";
 
 const NonBlankString = Schema.String.pipe(
   Schema.check(Schema.isPattern(/\S/u))
@@ -22,6 +22,10 @@ export class Reviewer extends Context.Service<
   {
     readonly review: (
       request: ReviewRequest,
+      eventId?: string
+    ) => Effect.Effect<ReviewAnswer, ReviewFailed>;
+    readonly reviewFocus: (
+      request: FocusReviewRequest,
       eventId?: string
     ) => Effect.Effect<ReviewAnswer, ReviewFailed>;
   }

@@ -35,6 +35,7 @@ export const outcomeTool = <Input>(
       () => asSchema(definition.inputSchema).jsonSchema,
       input
     ),
+  followUpOf: () => Option.none(),
   ...changeReportOf({}),
   decodedInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

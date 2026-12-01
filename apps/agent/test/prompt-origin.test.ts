@@ -23,7 +23,10 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
-import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
+import {
+  fixedFollowUpPrompt,
+  followUpPromptWithFocus,
+} from "../src/schedule/fixed-follow-up-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -297,12 +300,17 @@ const closeCall = (noteId: string) => ({
   input: { noteId, reason: "done" },
 });
 
-const followUpCall = (prompt: string, openLoopIds: readonly string[]) => ({
+const followUpCall = (
+  prompt: string,
+  openLoopIds: readonly string[],
+  focus?: string
+) => ({
   callTool: setScheduleToolName,
   input: {
     action: { _tag: "RunPrompt", prompt },
     localDueTime: "2099-01-01T09:00",
     openLoopIds,
+    ...(focus === undefined ? {} : { focus }),
   },
 });
 
@@ -317,7 +325,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     const ownerId = await ownerInWarsaw(9951);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     scriptModel([
-      followUpCall("Ask about the gift", [note.noteId]),
+      followUpCall("Ask about the gift", [note.noteId], "Ask about the gift"),
       {
         callTool: setScheduleToolName,
         input: {
@@ -340,7 +348,8 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
 
     expect(await originsByTextOf(ownerId)).toEqual({
       [briefPrompt]: "code",
-      "Ask about the gift": "model_text",
+      [followUpPromptWithFocus([note.noteId], "Ask about the gift")]:
+        "model_text",
       "List my tasks": "owner_asked",
       [fixedFollowUpPrompt([note.noteId])]: "code",
     });

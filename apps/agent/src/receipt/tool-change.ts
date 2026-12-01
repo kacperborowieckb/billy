@@ -45,7 +45,7 @@ const saysThatNothingChanged = Schema.is(
   ])
 );
 
-const changeResultOfRun = (output: unknown): ChangeResult =>
+export const changeResultOfRun = (output: unknown): ChangeResult =>
   saysThatNothingChanged(output) ? "changed_nothing" : "ran";
 
 export interface SavedItem {

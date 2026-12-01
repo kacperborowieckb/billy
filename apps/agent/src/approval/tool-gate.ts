@@ -1,3 +1,5 @@
+import { Option } from "effect";
+
 import type { TrustLevel } from "../notes/note.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
 import type { RiskClass, RiskClassified } from "./risk-class.ts";
@@ -10,7 +12,18 @@ export interface GatedTool extends RiskClassified {
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly isUndoable: (input: unknown) => boolean;
   readonly storesStandingInstruction: (input: unknown) => boolean;
+  readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
 }
+
+export interface FollowUpCall {
+  readonly focus: string | undefined;
+  readonly openLoopCount: number;
+}
+
+export type FocusOutcome =
+  | { readonly _tag: "NoFocus" }
+  | { readonly _tag: "FocusKept" }
+  | { readonly _tag: "FocusDropped"; readonly reason: string };
 
 export type WriteClass =
   | "undoable_local"
@@ -44,12 +57,14 @@ export type SettledGateDecision =
   | { readonly _tag: "RunMarkedUntrusted" }
   | { readonly _tag: "RunBoundedRead" }
   | { readonly _tag: "RunUndoableChange" }
+  | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | { readonly _tag: "Deny"; readonly reason: string };
 
 export type GateDecision =
   | SettledGateDecision
-  | { readonly _tag: "AskReviewer" };
+  | { readonly _tag: "AskReviewer" }
+  | { readonly _tag: "AskFocusReviewer" };
 
 export const untappedPaths = [
   "risk_class",
@@ -58,6 +73,7 @@ export const untappedPaths = [
   "undoable_change",
   "auto_review",
   "bounded_read",
+  "follow_up",
 ] as const;
 
 export type UntappedPath = (typeof untappedPaths)[number];
@@ -70,7 +86,9 @@ const untappedPathOfDecision: Readonly<
   RunMarkedUntrusted: "marked_untrusted",
   RunBoundedRead: "bounded_read",
   RunUndoableChange: "undoable_change",
+  RunFollowUp: "follow_up",
   AskReviewer: "auto_review",
+  AskFocusReviewer: undefined,
   AskOwner: undefined,
   Deny: undefined,
 };
@@ -116,6 +134,30 @@ const runUndoableChange: SettledGateDecision = { _tag: "RunUndoableChange" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
+const askFocusReviewer: GateDecision = { _tag: "AskFocusReviewer" };
+
+export const runFollowUp = (focus: FocusOutcome): SettledGateDecision => ({
+  _tag: "RunFollowUp",
+  focus,
+});
+
+export const focusNotStoredBecause = (reason: string): FocusOutcome => ({
+  _tag: "FocusDropped",
+  reason,
+});
+
+const followUpDecision = (
+  { focus }: FollowUpCall,
+  trustLevel: TrustLevel
+): GateDecision => {
+  if (focus === undefined) {
+    return runFollowUp({ _tag: "NoFocus" });
+  }
+  return trustLevel === "owner"
+    ? runFollowUp({ _tag: "FocusKept" })
+    : askFocusReviewer;
+};
+
 const askOwner = { _tag: "AskOwner" } as const;
 
 const blocked: SettledGateDecision = {
@@ -157,6 +199,10 @@ const changeDecision = ({
 }: GatedCall): GateDecision => {
   if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {
     return runCodeWrittenInput;
+  }
+  const followUp = tool.followUpOf(input);
+  if (Option.isSome(followUp)) {
+    return followUpDecision(followUp.value, trustLevel);
   }
   if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;

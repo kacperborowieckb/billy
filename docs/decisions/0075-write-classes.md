@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "An undoable local change in an `untrusted` run": a follow-up gets a Receipt item and its own path, not the review of the Owner request.
+
 Date: 2026-12-01
 
 Issue [#457](https://github.com/kacperborowieckb/billy/issues/457), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0027](0027-actions-and-approval.md), [0039](0039-auto-review.md), [0071](0071-receipts.md), [0072](0072-prompt-origin-and-agent-run-tools.md), and [0076](0076-style-writer.md).

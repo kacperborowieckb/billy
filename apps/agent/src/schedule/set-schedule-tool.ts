@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { closedOpenLoopsAmong, knownNotesOf } from "../notes/known-notes.ts";
@@ -6,8 +6,10 @@ import { noteListText } from "../notes/note-summary.ts";
 import { noteToolFailureMessage } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
-import { changing } from "../receipt/tool-change.ts";
+import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
+import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
 import { localDueTimeFormat } from "../time/local-due-time.ts";
+import { shortLocalTimeOf } from "../time/local-time.ts";
 import { refuseAtAgentScheduleLimit } from "./active-agent-schedule-limit-reached.ts";
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { notOpenLoopsMessage, refuseNotOpenLoops } from "./not-open-loops.ts";
@@ -22,6 +24,8 @@ import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import { isStillSetAs } from "./schedule.ts";
 import {
   followUpWithFixedPrompt,
+  followUpWithFocus,
+  isFollowUpCall,
   SetScheduleInput,
 } from "./set-schedule-input.ts";
 import type { SetScheduleCall } from "./set-schedule-input.ts";
@@ -49,6 +53,34 @@ export const scheduleChangedSinceSetMessage =
   "This Schedule was set before and was changed or ended since, so nothing was changed. Tell the Owner this, and call list_schedules to see the active Schedules.";
 
 export const followUpNeedsOpenLoopsMessage = `A follow-up needs at least one Open Loop and the RunPrompt Action, so no Schedule was set. Pass the ids of the Open Loops in openLoopIds, with a RunPrompt action, and call ${setScheduleToolName} again.`;
+
+const FollowUpOutputSchema = Schema.Struct({
+  scheduleId: Schema.String,
+  setBy: Schema.Literal("agent"),
+  shortDue: Schema.String,
+  alreadySet: Schema.Boolean,
+});
+
+const decodeFollowUpOutput = Schema.decodeUnknownOption(FollowUpOutputSchema);
+
+const followUpOutputOf = (output: unknown) =>
+  Option.filter(decodeFollowUpOutput(output), ({ alreadySet }) => !alreadySet);
+
+const savedItemsOf = (output: unknown): readonly SavedItem[] =>
+  Option.match(followUpOutputOf(output), {
+    onNone: () => [],
+    onSome: ({ scheduleId, shortDue }) => [
+      {
+        ownerLine: `Follow-up set: ${shortDue}`,
+        savedAs: `follow-up Schedule ${scheduleId}`,
+      },
+    ],
+  });
+
+const changeResultOf = (output: unknown): ChangeResult =>
+  Option.isSome(followUpOutputOf(output))
+    ? "listed_as_saved"
+    : changeResultOfRun(output);
 
 const resolveSet = (
   {
@@ -202,9 +234,19 @@ export const setScheduleTool = (
       undoable: () => true,
       storesStandingInstruction: ({ action }) => action._tag === "RunPrompt",
       description:
-        "Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule): set one before the due date of an Open Loop, and one when an Open Loop had no change for about a day. When a follow-up fires, you can set the next one the same way. Use it for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Say that the Schedule is set only after it succeeded, and give the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.",
+        "Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule): set one before the due date of an Open Loop, and one when an Open Loop had no change for about a day. For a follow-up, code writes the stored prompt: a fixed text that names the Open Loops. The text of prompt is not stored, so give any short text. Add what to check in focus, only a task about the Open Loops. Code stores the Focus only after a check. When it does not, the result says focusNotStored, and the follow-up runs with the fixed text alone. Code adds a line about the follow-up under your message, so do not repeat it. When a follow-up fires, you can set the next one the same way. Use it for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Say that the Schedule is set only after it succeeded, and give the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.",
       inputSchema: SetScheduleInput,
       codeWrittenInput: followUpWithFixedPrompt,
+      followUp: {
+        isInput: Schema.is(SetScheduleInput),
+        holds: isFollowUpCall,
+        focusOf: ({ focus }) => focus,
+        openLoopCountOf: ({ openLoopIds = [] }) => new Set(openLoopIds).size,
+        storedWith: (input, keepFocus) =>
+          keepFocus ? followUpWithFocus(input) : followUpWithFixedPrompt(input),
+      },
+      savedItemsOf,
+      changeResultOf,
       failureMessage: (cause) =>
         noteToolFailureMessage(cause, {
           unknownNotesConsequence: "No Schedule was set.",
@@ -212,7 +254,7 @@ export const setScheduleTool = (
         }),
       work: Effect.fnUntraced(function* storeScheduleEffect(
         { action, setBy, noteId, openLoopIds, due, timeZone },
-        { ownerApproval }
+        { ownerApproval, followUpFocus }
       ) {
         const request = {
           action,
@@ -245,6 +287,13 @@ export const setScheduleTool = (
           ...scheduleOf(stored, timeZone),
           timeZone: DateTime.zoneToString(timeZone),
           alreadySet,
+          shortDue: shortLocalTimeOf(
+            stored.nextDueAt,
+            stored.repeat?.timeZone ?? timeZone
+          ),
+          ...(followUpFocus?._tag === "FocusDropped"
+            ? { focusNotStored: followUpFocus.reason }
+            : {}),
         };
       }),
     }

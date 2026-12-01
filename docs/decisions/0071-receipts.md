@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0075](0075-write-classes.md) changes "What gets an item": in every run, an undoable local change that ran with no `allow` of Auto-review also gets a `done` item.
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "What gets an item": a follow-up that Billy sets by itself gets a `saved` item.
+
 Date: 2026-12-01
 
 Issues [#453](https://github.com/kacperborowieckb/billy/issues/453) and [#456](https://github.com/kacperborowieckb/billy/issues/456), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0023](0023-reaction-outcome.md), [0027](0027-actions-and-approval.md), [0033](0033-prompt-and-conversation-architecture.md), and [0039](0039-auto-review.md). It changes one rule of 0039. All other rules of those records stay in force.

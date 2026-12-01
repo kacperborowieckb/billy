@@ -1,6 +1,6 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect, Predicate } from "effect";
+import { Effect, Option, Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -118,6 +118,7 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   sendsOnlyBoundedValues: () => false,
   isUndoable: () => false,
   storesStandingInstruction: () => false,
+  followUpOf: () => Option.none(),
 });
 
 const WideInput = z.object({ wide: z.boolean() });
@@ -267,6 +268,7 @@ const writeToolOf = (
   isUndoable: () =>
     writeClass === "undoable_local" || writeClass === "standing_instruction",
   storesStandingInstruction: () => writeClass === "standing_instruction",
+  followUpOf: () => Option.none(),
   outsideDestinationsOf: () =>
     writeClass === "outbound" ? ["connection-a"] : [],
 });

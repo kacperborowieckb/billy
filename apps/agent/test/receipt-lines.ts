@@ -9,3 +9,10 @@ export const withReceipt = (text: string, ...changes: readonly string[]) =>
 
 export const withDoneReceipt = (text: string, ...changes: readonly string[]) =>
   [text, "", ...doneLines(...changes)].join("\n");
+
+export const withFollowUpAndDoneReceipt = (
+  text: string,
+  dueText: string,
+  ...changes: readonly string[]
+) =>
+  [text, "", `Follow-up set: ${dueText}`, ...doneLines(...changes)].join("\n");
