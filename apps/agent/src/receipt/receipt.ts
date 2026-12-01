@@ -2,9 +2,10 @@ import type { ModelMessage, ToolCallPart } from "ai";
 import { Option, Schema } from "effect";
 
 import { countOf } from "../approval/approval-summary.ts";
+import { meteredCallOf } from "../approval/metered-call.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
-import { unconfirmedToolMessage } from "../personal-agent/recorded-tool.ts";
+import { isUnconfirmedToolMessage } from "../personal-agent/recorded-tool.ts";
 import {
   assistantPartsOf,
   isToolCall,
@@ -17,7 +18,8 @@ export const receiptCases = ["not_done"] as const;
 const ReceiptItemSchema = Schema.Struct({
   case: Schema.Literals(receiptCases),
   toolName: Schema.String,
-  connection: Schema.optionalKey(Schema.String),
+  meteredTool: Schema.String,
+  connection: Schema.String,
   ownerLine: Schema.String,
 });
 
@@ -33,7 +35,7 @@ export type Receipt = typeof ReceiptSchema.Type;
 const didNotRun = (tool: AgentTool, output: ToolOutput) => {
   switch (output.type) {
     case "error-text": {
-      return output.value !== unconfirmedToolMessage;
+      return !isUnconfirmedToolMessage(output.value);
     }
     case "error-json":
     case "execution-denied": {
@@ -61,13 +63,18 @@ const notDoneItemsOfCall = (
   if (change === undefined) {
     return [];
   }
-  const { words, connection } = change;
+  const { tool: meteredTool, connection } = meteredCallOf({
+    toolName,
+    input,
+    riskClass: undefined,
+  });
   return [
     {
       case: "not_done",
       toolName,
-      ...(connection === undefined ? {} : { connection }),
-      ownerLine: `Not done: 1 ${words}`,
+      meteredTool,
+      connection,
+      ownerLine: `Not done: 1 ${change.words}`,
     },
   ];
 };
@@ -128,7 +135,7 @@ export const messageWithReceipt = (
   });
 
 const calledAs = ({ toolName, connection }: ReceiptItem) =>
-  connection === undefined ? toolName : `${toolName} (${connection})`;
+  connection === "" ? toolName : `${toolName} (${connection})`;
 
 export const receiptTextForModel = ({ items }: Receipt) =>
   `(Receipt that code added under this message. Not done: ${items.map(calledAs).join(", ")}.)`;

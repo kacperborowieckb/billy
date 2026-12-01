@@ -217,5 +217,5 @@ export const mcpCallChangeOf = (
   });
   return riskClass === "read"
     ? undefined
-    : { words: "change in a connected service", connection: entry.catalogId };
+    : { words: "change in a connected service" };
 };

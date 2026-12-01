@@ -2,7 +2,10 @@ import { Effect, Schema } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import {
+  recordedTool,
+  unconfirmedToolMessage,
+} from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpRevocation } from "./mcp-hub-contract.ts";
@@ -82,7 +85,8 @@ export const disconnectMcpConnectionTool = (
         if (outcome.outcome !== "disconnected") {
           return yield* Effect.fail(
             new ToolFailed({
-              message: `The disconnect of ${entry.displayName} did not finish. Tell the Owner that it is not confirmed and that they can ask again.`,
+              message: `${unconfirmedToolMessage} The disconnect of ${entry.displayName} did not finish. Tell the Owner that it is not confirmed and that they can ask again.`,
+              unconfirmed: true,
             })
           );
         }

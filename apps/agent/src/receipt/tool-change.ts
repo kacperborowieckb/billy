@@ -15,13 +15,37 @@ export type ChangeWords =
 
 export interface ToolChange {
   readonly words: ChangeWords;
-  readonly connection?: string;
 }
 
 export type DeclaredChange<Input> =
-  | ToolChange
+  | (ToolChange & { readonly reads?: (input: Input) => boolean })
   | ((input: Input) => ToolChange | undefined);
 
 export const changing = (words: ChangeWords): ToolChange => ({ words });
 
 export const changingNothing = (): ToolChange | undefined => undefined;
+
+export interface ChangeReport {
+  readonly changeOf: (input: unknown) => ToolChange | undefined;
+  readonly reportsNotRun: (output: unknown) => boolean;
+}
+
+export const changeReportOf = ({
+  changeOf = changingNothing,
+  reportsNotRun = () => false,
+}: Partial<ChangeReport>): ChangeReport => ({ changeOf, reportsNotRun });
+
+export const changeOfDeclared =
+  <Input>(
+    declared: DeclaredChange<Input>,
+    isInput: (value: unknown) => value is Input
+  ) =>
+  (input: unknown): ToolChange | undefined => {
+    if (typeof declared === "function") {
+      return isInput(input) ? declared(input) : undefined;
+    }
+    const { words, reads } = declared;
+    return reads !== undefined && isInput(input) && reads(input)
+      ? undefined
+      : { words };
+  };

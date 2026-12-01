@@ -231,9 +231,9 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         "receipt_item",
         "not_done",
         "",
-        "",
-        expect.any(String),
         tool,
+        expect.any(String),
+        "",
         "",
       ])
     );

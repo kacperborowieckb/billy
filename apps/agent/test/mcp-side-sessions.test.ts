@@ -305,7 +305,7 @@ describe(
           blobs: expect.arrayContaining([
             "receipt_item",
             "not_done",
-            callMcpToolToolName,
+            "wipe_workspace",
             testMcpCatalogId,
           ]),
         })

@@ -18,7 +18,8 @@ const tools = {
     inputSchema: z.object({ word: z.string() }),
     riskClass: "change",
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
-    change: { isInput, of: () => ({ words: "change to a Note" }) },
+    changeOf: (input) =>
+      isInput(input) ? { words: "change to a Note" } : undefined,
     reportsNotRun: reportsMcpCallNotRun,
     execute: () => Effect.succeed(null),
   }),
@@ -27,7 +28,7 @@ const tools = {
     inputSchema: z.object({ word: z.string() }),
     riskClass: "change",
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
-    change: { words: "change to a Note" },
+    changeOf: () => ({ words: "change to a Note" }),
     execute: () => Effect.succeed(null),
   }),
   read_word: agentTool({
@@ -99,6 +100,8 @@ describe("the items of a Receipt", () => {
       {
         case: "not_done",
         toolName: "change_word",
+        meteredTool: "change_word",
+        connection: "",
         ownerLine: "Not done: 1 change to a Note",
       },
     ]);
@@ -129,6 +132,20 @@ describe("the items of a Receipt", () => {
     { name: "a call with no result", output: undefined },
   ])("has none for $name", ({ output }) => {
     expect(receiptItemsOf(tools, stepsOf({ output }))).toEqual([]);
+  });
+
+  it("has none for a call whose unconfirmed message adds a detail", () => {
+    expect(
+      receiptItemsOf(
+        tools,
+        stepsOf({
+          output: {
+            type: "error-text",
+            value: `${unconfirmedToolMessage} The disconnect did not finish.`,
+          },
+        })
+      )
+    ).toEqual([]);
   });
 
   it("has one for a failed call of a tool that only changes, also with an input that it cannot read", () => {

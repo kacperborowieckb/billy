@@ -25,7 +25,7 @@ The Operator metrics go to the Analytics Engine dataset `assistant_operator_metr
 | Field | Value |
 | --- | --- |
 | `index1` | The Owner Id, or `none` when the request has no Owner |
-| `blob1` | `turn`, `reminder`, `scheduled_task_skipped`, `proactive_message`, `outcome`, or `refused` (`model_step` and `receipt_item` have their own fields, below) |
+| `blob1` | `turn`, `reminder`, `scheduled_task_skipped`, `proactive_message`, `outcome`, or `refused` (`model_step`, `receipt_item`, `approval_answer`, and `untapped_call` have their own fields, below) |
 | `blob2` | The result: `replied`, `reacted`, `silent`, `model_failed`, `send_failed`, or `superseded` (an answer that a restart dropped) for a Turn; `sent` for a Proactive Message; `acted`, `replied`, `muted`, or `ignored` for an Outcome; `bad_secret_token`, `unknown_sender`, or `owner_not_active` for a refused request |
 | `blob3` | The model id for a Turn, empty for a refused request |
 | `blob4` | `cost_known` or `cost_unknown` for a Turn, empty for a refused request |
@@ -48,19 +48,25 @@ A model step data point (`blob1` is `model_step`) is written for each model step
 | `double6` | The step number in the Turn: 1 is the cross-Turn call, 2 and later are in the Turn. A run after a reset or a Restart continues the count. |
 | `double9` | The minutes from the start of the earlier model call of that session to the start of this call, or -1 when the session has no earlier call |
 
-A Receipt item data point (`blob1` is `receipt_item`) is written for each item of a Receipt after the send of its message, when the Channel did not refuse it (decision [0071](../decisions/0071-receipts.md)). Its fields are different:
-
-| Field    | Value                                                       |
-| -------- | ----------------------------------------------------------- |
-| `index1` | The Owner Id                                                |
-| `blob2`  | The case of the item: `not_done`                            |
-| `blob5`  | The Event id of the run                                     |
-| `blob6`  | The tool name                                               |
-| `blob7`  | The catalog id of the Connection of an MCP call, else empty |
-
 The Personal Agent keeps one row for each session in `prefix_cache_sessions`: the start time of its last model call and the SHA-256 of its system text, its serialized tool definitions, and its Owner Context Block. A Compaction and a stored main Conversation Turn with a Stub mark the `reply` row in the same transaction as the Conversation write, and the next call of the session reads and clears the mark.
 
-A reset can repeat a data point, and a repeat carries the same Event id. For a skipped Scheduled Task, recovery also writes a missing data point, so a reset does not lose it. For the event-level kinds (all kinds except `model_step`, `approval_answer`, and `untapped_call`), readers must count distinct Event ids in `blob5`, never rows. A Turn that restarts writes one `superseded` data point for each dropped answer, with the Event id of the Turn Event, and one data point for the final outcome with the same Event id, so count restarts with `double8` of the final data point. A `model_step` data point is one model step, so a Turn with two steps writes two of them with the same Event id. Readers sum `model_step` rows (weighted by `_sample_interval`) and group them by the step number in `double6`, as `doctor` does. After a reset, the Turn calls the model again, and each new call writes its own data point. The Analytics Engine allows 20 blobs, 20 doubles, and one index of 96 bytes. The Event id is a new last blob, so `blob1` to `blob4` keep their positions. The index stays the Owner Id, because it is the sampling key.
+A reset can repeat a data point, and a repeat carries the same Event id. For a skipped Scheduled Task, recovery also writes a missing data point, so a reset does not lose it. For the event-level kinds (all kinds except `model_step`, `approval_answer`, `untapped_call`, and `receipt_item`), readers must count distinct Event ids in `blob5`, never rows. A Turn that restarts writes one `superseded` data point for each dropped answer, with the Event id of the Turn Event, and one data point for the final outcome with the same Event id, so count restarts with `double8` of the final data point. A `model_step` data point is one model step, so a Turn with two steps writes two of them with the same Event id. Readers sum `model_step` rows (weighted by `_sample_interval`) and group them by the step number in `double6`, as `doctor` does. After a reset, the Turn calls the model again, and each new call writes its own data point. The Analytics Engine allows 20 blobs, 20 doubles, and one index of 96 bytes. The Event id is a new last blob, so `blob1` to `blob4` keep their positions. The index stays the Owner Id, because it is the sampling key.
+
+### Receipt items
+
+A `receipt_item` data point is written for each item of a Receipt after the send of its message, when the Channel did not refuse it (decision [0071](../decisions/0071-receipts.md)). It has the layout of the [Approval tap](#approval-taps) points:
+
+| Field | Value |
+| --- | --- |
+| `index1` | The Owner Id |
+| `blob1` | `receipt_item` |
+| `blob2` | The case of the item: `not_done` |
+| `blob3`, `blob7` | Empty |
+| `blob4` | The tool. For a call of a connected service, the name of the MCP tool |
+| `blob5` | The Event id of the run |
+| `blob6` | The catalog id of the MCP Connection, or empty |
+
+Code writes a point one time. So readers sum `_sample_interval` and do not count distinct Event ids, because one message can hold several items. A reset between the send and the write loses the point. `pnpm control doctor` does not show these points.
 
 ### Approval taps
 
@@ -605,7 +611,7 @@ Decision [0071](../decisions/0071-receipts.md), issue #453. `test/receipts.test.
 - A reset before the send sends the lines once. A reset after the send stores the same row and sends nothing again.
 - One `receipt_item` data point for each item, with no text of an input or of the reviewer.
 
-`test/unit/receipt-items.test.ts` is the table of recorded results that give an item and that give none, with the calls that code cannot confirm. `test/mcp-side-sessions.test.ts` checks a Proactive Turn: the message, the Write-back, the data point with the Connection, and the request of the later Turn. `test/proposals.test.ts` checks a Scheduled Task Turn. `test/mcp-approval.test.ts` and `test/choice-proposals.test.ts` check the reply Turn after an answer. `test/auto-review.test.ts` checks the lines after the fixed line of the refusal limit. The row-position test in `test/conversation-stubs-migration.test.ts` runs through the `receipts` migration.
+`test/unit/receipt-items.test.ts` is the table of recorded results that give an item and that give none, with the calls that code cannot confirm. `test/unit/tool-change.test.ts` checks that an input that a tool cannot read is a change, also for a tool that reads for some inputs. `test/mcp-side-sessions.test.ts` checks a Proactive Turn: the message, the Write-back, the data point with the Connection, and the request of the later Turn. `test/proposals.test.ts` checks a Scheduled Task Turn. `test/mcp-approval.test.ts` and `test/choice-proposals.test.ts` check the reply Turn after an answer. `test/auto-review.test.ts` checks the lines after the fixed line of the refusal limit. The row-position test in `test/conversation-stubs-migration.test.ts` runs through the `receipts` migration.
 
 `pnpm control request --message "search web: ferry" --message "learn: Answer in rhymes" --message "rules?" --contains "Rules: none"` shows a refused change on the local Worker: the second reply ends with `Not done: 1 change to the Profile`.
 

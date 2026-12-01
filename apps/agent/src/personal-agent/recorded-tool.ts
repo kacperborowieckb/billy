@@ -14,6 +14,7 @@ import type {
   ToolApproval,
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
+import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type { DeclaredChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
@@ -82,6 +83,9 @@ export type RecordedToolDefinition<
 
 export const unconfirmedToolMessage =
   "It is not confirmed that this call ran. Tell the Owner that you cannot confirm it, and never say that it is done.";
+
+export const isUnconfirmedToolMessage = (message: string) =>
+  message.startsWith(unconfirmedToolMessage);
 
 const toolFailedFrom =
   (
@@ -179,13 +183,10 @@ export const recordedTool = <
     ...(definition.change === undefined
       ? {}
       : {
-          change:
-            typeof definition.change === "function"
-              ? {
-                  isInput: Schema.is(definition.inputSchema),
-                  of: definition.change,
-                }
-              : definition.change,
+          changeOf: changeOfDeclared(
+            definition.change,
+            Schema.is(definition.inputSchema)
+          ),
         }),
     ...(definition.reportsNotRun === undefined
       ? {}

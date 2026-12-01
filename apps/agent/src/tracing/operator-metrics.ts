@@ -78,13 +78,9 @@ export interface UntappedCallMetric extends FrictionFields {
 
 export type FrictionMetric = ApprovalAnswerMetric | UntappedCallMetric;
 
-export interface ReceiptItemMetric {
+export interface ReceiptItemMetric extends Omit<FrictionFields, "riskClass"> {
   readonly kind: "receipt_item";
-  readonly ownerId: OwnerId;
-  readonly eventId: string;
   readonly result: (typeof receiptCases)[number];
-  readonly toolName: string;
-  readonly connection: string | undefined;
 }
 
 export type OperatorMetric =
@@ -175,37 +171,25 @@ const modelStepDataPointOf = (
   ],
 });
 
-const receiptItemDataPointOf = (
-  metric: ReceiptItemMetric
-): AnalyticsEngineDataPoint => ({
-  indexes: [metric.ownerId],
-  blobs: [
-    metric.kind,
-    metric.result,
-    "",
-    "",
-    metric.eventId,
-    metric.toolName,
-    metric.connection ?? "",
-  ],
-  doubles: [0, 0, 0, 0, 0, 0, 0, 0],
-});
-
 const isFrictionMetric = (metric: OperatorMetric): metric is FrictionMetric =>
   frictionKinds.some((kind) => kind === metric.kind);
 
-const frictionDataPointOf = (
-  metric: FrictionMetric
-): AnalyticsEngineDataPoint => ({
-  indexes: [metric.ownerId],
+interface TrustPoint extends FrictionFields {
+  readonly kind: string;
+  readonly result: string;
+  readonly path: string;
+}
+
+const trustDataPointOf = (point: TrustPoint): AnalyticsEngineDataPoint => ({
+  indexes: [point.ownerId],
   blobs: [
-    metric.kind,
-    metric.result,
-    metric.path,
-    metric.tool,
-    metric.eventId,
-    metric.connection,
-    metric.riskClass ?? "",
+    point.kind,
+    point.result,
+    point.path,
+    point.tool,
+    point.eventId,
+    point.connection,
+    point.riskClass ?? "",
   ],
 });
 
@@ -255,10 +239,10 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
     return modelStepDataPointOf(metric);
   }
   if (isFrictionMetric(metric)) {
-    return frictionDataPointOf(metric);
+    return trustDataPointOf(metric);
   }
   return metric.kind === "receipt_item"
-    ? receiptItemDataPointOf(metric)
+    ? trustDataPointOf({ ...metric, path: "", riskClass: undefined })
     : turnLevelDataPointOf(metric);
 };
 

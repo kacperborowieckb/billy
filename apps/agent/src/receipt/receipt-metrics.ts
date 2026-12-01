@@ -22,7 +22,7 @@ export const recordReceiptMetrics = Effect.fnUntraced(
           ownerId,
           eventId,
           result: item.case,
-          toolName: item.toolName,
+          tool: item.meteredTool,
           connection: item.connection,
         }),
       { discard: true }
