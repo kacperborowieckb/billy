@@ -711,7 +711,7 @@ Decision [0071](../decisions/0071-receipts.md), issue #459. `test/receipt-undo.t
 
 `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "search web: ferry to Hel" --message "done: gift" --message "undo that" --contains "Undone: Open Loop opened again"` shows the path on the local Worker: the close after the search gets the line "Done: 1 change to an Open Loop", and "undo that" ends with "Undone: Open Loop opened again". In the local fake model, `undo that` undoes the first item that the Turn Context Block lists.
 
-Known limits: no real model run shows that the model finds the right item from "undo that" (the Eval Cases of #463). The undo tool is not in a Side Session or a Scheduled Task Turn. The Receipt shows at most `maxReceiptItems` lines, but the context lists items that the Receipt cut off. No test replies to a message that is older than 100 sent messages.
+Known limits: no real model run shows that the model finds the right item from "undo that" (the Eval Cases of #463). The undo tool is not in a Side Session or a Scheduled Task Turn. The Receipt shows at most `maxReceiptItems` lines, but the context lists items that the Receipt cut off. No test replies to a message that is far back in the history.
 
 ### MCP Connections: the OAuth flow of the library (not used)
 
