@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { operatorSecretChangeReason } from "../approval/tool-gate.ts";
-import type { ReviewVerdict } from "../approval/tool-gate.ts";
+import type { FocusOutcome, ReviewVerdict } from "../approval/tool-gate.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import type {
@@ -13,6 +13,8 @@ import type {
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
 import type { ReviewFallback } from "../personal-agent/storage-values.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { followUpFocusReviewOf } from "./follow-up-focus-review.ts";
+import type { FocusToReview } from "./follow-up-focus-review.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
 import { holdsOwnerWords } from "./review-request.ts";
@@ -162,8 +164,10 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
       )
     );
 
-  const context =
-    yield* Effect.context<Effect.Services<ReturnType<typeof reviewed>>>();
+  const context = yield* Effect.context<
+    | Effect.Services<ReturnType<typeof reviewed>>
+    | Effect.Services<ReturnType<typeof followUpFocusReviewOf>>
+  >();
   const verdictOf = (call: ReviewedCall) =>
     reviewed(call).pipe(Effect.provide(context));
 
@@ -186,8 +190,23 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     return Option.none<string>();
   });
 
+  const reviewedFocuses = new Map<string, FocusOutcome>();
+  const reviewFollowUpFocus = (
+    { toolCallId }: ReviewedCall,
+    toReview: FocusToReview
+  ) =>
+    followUpFocusReviewOf(eventId, behavior, toReview).pipe(
+      Effect.provide(context),
+      Effect.tap((outcome) =>
+        Effect.sync(() => reviewedFocuses.set(toolCallId, outcome))
+      )
+    );
+
   return {
     verdictOf,
+    reviewFollowUpFocus,
+    reviewedFocusOf: (toolCallId) =>
+      Option.fromNullishOr(reviewedFocuses.get(toolCallId)),
     changeLimitReached,
     admitUndoableChange,
     unallowedChanges: unallowed.ids,

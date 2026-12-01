@@ -46,6 +46,7 @@ import {
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
+import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -886,7 +887,10 @@ describe("each local change as an action", multiTurnTimeout, () => {
       direct: ({ noteId }: Seeded) => ({
         tool: setScheduleToolName,
         input: {
-          action: { _tag: "RunPrompt", prompt: "Check the milk" },
+          action: {
+            _tag: "RunPrompt",
+            prompt: fixedFollowUpPrompt([noteId("buy milk")]),
+          },
           localDueTime: "2099-11-26T09:00",
           openLoopIds: [noteId("buy milk"), noteId("buy milk")],
         },
@@ -894,7 +898,13 @@ describe("each local change as an action", multiTurnTimeout, () => {
       actions: (_: Record<string, unknown>, direct: SeedCall) => [direct],
       runs: [["executed"]],
       data: milkChecks,
-      kept: [["Check the milk", "active", "buy milk"]],
+      kept: [
+        [
+          expect.stringContaining("Check on these Open Loops"),
+          "active",
+          "buy milk",
+        ],
+      ],
     },
     {
       name: "a Note that differs only in case and spaces",

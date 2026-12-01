@@ -39,7 +39,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { withDoneReceipt, withReceipt } from "./receipt-lines.ts";
+import { withFollowUpAndDoneReceipt, withReceipt } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -368,7 +368,11 @@ describe(
       await runBrief(ownerId);
 
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withDoneReceipt("Good morning", "change to an Open Loop")
+        withFollowUpAndDoneReceipt(
+          "Good morning",
+          "Thu 09:00",
+          "change to an Open Loop"
+        )
       );
       expect(
         await rowsOf<{ text: string }>(

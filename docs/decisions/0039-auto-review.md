@@ -18,6 +18,8 @@ Partly superseded: [0071](0071-receipts.md) changes "Limits": at the refusal lim
 
 Partly superseded: [0075](0075-write-classes.md) changes "When the reviewer runs", "What the reviewer answers", "Side Sessions", and "Limits": an undoable local change runs with any answer, a Side Session runs it with no review, and the refusals share one count with the changes that ran with no `allow`.
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "When the reviewer runs" and "What the reviewer answers": a follow-up of an owner message Turn gets a check of its Focus, never an Approval.
+
 Date: 2026-11-28
 
 Issue [#140](https://github.com/kacperborowieckb/billy/issues/140), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). This record extends [0027](0027-actions-and-approval.md) and replaces the rule of the grilling of [#139](https://github.com/kacperborowieckb/billy/issues/139) that the reviewer can never approve.

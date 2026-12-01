@@ -84,7 +84,7 @@ const fakeProactiveTurnMessage = (
   toolResult: string | undefined,
   systemText: string
 ) =>
-  prompt.startsWith(fakeFollowUpClosePrefix)
+  prompt.includes(fakeFollowUpClosePrefix)
     ? fakeFollowUpRun(prompt, toolResult)
     : fakeBriefMessage(systemText, toolResult);
 

@@ -8,6 +8,8 @@ Partly superseded: [0034](0034-architecture-review-changes.md) changes "Tools": 
 
 Partly superseded: [0072](0072-prompt-origin-and-agent-run-tools.md) changes "Tools": a direct `set_schedule` call in a proactive Turn stores the fixed follow-up prompt, whatever prompt the model wrote.
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "Who set it" and "Prompt": a follow-up of an owner message Turn stores the fixed template and an optional Focus, not the prompt that the model wrote.
+
 Date: 2026-11-20
 
 Spec #97 (Proactivity), ticket #103. Builds on [0019](0019-proactivity.md), which says that `set_schedule` with Open Loop ids, when the Owner did not ask for a Schedule in the Turn, gets `setBy: agent` from code. It supersedes none of it.

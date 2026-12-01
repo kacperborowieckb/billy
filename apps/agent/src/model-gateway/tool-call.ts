@@ -1,0 +1,34 @@
+import type { FocusOutcome } from "../approval/tool-gate.ts";
+import type {
+  ServerAnswer,
+  ServerQuestion,
+} from "../mcp/mcp-server-question.ts";
+import type { TrustLevel } from "../notes/note.ts";
+
+export interface QuestionTurn {
+  readonly turnEventId: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface AnsweredServerQuestion {
+  readonly question: ServerQuestion;
+  readonly answer: ServerAnswer;
+}
+
+export interface OwnerApproval {
+  readonly expectedFingerprint: string | undefined;
+  readonly questionTurn: QuestionTurn;
+  readonly serverAnswer?: AnsweredServerQuestion | undefined;
+}
+
+export interface ApprovedCall extends OwnerApproval {
+  readonly toolCallId: string;
+}
+
+export interface ToolCall {
+  readonly followUpFocus?: FocusOutcome;
+  readonly toolCallId: string;
+  readonly modelStepKey: number;
+  readonly markedUntrusted: boolean;
+  readonly ownerApproval: OwnerApproval | undefined;
+}

@@ -29,7 +29,12 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { doneLines, notDoneLines, withDoneReceipt } from "./receipt-lines.ts";
+import {
+  doneLines,
+  notDoneLines,
+  withDoneReceipt,
+  withFollowUpAndDoneReceipt,
+} from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -343,7 +348,11 @@ describe(
       ]);
       expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([]);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withDoneReceipt("Good morning", "change to an Open Loop")
+        withFollowUpAndDoneReceipt(
+          "Good morning",
+          "Thu 09:00",
+          "change to an Open Loop"
+        )
       );
       expect(await lastTraceOf(ownerId)).toMatchObject({
         task: "proactive",
@@ -445,7 +454,11 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
       { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
     ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      withDoneReceipt("Good morning", "change to an Open Loop")
+      withFollowUpAndDoneReceipt(
+        "Good morning",
+        "Thu 09:00",
+        "change to an Open Loop"
+      )
     );
     const writeBacks = await runInDurableObject(
       await agentOf(ownerId),
@@ -502,7 +515,11 @@ describe(
         { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
       ]);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withDoneReceipt("Good morning", "change to an Open Loop")
+        withFollowUpAndDoneReceipt(
+          "Good morning",
+          "Thu 09:00",
+          "change to an Open Loop"
+        )
       );
       await vi.waitFor(async () =>
         expect(

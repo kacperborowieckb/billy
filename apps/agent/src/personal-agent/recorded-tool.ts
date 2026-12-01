@@ -14,14 +14,19 @@ import type {
   ToolApproval,
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
+import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
-import type { ChangeResult, DeclaredChange } from "../receipt/tool-change.ts";
+import type {
+  ChangeResult,
+  DeclaredChange,
+  SavedItem,
+} from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
   ToolCall,
-  "toolCallId" | "markedUntrusted" | "ownerApproval"
+  "toolCallId" | "markedUntrusted" | "ownerApproval" | "followUpFocus"
 >;
 
 export interface RecordedToolServices {
@@ -76,11 +81,13 @@ export type RecordedToolDefinition<
   readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
+  readonly followUp?: InputFollowUp<Input>;
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
   readonly storesStandingInstruction?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
+  readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
 };
 
 export const unconfirmedToolMessage =
@@ -176,6 +183,9 @@ export const recordedTool = <
     ...(definition.codeWrittenInput === undefined
       ? {}
       : { codeWrittenInput: definition.codeWrittenInput }),
+    ...(definition.followUp === undefined
+      ? {}
+      : { followUp: definition.followUp }),
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),
@@ -193,6 +203,9 @@ export const recordedTool = <
     ...(definition.changeResultOf === undefined
       ? {}
       : { changeResultOf: definition.changeResultOf }),
+    ...(definition.savedItemsOf === undefined
+      ? {}
+      : { savedItemsOf: definition.savedItemsOf }),
     ...(definition.undoable === undefined
       ? {}
       : {

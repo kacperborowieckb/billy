@@ -22,17 +22,19 @@ import type {
 } from "../approval/risk-class.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
-import type {
-  ServerAnswer,
-  ServerQuestion,
-} from "../mcp/mcp-server-question.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
+import {
+  followUpFocusOf,
+  followUpOf,
+  storedInputOf,
+} from "./input-follow-up.ts";
+import type { InputFollowUp } from "./input-follow-up.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
+import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
 
@@ -47,7 +49,10 @@ export type RunToolEffect = <Output>(
   effect: Effect.Effect<Output, ToolFailed>
 ) => Promise<Output>;
 
-export type ToolInputGate = (input: unknown) => GateDecision;
+export type ToolInputGate = (
+  input: unknown,
+  toolCallId?: string
+) => GateDecision;
 
 export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
@@ -171,32 +176,13 @@ const replacedInputOf =
       ? choice.of(input)
       : Effect.succeed(input);
 
-export interface QuestionTurn {
-  readonly turnEventId: string;
-  readonly trustLevel: TrustLevel;
-}
-
-export interface AnsweredServerQuestion {
-  readonly question: ServerQuestion;
-  readonly answer: ServerAnswer;
-}
-
-export interface OwnerApproval {
-  readonly expectedFingerprint: string | undefined;
-  readonly questionTurn: QuestionTurn;
-  readonly serverAnswer?: AnsweredServerQuestion | undefined;
-}
-
-export interface ApprovedCall extends OwnerApproval {
-  readonly toolCallId: string;
-}
-
-export interface ToolCall {
-  readonly toolCallId: string;
-  readonly modelStepKey: number;
-  readonly markedUntrusted: boolean;
-  readonly ownerApproval: OwnerApproval | undefined;
-}
+export type {
+  AnsweredServerQuestion,
+  ApprovedCall,
+  OwnerApproval,
+  QuestionTurn,
+  ToolCall,
+} from "./tool-call.ts";
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
   Partial<ChangeReport> & {
@@ -212,6 +198,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly actionInput?: InputChoice<Input>;
     readonly ownerSummary?: InputOwnerSummary<Input>;
     readonly codeWrittenInput?: (input: Input) => Input;
+    readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly undoable?: InputCheck<Input>;
     readonly standingInstruction?: InputCheck<Input>;
@@ -306,28 +293,23 @@ const gatedRun = <Input, Output>(
   { decisionOf, riskClassOf, ranWithoutTap }: RunGate,
   { input, ...call }: GatedRun<Input>
 ) => {
-  const decision = decisionOf(input);
+  const decision = decisionOf(input, call.toolCallId);
   if (decision._tag === "Deny") {
     return Effect.fail(new ToolFailed({ message: decision.reason }));
   }
-  const { codeWrittenInput, approvedRunOutcomeOf } = definition;
   return definition
-    .execute(
-      codeWrittenInput !== undefined && decision._tag === "RunCodeWrittenInput"
-        ? codeWrittenInput(input)
-        : input,
-      {
-        ...call,
-        markedUntrusted: decision._tag === "RunMarkedUntrusted",
-        ownerApproval: undefined,
-      }
-    )
+    .execute(storedInputOf(definition, decision, input), {
+      ...call,
+      markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      ownerApproval: undefined,
+      ...followUpFocusOf(decision),
+    })
     .pipe(
       reportingUntappedRun({
         decision,
         call: { input, riskClass: riskClassOf(input) },
         ranWithoutTap,
-        approvedRunOutcomeOf,
+        approvedRunOutcomeOf: definition.approvedRunOutcomeOf,
       })
     );
 };
@@ -350,6 +332,7 @@ export const agentTool = <Input, Output>(
       definition.storedInput,
       () => asSchema(definition.inputSchema).jsonSchema
     ),
+    followUpOf: followUpOf(definition.followUp),
     ...changeReportOf(definition),
     ...(definition.offeredActionTools === undefined
       ? {}

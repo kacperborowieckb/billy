@@ -26,3 +26,12 @@ export type ReviewRequest = typeof ReviewRequestSchema.Type;
 
 export const holdsOwnerWords = ({ ownerMessages }: ReviewRequest) =>
   ownerMessages.some((message) => "text" in message);
+
+export const FocusReviewRequestSchema = Schema.Struct({
+  currentTime: Schema.String,
+  ownerMessages: Schema.Array(ReviewedMessageSchema),
+  linkedOpenLoopCount: Schema.Number,
+  focus: Schema.String,
+});
+
+export type FocusReviewRequest = typeof FocusReviewRequestSchema.Type;

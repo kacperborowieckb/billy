@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0075](0075-write-classes.md) changes "Known limits": a run that starts `untrusted` from a prompt with text of a model runs `close_open_loop`.
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "Known limits": the main Conversation stores the fixed template and an optional Focus for a follow-up.
+
 Date: 2026-12-01
 
 Spec [#451](https://github.com/kacperborowieckb/billy/issues/451). Issue [#454](https://github.com/kacperborowieckb/billy/issues/454). It supersedes these rules. All other rules of the named records stay in force.

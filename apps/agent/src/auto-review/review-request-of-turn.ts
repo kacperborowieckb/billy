@@ -11,7 +11,11 @@ import type { OwnWords } from "../personal-agent/own-words.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { Redactor } from "../tracing/redactor.ts";
-import type { ReviewedMessage, ReviewRequest } from "./review-request.ts";
+import type {
+  FocusReviewRequest,
+  ReviewedMessage,
+  ReviewRequest,
+} from "./review-request.ts";
 
 const sentAtText = (
   sentAt: string,
@@ -128,3 +132,34 @@ export const reviewRequestOf = Effect.fnUntraced(function* reviewRequestOf({
     plannedCall: plannedCallOf(call),
   } satisfies ReviewRequest;
 });
+
+interface PlannedFocusReview {
+  readonly turnEventId: string;
+  readonly focus: string;
+  readonly linkedOpenLoopCount: number;
+  readonly behavior: BehaviorConfig;
+  readonly redactor: Redactor["Service"];
+}
+
+export const focusReviewRequestOf = Effect.fnUntraced(
+  function* focusReviewRequestOf({
+    turnEventId,
+    focus,
+    linkedOpenLoopCount,
+    behavior,
+    redactor,
+  }: PlannedFocusReview) {
+    const timeZone = yield* ownerTimeZone(behavior);
+    const ownerMessages = yield* reviewedMessagesOf(
+      turnEventId,
+      behavior.autoReviewRecentOwnerMessages,
+      { timeZone, redactor }
+    );
+    return {
+      currentTime: currentTimeOf(yield* DateTime.now, timeZone),
+      ownerMessages,
+      linkedOpenLoopCount,
+      focus,
+    } satisfies FocusReviewRequest;
+  }
+);

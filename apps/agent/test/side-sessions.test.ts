@@ -286,9 +286,12 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     await waitForSends(4);
     await waitForNoPendingEvent(ownerId);
 
-    const [followUp] = await rowsOf<{ next_due_at: string }>(
+    const [followUp] = await rowsOf<{
+      next_due_at: string;
+      schedule_id: string;
+    }>(
       ownerId,
-      "SELECT next_due_at FROM schedules WHERE text = ?",
+      "SELECT next_due_at, schedule_id FROM schedules WHERE text = ?",
       fixedFollowUpPrompt([followedId])
     );
     const followUpDue = localTimeOf(
@@ -309,7 +312,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
       },
       {
         role: "assistant",
-        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: ${listOpenLoopsToolName})`,
+        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: ${listOpenLoopsToolName})\n(Receipt that code added under this message. Saved: follow-up Schedule ${followUp?.schedule_id}.)`,
       },
       {
         role: "assistant",

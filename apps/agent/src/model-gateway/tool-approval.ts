@@ -3,17 +3,21 @@ import { Effect, Option } from "effect";
 
 import {
   decisionAfterReview,
+  focusNotStoredBecause,
   gateDecisionOf,
   reviewStoppedReason,
+  runFollowUp,
   unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
 import type {
   ApprovalMode,
+  FocusOutcome,
   GateDecision,
   ReviewVerdict,
   SettledGateDecision,
 } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
+import type { FocusToReview } from "../auto-review/follow-up-focus-review.ts";
 import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
 import type { UntappedRun } from "./untapped-run.ts";
@@ -49,6 +53,11 @@ export interface CallReview {
     review: UndoableChangeReview
   ) => Effect.Effect<Option.Option<string>>;
   readonly unallowedChanges: Effect.Effect<ReadonlySet<string>>;
+  readonly reviewFollowUpFocus: (
+    call: ReviewedCall,
+    toReview: FocusToReview
+  ) => Effect.Effect<FocusOutcome>;
+  readonly reviewedFocusOf: (toolCallId: string) => Option.Option<FocusOutcome>;
 }
 
 export const alwaysAskReview: CallReview = {
@@ -57,6 +66,9 @@ export const alwaysAskReview: CallReview = {
   changeLimitReached: Effect.succeed(false),
   admitUndoableChange: () => Effect.succeedNone,
   unallowedChanges: Effect.succeed(new Set<string>()),
+  reviewFollowUpFocus: () =>
+    Effect.succeed(focusNotStoredBecause(focusNotReviewedReason)),
+  reviewedFocusOf: () => Option.none(),
 };
 
 const stopsChange = (
@@ -65,18 +77,41 @@ const stopsChange = (
   { callReview }: TurnGate
 ) => callReview?.stopsTurn() === true && tool.riskClassOf(input) === "change";
 
+const gateOf = (
+  tool: AgentTool,
+  input: unknown,
+  turnGate: TurnGate
+): GateDecision =>
+  stopsChange(tool, input, turnGate)
+    ? { _tag: "Deny", reason: reviewStoppedReason }
+    : gateDecisionOf({
+        tool,
+        input,
+        trustLevel: turnGate.trust.current(),
+        sourceConnections: turnGate.trust.sourceConnections(),
+        approvalMode: turnGate.approvalMode,
+      });
+
+export const focusNotReviewedReason =
+  "The Focus was not checked, so it was not stored.";
+
 export const toolInputGateOf =
   (tool: AgentTool, turnGate: TurnGate): ToolInputGate =>
-  (input) =>
-    stopsChange(tool, input, turnGate)
-      ? { _tag: "Deny", reason: reviewStoppedReason }
-      : gateDecisionOf({
-          tool,
-          input,
-          trustLevel: turnGate.trust.current(),
-          sourceConnections: turnGate.trust.sourceConnections(),
-          approvalMode: turnGate.approvalMode,
-        });
+  (input, toolCallId) => {
+    const decision = gateOf(tool, input, turnGate);
+    if (decision._tag !== "AskFocusReviewer") {
+      return decision;
+    }
+    const reviewed =
+      toolCallId === undefined || turnGate.callReview === undefined
+        ? Option.none<FocusOutcome>()
+        : turnGate.callReview.reviewedFocusOf(toolCallId);
+    return runFollowUp(
+      Option.getOrElse(reviewed, () =>
+        focusNotStoredBecause(focusNotReviewedReason)
+      )
+    );
+  };
 
 const approvalStatusOfDecision = (
   decision: SettledGateDecision
@@ -95,6 +130,8 @@ const approvalStatusOfDecision = (
 const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "Deny" &&
   decision._tag !== "AskOwner" &&
+  decision._tag !== "RunFollowUp" &&
+  decision._tag !== "AskFocusReviewer" &&
   tool.riskClassOf(input) === "change";
 
 interface DecidedCall {
@@ -110,12 +147,24 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   turnGate,
   callReview,
 }: DecidedCall) {
-  const decision = toolInputGateOf(tool, turnGate)(call.input);
+  const decision = gateOf(tool, call.input, turnGate);
   if (
     runsAChange(tool, call.input, decision) &&
     (yield* callReview.changeLimitReached)
   ) {
     return { _tag: "Deny", reason: unaskedChangeLimitReason } as const;
+  }
+  if (decision._tag === "AskFocusReviewer") {
+    const followUp = tool.followUpOf(call.input);
+    const focus = Option.flatMapNullishOr(followUp, ({ focus: text }) => text);
+    return runFollowUp(
+      Option.isNone(followUp) || Option.isNone(focus)
+        ? { _tag: "NoFocus" }
+        : yield* callReview.reviewFollowUpFocus(call, {
+            focus: focus.value,
+            openLoopCount: followUp.value.openLoopCount,
+          })
+    );
   }
   if (decision._tag === "AskReviewer") {
     return decisionAfterReview(

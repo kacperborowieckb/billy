@@ -10,6 +10,8 @@ Partly superseded: [0039](0039-auto-review.md) sends a `change` call of an `untr
 
 Partly superseded: [0072](0072-prompt-origin-and-agent-run-tools.md) changes "A Side Session follows its Trust Level": a follow-up that a Side Session sets gets the fixed template in every Trust Level, and a Side Session also starts `untrusted` when its stored prompt holds text of a model.
 
+Partly superseded: [0077](0077-follow-up-focus.md) changes "Revisit if": the Focus makes the fixed follow-up prompt specific.
+
 Date: 2026-11-24
 
 The repository owner decided these rules on 2026-11-24, in a review of the agent design, the open issues, and the roadmap ([#183](https://github.com/kacperborowieckb/billy/issues/183)). The review used the code at `80dfa8a`, the decision records, and the season 2 lessons of the MEGA course on agent design (agent loop, context and memory, tools, guardrails, observability, evals).

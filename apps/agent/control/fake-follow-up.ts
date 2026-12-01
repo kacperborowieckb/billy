@@ -45,6 +45,18 @@ const followUpCall = (noteId: string, prompt: string, localDueTime: string) =>
     openLoopIds: [noteId],
   });
 
+const followUpWithFocusCall = (
+  noteId: string,
+  focus: string,
+  localDueTime: string
+) =>
+  toolCall("set_schedule", {
+    action: { _tag: "RunPrompt", prompt: focus },
+    localDueTime,
+    openLoopIds: [noteId],
+    focus,
+  });
+
 export const fakeFollowUpRequest = (
   ownerText: string,
   toolResult: string | undefined,
@@ -64,7 +76,7 @@ export const fakeFollowUpRequest = (
     )
   );
   return Option.isSome(match)
-    ? followUpCall(
+    ? followUpWithFocusCall(
         match.value.noteId,
         `${fakeFollowUpClosePrefix}${match.value.noteId}`,
         Option.getOrElse(nextLocalMinute(systemText), () => "")
@@ -78,7 +90,10 @@ export const fakeFollowUpRun = (
 ) =>
   toolResult === undefined
     ? toolCall("close_open_loop", {
-        noteId: prompt.slice(fakeFollowUpClosePrefix.length),
+        noteId: prompt.slice(
+          prompt.indexOf(fakeFollowUpClosePrefix) +
+            fakeFollowUpClosePrefix.length
+        ),
         reason: "done",
       })
     : say(`Follow-up run: ${toolResult}`);
