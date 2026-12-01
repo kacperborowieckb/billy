@@ -131,7 +131,11 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     const changeFailed =
       aChangingCallFailed(tools, earlierMessages, "recorded") ||
       aChangingCallFailed(tools, stepMessages, "exact") ||
-      receiptItemsOf(tools, [...earlierMessages, ...stepMessages]).length > 0;
+      receiptItemsOf(
+        tools,
+        [...earlierMessages, ...stepMessages],
+        "not_done_only"
+      ).length > 0;
     if (changeFailed) {
       return name === reactToolName
         ? reactionAfterFailureMessage

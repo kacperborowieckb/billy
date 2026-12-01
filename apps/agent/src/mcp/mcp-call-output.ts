@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { mcpCallStatuses } from "../personal-agent/storage-values.ts";
+import type { ChangeResult } from "../receipt/tool-change.ts";
 
 export const McpCallOutputSchema = Schema.Struct({
   connection: Schema.String,
@@ -27,17 +28,26 @@ export type McpCallOutput = typeof McpCallOutputSchema.Type;
 
 const isMcpCallOutput = Schema.is(McpCallOutputSchema);
 
-export const reportsMcpCallNotRun = (output: unknown) => {
+export const mcpChangeResultOf = (output: unknown): ChangeResult => {
   if (!isMcpCallOutput(output)) {
-    return false;
+    return "unconfirmed";
   }
-  if (output.status === "asks_owner") {
-    return output.pendingApprovalId === undefined;
+  switch (output.status) {
+    case "done": {
+      return "ran";
+    }
+    case "asks_owner": {
+      return output.pendingApprovalId === undefined ? "not_run" : "waits";
+    }
+    case "failed": {
+      return output.notMade === true || output.result !== undefined
+        ? "not_run"
+        : "unconfirmed";
+    }
+    default: {
+      return "unconfirmed";
+    }
   }
-  return (
-    output.status === "failed" &&
-    (output.notMade === true || output.result !== undefined)
-  );
 };
 
 export const truncatedNotice = (limit: number) =>

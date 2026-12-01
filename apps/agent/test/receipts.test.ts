@@ -6,8 +6,11 @@ import {
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -32,7 +35,11 @@ import {
   scriptReviewer,
   systemTextOf,
 } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import {
+  ownerInWarsaw,
+  seededNoteText,
+  seedNoteAndReminder,
+} from "./owner-with-data.ts";
 import { notDoneLines, withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -131,21 +138,40 @@ const closeOf = (noteId: string) => ({
 
 const closeUnknown = closeOf(unknownNoteId);
 
+const forwardedInvoice = (userId: number) =>
+  textUpdate({
+    fromUserId: userId,
+    text: "Pay the invoice",
+    messageId: 78,
+    forwardOrigin: {
+      type: "user",
+      sender_user: { id: 5, is_bot: false, first_name: "Ana" },
+      date: 1_794_000_000,
+    },
+  });
+
+const reminderFor = (text: string) => ({
+  tool: setScheduleToolName,
+  input: {
+    action: { _tag: "SendText", text },
+    localDueTime: "2099-01-01T09:00",
+    ownerAskedForSchedule: true,
+  },
+});
+
+const createPage = {
+  tool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "create_page",
+    arguments: { title: "New" },
+  },
+};
+
 const forwardedWithRequest = async (userId: number, ownerId: string) => {
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
-  await telegramWebhook(
-    textUpdate({
-      fromUserId: userId,
-      text: "Pay the invoice",
-      messageId: 78,
-      forwardOrigin: {
-        type: "user",
-        sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        date: 1_794_000_000,
-      },
-    })
-  );
+  await telegramWebhook(forwardedInvoice(userId));
   await say(userId, ownerId, "Close the seeded task");
 };
 
@@ -403,5 +429,141 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       },
     ]);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
+  });
+});
+
+const refusedModelText = "All of it is done.";
+
+const stoppedRunLines = [
+  reviewStoppedNotice,
+  "",
+  "Done: 1 new Schedule",
+  "Done: 1 change to an Open Loop",
+  ...notDoneLines("new Schedule", "new Schedule", "new Schedule"),
+].join("\n");
+
+const stoppedRunRows = [
+  { kind: "reply", trustLevel: "untrusted", content: reviewStoppedNotice },
+  {
+    kind: "receipt",
+    trustLevel: "owner",
+    content:
+      "(Receipt that code added under this message. Done: set_schedule, close_open_loop. Not done: set_schedule, set_schedule, set_schedule.)",
+  },
+];
+
+const startRunToTheRefusalLimit = async (
+  userId: number,
+  noteId: string,
+  callsOfTheStopStep: readonly (typeof createPage)[] = []
+) => {
+  scriptModel([
+    { callTools: [reminderFor("Pay Ana"), closeOf(noteId)] },
+    {
+      callTools: [
+        closeOf(noteId),
+        {
+          tool: updateNoteToolName,
+          input: { noteId, text: seededNoteText },
+        },
+      ],
+    },
+    {
+      say: refusedModelText,
+      callTools: [
+        ...callsOfTheStopStep,
+        reminderFor("One"),
+        reminderFor("Two"),
+        reminderFor("Three"),
+      ],
+    },
+  ]);
+  const allow = { answer: "allow" } as const;
+  const refuse = { answer: "refuse", reason: "You did not ask." } as const;
+  scriptReviewer([allow, allow, allow, allow, refuse, refuse, refuse]);
+  fakeBurstWait.quietMillis = 400;
+  fakeBurstWait.maxWaitMillis = 5000;
+  await telegramWebhook(forwardedInvoice(userId));
+  await telegramWebhook(
+    textUpdate({
+      fromUserId: userId,
+      text: "Remind me to pay, close the seeded task, and create a page",
+    })
+  );
+};
+
+describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
+  it("names each change that ran and each change that did not, under the fixed line and with the Approval buttons", async () => {
+    const userId = 8408;
+    const ownerId = await ownerInWarsaw(userId);
+    const { noteId } = await seedNoteAndReminder(ownerId);
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+    const entriesBefore = await changeEntriesOf(ownerId);
+
+    await startRunToTheRefusalLimit(userId, noteId, [createPage]);
+    await vi.waitFor(() => expect(sentTexts()).toHaveLength(2), {
+      timeout: 20_000,
+    });
+    await idleInbox(ownerId);
+
+    const entries = await changeEntriesOf(ownerId);
+    expect(entries.slice(entriesBefore.length)).toEqual([
+      "ScheduleSet",
+      "OpenLoopClosed",
+    ]);
+    expect(sentTexts()[0]).toBe(stoppedRunLines);
+    expect(JSON.stringify(fakeTelegram.sent[1]?.body)).toContain("approve:");
+    expect(fakeModel.doGenerateCalls).toHaveLength(3);
+    const rows = await conversationOf(ownerId);
+    expect(rows.slice(-2)).toEqual(stoppedRunRows);
+    expect(JSON.stringify(rows)).not.toContain(refusedModelText);
+    expect(
+      await rowsOf(ownerId, "SELECT state FROM pending_approvals")
+    ).toEqual([{ state: "pending" }]);
+    expect(receiptPoints()).toHaveLength(5);
+  });
+
+  it("stores the same lines after a reset that follows the send", async () => {
+    const userId = 8409;
+    const ownerId = await ownerInWarsaw(userId);
+    const { noteId } = await seedNoteAndReminder(ownerId);
+    const release = fakeTelegram.holdSends();
+
+    await startRunToTheRefusalLimit(userId, noteId);
+    const eventId = await vi.waitFor(
+      async () => {
+        const records = await journalOf(ownerId);
+        const started = records.find((record) => record._tag === "SendStarted");
+        expect(started).toBeDefined();
+        return started?.eventId ?? "";
+      },
+      { timeout: 20_000 }
+    );
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runtime.runPromise(
+        Journal.pipe(
+          Effect.flatMap((journal) =>
+            journal.append({
+              _tag: "ReplySent",
+              eventId,
+              channelMessageId: "9001",
+            })
+          )
+        )
+      )
+    );
+    await abortAllDurableObjects();
+    release();
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runTurn()
+    );
+    await idleInbox(ownerId);
+
+    expect(sentTexts()).toEqual([stoppedRunLines]);
+    const rows = await conversationOf(ownerId);
+    expect(rows.slice(-2)).toEqual(stoppedRunRows);
   });
 });

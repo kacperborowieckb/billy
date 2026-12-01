@@ -10,6 +10,56 @@ export const fakeRepeatingScheduledTaskPrefix = "task daily: ";
 
 export const fakeScheduledTaskResultPrefix = "Scheduled task result: ";
 
+export const fakeTwoStepReminderPrefix = "remind in two steps: ";
+
+const farLocalDueTime = "2099-01-01T09:00";
+
+const decodeReminderAction = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ action: Schema.Struct({ text: Schema.String }) })
+  )
+);
+
+const isResultOfReminder = (toolResult: string, text: string) =>
+  Option.exists(
+    decodeReminderAction(toolResult),
+    ({ action }) => action.text === text
+  );
+
+const reminderCallOf = (text: string) => ({
+  id: `call-two-step-reminder-${text.replaceAll(" ", "-")}`,
+  type: "function",
+  function: {
+    name: "set_schedule",
+    arguments: JSON.stringify({
+      action: { _tag: "SendText", text },
+      localDueTime: farLocalDueTime,
+    }),
+  },
+});
+
+const fakeTwoStepReminderMessage = (
+  ownerText: string,
+  toolResult: string | undefined
+) => {
+  const [first = "", ...later] = new Set(
+    ownerText.slice(fakeTwoStepReminderPrefix.length).split("; ")
+  );
+  const endsWithText =
+    toolResult !== undefined &&
+    (later.length === 0 || !isResultOfReminder(toolResult, first));
+  if (endsWithText) {
+    return { role: "assistant", content: `Reminder result: ${toolResult}` };
+  }
+  return {
+    role: "assistant",
+    content: null,
+    tool_calls: (toolResult === undefined ? [first] : later).map(
+      reminderCallOf
+    ),
+  };
+};
+
 const prefixes = [
   fakeReminderPrefix,
   fakeRepeatingReminderPrefix,
@@ -18,7 +68,9 @@ const prefixes = [
 ] as const;
 
 export const isFakeScheduleRequest = (ownerText: string) =>
-  prefixes.some((prefix) => ownerText.startsWith(prefix));
+  [...prefixes, fakeTwoStepReminderPrefix].some((prefix) =>
+    ownerText.startsWith(prefix)
+  );
 
 export const fakeScheduledTaskMessage = (prompt: string) => ({
   role: "assistant",
@@ -79,6 +131,9 @@ export const fakeScheduleMessage = (
   toolResult: string | undefined,
   systemText: string
 ) => {
+  if (ownerText.startsWith(fakeTwoStepReminderPrefix)) {
+    return fakeTwoStepReminderMessage(ownerText, toolResult);
+  }
   const prefix = prefixes.find((candidate) => ownerText.startsWith(candidate));
   if (prefix === undefined) {
     return { role: "assistant", content: ownerText };

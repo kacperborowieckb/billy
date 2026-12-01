@@ -14,7 +14,7 @@ Partly superseded: [0061](0061-auto-review-of-choices.md) changes "When the revi
 
 Partly superseded: [0066](0066-offer-rules-in-each-turn.md) changes "Side Sessions": an `ask` and a `refuse` deny a change with different reasons. The reason after `refuse` also forbids an offer.
 
-Partly superseded: [0071](0071-receipts.md) changes "Limits": at the refusal limit, the Receipt follows the fixed line.
+Partly superseded: [0071](0071-receipts.md) changes "Limits": at the refusal limit, the Receipt follows the fixed line and names each change that ran earlier in the Turn.
 
 Date: 2026-11-28
 

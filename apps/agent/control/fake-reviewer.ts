@@ -17,6 +17,13 @@ export interface FakeReview {
 
 export const fakeAskReason = "Your messages do not ask for this change.";
 
+export const scriptedReviewChoices = ["allow", "ask", "refuse"] as const;
+
+export const scriptedReviewOf = (
+  answer: (typeof scriptedReviewChoices)[number]
+): ReviewAnswer =>
+  answer === "allow" ? { answer } : { answer, reason: fakeAskReason };
+
 export const isFakeReviewRequest = (messages: ChatMessages) =>
   messages.some(
     (message) =>

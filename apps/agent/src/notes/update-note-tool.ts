@@ -175,7 +175,11 @@ export const updateNoteTool = (
         unlinkedNoteIds,
         openLoopRequest,
       }) {
-        const { note, linkedNoteIds: linked } = yield* notes.update({
+        const {
+          note,
+          linkedNoteIds: linked,
+          changed,
+        } = yield* notes.update({
           noteId: target.noteId,
           eventId,
           text,
@@ -190,6 +194,7 @@ export const updateNoteTool = (
           lastCheckedAt: note.lastCheckedAt,
           linkedNoteIds: linked,
           openLoop: openLoopForModel(note, yield* ownerTimeZone),
+          changed,
         };
       }),
     }

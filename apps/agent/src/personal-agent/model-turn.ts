@@ -73,12 +73,6 @@ export const runModelTurn = <Failure, Requirements>({
         behavior,
       });
     }
-    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
-      receiptOf({
-        tools: kind.tools,
-        steps,
-        maxItems: behavior.maxReceiptItems,
-      });
     const sessionRequest = yield* session.request({
       eventId,
       behavior,
@@ -104,6 +98,13 @@ export const runModelTurn = <Failure, Requirements>({
     );
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
+    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
+      receiptOf({
+        tools: kind.tools,
+        steps,
+        scope: callReview.stopsTurn() ? "every_change" : "not_done_only",
+        maxItems: behavior.maxReceiptItems,
+      });
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);
     const decided = yield* generateWithOutcomeTools({
       eventId,

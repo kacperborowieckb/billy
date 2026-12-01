@@ -1,13 +1,17 @@
 import type { ModelMessage, ToolResultPart } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { reportsMcpCallNotRun } from "../../src/mcp/mcp-call-output.ts";
+import { mcpChangeResultOf } from "../../src/mcp/mcp-call-output.ts";
 import type { McpCallOutput } from "../../src/mcp/mcp-call-output.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import { unconfirmedToolMessage } from "../../src/personal-agent/recorded-tool.ts";
-import { receiptItemsOf } from "../../src/receipt/receipt.ts";
+import {
+  receiptItemsOf,
+  receiptOf,
+  receiptTextForModel,
+} from "../../src/receipt/receipt.ts";
 
 const isInput = (value: unknown): value is { readonly word: string } =>
   z.object({ word: z.string() }).safeParse(value).success;
@@ -20,7 +24,7 @@ const tools = {
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: (input) =>
       isInput(input) ? { words: "change to a Note" } : undefined,
-    reportsNotRun: reportsMcpCallNotRun,
+    changeResultOf: mcpChangeResultOf,
     execute: () => Effect.succeed(null),
   }),
   change_all_words: agentTool({
@@ -40,19 +44,21 @@ const tools = {
 };
 
 interface ScriptedCall {
+  readonly toolCallId?: string;
   readonly toolName?: string;
   readonly input?: unknown;
   readonly output: ToolResultPart["output"] | undefined;
 }
 
 const stepsOf = ({
+  toolCallId = "call",
   toolName = "change_word",
   input = { word: "a" },
   output,
 }: ScriptedCall): readonly ModelMessage[] => [
   {
     role: "assistant",
-    content: [{ type: "tool-call", toolCallId: "call", toolName, input }],
+    content: [{ type: "tool-call", toolCallId, toolName, input }],
   },
   ...(output === undefined
     ? []
@@ -62,7 +68,7 @@ const stepsOf = ({
           content: [
             {
               type: "tool-result" as const,
-              toolCallId: "call",
+              toolCallId,
               toolName,
               output,
             },
@@ -71,6 +77,9 @@ const stepsOf = ({
       ]),
 ];
 
+const notDoneItemsOf = (steps: readonly ModelMessage[]) =>
+  receiptItemsOf(tools, steps, "not_done_only");
+
 const serviceOutput = (
   fields: Omit<McpCallOutput, "connection" | "tool">
 ): ToolResultPart["output"] => ({
@@ -78,7 +87,7 @@ const serviceOutput = (
   value: { connection: "Service", tool: "write", ...fields },
 });
 
-describe("the items of a Receipt", () => {
+describe("the items of a Receipt for changes that did not run", () => {
   it.each<{ name: string; output: ToolResultPart["output"] }>([
     { name: "a failed call", output: { type: "error-text", value: "No" } },
     { name: "a call error", output: { type: "error-json", value: {} } },
@@ -96,7 +105,7 @@ describe("the items of a Receipt", () => {
       output: serviceOutput({ status: "asks_owner" }),
     },
   ])("has one for $name", ({ output }) => {
-    expect(receiptItemsOf(tools, stepsOf({ output }))).toEqual([
+    expect(notDoneItemsOf(stepsOf({ output }))).toEqual([
       {
         case: "not_done",
         toolName: "change_word",
@@ -131,13 +140,12 @@ describe("the items of a Receipt", () => {
     },
     { name: "a call with no result", output: undefined },
   ])("has none for $name", ({ output }) => {
-    expect(receiptItemsOf(tools, stepsOf({ output }))).toEqual([]);
+    expect(notDoneItemsOf(stepsOf({ output }))).toEqual([]);
   });
 
   it("has none for a call whose unconfirmed message adds a detail", () => {
     expect(
-      receiptItemsOf(
-        tools,
+      notDoneItemsOf(
         stepsOf({
           output: {
             type: "error-text",
@@ -150,8 +158,7 @@ describe("the items of a Receipt", () => {
 
   it("has one for a failed call of a tool that only changes, also with an input that it cannot read", () => {
     expect(
-      receiptItemsOf(
-        tools,
+      notDoneItemsOf(
         stepsOf({
           toolName: "change_all_words",
           input: {},
@@ -171,8 +178,7 @@ describe("the items of a Receipt", () => {
     },
   ])("has none for a failure of $name", ({ toolName, input }) => {
     expect(
-      receiptItemsOf(
-        tools,
+      notDoneItemsOf(
         stepsOf({
           toolName,
           input,
@@ -180,5 +186,122 @@ describe("the items of a Receipt", () => {
         })
       )
     ).toEqual([]);
+  });
+});
+
+const severalCalls = (
+  calls: readonly ScriptedCall[]
+): readonly ModelMessage[] =>
+  calls.flatMap((call, index) =>
+    stepsOf({ ...call, toolCallId: `call-${index}` })
+  );
+
+const changeAll = (value: Record<string, boolean>) => ({
+  toolName: "change_all_words",
+  input: { word: "a" },
+  output: { type: "json" as const, value },
+});
+
+describe("the items of a Receipt for every change", () => {
+  const everyItemOf = (call: ScriptedCall) =>
+    receiptItemsOf(tools, stepsOf(call), "every_change").map(
+      ({ ownerLine }) => ownerLine
+    );
+
+  it.each<{ name: string; call: ScriptedCall }>([
+    {
+      name: "a call of a service that ran",
+      call: { output: serviceOutput({ status: "done" }) },
+    },
+    { name: "a call that changed data", call: changeAll({ changed: true }) },
+    { name: "a new record", call: changeAll({ alreadyKept: false }) },
+  ])("says Done for $name", ({ call }) => {
+    expect(everyItemOf(call)).toEqual(["Done: 1 change to a Note"]);
+  });
+
+  it.each<{ name: string; output: ToolResultPart["output"] }>([
+    {
+      name: "a call that is not confirmed",
+      output: { type: "error-text", value: unconfirmedToolMessage },
+    },
+    {
+      name: "a call of a service that did not answer in time",
+      output: serviceOutput({ status: "timed_out" }),
+    },
+    {
+      name: "a call of a service that may have run",
+      output: serviceOutput({ status: "failed" }),
+    },
+    {
+      name: "an output of a service that code cannot read",
+      output: { type: "json", value: {} },
+    },
+  ])("says Not confirmed for $name", ({ output }) => {
+    expect(everyItemOf({ output })).toEqual([
+      "Not confirmed: 1 change to a Note",
+    ]);
+  });
+
+  it.each<{ name: string; call: ScriptedCall }>([
+    { name: "a value that was set", call: changeAll({ changed: false }) },
+    { name: "a record that was kept", call: changeAll({ alreadyKept: true }) },
+    { name: "a Schedule that was set", call: changeAll({ alreadySet: true }) },
+    {
+      name: "an Open Loop that was closed",
+      call: changeAll({ alreadyClosed: true }),
+    },
+    {
+      name: "a call that waits for a tap",
+      call: { output: { type: "text", value: "" } },
+    },
+    {
+      name: "a question that waits for the Owner",
+      call: {
+        output: serviceOutput({
+          status: "asks_owner",
+          pendingApprovalId: "id",
+        }),
+      },
+    },
+    { name: "a call with no result", call: { output: undefined } },
+    {
+      name: "a read",
+      call: {
+        toolName: "read_word",
+        output: { type: "json", value: {} },
+      },
+    },
+  ])("has no line for $name", ({ call }) => {
+    expect(everyItemOf(call)).toEqual([]);
+  });
+
+  it("lists what ran first, then what is not confirmed, then what did not run", () => {
+    const receipt = receiptOf({
+      tools,
+      steps: severalCalls([
+        {
+          toolName: "change_word",
+          input: { word: "a" },
+          output: { type: "execution-denied" },
+        },
+        {
+          toolName: "change_word",
+          input: { word: "b" },
+          output: serviceOutput({ status: "timed_out" }),
+        },
+        changeAll({ changed: true }),
+      ]),
+      scope: "every_change",
+      maxItems: 2,
+    }).pipe(Option.getOrThrow);
+
+    expect(receipt.ownerLines.split("\n")).toEqual([
+      "Done: 1 change to a Note",
+      "Not confirmed: 1 change to a Note",
+      "And 1 more change, not listed here",
+    ]);
+    expect(receiptTextForModel(receipt)).toBe(
+      "(Receipt that code added under this message. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
+    );
   });
 });

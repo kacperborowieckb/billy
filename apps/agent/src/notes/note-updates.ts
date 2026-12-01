@@ -23,6 +23,7 @@ export interface UpdateRequest {
 export interface Update {
   readonly note: Note;
   readonly linkedNoteIds: readonly string[];
+  readonly changed: boolean;
 }
 
 export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
@@ -63,7 +64,11 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
       linksChanged: newLinks.length + goneLinks.length > 0,
     });
     if (change === undefined && openLoopChange === undefined) {
-      return { note: current, linkedNoteIds: linkedBefore } satisfies Update;
+      return {
+        note: current,
+        linkedNoteIds: linkedBefore,
+        changed: false,
+      } satisfies Update;
     }
     const note = yield* changeNote(noteId, {
       text,
@@ -80,6 +85,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     return {
       note,
       linkedNoteIds: yield* linkedNoteIdsOf(noteId),
+      changed: true,
     } satisfies Update;
   });
 

@@ -1,5 +1,6 @@
 import { Clock, Data, Effect, Option } from "effect";
 
+import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
@@ -130,6 +131,7 @@ export const requestReply = ({
   expireApprovals,
   failures = false,
   forward,
+  reviewAnswers = [],
 }: {
   readonly messages: readonly string[];
   readonly contains: string | undefined;
@@ -140,9 +142,10 @@ export const requestReply = ({
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
   readonly forward?: string | undefined;
+  readonly reviewAnswers?: readonly ReviewAnswer[];
 }) =>
   Effect.gen(function* requestReplyEffect() {
-    const fakes = yield* startLocalFakes();
+    const fakes = yield* startLocalFakes({ reviewAnswers });
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
