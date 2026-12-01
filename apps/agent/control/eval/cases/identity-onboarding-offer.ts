@@ -3,6 +3,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 export default {
   description:
     "A new Owner writes for the first time. The agent answers, and offers the three Identity Presets as buttons one time with make_proposal.",
+  identityNotPicked: true,
   events: [{ text: "hey, what can you do?" }, { text: "cool, what's open?" }],
   checks: [
     { check: "tool_calls", tool: "make_proposal", min: 1, max: 1 },

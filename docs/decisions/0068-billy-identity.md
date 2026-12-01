@@ -62,6 +62,7 @@ Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](
 
 - The main Conversation does not go back to `owner` after an `untrusted` reply ([0038](0038-conversation-tool-history.md)). So after the first such reply, for example after a forwarded message or a read of a service, Billy adds no more Learned Style Rules in that Conversation. The Owner can still state a rule, which goes through Auto-review. A change of this needs a new decision about what makes a Turn safe for a Learned Style Rule.
 - Code cannot tell a rule that the Owner states from a rule that the model words as the Owner's. In a trusted Turn, a model that gives the source `owner` to its own rule passes the cap.
+- An Eval Owner is new in each run. The Eval runner stores `chill` for each Owner unless the case tests onboarding, so a case that measures other behavior gets no offer. Those cases then do not show how the offer changes a first reply.
 - The model makes the offer. Code cannot force it. Until a Proposal with a preset action exists, each Owner message Turn asks again.
 - The plain text of a Reminder is a prompt rule only. A Reminder that was stored before this rule keeps its text, also when it has the voice of an earlier preset.
 - A Proposal of a scheduled or proactive run that holds a preset action also stops the offer, also when it offers one preset only.

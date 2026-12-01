@@ -124,6 +124,9 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   if (request.timeZone !== undefined) {
     yield* preferences.setTimeZone(request.timeZone, seedEventId);
   }
+  if (request.identityPreset !== undefined) {
+    yield* preferences.setIdentityPreset(request.identityPreset, seedEventId);
+  }
   const now = yield* DateTime.now;
   const timeZone = yield* ownerZone;
   yield* Effect.forEach(
