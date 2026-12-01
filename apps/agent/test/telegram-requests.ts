@@ -10,11 +10,13 @@ export const textUpdate = ({
   text,
   messageId = 77,
   forwardOrigin,
+  replyToMessageId,
 }: {
   readonly fromUserId: number;
   readonly text: string;
   readonly messageId?: number;
   readonly forwardOrigin?: object;
+  readonly replyToMessageId?: number;
 }) => {
   nextUpdateId += 1;
   return {
@@ -26,6 +28,9 @@ export const textUpdate = ({
       from: { id: fromUserId, is_bot: false, first_name: "Owner" },
       text,
       ...(forwardOrigin === undefined ? {} : { forward_origin: forwardOrigin }),
+      ...(replyToMessageId === undefined
+        ? {}
+        : { reply_to_message: { message_id: replyToMessageId } }),
     },
   };
 };

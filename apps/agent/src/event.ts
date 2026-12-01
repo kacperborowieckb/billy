@@ -7,6 +7,7 @@ export const ownerMessageFields = {
   channelUpdateId: Schema.String,
   conversationId: Schema.String,
   channelMessageId: Schema.String,
+  repliedToChannelMessageId: Schema.optionalKey(Schema.String),
   text: Schema.String,
   forwardOrigin: Schema.optionalKey(Schema.String),
   sentAt: Schema.String,

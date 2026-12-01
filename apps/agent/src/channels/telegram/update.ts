@@ -68,6 +68,9 @@ const TelegramUpdateSchema = Schema.Struct({
       ),
       text: Schema.optionalKey(Schema.String),
       forward_origin: Schema.optionalKey(ForwardOriginSchema),
+      reply_to_message: Schema.optionalKey(
+        Schema.Struct({ message_id: Schema.Int })
+      ),
     })
   ),
   callback_query: Schema.optionalKey(
@@ -113,6 +116,13 @@ export const textMessageFrom = (
           channelUpdateId: String(updateId),
           conversationId: String(message.chat.id),
           channelMessageId: String(message.message_id),
+          ...(message.reply_to_message === undefined
+            ? {}
+            : {
+                repliedToChannelMessageId: String(
+                  message.reply_to_message.message_id
+                ),
+              }),
           text: message.text,
           sentAt: new Date(message.date * millisecondsPerSecond).toISOString(),
           ...(message.forward_origin === undefined
