@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { Journal } from "../src/journal/journal.ts";
@@ -14,7 +14,7 @@ import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
-import { passTime, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeMcpServer,
@@ -129,7 +129,7 @@ const askInTurn = async (
         : {}),
     })
   );
-  await vi.waitFor(async () => {
+  await advanceUntil(async () => {
     expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore);
     const rows = await approvalsOf(ownerId);
     expect(rows.filter((row) => row.state === "pending")).toHaveLength(
@@ -201,7 +201,7 @@ const fireBrief = async (ownerId: string, reply: string) => {
     instance.fireDueSchedules()
   );
   await waitForSentAfter(sentBefore);
-  await vi.waitFor(async () => {
+  await advanceUntil(async () => {
     const [newest] = await sqlIn<{ sent_at: string | null }>(
       ownerId,
       "SELECT sent_at FROM proactive_messages ORDER BY planned_at DESC LIMIT 1"
@@ -217,8 +217,7 @@ const failBrief = async (ownerId: string, breakIt: () => void) => {
   await runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.fireDueSchedules()
   );
-  await vi.waitFor(async () => {
-    await passTime(1000);
+  await advanceUntil(async () => {
     const [pending] = await sqlIn<{ count: number }>(
       ownerId,
       "SELECT count(*) AS count FROM inbox_events WHERE state = 'pending'"
