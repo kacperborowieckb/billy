@@ -260,6 +260,8 @@ const callToolsOf = (
         notes: noteServices.notes,
         preferences,
         profile,
+        journal,
+        defaultQuietHours: behavior.quietHours,
         progress,
         redactor,
       },

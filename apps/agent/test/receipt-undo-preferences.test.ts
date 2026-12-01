@@ -1,8 +1,9 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
@@ -14,6 +15,9 @@ import {
   changedSinceMessage,
   undoReceiptItemToolName,
 } from "../src/receipt/undo-receipt-item-tool.ts";
+import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { ensureBrief } from "../src/schedule/brief.ts";
+import { Schedules } from "../src/schedule/schedules.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import {
   fakeBurstWait,
@@ -183,6 +187,30 @@ const rulesOf = async (ownerId: string) =>
     )
   );
 
+const briefRecurrenceOf = async (ownerId: string) => {
+  const rows = await rowsOf<{ recurrence: string }>(
+    ownerId,
+    `SELECT recurrence FROM schedules WHERE set_by = 'agent' AND text = '${briefPrompt.replaceAll("'", "''")}'`
+  );
+  return rows.map(({ recurrence }) => recurrence);
+};
+
+const withBrief = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Effect.gen(function* withBriefEffect() {
+        yield* ensureBrief(
+          { schedules: yield* Schedules, journal: yield* Journal },
+          {
+            timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
+            localTime: defaultBehaviorConfig.quietHours.end,
+            eventId: "setup",
+          }
+        );
+      })
+    )
+  );
+
 describe("undo of a preference, a mute, or a style rule", () => {
   describe.each(preferenceCases)("$name", (testCase) => {
     it("removes the stored value when none existed before the change", async () => {
@@ -284,6 +312,29 @@ describe("undo of a preference, a mute, or a style rule", () => {
       ).toEqual([{ undone_at: null }]);
       expect(undoPoints()).toEqual([]);
     });
+  });
+
+  it("moves the Brief back with the Quiet Hours", async () => {
+    const userId = 8740;
+    const ownerId = await ownerInWarsaw(userId);
+    await withBrief(ownerId);
+    const [original] = await briefRecurrenceOf(ownerId);
+    scriptReviewer([refused]);
+    scriptModel([
+      {
+        callTools: [
+          { tool: quietHoursToolName, input: { start: "21:00", end: "09:30" } },
+        ],
+      },
+      { say: "Done." },
+    ]);
+    await forwardedThenSay(userId, ownerId, "change it");
+    expect(await briefRecurrenceOf(ownerId)).not.toEqual([original]);
+
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
+    await say(userId, ownerId, "undo that");
+
+    expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
   });
 
   describe("a style rule change of the style writer", () => {

@@ -114,7 +114,8 @@ A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stop
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 
 - The Open Loop test uses the `lastCheckedAt` time, so any later write to that Note makes the undo refuse, also a write that did not change the Open Loop.
-- The undo of Quiet Hours puts back only the stored value. A Brief that the change moved to the new end stays where it is.
+- The undo of Quiet Hours also moves the Brief back, with the same rule as the change: only a Brief that is at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
+- Code writes an inverse right after the change, in a separate write. A reset between the two writes keeps the change and loses its inverse, so the Receipt item is refused as unknown. The undo and its mark of the item are also two writes. The inverses of #459 have the same limit.
 - The undo of a change to the time zone, a Note, the Profile outside the style rules, or a Schedule other than a new one has no inverse.
 - The undo tool is not in the tool set of a Scheduled Task Turn or a Proactive Turn, because [0072](0072-prompt-origin-and-agent-run-tools.md) fixes the small tool set of a run that an agent-written prompt starts, and a Scheduled Task Turn and a Proactive Turn list no items. "In every Turn" in the ticket means every Trust Level of an Owner message Turn, as in [0075](0075-write-classes.md).
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.

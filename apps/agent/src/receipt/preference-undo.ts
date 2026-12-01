@@ -15,15 +15,15 @@ export interface PreferenceUndoCall {
   readonly toolCallId: string;
 }
 
-export const withPreferenceUndo = <
-  Result extends { readonly changed: boolean },
-  Failure,
->(
-  { preferences, undos }: PreferenceUndoServices,
-  { key, eventId, toolCallId }: PreferenceUndoCall,
-  change: Effect.Effect<Result, Failure>
-): Effect.Effect<Result, Failure> =>
-  Effect.gen(function* withPreferenceUndoEffect() {
+export const withPreferenceUndo = Effect.fnUntraced(
+  function* withPreferenceUndo<
+    Result extends { readonly changed: boolean },
+    Failure,
+  >(
+    { preferences, undos }: PreferenceUndoServices,
+    { key, eventId, toolCallId }: PreferenceUndoCall,
+    change: Effect.Effect<Result, Failure>
+  ) {
     const before = yield* preferences.readRaw(key).pipe(Effect.orDie);
     const result = yield* change;
     if (!result.changed) {
@@ -55,4 +55,5 @@ export const withPreferenceUndo = <
         .pipe(Effect.orDie);
     }
     return result;
-  });
+  }
+);

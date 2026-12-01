@@ -15,6 +15,8 @@ import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
+import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
+import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
@@ -73,7 +75,7 @@ const undoneItemsOf = (output: unknown): readonly UndoneItem[] =>
     ],
   });
 
-export interface UndoToolServices {
+export interface UndoToolServices extends QuietHoursBriefServices {
   readonly undos: ChangeUndos["Service"];
   readonly schedules: Schedules["Service"];
   readonly notes: Notes["Service"];
@@ -132,13 +134,13 @@ const putBackOf = ({ inverse }: RecordedUndo) => {
 };
 
 const runInverse = (
-  { schedules, notes, preferences, profile }: InverseServices,
+  services: InverseServices & QuietHoursBriefServices,
   eventId: string,
   { inverse }: RecordedUndo
 ): Effect.Effect<boolean, unknown> => {
   switch (inverse._tag) {
     case "CancelSchedule": {
-      return schedules
+      return services.schedules
         .cancelIfUnchanged({
           scheduleId: inverse.scheduleId,
           changedAt: inverse.changedAt,
@@ -147,7 +149,7 @@ const runInverse = (
         .pipe(Effect.map(Option.isSome));
     }
     case "ReopenOpenLoop": {
-      return notes
+      return services.notes
         .reopenOpenLoop({
           ...closedOpenLoopOf(inverse),
           eventId,
@@ -156,15 +158,23 @@ const runInverse = (
         .pipe(Effect.map(({ _tag }) => _tag === "Reopened"));
     }
     case "RestorePreference": {
-      return preferences.restoreIfUnchanged({
-        key: inverse.key,
-        earlier: Option.fromUndefinedOr(inverse.earlier),
-        after: inverse.after,
-        eventId,
-      });
+      return services.preferences
+        .restoreIfUnchanged({
+          key: inverse.key,
+          earlier: Option.fromUndefinedOr(inverse.earlier),
+          after: inverse.after,
+          eventId,
+        })
+        .pipe(
+          Effect.tap((restored) =>
+            restored && inverse.key === "quiet_hours"
+              ? moveBriefBackWithQuietHours(services, inverse, eventId)
+              : Effect.void
+          )
+        );
     }
     case "RestoreStyleRules": {
-      return profile.restoreStyleRulesIfUnchanged({
+      return services.profile.restoreStyleRulesIfUnchanged({
         removedAgain: inverse.removedAgain,
         putBack: inverse.putBack,
         styleRuleIdsAfter: inverse.styleRuleIdsAfter,
