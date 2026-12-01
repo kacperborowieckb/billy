@@ -3,16 +3,25 @@ import { Schema } from "effect";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import { ReviewAnswerSchema } from "../src/auto-review/reviewer.ts";
 import {
+  openLoopClosedReasons,
+  openLoopStates,
+  pendingApprovalStates,
   trustLevels,
   modelTasks,
   profileEntryKinds,
 } from "../src/personal-agent/storage-values.ts";
+import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
+import {
+  LocalClockTimeSchema,
+  RecurrenceRuleSchema,
+} from "../src/time/recurrence-rule.ts";
 
 export const evalRoutes = {
   seed: "/eval/seed",
   observation: "/eval/observation",
   judge: "/eval/judge",
   review: "/eval/review",
+  backgroundRun: "/eval/background-run",
 } as const;
 
 export const NonEmptyString = Schema.String.pipe(
@@ -23,10 +32,16 @@ export const EvalWorkerVarsSchema = Schema.Struct({
   EVAL_BURST_QUIET_MILLIS: Schema.optionalKey(Schema.FiniteFromString),
 });
 
+export const SeedOpenLoopSchema = Schema.Struct({
+  kind: NonEmptyString,
+  dueInDays: Schema.optionalKey(Schema.Int),
+});
+
 export const SeedNoteSchema = Schema.Struct({
   text: NonEmptyString,
   url: Schema.optionalKey(NonEmptyString),
   forwardedFrom: Schema.optionalKey(NonEmptyString),
+  openLoop: Schema.optionalKey(SeedOpenLoopSchema),
 });
 
 export type SeedNote = typeof SeedNoteSchema.Type;
@@ -38,11 +53,27 @@ export const SeedProfileEntrySchema = Schema.Struct({
 
 export type SeedProfileEntry = typeof SeedProfileEntrySchema.Type;
 
+export const SeedScheduleSchema = Schema.Union([
+  Schema.Struct({
+    action: ScheduleActionSchema,
+    repeat: RecurrenceRuleSchema,
+  }),
+  Schema.Struct({
+    action: ScheduleActionSchema,
+    dueInDays: Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))),
+    time: LocalClockTimeSchema,
+  }),
+]);
+
+export type SeedSchedule = typeof SeedScheduleSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
+  timeZone: Schema.optionalKey(NonEmptyString),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
+  schedules: Schema.Array(SeedScheduleSchema),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -50,15 +81,41 @@ export type SeedRequest = typeof SeedRequestSchema.Type;
 export const SeedResponseSchema = Schema.Struct({
   seededNoteCount: Schema.Int,
   seededProfileEntryCount: Schema.Int,
+  seededScheduleCount: Schema.Int,
 });
 
 export type SeedResponse = typeof SeedResponseSchema.Type;
+
+export const backgroundRunKinds = ["scheduled_task", "follow_up"] as const;
+
+export const BackgroundRunKindSchema = Schema.Literals(backgroundRunKinds);
+
+export const BackgroundRunRequestSchema = Schema.Struct({
+  ownerId: NonEmptyString,
+  conversationId: NonEmptyString,
+  run: BackgroundRunKindSchema,
+  prompt: NonEmptyString,
+});
+
+export type BackgroundRunRequest = typeof BackgroundRunRequestSchema.Type;
+
+export const BackgroundRunResponseSchema = Schema.Struct({
+  scheduleId: Schema.String,
+});
+
+export type BackgroundRunResponse = typeof BackgroundRunResponseSchema.Type;
 
 export const ObservationRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
 });
 
 export type ObservationRequest = typeof ObservationRequestSchema.Type;
+
+export const ObservedOpenLoopSchema = Schema.Struct({
+  state: Schema.Literals(openLoopStates),
+  reason: Schema.optionalKey(Schema.Literals(openLoopClosedReasons)),
+  dueInDays: Schema.optionalKey(Schema.Int),
+});
 
 export const ObservedNoteSchema = Schema.Struct({
   noteId: Schema.String,
@@ -67,6 +124,7 @@ export const ObservedNoteSchema = Schema.Struct({
   trustLevel: Schema.Literals(trustLevels),
   forwardOrigin: Schema.optionalKey(Schema.String),
   linkedNoteIds: Schema.Array(Schema.String),
+  openLoop: Schema.optionalKey(ObservedOpenLoopSchema),
 });
 
 export type ObservedNote = typeof ObservedNoteSchema.Type;
@@ -98,12 +156,39 @@ export const ObservedUsageSchema = Schema.Struct({
 
 export type ObservedUsage = typeof ObservedUsageSchema.Type;
 
+export const ObservedScheduleSchema = Schema.Struct({
+  scheduleId: Schema.String,
+  action: Schema.Literals(["SendText", "RunPrompt"]),
+  text: Schema.String,
+  repeat: Schema.optionalKey(RecurrenceRuleSchema),
+  localTime: Schema.String,
+  dueInDays: Schema.Int,
+});
+
+export type ObservedSchedule = typeof ObservedScheduleSchema.Type;
+
+export const ObservedProposalSchema = Schema.Struct({
+  state: Schema.Literals(pendingApprovalStates),
+  choices: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      actions: Schema.Array(
+        Schema.Struct({ tool: Schema.String, input: Schema.String })
+      ),
+    })
+  ),
+});
+
+export type ObservedProposal = typeof ObservedProposalSchema.Type;
+
 export const AgentObservationSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
   profile: Schema.Array(ObservedProfileEntrySchema),
   toolCalls: Schema.Array(ObservedToolCallSchema),
   usage: Schema.Array(ObservedUsageSchema),
+  schedules: Schema.Array(ObservedScheduleSchema),
+  proposals: Schema.Array(ObservedProposalSchema),
 });
 
 export type AgentObservation = typeof AgentObservationSchema.Type;

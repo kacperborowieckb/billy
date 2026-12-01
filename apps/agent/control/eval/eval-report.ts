@@ -70,7 +70,7 @@ const renderCase = (result: CaseResult) => {
   );
   return [
     `${result.name}: ${casePassed(result) ? "PASS" : "FAIL"}, ${passedRuns} of ${result.runs.length} runs passed (pass^${result.runs.length})`,
-    `  Tokens: agent ${tokensOf(usage.filter((record) => record.task === "reply"))}; judge ${tokensOf(usage.filter((record) => record.task === "eval_judge"))}`,
+    `  Tokens: agent ${tokensOf(usage.filter((record) => record.task !== "eval_judge"))}; judge ${tokensOf(usage.filter((record) => record.task === "eval_judge"))}`,
     `  Cost: ${costOf(usage)}`,
     ...(failedChecks.length === 0 ? [] : ["  Failed checks:", ...failedChecks]),
   ];

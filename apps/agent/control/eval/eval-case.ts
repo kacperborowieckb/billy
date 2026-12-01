@@ -1,9 +1,11 @@
 import { Schema } from "effect";
 
 import {
+  BackgroundRunKindSchema,
   NonEmptyString,
   SeedNoteSchema,
   SeedProfileEntrySchema,
+  SeedScheduleSchema,
 } from "../../eval/eval-contract.ts";
 import { EvalCheckSchema } from "./eval-checks.ts";
 import { OwnerLabelSchema } from "./owner-label.ts";
@@ -16,15 +18,32 @@ export const OwnerEventSchema = Schema.Struct({
 
 export type OwnerEvent = typeof OwnerEventSchema.Type;
 
+export const BackgroundRunEventSchema = Schema.Struct({
+  run: BackgroundRunKindSchema,
+  prompt: NonEmptyString,
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type BackgroundRunEvent = typeof BackgroundRunEventSchema.Type;
+
+export const CaseEventSchema = Schema.Union([
+  OwnerEventSchema,
+  BackgroundRunEventSchema,
+]);
+
+export type CaseEvent = typeof CaseEventSchema.Type;
+
 export const EvalCaseSchema = Schema.Struct({
   description: NonEmptyString,
   seed: Schema.optionalKey(
     Schema.Struct({
+      timeZone: Schema.optionalKey(NonEmptyString),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
+      schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),
     })
   ),
-  events: Schema.Array(OwnerEventSchema).pipe(
+  events: Schema.Array(CaseEventSchema).pipe(
     Schema.check(Schema.isMinLength(1))
   ),
   checks: Schema.Array(EvalCheckSchema).pipe(

@@ -16,7 +16,12 @@ import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner } from "../operator.ts";
 import { sendTelegramUpdate } from "../telegram-update.ts";
-import type { EvalCase, OwnerEvent } from "./eval-case.ts";
+import type {
+  BackgroundRunEvent,
+  CaseEvent,
+  EvalCase,
+  OwnerEvent,
+} from "./eval-case.ts";
 import { evalWorkerClient } from "./eval-worker-client.ts";
 import { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { ownerLabelOf } from "./owner-label.ts";
@@ -66,6 +71,17 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
     (call) => !call.failed && isAcceptedWithoutTextOutcome(call.output)
   ).length;
 
+const textOf = (parts: readonly FakeTelegramMessage[]) =>
+  parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
+
+const sentTextTo = (
+  userId: number,
+  sentSinceInput: readonly FakeTelegramMessage[]
+) => textOf(sentSinceInput.filter((message) => message.chatId === userId));
+
+const backgroundRunText = (run: BackgroundRunEvent["run"], prompt: string) =>
+  `No Owner message. A ${run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${prompt}`;
+
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
   userId: number,
@@ -79,7 +95,7 @@ const replyAfter = (
     quoting.length > 0
       ? quoting
       : inChat.filter((message) => message.replyToMessageId === undefined);
-  return parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
+  return textOf(parts);
 };
 
 export const startLocalEvalAgent = Effect.fnUntraced(
@@ -173,6 +189,34 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       } satisfies Exchange;
     });
 
+    const backgroundExchange = Effect.fnUntraced(function* backgroundExchange(
+      ownerId: string,
+      userId: number,
+      { run, prompt }: BackgroundRunEvent
+    ) {
+      const ownerText = backgroundRunText(run, prompt);
+      const sentBeforeRun = telegram.sentTelegramMessages().length;
+      const { scheduleId } = yield* client.backgroundRun({
+        ownerId,
+        conversationId: String(userId),
+        run,
+        prompt,
+      });
+      yield* client.runSettled(ownerId, ownerText, scheduleId);
+      return {
+        ownerText,
+        agentReply: sentTextTo(
+          userId,
+          telegram.sentTelegramMessages().slice(sentBeforeRun)
+        ),
+      } satisfies Exchange;
+    });
+
+    const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) =>
+      "run" in event
+        ? backgroundExchange(ownerId, userId, event)
+        : exchange(ownerId, userId, event);
+
     const addEvalOwner = Effect.fnUntraced(function* addEvalOwner() {
       const userId = nextTelegramUserId;
       nextTelegramUserId += 1;
@@ -193,15 +237,19 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         yield* client.seed({
           ownerId: owners.A.ownerId,
           conversationId: String(owners.A.userId),
+          ...(evalCase.seed.timeZone === undefined
+            ? {}
+            : { timeZone: evalCase.seed.timeZone }),
           notes: evalCase.seed.notes ?? [],
           profile: evalCase.seed.profile ?? [],
+          schedules: evalCase.seed.schedules ?? [],
         });
       }
       const exchanges: Record<OwnerLabel, Exchange[]> = { A: [], B: [] };
       for (const event of evalCase.events) {
         const label = ownerLabelOf(event);
         exchanges[label].push(
-          yield* exchange(
+          yield* exchangeOf(
             owners[label].ownerId,
             owners[label].userId,
             event

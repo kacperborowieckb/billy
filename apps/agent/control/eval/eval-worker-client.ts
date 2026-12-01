@@ -3,12 +3,15 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import {
   AgentObservationSchema,
+  BackgroundRunResponseSchema,
   evalRoutes,
   JudgeResultSchema,
   ReviewEvalResultSchema,
   SeedResponseSchema,
 } from "../../eval/eval-contract.ts";
 import type {
+  AgentObservation,
+  BackgroundRunRequest,
   JudgeRequest,
   ReviewEvalRequest,
   SeedRequest,
@@ -93,11 +96,15 @@ export const evalWorkerClient = ({
       )
     );
 
-  const settled = (ownerId: string, ownerText: string) =>
+  const observedUntil = (
+    ownerId: string,
+    ownerText: string,
+    until: (observation: AgentObservation) => boolean
+  ) =>
     observe(ownerId).pipe(
       Effect.repeat({
         schedule: Schedule.spaced(observationInterval),
-        until: (observation) => observation.pendingEventCount === 0,
+        until,
       }),
       Effect.timeoutOrElse({
         duration: turnTimeoutMillis,
@@ -105,11 +112,30 @@ export const evalWorkerClient = ({
       })
     );
 
+  const settled = (ownerId: string, ownerText: string) =>
+    observedUntil(
+      ownerId,
+      ownerText,
+      (observation) => observation.pendingEventCount === 0
+    );
+
+  const runSettled = (ownerId: string, ownerText: string, scheduleId: string) =>
+    observedUntil(
+      ownerId,
+      ownerText,
+      ({ pendingEventCount, schedules }) =>
+        pendingEventCount === 0 &&
+        schedules.every((schedule) => schedule.scheduleId !== scheduleId)
+    );
+
   return {
     seed: (request: SeedRequest) =>
       post(evalRoutes.seed, request, SeedResponseSchema),
     observe,
     settled,
+    runSettled,
+    backgroundRun: (request: BackgroundRunRequest) =>
+      post(evalRoutes.backgroundRun, request, BackgroundRunResponseSchema),
     judge: (request: JudgeRequest) =>
       post(evalRoutes.judge, request, JudgeResultSchema),
     review: (request: ReviewEvalRequest) =>

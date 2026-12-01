@@ -283,4 +283,74 @@ describe("Eval plan", () => {
       "Expected model calls: 6 to 27"
     );
   });
+
+  it(
+    "runs a Scheduled Task and a follow-up against seeded Open Loops and Schedules, and checks Proposals, Open Loops, and Schedules",
+    async () => {
+      const backgroundCase: EvalCase = {
+        name: "fake-background",
+        description: "The fake model offers to drop a seeded task",
+        seed: {
+          timeZone: "Europe/Warsaw",
+          notes: [
+            {
+              text: "Book the dentist",
+              openLoop: { kind: "task", dueInDays: -10 },
+            },
+          ],
+          schedules: [
+            {
+              action: { _tag: "SendText", text: "Go to the gym" },
+              repeat: { _tag: "Daily", time: "07:00" },
+            },
+            {
+              action: { _tag: "SendText", text: "Call mom" },
+              dueInDays: 2,
+              time: "09:30",
+            },
+          ],
+        },
+        events: [
+          { run: "scheduled_task", prompt: "offer drop: dentist" },
+          { run: "follow_up", prompt: "offer drop: dentist" },
+        ],
+        checks: [
+          { check: "proposal_count", equals: 1, state: "pending" },
+          {
+            check: "proposal_offers",
+            tool: "close_open_loop",
+            inputIncludes: ["dropped"],
+          },
+          { check: "open_loop", noteIncludes: ["dentist"], state: "open" },
+          { check: "schedule_count", equals: 2 },
+          {
+            check: "schedule_matches",
+            textIncludes: ["gym"],
+            repeat: "Daily",
+            localTime: "07:00",
+          },
+          {
+            check: "schedule_matches",
+            textIncludes: ["mom"],
+            repeat: "none",
+            localTime: "09:30",
+            dueInDays: 2,
+          },
+          { check: "failed_tool_calls", max: 0 },
+          { check: "proposal_offers", tool: "set_schedule" },
+        ],
+      };
+
+      const { results } = await runFakeEval([backgroundCase], 1, []);
+      expect(results[0]?.runs[0]?.usage.map((record) => record.task)).toContain(
+        "proactive"
+      );
+      expect(
+        results[0]?.runs[0]?.outcomes
+          .filter((outcome) => !outcome.passed)
+          .map((outcome) => outcome.label)
+      ).toStrictEqual(["proposal_offers: a button runs set_schedule"]);
+    },
+    harnessTimeout
+  );
 });
