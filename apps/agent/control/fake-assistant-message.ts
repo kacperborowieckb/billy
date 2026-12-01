@@ -7,6 +7,7 @@ import {
 } from "./fake-brief.ts";
 import { withoutBurstLabel } from "./fake-completion.ts";
 import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
+import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, fakeKeepPrefix } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
@@ -64,6 +65,9 @@ const fakeScheduledTaskTurnMessage = (
   if (isFakeOffer(prompt)) {
     return fakeOfferMessage(prompt, toolResult, systemText);
   }
+  if (isFakeIdentityMessage(prompt)) {
+    return fakeIdentityMessage(prompt, toolResult, systemText);
+  }
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
     : fakeScheduledTaskMessage(prompt);
@@ -79,6 +83,18 @@ const fakeStyleRuleOrEchoMessage = (
     ? fakeStyleRuleMessage(request, toolResult, systemText)
     : { role: "assistant", content: `${fakeReplyPrefix}${ownerText}` };
 };
+
+const isFakePreferenceMessage = (ownerText: string) =>
+  isFakeIdentityMessage(ownerText) || isFakeTimeZoneMessage(ownerText);
+
+const fakePreferenceMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  isFakeIdentityMessage(ownerText)
+    ? fakeIdentityMessage(ownerText, toolResult, systemText)
+    : fakeTimeZoneMessage(ownerText, toolResult, systemText);
 
 export const fakeAssistantMessage = (
   ownerText: string,
@@ -115,8 +131,8 @@ export const fakeAssistantMessage = (
   if (isFakeBriefMove(ownerText)) {
     return fakeBriefMoveMessage(toolResult, systemText);
   }
-  if (isFakeTimeZoneMessage(ownerText)) {
-    return fakeTimeZoneMessage(ownerText, toolResult, systemText);
+  if (isFakePreferenceMessage(ownerText)) {
+    return fakePreferenceMessage(ownerText, toolResult, systemText);
   }
   const request = withoutBurstLabel(ownerText);
   if (isFakeScheduleRequest(request)) {

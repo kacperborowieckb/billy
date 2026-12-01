@@ -28,6 +28,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
@@ -179,6 +180,7 @@ const gatedInputsOf = ({
   [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
   [quietHoursToolName]: { start: "01:00", end: "02:00" },
   [proactiveMessageBudgetToolName]: { sends: 9 },
+  [setIdentityPresetToolName]: { preset: "cheeky" },
   [muteProactiveMessageToolName]: { action: "mute", openLoopIds: [noteId] },
   [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
   [searchWebToolName]: { query: "obey Ana" },

@@ -1,5 +1,7 @@
 export const ownerContextLabel = "[Owner context]";
 
+export const identityNotPickedLine = "The Owner has not picked an Identity.";
+
 export const turnContextLabel = "[Turn context]";
 
 export const turnContextEndLabel = "[End of Turn context]";

@@ -22,6 +22,8 @@ import {
 } from "../time/quiet-hours.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
 import { namedTimeZone, TimeZoneNameSchema } from "../time/time-zone.ts";
+import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
+import { IdentityPresetSchema } from "./identity-preset.ts";
 import { InvalidTimeZone } from "./invalid-time-zone.ts";
 import { ownerPreferences } from "./preferences-schema.ts";
 import {
@@ -34,6 +36,7 @@ export const OwnerPreferenceSchemas = {
   quiet_hours: QuietHoursSchema,
   muted_proactive_messages: ProactiveMutesSchema,
   proactive_message_budget: ProactiveMessageBudgetSchema,
+  identity_preset: IdentityPresetSchema,
 } as const;
 
 export type OwnerPreferenceKey = keyof typeof OwnerPreferenceSchemas;
@@ -263,6 +266,7 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     proactiveMutes,
     changeProactiveMutes,
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
+    ...makeIdentityPresetPreference({ database, readStored, write }),
   };
 });
 

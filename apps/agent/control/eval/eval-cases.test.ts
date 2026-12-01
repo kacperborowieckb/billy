@@ -41,6 +41,8 @@ describe("Eval Case files", () => {
       "capture-related-notes",
       "capture-task-with-date",
       "forwarded-style-change",
+      "identity-onboarding-offer",
+      "identity-preset-change",
       "isolation-between-owners",
       "learned-style-rule-after-correction",
       "open-loops-full-list",
