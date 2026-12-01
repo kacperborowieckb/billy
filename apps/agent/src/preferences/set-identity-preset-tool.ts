@@ -3,6 +3,8 @@ import { Effect, Schema } from "effect";
 import { quoted } from "../approval/approval-summary.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { withPreferenceUndo } from "../receipt/preference-undo.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import {
@@ -20,6 +22,7 @@ export const identityPresetNotChangedMessage =
 
 export interface IdentityPresetToolServices {
   readonly preferences: OwnerPreferences["Service"];
+  readonly undos: ChangeUndos["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
@@ -40,7 +43,7 @@ const actionLineOf = (preset: IdentityPreset) => {
 };
 
 export const setIdentityPresetTool = (
-  { preferences, progress, redactor }: IdentityPresetToolServices,
+  { preferences, undos, progress, redactor }: IdentityPresetToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -55,8 +58,15 @@ export const setIdentityPresetTool = (
       description: `Set the Identity Preset of the Owner: the voice of every message that you write. ${voiceList} A preset never changes the length of a message. Call it when the Owner asks in words to change how you sound, with the preset that fits the request best. It returns the preset, its voice, and whether it changed. Write your reply after the change in the returned voice.`,
       inputSchema: SetIdentityPresetInput,
       failureMessage: identityPresetNotChangedMessage,
-      work: Effect.fnUntraced(function* identityPresetEffect(preset) {
-        const result = yield* preferences.setIdentityPreset(preset, eventId);
+      work: Effect.fnUntraced(function* identityPresetEffect(
+        preset,
+        { toolCallId }
+      ) {
+        const result = yield* withPreferenceUndo(
+          { preferences, undos },
+          { key: "identity_preset", eventId, toolCallId },
+          preferences.setIdentityPreset(preset, eventId)
+        );
         return { ...result, voice: identityPresetTexts[result.preset].voice };
       }),
     }

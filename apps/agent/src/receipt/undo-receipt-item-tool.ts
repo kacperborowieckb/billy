@@ -4,7 +4,14 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
+import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
+import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
+import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
+import type { Profile } from "../profile/profile.ts";
 import type { Schedules } from "../schedule/schedules.ts";
+import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
@@ -17,6 +24,11 @@ export const undoReceiptItemToolName = "undo_receipt_item";
 export const undoPutBackWords = [
   "Schedule cancelled",
   "Open Loop opened again",
+  "Quiet Hours put back",
+  "Budget put back",
+  "Identity Preset put back",
+  "Mute put back",
+  "Style rules put back",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change of a Receipt that can still be undone has this id, so nothing was put back. Use an id from the list of Receipt items in the Turn context. Never guess an id.`;
@@ -65,20 +77,62 @@ export interface UndoToolServices {
   readonly undos: ChangeUndos["Service"];
   readonly schedules: Schedules["Service"];
   readonly notes: Notes["Service"];
+  readonly preferences: OwnerPreferences["Service"];
+  readonly profile: Profile["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
 
-const putBackOf = {
-  CancelSchedule: { putBack: "Schedule cancelled", undoneTool: "set_schedule" },
-  ReopenOpenLoop: {
-    putBack: "Open Loop opened again",
-    undoneTool: "close_open_loop",
+const putBackOfPreference = {
+  quiet_hours: {
+    putBack: "Quiet Hours put back",
+    undoneTool: quietHoursToolName,
+  },
+  proactive_message_budget: {
+    putBack: "Budget put back",
+    undoneTool: proactiveMessageBudgetToolName,
+  },
+  identity_preset: {
+    putBack: "Identity Preset put back",
+    undoneTool: setIdentityPresetToolName,
+  },
+  muted_proactive_messages: {
+    putBack: "Mute put back",
+    undoneTool: muteProactiveMessageToolName,
   },
 } as const;
 
+const putBackOf = ({ inverse }: RecordedUndo) => {
+  switch (inverse._tag) {
+    case "CancelSchedule": {
+      return {
+        putBack: "Schedule cancelled",
+        undoneTool: "set_schedule",
+      } as const;
+    }
+    case "ReopenOpenLoop": {
+      return {
+        putBack: "Open Loop opened again",
+        undoneTool: "close_open_loop",
+      } as const;
+    }
+    case "RestorePreference": {
+      return putBackOfPreference[inverse.key];
+    }
+    case "RestoreStyleRules": {
+      return {
+        putBack: "Style rules put back",
+        undoneTool: learnStyleToolName,
+      } as const;
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
 const runInverse = (
-  { schedules, notes }: InverseServices,
+  { schedules, notes, preferences, profile }: InverseServices,
   eventId: string,
   { inverse }: RecordedUndo
 ): Effect.Effect<boolean, unknown> => {
@@ -100,6 +154,22 @@ const runInverse = (
           earlier: openOpenLoopOf(inverse),
         })
         .pipe(Effect.map(({ _tag }) => _tag === "Reopened"));
+    }
+    case "RestorePreference": {
+      return preferences.restoreIfUnchanged({
+        key: inverse.key,
+        earlier: Option.fromUndefinedOr(inverse.earlier),
+        after: inverse.after,
+        eventId,
+      });
+    }
+    case "RestoreStyleRules": {
+      return profile.restoreStyleRulesIfUnchanged({
+        removedAgain: inverse.removedAgain,
+        putBack: inverse.putBack,
+        styleRuleIdsAfter: inverse.styleRuleIdsAfter,
+        eventId,
+      });
     }
     default: {
       return inverse satisfies never;
@@ -150,7 +220,7 @@ export const undoReceiptItemTool = (
         return {
           undone: true as const,
           itemId,
-          ...putBackOf[recorded.value.inverse._tag],
+          ...putBackOf(recorded.value),
         };
       }),
     }

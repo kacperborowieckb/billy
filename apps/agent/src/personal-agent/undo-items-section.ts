@@ -2,6 +2,8 @@ import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Notes } from "../notes/notes.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import type { RecordedUndo, UndoableItem } from "../receipt/change-undos.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
@@ -34,7 +36,12 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
   repliedToChannelMessageIds: readonly string[]
 ) {
   const undos = yield* ChangeUndos;
-  const services = { schedules: yield* Schedules, notes: yield* Notes };
+  const services = {
+    schedules: yield* Schedules,
+    notes: yield* Notes,
+    preferences: yield* OwnerPreferences,
+    profile: yield* Profile,
+  };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(
       recorded.map((item) =>

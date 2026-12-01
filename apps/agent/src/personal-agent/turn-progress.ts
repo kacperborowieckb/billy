@@ -9,7 +9,7 @@ import {
 import type { TrustLevel } from "../notes/note.ts";
 import { listReceiptCalls } from "../receipt/change-undos.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
-import type { Receipt } from "../receipt/receipt.ts";
+import type { Receipt, ReceiptItem } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {
@@ -81,6 +81,21 @@ export interface RecordedTurnContext {
   readonly sourceConnections: readonly string[];
   readonly startTrustLevel: TrustLevel;
 }
+
+const listedCallsOf = (
+  items: readonly Pick<ReceiptItem, "callId" | "ownerLine">[]
+) => {
+  const linesOf = new Map<string, string[]>();
+  for (const { callId, ownerLine } of items) {
+    if (callId !== undefined) {
+      linesOf.set(callId, [...(linesOf.get(callId) ?? []), ownerLine]);
+    }
+  }
+  return [...linesOf].map(([callId, ownerLines]) => ({
+    callId,
+    ownerLine: ownerLines.join("; "),
+  }));
+};
 
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
@@ -231,10 +246,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       eventId,
       Option.match(receipt, {
         onNone: () => [],
-        onSome: ({ items }) =>
-          items.flatMap(({ callId, ownerLine }) =>
-            callId === undefined ? [] : [{ callId, ownerLine }]
-          ),
+        onSome: ({ items }) => listedCallsOf(items),
       })
     );
     if (Option.isNone(receipt)) {

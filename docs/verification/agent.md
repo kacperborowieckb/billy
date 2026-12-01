@@ -70,7 +70,7 @@ Code writes a point one time. So readers sum `_sample_interval` and do not count
 
 ### Undo points
 
-An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/0071-receipts.md)). It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule` or `close_open_loop`), `blob5` is the Event id of the undo run, and `blob6` is empty. A reset between the send and the write loses the point. Readers sum `_sample_interval`.
+An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/0071-receipts.md)). It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, `mute_proactive_message`, or `learn_style`), `blob5` is the Event id of the undo run, and `blob6` is empty. A reset between the send and the write loses the point. Readers sum `_sample_interval`.
 
 ### Style writer runs
 
@@ -706,6 +706,10 @@ Decision [0071](../decisions/0071-receipts.md), issue #459. `test/receipt-undo.t
 - A failed undo cannot end the Turn with `stay_silent` or `react`: code refuses it, so the Owner gets a reply.
 - When the replied-to message holds only items that cannot be undone any more, the block says so and does not present another item as "that".
 - The Turn Context Block lists the item with its id and its line. When the Owner message is a reply to the message that holds the item, the block names it. The system text names the undo tool.
+
+Issue #460 adds `test/receipt-undo-preferences.test.ts`, with the same set-up. A table covers Quiet Hours, the Budget, the Identity Preset, and a mute with an unmute. For each: the first change and its undo remove the stored value; a second change and its undo put the first value back, and the undo of the first item is then refused; a stored value whose `changedAt` time changed is refused and stays as it is. Three tests cover the style writer: an add with a replacement is undone to the earlier rule with its earlier id, a removal is put back, and a later change to the style rules refuses the undo.
+
+`pnpm control request --message "zone: Europe/Warsaw" --message "learn: No jokes" --message "undo that" --message "rules?" --contains "Rules: none"` shows the style rule path on the local Worker.
 
 `test/risk-class.test.ts` checks that the undo tool is `read` in each tool set. `test/unit/receipt-items.test.ts` checks that an item holds its call id.
 

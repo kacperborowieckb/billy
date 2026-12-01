@@ -9,7 +9,9 @@ import { Inbox } from "../personal-agent/inbox.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
 import { Profile } from "../profile/profile.ts";
+import type { AppliedStyleChanges } from "../profile/profile.ts";
 import type { StyleChange } from "../profile/style-change.ts";
+import { ChangeUndos } from "../receipt/change-undos.ts";
 import { startOfOwnerDay } from "../time/start-of-owner-day.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -71,6 +73,7 @@ const withoutRun = (output: StyleLearningOutput): StyleProposal => ({
 
 export interface StyleRun extends StyleTurn {
   readonly eventId: string;
+  readonly toolCallId: string;
   readonly earlierOutputs: readonly unknown[];
 }
 
@@ -128,10 +131,47 @@ const proposeStyleChanges = Effect.fnUntraced(function* proposeStyleChanges(
   );
 });
 
+const idsOf = (entries: readonly { readonly entryId: string }[]) =>
+  new Set(entries.map(({ entryId }) => entryId));
+
+const recordStyleRulesUndo = Effect.fnUntraced(function* recordStyleRulesUndo(
+  { eventId, toolCallId }: StyleRun,
+  { styleRulesBefore, styleRulesAfter }: AppliedStyleChanges
+) {
+  const idsBefore = idsOf(styleRulesBefore);
+  const idsAfter = idsOf(styleRulesAfter);
+  const removedAgain = [...idsAfter].filter((id) => !idsBefore.has(id));
+  const putBack = styleRulesBefore
+    .filter(({ entryId }) => !idsAfter.has(entryId))
+    .map(({ entryId, source, text, addedAt }) => ({
+      entryId,
+      source,
+      text,
+      addedAt,
+    }));
+  if (removedAgain.length === 0 && putBack.length === 0) {
+    return;
+  }
+  const undos = yield* ChangeUndos;
+  yield* undos
+    .record({
+      eventId,
+      toolCallId,
+      inverse: {
+        _tag: "RestoreStyleRules",
+        removedAgain,
+        putBack,
+        styleRuleIdsAfter: [...idsAfter],
+      },
+    })
+    .pipe(Effect.orDie);
+});
+
 const applyStyleProposal = Effect.fnUntraced(function* applyStyleProposal(
-  { eventId, newestEventId, behavior }: StyleRun,
+  run: StyleRun,
   proposal: StyleProposal
 ) {
+  const { eventId, newestEventId, behavior } = run;
   if (proposal._tag === "WithoutRun") {
     return proposal.output;
   }
@@ -146,7 +186,8 @@ const applyStyleProposal = Effect.fnUntraced(function* applyStyleProposal(
       limits: profileLimitsOf(behavior),
     })
     .pipe(
-      Effect.map((changes): StyleLearningOutput =>
+      Effect.tap((applied) => recordStyleRulesUndo(run, applied)),
+      Effect.map(({ changes }): StyleLearningOutput =>
         changes.length === 0
           ? { status: "no_change", readThrough: newestEventId }
           : { status: "saved", readThrough: newestEventId, changes }
@@ -179,6 +220,7 @@ const recordStyleRunMetric = Effect.fnUntraced(function* recordStyleRunMetric(
 const styleLearningContext = Effect.gen(function* styleLearningContextEffect() {
   return Context.empty().pipe(
     Context.add(AgentStorage, yield* AgentStorage),
+    Context.add(ChangeUndos, yield* ChangeUndos),
     Context.add(Conversation, yield* Conversation),
     Context.add(Inbox, yield* Inbox),
     Context.add(Journal, yield* Journal),

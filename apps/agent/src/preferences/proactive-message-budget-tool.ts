@@ -4,6 +4,8 @@ import { countOf } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { withPreferenceUndo } from "../receipt/preference-undo.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { OwnerPreferences } from "./owner-preferences.ts";
 import {
@@ -20,6 +22,7 @@ export const invalidProactiveMessageBudgetMessage = `The Budget was not changed.
 
 export interface ProactiveMessageBudgetToolServices {
   readonly preferences: OwnerPreferences["Service"];
+  readonly undos: ChangeUndos["Service"];
   readonly defaultSends: number;
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
@@ -59,6 +62,7 @@ const requestedBudget = ({
 export const proactiveMessageBudgetTool = (
   {
     preferences,
+    undos,
     defaultSends,
     progress,
     redactor,
@@ -86,16 +90,20 @@ export const proactiveMessageBudgetTool = (
         "Read or change the Budget of the Owner: the most Proactive Messages that you send in one local day. Call it with no input to read it. To change it, give sends as a whole number. For example, when the Owner says to message them at most twice a day, give sends 2. A Proactive Message over the Budget is not sent alone: it goes into the next Brief. The Brief still comes. Reminders and Scheduled Tasks that the Owner set do not count. It returns the Budget, its source (owner or default), and whether it changed.",
       inputSchema: ProactiveMessageBudgetInput,
       failureMessage: proactiveMessageBudgetNotChangedMessage,
-      work: Effect.fnUntraced(function* budgetEffect(request) {
+      work: Effect.fnUntraced(function* budgetEffect(request, { toolCallId }) {
         if (request._tag === "Read") {
           const current =
             yield* preferences.proactiveMessageBudget(defaultSends);
           return { ...current, changed: false };
         }
-        return yield* preferences.setProactiveMessageBudget(
-          request.sends,
-          defaultSends,
-          eventId
+        return yield* withPreferenceUndo(
+          { preferences, undos },
+          { key: "proactive_message_budget", eventId, toolCallId },
+          preferences.setProactiveMessageBudget(
+            request.sends,
+            defaultSends,
+            eventId
+          )
         );
       }),
     }
