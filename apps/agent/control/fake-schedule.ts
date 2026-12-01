@@ -42,10 +42,13 @@ const fakeTwoStepReminderMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
-  const [first = "", ...later] = ownerText
-    .slice(fakeTwoStepReminderPrefix.length)
-    .split("; ");
-  if (toolResult !== undefined && !isResultOfReminder(toolResult, first)) {
+  const [first = "", ...later] = new Set(
+    ownerText.slice(fakeTwoStepReminderPrefix.length).split("; ")
+  );
+  const endsWithText =
+    toolResult !== undefined &&
+    (later.length === 0 || !isResultOfReminder(toolResult, first));
+  if (endsWithText) {
     return { role: "assistant", content: `Reminder result: ${toolResult}` };
   }
   return {
