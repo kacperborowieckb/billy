@@ -22,6 +22,10 @@ import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { fakeReviewOf, isFakeReviewRequest } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
 import {
+  fakeStyleWriterMessage,
+  isFakeStyleWriterRequest,
+} from "./fake-style-writer.ts";
+import {
   fakeTelegramButtons,
   ReplyMarkupSchema,
 } from "./fake-telegram-buttons.ts";
@@ -113,6 +117,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
   const answerOf = ({ model, messages }: Completion) => {
     if (isFakeReviewRequest(messages)) {
       return answerReview(messages);
+    }
+    if (isFakeStyleWriterRequest(messages)) {
+      return fakeStyleWriterMessage(messages);
     }
     if (model === fakeJudgeModel) {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

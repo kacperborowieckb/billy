@@ -4,7 +4,7 @@ import type { RiskClass, RiskClassified } from "./risk-class.ts";
 
 export interface GatedTool extends RiskClassified {
   readonly marksItsWorkUntrusted: (input: unknown) => boolean;
-  readonly refusalWhenUntrustedOf: (input: unknown) => string | undefined;
+  readonly writesOnlyFromOwnerWords: boolean;
   readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
 }
@@ -124,7 +124,7 @@ const untrustedChangeDecision = ({
     : askReviewer;
 
 const changeDecision = (call: GatedCall): GateDecision => {
-  if (call.trustLevel === "owner") {
+  if (call.trustLevel === "owner" || call.tool.writesOnlyFromOwnerWords) {
     return run;
   }
   return call.tool.marksItsWorkUntrusted(call.input)
@@ -154,18 +154,7 @@ const unattendedOutsideWriteDecision = ({
 }: GatedCall): SettledGateDecision =>
   approvalMode === "Propose" ? askOwner : blocked;
 
-const untrustedRefusalOf = ({
-  tool,
-  input,
-  trustLevel,
-}: GatedCall): string | undefined =>
-  trustLevel === "untrusted" ? tool.refusalWhenUntrustedOf(input) : undefined;
-
 export const gateDecisionOf = (call: GatedCall): GateDecision => {
-  const refusal = untrustedRefusalOf(call);
-  if (refusal !== undefined) {
-    return { _tag: "Deny", reason: refusal };
-  }
   const riskClass = call.tool.riskClassOf(call.input);
   if (call.approvalMode !== "AskOwner" && writesOutside(call, riskClass)) {
     return unattendedOutsideWriteDecision(call);

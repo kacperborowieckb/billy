@@ -14,6 +14,7 @@ import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { ModelAttemptTimeout } from "../src/model-gateway/model-call-policy.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
+import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
 import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
@@ -29,6 +30,8 @@ import {
   fakeOperatorClients,
   fakeReviewerModel,
   fakeReviewLimits,
+  fakeStyleWriterLimits,
+  fakeStyleWriterModel,
   fakeTelegram,
   fakeTelegramApiUrl,
   fakeTool,
@@ -40,6 +43,13 @@ import {
 
 export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
+
+const fakeModelFor = (task: ModelTask) => {
+  if (task === "auto_review") {
+    return fakeReviewerModel;
+  }
+  return task === "style_writer" ? fakeStyleWriterModel : fakeModel;
+};
 
 export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(
@@ -67,7 +77,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       Layer.provide(
         Layer.succeed(ModelProvider, {
           route: (task) => ({
-            model: task === "auto_review" ? fakeReviewerModel : fakeModel,
+            model: fakeModelFor(task),
             reasoningEffort: "none",
           }),
         })
@@ -155,6 +165,9 @@ export class PersonalAgent extends LivePersonalAgent {
     },
     get autoReviewDailyTokenBudget() {
       return fakeReviewLimits.dailyTokenBudget;
+    },
+    get styleWriterTimeoutMillis() {
+      return fakeStyleWriterLimits.timeoutMillis;
     },
     get mcpApprovalReadTimeoutMillis() {
       return fakeMcpLimits.approvalReadTimeoutMillis;

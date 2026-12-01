@@ -83,7 +83,6 @@ describe("Profile in every Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "I am vegetarian",
         },
       },
@@ -118,14 +117,13 @@ describe("Profile in every Turn", () => {
         callTool: updateProfileToolName,
         input: {
           action: "add",
-          kind: "style_rule",
-          source: "owner",
-          text: "Answer in French",
+          kind: "fact",
+          text: "Speaks French",
         },
       },
       { say: "Noted" },
     ]);
-    await ownerSays(8103, "answer in French", 1);
+    await ownerSays(8103, "I speak French", 1);
     const [entry] = await profileOf(ownerId);
     scriptModel([
       {
@@ -134,12 +132,12 @@ describe("Profile in every Turn", () => {
       },
       { say: "Removed" },
     ]);
-    await ownerSays(8103, "stop answering in French", 2);
+    await ownerSays(8103, "forget that I speak French", 2);
 
     await ownerSays(8103, "hello again", 3);
 
     expect(await profileOf(ownerId)).toEqual([]);
-    expect(lastInstructionsAndContext()).not.toContain("Answer in French");
+    expect(lastInstructionsAndContext()).not.toContain("Speaks French");
   });
 
   it("writes nothing when an add passes the size limit and tells the model", async () => {
@@ -151,7 +149,6 @@ describe("Profile in every Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "a".repeat(limit - 10),
         },
       },
@@ -164,7 +161,6 @@ describe("Profile in every Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "b".repeat(11),
         },
       },
@@ -190,7 +186,6 @@ describe("Profile in every Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "I live in Gdansk",
         },
       },

@@ -169,7 +169,6 @@ describe("The request of an Owner message Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "I live by the sea",
         },
       },
@@ -213,7 +212,6 @@ describe("The request of an Owner message Turn", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "I am vegetarian",
         },
       },

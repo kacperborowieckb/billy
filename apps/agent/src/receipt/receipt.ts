@@ -14,40 +14,60 @@ import {
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
 import type { ChangeResult } from "./tool-change.ts";
 
-export const receiptCases = ["done", "unconfirmed", "not_done"] as const;
+export const receiptCases = [
+  "saved",
+  "done",
+  "unconfirmed",
+  "not_done",
+] as const;
 
 export type ReceiptCase = (typeof receiptCases)[number];
 
-export type ReceiptScope = "not_done_only" | "every_change";
+export type ReceiptScope = "saved_and_not_done" | "every_change";
 
 const casesOfScope: Readonly<Record<ReceiptScope, readonly ReceiptCase[]>> = {
-  not_done_only: ["not_done"],
+  saved_and_not_done: ["saved", "not_done"],
   every_change: receiptCases,
 };
 
+type OutcomeCase = Exclude<ReceiptCase, "saved">;
+
 const labelOfCase: Readonly<Record<ReceiptCase, string>> = {
+  saved: "Saved",
   done: "Done",
   unconfirmed: "Not confirmed",
   not_done: "Not done",
 };
 
 const caseOfChangeResult: Readonly<
-  Record<ChangeResult, ReceiptCase | undefined>
+  Record<ChangeResult, OutcomeCase | undefined>
 > = {
   ran: "done",
   changed_nothing: undefined,
+  listed_as_saved: undefined,
   not_run: "not_done",
   unconfirmed: "unconfirmed",
   waits: undefined,
 };
 
-const ReceiptItemSchema = Schema.Struct({
-  case: Schema.Literals(receiptCases),
+const itemFields = {
   toolName: Schema.String,
   meteredTool: Schema.String,
   connection: Schema.String,
   ownerLine: Schema.String,
-});
+};
+
+const ReceiptItemSchema = Schema.Union([
+  Schema.Struct({
+    case: Schema.Literal("saved"),
+    ...itemFields,
+    savedAs: Schema.String,
+  }),
+  Schema.Struct({
+    case: Schema.Literals(["done", "unconfirmed", "not_done"]),
+    ...itemFields,
+  }),
+]);
 
 export type ReceiptItem = typeof ReceiptItemSchema.Type;
 
@@ -61,7 +81,7 @@ export type Receipt = typeof ReceiptSchema.Type;
 const caseOfOutput = (
   tool: AgentTool,
   output: ToolOutput
-): ReceiptCase | undefined => {
+): OutcomeCase | undefined => {
   switch (output.type) {
     case "error-text": {
       return isUnconfirmedToolMessage(output.value)
@@ -81,34 +101,58 @@ const caseOfOutput = (
   }
 };
 
-const itemsOfCall = (
-  tools: AgentTools,
-  { toolName, input }: ToolCallPart,
-  output: ToolOutput | undefined
-): readonly ReceiptItem[] => {
-  const tool = toolNamed(tools, toolName);
-  if (tool === undefined || output === undefined) {
-    return [];
-  }
-  const itemCase = caseOfOutput(tool, output);
-  const change = tool.changeOf(input);
-  if (itemCase === undefined || change === undefined) {
-    return [];
-  }
+const meteredItemOf = ({ toolName, input }: ToolCallPart) => {
   const { tool: meteredTool, connection } = meteredCallOf({
     toolName,
     input,
     riskClass: undefined,
   });
-  return [
-    {
-      case: itemCase,
-      toolName,
-      meteredTool,
-      connection,
-      ownerLine: `${labelOfCase[itemCase]}: 1 ${change.words}`,
-    },
-  ];
+  return { toolName, meteredTool, connection };
+};
+
+const savedItemsOfCall = (
+  tool: AgentTool,
+  call: ToolCallPart,
+  output: ToolOutput
+): readonly ReceiptItem[] =>
+  output.type === "json"
+    ? tool.savedItemsOf(output.value).map((saved) => ({
+        case: "saved",
+        ...meteredItemOf(call),
+        ...saved,
+      }))
+    : [];
+
+const outcomeItemsOfCall = (
+  tool: AgentTool,
+  call: ToolCallPart,
+  output: ToolOutput
+): readonly ReceiptItem[] => {
+  const itemCase = caseOfOutput(tool, output);
+  const change = tool.changeOf(call.input);
+  return itemCase === undefined || change === undefined
+    ? []
+    : [
+        {
+          case: itemCase,
+          ...meteredItemOf(call),
+          ownerLine: `${labelOfCase[itemCase]}: 1 ${change.words}`,
+        },
+      ];
+};
+
+const itemsOfCall = (
+  tools: AgentTools,
+  call: ToolCallPart,
+  output: ToolOutput | undefined
+): readonly ReceiptItem[] => {
+  const tool = toolNamed(tools, call.toolName);
+  return tool === undefined || output === undefined
+    ? []
+    : [
+        ...savedItemsOfCall(tool, call, output),
+        ...outcomeItemsOfCall(tool, call, output),
+      ];
 };
 
 const itemsOfCase = (items: readonly ReceiptItem[], itemCase: ReceiptCase) =>
@@ -176,6 +220,9 @@ export const messageWithReceipt = (
 const calledAs = ({ toolName, connection }: ReceiptItem) =>
   connection === "" ? toolName : `${toolName} (${connection})`;
 
+const modelNameOf = (item: ReceiptItem) =>
+  item.case === "saved" ? item.savedAs : calledAs(item);
+
 const modelSentenceOf = (
   items: readonly ReceiptItem[],
   itemCase: ReceiptCase
@@ -183,7 +230,7 @@ const modelSentenceOf = (
   const calls = itemsOfCase(items, itemCase);
   return calls.length === 0
     ? []
-    : [`${labelOfCase[itemCase]}: ${calls.map(calledAs).join(", ")}.`];
+    : [`${labelOfCase[itemCase]}: ${calls.map(modelNameOf).join(", ")}.`];
 };
 
 export const receiptTextForModel = ({ items }: Receipt) =>

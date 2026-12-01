@@ -78,7 +78,7 @@ const stepsOf = ({
 ];
 
 const notDoneItemsOf = (steps: readonly ModelMessage[]) =>
-  receiptItemsOf(tools, steps, "not_done_only");
+  receiptItemsOf(tools, steps, "saved_and_not_done");
 
 const serviceOutput = (
   fields: Omit<McpCallOutput, "connection" | "tool">

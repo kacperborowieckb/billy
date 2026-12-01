@@ -328,7 +328,6 @@ const cases: readonly ActionCase[] = [
     input: () => ({
       action: "add",
       kind: "fact",
-      source: "owner",
       text: "Lives in Warsaw",
     }),
     line: 'Add to the Profile: "Lives in Warsaw"',
@@ -345,7 +344,6 @@ const cases: readonly ActionCase[] = [
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "Likes tea",
         },
       },
@@ -702,7 +700,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
     const proposal = await offer({ userId, ownerId }, updateProfileToolName, {
       action: "add",
       kind: "fact",
-      source: "owner",
       text: "Lives in Warsaw",
     });
     const modelCalls = fakeModel.doGenerateCalls.length;
@@ -745,7 +742,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
                   input: {
                     action: "add",
                     kind: "fact",
-                    source: "owner",
                     text: "Likes tea",
                   },
                 },
@@ -783,7 +779,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
                   input: {
                     action: "add",
                     kind: "fact",
-                    source: "owner",
                     text: "Likes tea",
                   },
                 },

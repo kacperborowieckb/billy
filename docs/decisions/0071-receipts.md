@@ -14,7 +14,7 @@ A **Receipt** is the lines that code writes under a message of Billy about chang
 
 ### What gets an item
 
-In every run, the case is `not_done`: a change that did not run. A run that stops at the refusal limit has two more cases ([The refusal limit](#the-refusal-limit)). A Receipt works in an Owner message Turn, in the reply Turn after an answer, in a Scheduled Task Turn, and in a Proactive Turn.
+In every run, the case is `not_done`: a change that did not run. [0076](0076-style-writer.md) adds the case `saved`, also for every run. A run that stops at the refusal limit has two more cases ([The refusal limit](#the-refusal-limit)). A Receipt works in an Owner message Turn, in the reply Turn after an answer, in a Scheduled Task Turn, and in a Proactive Turn.
 
 - A **change** is a call that its tool declares as a change. The tool also gives the words for it, such as "change to a Note". A read and an offer of `make_proposal` are no change. A call with an input that the tool cannot read is a change, also for a tool that reads for some inputs (`quiet_hours`, `proactive_message_budget`, `mute_proactive_message`): only an input that the tool reads is a read. `call_mcp_tool` is the exception, because only its input names the tool of the service. For an MCP call, code takes the Risk Class from the MCP Catalog and the tool copy, also when the Connection is not ready. With no tool copy it cannot know the class, so the call is no change.
 - A change **did not run** when its recorded result says so: the reviewer refused it, the gate denied it, code did not draft its Approval or Proposal, the call failed, an approved call failed, the service gave an error, code did not make the MCP call, or a Side Session got a question of a service that it cannot ask.

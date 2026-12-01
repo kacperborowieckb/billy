@@ -4,7 +4,7 @@ import { Effect, Option } from "effect";
 
 import { riskClassified } from "../approval/risk-class.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
-import { noExpectedFingerprint, noRefusal, ToolFailed } from "./agent-tool.ts";
+import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
 
 export const outcomeToolRunMessage =
@@ -25,7 +25,7 @@ export const outcomeTool = <Input>(
   outsideDestinationsOf: () => [],
   expectedFingerprintOf: noExpectedFingerprint,
   hasCodeWrittenInput: false,
-  refusalWhenUntrustedOf: noRefusal,
+  writesOnlyFromOwnerWords: false,
   isUndoable: () => false,
   ...changeReportOf({}),
   decodedInputOf: () =>

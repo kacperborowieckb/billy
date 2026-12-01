@@ -20,6 +20,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -46,7 +47,6 @@ import {
 import { mutedAmong } from "../proactive/muted-open-loops.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
-import type { ProfileToolServices } from "../profile/profile-tool-services.ts";
 import type { Profile } from "../profile/profile.ts";
 import {
   updateProfileTool,
@@ -70,6 +70,9 @@ import {
   setScheduleTool,
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
+import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
+import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
+import type { StyleLearning } from "../style-writer/style-learning.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
@@ -89,6 +92,7 @@ export interface OwnerMessageToolServices extends Omit<
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly schedules: Schedules["Service"];
   readonly behavior: BehaviorConfig;
+  readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly mcp: Omit<
@@ -125,13 +129,17 @@ export const scheduleToolServicesOf = (
   turnOrigin,
 });
 
-interface ToolScope extends Pick<ProfileToolServices, "addsLearnedStyleRules"> {
+interface ToolScope {
   readonly burst: Option.Option<Burst>;
   readonly eventId: string;
 }
 
+interface MainConversationScope extends ToolScope {
+  readonly answeredBurst: Option.Option<Burst>;
+}
+
 const callToolsOf = (
-  { burst, eventId, addsLearnedStyleRules }: ToolScope,
+  { burst, eventId }: ToolScope,
   {
     journal,
     profile,
@@ -140,6 +148,7 @@ const callToolsOf = (
     schedules,
     behavior,
     mcp,
+    styleLearning: _styleLearning,
     webSearch,
     withdrawProposal,
     ...noteServices
@@ -172,13 +181,7 @@ const callToolsOf = (
   return {
     ...noteTools,
     [updateProfileToolName]: updateProfileTool(
-      {
-        profile,
-        progress,
-        redactor,
-        limits: profileLimitsOf(behavior),
-        addsLearnedStyleRules,
-      },
+      { profile, progress, redactor, limits: profileLimitsOf(behavior) },
       eventId
     ),
     [setTimeZoneToolName]: setTimeZoneTool(
@@ -255,25 +258,38 @@ const callToolsOf = (
 export const sideSessionProposalTool = (
   services: OwnerMessageToolServices,
   eventId: string
-) =>
-  makeProposalTool(
-    callToolsOf(
-      { burst: Option.none(), eventId, addsLearnedStyleRules: false },
-      services
-    )
-  );
+) => makeProposalTool(callToolsOf({ burst: Option.none(), eventId }, services));
+
+const burstEventIdsOf = ([first, ...rest]: Burst): readonly [
+  string,
+  ...string[],
+] => [first.eventId, ...rest.map((message) => message.eventId)];
 
 export const mainConversationTools = (
-  scope: ToolScope,
+  { answeredBurst, ...scope }: MainConversationScope,
   services: OwnerMessageToolServices
 ) => {
   const callTools = callToolsOf(scope, services);
-  return {
+  const tools: AgentTools = {
     ...callTools,
+    [learnStyleToolName]: learnStyleTool(
+      {
+        learning: services.styleLearning,
+        progress: services.progress,
+        redactor: services.redactor,
+      },
+      {
+        eventId: scope.eventId,
+        burstEventIds: answeredBurst.pipe(Option.map(burstEventIdsOf)),
+        behavior: services.behavior,
+        localToolNames: () => new Set(Object.keys(tools)),
+      }
+    ),
     [makeProposalToolName]: makeProposalTool(callTools),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };
+  return tools;
 };
 
 export const ownerMessageTools = (
@@ -282,6 +298,6 @@ export const ownerMessageTools = (
   eventId = turnEventOf(burst).eventId
 ) =>
   mainConversationTools(
-    { burst: Option.some(burst), eventId, addsLearnedStyleRules: true },
+    { burst: Option.some(burst), answeredBurst: Option.some(burst), eventId },
     services
   );

@@ -82,6 +82,22 @@ export const toolOutputsOf = (steps: readonly ModelMessage[]) => {
   return outputs;
 };
 
+export const toolOutputsOfTool = (
+  steps: readonly ModelMessage[],
+  toolName: string
+): readonly unknown[] =>
+  steps.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result" &&
+          part.toolName === toolName &&
+          part.output.type === "json"
+            ? [part.output.value]
+            : []
+        )
+      : []
+  );
+
 type AssistantPart = Exclude<AssistantContent, string>[number];
 
 export const assistantPartsOf = (

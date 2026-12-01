@@ -6,6 +6,9 @@ export interface BehaviorConfig {
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
   readonly maxLearnedStyleRules: number;
+  readonly styleWriterMaxRunsPerDay: number;
+  readonly styleWriterRecentOwnerMessages: number;
+  readonly styleWriterTimeoutMillis: number;
   readonly maxStoredToolResultCharacters: number;
   readonly mcpConnectTimeoutMillis: number;
   readonly mcpCallTimeoutMillis: number;
@@ -48,6 +51,9 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,
   maxLearnedStyleRules: 5,
+  styleWriterMaxRunsPerDay: 10,
+  styleWriterRecentOwnerMessages: 10,
+  styleWriterTimeoutMillis: 45_000,
   maxStoredToolResultCharacters: 4000,
   mcpConnectTimeoutMillis: 30_000,
   mcpCallTimeoutMillis: 30_000,

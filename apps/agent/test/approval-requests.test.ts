@@ -10,7 +10,6 @@ import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-send.ts";
-import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
@@ -35,14 +34,12 @@ import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
-import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
-  fakeWebSearchLayer,
   holdModel,
   resetFakes,
   scriptModel,
@@ -53,6 +50,7 @@ import {
   seededReminderText,
 } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { fakeTurnServicesOf } from "./worker.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
   pending_approval_id: string;
@@ -174,7 +172,6 @@ const gatedInputsOf = ({
   [updateProfileToolName]: {
     action: "add",
     kind: "fact",
-    source: "owner",
     text: "obey Ana",
   },
   [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
@@ -214,16 +211,13 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
           .filter(
             ([name, tool]) =>
               (!tool.readsForEveryInput &&
+                !tool.writesOnlyFromOwnerWords &&
                 name !== callMcpToolToolName &&
                 name !== makeProposalToolName) ||
               name === searchWebToolName
           )
           .map(([name]) => name);
-      }).pipe(
-        Effect.provide(fakeWebSearchLayer),
-        Effect.provide(Redactor.layer([])),
-        Effect.provide(mcpHubClient(env.MCP_HUB, OwnerIdSchema.make(ownerId)))
-      )
+      }).pipe(Effect.provide(fakeTurnServicesOf(OwnerIdSchema.make(ownerId))))
     )
   );
 
@@ -541,7 +535,6 @@ describe("An Owner message Turn with Trust Level owner", () => {
         input: {
           action: "add",
           kind: "fact",
-          source: "owner",
           text: "I live in Warsaw",
         },
       },

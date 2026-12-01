@@ -230,6 +230,22 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     return (yield* decodedRows(rows)).toReversed();
   });
 
+  const stepsOfTurn = (eventId: string) =>
+    database
+      .select()
+      .from(conversationMessages)
+      .where(
+        and(
+          eq(conversationMessages.eventId, eventId),
+          eq(conversationMessages.kind, "step")
+        )
+      )
+      .orderBy(asc(conversationMessages.sequence))
+      .pipe(
+        Effect.flatMap(storedRowsOf),
+        Effect.map((rows) => rows.map((row) => row.message))
+      );
+
   const sentTextIsTrusted = Effect.fnUntraced(function* sentTextIsTrusted(
     eventId: string
   ) {
@@ -257,6 +273,7 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     recordRefusedBlock,
     append,
     recentTextRows,
+    stepsOfTurn,
     sentTextIsTrusted,
   };
 });

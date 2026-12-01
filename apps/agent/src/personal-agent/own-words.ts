@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, lte } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
 import type { AgentStorage } from "./agent-storage.ts";
@@ -35,21 +36,30 @@ const sequenceOf = (database: Database, eventId: string) =>
     .from(inboxEvents)
     .where(eq(inboxEvents.eventId, eventId));
 
+const newestOwnWords = (database: Database, upTo: SQL, count: number) =>
+  database
+    .select(columns)
+    .from(inboxEvents)
+    .where(and(isOwnWords, upTo))
+    .orderBy(desc(inboxEvents.sequence))
+    .limit(count)
+    .pipe(
+      Effect.map((rows) => rows.toReversed().map((row) => decodeOwnWords(row)))
+    );
+
 export const ownWordsQueriesOf = (database: Database) => ({
   ownWordsBefore: (eventId: string, count: number) =>
-    database
-      .select(columns)
-      .from(inboxEvents)
-      .where(
-        and(isOwnWords, lt(inboxEvents.sequence, sequenceOf(database, eventId)))
-      )
-      .orderBy(desc(inboxEvents.sequence))
-      .limit(count)
-      .pipe(
-        Effect.map((rows) =>
-          rows.toReversed().map((row) => decodeOwnWords(row))
-        )
-      ),
+    newestOwnWords(
+      database,
+      lt(inboxEvents.sequence, sequenceOf(database, eventId)),
+      count
+    ),
+  newestOwnWordsThrough: (eventId: string, count: number) =>
+    newestOwnWords(
+      database,
+      lte(inboxEvents.sequence, sequenceOf(database, eventId)),
+      count
+    ),
   allOwnWordsAfter: (eventId: string) =>
     database
       .select(columns)
