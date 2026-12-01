@@ -29,6 +29,8 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentTokens[]) => {
         proactiveMessageBudget: () => Effect.die("not used"),
         setProactiveMessageBudget: () => Effect.die("not used"),
         changeProactiveMutes: () => Effect.die("not used"),
+        identityPreset: Effect.die("not used"),
+        setIdentityPreset: () => Effect.die("not used"),
       })
     ),
     Layer.succeed(UsageLedger, {

@@ -35,6 +35,7 @@ export type CaseEvent = typeof CaseEventSchema.Type;
 
 export const EvalCaseSchema = Schema.Struct({
   description: NonEmptyString,
+  identityNotPicked: Schema.optionalKey(Schema.Boolean),
   seed: Schema.optionalKey(
     Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),

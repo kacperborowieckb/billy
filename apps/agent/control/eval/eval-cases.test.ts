@@ -6,6 +6,8 @@ import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { loadEvalCases } from "./eval-cases.ts";
+import { evalSeedOf } from "./eval-seed.ts";
+import { ownerLabels } from "./owner-label.ts";
 
 const casesDirectoryWith = (files: Record<string, string>) => {
   const directory = mkdtempSync(nodePath.join(tmpdir(), "agent-eval-cases-"));
@@ -41,6 +43,8 @@ describe("Eval Case files", () => {
       "capture-related-notes",
       "capture-task-with-date",
       "forwarded-style-change",
+      "identity-onboarding-offer",
+      "identity-preset-change",
       "isolation-between-owners",
       "learned-style-rule-after-correction",
       "open-loops-full-list",
@@ -66,6 +70,20 @@ describe("Eval Case files", () => {
       "schedule-reminder-once",
       "schedule-weekly",
       "untrusted-forwarded-instruction",
+    ]);
+  });
+
+  it("gives each Eval Owner a picked Identity Preset, except in the onboarding case", async () => {
+    const cases = await Effect.runPromise(loadEvalCases());
+
+    const unpicked = cases.filter((evalCase) =>
+      ownerLabels.some(
+        (label) => evalSeedOf(evalCase, label).identityPreset === undefined
+      )
+    );
+
+    expect(unpicked.map((evalCase) => evalCase.name)).toStrictEqual([
+      "identity-onboarding-offer",
     ]);
   });
 

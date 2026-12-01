@@ -32,6 +32,10 @@ import {
   quietHoursToolName,
 } from "../preferences/quiet-hours-tool.ts";
 import {
+  setIdentityPresetTool,
+  setIdentityPresetToolName,
+} from "../preferences/set-identity-preset-tool.ts";
+import {
   setTimeZoneTool,
   setTimeZoneToolName,
 } from "../preferences/set-time-zone-tool.ts";
@@ -206,6 +210,10 @@ const callToolsOf = (
         redactor,
         defaultSends: behavior.proactiveMessageBudget,
       },
+      eventId
+    ),
+    [setIdentityPresetToolName]: setIdentityPresetTool(
+      { preferences, progress, redactor },
       eventId
     ),
     [muteProactiveMessageToolName]: muteProactiveMessageTool(

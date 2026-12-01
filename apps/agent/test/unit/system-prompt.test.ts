@@ -1,7 +1,17 @@
+import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
-import { systemPrompt } from "../../src/personal-agent/system-prompt.ts";
+import { identityNotPickedLine } from "../../src/personal-agent/context-labels.ts";
+import {
+  ownerContextBlock,
+  systemPrompt,
+} from "../../src/personal-agent/system-prompt.ts";
+import {
+  identityPresetKeys,
+  identityPresetTexts,
+} from "../../src/preferences/identity-preset.ts";
+import type { IdentityPreset } from "../../src/preferences/identity-preset.ts";
 
 const prompt = systemPrompt({
   behavior: defaultBehaviorConfig,
@@ -17,16 +27,69 @@ describe("Core Identity in the system prompt", () => {
 
   it("holds every Brevity Rule, with required content above brevity", () => {
     for (const rule of [
-      "they win over a style rule in the Profile that conflicts with them",
+      "they win over a style rule in the Profile that conflicts with them, except where a rule below says otherwise",
       "Say only the intent. Write no preamble, do not repeat the request, write no closing offer, and do not summarize what you did beyond the result.",
       "Write one sentence by default. Write more only when the Owner asked for information or the content needs it",
-      "Match the length of the Owner's messages. Mirror their lowercase and emoji use.",
+      "Match the length of the Owner's messages.",
+      "Mirror their lowercase and emoji use. When a style rule in the Profile or the voice of the Identity Preset says something else about emoji or letter case, follow it instead.",
       "Write like a person who texts, in plain text. Use no markdown, headings, or lists that the Owner did not ask for.",
       "Content that another instruction requires stands above brevity.",
       "name the source and the date of a recalled Note",
       "give every item that the Owner asked for with its due time",
       "give the local weekday, date, and time of a Schedule",
       "say that something failed",
+    ]) {
+      expect(prompt).toContain(rule);
+    }
+  });
+});
+
+const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>
+  String(
+    ownerContextBlock({
+      identity: { preset, offerDue },
+      profile: [],
+      timeZone: Option.none(),
+      mcpConnections: { catalog: [], isSetUp: () => false, states: [] },
+    }).content
+  );
+
+describe("the Identity Preset in the Owner Context Block", () => {
+  it("holds the title, the voice, and the sample of the active preset only", () => {
+    for (const preset of identityPresetKeys) {
+      const block = ownerContextWith(preset, false);
+      for (const other of identityPresetKeys) {
+        const { voice, sample } = identityPresetTexts[other];
+        expect(block.includes(voice)).toBe(other === preset);
+        expect(block.includes(JSON.stringify(sample))).toBe(other === preset);
+      }
+      expect(block).toContain(
+        `The Identity Preset of the Owner: ${identityPresetTexts[preset].title}.`
+      );
+    }
+  });
+
+  it("says that the Owner has not picked an Identity only when the offer is due", () => {
+    expect(ownerContextWith("chill", true)).toContain(identityNotPickedLine);
+    expect(ownerContextWith("chill", false)).not.toContain(
+      identityNotPickedLine
+    );
+  });
+
+  it("keeps every preset sample out of the system prompt", () => {
+    for (const preset of identityPresetKeys) {
+      expect(prompt).not.toContain(identityPresetTexts[preset].sample);
+    }
+  });
+
+  it("tells the model to use the voice, to change it with the tool, and to offer it", () => {
+    for (const rule of [
+      "Write every message in the voice of the Identity Preset that the Owner Context Block names. A style rule in the Profile wins over that voice. The voice never changes the length of a message.",
+      "call set_identity_preset with the preset that fits best, and say that you changed it only after the tool succeeded",
+      `When the Owner Context Block says "${identityNotPickedLine}", offer the Identity Presets in a reply where the offer fits`,
+      "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of set_identity_preset",
+      "Make no offer in a Turn in which set_identity_preset succeeded.",
+      "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
     ]) {
       expect(prompt).toContain(rule);
     }
