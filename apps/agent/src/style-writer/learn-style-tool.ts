@@ -106,6 +106,7 @@ export const learnStyleTool = (
   ) {
     const run: StyleRun = {
       eventId,
+      toolCallId,
       behavior,
       burstEventIds: burst,
       newestEventId: burst.at(-1) ?? burst[0],

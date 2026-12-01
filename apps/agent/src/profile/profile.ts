@@ -11,6 +11,7 @@ import type {
 } from "../personal-agent/storage-values.ts";
 import {
   isLearnedStyleRule,
+  isStyleRule,
   learnedStyleRuleCountOf,
 } from "./learned-style-rule.ts";
 import { ProfileFull } from "./profile-full.ts";
@@ -47,6 +48,19 @@ export interface StyleChangesRequest {
   readonly changes: readonly StyleChange[];
   readonly eventId: string;
   readonly limits: ProfileLimits;
+}
+
+export interface AppliedStyleChanges {
+  readonly changes: readonly AppliedStyleChange[];
+  readonly styleRulesBefore: readonly ProfileEntry[];
+  readonly styleRulesAfter: readonly ProfileEntry[];
+}
+
+export interface StyleRulesRestore {
+  readonly removedAgain: readonly string[];
+  readonly putBack: readonly Omit<ProfileEntry, "kind">[];
+  readonly styleRuleIdsAfter: readonly string[];
+  readonly eventId: string;
 }
 
 export interface RemoveRequest {
@@ -259,8 +273,63 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
     if (refusal !== undefined) {
       return yield* new StyleChangesRefused({ refusal });
     }
-    return applied.flat();
+    return {
+      changes: applied.flat(),
+      styleRulesBefore: before.filter(isStyleRule),
+      styleRulesAfter: (yield* read).filter(isStyleRule),
+    } satisfies AppliedStyleChanges;
   });
+
+  const areStyleRulesUnchanged = Effect.fnUntraced(
+    function* areStyleRulesUnchanged(styleRuleIdsAfter: readonly string[]) {
+      const current = (yield* read).filter(isStyleRule);
+      return (
+        current.length === styleRuleIdsAfter.length &&
+        current.every(({ entryId }) => styleRuleIdsAfter.includes(entryId))
+      );
+    }
+  );
+
+  const writeStyleRulesRestore = Effect.fnUntraced(
+    function* writeStyleRulesRestore({
+      removedAgain,
+      putBack,
+      styleRuleIdsAfter,
+      eventId,
+    }: StyleRulesRestore) {
+      if (!(yield* areStyleRulesUnchanged(styleRuleIdsAfter))) {
+        return false;
+      }
+      yield* Effect.forEach(
+        removedAgain,
+        (entryId) => writeRemove({ entryId, eventId }),
+        { discard: true }
+      );
+      yield* Effect.forEach(
+        putBack,
+        (entry) =>
+          Effect.gen(function* putBackEffect() {
+            yield* database.insert(profileEntries).values({
+              entryId: entry.entryId,
+              ownerId,
+              kind: "style_rule",
+              source: entry.source,
+              text: entry.text,
+              sourceEventId: eventId,
+              addedAt: entry.addedAt,
+            });
+            yield* journal.append({
+              _tag: "ProfileEntryAdded",
+              eventId,
+              entryId: entry.entryId,
+              kind: "style_rule",
+            });
+          }),
+        { discard: true }
+      );
+      return true;
+    }
+  );
 
   const add = (request: AddRequest) =>
     database.transaction(() => writeAdd(request));
@@ -271,7 +340,17 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
   const applyStyleChanges = (request: StyleChangesRequest) =>
     database.transaction(() => writeStyleChanges(request));
 
-  return { read, add, remove, applyStyleChanges };
+  const restoreStyleRulesIfUnchanged = (request: StyleRulesRestore) =>
+    database.transaction(() => writeStyleRulesRestore(request));
+
+  return {
+    read,
+    add,
+    remove,
+    applyStyleChanges,
+    areStyleRulesUnchanged,
+    restoreStyleRulesIfUnchanged,
+  };
 });
 
 export class Profile extends Context.Service<

@@ -1,11 +1,34 @@
 import { Schema } from "effect";
 
 import { OpenLoopClosedReasonSchema } from "../notes/open-loop.ts";
+import {
+  ownerPreferenceSources,
+  profileEntrySources,
+} from "../personal-agent/storage-values.ts";
 
 const StoredOpenLoopFields = {
   kind: Schema.String,
   dueAt: Schema.optionalKey(Schema.String),
 };
+
+export const restorablePreferenceKeys = [
+  "quiet_hours",
+  "muted_proactive_messages",
+  "proactive_message_budget",
+  "identity_preset",
+] as const;
+
+const StoredPreferenceSchema = Schema.Struct({
+  value: Schema.String,
+  source: Schema.Literals(ownerPreferenceSources),
+});
+
+const StoredStyleRuleSchema = Schema.Struct({
+  entryId: Schema.String,
+  source: Schema.Literals(profileEntrySources),
+  text: Schema.String,
+  addedAt: Schema.String,
+});
 
 export const UndoInverseSchema = Schema.Union([
   Schema.TaggedStruct("CancelSchedule", {
@@ -20,6 +43,20 @@ export const UndoInverseSchema = Schema.Union([
       reason: OpenLoopClosedReasonSchema,
       checkedAt: Schema.String,
     }),
+  }),
+  Schema.TaggedStruct("RestorePreference", {
+    key: Schema.Literals(restorablePreferenceKeys),
+    earlier: Schema.optionalKey(StoredPreferenceSchema),
+    after: Schema.Struct({
+      value: Schema.String,
+      changedAt: Schema.String,
+    }),
+    briefMoved: Schema.optionalKey(Schema.Literal(true)),
+  }),
+  Schema.TaggedStruct("RestoreStyleRules", {
+    removedAgain: Schema.Array(Schema.String),
+    putBack: Schema.Array(StoredStyleRuleSchema),
+    styleRuleIdsAfter: Schema.Array(Schema.String),
   }),
 ]);
 

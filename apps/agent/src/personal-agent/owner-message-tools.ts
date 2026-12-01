@@ -213,6 +213,7 @@ const callToolsOf = (
         preferences,
         schedules,
         journal,
+        undos,
         progress,
         redactor,
         defaultQuietHours: behavior.quietHours,
@@ -222,6 +223,7 @@ const callToolsOf = (
     [proactiveMessageBudgetToolName]: proactiveMessageBudgetTool(
       {
         preferences,
+        undos,
         progress,
         redactor,
         defaultSends: behavior.proactiveMessageBudget,
@@ -229,7 +231,7 @@ const callToolsOf = (
       eventId
     ),
     [setIdentityPresetToolName]: setIdentityPresetTool(
-      { preferences, progress, redactor },
+      { preferences, undos, progress, redactor },
       eventId
     ),
     [muteProactiveMessageToolName]: muteProactiveMessageTool(
@@ -237,6 +239,7 @@ const callToolsOf = (
         preferences,
         notes: noteServices.notes,
         proactiveMessages,
+        undos,
         progress,
         redactor,
       },
@@ -251,7 +254,17 @@ const callToolsOf = (
     [changeScheduleToolName]: changeScheduleTool(scheduleServices, eventId),
     [cancelScheduleToolName]: cancelScheduleTool(scheduleServices, eventId),
     [undoReceiptItemToolName]: undoReceiptItemTool(
-      { undos, schedules, notes: noteServices.notes, progress, redactor },
+      {
+        undos,
+        schedules,
+        notes: noteServices.notes,
+        preferences,
+        profile,
+        journal,
+        defaultQuietHours: behavior.quietHours,
+        progress,
+        redactor,
+      },
       eventId
     ),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),

@@ -68,6 +68,21 @@ export interface QuietHoursChange extends EffectiveQuietHours {
   readonly changed: boolean;
 }
 
+export interface RawStoredPreference {
+  readonly value: string;
+  readonly source: OwnerPreferenceSource;
+  readonly changedAt: string;
+}
+
+export interface PreferenceRestore {
+  readonly key: OwnerPreferenceKey;
+  readonly earlier: Option.Option<
+    Pick<RawStoredPreference, "value" | "source">
+  >;
+  readonly after: Pick<RawStoredPreference, "value" | "changedAt">;
+  readonly eventId: string;
+}
+
 export interface PreferenceWrite<Key extends OwnerPreferenceKey> {
   readonly key: Key;
   readonly value: OwnerPreferenceValue<Key>;
@@ -139,6 +154,71 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
       });
     }
   });
+
+  const readRaw = Effect.fnUntraced(function* readRaw(key: OwnerPreferenceKey) {
+    const [row] = yield* database
+      .select()
+      .from(ownerPreferences)
+      .where(eq(ownerPreferences.key, key));
+    if (row === undefined) {
+      return Option.none<RawStoredPreference>();
+    }
+    const source = yield* Schema.decodeUnknownEffect(
+      OwnerPreferenceSourceSchema
+    )(row.source).pipe(Effect.orDie);
+    return Option.some<RawStoredPreference>({
+      value: row.value,
+      source,
+      changedAt: row.changedAt,
+    });
+  });
+
+  const isUnchangedSince = Effect.fnUntraced(function* isUnchangedSince({
+    key,
+    after,
+  }: Pick<PreferenceRestore, "key" | "after">) {
+    const current = yield* readRaw(key);
+    return (
+      Option.isSome(current) &&
+      current.value.value === after.value &&
+      current.value.changedAt === after.changedAt
+    );
+  });
+
+  const writeRestore = Effect.fnUntraced(function* writeRestore(
+    request: PreferenceRestore
+  ) {
+    const { key, earlier, eventId } = request;
+    if (!(yield* isUnchangedSince(request))) {
+      return false;
+    }
+    if (Option.isNone(earlier)) {
+      yield* database
+        .delete(ownerPreferences)
+        .where(eq(ownerPreferences.key, key));
+    } else {
+      const changedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* database
+        .update(ownerPreferences)
+        .set({
+          value: earlier.value.value,
+          source: earlier.value.source,
+          sourceEventId: eventId,
+          changedAt,
+        })
+        .where(eq(ownerPreferences.key, key));
+    }
+    yield* journal.append({
+      _tag: "OwnerPreferenceChanged",
+      eventId,
+      preference: key,
+      value: "restored",
+    });
+    return true;
+  });
+
+  const restoreIfUnchanged = (request: PreferenceRestore) =>
+    database.transaction(() => writeRestore(request));
 
   const timeZone = read("time_zone");
 
@@ -265,6 +345,9 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     setQuietHours,
     proactiveMutes,
     changeProactiveMutes,
+    readRaw,
+    isUnchangedSince,
+    restoreIfUnchanged,
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),
   };

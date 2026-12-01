@@ -9,6 +9,8 @@ import { textForModel } from "../notes/recalled-note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { withPreferenceUndo } from "../receipt/preference-undo.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { ProactiveMessages } from "./proactive-messages.ts";
 import { normalizeKind } from "./proactive-mutes.ts";
@@ -28,6 +30,7 @@ export interface MuteProactiveMessageToolServices {
   readonly preferences: OwnerPreferences["Service"];
   readonly notes: Notes["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
+  readonly undos: ChangeUndos["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
@@ -81,6 +84,7 @@ export const muteProactiveMessageTool = (
     preferences,
     notes,
     proactiveMessages,
+    undos,
     progress,
     redactor,
   }: MuteProactiveMessageToolServices,
@@ -217,7 +221,7 @@ export const muteProactiveMessageTool = (
       description: `Save, undo, or list the Owner's request for less of a kind of Proactive Message. Call it with action mute when the Owner says "less of this", "stop nagging me about this", or similar, as a message right after a Proactive Message. The default scope is the Open Loops of that message. It can be unclear whether the Owner means these Open Loops or all Open Loops of their kind. Then save the default now. Offer the whole kind with ${makeProposalToolName}, and ask no yes or no question. The action is this tool with action mute, scope kind, and the openLoopIds from the first result. Call it with that input yourself only when the Owner asks for the whole kind in words. A later message is not connected to the Proactive Message. An undo with scope kind also removes the Open Loop mutes of those kinds. A muted Open Loop or kind gets no follow-up of its own and appears only in the Brief. This means less often, not never. When the Owner wants it to stop for good, close the Open Loop or cancel the Schedule with the other tools instead. Call it with action undo when the Owner wants the mute removed. Say that you changed a mute only after the tool succeeded.`,
       inputSchema: MuteInput,
       failureMessage: muteNotChangedMessage,
-      work: Effect.fnUntraced(function* muteEffect(request) {
+      work: Effect.fnUntraced(function* muteEffect(request, { toolCallId }) {
         if (request._tag === "List") {
           const mutes = yield* preferences.proactiveMutes;
           const loops = yield* notes.byIds(mutes.openLoopIds);
@@ -230,12 +234,16 @@ export const muteProactiveMessageTool = (
           };
         }
         const { action, targets } = request;
-        const result = yield* preferences.changeProactiveMutes(
-          {
-            change: action === "mute" ? "muted" : "unmuted",
-            targets,
-          },
-          eventId
+        const result = yield* withPreferenceUndo(
+          { preferences, undos },
+          { key: "muted_proactive_messages", eventId, toolCallId },
+          preferences.changeProactiveMutes(
+            {
+              change: action === "mute" ? "muted" : "unmuted",
+              targets,
+            },
+            eventId
+          )
         );
         return {
           action,
