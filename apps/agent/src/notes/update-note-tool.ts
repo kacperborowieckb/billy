@@ -120,7 +120,7 @@ export const updateNoteTool = (
     { eventId, progress, redactor },
     {
       name: updateNoteToolName,
-      changeOf: changing("change to a Note"),
+      change: changing("change to a Note"),
       riskClass: "change",
       resolve: resolveUpdate({ notes, ownerTimeZone }),
       approvalSummary: ({

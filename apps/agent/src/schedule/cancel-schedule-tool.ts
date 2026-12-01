@@ -33,7 +33,7 @@ export const cancelScheduleTool = (
       riskClass: "change",
       resolve: ({ scheduleId }) =>
         activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
-      changeOf: changing("change to a Schedule"),
+      change: changing("change to a Schedule"),
       approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",

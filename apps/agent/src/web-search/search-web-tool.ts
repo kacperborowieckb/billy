@@ -108,7 +108,7 @@ export const searchWebTool = (
       riskClass: "read",
       outsideDestinationsOf: () => [webSearchDestination],
       resolve: (input) => Effect.succeed(input),
-      changeOf: changingNothing,
+      change: changingNothing,
       approvalSummary: ({ query }) =>
         webSearchSummaryOf(webSearch.provider, query),
       hasExternalEffect: true as const,

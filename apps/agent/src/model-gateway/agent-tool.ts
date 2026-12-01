@@ -111,14 +111,16 @@ export interface InputChange<Input> {
   readonly of: (input: Input) => ToolChange | undefined;
 }
 
-const changeOfInput =
-  <Input>(change: InputChange<Input> | undefined) =>
-  (input: unknown) =>
-    change !== undefined && change.isInput(input)
-      ? change.of(input)
-      : undefined;
+const changeOfCall =
+  <Input>(change: ToolChange | InputChange<Input> | undefined) =>
+  (input: unknown) => {
+    if (change === undefined || !("isInput" in change)) {
+      return change;
+    }
+    return change.isInput(input) ? change.of(input) : undefined;
+  };
 
-export const noChange = changeOfInput<unknown>(undefined);
+export const noChange = changeOfCall<unknown>(undefined);
 
 export const neverReportsNotRun = () => false;
 
@@ -248,7 +250,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly undoable?: InputCheck<Input>;
-  readonly change?: InputChange<Input>;
+  readonly change?: ToolChange | InputChange<Input>;
   readonly reportsNotRun?: (output: unknown) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly execute: (
@@ -380,7 +382,7 @@ export const agentTool = <Input, Output>(
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
-    changeOf: changeOfInput(definition.change),
+    changeOf: changeOfCall(definition.change),
     reportsNotRun: definition.reportsNotRun ?? neverReportsNotRun,
     ...(definition.offeredActionTools === undefined
       ? {}

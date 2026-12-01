@@ -150,7 +150,7 @@ export const captureNoteTool = (
     {
       name: captureNoteToolName,
       riskClass: "change",
-      changeOf: changing("new Note"),
+      change: changing("new Note"),
       marksItsWorkUntrusted: ({ linkedNoteIds }) =>
         (linkedNoteIds ?? []).length === 0,
       resolve: resolveCapture({ notes, ownerTimeZone }, burst),

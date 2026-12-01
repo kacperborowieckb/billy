@@ -72,7 +72,7 @@ export const setTimeZoneTool = (
     {
       name: setTimeZoneToolName,
       riskClass: "change",
-      changeOf: changing("change to the time zone"),
+      change: changing("change to the time zone"),
       resolve: ({ timeZone }) => requestedTimeZone(timeZone),
       approvalSummary: (zone) =>
         `Set the time zone to ${DateTime.zoneToString(zone)}`,

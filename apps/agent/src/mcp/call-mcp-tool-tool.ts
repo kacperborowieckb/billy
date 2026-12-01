@@ -297,7 +297,7 @@ export const callMcpToolTool = (
       riskClassOfInput: ofChosenCall(services, "read", (call) =>
         mcpCallRiskClass(services, call)
       ),
-      changeOf: ofChosenCall(services, undefined, (call) =>
+      change: ofChosenCall(services, undefined, (call) =>
         mcpCallChangeOf(services, call)
       ),
       reportsNotRun: reportsMcpCallNotRun,

@@ -72,7 +72,7 @@ export const proactiveMessageBudgetTool = (
       riskClass: "read",
       riskClassOfInput: ({ sends }) =>
         sends === undefined ? "read" : "change",
-      changeOf: ({ sends }) =>
+      change: ({ sends }) =>
         sends === undefined
           ? undefined
           : { words: "change to the message Budget" },

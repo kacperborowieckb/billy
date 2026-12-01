@@ -22,6 +22,14 @@ const tools = {
     reportsNotRun: reportsMcpCallNotRun,
     execute: () => Effect.succeed(null),
   }),
+  change_all_words: agentTool({
+    description: "Change all words",
+    inputSchema: z.object({ word: z.string() }),
+    riskClass: "change",
+    approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
+    change: { words: "change to a Note" },
+    execute: () => Effect.succeed(null),
+  }),
   read_word: agentTool({
     description: "Read a word",
     inputSchema: z.object({ word: z.string() }),
@@ -123,11 +131,24 @@ describe("the items of a Receipt", () => {
     expect(receiptItemsOf(tools, stepsOf({ output }))).toEqual([]);
   });
 
+  it("has one for a failed call of a tool that only changes, also with an input that it cannot read", () => {
+    expect(
+      receiptItemsOf(
+        tools,
+        stepsOf({
+          toolName: "change_all_words",
+          input: {},
+          output: { type: "error-text", value: "No" },
+        })
+      )
+    ).toHaveLength(1);
+  });
+
   it.each([
     { name: "a read", toolName: "read_word", input: { word: "a" } },
     { name: "an unknown tool", toolName: "other", input: { word: "a" } },
     {
-      name: "an input that the tool cannot read",
+      name: "an input that does not tell if the call changes",
       toolName: "change_word",
       input: {},
     },

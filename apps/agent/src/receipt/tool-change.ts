@@ -18,6 +18,10 @@ export interface ToolChange {
   readonly connection?: string;
 }
 
-export const changing = (words: ChangeWords) => (): ToolChange => ({ words });
+export type DeclaredChange<Input> =
+  | ToolChange
+  | ((input: Input) => ToolChange | undefined);
+
+export const changing = (words: ChangeWords): ToolChange => ({ words });
 
 export const changingNothing = (): ToolChange | undefined => undefined;

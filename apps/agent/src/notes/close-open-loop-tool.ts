@@ -80,7 +80,7 @@ export const closeOpenLoopTool = (
     { eventId, progress, redactor },
     {
       name: closeOpenLoopToolName,
-      changeOf: changing("change to an Open Loop"),
+      change: changing("change to an Open Loop"),
       riskClass: "change",
       undoable: () => true,
       resolve: resolveClose(notes, eventId),

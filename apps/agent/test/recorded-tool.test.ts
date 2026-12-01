@@ -68,7 +68,7 @@ const inRecordedTool = async <A>(
               {
                 name: "keep_word",
                 riskClass: "change",
-                changeOf: changing("change to a Note"),
+                change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
                 description: "Keep a word",
@@ -216,7 +216,7 @@ describe("Recorded tool", () => {
               {
                 name: captureNoteToolName,
                 riskClass: "change",
-                changeOf: changing("change to a Note"),
+                change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
                 description: "Keep a Note, then crash",
@@ -312,7 +312,7 @@ const lostRecordToolOf = (
     {
       name: "write_outside",
       riskClass: "change",
-      changeOf: changing("change to a Note"),
+      change: changing("change to a Note"),
       resolve: Effect.succeed,
       approvalSummary: ({ word }) => `Write "${word}"`,
       description: "Write outside",

@@ -177,7 +177,7 @@ export const setScheduleTool = (
     { eventId, progress, redactor },
     {
       name: setScheduleToolName,
-      changeOf: changing("new Schedule"),
+      change: changing("new Schedule"),
       riskClass: "change",
       resolve: resolveSet(services, eventId),
       approvalSummary: ({ action, dueText }) =>

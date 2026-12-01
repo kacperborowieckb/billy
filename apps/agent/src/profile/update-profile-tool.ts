@@ -208,7 +208,7 @@ export const updateProfileTool = (
     { eventId, progress, redactor },
     {
       name: updateProfileToolName,
-      changeOf: changing("change to the Profile"),
+      change: changing("change to the Profile"),
       riskClass: "change",
       resolve: resolveChange(services),
       refusalWhenUntrusted: (input) =>

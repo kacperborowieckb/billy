@@ -14,7 +14,7 @@ import type {
   ToolApproval,
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
-import type { ToolChange } from "../receipt/tool-change.ts";
+import type { DeclaredChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
@@ -36,7 +36,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
-      readonly changeOf?: undefined;
+      readonly change?: undefined;
       readonly work: (
         input: Input,
         call: WorkCall
@@ -48,7 +48,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
       readonly approvalSummary: (target: Target) => string;
       readonly actionSummary?: (target: Target) => string;
-      readonly changeOf: (input: Input) => ToolChange | undefined;
+      readonly change: DeclaredChange<Input>;
       readonly work: (
         target: Target,
         call: WorkCall
@@ -176,13 +176,16 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
-    ...(definition.changeOf === undefined
+    ...(definition.change === undefined
       ? {}
       : {
-          change: {
-            isInput: Schema.is(definition.inputSchema),
-            of: definition.changeOf,
-          },
+          change:
+            typeof definition.change === "function"
+              ? {
+                  isInput: Schema.is(definition.inputSchema),
+                  of: definition.change,
+                }
+              : definition.change,
         }),
     ...(definition.reportsNotRun === undefined
       ? {}
