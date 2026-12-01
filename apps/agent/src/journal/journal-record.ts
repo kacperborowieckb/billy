@@ -98,6 +98,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     reason: Schema.String,
     httpStatus: Schema.optionalKey(Schema.Int),
     failureKind: Schema.optionalKey(Schema.Literals(sendFailureKinds)),
+    mayBeInChat: Schema.optionalKey(Schema.Boolean),
   },
   StayedSilent: { eventId: Schema.String },
   NoteCaptured: { eventId: Schema.String, noteId: Schema.String },

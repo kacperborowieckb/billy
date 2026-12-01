@@ -343,23 +343,56 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
     }
   );
 
-  it("does not list the Approval again after a Brief with an unconfirmed send", async () => {
-    const ownerId = await ownerWithBrief(9806);
-    const asked = await askInTurn(
-      { ownerId, telegramUserId: 9806 },
-      archivePage
-    );
-    await expireNow(ownerId, asked);
-    await makeBriefDue(ownerId);
-    await runInDurableObject(await agentOf(ownerId), async (instance) => {
-      await instance.runtime.runPromise(startBriefSendWithNoAnswer);
-      await instance.runTurn();
-    });
+  it.each([
+    {
+      delivery: "a reset during the send",
+      telegramUserId: 9806,
+      endBrief: async (ownerId: string) => {
+        await makeBriefDue(ownerId);
+        await runInDurableObject(await agentOf(ownerId), async (instance) => {
+          await instance.runtime.runPromise(startBriefSendWithNoAnswer);
+          await instance.runTurn();
+        });
+      },
+    },
+    {
+      delivery: "a send that Telegram did not answer",
+      telegramUserId: 9807,
+      endBrief: (ownerId: string) =>
+        failBrief(ownerId, () => fakeTelegram.answerWith("lose-confirmation")),
+    },
+    {
+      delivery: "a refused later part",
+      telegramUserId: 9808,
+      endBrief: (ownerId: string) =>
+        failBrief(ownerId, () => {
+          scriptModel([{ say: "word ".repeat(1000) }]);
+          fakeTelegram.refuseFromSend(fakeTelegram.sent.length + 2);
+        }),
+    },
+    {
+      delivery: "a refused Proposal message after its text",
+      telegramUserId: 9809,
+      endBrief: (ownerId: string) =>
+        failBrief(ownerId, () => {
+          scriptModel([offerToRemember("tea"), { say: briefReply }]);
+          fakeTelegram.refuseFromSend(fakeTelegram.sent.length + 2);
+        }),
+    },
+  ])(
+    "does not list the Approval again after a Brief with $delivery",
+    async ({ telegramUserId, endBrief }) => {
+      const ownerId = await ownerWithBrief(telegramUserId);
+      const asked = await askInTurn({ ownerId, telegramUserId }, archivePage);
+      await expireNow(ownerId, asked);
+      await endBrief(ownerId);
+      resetFakes();
 
-    const next = await fireBrief(ownerId, "Good morning.");
+      const next = await fireBrief(ownerId, "Good morning.");
 
-    expect(next).not.toContain(expiredApprovalsRule);
-  });
+      expect(next).not.toContain(expiredApprovalsRule);
+    }
+  );
 
   it("lists an Approval that passed its expiry before the alarm marked it", async () => {
     const ownerId = await ownerWithBrief(9803);

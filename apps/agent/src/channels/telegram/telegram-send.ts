@@ -4,6 +4,7 @@ import type {
   ApprovalDelivery,
   ApprovalMessage,
   Delivery,
+  FailedDelivery,
   OutgoingApprovalMessage,
   OutgoingMessage,
   OutgoingOwnerProofLink,
@@ -29,20 +30,20 @@ const SendMessageResponseSchema = Schema.Union([
   }),
 ]);
 
-export const failed = (reason: string, httpStatus?: number): Delivery => ({
+export const failed = (
+  reason: string,
+  httpStatus?: number
+): FailedDelivery => ({
   _tag: "Failed",
   reason,
   httpStatus,
 });
 
-const approvalsNotSent = (
-  reason: string,
-  httpStatus?: number
-): ApprovalDelivery => ({
-  _tag: "Failed",
-  reason,
-  httpStatus,
-});
+const withPossibleMessage = (
+  failure: FailedDelivery,
+  mayBeInChat: boolean
+): FailedDelivery =>
+  mayBeInChat ? { ...failure, mayBeInChat: true } : failure;
 
 export const telegramTextLimit = 4096;
 
@@ -117,9 +118,12 @@ const deliveryFrom = (response: Response) =>
       );
     }),
     Effect.orElseSucceed(() =>
-      failed(
-        `Telegram answered ${response.status} without a result`,
-        response.status
+      withPossibleMessage(
+        failed(
+          `Telegram answered ${response.status} without a result`,
+          response.status
+        ),
+        true
       )
     )
   );
@@ -129,7 +133,10 @@ const sendPart = (config: TelegramConfig, message: TelegramPart) =>
     (config.fetch ?? fetch)(sendMessageRequest(config, message))
   ).pipe(
     Effect.matchEffect({
-      onFailure: () => Effect.succeed(failed("Telegram could not be reached")),
+      onFailure: () =>
+        Effect.succeed(
+          withPossibleMessage(failed("Telegram could not be reached"), true)
+        ),
       onSuccess: deliveryFrom,
     })
   );
@@ -152,9 +159,12 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     sentParts += 1;
   }
   if (delivery._tag === "Failed" && parts.length > 1) {
-    return failed(
-      `Part ${sentParts} of ${parts.length}: ${delivery.reason}`,
-      delivery.httpStatus
+    return withPossibleMessage(
+      failed(
+        `Part ${sentParts} of ${parts.length}: ${delivery.reason}`,
+        delivery.httpStatus
+      ),
+      sentParts > 1 || delivery.mayBeInChat === true
     );
   }
   return delivery;
@@ -228,7 +238,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     if (textParts.length > 0) {
       const sentText = yield* sendParts(config, textParts);
       if (sentText._tag === "Failed") {
-        return approvalsNotSent(sentText.reason, sentText.httpStatus);
+        return sentText;
       }
     }
     const blocks = approvalBlocksOf(message.approvals, approvalTextLimit);
@@ -251,9 +261,14 @@ export const sendWithApprovals = (config: TelegramConfig) =>
           (sentMessage) => cancelApprovalMessage(config, sentMessage),
           { discard: true }
         );
-        return approvalsNotSent(
-          `Approval message ${index + 1} of ${blocks.length}: ${sent.reason}`,
-          sent.httpStatus
+        return withPossibleMessage(
+          failed(
+            `Approval message ${index + 1} of ${blocks.length}: ${sent.reason}`,
+            sent.httpStatus
+          ),
+          textParts.length > 0 ||
+            sentMessages.length > 0 ||
+            sent.mayBeInChat === true
         );
       }
       ({ channelMessageId } = sent);

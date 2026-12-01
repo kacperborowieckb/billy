@@ -57,6 +57,7 @@ export type DeliveryState =
       readonly reason: string;
       readonly httpStatus?: number | undefined;
       readonly failureKind?: SendFailureKind | undefined;
+      readonly mayBeInChat?: boolean | undefined;
     }
   | { readonly _tag: "Unconfirmed"; readonly text: string | undefined }
   | { readonly _tag: "ReactionUnconfirmed"; readonly reaction: Reaction }
@@ -65,6 +66,7 @@ export type DeliveryState =
       readonly text: string | undefined;
       readonly reason: string;
       readonly failureKind?: SendFailureKind | undefined;
+      readonly mayBeInChat?: boolean | undefined;
     }
   | {
       readonly _tag: "FailedNoticePending";
@@ -108,6 +110,7 @@ const failedStateOf = (entries: readonly JournalEntry[]): DeliveryState => {
       text: planned?.text,
       reason,
       failureKind: sendFailed.failureKind,
+      mayBeInChat: sendFailed.mayBeInChat,
     };
   }
   if (!hasSendStarted && sendFailed === undefined) {
@@ -154,6 +157,7 @@ export const deliveryStateOfEntries = (
       reason: sendFailed.reason,
       httpStatus: sendFailed.httpStatus,
       failureKind: sendFailed.failureKind,
+      mayBeInChat: sendFailed.mayBeInChat,
     };
   }
   if (!hasTag("SendStarted")) {
@@ -178,7 +182,10 @@ export const mayHaveReachedOwner = (state: DeliveryState) => {
     }
     case "SendFailed":
     case "SendFailureRecorded": {
-      return state.failureKind === unconfirmedSend.failureKind;
+      return (
+        state.mayBeInChat === true ||
+        state.failureKind === unconfirmedSend.failureKind
+      );
     }
     default: {
       return false;

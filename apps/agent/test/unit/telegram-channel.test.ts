@@ -157,6 +157,7 @@ describe("Telegram send", () => {
       reason:
         "Part 2 of 2: Telegram refused the message (400): Bad Request: message is too long",
       httpStatus: 400,
+      mayBeInChat: true,
     });
   });
 });
