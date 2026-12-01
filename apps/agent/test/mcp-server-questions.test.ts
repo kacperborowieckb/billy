@@ -347,7 +347,6 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
         expect.any(String),
         testMcpCatalogId,
         "read",
-        question.pending_approval_id,
       ],
     ]);
   });

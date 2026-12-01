@@ -375,7 +375,7 @@ describe("doctor Approval taps", () => {
       ].join("\n")
     );
     const query = (await requests[0]?.text()) ?? "";
-    expect(query).toContain("count(DISTINCT blob8) AS points");
+    expect(query).toContain("SUM(_sample_interval) AS points");
     expect(query).toContain("toStartOfWeek(timestamp) AS week");
     expect(query).toContain("blob1 IN ('approval_answer', 'untapped_call')");
     expect(query).toContain("INTERVAL '21' DAY");

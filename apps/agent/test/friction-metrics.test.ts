@@ -41,16 +41,7 @@ const agentOf = (ownerId: string) =>
 
 const metricPoints = () =>
   fakeMetrics.frictionDataPoints.map(({ indexes, blobs = [] }) => {
-    const [
-      kind,
-      result,
-      path,
-      tool,
-      eventId,
-      connection,
-      riskClass,
-      subjectId,
-    ] = blobs;
+    const [kind, result, path, tool, eventId, connection, riskClass] = blobs;
     return {
       ownerId: indexes?.[0],
       kind,
@@ -60,7 +51,6 @@ const metricPoints = () =>
       eventId,
       connection,
       riskClass,
-      subjectId,
     };
   });
 
@@ -158,10 +148,8 @@ describe(
           riskClass,
           connection: "",
           eventId: points[0]?.eventId,
-          subjectId: expect.stringContaining(`${points[0]?.eventId}/`),
         }))
       );
-      expect(new Set(points.map(({ subjectId }) => subjectId)).size).toBe(2);
       expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
         "PRIVATE"
       );
@@ -317,7 +305,6 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
         connection: testMcpCatalogId,
         riskClass: "needsApproval",
         eventId: expect.any(String),
-        subjectId: approval.pending_approval_id,
       },
     ]);
     expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
@@ -349,7 +336,7 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
   });
 
   it("records an expiry once", async () => {
-    const { ownerId, approval } = await askForCall(
+    const { ownerId } = await askForCall(
       9913,
       mcpCallOf(testMcpCatalogId, "create_page", { title: "New" })
     );
@@ -377,7 +364,6 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
         tool: "create_page",
         connection: testMcpCatalogId,
         riskClass: "needsApproval",
-        subjectId: approval.pending_approval_id,
       },
     ]);
   });
@@ -427,7 +413,6 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
           tool: "update_profile",
           connection: "",
           riskClass: "change",
-          subjectId: proposal?.pending_approval_id,
         },
       ]);
     }

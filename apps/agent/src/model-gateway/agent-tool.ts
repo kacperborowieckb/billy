@@ -339,11 +339,7 @@ const gatedRun = <Input, Output>(
     .pipe(
       reportingUntappedRun({
         decision,
-        call: {
-          toolCallId: call.toolCallId,
-          input,
-          riskClass: riskClassOf(input),
-        },
+        call: { input, riskClass: riskClassOf(input) },
         ranWithoutTap,
         approvedRunOutcomeOf,
       })

@@ -6,7 +6,6 @@ import { untappedPathOf } from "../approval/tool-gate.ts";
 import type { GateDecision, UntappedPath } from "../approval/tool-gate.ts";
 
 export interface UntappedRun {
-  readonly toolCallId: string;
   readonly input: unknown;
   readonly riskClass: RiskClass;
   readonly path: UntappedPath;

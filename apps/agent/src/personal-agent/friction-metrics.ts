@@ -13,14 +13,13 @@ import type { ApprovalAnswerMetric } from "../tracing/operator-metrics.ts";
 export const untappedCallRecorder = Effect.fnUntraced(
   function* untappedCallRecorder(ownerId: OwnerId, eventId: string) {
     const metrics = yield* OperatorMetrics;
-    return ({ toolCallId, toolName, input, riskClass, path }: UntappedCall) =>
+    return ({ toolName, input, riskClass, path }: UntappedCall) =>
       metrics.record({
         kind: "untapped_call",
         result: "ran",
         path,
         ownerId,
         eventId,
-        subjectId: `${eventId}/${toolCallId}`,
         ...meteredCallOf({ toolName, input, riskClass }),
       });
   }
@@ -43,7 +42,6 @@ export const recordApprovalAnswerMetric = Effect.fnUntraced(
     const metrics = yield* OperatorMetrics;
     yield* metrics.record({
       kind: "approval_answer",
-      subjectId: approval.pendingApprovalId,
       ...answer,
       ...meteredCallOfApproval(approval, selectedChoice),
     });

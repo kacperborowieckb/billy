@@ -66,11 +66,12 @@ Two kinds of data points show how often the Owner taps and how often a call runs
 | `blob5` | The Event id of the Turn, or of the press for an answer by button. For an expiry, the Event id of the Turn that asked. |
 | `blob6` | The catalog id of the MCP Connection, or empty. A Proposal can name several, joined with commas. |
 | `blob7` | The Risk Class (the highest one of the actions of a Proposal). Empty for a Pending Approval from before this field. |
-| `blob8` | The id to count distinct: the Pending Approval id for an answer, and the Event id and the tool call id for a call |
+
+Code writes a point one time, after the answer, the expiry, or the call is stored. So readers sum `_sample_interval`, which is the count that Analytics Engine gives for sampled data, and do not count distinct values. A reset between that store and the write loses the point. A reset during an approved run does not: the recovery writes it.
 
 A point holds no argument and no result. The tool and Connection names pass the same check as the names in the Worker logs. Only a call that finished with success has an `untapped_call` point: a denied call, a failed call, a call that is not confirmed, a call that got a Server Question, and a call that waits for a tap have none. A call that the Owner approved has only its `approval_answer` point. An outcome tool (`react`, `stay_silent`) runs no code and has no point. There is no point for an allow rule, because decision [0046](../decisions/0046-annotation-risk-classes.md) removed it. A withdrawn Proposal and a draft that code dropped have no answer. A disconnect that closes a Pending Approval records an expiry.
 
-`pnpm control doctor` with the two Cloudflare values (see [Control CLI](#control-cli)) shows, for each Owner and week from Monday 00:00 UTC of the last 4 weeks, the number of taps (answers by `button`), the share of them that approved, and the count of each kind, result, and path. Analytics Engine samples at a high write rate, and a distinct count is then a lower bound.
+`pnpm control doctor` with the two Cloudflare values (see [Control CLI](#control-cli)) shows, for each Owner and week from Monday 00:00 UTC of the last 4 weeks, the number of taps (answers by `button`), the share of them that approved, and the count of each kind, result, and path. Analytics Engine samples at a high write rate, so the numbers are then estimates.
 
 The metric type allows only these fields, so message content cannot enter a data point. The cost is always 0 and `blob4` is `cost_unknown` now, because the AI SDK does not report the cost. Reading the cost from AI Gateway is a known gap. A data point is written after the send, so a Turn that stops between a confirmed send and the data point has none. The data points are best-effort; the Journal and the Trace are the record. A write that throws is logged as a warning without content and never stops the Edge response or the Turn.
 

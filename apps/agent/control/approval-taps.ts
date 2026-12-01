@@ -25,7 +25,7 @@ export const approvalTapsQuery = (dataset: string) =>
     "SELECT index1 AS owner_id,",
     "toStartOfWeek(timestamp) AS week,",
     "blob1 AS kind, blob2 AS result, blob3 AS path,",
-    "count(DISTINCT blob8) AS points",
+    "SUM(_sample_interval) AS points",
     `FROM ${dataset}`,
     `WHERE timestamp >= toStartOfWeek(NOW() - INTERVAL '${daysBeforeThisWeek}' DAY)`,
     `AND blob1 IN (${frictionKinds.map((kind) => `'${kind}'`).join(", ")})`,

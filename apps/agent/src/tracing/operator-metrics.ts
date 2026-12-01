@@ -58,7 +58,6 @@ export interface ModelStepMetric {
 interface FrictionFields {
   readonly ownerId: OwnerId;
   readonly eventId: string;
-  readonly subjectId: string;
   readonly tool: string;
   readonly connection: string;
   readonly riskClass: RiskClass | undefined;
@@ -180,7 +179,6 @@ const frictionDataPointOf = (
     metric.eventId,
     metric.connection,
     metric.riskClass ?? "",
-    metric.subjectId,
   ],
 });
 
