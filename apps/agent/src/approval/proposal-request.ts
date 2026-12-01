@@ -2,7 +2,8 @@ import { jsonSchema } from "ai";
 import type { JSONSchema7 } from "ai";
 import { Result, Schema } from "effect";
 
-import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { actionFormOf } from "./action-form.ts";
 import {
   maxActionsPerChoice,
   maxChoiceNameCharacters,
@@ -51,32 +52,25 @@ export const ChoicesWithOneNoAnswerAtMostSchema = Schema.Array(
   Schema.makeFilter((choices) => choices.filter(hasNoAction).length <= 1)
 );
 
-const arraySizeKeywords: ReadonlySet<string> = new Set([
-  "maxItems",
-  "minItems",
-  "prefixItems",
-]);
-
-const withoutArraySizes = (schema: JSONSchema7): JSONSchema7 =>
-  JSON.parse(JSON.stringify(schema), (key, value: unknown) =>
-    arraySizeKeywords.has(key) &&
-    (typeof value === "number" || Array.isArray(value))
-      ? undefined
-      : value
+const actionSchemaOf = async (
+  actionTools: AgentTools
+): Promise<JSONSchema7> => {
+  const forms = await Promise.all(
+    Object.entries(actionTools).map(actionFormOf)
   );
-
-const actionVariantOf = async ([toolName, tool]: [
-  string,
-  AgentTool,
-]): Promise<JSONSchema7> => ({
-  type: "object",
-  properties: {
-    tool: { type: "string", enum: [toolName] },
-    input: withoutArraySizes(await tool.inputJsonSchema()),
-  },
-  required: ["tool", "input"],
-  additionalProperties: false,
-});
+  return {
+    type: "object",
+    properties: {
+      tool: { type: "string", enum: Object.keys(actionTools) },
+      input: {
+        type: "object",
+        description: `The input of the tool, with only the fields of its form. A field with ? is optional. The forms are:\n${forms.join("\n")}`,
+      },
+    },
+    required: ["tool", "input"],
+    additionalProperties: false,
+  };
+};
 
 const proposalJsonSchemaOf = async (
   actionTools: AgentTools
@@ -96,11 +90,7 @@ const proposalJsonSchemaOf = async (
           actions: {
             type: "array",
             description: `The tool calls that one tap on this button runs, in this order, at most ${maxActionsPerChoice}. Give none only for the one Choice that answers no.`,
-            items: {
-              anyOf: await Promise.all(
-                Object.entries(actionTools).map(actionVariantOf)
-              ),
-            },
+            items: await actionSchemaOf(actionTools),
           },
         },
         required: ["name", "actions"],

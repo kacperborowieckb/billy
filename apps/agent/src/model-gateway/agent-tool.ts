@@ -252,15 +252,28 @@ const blockedAiSdkTool = <Input>(
 export const frozenInputMismatchMessage =
   "The approved input no longer matches the input of this tool";
 
-const validatedInput = <Input>(schema: FlexibleSchema<Input>, input: unknown) =>
+const unvalidatedInputIssue = "The input could not be read";
+
+const decodedInput = <Input>(schema: FlexibleSchema<Input>, input: unknown) =>
   Effect.tryPromise({
     try: () => Promise.resolve(asSchema(schema).validate?.(input)),
-    catch: () => new ToolFailed({ message: frozenInputMismatchMessage }),
+    catch: () => new ToolFailed({ message: unvalidatedInputIssue }),
   }).pipe(
     Effect.flatMap((validation) =>
       validation?.success === true
         ? Effect.succeed(validation.value)
-        : Effect.fail(new ToolFailed({ message: frozenInputMismatchMessage }))
+        : Effect.fail(
+            new ToolFailed({
+              message: validation?.error.message ?? unvalidatedInputIssue,
+            })
+          )
+    )
+  );
+
+const validatedInput = <Input>(schema: FlexibleSchema<Input>, input: unknown) =>
+  decodedInput(schema, input).pipe(
+    Effect.mapError(
+      () => new ToolFailed({ message: frozenInputMismatchMessage })
     )
   );
 
@@ -324,7 +337,7 @@ export const agentTool = <Input, Output>(
     description: definition.description,
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
     executeApproved: executeApprovedOf(definition, classified),
-    decodedInputOf: (input) => validatedInput(definition.inputSchema, input),
+    decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
     ...(definition.offeredActionTools === undefined
       ? {}

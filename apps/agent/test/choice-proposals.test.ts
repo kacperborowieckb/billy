@@ -18,7 +18,6 @@ import {
   summaryTooLongRefusal,
 } from "../src/approval/draft-approval.ts";
 import {
-  actionInputRefusal,
   choiceNameRefusal,
   notAnActionRefusal,
   proposalShapeRefusal,
@@ -958,10 +957,19 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
         [
           choice("A", {
             tool: closeOpenLoopToolName,
-            input: { noteId, reason: "forgotten" },
+            input: { noteId },
           }),
         ],
-        actionInputRefusal,
+        'The input of the close_open_loop action is wrong. SchemaError(Missing key\n  at ["reason"])',
+      ],
+      [
+        [
+          choice("A", {
+            tool: closeOpenLoopToolName,
+            input: { noteId, reason: "done", because: "old" },
+          }),
+        ],
+        "Its form has no field named because.",
       ],
       [[choice("A", closeAction(crypto.randomUUID()))], "Nothing was closed."],
       [

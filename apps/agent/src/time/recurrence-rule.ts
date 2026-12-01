@@ -15,6 +15,7 @@ export const localClockTimeFormat = "HH:mm";
 export const LocalClockTimeSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/u)),
   Schema.annotate({
+    title: localClockTimeFormat,
     description: `The local time of day as ${localClockTimeFormat} in 24 hours, for example 09:00.`,
   })
 );
