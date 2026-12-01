@@ -35,7 +35,11 @@ import {
   scriptReviewer,
   systemTextOf,
 } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import {
+  ownerInWarsaw,
+  seededNoteText,
+  seedNoteAndReminder,
+} from "./owner-with-data.ts";
 import { notDoneLines, withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -455,7 +459,15 @@ const startRunToTheRefusalLimit = async (
 ) => {
   scriptModel([
     { callTools: [reminderFor("Pay Ana"), closeOf(noteId)] },
-    { callTools: [closeOf(noteId)] },
+    {
+      callTools: [
+        closeOf(noteId),
+        {
+          tool: updateNoteToolName,
+          input: { noteId, text: seededNoteText },
+        },
+      ],
+    },
     {
       say: refusedModelText,
       callTools: [
@@ -468,7 +480,7 @@ const startRunToTheRefusalLimit = async (
   ]);
   const allow = { answer: "allow" } as const;
   const refuse = { answer: "refuse", reason: "You did not ask." } as const;
-  scriptReviewer([allow, allow, allow, refuse, refuse, refuse]);
+  scriptReviewer([allow, allow, allow, allow, refuse, refuse, refuse]);
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
   await telegramWebhook(forwardedInvoice(userId));

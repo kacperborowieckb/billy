@@ -89,7 +89,7 @@ A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stop
 ## Known limits
 
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does ([0039](0039-auto-review.md)). A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the "not done" lines, and no "done" line.
-- The outputs of `update_note` and `change_schedule` do not say if the call changed something. So a call of one of them that changed nothing gets a `done` item at the refusal limit.
+- `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 
 ## Revisit if
 

@@ -14,6 +14,18 @@ export const fakeTwoStepReminderPrefix = "remind in two steps: ";
 
 const farLocalDueTime = "2099-01-01T09:00";
 
+const decodeReminderAction = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ action: Schema.Struct({ text: Schema.String }) })
+  )
+);
+
+const isResultOfReminder = (toolResult: string, text: string) =>
+  Option.exists(
+    decodeReminderAction(toolResult),
+    ({ action }) => action.text === text
+  );
+
 const reminderCallOf = (text: string) => ({
   id: `call-two-step-reminder-${text.replaceAll(" ", "-")}`,
   type: "function",
@@ -33,7 +45,7 @@ const fakeTwoStepReminderMessage = (
   const [first = "", ...later] = ownerText
     .slice(fakeTwoStepReminderPrefix.length)
     .split("; ");
-  if (toolResult !== undefined && !toolResult.includes(JSON.stringify(first))) {
+  if (toolResult !== undefined && !isResultOfReminder(toolResult, first)) {
     return { role: "assistant", content: `Reminder result: ${toolResult}` };
   }
   return {
