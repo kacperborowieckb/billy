@@ -1,16 +1,14 @@
 import { runInDurableObject } from "cloudflare:test";
 import { sql } from "drizzle-orm";
-import { DateTime, Effect, Layer } from "effect";
+import { DateTime, Effect, Layer, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
-import {
-  identityPresetKeys,
-  identityPresetTexts,
-} from "../src/preferences/identity-preset.ts";
+import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
 import type { IdentityPreset } from "../src/preferences/identity-preset.ts";
 import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -127,12 +125,20 @@ interface Tap {
   readonly preset: IdentityPreset;
 }
 
+const sentCallbackOf = (preset: IdentityPreset) => {
+  const button = fakeTelegram.sent
+    .flatMap(({ body }) => body.reply_markup?.inline_keyboard ?? [])
+    .flat()
+    .find(({ text }) => text === identityPresetTexts[preset].title);
+  expect(button?.callback_data).toBeDefined();
+  return button?.callback_data ?? "";
+};
+
 const tap = async ({ userId, ownerId, proposal, preset }: Tap) => {
-  const choiceIndex = identityPresetKeys.indexOf(preset);
   await telegramWebhook(
     pressUpdate({
       fromUserId: userId,
-      data: `choose${choiceIndex}:${proposal.pending_approval_id}`,
+      data: sentCallbackOf(preset),
       messageId: Number(proposal.channel_message_id),
     })
   );
@@ -157,6 +163,17 @@ const untrustedOwner = async (userId: number) => {
   });
   return ownerId;
 };
+
+const reviewedInputs = () =>
+  fakeReviewerModel.doGenerateCalls.map(({ prompt }) => {
+    const content = prompt.find((message) => message.role === "user")?.content;
+    const text = Array.isArray(content)
+      ? content.map((part) => (part.type === "text" ? part.text : "")).join("")
+      : "";
+    return Schema.decodeUnknownSync(Schema.fromJsonString(ReviewRequestSchema))(
+      text
+    ).plannedCall.input;
+  });
 
 const fireScheduledTask = async (ownerId: string) => {
   await runInDurableObject(await agentOf(ownerId), async (instance) => {
@@ -394,7 +411,11 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
 
     await say({ userId: 9617, ownerId, text: "hi" });
 
-    expect(fakeReviewerModel.doGenerateCalls).toHaveLength(3);
+    expect(reviewedInputs()).toEqual([
+      { preset: "chill" },
+      { preset: "sharp" },
+      { preset: "cheeky" },
+    ]);
     expect(await proposalsOf(ownerId)).toMatchObject([
       { state: "pending", trust_level: "untrusted" },
     ]);
