@@ -14,6 +14,7 @@ import type {
   ToolApproval,
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
+import type { ToolChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
@@ -35,6 +36,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
+      readonly changeOf?: undefined;
       readonly work: (
         input: Input,
         call: WorkCall
@@ -46,6 +48,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
       readonly approvalSummary: (target: Target) => string;
       readonly actionSummary?: (target: Target) => string;
+      readonly changeOf: (input: Input) => ToolChange | undefined;
       readonly work: (
         target: Target,
         call: WorkCall
@@ -74,6 +77,7 @@ export type RecordedToolDefinition<
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
+  readonly reportsNotRun?: (output: unknown) => boolean;
 };
 
 export const unconfirmedToolMessage =
@@ -172,6 +176,17 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
+    ...(definition.changeOf === undefined
+      ? {}
+      : {
+          change: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.changeOf,
+          },
+        }),
+    ...(definition.reportsNotRun === undefined
+      ? {}
+      : { reportsNotRun: definition.reportsNotRun }),
     ...(definition.undoable === undefined
       ? {}
       : {

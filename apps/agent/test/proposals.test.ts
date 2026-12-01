@@ -45,6 +45,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ProposalRow } from "./mcp-approval-flow.ts";
 import { choice, offerOf } from "./proposal-offers.ts";
+import { withReceipt } from "./receipt-lines.ts";
 
 const taskPrompt = "Tidy up my pages";
 
@@ -549,7 +550,9 @@ describe(
         );
         expect(await approvalsOf(ownerId)).toEqual([]);
         expect(fakeMcpServer.calls).toEqual(searchedOnly);
-        expect(fakeTelegram.sent.at(-1)?.body.text).toBe("I did not do it.");
+        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+          withReceipt("I did not do it.", "change in a connected service")
+        );
       }
     );
 
@@ -563,6 +566,7 @@ describe(
       {
         shape: "one model step",
         userId: 9530,
+        notDone: pages.length,
         steps: [
           {
             callTools: [readPages, ...pages].map((call) =>
@@ -574,16 +578,25 @@ describe(
       {
         shape: "separate model steps",
         userId: 9531,
+        notDone: refusalLimit,
         steps: [readPages, ...pages],
       },
     ])(
       "stops at the refusal limit with the fixed line and no more review, for calls of $shape",
-      async ({ userId, steps }) => {
+      async ({ userId, steps, notDone }) => {
         scriptReviewer(pages.map(() => refusal));
         const ownerId = await runTaskWith(userId, [...steps], 1);
         await settledRunEvents(ownerId, "done");
 
-        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(reviewStoppedNotice);
+        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+          withReceipt(
+            reviewStoppedNotice,
+            ...Array.from(
+              { length: notDone },
+              () => "change in a connected service"
+            )
+          )
+        );
         expect(fakeReviewerModel.doGenerateCalls).toHaveLength(refusalLimit);
         expect(await approvalsOf(ownerId)).toEqual([]);
         expect(fakeMcpServer.calls).toEqual(searchedOnly);

@@ -16,6 +16,7 @@ import {
   unconfirmedToolMessage,
 } from "../src/personal-agent/recorded-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { changing } from "../src/receipt/tool-change.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
 import { resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
@@ -67,6 +68,7 @@ const inRecordedTool = async <A>(
               {
                 name: "keep_word",
                 riskClass: "change",
+                changeOf: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
                 description: "Keep a word",
@@ -214,6 +216,7 @@ describe("Recorded tool", () => {
               {
                 name: captureNoteToolName,
                 riskClass: "change",
+                changeOf: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
                 description: "Keep a Note, then crash",
@@ -309,6 +312,7 @@ const lostRecordToolOf = (
     {
       name: "write_outside",
       riskClass: "change",
+      changeOf: changing("change to a Note"),
       resolve: Effect.succeed,
       approvalSummary: ({ word }) => `Write "${word}"`,
       description: "Write outside",

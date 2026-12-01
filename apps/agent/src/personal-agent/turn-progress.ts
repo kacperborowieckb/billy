@@ -1,17 +1,20 @@
 import type { JSONValue, ModelMessage } from "ai";
 import { asc, count, eq, inArray } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
+import { ReceiptSchema } from "../receipt/receipt.ts";
+import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {
   turnContextBlocks,
   turnModelSteps,
   turnProgress,
+  turnReceipts,
   writeBackMarkers,
 } from "./turn-progress-schema.ts";
 import type { WriteBackMarker } from "./write-back.ts";
@@ -19,6 +22,9 @@ import type { WriteBackMarker } from "./write-back.ts";
 const encodeMessage = Schema.encodeSync(ModelMessageJsonSchema);
 const decodeMessage = Schema.decodeUnknownEffect(ModelMessageJsonSchema);
 const checkMessage = Schema.decodeUnknownEffect(ModelMessageSchema);
+const ReceiptJsonSchema = Schema.fromJsonString(ReceiptSchema);
+const encodeReceipt = Schema.encodeSync(ReceiptJsonSchema);
+const decodeReceipt = Schema.decodeUnknownEffect(ReceiptJsonSchema);
 
 export interface ToolCallProgress {
   readonly eventId: string;
@@ -192,6 +198,36 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         Effect.orDie
       );
 
+  const keepReceipt = Effect.fnUntraced(function* keepReceipt(
+    eventId: string,
+    receipt: Option.Option<Receipt>
+  ) {
+    if (Option.isNone(receipt)) {
+      yield* database
+        .delete(turnReceipts)
+        .where(eq(turnReceipts.eventId, eventId));
+      return;
+    }
+    const row = {
+      receipt: encodeReceipt(receipt.value),
+      recordedAt: DateTime.formatIso(yield* DateTime.now),
+    };
+    yield* database
+      .insert(turnReceipts)
+      .values({ eventId, ...row })
+      .onConflictDoUpdate({ target: turnReceipts.eventId, set: row });
+  });
+
+  const receiptFor = Effect.fnUntraced(function* receiptFor(eventId: string) {
+    const [row] = yield* database
+      .select({ receipt: turnReceipts.receipt })
+      .from(turnReceipts)
+      .where(eq(turnReceipts.eventId, eventId));
+    return row === undefined
+      ? Option.none<Receipt>()
+      : Option.some(yield* decodeReceipt(row.receipt));
+  }, Effect.orDie);
+
   const keepWriteBackMarker = Effect.fnUntraced(function* keepWriteBackMarker(
     eventId: string,
     marker: WriteBackMarker
@@ -227,6 +263,11 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         ),
         Effect.andThen(
           database
+            .delete(turnReceipts)
+            .where(inArray(turnReceipts.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
             .delete(writeBackMarkers)
             .where(inArray(writeBackMarkers.eventId, [...eventIds]))
         )
@@ -237,6 +278,8 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     recordTurnContext,
     turnContextFor,
     keepWriteBackMarker,
+    keepReceipt,
+    receiptFor,
     forgetSettled,
     markModelStep,
     usedStepCount,

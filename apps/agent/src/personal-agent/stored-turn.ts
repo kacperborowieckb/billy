@@ -1,5 +1,5 @@
 import type { AssistantContent, ModelMessage, ToolContent } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { withdrawnStatus } from "../approval/approval-status.ts";
 import {
@@ -11,6 +11,7 @@ import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { leastTrusted, trustLevelOfContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import type { Receipt } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { approvalStatusRowOf } from "./approval-status-row.ts";
 import {
@@ -22,6 +23,7 @@ import {
 import type { StoredFormLimitValues } from "./conversation-stubs.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
+import { receiptRowOf } from "./receipt-row.ts";
 import { withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import type { RecordedTurnContext } from "./turn-progress.ts";
@@ -123,17 +125,23 @@ export const sourceConnectionsOfRun = (
 
 const endingRowsOf = (
   ending: TurnEnding,
+  receipt: Option.Option<Receipt>,
   provenance: Pick<ConversationRow, "trustLevel" | "sourceConnections">
-): readonly ConversationRow[] =>
-  ending._tag === "Replied"
-    ? [
-        {
-          kind: "reply",
-          message: { role: "assistant", content: ending.text },
-          ...provenance,
-        },
-      ]
-    : [];
+): readonly ConversationRow[] => {
+  if (ending._tag !== "Replied") {
+    return [];
+  }
+  const reply: ConversationRow = {
+    kind: "reply",
+    message: { role: "assistant", content: ending.text },
+    ...provenance,
+  };
+  if (Option.isNone(receipt)) {
+    return [reply];
+  }
+  const receiptRow = receiptRowOf(receipt.value);
+  return ending.text.trim().length === 0 ? [receiptRow] : [reply, receiptRow];
+};
 
 const ownerTrustRowsOf = (
   kind: "input" | "step",
@@ -160,6 +168,7 @@ export interface StoredFormRules {
 export interface TurnInConversation extends FinishedTurn {
   readonly uncompactedTrustLevel: TrustLevel;
   readonly recordedContext: RecordedTurnContext | undefined;
+  readonly receipt?: Option.Option<Receipt>;
 }
 
 const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
@@ -172,6 +181,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     trustLevel: runTrustLevel,
     uncompactedTrustLevel,
     recordedContext,
+    receipt = Option.none(),
   }: TurnInConversation,
   { redactor, limits, mcpCatalog }: StoredFormRules
 ) {
@@ -197,7 +207,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     rows: [
       ...ownerTrustRowsOf("input", storedInputs),
       ...ownerTrustRowsOf("step", storedSteps),
-      ...endingRowsOf(ending, {
+      ...endingRowsOf(ending, receipt, {
         trustLevel,
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
       }),
@@ -217,13 +227,13 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
   turn: FinishedTurn
 ) {
   const conversation = yield* Conversation;
+  const progress = yield* TurnProgress;
   const { rows, withStub } = yield* storedFormWithStubsOf(
     {
       ...turn,
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
-      recordedContext: yield* (yield* TurnProgress).turnContextFor(
-        turn.eventId
-      ),
+      recordedContext: yield* progress.turnContextFor(turn.eventId),
+      receipt: yield* progress.receiptFor(turn.eventId),
     },
     {
       redactor: yield* Redactor,

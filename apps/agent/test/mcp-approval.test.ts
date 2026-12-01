@@ -49,6 +49,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { fakeToolFingerprintOf } from "./mcp-fake-fingerprint.ts";
+import { withReceipt } from "./receipt-lines.ts";
 
 const callOf = (tool: string, args: Record<string, unknown> = {}) =>
   mcpCallOf(testMcpCatalogId, tool, args);
@@ -492,13 +493,18 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     expect(toolOutputOf()).toContain(
       `${untrustedContentOpening}\\nThe page cannot be written\\n${untrustedContentClosing}`
     );
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("The write failed.");
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+      withReceipt("The write failed.", "change in a connected service")
+    );
     expect(fakeTelegram.edits.at(-1)?.body.text).not.toContain(
       "The page cannot be written"
     );
     await vi.waitFor(async () => {
       const rows = await conversationOf(ownerId);
-      expect(rows.at(-1)).toMatchObject({ kind: "reply" });
+      expect(rows.slice(-2)).toMatchObject([
+        { kind: "reply" },
+        { kind: "receipt" },
+      ]);
     });
     expect(JSON.stringify(await conversationOf(ownerId))).not.toContain(
       "The page cannot be written"

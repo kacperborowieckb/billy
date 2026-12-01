@@ -14,6 +14,8 @@ Partly superseded: [0061](0061-auto-review-of-choices.md) changes "When the revi
 
 Partly superseded: [0066](0066-offer-rules-in-each-turn.md) changes "Side Sessions": an `ask` and a `refuse` deny a change with different reasons. The reason after `refuse` also forbids an offer.
 
+Partly superseded: [0071](0071-receipts.md) changes "Limits": at the refusal limit, the Receipt follows the fixed line.
+
 Date: 2026-11-28
 
 Issue [#140](https://github.com/kacperborowieckb/billy/issues/140), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). This record extends [0027](0027-actions-and-approval.md) and replaces the rule of the grilling of [#139](https://github.com/kacperborowieckb/billy/issues/139) that the reviewer can never approve.

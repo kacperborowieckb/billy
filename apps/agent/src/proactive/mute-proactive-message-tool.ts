@@ -209,6 +209,8 @@ export const muteProactiveMessageTool = (
                 `all Open Loops of the kind that ${kindSources.map(noteText).join(", ")} has at the tap, now ${targets.kinds.map((kind) => quoted(kind)).join(", ")}`,
               ]
         ),
+      changeOf: ({ action }) =>
+        action === "list" ? undefined : { words: "change to a mute" },
       undoable: ({ action }) => action !== "list",
       description: `Save, undo, or list the Owner's request for less of a kind of Proactive Message. Call it with action mute when the Owner says "less of this", "stop nagging me about this", or similar, as a message right after a Proactive Message. The default scope is the Open Loops of that message. It can be unclear whether the Owner means these Open Loops or all Open Loops of their kind. Then save the default now. Offer the whole kind with ${makeProposalToolName}, and ask no yes or no question. The action is this tool with action mute, scope kind, and the openLoopIds from the first result. Call it with that input yourself only when the Owner asks for the whole kind in words. A later message is not connected to the Proactive Message. An undo with scope kind also removes the Open Loop mutes of those kinds. A muted Open Loop or kind gets no follow-up of its own and appears only in the Brief. This means less often, not never. When the Owner wants it to stop for good, close the Open Loop or cancel the Schedule with the other tools instead. Call it with action undo when the Owner wants the mute removed. Say that you changed a mute only after the tool succeeded.`,
       inputSchema: MuteInput,

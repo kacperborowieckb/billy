@@ -11,6 +11,7 @@ import type {
   PlannedMiss,
   SessionTask,
 } from "../personal-agent/storage-values.ts";
+import type { receiptCases } from "../receipt/receipt.ts";
 import { frictionKinds } from "./friction-values.ts";
 import type {
   ApprovalAnswerPath,
@@ -77,6 +78,15 @@ export interface UntappedCallMetric extends FrictionFields {
 
 export type FrictionMetric = ApprovalAnswerMetric | UntappedCallMetric;
 
+export interface ReceiptItemMetric {
+  readonly kind: "receipt_item";
+  readonly ownerId: OwnerId;
+  readonly eventId: string;
+  readonly result: (typeof receiptCases)[number];
+  readonly toolName: string;
+  readonly connection: string | undefined;
+}
+
 export type OperatorMetric =
   | ModelStepMetric
   | FrictionMetric
@@ -123,6 +133,7 @@ export type OperatorMetric =
       readonly result: (typeof outcomeMetricResults)[number];
       readonly latencyMillis: number;
     }
+  | ReceiptItemMetric
   | {
       readonly kind: "refused";
       readonly ownerId: OwnerId | undefined;
@@ -164,6 +175,22 @@ const modelStepDataPointOf = (
   ],
 });
 
+const receiptItemDataPointOf = (
+  metric: ReceiptItemMetric
+): AnalyticsEngineDataPoint => ({
+  indexes: [metric.ownerId],
+  blobs: [
+    metric.kind,
+    metric.result,
+    "",
+    "",
+    metric.eventId,
+    metric.toolName,
+    metric.connection ?? "",
+  ],
+  doubles: [0, 0, 0, 0, 0, 0, 0, 0],
+});
+
 const isFrictionMetric = (metric: OperatorMetric): metric is FrictionMetric =>
   frictionKinds.some((kind) => kind === metric.kind);
 
@@ -182,7 +209,12 @@ const frictionDataPointOf = (
   ],
 });
 
-const outcomeAndFailureBlobs = (metric: OperatorMetric) => {
+type TurnLevelMetric = Exclude<
+  OperatorMetric,
+  ModelStepMetric | FrictionMetric | ReceiptItemMetric
+>;
+
+const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
   if (metric.kind === "turn") {
     return [metric.outcome ?? "", metric.failureKind ?? ""];
   }
@@ -191,13 +223,9 @@ const outcomeAndFailureBlobs = (metric: OperatorMetric) => {
     : [];
 };
 
-const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
-  if (metric.kind === "model_step") {
-    return modelStepDataPointOf(metric);
-  }
-  if (isFrictionMetric(metric)) {
-    return frictionDataPointOf(metric);
-  }
+const turnLevelDataPointOf = (
+  metric: TurnLevelMetric
+): AnalyticsEngineDataPoint => {
   const usage = metric.kind === "turn" ? metric.usage : undefined;
   return {
     indexes: [metric.ownerId ?? noOwnerIndex],
@@ -220,6 +248,18 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
       metric.kind === "turn" ? metric.restartCount : 0,
     ],
   };
+};
+
+const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
+  if (metric.kind === "model_step") {
+    return modelStepDataPointOf(metric);
+  }
+  if (isFrictionMetric(metric)) {
+    return frictionDataPointOf(metric);
+  }
+  return metric.kind === "receipt_item"
+    ? receiptItemDataPointOf(metric)
+    : turnLevelDataPointOf(metric);
 };
 
 const makeOperatorMetrics = (dataset: AnalyticsEngineDataset) => ({

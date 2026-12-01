@@ -4,6 +4,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { ensureBrief } from "../schedule/brief.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
@@ -71,6 +72,7 @@ export const setTimeZoneTool = (
     {
       name: setTimeZoneToolName,
       riskClass: "change",
+      changeOf: changing("change to the time zone"),
       resolve: ({ timeZone }) => requestedTimeZone(timeZone),
       approvalSummary: (zone) =>
         `Set the time zone to ${DateTime.zoneToString(zone)}`,

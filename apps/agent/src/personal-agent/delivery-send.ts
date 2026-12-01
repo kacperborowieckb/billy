@@ -7,13 +7,17 @@ import type {
   ApprovalMessage,
   ApprovalRequest,
   Delivery,
+  OutgoingMessage,
   ReactionDelivery,
 } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
+import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
+import { messageWithReceipt } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
+import { TurnProgress } from "./turn-progress.ts";
 
 export const noOwnerConversationReason =
   "The Owner has no Channel conversation to send to yet";
@@ -103,7 +107,7 @@ export interface PlannedSend {
   readonly event: InboxEvent;
   readonly text: string;
   readonly replyTo: InboxEvent;
-  readonly attempt: (destination: Destination) => Effect.Effect<Delivery>;
+  readonly attempt: (message: OutgoingMessage) => Effect.Effect<Delivery>;
   readonly recordConfirmed?: RecordConfirmed;
 }
 
@@ -115,6 +119,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   recordConfirmed,
 }: PlannedSend) {
   const journal = yield* Journal;
+  const receipt = yield* (yield* TurnProgress).receiptFor(event.eventId);
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -130,7 +135,15 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     });
     return { _tag: "Failed", reason: noOwnerConversationReason } as const;
   }
-  return yield* recordSend(event, attempt(destination), recordConfirmed);
+  const delivery = yield* recordSend(
+    event,
+    attempt({ ...destination, text: messageWithReceipt(text, receipt) }),
+    recordConfirmed
+  );
+  if (delivery._tag !== "Failed") {
+    yield* recordReceiptMetrics(event.eventId, receipt);
+  }
+  return delivery;
 });
 
 export interface ApprovalSend {
@@ -154,8 +167,8 @@ export const sendWithApprovals = Effect.fnUntraced(function* sendWithApprovals({
     event,
     text,
     replyTo,
-    attempt: (destination) =>
-      channel.sendWithApprovals({ ...destination, text, approvals }).pipe(
+    attempt: (message) =>
+      channel.sendWithApprovals({ ...message, approvals }).pipe(
         Effect.tap((sent) =>
           Effect.sync(() => {
             if (sent._tag === "Confirmed") {

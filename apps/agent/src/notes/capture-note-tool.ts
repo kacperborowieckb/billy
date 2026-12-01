@@ -8,6 +8,7 @@ import {
 } from "../personal-agent/burst.ts";
 import type { Burst, BurstNoteSource } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteText, openLoopText } from "./note-summary.ts";
@@ -149,6 +150,7 @@ export const captureNoteTool = (
     {
       name: captureNoteToolName,
       riskClass: "change",
+      changeOf: changing("new Note"),
       marksItsWorkUntrusted: ({ linkedNoteIds }) =>
         (linkedNoteIds ?? []).length === 0,
       resolve: resolveCapture({ notes, ownerTimeZone }, burst),

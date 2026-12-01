@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { approvalLineOf } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
@@ -24,6 +24,7 @@ import {
   identityWithoutOffer,
 } from "./owner-identity.ts";
 import type { OwnerIdentity } from "./owner-identity.ts";
+import { receiptRowOf } from "./receipt-row.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
 import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
@@ -210,7 +211,9 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   trustLevel,
 }: SentRun) {
   const conversation = yield* Conversation;
-  const recordedContext = yield* (yield* TurnProgress).turnContextFor(eventId);
+  const progress = yield* TurnProgress;
+  const recordedContext = yield* progress.turnContextFor(eventId);
+  const receipt = yield* progress.receiptFor(eventId);
   const proposals = yield* waitingProposalsOf(eventId);
   yield* conversation.append({
     eventId,
@@ -223,6 +226,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           text,
           steps,
           proposedApprovalLines: proposals.map(approvalLineOf),
+          receipt,
         }),
         trustLevel: leastTrusted([
           trustLevel,
@@ -271,6 +275,24 @@ const failureNoticeWriteBackOf = Effect.fnUntraced(
   }
 );
 
+const failureNoticeReceiptOf = Effect.fnUntraced(
+  function* failureNoticeReceiptOf(eventId: string) {
+    const conversation = yield* Conversation;
+    const receipt = yield* (yield* TurnProgress).receiptFor(eventId);
+    if (Option.isSome(receipt)) {
+      yield* conversation.append({
+        eventId,
+        recordedAs: `${eventId}:failure-notice`,
+        rows: [receiptRowOf(receipt.value)],
+      });
+    }
+  }
+);
+
+type FailureNoticeMemory =
+  | ReturnType<typeof failureNoticeReceiptOf>
+  | ReturnType<typeof failureNoticeWriteBackOf>;
+
 type Commit =
   | ReturnType<typeof storeFinishedTurn>
   | ReturnType<typeof writeBackOf>;
@@ -284,14 +306,18 @@ export interface TurnSession {
   readonly rememberFailureNotice: (
     eventId: string,
     text: string
-  ) => ReturnType<typeof failureNoticeWriteBackOf>;
+  ) => Effect.Effect<
+    void,
+    Effect.Error<FailureNoticeMemory>,
+    Effect.Services<FailureNoticeMemory>
+  >;
 }
 
 export const mainConversation: TurnSession = {
   kind: "MainConversation",
   request: conversationRequest,
   commit: storeFinishedTurn,
-  rememberFailureNotice: () => Effect.void,
+  rememberFailureNotice: failureNoticeReceiptOf,
 };
 
 export const sideSession = (marker: WriteBackMarker): TurnSession => ({

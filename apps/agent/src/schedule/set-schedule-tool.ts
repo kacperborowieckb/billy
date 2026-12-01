@@ -6,6 +6,7 @@ import { noteListText } from "../notes/note-summary.ts";
 import { noteToolFailureMessage } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { localDueTimeFormat } from "../time/local-due-time.ts";
 import { refuseAtAgentScheduleLimit } from "./active-agent-schedule-limit-reached.ts";
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
@@ -176,6 +177,7 @@ export const setScheduleTool = (
     { eventId, progress, redactor },
     {
       name: setScheduleToolName,
+      changeOf: changing("new Schedule"),
       riskClass: "change",
       resolve: resolveSet(services, eventId),
       approvalSummary: ({ action, dueText }) =>

@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpRevocation } from "./mcp-hub-contract.ts";
 import { disconnectMcpConnectionToolName } from "./mcp-tool-names.ts";
@@ -64,6 +65,7 @@ export const disconnectMcpConnectionTool = (
       description:
         "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted. When this Turn read Untrusted Content, it can wait for the Owner's Approval or be refused.",
       inputSchema: DisconnectMcpConnectionInput,
+      changeOf: changing("disconnect of a service"),
       riskClass: "change",
       resolve: Effect.fnUntraced(function* resolveDisconnect({ connection }) {
         const entry = yield* entryOrFail(services.catalog, connection);

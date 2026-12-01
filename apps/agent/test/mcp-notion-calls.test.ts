@@ -23,6 +23,7 @@ import {
   toolOutputOf,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
+import { withReceipt } from "./receipt-lines.ts";
 
 const notionCallOf = (tool: string, args: Record<string, unknown>) =>
   mcpCallOf(notionCatalogEntry.catalogId, tool, args);
@@ -130,7 +131,10 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
 
       await vi.waitFor(() =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-          "I could not change the page."
+          withReceipt(
+            "I could not change the page.",
+            "change in a connected service"
+          )
         )
       );
       expect(toolOutputOf()).toContain(`needs the argument ${needs}`);

@@ -6,6 +6,7 @@ import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { receiptItemsOf } from "../receipt/receipt.ts";
 import { reactToolName, reactionAfterFailureMessage } from "./react-tool.ts";
 import {
   silenceAfterChangeMessage,
@@ -126,13 +127,11 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     if (textReplyNeeded) {
       return textReplyNeededMessage;
     }
+    const stepMessages = steps.flatMap((step) => step.responseMessages);
     const changeFailed =
       aChangingCallFailed(tools, earlierMessages, "recorded") ||
-      aChangingCallFailed(
-        tools,
-        steps.flatMap((step) => step.responseMessages),
-        "exact"
-      );
+      aChangingCallFailed(tools, stepMessages, "exact") ||
+      receiptItemsOf(tools, [...earlierMessages, ...stepMessages]).length > 0;
     if (changeFailed) {
       return name === reactToolName
         ? reactionAfterFailureMessage

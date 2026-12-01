@@ -33,12 +33,14 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
   fakeMcpServer,
+  fakeMetrics,
   fakeModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { withReceipt } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -63,6 +65,16 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql.exec<Row>(query).toArray()
   );
+
+const writeBackOf = async (ownerId: string) => {
+  const [row] = await rowsOf<{ message: string }>(
+    ownerId,
+    "SELECT message FROM conversation_messages WHERE kind = 'write_back' ORDER BY sequence DESC LIMIT 1"
+  );
+  return row === undefined
+    ? ""
+    : String((JSON.parse(row.message) as { content: unknown }).content);
+};
 
 const ownerWithConnection = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
@@ -281,7 +293,34 @@ describe(
       });
       expect(fakeMcpServer.calls).toEqual([]);
       expect(await pendingApprovalCount(ownerId)).toBe(0);
-      expect(fakeTelegram.sent[1]?.body.text).toBe("I could not do it");
+      expect(fakeTelegram.sent[1]?.body.text).toBe(
+        withReceipt("I could not do it", "change in a connected service")
+      );
+      const receiptText = `(Receipt that code added under this message. Not done: ${callMcpToolToolName} (${testMcpCatalogId}).)`;
+      await vi.waitFor(async () =>
+        expect(await writeBackOf(ownerId)).toContain(receiptText)
+      );
+      expect(fakeMetrics.dataPoints).toContainEqual(
+        expect.objectContaining({
+          blobs: expect.arrayContaining([
+            "receipt_item",
+            "not_done",
+            callMcpToolToolName,
+            testMcpCatalogId,
+          ]),
+        })
+      );
+
+      scriptModel([{ say: "Nothing was wiped." }]);
+      await telegramWebhook(
+        textUpdate({ fromUserId: 9959, text: "what happened?" })
+      );
+      await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3), {
+        timeout: 10_000,
+      });
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+      ).toContain(receiptText);
     });
   }
 );

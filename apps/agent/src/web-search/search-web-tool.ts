@@ -8,6 +8,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { changingNothing } from "../receipt/tool-change.ts";
 import { searchWebToolName, webSearchDestination } from "./web-search-names.ts";
 import { webSearchSummaryOf } from "./web-search-summary.ts";
 import {
@@ -107,6 +108,7 @@ export const searchWebTool = (
       riskClass: "read",
       outsideDestinationsOf: () => [webSearchDestination],
       resolve: (input) => Effect.succeed(input),
+      changeOf: changingNothing,
       approvalSummary: ({ query }) =>
         webSearchSummaryOf(webSearch.provider, query),
       hasExternalEffect: true as const,

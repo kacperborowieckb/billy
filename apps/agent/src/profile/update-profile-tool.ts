@@ -7,6 +7,7 @@ import {
   profileEntryKinds,
   profileEntrySources,
 } from "../personal-agent/storage-values.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { isLearnedStyleRule } from "./learned-style-rule.ts";
 import { LearnedStyleRulesFull } from "./learned-style-rules-full.ts";
 import { ProfileFull } from "./profile-full.ts";
@@ -207,6 +208,7 @@ export const updateProfileTool = (
     { eventId, progress, redactor },
     {
       name: updateProfileToolName,
+      changeOf: changing("change to the Profile"),
       riskClass: "change",
       resolve: resolveChange(services),
       refusalWhenUntrusted: (input) =>

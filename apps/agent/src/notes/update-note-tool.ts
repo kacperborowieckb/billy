@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { countOf, quoted } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteListText, noteText, openLoopText } from "./note-summary.ts";
@@ -119,6 +120,7 @@ export const updateNoteTool = (
     { eventId, progress, redactor },
     {
       name: updateNoteToolName,
+      changeOf: changing("change to a Note"),
       riskClass: "change",
       resolve: resolveUpdate({ notes, ownerTimeZone }),
       approvalSummary: ({

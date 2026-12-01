@@ -31,6 +31,12 @@ export const turnContextBlocks = sqliteTable("turn_context_blocks", {
   recordedAt: text("recorded_at").notNull(),
 });
 
+export const turnReceipts = sqliteTable("turn_receipts", {
+  eventId: text("event_id").primaryKey(),
+  receipt: text("receipt").notNull(),
+  recordedAt: text("recorded_at").notNull(),
+});
+
 export const writeBackMarkers = sqliteTable(
   "write_back_markers",
   {

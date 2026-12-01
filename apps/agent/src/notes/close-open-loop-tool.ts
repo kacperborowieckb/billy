@@ -2,6 +2,7 @@ import { Cause, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
 import { noteText } from "./note-summary.ts";
@@ -79,6 +80,7 @@ export const closeOpenLoopTool = (
     { eventId, progress, redactor },
     {
       name: closeOpenLoopToolName,
+      changeOf: changing("change to an Open Loop"),
       riskClass: "change",
       undoable: () => true,
       resolve: resolveClose(notes, eventId),

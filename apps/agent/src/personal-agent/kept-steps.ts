@@ -1,7 +1,9 @@
 import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
+import type { Receipt } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { AgentStorage } from "./agent-storage.ts";
 import { withRecordedToolParts } from "./stored-turn.ts";
 import { stepsNotKeptReason } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -10,24 +12,34 @@ interface FinishedSteps {
   readonly eventId: string;
   readonly earlier: readonly ModelMessage[];
   readonly turnMessages: readonly ModelMessage[];
+  readonly receiptOf: (
+    steps: readonly ModelMessage[]
+  ) => Option.Option<Receipt>;
 }
 
 export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
   eventId,
   earlier,
   turnMessages,
+  receiptOf,
 }: FinishedSteps) {
   const progress = yield* TurnProgress;
   const redactor = yield* Redactor;
+  const { database } = yield* AgentStorage;
   const recorded = yield* progress.completedFor(eventId);
-  return yield* progress
-    .replaceSteps(eventId, [
-      ...earlier,
-      ...withRecordedToolParts(
-        turnMessages.map((message) => redactor.redactMessage(message)),
-        recorded
-      ),
-    ])
+  const replaced = progress.replaceSteps(eventId, [
+    ...earlier,
+    ...withRecordedToolParts(
+      turnMessages.map((message) => redactor.redactMessage(message)),
+      recorded
+    ),
+  ]);
+  return yield* database
+    .transaction(() =>
+      replaced.pipe(
+        Effect.tap((steps) => progress.keepReceipt(eventId, receiptOf(steps)))
+      )
+    )
     .pipe(
       Effect.map(Option.some),
       Effect.tapCause((cause) => Effect.logWarning(stepsNotKeptReason, cause)),

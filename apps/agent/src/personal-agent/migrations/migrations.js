@@ -55,6 +55,7 @@ import m0053 from "./20261201085311_profile_entry_source/migration.sql";
 import m0054 from "./20261201093307_identity_preset/migration.sql";
 import m0055 from "./20261201152437_replied_to_message/migration.sql";
 import m0056 from "./20261201155816_approval_risk_class/migration.sql";
+import m0057 from "./20261201165654_receipts/migration.sql";
 
 export default {
   migrations: {
@@ -115,5 +116,6 @@ export default {
     "20261201093307_identity_preset": m0054,
     "20261201152437_replied_to_message": m0055,
     "20261201155816_approval_risk_class": m0056,
+    "20261201165654_receipts": m0057,
   },
 };

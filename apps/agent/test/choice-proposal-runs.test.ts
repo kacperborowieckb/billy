@@ -28,6 +28,7 @@ import {
   press,
   say,
 } from "./mcp-approval-flow.ts";
+import { withReceipt } from "./receipt-lines.ts";
 
 useFakeClock();
 
@@ -80,7 +81,7 @@ const offeredPageCalls = async (userId: number, secondTool: string) => {
   await say(userId, "tidy my pages", 0);
   const [proposal] = await pendingProposals(ownerId, 1);
   const pendingApprovalId = proposal?.pending_approval_id ?? "";
-  scriptModel([{ say: "I stopped after the second page." }]);
+  scriptModel([{ say: stoppedReply }]);
   const tapAll = () =>
     press(
       userId,
@@ -90,17 +91,27 @@ const offeredPageCalls = async (userId: number, secondTool: string) => {
   return { ownerId, pendingApprovalId, tapAll };
 };
 
+const stoppedReply = "I stopped after the second page.";
+
+const failedReply = withReceipt(stoppedReply, "change in a connected service");
+
 const calledTools = () => fakeMcpServer.calls.map(({ tool }) => tool);
 
 const expectStoppedAtSecond = async (
   ownerId: string,
   pendingApprovalId: string,
-  { state, label }: { readonly state: string; readonly label: string }
+  {
+    state,
+    label,
+    reply: replyText,
+  }: {
+    readonly state: string;
+    readonly label: string;
+    readonly reply: string;
+  }
 ) => {
   await advanceUntil(() =>
-    expect(fakeTelegram.sent.map(({ body }) => body.text)).toContain(
-      "I stopped after the second page."
-    )
+    expect(fakeTelegram.sent.map(({ body }) => body.text)).toContain(replyText)
   );
   expect(await runStatesOf(ownerId)).toEqual(["executed", state]);
   expect(
@@ -170,6 +181,7 @@ describe(
         tool: "failing_write",
         state: "failed",
         label: "Failed",
+        reply: failedReply,
       },
       {
         name: "has a live definition that changed",
@@ -178,6 +190,7 @@ describe(
         changed: true,
         state: "failed",
         label: "Failed",
+        reply: failedReply,
       },
       {
         name: "is not confirmed",
@@ -185,6 +198,7 @@ describe(
         tool: "slow_write",
         state: "unconfirmed",
         label: "Not confirmed",
+        reply: stoppedReply,
       },
       {
         name: "gets a Server Question",
@@ -192,10 +206,11 @@ describe(
         tool: "rename_page",
         state: "asked",
         label: "The service asks",
+        reply: stoppedReply,
       },
     ])(
       "stops at an action that $name",
-      async ({ userId, tool, changed, state, label }) => {
+      async ({ userId, tool, changed, state, label, reply }) => {
         fakeMcpLimits.callTimeoutMillis = 100;
         fakeMcpServer.answerWith((called) => {
           if (called === "rename_page") {
@@ -223,6 +238,7 @@ describe(
         await expectStoppedAtSecond(ownerId, pendingApprovalId, {
           state,
           label,
+          reply,
         });
         await tapAll();
 
@@ -251,6 +267,7 @@ describe(
       await expectStoppedAtSecond(ownerId, pendingApprovalId, {
         state: "unconfirmed",
         label: "Not confirmed",
+        reply: stoppedReply,
       });
       await tapAll();
       await runDurableObjectAlarm(await agentOf(ownerId));

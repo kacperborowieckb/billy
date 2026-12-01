@@ -8,6 +8,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { ToolChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
 import {
@@ -199,4 +200,22 @@ export const mcpCallRiskClass = (
     return "read";
   }
   return mcpRiskClassOf(entry, { tool: copy, args: input.arguments ?? {} });
+};
+
+export const mcpCallChangeOf = (
+  services: CallServices,
+  input: McpCallInput
+): ToolChange | undefined => {
+  const entry = mcpEntryOf(services.catalog, input.connection);
+  const copy = mcpCopyOf(services.copies, input.connection, input.tool);
+  if (entry === undefined || copy === undefined) {
+    return;
+  }
+  const riskClass = mcpRiskClassOf(entry, {
+    tool: copy,
+    args: input.arguments ?? {},
+  });
+  return riskClass === "read"
+    ? undefined
+    : { words: "change in a connected service", connection: entry.catalogId };
 };

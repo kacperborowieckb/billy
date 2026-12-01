@@ -27,6 +27,7 @@ import type {
   ServerQuestion,
 } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import type { ToolChange } from "../receipt/tool-change.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
 
@@ -54,6 +55,8 @@ export interface AgentTool extends GatedTool {
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
   readonly isUndoable: (input: unknown) => boolean;
+  readonly changeOf: (input: unknown) => ToolChange | undefined;
+  readonly reportsNotRun: (output: unknown) => boolean;
   readonly offeredActionTools?: AgentTools;
   readonly decodedInputOf: (
     input: unknown
@@ -102,6 +105,22 @@ const inputCheckOf =
   <Input>(check: InputCheck<Input> | undefined) =>
   (input: unknown) =>
     check !== undefined && check.isInput(input) && check.holds(input);
+
+export interface InputChange<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => ToolChange | undefined;
+}
+
+const changeOfInput =
+  <Input>(change: InputChange<Input> | undefined) =>
+  (input: unknown) =>
+    change !== undefined && change.isInput(input)
+      ? change.of(input)
+      : undefined;
+
+export const noChange = changeOfInput<unknown>(undefined);
+
+export const neverReportsNotRun = () => false;
 
 export interface InputRefusal<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -229,6 +248,8 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> & {
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly hasExternalEffect?: true;
   readonly undoable?: InputCheck<Input>;
+  readonly change?: InputChange<Input>;
+  readonly reportsNotRun?: (output: unknown) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly execute: (
     input: Input,
@@ -359,6 +380,8 @@ export const agentTool = <Input, Output>(
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
+    changeOf: changeOfInput(definition.change),
+    reportsNotRun: definition.reportsNotRun ?? neverReportsNotRun,
     ...(definition.offeredActionTools === undefined
       ? {}
       : { offeredActionTools: definition.offeredActionTools }),
