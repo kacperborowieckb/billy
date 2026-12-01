@@ -1,5 +1,5 @@
 import { asSchema, jsonSchema, tool } from "ai";
-import type { FlexibleSchema, JSONSchema7, Tool } from "ai";
+import type { FlexibleSchema, JSONSchema7, JSONValue, Tool } from "ai";
 import { Data, Effect, Result, Schema } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
@@ -31,6 +31,8 @@ import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
+import { storedInputChoiceOf } from "./stored-input.ts";
+import type { InputStored } from "./stored-input.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
 
@@ -57,6 +59,7 @@ export interface AgentTool extends GatedTool, ChangeReport {
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
+  readonly storedInputOf: (input: unknown) => Effect.Effect<JSONValue>;
   readonly offeredActionTools?: AgentTools;
   readonly decodedInputOf: (
     input: unknown
@@ -203,6 +206,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly writesOnlyFromOwnerWords?: true;
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
+    readonly storedInput?: InputStored<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
     readonly actionInput?: InputChoice<Input>;
@@ -342,6 +346,10 @@ export const agentTool = <Input, Output>(
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
     storesStandingInstruction: inputCheckOf(definition.standingInstruction),
+    storedInputOf: storedInputChoiceOf(
+      definition.storedInput,
+      () => asSchema(definition.inputSchema).jsonSchema
+    ),
     ...changeReportOf(definition),
     ...(definition.offeredActionTools === undefined
       ? {}

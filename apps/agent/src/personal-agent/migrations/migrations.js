@@ -62,6 +62,7 @@ import m0060 from "./20261201173740_turn_context_start_trust_level/migration.sql
 import m0061 from "./20261201175628_prompt_origin_guard/migration.sql";
 import m0062 from "./20261201190531_mcp_read_ids/migration.sql";
 import m0063 from "./20261201193032_unallowed_changes/migration.sql";
+import m0064 from "./20261201205206_turn_stored_inputs/migration.sql";
 
 export default {
   migrations: {
@@ -129,5 +130,6 @@ export default {
     "20261201175628_prompt_origin_guard": m0061,
     "20261201190531_mcp_read_ids": m0062,
     "20261201193032_unallowed_changes": m0063,
+    "20261201205206_turn_stored_inputs": m0064,
   },
 };

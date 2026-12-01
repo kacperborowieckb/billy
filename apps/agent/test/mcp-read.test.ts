@@ -31,7 +31,6 @@ import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { removedInputStub } from "../src/personal-agent/tool-call-stubs.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpLimits,
@@ -507,7 +506,11 @@ describe("the results of an MCP call", () => {
           expect.objectContaining({
             type: "tool-call",
             toolName: callMcpToolToolName,
-            input: removedInputStub,
+            input: {
+              connection: testMcpCatalogId,
+              tool: "search",
+              removed: "[Text values removed from the history]",
+            },
           }),
         ],
       },

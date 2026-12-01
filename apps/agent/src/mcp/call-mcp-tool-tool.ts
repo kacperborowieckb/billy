@@ -22,7 +22,7 @@ import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
-import { mcpResultIdsOf } from "./mcp-result-ids.ts";
+import { resultIdsOutput } from "./mcp-result-ids.ts";
 import {
   askOwner,
   sideSessionQuestionNotice,
@@ -41,6 +41,7 @@ import {
   reconnectInstruction,
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
+import { storedMcpCallInputOf } from "./stored-mcp-call-input.ts";
 
 type ModelCallInput = typeof CallMcpToolInput.Type;
 
@@ -94,21 +95,6 @@ const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
       ? definitionChangedNotice
       : approvedToolUnconfirmedReason
   );
-
-const resultIdsOutput = (
-  idShape: Parameters<typeof mcpResultIdsOf>[0] | undefined,
-  text: string
-) => {
-  if (idShape === undefined) {
-    return {};
-  }
-  const { resultCount, ids, omittedIds } = mcpResultIdsOf(idShape, text);
-  return {
-    resultCount,
-    resultIds: ids,
-    ...(omittedIds === 0 ? {} : { omittedIds }),
-  };
-};
 
 const statusOf = (outcome: McpCallOutcome): McpCallStatus => {
   switch (outcome._tag) {
@@ -309,6 +295,7 @@ export const callMcpToolTool = (
       sendsOnlyBoundedValues: ofChosenCall(services, false, (call) =>
         isBoundedMcpCall(services, call)
       ),
+      storedInputOf: (input) => storedMcpCallInputOf(services, input),
       expectedFingerprintOf: ofChosenCall(services, undefined, (call) =>
         expectedMcpFingerprintOf(services, call)
       ),

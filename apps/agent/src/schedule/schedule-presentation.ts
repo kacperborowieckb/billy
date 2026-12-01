@@ -1,5 +1,6 @@
 import { DateTime } from "effect";
 
+import { markUntrustedContent } from "../notes/note.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { Schedule } from "./schedule.ts";
 
@@ -20,6 +21,22 @@ export const scheduleOf = (
           rule: schedule.repeat.rule,
           timeZone: DateTime.zoneToString(schedule.repeat.timeZone),
         },
+});
+
+export const storedActionOf = ({
+  action,
+  promptOrigin,
+}: Pick<Schedule, "action" | "promptOrigin">) =>
+  action._tag === "RunPrompt" && promptOrigin === "model_text"
+    ? { ...action, prompt: markUntrustedContent(action.prompt) }
+    : action;
+
+export const listedScheduleOf = (
+  schedule: Schedule,
+  timeZone: DateTime.TimeZone.Named
+) => ({
+  ...scheduleOf(schedule, timeZone),
+  action: storedActionOf(schedule),
 });
 
 export const noActiveScheduleMessage = (scheduleId: string) =>

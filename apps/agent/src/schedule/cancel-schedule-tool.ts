@@ -4,7 +4,10 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { activeScheduleOf } from "./active-schedule.ts";
-import { noActiveScheduleMessage } from "./schedule-presentation.ts";
+import {
+  noActiveScheduleMessage,
+  storedActionOf,
+} from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -48,7 +51,7 @@ export const cancelScheduleTool = (
         }
         return {
           scheduleId,
-          action: result.value.action,
+          action: storedActionOf(result.value),
           state: result.value.state,
         };
       }),

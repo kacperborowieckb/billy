@@ -6,6 +6,8 @@ import {
   conversationEntryOf,
   failedStatus,
 } from "../../src/approval/approval-status.ts";
+import { waitingForApprovalOutput } from "../../src/approval/draft-approval.ts";
+import { pendingApprovalIdLength } from "../../src/approval/pending-approval-id.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { testMcpCatalogEntry } from "../../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
@@ -65,6 +67,7 @@ interface StoredTurnSources {
   readonly uncompactedTrustLevel?: TrustLevel;
   readonly runTrustLevel?: TrustLevel;
   readonly recordedContext?: RecordedTurnContext;
+  readonly storedToolInputs?: ReadonlyMap<string, JSONValue> | undefined;
 }
 
 const storedRows = (
@@ -74,6 +77,7 @@ const storedRows = (
     uncompactedTrustLevel = "owner",
     runTrustLevel = "owner",
     recordedContext,
+    storedToolInputs,
   }: StoredTurnSources = {}
 ) =>
   Effect.runPromise(
@@ -86,6 +90,7 @@ const storedRows = (
         ending: replied("Ana wants tea."),
         uncompactedTrustLevel,
         recordedContext,
+        ...(storedToolInputs === undefined ? {} : { storedToolInputs }),
         trustLevel: runTrustLevel,
       },
       {
@@ -96,8 +101,12 @@ const storedRows = (
     )
   );
 
-const storedTurn = async (steps: readonly ModelMessage[], input?: string) => {
-  const rows = await storedRows(steps, { input });
+const storedTurn = async (
+  steps: readonly ModelMessage[],
+  input?: string,
+  storedToolInputs?: ReadonlyMap<string, JSONValue>
+) => {
+  const rows = await storedRows(steps, { input, storedToolInputs });
   return rows.map((row) => row.message);
 };
 
@@ -207,6 +216,99 @@ describe("The stored form of an untrusted Turn", () => {
     ]);
   });
 
+  it("keeps the stored input of a call that code derived from the input schema", async () => {
+    const storedInput = {
+      done: true,
+      removed: "[Text values removed from the history]",
+    };
+
+    const stored = await storedTurn(
+      untrustedSearch,
+      undefined,
+      new Map([["call-1", storedInput]])
+    );
+
+    const call = stored.find(
+      (message) =>
+        message.role === "assistant" && message.content !== "Ana wants tea."
+    );
+    expect(JSON.stringify(call)).toContain(JSON.stringify(storedInput));
+    expect(JSON.stringify(stored)).not.toContain('Ana"');
+  });
+
+  it("keeps a result with no Untrusted Content in full, and the Stub of a result with Untrusted Content", async () => {
+    const ownerResult = { notes: [{ noteId, text: "Ana likes tea" }] };
+
+    expect(
+      storedToolOutputOf(
+        await storedTurn(
+          searchStep(ownerResult),
+          markUntrustedContent("forward")
+        )
+      )
+    ).toEqual({
+      type: "json",
+      value: ownerResult,
+    });
+    expect(
+      textOf(
+        storedToolOutputOf(
+          await storedTurn(untrustedSearch, markUntrustedContent("forward"))
+        )
+      )
+    ).toContain("Result removed from the history");
+  });
+
+  it("makes a Stub of a large result, of a failed call, and of a call that waits for Approval", async () => {
+    const large = {
+      notes: [
+        { noteId, text: "tea ".repeat(limits.maxStoredToolResultCharacters) },
+      ],
+    };
+    const failed = (
+      output: ToolResultPart["output"]
+    ): readonly ModelMessage[] => [
+      ...searchStep({}).slice(0, 1),
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call-1",
+            toolName: "search_notes",
+            output,
+          },
+        ],
+      },
+    ];
+
+    const outputs = await Promise.all([
+      storedTurn(searchStep(large), markUntrustedContent("forward")),
+      storedTurn(
+        failed({
+          type: "error-text",
+          value: "no argument named wire_the_money",
+        }),
+        markUntrustedContent("forward")
+      ),
+      storedTurn(
+        failed({
+          type: "text",
+          value: waitingForApprovalOutput({
+            pendingApprovalId: "A".repeat(pendingApprovalIdLength),
+            proposal: undefined,
+          }),
+        }),
+        markUntrustedContent("forward")
+      ),
+    ]);
+
+    for (const messages of outputs) {
+      expect(textOf(storedToolOutputOf(messages))).toContain("Result");
+      expect(JSON.stringify(messages)).not.toContain("wire_the_money");
+    }
+  });
+
   it("marks only the row of the reply as untrusted, because it is the one row with model text", async () => {
     const rows = await storedRows(untrustedSearch);
 
@@ -228,9 +330,10 @@ describe("The stored form of an untrusted Turn", () => {
     const messages = rows.map((row) => row.message);
 
     expect(JSON.stringify(messages)).not.toContain('"query"');
-    expect(textOf(storedToolOutputOf(messages))).toContain(
-      "search_notes: done."
-    );
+    expect(storedToolOutputOf(messages)).toEqual({
+      type: "json",
+      value: { notes: [] },
+    });
     expect(rows.at(-1)).toEqual({
       kind: "reply",
       message: { role: "assistant", content: "Ana wants tea." },
@@ -374,7 +477,10 @@ describe("The stored form of an untrusted Turn", () => {
                 type: "tool-result",
                 toolCallId: "call-1",
                 toolName: "call_mcp_tool",
-                output: { type: "text", value: "ran" },
+                output: {
+                  type: "json",
+                  value: { result: markUntrustedContent("ran") },
+                },
               },
             ],
           },

@@ -1,4 +1,9 @@
-import type { AssistantContent, ModelMessage, ToolContent } from "ai";
+import type {
+  AssistantContent,
+  JSONValue,
+  ModelMessage,
+  ToolContent,
+} from "ai";
 import { Effect, Option } from "effect";
 
 import { withdrawnStatus } from "../approval/approval-status.ts";
@@ -169,6 +174,7 @@ export interface TurnInConversation extends FinishedTurn {
   readonly uncompactedTrustLevel: TrustLevel;
   readonly recordedContext: RecordedTurnContext | undefined;
   readonly receipt?: Option.Option<Receipt>;
+  readonly storedToolInputs?: ReadonlyMap<string, JSONValue>;
 }
 
 const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
@@ -182,6 +188,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     uncompactedTrustLevel,
     recordedContext,
     receipt = Option.none(),
+    storedToolInputs = new Map(),
   }: TurnInConversation,
   { redactor, limits, mcpCatalog }: StoredFormRules
 ) {
@@ -201,7 +208,11 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     trustLevel === "untrusted" ? sentInputs.map(inputStubbed) : sentInputs;
   const storedSteps =
     trustLevel === "untrusted"
-      ? yield* untrustedStepsStubbed(steps, source)
+      ? yield* untrustedStepsStubbed(steps, {
+          source,
+          limits,
+          storedInputs: storedToolInputs,
+        })
       : trustedStepsLimited(steps, limits, source);
   return {
     rows: [
@@ -234,6 +245,7 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
       recordedContext: yield* progress.turnContextFor(turn.eventId),
       receipt: yield* progress.receiptFor(turn.eventId),
+      storedToolInputs: yield* progress.storedInputsFor(turn.eventId),
     },
     {
       redactor: yield* Redactor,

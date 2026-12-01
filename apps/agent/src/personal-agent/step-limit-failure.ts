@@ -7,6 +7,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { savedUnaskedAndNotDone, receiptOf } from "../receipt/receipt.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
+import { keepStoredInputs } from "./stored-inputs.ts";
 import { unanswered } from "./stored-turn.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
@@ -45,6 +46,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
       maxItems: behavior.maxReceiptItems,
     })
   );
+  yield* keepStoredInputs(kind.tools, eventId, earlier);
   yield* session.commit({
     eventId,
     turnContext: (yield* progress.turnContextFor(eventId))?.text,

@@ -1,9 +1,11 @@
 import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { keepStoredInputs } from "./stored-inputs.ts";
 import { withRecordedToolParts } from "./stored-turn.ts";
 import { stepsNotKeptReason } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -15,6 +17,7 @@ interface FinishedSteps {
   readonly receiptOf: (
     steps: readonly ModelMessage[]
   ) => Option.Option<Receipt>;
+  readonly tools: AgentTools;
 }
 
 export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
@@ -22,6 +25,7 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
   earlier,
   turnMessages,
   receiptOf,
+  tools,
 }: FinishedSteps) {
   const progress = yield* TurnProgress;
   const redactor = yield* Redactor;
@@ -37,7 +41,11 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
   return yield* database
     .transaction(() =>
       replaced.pipe(
-        Effect.tap((steps) => progress.keepReceipt(eventId, receiptOf(steps)))
+        Effect.tap((steps) =>
+          progress
+            .keepReceipt(eventId, receiptOf(steps))
+            .pipe(Effect.andThen(keepStoredInputs(tools, eventId, steps)))
+        )
       )
     )
     .pipe(
