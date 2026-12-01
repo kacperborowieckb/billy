@@ -17,6 +17,7 @@ import {
   turnProgress,
   turnReceipts,
   turnUnallowedChanges,
+  turnStoredInputs,
   writeBackMarkers,
 } from "./turn-progress-schema.ts";
 import type { WriteBackMarker } from "./write-back.ts";
@@ -24,6 +25,9 @@ import type { WriteBackMarker } from "./write-back.ts";
 const encodeMessage = Schema.encodeSync(ModelMessageJsonSchema);
 const decodeMessage = Schema.decodeUnknownEffect(ModelMessageJsonSchema);
 const checkMessage = Schema.decodeUnknownEffect(ModelMessageSchema);
+const decodeStoredInput = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Json)
+);
 const ReceiptJsonSchema = Schema.fromJsonString(ReceiptSchema);
 const encodeReceipt = Schema.encodeSync(ReceiptJsonSchema);
 const decodeReceipt = Schema.decodeUnknownEffect(ReceiptJsonSchema);
@@ -271,6 +275,36 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .orderBy(asc(turnUnallowedChanges.sequence))
       .pipe(Effect.orDie);
 
+  const keepStoredInputs = Effect.fnUntraced(function* keepStoredInputs(
+    eventId: string,
+    inputs: ReadonlyMap<string, JSONValue>
+  ) {
+    for (const [toolCallId, input] of inputs) {
+      yield* database
+        .insert(turnStoredInputs)
+        .values({ eventId, toolCallId, input: JSON.stringify(input) })
+        .onConflictDoNothing();
+    }
+  });
+
+  const storedInputsFor = Effect.fnUntraced(function* storedInputsFor(
+    eventId: string
+  ) {
+    const rows = yield* database
+      .select({
+        toolCallId: turnStoredInputs.toolCallId,
+        input: turnStoredInputs.input,
+      })
+      .from(turnStoredInputs)
+      .where(eq(turnStoredInputs.eventId, eventId));
+    return new Map(
+      rows.map(({ toolCallId, input }) => [
+        toolCallId,
+        decodeStoredInput(input),
+      ])
+    );
+  }, Effect.orDie);
+
   const keepWriteBackMarker = Effect.fnUntraced(function* keepWriteBackMarker(
     eventId: string,
     marker: WriteBackMarker
@@ -316,6 +350,11 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         ),
         Effect.andThen(
           database
+            .delete(turnStoredInputs)
+            .where(inArray(turnStoredInputs.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
             .delete(writeBackMarkers)
             .where(inArray(writeBackMarkers.eventId, [...eventIds]))
         )
@@ -331,6 +370,8 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     keepUnallowedChange,
     forgetUnallowedChange,
     unallowedChangesFor,
+    keepStoredInputs,
+    storedInputsFor,
     forgetSettled,
     markModelStep,
     usedStepCount,

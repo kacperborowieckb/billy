@@ -6,6 +6,7 @@ import { riskClassified } from "../approval/risk-class.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
+import { storedInputOfSchema } from "./stored-input.ts";
 
 export const outcomeToolRunMessage =
   "An outcome tool does nothing by itself, so code cannot run it";
@@ -29,6 +30,11 @@ export const outcomeTool = <Input>(
   writesOnlyFromOwnerWords: false,
   isUndoable: () => false,
   storesStandingInstruction: () => false,
+  storedInputOf: (input) =>
+    storedInputOfSchema(
+      () => asSchema(definition.inputSchema).jsonSchema,
+      input
+    ),
   ...changeReportOf({}),
   decodedInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

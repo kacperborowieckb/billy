@@ -78,3 +78,18 @@ export const mcpResultIdsOf = (
     ids: valid.slice(0, maxStubIds),
   };
 };
+
+export const resultIdsOutput = (
+  idShape: Parameters<typeof mcpResultIdsOf>[0] | undefined,
+  text: string
+) => {
+  if (idShape === undefined) {
+    return {};
+  }
+  const { resultCount, ids, omittedIds } = mcpResultIdsOf(idShape, text);
+  return {
+    resultCount,
+    resultIds: ids,
+    ...(omittedIds === 0 ? {} : { omittedIds }),
+  };
+};

@@ -14,6 +14,7 @@ import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reache
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
 import {
+  listedScheduleOf,
   noActiveScheduleMessage,
   scheduleOf,
 } from "./schedule-presentation.ts";
@@ -180,7 +181,10 @@ export const changeScheduleTool = (
           });
         }
         return {
-          ...scheduleOf(result.value, timeZone),
+          ...(action === undefined ? listedScheduleOf : scheduleOf)(
+            result.value,
+            timeZone
+          ),
           timeZone: DateTime.zoneToString(timeZone),
         };
       }),

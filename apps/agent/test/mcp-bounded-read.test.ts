@@ -252,6 +252,43 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     );
   });
 
+  it("is stored in an untrusted Turn with its Bounded arguments and with no text argument", async () => {
+    const ownerId = await ownerWithConnection(9704, calendarId);
+    scriptModel([rangeRead, textRead, { say: "Two events" }]);
+
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: 9704,
+        text: forwardedText,
+        forwardOrigin: {
+          type: "hidden_user",
+          sender_user_name: "Ana",
+          date: 1_794_000_000,
+        },
+      })
+    );
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
+
+    const rows = await rowsOf<{ message: string }>(
+      ownerId,
+      "SELECT message FROM conversation_messages ORDER BY sequence"
+    );
+    const stored = rows.flatMap(({ message }) => {
+      const parsed = JSON.parse(message);
+      return parsed.role === "assistant" && Array.isArray(parsed.content)
+        ? parsed.content.flatMap((part: { type: string; input?: unknown }) =>
+            part.type === "tool-call" ? [part.input] : []
+          )
+        : [];
+    });
+    expect(stored).toContainEqual({
+      connection: calendarId,
+      tool: "list_events",
+      arguments: range,
+    });
+    expect(JSON.stringify(rows)).not.toContain(forwardedText.slice(0, 20));
+  });
+
   it("records the path of its Risk Class for a call that runs without the rule", async () => {
     await ownerWithConnection(9704, calendarId);
     scriptModel([rangeRead, { say: "Two events" }]);

@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
-import { scheduleOf } from "./schedule-presentation.ts";
+import { listedScheduleOf } from "./schedule-presentation.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
 export const listSchedulesToolName = "list_schedules";
@@ -37,7 +37,7 @@ export const listSchedulesTool = (
         return {
           timeZone: DateTime.zoneToString(timeZone.value),
           schedules: active.map((schedule) =>
-            scheduleOf(schedule, timeZone.value)
+            listedScheduleOf(schedule, timeZone.value)
           ),
         };
       }),

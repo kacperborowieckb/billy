@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0039](0039-auto-review.md) adds an exception to the "Reply guard" rule: a Turn that stops at the refusal limit of Auto-review sends only a fixed line of code.
+Partly superseded: [0078](0078-stored-form-of-an-exposed-turn.md) changes the stored input and the stored result of a tool call of an `untrusted` Turn. [0039](0039-auto-review.md) adds an exception to the "Reply guard" rule: a Turn that stops at the refusal limit of Auto-review sends only a fixed line of code.
 
 Date: 2026-11-28
 

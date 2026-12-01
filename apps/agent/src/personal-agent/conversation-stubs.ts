@@ -1,4 +1,5 @@
 import type {
+  JSONValue,
   ModelMessage,
   ToolCallPart,
   ToolResultPart,
@@ -12,6 +13,7 @@ import {
 } from "../notes/note.ts";
 import { holdsOnlyStubs } from "./stub-reply.ts";
 import {
+  isKeptInFull,
   removedInputStub,
   resultStubOf,
   storedCallIdOf,
@@ -65,10 +67,16 @@ export const inputStubbed = (message: ModelMessage): ModelMessage =>
     ? { ...message, content: userContentStubbed(message.content) }
     : message;
 
+export interface UntrustedStoredForm {
+  readonly source: StubSource;
+  readonly limits: StoredFormLimitValues;
+  readonly storedInputs: ReadonlyMap<string, JSONValue>;
+}
+
 const pairStubbed = Effect.fnUntraced(function* pairStubbed(
   call: ToolCallPart,
   output: ToolOutput | undefined,
-  source: StubSource
+  { source, limits, storedInputs }: UntrustedStoredForm
 ) {
   const toolCallId = yield* storedCallIdOf(source.turnEventId, call.toolCallId);
   const toolName = storedToolNameOf(call.toolName);
@@ -77,13 +85,17 @@ const pairStubbed = Effect.fnUntraced(function* pairStubbed(
       type: "tool-call",
       toolCallId,
       toolName,
-      input: removedInputStub,
+      input: storedInputs.get(call.toolCallId) ?? removedInputStub,
     } satisfies ToolCallPart,
     result: {
       type: "tool-result",
       toolCallId,
       toolName,
-      output: resultStubOf({ removed: "Result", call, output, source }),
+      output:
+        output !== undefined &&
+        isKeptInFull(output, limits.maxStoredToolResultCharacters)
+          ? output
+          : resultStubOf({ removed: "Result", call, output, source }),
     } satisfies ToolResultPart,
   };
 });
@@ -91,12 +103,12 @@ const pairStubbed = Effect.fnUntraced(function* pairStubbed(
 const stepStubbed = Effect.fnUntraced(function* stepStubbed(
   message: ModelMessage,
   outputs: ReadonlyMap<string, ToolOutput>,
-  source: StubSource
+  form: UntrustedStoredForm
 ) {
   const pairs = yield* Effect.all(
     assistantPartsOf(message)
       .filter(isToolCall)
-      .map((call) => pairStubbed(call, outputs.get(call.toolCallId), source))
+      .map((call) => pairStubbed(call, outputs.get(call.toolCallId), form))
   );
   const stored: readonly ModelMessage[] =
     pairs.length === 0
@@ -111,11 +123,11 @@ const stepStubbed = Effect.fnUntraced(function* stepStubbed(
 export const untrustedStepsStubbed = Effect.fnUntraced(
   function* untrustedStepsStubbed(
     steps: readonly ModelMessage[],
-    source: StubSource
+    form: UntrustedStoredForm
   ) {
     const outputs = toolOutputsOf(steps);
     const stored = yield* Effect.all(
-      steps.map((message) => stepStubbed(message, outputs, source))
+      steps.map((message) => stepStubbed(message, outputs, form))
     );
     return stored.flat();
   }

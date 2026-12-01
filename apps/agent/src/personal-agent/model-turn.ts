@@ -28,6 +28,7 @@ import type { ModelTurnResult } from "./model-turn-result.ts";
 import { generateWithOutcomeTools } from "./outcome-tools.ts";
 import { failAtStepLimit } from "./step-limit-failure.ts";
 import type { FailureKind, OutcomeKind } from "./storage-values.ts";
+import { keepStoredInputs } from "./stored-inputs.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import { turnCommitOf } from "./turn-commit.ts";
 import { approvalAskingOf, deliverTurnOutcome } from "./turn-delivery.ts";
@@ -209,6 +210,7 @@ export const runModelTurn = <Failure, Requirements>({
         earlier,
         turnMessages,
         receiptOf: receiptOfSteps,
+        tools: kind.tools,
       });
     const endFailed = Effect.fnUntraced(function* endFailed(
       failure: TurnFailure,
@@ -219,6 +221,7 @@ export const runModelTurn = <Failure, Requirements>({
         ? steps.value
         : yield* progress.completedFor(eventId);
       yield* progress.keepReceipt(eventId, receiptOfSteps(committed));
+      yield* keepStoredInputs(kind.tools, eventId, committed);
       yield* finished(committed, unanswered);
       yield* recordMetric("model_failed", { failureKind: failure.kind });
       return { _tag: "Failed", failure } satisfies ModelTurnResult;

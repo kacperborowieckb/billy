@@ -50,6 +50,16 @@ export const turnUnallowedChanges = sqliteTable(
   (table) => [index("turn_unallowed_changes_event").on(table.eventId)]
 );
 
+export const turnStoredInputs = sqliteTable(
+  "turn_stored_inputs",
+  {
+    eventId: text("event_id").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+    input: text("input").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.toolCallId] })]
+);
+
 export const writeBackMarkers = sqliteTable(
   "write_back_markers",
   {

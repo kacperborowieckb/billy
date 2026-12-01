@@ -10,6 +10,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { untrustedContentOpening } from "../src/notes/note.ts";
 import type { TrustLevel } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -20,6 +21,7 @@ import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -383,6 +385,55 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     });
     const afterNewPrompt = await originsByTextOf(ownerId);
     expect(afterNewPrompt["Ask about the gift"]).toBe("model_text");
+  });
+});
+
+describe("the result of a time-only change_schedule", multiTurnTimeout, () => {
+  it("marks the kept prompt of a Schedule that a model wrote", async () => {
+    const ownerId = await ownerInWarsaw(9965);
+    const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
+    const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
+      gift.noteId,
+    ]);
+    scriptModel([
+      {
+        callTool: changeScheduleToolName,
+        input: { scheduleId, localDueTime: "2099-01-02T09:00" },
+      },
+      { say: "Moved" },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9965, text: "move that check" })
+    );
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      untrustedContentOpening
+    );
+  });
+});
+
+describe("the result of cancel_schedule", multiTurnTimeout, () => {
+  it("marks the stored prompt of a Schedule that a model wrote", async () => {
+    const ownerId = await ownerInWarsaw(9966);
+    const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
+    const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
+      gift.noteId,
+    ]);
+    scriptModel([
+      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      { say: "Cancelled" },
+    ]);
+
+    await telegramWebhook(textUpdate({ fromUserId: 9966, text: "cancel it" }));
+    await vi.waitFor(() => expect(fakeTelegram.sent.length).toBeGreaterThan(0));
+
+    await vi.waitFor(() =>
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+      ).toContain(untrustedContentOpening)
+    );
   });
 });
 

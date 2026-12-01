@@ -10,13 +10,13 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
+import { removedInputStub } from "../model-gateway/stored-input.ts";
+import { trustLevelOfContent } from "../notes/note.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { noteIdsOf, storedToolNameOf, toolCallStatusOf } from "./tool-steps.ts";
 import type { ToolOutput } from "./tool-steps.ts";
 
-export const removedInputStub = {
-  removed: "[Input removed from the history]",
-};
+export { removedInputStub };
 
 export interface StubSource {
   readonly turnEventId: string;
@@ -151,6 +151,16 @@ const factsOf = ({ call, output }: StubbedCall) => {
   }
   return noteIdsText(output);
 };
+
+export const isKeptInFull = (
+  output: ToolOutput | undefined,
+  maxCharacters: number
+) =>
+  output !== undefined &&
+  (output.type === "json" || output.type === "text") &&
+  statusOf(output) === "done" &&
+  trustLevelOfContent(output) === "owner" &&
+  JSON.stringify(output).length <= maxCharacters;
 
 interface ResultStub extends StubbedCall {
   readonly removed: string;
