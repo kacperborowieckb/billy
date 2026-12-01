@@ -247,6 +247,7 @@ describe(
             input: {
               action: "add",
               kind: "fact",
+              source: "owner",
               text: setIdentityPresetToolName,
             },
           })
