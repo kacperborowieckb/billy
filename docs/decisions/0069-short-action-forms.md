@@ -21,11 +21,11 @@ The repository owner asked to make the tool definitions smaller on 2026-12-01 an
 The `anyOf` copied 13 input schemas into one tool. By characters divided by 4, `make_proposal` was about 4,700 of the 11,900 tokens of the tool definitions of an Owner message Turn, and most of the definitions of a Scheduled Task Turn. [0033](0033-prompt-and-conversation-architecture.md) says to act above 8,000 tokens.
 
 | Tool definitions, estimated tokens | Before | After |
-| --- | --- | --- |
-| `make_proposal` | 4,690 | 1,500 |
-| Owner message Turn | 11,880 | 8,740 |
-| Scheduled Task Turn | 5,860 | 2,660 |
-| Proactive Turn | 7,460 | 4,290 |
+| ---------------------------------- | ------ | ----- |
+| `make_proposal`                    | 4,690  | 1,500 |
+| Owner message Turn                 | 11,880 | 8,740 |
+| Scheduled Task Turn                | 5,860  | 2,660 |
+| Proactive Turn                     | 7,460  | 4,290 |
 
 ## Rejected options
 
