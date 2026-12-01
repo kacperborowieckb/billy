@@ -73,3 +73,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0067: The Compaction call has its own output limit](0067-compaction-output-limit.md)
 - [0068: The Identity of Billy has three layers](0068-billy-identity.md)
 - [0069: An action of make_proposal has a short input form](0069-short-action-forms.md)
+- [0070: Billy texts like a person](0070-human-texting-voice.md)

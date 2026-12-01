@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-01
 
+Partly superseded: [0070](0070-human-texting-voice.md) changes the "Voices" of the Identity Presets and adds Brevity Rules about punctuation.
+
 Spec [#438](https://github.com/kacperborowieckb/billy/issues/438). Issue [#439](https://github.com/kacperborowieckb/billy/issues/439) builds the Core Identity and the Brevity Rules. [#440](https://github.com/kacperborowieckb/billy/issues/440) builds the Identity Preset. [#441](https://github.com/kacperborowieckb/billy/issues/441) builds the Learned Style Rules. It supersedes these rules. All other rules of the named records stay in force.
 
 - [0033](0033-prompt-and-conversation-architecture.md): the system message holds the Core Identity in place of the texting style of the Instance.

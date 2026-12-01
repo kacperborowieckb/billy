@@ -89,7 +89,8 @@
         "docs/decisions/0065-side-sessions-offer-choices.md",
         "docs/decisions/0066-offer-rules-in-each-turn.md",
         "docs/decisions/0067-compaction-output-limit.md",
-        "docs/decisions/0068-billy-identity.md"
+        "docs/decisions/0068-billy-identity.md",
+        "docs/decisions/0070-human-texting-voice.md"
       ]
     },
     {
@@ -172,7 +173,8 @@
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
         "docs/decisions/0013-schedules-and-time.md",
         "docs/decisions/0019-proactivity.md",
-        "docs/decisions/0068-billy-identity.md"
+        "docs/decisions/0068-billy-identity.md",
+        "docs/decisions/0070-human-texting-voice.md"
       ]
     },
     {
