@@ -102,6 +102,8 @@ Only the model learned that a change did not run, and its reply could still say 
 
 The migration `receipt_undos` adds the table `receipt_undos`. A version before it ignores the table and the `undone` item: it cannot decode a stored Receipt that holds one, so a run that is not settled at the rollback fails when it reads its Receipt. A rollback does not undo the migration.
 
+The inverses `RestorePreference` and `RestoreStyleRules` (#460) need no migration, but a version before #460 cannot decode a stored row that holds one. Each Turn of that version reads the listed rows for its Turn Context Block, so each Turn can fail while such a row exists. Before a rollback to the version of #459, delete the rows of `receipt_undos` that hold these two inverses (`json_extract(inverse, '$._tag')` is `RestorePreference` or `RestoreStyleRules`).
+
 The migration `receipts` adds the table `turn_receipts` and widens the check of the row kind. It rebuilds `conversation_messages` and keeps its row counter. No stored row changes.
 
 The rollback limit: a version before this record reads and sends the `receipt` rows, but it does not read `turn_receipts`. So a run that is not settled at the rollback sends its message without the lines, and stores no row for them. A rollback does not undo the migration.
