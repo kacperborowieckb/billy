@@ -256,12 +256,13 @@ describe(
       ]);
       await say({ userId: 9606, ownerId, text: "hi" });
 
-      expect(await proposalsOf(ownerId)).toMatchObject([
-        {
-          state: "pending",
-          proposal: expect.stringContaining('"toolName":"update_profile"'),
-        },
-      ]);
+      const [stored, ...others] = await proposalsOf(ownerId);
+      expect(others).toEqual([]);
+      expect(stored?.state).toBe("pending");
+      expect(stored?.["proposal"]).toContain('"toolName":"update_profile"');
+      expect(stored?.["proposal"]).toContain(
+        `"text":"${setIdentityPresetToolName}"`
+      );
 
       await say({ userId: 9606, ownerId, text: "hello again" });
 
