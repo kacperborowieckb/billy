@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -7,11 +7,18 @@ import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
 import { isMcpEntrySetUp } from "./mcp-operator-clients.ts";
 import type { OperatorClients } from "./mcp-operator-clients.ts";
-import { mcpConnectRequests, mcpConnections, mcpTools } from "./mcp-schema.ts";
+import {
+  mcpConnectRequests,
+  mcpConnections,
+  mcpReadIds,
+  mcpTools,
+} from "./mcp-schema.ts";
 import { McpToolCopySchema } from "./mcp-tool-copy.ts";
 import type { McpToolCopy } from "./mcp-tool-copy.ts";
 
 export const McpConnectionStateSchema = Schema.Literals(mcpConnectionStates);
+
+export const maxKeptReadIdsPerConnection = 1000;
 
 export interface McpConnectionRecord {
   readonly catalogId: string;
@@ -109,6 +116,66 @@ const makeMcpConnections = (
         })
       );
 
+    const readIds = database
+      .select({
+        catalogId: mcpReadIds.catalogId,
+        resultId: mcpReadIds.resultId,
+      })
+      .from(mcpReadIds)
+      .pipe(
+        Effect.map((rows) => {
+          const byConnection = new Map<string, Set<string>>();
+          for (const { catalogId, resultId } of rows) {
+            const ids = byConnection.get(catalogId) ?? new Set<string>();
+            byConnection.set(catalogId, ids.add(resultId));
+          }
+          return byConnection;
+        })
+      );
+
+    const forgetReadIdsBeyondLimit = Effect.fnUntraced(
+      function* forgetReadIdsBeyondLimit(catalogId: string) {
+        const [newestToForget] = yield* database
+          .select({ sequence: mcpReadIds.sequence })
+          .from(mcpReadIds)
+          .where(eq(mcpReadIds.catalogId, catalogId))
+          .orderBy(desc(mcpReadIds.sequence))
+          .limit(1)
+          .offset(maxKeptReadIdsPerConnection);
+        if (newestToForget !== undefined) {
+          yield* database
+            .delete(mcpReadIds)
+            .where(
+              and(
+                eq(mcpReadIds.catalogId, catalogId),
+                lte(mcpReadIds.sequence, newestToForget.sequence)
+              )
+            );
+        }
+      }
+    );
+
+    const rememberReadIds = (catalogId: string, ids: readonly string[]) =>
+      database.transaction(() =>
+        Effect.gen(function* rememberReadIdsEffect() {
+          if ((yield* stateOf(catalogId)) === undefined) {
+            return;
+          }
+          for (const resultId of new Set(ids)) {
+            yield* database
+              .delete(mcpReadIds)
+              .where(
+                and(
+                  eq(mcpReadIds.catalogId, catalogId),
+                  eq(mcpReadIds.resultId, resultId)
+                )
+              );
+            yield* database.insert(mcpReadIds).values({ catalogId, resultId });
+          }
+          yield* forgetReadIdsBeyondLimit(catalogId);
+        })
+      );
+
     const requestConnect = (eventId: string, catalogId: string) =>
       database
         .insert(mcpConnectRequests)
@@ -140,6 +207,9 @@ const makeMcpConnections = (
           yield* database
             .delete(mcpConnectRequests)
             .where(eq(mcpConnectRequests.catalogId, catalogId));
+          yield* database
+            .delete(mcpReadIds)
+            .where(eq(mcpReadIds.catalogId, catalogId));
           return removed.length > 0;
         })
       );
@@ -153,6 +223,8 @@ const makeMcpConnections = (
       setState,
       tools,
       replaceTools,
+      readIds,
+      rememberReadIds,
       requestConnect,
       connectRequestsOf,
       settleConnectRequests,

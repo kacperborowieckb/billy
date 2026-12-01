@@ -23,6 +23,7 @@ export const outcomeTool = <Input>(
   ...riskClassified("read"),
   marksItsWorkUntrusted: () => false,
   outsideDestinationsOf: () => [],
+  sendsOnlyBoundedValues: () => false,
   expectedFingerprintOf: noExpectedFingerprint,
   hasCodeWrittenInput: false,
   writesOnlyFromOwnerWords: false,

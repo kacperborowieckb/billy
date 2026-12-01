@@ -1,4 +1,11 @@
-import { check, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
 import { mcpConnectionStates } from "../personal-agent/storage-values.ts";
@@ -37,4 +44,19 @@ export const mcpTools = sqliteTable(
     annotations: text("annotations").notNull(),
   },
   (table) => [primaryKey({ columns: [table.catalogId, table.name] })]
+);
+
+export const mcpReadIds = sqliteTable(
+  "mcp_read_ids",
+  {
+    sequence: integer("sequence").primaryKey({ autoIncrement: true }),
+    catalogId: text("catalog_id").notNull(),
+    resultId: text("result_id").notNull(),
+  },
+  (table) => [
+    uniqueIndex("mcp_read_ids_of_connection").on(
+      table.catalogId,
+      table.resultId
+    ),
+  ]
 );

@@ -69,6 +69,7 @@ export type RecordedToolDefinition<
   readonly recordedInput?: (input: Input) => JSONValue;
   readonly marksItsWorkUntrusted?: (input: Input) => boolean;
   readonly outsideDestinationsOf?: (input: Input) => readonly string[];
+  readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
   readonly expectedFingerprintOf?: (input: Input) => string | undefined;
   readonly chosenInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
@@ -212,6 +213,14 @@ export const recordedTool = <
           outsideDestinations: {
             isInput: Schema.is(definition.inputSchema),
             of: definition.outsideDestinationsOf,
+          },
+        }),
+    ...(definition.sendsOnlyBoundedValues === undefined
+      ? {}
+      : {
+          sendsOnlyBoundedValues: {
+            isInput: Schema.is(definition.inputSchema),
+            holds: definition.sendsOnlyBoundedValues,
           },
         }),
     ...(definition.expectedFingerprintOf === undefined

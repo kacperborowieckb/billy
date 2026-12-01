@@ -43,6 +43,16 @@ const laterMessageTimeout = "100 seconds";
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
   `Telegram editMessageText of message ${messageId} with ${buttons.length} buttons: "${text}"`;
 
+const laterMcpCallLines = (
+  waited: boolean,
+  fakeMcp: { readonly calls: () => readonly string[] } | undefined
+) =>
+  waited && fakeMcp !== undefined
+    ? [
+        `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
+      ]
+    : [];
+
 const collapseWhitespace = (text: string) => text.replaceAll(/\s+/gu, " ");
 
 const replyPartsContain = (parts: readonly string[], contains: string) => {
@@ -310,6 +320,7 @@ export const requestReply = ({
         waiting = !replyPartsContain(replyParts, contains);
       }
     }
+    lines.push(...laterMcpCallLines(waitForLaterMessage, fakeMcp));
     for (const call of fakes.modelCalls()) {
       lines.push(aiGatewayCallLine(call));
     }

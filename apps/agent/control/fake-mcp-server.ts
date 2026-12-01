@@ -149,6 +149,9 @@ export const createFakeMcpServer = ({
           ? textResult("No such page", true)
           : textResult(JSON.stringify(page));
       }
+      case "list_changes": {
+        return textResult(JSON.stringify({ changed: [fakeMcpPages[1].title] }));
+      }
       case "big_dump": {
         return textResult("x".repeat(fakeMcpBigResultCharacters));
       }

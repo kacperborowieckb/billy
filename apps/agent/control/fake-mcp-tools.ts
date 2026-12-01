@@ -24,6 +24,15 @@ export const fakeMcpTools: readonly FakeMcpTool[] = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: "list_changes",
+    description: "List the pages that changed between two dates",
+    inputSchema: objectSchema({
+      since: { type: "string", format: "date" },
+      until: { type: "string", format: "date" },
+    }),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: "big_dump",
     description: "Return a very large page dump",
     inputSchema: objectSchema({}),

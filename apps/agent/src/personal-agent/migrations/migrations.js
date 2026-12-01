@@ -60,6 +60,7 @@ import m0058 from "./20261201173738_schedule_prompt_origin/migration.sql";
 import m0059 from "./20261201173739_schedule_prompt_origin_backfill/migration.sql";
 import m0060 from "./20261201173740_turn_context_start_trust_level/migration.sql";
 import m0061 from "./20261201175628_prompt_origin_guard/migration.sql";
+import m0062 from "./20261201190531_mcp_read_ids/migration.sql";
 
 export default {
   migrations: {
@@ -125,5 +126,6 @@ export default {
     "20261201173739_schedule_prompt_origin_backfill": m0059,
     "20261201173740_turn_context_start_trust_level": m0060,
     "20261201175628_prompt_origin_guard": m0061,
+    "20261201190531_mcp_read_ids": m0062,
   },
 };

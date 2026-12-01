@@ -21,6 +21,7 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
+import { rememberResultIds } from "./mcp-read-id-memory.ts";
 import { mcpResultIdsOf } from "./mcp-result-ids.ts";
 import {
   askOwner,
@@ -33,6 +34,7 @@ import {
   callRefusalOf,
   entryOrFail,
   expectedMcpFingerprintOf,
+  isBoundedMcpCall,
   mcpCallChangeOf,
   mcpCallRiskClass,
   mcpCopyOf,
@@ -304,6 +306,9 @@ export const callMcpToolTool = (
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
       ),
+      sendsOnlyBoundedValues: ofChosenCall(services, false, (call) =>
+        isBoundedMcpCall(services, call)
+      ),
       expectedFingerprintOf: ofChosenCall(services, undefined, (call) =>
         expectedMcpFingerprintOf(services, call)
       ),
@@ -410,12 +415,14 @@ export const callMcpToolTool = (
                   round: (answered?.question.round ?? 0) + 1,
                 });
           }
-          return outputOf({
+          const output = outputOf({
             entry,
             tool: input.tool,
             outcome,
             limit: services.behavior.mcpResultMaxCharacters,
           });
+          yield* rememberResultIds(services, input, output);
+          return output;
         }),
     }
   );

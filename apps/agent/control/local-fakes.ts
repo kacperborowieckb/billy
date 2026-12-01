@@ -6,6 +6,7 @@ import { Effect, Queue, Schema } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
 import { fakeAssistantMessage } from "./fake-assistant-message.ts";
+import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
 import {
   ChatCompletionBodySchema,
@@ -126,6 +127,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     }
     return (
       fakeNotionFollowUp(messages) ??
+      fakeBoundedReadAnswer(messages) ??
       fakeAssistantMessage(
         lastOwnerText(messages),
         toolResultOf(messages),

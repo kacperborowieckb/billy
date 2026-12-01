@@ -16,6 +16,7 @@ import {
   unknownMcpArgumentsOf,
 } from "./mcp-arguments.ts";
 import type { UnknownMcpArguments } from "./mcp-arguments.ts";
+import { hasOnlyBoundedMcpArguments } from "./mcp-bounded-arguments.ts";
 import {
   isPinnedMcpTool,
   mcpCatalogToolOf,
@@ -38,6 +39,8 @@ export interface McpToolServices {
   readonly isSetUp: (entry: McpCatalogEntry) => boolean;
   readonly states: ReadonlyMap<string, McpConnectionState>;
   readonly copies: ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
+  readonly readIds: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
   readonly hub: McpHubPort["Service"];
   readonly requestConnect: McpConnections["Service"]["requestConnect"];
   readonly removeConnection: (
@@ -117,6 +120,25 @@ export type CallServices = Pick<
   McpToolServices,
   "catalog" | "copies" | "states"
 >;
+
+export const isBoundedMcpCall = (
+  services: Pick<McpToolServices, "catalog" | "copies" | "readIds">,
+  input: McpCallInput
+) => {
+  const entry = mcpEntryOf(services.catalog, input.connection);
+  const copy = mcpCopyOf(services.copies, input.connection, input.tool);
+  return (
+    entry !== undefined &&
+    copy !== undefined &&
+    hasOnlyBoundedMcpArguments({
+      entry,
+      copy,
+      args: input.arguments ?? {},
+      isReadId: (id) =>
+        services.readIds.get(input.connection)?.has(id) === true,
+    })
+  );
+};
 
 export const expectedMcpFingerprintOf = (
   services: Pick<McpToolServices, "copies">,

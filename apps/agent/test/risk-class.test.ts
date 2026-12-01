@@ -109,6 +109,7 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   writesOnlyFromOwnerWords: false,
   hasCodeWrittenInput,
   outsideDestinationsOf: () => [],
+  sendsOnlyBoundedValues: () => false,
 });
 
 const WideInput = z.object({ wide: z.boolean() });
@@ -229,6 +230,7 @@ describe("The gate", () => {
       writesOnlyFromOwnerWords: false,
       hasCodeWrittenInput: false,
       outsideDestinationsOf: () => [],
+      sendsOnlyBoundedValues: () => false,
     };
     const untrustedCall = {
       tool,
@@ -356,6 +358,51 @@ describe("The gate for a call that sends data outside", () => {
       expect(gateDecisionOf(call)).toEqual(expectedDecision.owner[riskClass]);
     }
   );
+});
+
+const boundedCallToB = (call: OutsideCall) => {
+  const { tool, ...rest } = callToB(call);
+  return { ...rest, tool: { ...tool, sendsOnlyBoundedValues: () => true } };
+};
+
+describe("The gate for a call that sends only Bounded values outside", () => {
+  it.each(["AskOwner", "Propose", "Unavailable"] as const)(
+    "runs a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
+    (approvalMode) => {
+      expect(
+        gateDecisionOf(boundedCallToB({ riskClass: "read", approvalMode }))
+      ).toEqual({ _tag: "RunBoundedRead" });
+    }
+  );
+
+  it.each(["change", "needsApproval", "blocked"] as const)(
+    "decides a %s call as it decides a call with a text argument, in each mode",
+    (riskClass) => {
+      for (const approvalMode of [
+        "AskOwner",
+        "Propose",
+        "Unavailable",
+      ] as const) {
+        const call = { riskClass, approvalMode };
+
+        expect(gateDecisionOf(boundedCallToB(call))).toEqual(
+          gateDecisionOf(callToB(call))
+        );
+      }
+    }
+  );
+
+  it("names no other path for a read call that runs without the rule", () => {
+    for (const call of [
+      boundedCallToB({ riskClass: "read", trustLevel: "owner" }),
+      boundedCallToB({
+        riskClass: "read",
+        sourceConnections: ["connection-b"],
+      }),
+    ]) {
+      expect(gateDecisionOf(call)).toEqual({ _tag: "Run" });
+    }
+  });
 });
 
 const deniedAsBlocked = { _tag: "Deny", reason: blockedCallReason } as const;
