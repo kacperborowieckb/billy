@@ -973,7 +973,7 @@ The `ai` binding `AI` in `wrangler.jsonc` is the Workers AI binding of Web Searc
 
 `MCP_OAUTH_CLIENTS` is optional, so it is not in the list. It holds the OAuth clients that the Operator registered (see [Pre-registered OAuth clients](#pre-registered-oauth-clients)).
 
-For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit, log, or paste secret values into a chat, issue, PR, or file. When you run `wrangler secret put`, enter the value only at its hidden prompt. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
+For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit, log, or paste secret values into a chat, issue, or PR. When you run `wrangler secret put`, enter the value only at its hidden prompt. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
 
 ### Operator token
 
