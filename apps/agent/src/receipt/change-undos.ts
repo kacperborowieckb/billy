@@ -29,6 +29,8 @@ export interface RecordedUndo extends UndoableItem {
   readonly inverse: UndoInverse;
   readonly undone: boolean;
   readonly listed: boolean;
+  readonly eventId: string;
+  readonly recordedAt: string;
 }
 
 export interface PageRequest {
@@ -91,6 +93,8 @@ const toRecorded = (row: typeof receiptUndos.$inferSelect): RecordedUndo => ({
   inverse: decodeInverse(row.inverse),
   undone: row.undoneAt !== null,
   listed: row.listed,
+  eventId: row.eventId,
+  recordedAt: row.recordedAt,
 });
 
 const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {

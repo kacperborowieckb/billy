@@ -113,6 +113,7 @@ export interface ApprovedToolCall {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly expectedFingerprint: string | undefined;
+  readonly ownerSummary: string | undefined;
 }
 
 export const approvedCallsOf = (
@@ -126,6 +127,7 @@ export const approvedCallsOf = (
         toolName,
         frozenInput,
         expectedFingerprint: approval.expectedFingerprint ?? undefined,
+        ownerSummary: approval.ownerSummary ?? undefined,
       },
     ];
   }
@@ -135,6 +137,7 @@ export const approvedCallsOf = (
     toolName: action.toolName,
     frozenInput: action.frozenInput,
     expectedFingerprint: action.expectedFingerprint,
+    ownerSummary: action.ownerSummary,
   }));
 };
 

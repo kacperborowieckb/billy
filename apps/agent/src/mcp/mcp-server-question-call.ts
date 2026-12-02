@@ -4,6 +4,7 @@ import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { QuestionTurn } from "../model-gateway/agent-tool.ts";
+import type { OwnerApproval } from "../model-gateway/tool-call.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -52,6 +53,7 @@ export interface AskedCall {
   readonly toolCallId: string;
   readonly outcome: InputRequiredOutcome;
   readonly expectedFingerprint: string;
+  readonly ownerApproval: OwnerApproval | undefined;
   readonly riskClass: RiskClass;
   readonly questionTurn: QuestionTurn;
   readonly round: number;
@@ -94,6 +96,7 @@ export const askOwner = Effect.fnUntraced(function* askOwner(
   asked: AskedCall
 ) {
   const { entry, tool } = asked;
+  const ownerSummary = asked.ownerApproval?.ownerSummary;
   if (asked.round > maxServerQuestionRounds) {
     return yield* refusal(tooManyServerQuestionsReason);
   }
@@ -116,6 +119,7 @@ export const askOwner = Effect.fnUntraced(function* askOwner(
     },
     summary: questionSummaryOf(services, asked),
     expectedFingerprint: asked.expectedFingerprint,
+    ...(ownerSummary === undefined ? {} : { ownerSummary }),
     riskClass: asked.riskClass,
     trustLevel: asked.questionTurn.trustLevel,
     expiresAt: DateTime.addDuration(

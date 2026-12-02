@@ -84,3 +84,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0078: An exposed Turn keeps its Bounded values and its results that hold no Untrusted Content](0078-stored-form-of-an-exposed-turn.md)
 - [0079: Fixes after a live test of the deployed Instance](0079-live-test-fixes-499.md)
 - [0080: An undo in an exposed Turn is reviewed](0080-undo-in-an-exposed-turn.md)
+- [0081: Fixes after a second live test of the deployed Instance](0081-live-test-fixes-507.md)
