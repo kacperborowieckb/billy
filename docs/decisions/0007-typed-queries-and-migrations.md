@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: the rule that each table has exactly one schema file. The table schema files of a store are together its source of truth ([Schedules and proactivity](../areas/schedules-and-proactivity.md), first set by [0019](archive/0019-proactivity.md)).
+
 Date: 2026-11-14
 
 Closes issues #20 and #21. The Owner chose Drizzle ORM on issue #20.

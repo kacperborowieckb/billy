@@ -23,7 +23,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - The Personal Agent calls the hub only inside the MCP tools and at the add of a Connection. A Telegram message, an alarm, and an Approval press alone never call the hub.
 - **One queue for each catalog entry** (`KeyedQueue`). All changes of the hub state of one Connection run in it, one at a time: an OAuth start, a callback, a replay, a connect, a token refresh, a move to `needs sign-in`, an API key connect, the Operator add, and a disconnect.
 - **SDK operations.** Each SDK operation belongs to one SDK id `<catalog id>:<epoch>`. A caller reads the epoch once, before its first await, and uses it for each later step, so a call that started before a disconnect never opens a connection after it. A deadline, a failed connect, an SDK timeout, and each close retire the id. A late result of a retired id touches only that id. Each connect retires each tracked id that is not current.
-- **Deadlines.** Each MCP request has a deadline of 120 seconds (`mcpRequestDeadlineMillis`), also for a streamed body. Each request to an OAuth endpoint has a deadline of 3 seconds, also for the body read. A call has `mcpCallTimeoutMillis` (30 seconds).
+- **Deadlines.** Each MCP request that is not a GET has a deadline of 120 seconds (`mcpRequestDeadlineMillis`), also for a streamed body. A GET stream has no request deadline. Each request to an OAuth endpoint has a deadline of 3 seconds, also for the body read. A call has `mcpCallTimeoutMillis` (30 seconds).
 - **Outbound guard.** Each request of the hub goes through a guard. It refuses an address that is not HTTPS, a private, internal, loopback, or link-local address, a name with no dot, and each redirect. The Operator can name one exact origin as an exception for the test server (`MCP_TEST_SERVER_URL`).
 
 ## The tool copy
@@ -114,7 +114,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
   - The live copy has the same name, `readOnlyHint`, and `destructiveHint`.
   - Its input schema is the same when code leaves out the wording keywords `description`, `title`, `examples`, and `$comment`. A property with such a name, and the values of `enum`, `const`, and `default`, still count (`mcp-tool-meaning.ts`).
   - The Risk Class of the call, computed from the live copy and the pin state of the live definition, equals the class that the gate used. So a pinned tool whose wording changed loses its pin, its class can rise, and then the call stops.
-- Any other difference stops the call: a new or removed property, another type, another list of values, another required property, another annotation, or a tool that the server no longer lists. The retry is the only one. When the live list differs again, the call stops with the same notice. A Server Question of the retried call stores the fingerprint of the live copy.
+- Each other difference that the Call Fingerprint covers stops the call: a new or removed property, another type, another list of values, another required property, another annotation, or a tool that the server no longer lists. A change of the title only does not change the fingerprint, so the call runs. The retry is the only one. When the live list differs again, the call stops with the same notice. A Server Question of the retried call stores the fingerprint of the live copy.
 - A JSON-RPC error that the server sends for `tools/call` is a failed result. Its message comes inside the Untrusted Content markers. A transport failure, a timeout, and a sign-in error keep their own outcomes.
 - **Exactly once.** `call_mcp_tool`, `search_web`, and `disconnect_mcp_connection` declare an external effect, so they follow the exactly-once rule of [Approvals and trust](approvals-and-trust.md).
 
@@ -187,7 +187,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - **Server text in the line.** It is in double quotes, on one line, and cut at 60 characters. Code removes control, format, private, unassigned, and other invisible characters. It replaces each quotation mark and backslash with an apostrophe. The line names the server after the text, for example `(title from Notion)`.
 - **A restore line** has the summary, then `It undoes (changes from Notion):` and at most 8 changes with up to 2 contributors each, then `and N more`. When long text makes the line too long for one Approval row, code lists fewer changes and counts the others. It ends with fixed words of the profile: the restore undoes each later edit, also edits of other people, removes later comments, and the line shows no comments and no changes inside inline databases. An entry that code cannot read is counted and shown as a change that code cannot show.
 - **A name line** keeps the whole code summary. It shows the target as the quoted name and the start time in place of the id, and ends with `(name and time from Google Calendar)`. With no start time, it ends with `(name from Google Calendar)`. The time is the wall clock of the event's start with its UTC offset, for example `Thu 3 Dec 10:00 +01:00`. Code cuts the name so that name and time fit the 60-character value limit. With no start time, code cuts the name at 40 characters. A quoted text in the middle of the line loses its end punctuation and spaces. The stored summary and the Details file keep the event id.
-- `delete_event` and `respond_to_event` have templates, so the line always holds the event id. The line of a response also shows its comment.
+- `delete_event` and `respond_to_event` have templates, so their code summary holds the event id. A name line replaces the id with the name and time. A failed read keeps the id. The line of a response also shows its comment.
 - **A failed read** still asks. The line shows the ids and says that code could not read the title, or says that code could not read the changes, or ends with `(code could not read the event name)`. This covers a refused read, an error, a time limit, an unexpected reply, an empty change list, and an unexpected failure.
 - A Proposal and an Approval of a direct call use the same draft, so both get the Owner Summary.
 
@@ -248,7 +248,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - An approved search runs once.
 - **Records.** Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed`. When the Journal write fails, code logs the error and keeps the outcome.
 - No Journal Entry, Trace, log line, or metric holds the query or the result text. A Trace keeps the call with a removal mark in place of the query, and the provider and the result count in place of the results. Code removes the query from an Approval line in the tail of a Trace.
-- These rules cover only records about a search call. The reply of the model can name a URL and quote a result, and it follows the rules of each reply.
+- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). No prompt rule or code check enforces this yet (see Known limits). The reply follows the rules of each reply.
 
 ## Connect
 
@@ -355,6 +355,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 ## Known limits
 
+- No prompt rule or code check makes a reply that uses a Web Search result name its URL.
 - A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.
 - The outbound guard checks the host text. It cannot stop a name that resolves to a private address. Treat it as one layer.
 - A person who gets the Owner's signed login URL and posts it within 10 minutes can start a sign-in. The tokens reach the Owner's hub only after that person signs in with their own account.

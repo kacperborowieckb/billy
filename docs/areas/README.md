@@ -4,7 +4,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 
 - A change of behavior updates its area doc in the same PR.
 - Each rule has one place. A rule that a live record also states links to that record.
-- An area doc holds no history. The reasons stay in the records and in the PRs.
+- An area doc holds no history. Its short Why section names the main reasons and links to the records. The full reasons stay in the records and in the PRs.
 
 | Area | Doc |
 | --- | --- |

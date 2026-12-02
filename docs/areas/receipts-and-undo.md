@@ -124,7 +124,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 ## The refusal limit
 
-A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the Receipt. The Receipt names each change that the Turn made or tried, so the fixed line hides no change.
+A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the Receipt. The Receipt names at most `maxReceiptItems` (5) changes that the Turn made or tried, and gives only a count for the others, so the fixed line hides no change: each one is named or counted.
 
 - A change that ran gets a `done` item. This includes a change that the Owner asked for and a change of an earlier step that ran with no review.
 - A change that code cannot confirm gets an `unconfirmed` item: "Not confirmed: 1 <words>". It can have run, so no line hides it, and the line claims nothing that code cannot prove.
@@ -224,7 +224,7 @@ Code refuses, with a reason for the model, and changes nothing:
   - The style rules changed when their ids are not exactly the stored ids after the call. So any later change to a style rule refuses the undo, also of an unrelated rule, because a rule that is put back could then break the limits of the Profile.
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it.
 
-A refused undo gives no Receipt line.
+A refusal of the undo tool itself gives no Receipt line. A refusal of the reviewer or a denial of the gate gives a `not_done` line, as for each other change.
 
 ### The run of an undo
 

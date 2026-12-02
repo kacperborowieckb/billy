@@ -40,7 +40,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 ### During the Turn
 
 - A tool result that holds the opening Untrusted Content marker makes the Turn `untrusted` for the rest of the Turn. This holds for every Turn kind.
-- Code adds the marker only from the stored Trust Level of the data. Every tool that returns outside text adds it. So the rule covers each tool, also a later one, with no list of tool names.
+- Code adds the marker only from the stored Trust Level of the data. Every tool that returns outside text adds it. So the rule covers each tool, also a later one, with no list of tool names. Two known exceptions return free text with no marker: the text of a Reminder and the Open Loop kinds of `mute_proactive_message` (see [Known limits](#known-limits)).
 - A marker that the Owner types into an own Note makes the Turn `untrusted`. This asks for more Approval, never less.
 - The Model Gateway reads the results of a model step when the step ends, before the next step. The AI SDK decides all calls of a step before it runs them. So a call in the same step as the first untrusted result has the Trust Level from before that step.
 - A Turn never goes back to `owner`.
@@ -159,7 +159,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 - **The planned call.** The tool name and the frozen input. For an action of a Choice, also the name of the Choice, inside the markers ([proposals.md](proposals.md)).
 - **Times.** The local time of the Owner and the time of each message.
 - For `undo_receipt_item`, a description of the reversed change that code writes ([receipts-and-undo.md](receipts-and-undo.md)).
-- Nothing else: no tool result, no text that the model wrote, no code summary, no Note, and no Profile entry.
+- Nothing else: no tool result, no code summary, no Note, and no Profile entry. The frozen input can hold text that the model wrote as an argument of the planned call. The reviewer reads it as data. It gets no other text of the model.
 
 ### Instructions of the reviewer
 

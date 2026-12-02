@@ -1,6 +1,6 @@
 # 0081: Fixes after a second live test of the deployed Instance
 
-Status: superseded by the [MCP Connections area doc](../../areas/mcp-connections.md)
+Status: superseded by the [MCP Connections](../../areas/mcp-connections.md) and [Receipts and undo](../../areas/receipts-and-undo.md) area docs
 
 Date: 2026-12-02
 

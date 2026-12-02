@@ -143,7 +143,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
   - A service tool name is `<catalog id>.<tool>`, only for a tool of the MCP Catalog.
 - `styleRules`: the style rules of the Profile with their ids and sources.
 
-The writer never gets a tool result, a Note, the text of a reply or a model step, or the Summary. So it cannot be steered by outside text.
+The writer never gets a tool result, a Note, the text of a reply or a model step, or the Summary. Two kinds of outside text can still reach it: a text of another person that the Owner pastes as an own message, and an older style rule that holds words of the chat model (see Known limits). Its instructions treat quoted text as data.
 
 **Instructions.** The fixed instructions tell the writer:
 

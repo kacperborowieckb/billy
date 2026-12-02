@@ -1,6 +1,6 @@
 # 0079: Fixes after a live test of the deployed Instance
 
-Status: superseded by the [Receipts and undo area doc](../../areas/receipts-and-undo.md)
+Status: superseded by the [Receipts and undo](../../areas/receipts-and-undo.md), [Approvals and trust](../../areas/approvals-and-trust.md), [MCP Connections](../../areas/mcp-connections.md), and [Conversation and Turns](../../areas/conversation-and-turns.md) area docs
 
 Date: 2026-12-02
 
