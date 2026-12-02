@@ -3,6 +3,7 @@ import { Effect, Option } from "effect";
 
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { Receipt } from "../receipt/receipt.ts";
+import { undoableCallsOf } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
@@ -43,7 +44,11 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
       replaced.pipe(
         Effect.tap((steps) =>
           progress
-            .keepReceipt(eventId, receiptOf(steps))
+            .keepReceipt(
+              eventId,
+              receiptOf(steps),
+              undoableCallsOf(tools, steps)
+            )
             .pipe(Effect.andThen(keepStoredInputs(tools, eventId, steps)))
         )
       )
