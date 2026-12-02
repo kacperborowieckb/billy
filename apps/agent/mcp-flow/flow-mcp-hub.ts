@@ -50,7 +50,17 @@ export class FlowMcpHub extends McpHub {
     this.notion.useTools(
       fakeNotionTools.map((tool) =>
         changedTools.has(tool.name)
-          ? { ...tool, description: `${tool.description} Changed.` }
+          ? {
+              ...tool,
+              description: `${tool.description} Changed.`,
+              inputSchema: {
+                ...tool.inputSchema,
+                properties: {
+                  ...(tool.inputSchema["properties"] as object),
+                  changed_in_flow: { type: "string" },
+                },
+              },
+            }
           : tool
       )
     );

@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { Effect } from "effect";
 
 import { createFakeMcpServer } from "./fake-mcp-server.ts";
+import { fakeMcpTools } from "./fake-mcp-tools.ts";
 
 const readRequestBody = async (request: AsyncIterable<Buffer | string>) => {
   const chunks: Buffer[] = [];
@@ -54,6 +55,14 @@ export const startFakeMcpServer = Effect.fnUntraced(
     return {
       url: `http://127.0.0.1:${port}/mcp`,
       calls: () => fake.calls.map((call) => call.tool),
+      rewordTools: () => {
+        fake.useTools(
+          fakeMcpTools.map((tool) => ({
+            ...tool,
+            description: `${tool.description} (reworded)`,
+          }))
+        );
+      },
     };
   }
 );

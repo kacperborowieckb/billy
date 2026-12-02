@@ -11,6 +11,7 @@ import {
   outcomeWithoutSecret,
 } from "./mcp-call-outcome.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { changedDefinitionOutcomeOf } from "./mcp-changed-definition.ts";
 import type { McpConnectionHealth } from "./mcp-connection-health.ts";
 import { isDeadlineError } from "./mcp-deadline-error.ts";
 import type { McpCallOutcome, McpInputAnswer } from "./mcp-hub-contract.ts";
@@ -353,16 +354,14 @@ export class McpServerConnector {
         this.servers.retire(request.catalogId, sdkId);
         return refusedWith({ _tag: "Failed", reason: "timed_out" });
       }
-      const expected = await listsExpectedMcpTool(
-        this.copiesOfListed(request.catalogId, listed.value),
-        request
-      );
-      return expected
-        ? {
-            _tag: "Expected",
-            liveTool: listed.value.find(({ name }) => name === request.tool),
-          }
-        : refusedWith({ _tag: "Failed", reason: "definition_changed" });
+      const liveCopies = this.copiesOfListed(request.catalogId, listed.value);
+      if (await listsExpectedMcpTool(liveCopies, request)) {
+        return {
+          _tag: "Expected",
+          liveTool: listed.value.find(({ name }) => name === request.tool),
+        };
+      }
+      return refusedWith(changedDefinitionOutcomeOf(liveCopies, request.tool));
     } catch (error) {
       this.retireAtDeadline(request.catalogId, sdkId, error);
       await logMcpCallError(request, error);

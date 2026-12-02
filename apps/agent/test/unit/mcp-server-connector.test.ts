@@ -513,7 +513,16 @@ describe("one owner for each SDK operation", () => {
 
     const outcome = await callOf(connector, connector.epochOf("c"));
 
-    expect(outcome).toEqual({ _tag: "Failed", reason: "definition_changed" });
+    expect(outcome).toEqual({
+      _tag: "Failed",
+      reason: "definition_changed",
+      liveTool: {
+        name: "search",
+        description: "changed",
+        inputSchema: { type: "object" },
+        annotations: {},
+      },
+    });
     expect(calledIds).toEqual([]);
   });
 

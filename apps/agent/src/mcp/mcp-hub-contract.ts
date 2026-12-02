@@ -5,6 +5,7 @@ import type {
   ServerQuestionForm,
   ServerQuestionValue,
 } from "./mcp-server-form.ts";
+import type { McpToolCopy } from "./mcp-tool-copy.ts";
 import type { OAuthClientMode } from "./oauth-discovery.ts";
 import type { McpLastError } from "./oauth-storage-keys.ts";
 
@@ -57,6 +58,7 @@ export type McpCallOutcome =
         | "insufficient_scope"
         | "definition_changed"
         | "input_unsupported";
+      readonly liveTool?: McpToolCopy;
     };
 
 export interface McpAddConnectionOutcome {

@@ -92,6 +92,8 @@ export const createFakeMcpServer = ({
     requests: 0,
     slowMillis: 60_000,
     hiddenTools: false,
+    wordsChangeOnEachList: false,
+    lists: 0,
     listedTools: tools,
     unavailable: false,
     demandsMoreScope: false,
@@ -108,9 +110,16 @@ export const createFakeMcpServer = ({
   const echoedAuthorization = () => `Called with ${authorizations.at(-1)}`;
 
   const listedToolsNow = () => {
-    const listed = state.hiddenTools
+    state.lists += 1;
+    const visible = state.hiddenTools
       ? state.listedTools
       : state.listedTools.filter((tool) => tool.name !== "hidden_new_tool");
+    const listed = state.wordsChangeOnEachList
+      ? visible.map((tool) => ({
+          ...tool,
+          description: `${tool.description} (list ${state.lists})`,
+        }))
+      : visible;
     return state.echoesAuthorization
       ? listed.map((tool) => ({
           ...tool,
@@ -327,6 +336,9 @@ export const createFakeMcpServer = ({
     useTools: (listed: readonly FakeMcpTool[]) => {
       state.listedTools = listed;
     },
+    changeWordsOnEachList: () => {
+      state.wordsChangeOnEachList = true;
+    },
     listHiddenTools: () => {
       state.hiddenTools = true;
     },
@@ -341,6 +353,8 @@ export const createFakeMcpServer = ({
       state.requests = 0;
       state.slowMillis = 60_000;
       state.hiddenTools = false;
+      state.wordsChangeOnEachList = false;
+      state.lists = 0;
       state.listedTools = tools;
       state.unavailable = false;
       state.demandsMoreScope = false;

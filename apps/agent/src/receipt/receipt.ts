@@ -213,10 +213,14 @@ const succeededResults: ReadonlySet<ChangeResult> = new Set([
   "listed_as_saved",
 ]);
 
-const isFailedTry = (output: ToolOutput | undefined) =>
+const isFailedOrDeniedTry = (tool: AgentTool, output: ToolOutput | undefined) =>
   output !== undefined &&
   (output.type === "error-json" ||
-    (output.type === "error-text" && !isUnconfirmedToolMessage(output.value)));
+    (output.type === "error-text" && !isUnconfirmedToolMessage(output.value)) ||
+    (tool.fixesEveryTry &&
+      (output.type === "execution-denied" ||
+        (output.type === "json" &&
+          tool.changeResultOf(output.value) === "not_run"))));
 
 const failureMessageOf = (output: ToolOutput | undefined) =>
   output?.type === "error-text" ? output.value : "";
@@ -236,7 +240,7 @@ const isSameChange = (
   tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
 
 const isFixableChange = (tool: AgentTool, input: unknown) =>
-  tool.createsNew || tool.isUndoable(input);
+  tool.createsNew || tool.fixesEveryTry || tool.isUndoable(input);
 
 const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
   output?.type === "json" &&
@@ -261,7 +265,7 @@ const fixedTryCallIds = (
       const failedOutput = outputs.get(failed.toolCallId);
       const isFixedLater =
         tool !== undefined &&
-        isFailedTry(failedOutput) &&
+        isFailedOrDeniedTry(tool, failedOutput) &&
         isFixableChange(tool, failed.input) &&
         calls
           .slice(index + 1)
