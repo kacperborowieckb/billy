@@ -11,9 +11,16 @@ export const matchesQuery = (match: string) => sql`${notesFts} MATCH ${match}`;
 
 export const bestMatchFirst = sql`bm25(${notesFts})`;
 
-export const ftsMatchOf = (query: string) => {
+export interface FtsMatches {
+  readonly allWords: string;
+  readonly anyWord: string;
+}
+
+export const ftsMatchesOf = (query: string): FtsMatches | undefined => {
   const words = query.match(/[\p{L}\p{N}]+/gu);
-  return words === null
-    ? undefined
-    : words.map((word) => `"${word}"`).join(" OR ");
+  if (words === null) {
+    return undefined;
+  }
+  const quoted = words.map((word) => `"${word}"`);
+  return { allWords: quoted.join(" AND "), anyWord: quoted.join(" OR ") };
 };
