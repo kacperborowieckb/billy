@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
@@ -19,6 +19,7 @@ import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { ensureBrief } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeMetrics,
@@ -43,18 +44,15 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
     state.storage.sql.exec<Row>(query).toArray()
   );
 
-const idleInbox = async (ownerId: string) => {
-  await vi.waitFor(
-    async () =>
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT event_id FROM inbox_events WHERE state = 'pending'"
-        )
-      ).toEqual([]),
-    { timeout: 20_000 }
+const idleInbox = (ownerId: string) =>
+  advanceUntil(async () =>
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM inbox_events WHERE state = 'pending'"
+      )
+    ).toEqual([])
   );
-};
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
@@ -170,6 +168,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     storedSecond: () => '{"openLoopIds":[],"kinds":[]}',
   },
 ];
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();

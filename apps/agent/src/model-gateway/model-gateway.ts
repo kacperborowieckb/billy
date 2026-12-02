@@ -8,7 +8,11 @@ import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
 import type { DeniedRunObserver } from "./denied-run.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
-import { ModelAttemptTimeout, modelAttempts } from "./model-call-policy.ts";
+import {
+  ModelAttemptTimeout,
+  ModelRetryDelay,
+  modelAttempts,
+} from "./model-call-policy.ts";
 import { attemptTimedOut, modelCallErrorKindOf } from "./model-error-kind.ts";
 import type { ModelErrorKind } from "./model-error-kind.ts";
 import { ModelProvider } from "./model-provider.ts";
@@ -72,8 +76,6 @@ export interface ModelReply {
   readonly textTokensApartFromReasoning: number | undefined;
 }
 
-const firstRetryDelay = "1 second";
-
 const untappedRunObserverOf = (
   toolName: string,
   { ranWithoutTap }: TurnGate
@@ -116,6 +118,7 @@ const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
 
 interface ModelCallObserver {
   readonly attemptTimeoutMillis: number;
+  readonly firstRetryDelayMillis: number;
   readonly onCallStarted: () => void;
   readonly onCallFailed: (cause: unknown) => void;
 }
@@ -159,7 +162,12 @@ const toolLoopAgentOf = (
 
 const retryingModelCalls = (
   model: ResolvedRoute["model"],
-  { attemptTimeoutMillis, onCallStarted, onCallFailed }: ModelCallObserver
+  {
+    attemptTimeoutMillis,
+    firstRetryDelayMillis,
+    onCallStarted,
+    onCallFailed,
+  }: ModelCallObserver
 ): ResolvedRoute["model"] =>
   wrapLanguageModel({
     model,
@@ -179,7 +187,7 @@ const retryingModelCalls = (
           }),
           Effect.retry({
             times: modelAttempts - 1,
-            schedule: Schedule.exponential(firstRetryDelay),
+            schedule: Schedule.exponential(`${firstRetryDelayMillis} millis`),
           })
         );
         const outcome = await Effect.runPromise(
@@ -224,6 +232,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
   const provider = yield* ModelProvider;
   const ledger = yield* UsageLedger;
   const attemptTimeoutMillis = yield* ModelAttemptTimeout;
+  const firstRetryDelayMillis = yield* ModelRetryDelay;
 
   const recordUsage = (
     request: ModelRequest,
@@ -253,6 +262,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
         runPromise,
         modelCalls: {
           attemptTimeoutMillis,
+          firstRetryDelayMillis,
           onCallStarted: () => {
             failedCall = undefined;
             callStartedAt = clock.currentTimeMillisUnsafe();
