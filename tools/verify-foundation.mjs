@@ -76,7 +76,13 @@ const requireCurrentDoc = (path) => {
 
 for (const primitive of primitives) {
   requireText(primitive.id, "Primitive ID");
-  requireText(primitive.purpose, `${primitive.id} purpose`);
+  assert.ok(
+    Array.isArray(primitive.purpose) && primitive.purpose.length > 0,
+    `${primitive.id} purpose must be a list of sentences`
+  );
+  for (const sentence of primitive.purpose) {
+    requireText(sentence, `${primitive.id} purpose sentence`);
+  }
   assert.ok(
     Array.isArray(primitive.roots) && primitive.roots.length > 0,
     `${primitive.id} needs code roots`
