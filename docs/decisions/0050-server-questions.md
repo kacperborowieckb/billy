@@ -6,6 +6,8 @@ Date: 2026-11-29
 
 Issue [#341](https://github.com/kacperborowieckb/billy/issues/341). The repository owner chose a generic primitive in a design session on 2026-11-29, not a workaround for Google only. This record extends [0027](0027-actions-and-approval.md), [0036](0036-mcp-connections.md), and [0042](0042-confirmed-calls-and-failed-call-text.md). All rules of the named records stay in force.
 
+Extended: [0081](0081-live-test-fixes-507.md) gives the header of a Server Question after an approved call the Owner Summary of that Approval, with no id.
+
 ## Facts that the decision uses
 
 Read on 2026-11-29 from Google's elicitation guide, the Calendar MCP guide, and the MCP elicitation specification. No request to Google was made.

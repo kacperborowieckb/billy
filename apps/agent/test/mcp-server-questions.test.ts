@@ -4,6 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import type { FakeMcpCallParams } from "../control/fake-mcp-server.ts";
+import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
+import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
+import {
+  answerCalendarTool,
+  fakeCalendarEventIds,
+} from "../control/mcp-flow/fake-calendar.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import {
@@ -586,6 +592,39 @@ describe(
         { ...args, user_confirmed: true },
       ]);
       expect(deleteCalls().at(1)?.requestState).toBe("state-1");
+    });
+  }
+);
+
+describe(
+  "The header of a Server Question of a calendar delete",
+  { timeout: 30_000 },
+  () => {
+    it("names the event and its time, as the Approval line does, and shows no id", async () => {
+      fakeMcpServer.useTools(fakeCalendarTools);
+      fakeMcpServer.answerWith((tool, args, params) =>
+        tool === "delete_event"
+          ? askOnce(tool, args, params)
+          : answerCalendarTool(tool, args)
+      );
+      const { dentist } = fakeCalendarEventIds;
+      const { approval } = await askForCall(
+        9732,
+        mcpCallOf(calendarCatalogEntry.catalogId, "delete_event", {
+          eventId: dentist,
+        })
+      );
+
+      scriptModel([{ say: "Google Calendar asks you to confirm." }]);
+      const sentBefore = fakeTelegram.sent.length;
+      await pressApprove(9732, approval);
+      await waitForSentAfter(sentBefore, 2);
+
+      const header = fakeTelegram.sent.at(-1)?.body.text;
+      expect(header).toBe(
+        `This waits for your answer:\nGoogle Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\nGoogle Calendar asks: "Delete the event Lunch with Ana?"`
+      );
+      expect(header).not.toContain(dentist);
     });
   }
 );

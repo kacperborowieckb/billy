@@ -2,6 +2,8 @@ import { MockLanguageModelV4 } from "ai/test";
 import { Effect, Layer, Schema } from "effect";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
+import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
+import type { ReviewRequest } from "../src/auto-review/review-request.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import {
   ownerContextLabel,
@@ -598,7 +600,12 @@ export type ScriptedReview =
   | { readonly answer: "ask" | "refuse"; readonly reason: string }
   | { readonly text: string }
   | { readonly error: string }
-  | { readonly hang: true };
+  | { readonly hang: true }
+  | {
+      readonly answerTo: (
+        request: ReviewRequest
+      ) => Exclude<ScriptedReview, { readonly answerTo: unknown }>;
+    };
 
 const reviewScript: ScriptedReview[] = [];
 
@@ -615,11 +622,24 @@ const reviewTextOf = (review: ScriptedReview | undefined) => {
   return "text" in review ? review.text : JSON.stringify(review);
 };
 
+const decodeReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(ReviewRequestSchema)
+);
+
+export const reviewRequestsOf = () =>
+  fakeReviewerModel.doGenerateCalls.map(({ prompt }) =>
+    decodeReviewRequest(lastUserTextOf(prompt))
+  );
+
 export const fakeReviewerModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-reviewer-model",
   doGenerate: async (options) => {
-    const scripted = reviewScript.shift();
+    const next = reviewScript.shift();
+    const scripted =
+      next !== undefined && "answerTo" in next
+        ? next.answerTo(decodeReviewRequest(lastUserTextOf(options.prompt)))
+        : next;
     if (scripted !== undefined && "error" in scripted) {
       throw new Error(scripted.error);
     }
