@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Extended: [0079](0079-live-test-fixes-499.md) adds the fixed try of a tool that creates something and the end punctuation of quoted text in a line.
+
 Partly superseded: [0075](0075-write-classes.md) changes "What gets an item": in every run, an undoable local change that ran with no `allow` of Auto-review also gets a `done` item.
 
 Partly superseded: [#500](https://github.com/kacperborowieckb/billy/issues/500) changes "Undo" ("The item id", "The Turn Context Block", "The tool"): a change that the Owner asked for is also undoable in words, so the rule "only an item of a Receipt can be undone" is replaced (see "A change that the Owner asked for" under "Undo"). Where the item id rule below differs, that rule holds.
@@ -30,8 +32,6 @@ In every run, the case is `not_done`: a change that did not run. [0076](0076-sty
 - An action of a Choice that code did not start has no call, so it has no item. The Proposal message shows its state ([0060](0060-choice-with-several-actions.md)).
 - Each call with an item is one item. Code does not match calls by their input.
 - **A fixed try has no item** ([#497](https://github.com/kacperborowieckb/billy/issues/497)). A call of an undoable tool (0075) that failed gets no `not_done` item when a later call of the same run changed the same thing and succeeded. A success is a result of the case `ran`, `changed_nothing`, or `listed_as_saved`. A failed call is a call with an error result, so a call that the reviewer or the gate denied (`execution-denied`) keeps its item. A failed call with no later success keeps its item. Each tool declares what "the same thing" is: `close_open_loop` the Note id, `cancel_schedule` the Schedule id, `set_schedule` the Action, `mute_proactive_message` the whole input, and a tool of a single stored value (Quiet Hours, the Budget, the Identity Preset) always the same. A tool also says when a failure is a miss of its target, for example an id that no Note or active Schedule has. A failed call that missed its target is fixed by any later success of the same tool, because the usual failed try is a call with a wrong id and the fix names another id. A failed call of another kind (a past due time, a refused limit) is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
-- **A tool that creates something** ([#499](https://github.com/kacperborowieckb/billy/issues/499)). `capture_note` declares `createsNew`. A new Note has no target before it exists, so a failed `capture_note` call has no item when any later `capture_note` call of the same run succeeded, whatever its text. This covers the usual failed try of a forward in a Burst: the first call names no message and fails, the second names it. A failed call with no later success keeps its item. This extends the rule above for a tool that has no target and is not undoable.
-- **Quoted text in a line** ([#499](https://github.com/kacperborowieckb/billy/issues/499)). A text that code quotes in the middle of an Owner line loses its end punctuation and spaces (`.,;:!?`), so "Reminder cancelled: Call the dentist, Thu 10:00" has no "dentist.,".
 
 ### Form
 

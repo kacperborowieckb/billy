@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Extended: [0079](0079-live-test-fixes-499.md) answers a press at once while a Turn runs.
+
 Date: 2026-11-21
 
 Ticket [#147](https://github.com/kacperborowieckb/billy/issues/147) of spec [#139](https://github.com/kacperborowieckb/billy/issues/139). It builds on [0027](0027-actions-and-approval.md) and adds rules that 0027 does not give. All rules of 0027 stay in force.
@@ -14,7 +16,6 @@ Ticket [#147](https://github.com/kacperborowieckb/billy/issues/147) of spec [#13
 - **Quotes.** Code quotes each text in a summary as a JSON string. A quote or a line break in a text, for example in forwarded content, cannot end its quote and make a summary say something else.
 - **Opening drafts.** After the send, code makes `pending` only the drafts that the sent Approval messages show. Another draft of the same Turn Event, for example from an answer that a Restart dropped, stays `draft`. When Telegram refuses a later Approval message, the Delivery is `SendFailed`, and code opens no draft. Decision 0027 says that a failed send deletes the drafts; ticket [#145](https://github.com/kacperborowieckb/billy/issues/145) does that and settles the buttons that the Owner already sees.
 - **Summaries.** A summary writes the frozen input in plain words. It names the Notes and the Schedules of the call by their stored text when code can read them, and by their id when it cannot. The summary of `capture_note` shows the text that the call keeps: for a forwarded message, the forwarded text, not the model text.
-- **A press is answered at once ([#499](https://github.com/kacperborowieckb/billy/issues/499)).** A press is an `ApprovalAnswered` Event, and the Turn handles it, so a press during a long Turn waited for the end of that Turn with no sign. Now, when a Turn runs, the Personal Agent answers the press at once when it stores the Event, with the notice of a closed Approval (expired, withdrawn, already answered) when it is closed, else "Got it, working on it". The Personal Agent remembers the press id (in memory), and the later handling of the Event does not answer it again. The Approval still runs in a later Turn, so the order rules of Turns stay. A press while no Turn runs is answered by the Turn, as before. A Turn that runs long is not shortened by this change. The 99 second Turn of the live test (2026-12-02, "undo that event") was not traced: the log shows only that it started and ended, so its steps are unknown. The `runTurn` job is a scheduled callback of the Agents SDK, and a long one starves the other jobs of the object, but a press is an RPC call and not a job, so the acknowledgement does not wait for it. Detaching `runTurn` would break the order rules of Turns (one Turn at a time, the Approval run after the Turn), so this record does not detach it.
 
 ## Why
 
