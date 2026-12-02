@@ -14,7 +14,7 @@ import { traceRetentionAlarmAt } from "../tracing/trace-retention.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { earlierOf } from "./outcome-alarm-queries.ts";
 import { promptOriginOf } from "./prompt-origin.ts";
-import { columnsOfAction } from "./schedule-action.ts";
+import { actionColumnOfTag, columnsOfAction } from "./schedule-action.ts";
 import { makeScheduleMoves } from "./schedule-moves.ts";
 import { makeScheduleQueries } from "./schedule-queries.ts";
 import type { ScheduleRow } from "./schedule-queries.ts";
@@ -39,6 +39,14 @@ export interface ScheduleUndoRequest {
   readonly scheduleId: string;
   readonly changedAt: string;
   readonly eventId: string;
+}
+
+export interface ScheduleRestoreRequest {
+  readonly scheduleId: string;
+  readonly cancelledAt: string;
+  readonly eventId: string;
+  readonly activeScheduledTaskLimit?: number | undefined;
+  readonly activeAgentScheduleLimit?: number | undefined;
 }
 
 export interface AlarmClock {
@@ -205,6 +213,55 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const cancelIfUnchanged = (request: ScheduleUndoRequest) =>
     rearmedTransaction(cancelUnchanged(request));
 
+  const isUnchangedSinceCancel = Effect.fnUntraced(
+    function* isUnchangedSinceCancel({
+      scheduleId,
+      cancelledAt,
+    }: Pick<ScheduleRestoreRequest, "scheduleId" | "cancelledAt">) {
+      const cancelled = yield* queries.cancelledRowById(scheduleId);
+      const now = yield* DateTime.now;
+      return (
+        Option.isSome(cancelled) &&
+        cancelled.value.changedAt === cancelledAt &&
+        DateTime.isGreaterThan(
+          DateTime.makeUnsafe(cancelled.value.nextDueAt),
+          now
+        )
+      );
+    }
+  );
+
+  const restoreCancelled = Effect.fnUntraced(function* restoreCancelled(
+    request: ScheduleRestoreRequest
+  ) {
+    const cancelled = yield* queries.cancelledRowById(request.scheduleId);
+    if (Option.isNone(cancelled) || !(yield* isUnchangedSinceCancel(request))) {
+      return Option.none<Schedule>();
+    }
+    if (cancelled.value.setBy === "agent") {
+      yield* queries.requireRoomForAgentSchedule(
+        request.activeAgentScheduleLimit
+      );
+    } else if (cancelled.value.action === actionColumnOfTag("RunPrompt")) {
+      yield* requireRoomForScheduledTask(request.activeScheduledTaskLimit);
+    }
+    const restored = yield* queries.updateCancelled(request.scheduleId, {
+      state: "active",
+      changedAt: DateTime.formatIso(yield* DateTime.now),
+    });
+    if (Option.isSome(restored)) {
+      yield* journal.append({
+        _tag: "ScheduleChanged",
+        eventId: request.eventId,
+        scheduleId: request.scheduleId,
+      });
+    }
+    return yield* withLinks(restored);
+  });
+
+  const restoreIfUnchanged = (request: ScheduleRestoreRequest) =>
+    rearmedTransaction(restoreCancelled(request));
+
   const completeDue = Effect.fnUntraced(function* completeDue(
     scheduleId: string,
     dueAt: string,
@@ -276,6 +333,8 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     cancel,
     cancelIfUnchanged,
     isUnchangedSinceSet,
+    isUnchangedSinceCancel,
+    restoreIfUnchanged,
     complete,
     hold,
     moveRepeatingToTimeZone,

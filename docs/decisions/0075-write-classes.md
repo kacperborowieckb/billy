@@ -6,7 +6,7 @@ Partly superseded: [0077](0077-follow-up-focus.md) changes "An undoable local ch
 
 Date: 2026-12-01
 
-Issue [#457](https://github.com/kacperborowieckb/billy/issues/457), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0027](0027-actions-and-approval.md), [0039](0039-auto-review.md), [0071](0071-receipts.md), [0072](0072-prompt-origin-and-agent-run-tools.md), and [0076](0076-style-writer.md).
+Issues [#457](https://github.com/kacperborowieckb/billy/issues/457) and [#497](https://github.com/kacperborowieckb/billy/issues/497), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0027](0027-actions-and-approval.md), [0039](0039-auto-review.md), [0071](0071-receipts.md), [0072](0072-prompt-origin-and-agent-run-tools.md), and [0076](0076-style-writer.md).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
@@ -67,6 +67,10 @@ In every run, an undoable local change that ran with no `allow` gets a `done` it
 
 Each undoable local change that ran has an `untapped_call` point with the path `undoable_change`, also when the reviewer allowed it.
 
+### A cancel of a Schedule
+
+[#497](https://github.com/kacperborowieckb/billy/issues/497) adds `cancel_schedule` to the undoable tools. A cancel of an active Schedule (a Reminder or a Scheduled Task) stores the inverse `RestoreSchedule` ([0071](0071-receipts.md), "Undo"), so in an `untrusted` run it runs with no tap, and no answer of the reviewer stops it. The rules of this record hold for it: `allow` means that the Owner asked, so the cancel gets no item. Each other answer gives a `done` item, whose line is "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>" and not "Done: 1 change to a Schedule". It counts toward the limit. The owner chose this over a Proposal on 2026-12-02. A cancel does not send, delete data of the Owner, pay, or change a permission, so no Schedule keeps a tap for it. A Schedule that waits for a tap for another reason keeps it because of its own tool or Approval rule, which this record does not change.
+
 ## Why
 
 A personal agent reads outside text all the time, so an `untrusted` run is the normal state. A rule that asks for a change that the Owner can undo makes the Owner tap for normal requests, and the rule of a Side Session dropped such a change. The Receipt shows the Owner what ran, and the limit bounds what one run can do with an instruction from outside. A Standing Instruction keeps its old rules, because a later run obeys it. The reviewer does not decide for an undoable change, so the call does not wait for it, and only a Receipt depends on its answer.
@@ -83,7 +87,7 @@ A personal agent reads outside text all the time, so an `untrusted` run is the n
 
 - A Proactive Turn that fails sends no message ([0019](0019-proactivity.md)), so the Owner gets no line for a change that ran in it.
 - A refused call of an answer that a reset or a Restart drops gets no line, as [0071](0071-receipts.md) gives for each denial of such an answer. It stays in the count. So the limit can stop a later change while the message does not name those refused calls. A line for them needs the second record of calls that 0071 rejects.
-- A "Done" line names only the kind of change, not its target. Undo and its lines come with [#459](https://github.com/kacperborowieckb/billy/issues/459).
+- A "Done" line names only the kind of change, not its target, except the line of a cancel of a Schedule, which names the text of a Reminder. Undo and its lines come with [#459](https://github.com/kacperborowieckb/billy/issues/459).
 - The text of a Reminder and the kind of a mute are free text that outside text can reach. They are not Standing Instructions, and later reads of them carry no Untrusted Content marker.
 - The AI SDK decides each call of one model step before it runs one of them. So in a step with more changes than the limit, the first changes of the step also start only after the reviews that decide the later ones. The Delivery waits for those reviews in each case.
 - Reviews of one run can start before an earlier one records its tokens, so a run can pass the daily budget of the reviewer by a few reviews.

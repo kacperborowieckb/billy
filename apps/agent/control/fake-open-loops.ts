@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 
 export const fakeTodoPrefix = "todo: ";
 export const fakeDonePrefix = "done: ";
+export const fakeDoneAfterWrongIdPrefix = "done after wrong id: ";
 export const fakeWhatIsOpen = "what is open?";
 
 const OpenLoopSchema = Schema.Struct({ kind: Schema.String });
@@ -52,6 +53,7 @@ const say = (content: string) => ({ role: "assistant", content });
 export const isFakeOpenLoopMessage = (ownerText: string) =>
   ownerText.startsWith(fakeTodoPrefix) ||
   ownerText.startsWith(fakeDonePrefix) ||
+  ownerText.startsWith(fakeDoneAfterWrongIdPrefix) ||
   ownerText === fakeWhatIsOpen;
 
 const fakeTodoMessage = (ownerText: string, toolResult: string | undefined) => {
@@ -81,8 +83,12 @@ const fakeWhatIsOpenMessage = (toolResult: string | undefined) => {
     : say("Sorry, I could not look.");
 };
 
-const fakeDoneMessage = (ownerText: string, toolResult: string | undefined) => {
-  const words = ownerText.slice(fakeDonePrefix.length);
+const fakeDoneMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  prefix: string
+) => {
+  const words = ownerText.slice(prefix.length);
   if (toolResult === undefined) {
     return toolCall("list_open_loops", {});
   }
@@ -107,6 +113,23 @@ const fakeDoneMessage = (ownerText: string, toolResult: string | undefined) => {
     : say("Sorry, I could not close it.");
 };
 
+const unknownNoteId = "note-that-does-not-exist";
+
+const fakeDoneAfterWrongIdMessage = (
+  ownerText: string,
+  toolResult: string | undefined
+) =>
+  toolResult === undefined
+    ? toolCall("close_open_loop", { noteId: unknownNoteId, reason: "done" })
+    : fakeDoneMessage(
+        ownerText,
+        Option.isSome(decodeListed(toolResult)) ||
+          Option.isSome(decodeClosed(toolResult))
+          ? toolResult
+          : undefined,
+        fakeDoneAfterWrongIdPrefix
+      );
+
 export const fakeOpenLoopMessage = (
   ownerText: string,
   toolResult: string | undefined
@@ -114,8 +137,11 @@ export const fakeOpenLoopMessage = (
   if (ownerText.startsWith(fakeTodoPrefix)) {
     return fakeTodoMessage(ownerText, toolResult);
   }
+  if (ownerText.startsWith(fakeDoneAfterWrongIdPrefix)) {
+    return fakeDoneAfterWrongIdMessage(ownerText, toolResult);
+  }
   if (ownerText.startsWith(fakeDonePrefix)) {
-    return fakeDoneMessage(ownerText, toolResult);
+    return fakeDoneMessage(ownerText, toolResult, fakeDonePrefix);
   }
   return fakeWhatIsOpenMessage(toolResult);
 };

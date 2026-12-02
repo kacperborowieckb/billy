@@ -19,6 +19,7 @@ import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
   ChangeResult,
   DeclaredChange,
+  DoneItem,
   SavedItem,
   UndoneItem,
 } from "../receipt/tool-change.ts";
@@ -89,6 +90,7 @@ export type RecordedToolDefinition<
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
   readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
+  readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
   readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
 };
 
@@ -208,6 +210,9 @@ export const recordedTool = <
     ...(definition.savedItemsOf === undefined
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
+    ...(definition.doneItemOf === undefined
+      ? {}
+      : { doneItemOf: definition.doneItemOf }),
     ...(definition.undoneItemsOf === undefined
       ? {}
       : { undoneItemsOf: definition.undoneItemsOf }),

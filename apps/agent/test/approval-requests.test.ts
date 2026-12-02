@@ -166,7 +166,6 @@ const gatedInputsOf = ({
 }): Readonly<Record<string, Record<string, unknown>>> => ({
   [setScheduleToolName]: scheduledTaskInput,
   [changeScheduleToolName]: { scheduleId, localDueTime: "2099-11-27T10:00" },
-  [cancelScheduleToolName]: { scheduleId },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
   [updateProfileToolName]: {
     action: "add",
@@ -180,6 +179,7 @@ const gatedInputsOf = ({
 });
 
 const undoableToolNames = [
+  cancelScheduleToolName,
   closeOpenLoopToolName,
   quietHoursToolName,
   proactiveMessageBudgetToolName,
@@ -426,7 +426,10 @@ describe("Approval for a forwarded message", () => {
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
       { callTool: setScheduleToolName, times: 2, input: scheduledTaskInput },
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
+      {
+        callTool: changeScheduleToolName,
+        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+      },
       { say: "Three things wait for you." },
     ]);
 
@@ -441,7 +444,7 @@ describe("Approval for a forwarded message", () => {
         "These wait for your Approval:",
         `1. ${scheduledTaskSummary}`,
         `2. ${scheduledTaskSummary}`,
-        `3. Cancel Reminder "${seededReminderText}"`,
+        `3. Change Reminder "${seededReminderText}" due Fri 27 Nov 2099, 10:00`,
       ].join("\n")
     );
     expect(request?.body.reply_markup?.inline_keyboard).toEqual(

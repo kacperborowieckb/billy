@@ -40,6 +40,9 @@ export const makeScheduleQueries = Effect.fnUntraced(
     const activeRow = (scheduleId: string) =>
       and(ownRow(scheduleId), eq(schedules.state, "active"));
 
+    const cancelledRow = (scheduleId: string) =>
+      and(ownRow(scheduleId), eq(schedules.state, "cancelled"));
+
     const dueRow = (scheduleId: string, dueAt: string) =>
       and(activeRow(scheduleId), eq(schedules.nextDueAt, dueAt));
 
@@ -126,6 +129,13 @@ export const makeScheduleQueries = Effect.fnUntraced(
         .select()
         .from(schedules)
         .where(activeRow(scheduleId))
+        .pipe(Effect.map(firstOf));
+
+    const cancelledRowById = (scheduleId: string) =>
+      database
+        .select()
+        .from(schedules)
+        .where(cancelledRow(scheduleId))
         .pipe(Effect.map(firstOf));
 
     const dueRowById = (scheduleId: string, dueAt: string) =>
@@ -230,6 +240,14 @@ export const makeScheduleQueries = Effect.fnUntraced(
         .returning()
         .pipe(Effect.map(firstOf));
 
+    const updateCancelled = (scheduleId: string, values: ScheduleRowValues) =>
+      database
+        .update(schedules)
+        .set(values)
+        .where(cancelledRow(scheduleId))
+        .returning()
+        .pipe(Effect.map(firstOf));
+
     const updateDue = (
       scheduleId: string,
       dueAt: string,
@@ -249,6 +267,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       byId,
       agentPromptScheduleId,
       activeRowById,
+      cancelledRowById,
       dueRowById,
       findByRequest,
       earliestAlarmAt,
@@ -257,6 +276,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       activeRepeatingOutsideZone,
       insert,
       updateActive,
+      updateCancelled,
       updateDue,
     };
   }

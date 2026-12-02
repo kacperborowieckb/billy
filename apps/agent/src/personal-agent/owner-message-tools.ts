@@ -262,6 +262,8 @@ const callToolsOf = (
         profile,
         journal,
         defaultQuietHours: behavior.quietHours,
+        maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
+        maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,
         progress,
         redactor,
       },

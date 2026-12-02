@@ -75,6 +75,7 @@ const itemFields = {
   connection: Schema.String,
   ownerLine: Schema.String,
   callId: Schema.optionalKey(Schema.String),
+  listedAs: Schema.optionalKey(Schema.String),
 };
 
 const ReceiptItemSchema = Schema.Union([
@@ -169,15 +170,22 @@ const outcomeItemsOfCall = (
 ): readonly ReceiptItem[] => {
   const itemCase = caseOfOutput(tool, output);
   const change = tool.changeOf(call.input);
-  return itemCase === undefined || change === undefined
-    ? []
-    : [
-        {
-          case: itemCase,
-          ...meteredItemOf(call),
-          ownerLine: `${labelOfCase[itemCase]}: 1 ${change.words}`,
-        },
-      ];
+  if (itemCase === undefined || change === undefined) {
+    return [];
+  }
+  const named =
+    itemCase === "done" && output.type === "json"
+      ? tool.doneItemOf(output.value)
+      : undefined;
+  return [
+    {
+      case: itemCase,
+      ...meteredItemOf(call),
+      ownerLine:
+        named?.ownerLine ?? `${labelOfCase[itemCase]}: 1 ${change.words}`,
+      ...(named === undefined ? {} : { listedAs: named.listedAs }),
+    },
+  ];
 };
 
 const itemsOfCall = (
@@ -195,6 +203,45 @@ const itemsOfCall = (
       ];
 };
 
+const succeededResults: ReadonlySet<ChangeResult> = new Set([
+  "ran",
+  "changed_nothing",
+  "listed_as_saved",
+]);
+
+const isFailedTry = (output: ToolOutput | undefined) =>
+  output !== undefined &&
+  (output.type === "error-json" ||
+    (output.type === "error-text" && !isUnconfirmedToolMessage(output.value)));
+
+const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
+  output?.type === "json" &&
+  succeededResults.has(tool.changeResultOf(output.value));
+
+const fixedTryCallIds = (
+  tools: AgentTools,
+  calls: readonly ToolCallPart[],
+  outputs: ReadonlyMap<string, ToolOutput>
+) =>
+  new Set(
+    calls.flatMap((failed, index) => {
+      const tool = toolNamed(tools, failed.toolName);
+      const isFixedLater =
+        tool !== undefined &&
+        isFailedTry(outputs.get(failed.toolCallId)) &&
+        tool.isUndoable(failed.input) &&
+        calls
+          .slice(index + 1)
+          .some(
+            (later) =>
+              later.toolName === failed.toolName &&
+              tool.isUndoable(later.input) &&
+              isSucceededChange(tool, outputs.get(later.toolCallId))
+          );
+      return isFixedLater ? [failed.toolCallId] : [];
+    })
+  );
+
 const itemsOfCase = (items: readonly ReceiptItem[], itemCase: ReceiptCase) =>
   items.filter((item) => item.case === itemCase);
 
@@ -204,14 +251,14 @@ export const receiptItemsOf = (
   scope: ReceiptScope
 ) => {
   const outputs = toolOutputsOf(steps);
-  const items = steps.flatMap((message) =>
-    assistantPartsOf(message)
-      .filter(isToolCall)
-      .flatMap((call) =>
-        itemsOfCall(tools, call, outputs.get(call.toolCallId)).filter((item) =>
-          namesItem(scope, call, item)
-        )
-      )
+  const calls = steps.flatMap((message) =>
+    assistantPartsOf(message).filter(isToolCall)
+  );
+  const fixedTries = fixedTryCallIds(tools, calls, outputs);
+  const items = calls.flatMap((call) =>
+    itemsOfCall(tools, call, outputs.get(call.toolCallId)).filter(
+      (item) => namesItem(scope, call, item) && !fixedTries.has(call.toolCallId)
+    )
   );
   return receiptCases.flatMap((itemCase) => itemsOfCase(items, itemCase));
 };

@@ -36,6 +36,8 @@ export const changing = (words: ChangeWords): ToolChange => ({ words });
 
 export const changingNothing = (): ToolChange | undefined => undefined;
 
+export const namingNoItem = (): DoneItem | undefined => undefined;
+
 const saysThatNothingChanged = Schema.is(
   Schema.Union([
     Schema.Struct({ changed: Schema.Literal(false) }),
@@ -53,6 +55,11 @@ export interface SavedItem {
   readonly savedAs: string;
 }
 
+export interface DoneItem {
+  readonly ownerLine: string;
+  readonly listedAs: string;
+}
+
 export interface UndoneItem {
   readonly ownerLine: string;
   readonly undoneAs: string;
@@ -63,6 +70,7 @@ export interface ChangeReport {
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
+  readonly doneItemOf: (output: unknown) => DoneItem | undefined;
   readonly undoneItemsOf: (output: unknown) => readonly UndoneItem[];
 }
 
@@ -70,11 +78,13 @@ export const changeReportOf = ({
   changeOf = changingNothing,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
+  doneItemOf = namingNoItem,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
   changeOf,
   changeResultOf,
   savedItemsOf,
+  doneItemOf,
   undoneItemsOf,
 });
 
