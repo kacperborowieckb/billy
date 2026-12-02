@@ -45,6 +45,7 @@ type GateBehavior = Pick<
   | "proactiveDailyCostBudgetUsd"
   | "unknownCostUsdPerMillionInputTokens"
   | "unknownCostUsdPerMillionOutputTokens"
+  | "unknownCostUsdForCallWithNoTokens"
 >;
 
 type GatedSchedule = Pick<Schedule, "openLoopIds" | "scheduleId">;

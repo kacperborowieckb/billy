@@ -410,6 +410,30 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     ]);
   });
 
+  it("counts a model call with no token counts at a fixed charge, so repeated calls use up the Budget", async () => {
+    const ownerId = await ownerWithBrief(9898);
+    await sqlIn(
+      ownerId,
+      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id) VALUES (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded')",
+      ...Array.from({ length: 4 }, () => [
+        ownerId,
+        DateTime.formatIso(DateTime.nowUnsafe()),
+      ]).flat()
+    );
+    await addFollowUp(ownerId, "follow-up-8");
+    const callsBefore = modelCalls();
+
+    await fireFollowUp(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await followUpState(ownerId)).toBe("done")
+    );
+    expect(modelCalls()).toBe(callsBefore);
+    expect(await foldTraces(ownerId)).toMatchObject([
+      { reason: "cost_budget", budget: 1, used: 1 },
+    ]);
+  });
+
   it("still runs the Brief", async () => {
     const ownerId = await ownerWithBrief(9806);
     await seedProactiveCost(ownerId, 1.5);

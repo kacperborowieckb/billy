@@ -19,6 +19,7 @@ export const costSpentTodayUsd = Effect.fnUntraced(function* costSpentTodayUsd(
     | "defaultTimeZone"
     | "unknownCostUsdPerMillionInputTokens"
     | "unknownCostUsdPerMillionOutputTokens"
+    | "unknownCostUsdForCallWithNoTokens"
   >
 ) {
   const ledger = yield* UsageLedger;

@@ -24,6 +24,7 @@ export interface BehaviorConfig {
   readonly proactiveDailyCostBudgetUsd: number;
   readonly unknownCostUsdPerMillionInputTokens: number;
   readonly unknownCostUsdPerMillionOutputTokens: number;
+  readonly unknownCostUsdForCallWithNoTokens: number;
   readonly proactiveResponseWindowMillis: number;
   readonly proactiveMessageBudget: number;
   readonly proactiveMergeWindowMillis: number;
@@ -74,6 +75,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   proactiveDailyCostBudgetUsd: 1,
   unknownCostUsdPerMillionInputTokens: 2,
   unknownCostUsdPerMillionOutputTokens: 10,
+  unknownCostUsdForCallWithNoTokens: 0.25,
   proactiveResponseWindowMillis: 24 * 60 * 60 * 1000,
   proactiveMessageBudget: 3,
   proactiveMergeWindowMillis: 30 * 60 * 1000,

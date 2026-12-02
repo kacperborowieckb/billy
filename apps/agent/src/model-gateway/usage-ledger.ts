@@ -47,6 +47,7 @@ export type UsageRecord = typeof UsageRecordSchema.Type;
 export interface UnknownCostPrices {
   readonly unknownCostUsdPerMillionInputTokens: number;
   readonly unknownCostUsdPerMillionOutputTokens: number;
+  readonly unknownCostUsdForCallWithNoTokens: number;
 }
 
 export interface UsageSource {
@@ -117,12 +118,13 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       {
         unknownCostUsdPerMillionInputTokens,
         unknownCostUsdPerMillionOutputTokens,
+        unknownCostUsdForCallWithNoTokens,
       }: UnknownCostPrices
     ) =>
       database
         .select({
           spent: sum(
-            sql`coalesce(${modelUsage.costUsd}, (coalesce(${modelUsage.inputTokens}, 0) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0)`
+            sql`coalesce(${modelUsage.costUsd}, case when ${modelUsage.inputTokens} is null and ${modelUsage.outputTokens} is null then ${unknownCostUsdForCallWithNoTokens} else (coalesce(${modelUsage.inputTokens}, 0) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
           ),
         })
         .from(modelUsage)
