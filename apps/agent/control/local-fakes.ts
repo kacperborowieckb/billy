@@ -5,6 +5,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Effect, Queue, Schema } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
+import {
+  AnthropicMessagesBodySchema,
+  anthropicMessageOf,
+  chatCompletionOfMessages,
+} from "./fake-anthropic-messages.ts";
 import { fakeAssistantMessage } from "./fake-assistant-message.ts";
 import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
@@ -64,7 +69,13 @@ const headerValue = (request: IncomingMessage, name: string) => {
 
 const sendMessagePath = /^\/telegram\/bot[^/]+\/sendMessage$/u;
 const chatCompletionsPath = "/ai-gateway/chat/completions";
+const messagesPath = "/ai-gateway/messages";
 const unavailableModelPrefix = "model unavailable: ";
+
+const sendUnavailable = (response: ServerResponse) =>
+  sendJson(response, 429, {
+    error: { message: "The fake model is unavailable for this message" },
+  });
 
 export interface LocalFakesOptions {
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
@@ -136,18 +147,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     );
   };
 
-  const answerChatCompletion = (
-    request: IncomingMessage,
-    body: unknown,
-    response: ServerResponse
-  ) => {
-    const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
+  const modelAnswerOf = (request: IncomingMessage, completion: Completion) => {
     const ownerText = lastOwnerText(completion.messages);
     modelRequestOwnerTexts.push(ownerText);
     if (ownerText.startsWith(unavailableModelPrefix)) {
-      sendJson(response, 429, {
-        error: { message: "The fake model is unavailable for this message" },
-      });
       return;
     }
     const message = answerOf(completion);
@@ -158,9 +161,23 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
       collectLogPayload: headerValue(request, "cf-aig-collect-log-payload"),
       skipCache: headerValue(request, "cf-aig-skip-cache"),
       sessionAffinity: headerValue(request, "x-session-affinity"),
-      lastUserMessage: lastOwnerText(completion.messages),
+      lastUserMessage: ownerText,
       toolCalls: toolCallNamesOf(message),
     });
+    return message;
+  };
+
+  const answerChatCompletion = (
+    request: IncomingMessage,
+    body: unknown,
+    response: ServerResponse
+  ) => {
+    const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
+    const message = modelAnswerOf(request, completion);
+    if (message === undefined) {
+      sendUnavailable(response);
+      return;
+    }
     sendJson(response, 200, {
       id: `fake-completion-${modelCalls.length}`,
       object: "chat.completion",
@@ -175,6 +192,30 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
       ],
       usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
     });
+  };
+
+  const answerMessages = (
+    request: IncomingMessage,
+    body: unknown,
+    response: ServerResponse
+  ) => {
+    const completion = chatCompletionOfMessages(
+      Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body)
+    );
+    const message = modelAnswerOf(request, completion);
+    if (message === undefined) {
+      sendUnavailable(response);
+      return;
+    }
+    sendJson(
+      response,
+      200,
+      anthropicMessageOf({
+        id: `fake-message-${modelCalls.length}`,
+        model: completion.model,
+        message,
+      })
+    );
   };
 
   const server = createServer(async (request, response) => {
@@ -197,6 +238,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
       }
       if (request.url === chatCompletionsPath) {
         answerChatCompletion(request, body, response);
+        return;
+      }
+      if (request.url === messagesPath) {
+        answerMessages(request, body, response);
         return;
       }
       sendJson(response, 404, { ok: false, description: "Not Found" });

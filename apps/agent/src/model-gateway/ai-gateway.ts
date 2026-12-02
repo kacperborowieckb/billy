@@ -1,3 +1,4 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
 import { Effect, Layer, Schema } from "effect";
@@ -5,8 +6,9 @@ import { Effect, Layer, Schema } from "effect";
 import type { OwnerId } from "../owner-id.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { ModelProvider } from "./model-provider.ts";
+import type { ResolvedRoute } from "./model-provider.ts";
 import { routeOf } from "./model-routes.ts";
-import type { ModelRouteTable } from "./model-routes.ts";
+import type { AnthropicRoute, ModelRouteTable } from "./model-routes.ts";
 
 export interface AiGatewayConfig {
   readonly url: string;
@@ -24,7 +26,9 @@ export interface ModelCredentials {
   readonly billing: BillingMode;
 }
 
-const providerName = "cloudflare-ai-gateway";
+const openAiProviderName = "cloudflare-ai-gateway";
+
+export const anthropicDefaultMaxOutputTokens = 16_000;
 
 const billingHeaders = (billing: BillingMode): Record<string, string> =>
   billing === "byok" ? { "cf-aig-no-wholesale": "true" } : {};
@@ -50,6 +54,67 @@ export const aiGatewayHeaders = (
   ...billingHeaders(credentials.billing),
 });
 
+interface GatewayConnection {
+  readonly config: AiGatewayConfig;
+  readonly credentials: ModelCredentials;
+  readonly headers: Record<string, string>;
+}
+
+const fetchOption = (config: AiGatewayConfig) =>
+  config.fetch === undefined ? {} : { fetch: config.fetch };
+
+const openAiFormatModels = ({
+  config,
+  credentials,
+  headers,
+}: GatewayConnection) => {
+  const provider = createOpenAICompatible({
+    name: openAiProviderName,
+    baseURL: config.url,
+    apiKey: credentials.token,
+    headers,
+    includeUsage: true,
+    ...fetchOption(config),
+  });
+  return (model: string, reasoningEffort: ResolvedRoute["reasoningEffort"]) =>
+    wrapLanguageModel({
+      model: provider.chatModel(model),
+      middleware: defaultSettingsMiddleware({
+        settings: {
+          providerOptions: { [openAiProviderName]: { reasoningEffort } },
+        },
+      }),
+    });
+};
+
+const anthropicFormatModels = ({
+  config,
+  credentials,
+  headers,
+}: GatewayConnection) => {
+  const provider = createAnthropic({
+    baseURL: config.url,
+    authToken: credentials.token,
+    headers,
+    ...fetchOption(config),
+  });
+  return ({ model, reasoningEffort }: AnthropicRoute) =>
+    wrapLanguageModel({
+      model: provider.languageModel(model),
+      middleware: defaultSettingsMiddleware({
+        settings: {
+          maxOutputTokens: anthropicDefaultMaxOutputTokens,
+          providerOptions: {
+            anthropic: {
+              effort: reasoningEffort,
+              cacheControl: { type: "ephemeral", ttl: "1h" },
+            },
+          },
+        },
+      }),
+    });
+};
+
 export const aiGatewayModelProvider = (
   config: AiGatewayConfig,
   credentials: ModelCredentials,
@@ -58,30 +123,25 @@ export const aiGatewayModelProvider = (
   Layer.effect(
     ModelProvider,
     Effect.map(sessionAffinityOf(ownerId), (sessionAffinity) => {
-      const provider = createOpenAICompatible({
-        name: providerName,
-        baseURL: config.url,
-        apiKey: credentials.token,
+      const connection: GatewayConnection = {
+        config,
+        credentials,
         headers: aiGatewayHeaders(config.gatewayId, credentials, {
           ownerId,
           sessionAffinity,
         }),
-        includeUsage: true,
-        ...(config.fetch === undefined ? {} : { fetch: config.fetch }),
-      });
+      };
+      const openAiModelOf = openAiFormatModels(connection);
+      const anthropicModelOf = anthropicFormatModels(connection);
       return {
-        route: (task) => {
-          const { model, reasoningEffort } = routeOf(config.routes, task);
+        route: (task): ResolvedRoute => {
+          const route = routeOf(config.routes, task);
           return {
-            reasoningEffort,
-            model: wrapLanguageModel({
-              model: provider.chatModel(model),
-              middleware: defaultSettingsMiddleware({
-                settings: {
-                  providerOptions: { [providerName]: { reasoningEffort } },
-                },
-              }),
-            }),
+            reasoningEffort: route.reasoningEffort,
+            model:
+              route.format === "anthropic"
+                ? anthropicModelOf(route)
+                : openAiModelOf(route.model, route.reasoningEffort),
           };
         },
       };

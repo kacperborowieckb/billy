@@ -11,6 +11,7 @@
     "verify": "pnpm typecheck && pnpm control map --check && pnpm test && pnpm control mcp-flow && pnpm control bundle"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.105",
     "@ai-sdk/openai-compatible": "^3.0.92",
     "@cfworker/json-schema": "4.1.6",
     "@effect/sql-d1": "4.1.4",

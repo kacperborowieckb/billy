@@ -2,7 +2,7 @@ import { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { env } from "cloudflare:test";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
-import { Effect, Exit, Layer, Schema } from "effect";
+import { Effect, Exit, Layer, Option, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
 import {
   aiGatewayHeaders,
   aiGatewayModelProvider,
+  anthropicDefaultMaxOutputTokens,
 } from "../src/model-gateway/ai-gateway.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
@@ -42,6 +43,31 @@ const chatCompletion = {
   usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
 };
 
+const anthropicMessage = {
+  id: "msg_1",
+  type: "message",
+  role: "assistant",
+  model: "claude-sonnet-5-5",
+  content: [{ type: "text", text: "Hi there" }],
+  stop_reason: "end_turn",
+  stop_sequence: null,
+  usage: {
+    input_tokens: 10,
+    output_tokens: 2,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 9000,
+  },
+};
+
+const flash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+
+const openAiRoutes: ModelRouteTable = {
+  primary: { format: "openai", model: flash, reasoningEffort: "high" },
+  secondary: { format: "openai", model: flash, reasoningEffort: "high" },
+  reviewer: { format: "openai", model: flash, reasoningEffort: "high" },
+  tasks: env.MODEL_ROUTES.tasks,
+};
+
 useFakeClock();
 
 describe("Model Gateway transport", () => {
@@ -57,14 +83,17 @@ describe("Model Gateway transport", () => {
         gatewayId: "assistant",
         routes: {
           primary: {
+            format: "openai",
             model: "anthropic/claude-sonnet-5-5",
             reasoningEffort: "none",
           },
           secondary: {
+            format: "openai",
             model: "anthropic/claude-opus-5-5",
             reasoningEffort: "low",
           },
           reviewer: {
+            format: "openai",
             model: "anthropic/claude-opus-5-5",
             reasoningEffort: "medium",
           },
@@ -146,7 +175,7 @@ describe("Model Gateway transport", () => {
             {
               url: "https://gateway.example/compat",
               gatewayId: "assistant",
-              routes: env.MODEL_ROUTES,
+              routes: openAiRoutes,
               fetch: recordingFetch,
             },
             { token: "gateway-token", billing: "unified-billing" },
@@ -180,34 +209,134 @@ describe("Model Gateway transport", () => {
     }
   });
 
+  it("calls a Claude route in the Anthropic format, with automatic prompt caching for one hour and its effort", async () => {
+    const requests: Request[] = [];
+    const recordingFetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      return Promise.resolve(Response.json(anthropicMessage));
+    };
+    const claude = {
+      format: "anthropic",
+      model: "anthropic/claude-sonnet-5.5",
+      reasoningEffort: "medium",
+    } as const;
+    const provider = aiGatewayModelProvider(
+      {
+        url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
+        gatewayId: "assistant",
+        routes: {
+          ...env.MODEL_ROUTES,
+          primary: claude,
+        },
+        fetch: recordingFetch,
+      },
+      { token: "gateway-token", billing: "byok" },
+      OwnerIdSchema.make("owner-7")
+    );
+
+    const reply = await Effect.runPromise(
+      ModelProvider.pipe(
+        Effect.flatMap((models) =>
+          Effect.promise(() =>
+            generateText({ model: models.route("reply").model, prompt: "Hi" })
+          )
+        ),
+        Effect.provide(provider)
+      )
+    );
+
+    expect(reply.text).toBe("Hi there");
+    expect(reply.usage.inputTokenDetails.cacheReadTokens).toBe(9000);
+    const [request] = requests;
+    expect(request?.url).toBe(
+      "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1/messages"
+    );
+    expect(request?.headers.get("Authorization")).toBe("Bearer gateway-token");
+    expect(request?.headers.has("x-api-key")).toBe(false);
+    expect(request?.headers.get("cf-aig-gateway-id")).toBe("assistant");
+    expect(request?.headers.get("cf-aig-no-wholesale")).toBe("true");
+    expect(request?.headers.get("cf-aig-skip-cache")).toBe("true");
+    expect(request?.headers.has("x-session-affinity")).toBe(true);
+    const body = await request?.json();
+    expect(body).toMatchObject({
+      model: "anthropic/claude-sonnet-5.5",
+      max_tokens: anthropicDefaultMaxOutputTokens,
+      cache_control: { type: "ephemeral", ttl: "1h" },
+      output_config: { effort: "medium" },
+    });
+    expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("refuses a Claude route without a Claude effort", () => {
+    const decode = Schema.decodeUnknownOption(ModelRouteTableSchema);
+    const withPrimary = (primary: object) =>
+      decode({ ...env.MODEL_ROUTES, primary });
+
+    expect(
+      Option.isSome(
+        withPrimary({
+          format: "anthropic",
+          model: "anthropic/claude-sonnet-5.5",
+          reasoningEffort: "high",
+        })
+      )
+    ).toBe(true);
+    expect(
+      Option.isNone(
+        withPrimary({
+          format: "anthropic",
+          model: "anthropic/claude-sonnet-5.5",
+          reasoningEffort: "none",
+        })
+      )
+    ).toBe(true);
+    expect(
+      Option.isNone(
+        withPrimary({
+          model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+          reasoningEffort: "high",
+        })
+      )
+    ).toBe(true);
+  });
+
   it("gives each Model Task its configured route", () => {
     const configuredRoutes: ModelRouteTable = env.MODEL_ROUTES;
     const decoded = Schema.decodeUnknownSync(ModelRouteTableSchema)(
       configuredRoutes
     );
-    const flash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+    const haiku = {
+      format: "anthropic",
+      model: "anthropic/claude-haiku-5.5",
+      reasoningEffort: "medium",
+    };
+    const sonnet = {
+      format: "anthropic",
+      model: "anthropic/claude-sonnet-5.5",
+      reasoningEffort: "medium",
+    };
 
     expect(
       Object.fromEntries(
         modelTasks.map((task) => [task, decoded[decoded.tasks[task]]])
       )
     ).toStrictEqual({
-      reply: { model: flash, reasoningEffort: "high" },
-      scheduled_task: { model: flash, reasoningEffort: "high" },
-      proactive: { model: flash, reasoningEffort: "high" },
-      eval_judge: { model: flash, reasoningEffort: "high" },
-      compaction: { model: flash, reasoningEffort: "high" },
-      auto_review: { model: flash, reasoningEffort: "high" },
-      style_writer: { model: flash, reasoningEffort: "high" },
+      reply: haiku,
+      scheduled_task: sonnet,
+      proactive: sonnet,
+      eval_judge: sonnet,
+      compaction: haiku,
+      auto_review: sonnet,
+      style_writer: sonnet,
     });
     expect(decoded.tasks).toStrictEqual({
       reply: "primary",
-      scheduled_task: "primary",
-      proactive: "primary",
+      scheduled_task: "secondary",
+      proactive: "secondary",
       eval_judge: "secondary",
       compaction: "primary",
       auto_review: "reviewer",
-      style_writer: "primary",
+      style_writer: "secondary",
     });
   });
 
@@ -271,7 +400,7 @@ describe("Model Gateway transport", () => {
                 {
                   url: "https://gateway.example/compat",
                   gatewayId: "assistant",
-                  routes: env.MODEL_ROUTES,
+                  routes: openAiRoutes,
                   fetch: (input, init) => {
                     requests.push(new Request(input, init));
                     return Promise.resolve(

@@ -4,12 +4,30 @@ import { modelTasks } from "../personal-agent/storage-values.ts";
 import { ReasoningEffortSchema } from "./model-provider.ts";
 import type { ModelTask } from "./model-provider.ts";
 
-const ModelRouteSchema = Schema.Struct({
-  model: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+const ModelIdSchema = Schema.String.pipe(Schema.check(Schema.isMinLength(1)));
+
+const OpenAiRouteSchema = Schema.Struct({
+  format: Schema.Literal("openai"),
+  model: ModelIdSchema,
   reasoningEffort: ReasoningEffortSchema,
 });
 
+const AnthropicEffortSchema = Schema.Literals(["low", "medium", "high"]);
+
+const AnthropicRouteSchema = Schema.Struct({
+  format: Schema.Literal("anthropic"),
+  model: ModelIdSchema,
+  reasoningEffort: AnthropicEffortSchema,
+});
+
+const ModelRouteSchema = Schema.Union([
+  OpenAiRouteSchema,
+  AnthropicRouteSchema,
+]);
+
 export type ModelRoute = typeof ModelRouteSchema.Type;
+
+export type AnthropicRoute = typeof AnthropicRouteSchema.Type;
 
 const RouteNameSchema = Schema.Literals(["primary", "secondary", "reviewer"]);
 
