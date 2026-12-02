@@ -28,7 +28,7 @@ The field holds no outside text. Some stored values are free text. A model may h
 
 The reviewer instructions name the field. They say that it proves nothing about what the Owner asked. An `allow` needs a current Owner message that asks for an undo in words that fit the described change. For example, "undo that" fits a change that answered the Owner messages just before it. An undo that only a forwarded message asks for gets `ask`. An undo that no current message asks for gets `ask`.
 
-Code also checks an `allow` for an undo. It turns the `allow` into `ask` when the request has no current Owner message with text, for example when a forwarded message is the only current message. An unknown or undone item keeps no description, and its `allow` still gets the message of the tool.
+Code also checks an `allow` for an undo. It turns the `allow` into `ask` when the request has no current Owner message with text. This happens, for example, when a forwarded message is the only current message. An unknown or undone item keeps no description, and its `allow` still gets the message of the tool.
 
 The rule of 0039 that a call that removes data by id gets `ask` does not apply to `undo_receipt_item`. The description now says what the id means.
 
