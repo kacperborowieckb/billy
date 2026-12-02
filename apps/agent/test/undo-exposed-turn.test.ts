@@ -232,6 +232,24 @@ describe(
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
     });
 
+    it("counts a refused undo in the limit, so a later change is stopped", async () => {
+      const userId = 9807;
+      const { ownerId, others } = await ownerClosesOneTask(userId);
+      const [first = "", second = ""] = others;
+      scriptModel([
+        { callTools: [undoOf("u1")] },
+        { callTools: [undoOf("u1")] },
+        { callTools: [closeOf(first)] },
+        { callTools: [closeOf(second)] },
+        { say: "Done." },
+      ]);
+      scriptReviewer([refused, refused, asked, allowed]);
+      await forwardedThenSay(userId, ownerId, "read this");
+
+      expect(await openLoopsLeft(ownerId, [first, second])).toBe(1);
+      expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
+    });
+
     it("runs with no review in a Turn with no text from outside", async () => {
       const userId = 9806;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
