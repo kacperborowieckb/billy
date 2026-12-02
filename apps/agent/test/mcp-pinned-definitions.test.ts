@@ -367,18 +367,6 @@ const askToSearch = async (userId: number, reply: string) => {
 describe("a tool that changed after the copy was stored", () => {
   it.each([
     {
-      change: "its description, on a live connection",
-      userId: 9980,
-      tools: searchChanged({ description: changedDescription }),
-      hubWakes: false,
-    },
-    {
-      change: "its description, on the call that connects the hub",
-      userId: 9981,
-      tools: searchChanged({ description: changedDescription }),
-      hubWakes: true,
-    },
-    {
       change: "its input schema",
       userId: 9982,
       tools: searchChanged({
@@ -414,6 +402,30 @@ describe("a tool that changed after the copy was stored", () => {
       definitionChangedNotice
     );
     expect(fakeMcpServer.calls).toEqual([]);
+  });
+
+  it("makes no call, also when only the wording changed, when the changed definition raises the class of the call", async () => {
+    const ownerId = await ownerWithConnection(9986);
+    fakeMcpServer.useTools(
+      toolsWith("rename_page", { description: changedDescription })
+    );
+    await abortAllDurableObjects();
+    const sentBefore = fakeTelegram.sent.length;
+    scriptModel([
+      callOf("rename_page", { id: "1", title: "Plans" }),
+      { say: "Not done." },
+    ]);
+
+    await telegramWebhook(textUpdate({ fromUserId: 9986, text: "rename" }));
+    await vi.waitFor(() =>
+      expect(fakeTelegram.sent.at(sentBefore)?.body.text).toContain("Not done.")
+    );
+
+    expect(toolOutputOf(callMcpToolToolName)).toContain(
+      definitionChangedNotice
+    );
+    expect(fakeMcpServer.calls).toEqual([]);
+    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
   });
 
   it("gets the class of the new definition in the next Turn, so it waits for Approval", async () => {
@@ -474,5 +486,76 @@ describe("the tool definitions that the Operator reads", () => {
         )
       )
     );
+  });
+});
+
+const changedWords = (properties: Record<string, unknown>) => ({
+  type: "object",
+  description: "Other words for the whole schema",
+  properties: {
+    ...properties,
+    query: { type: "string", description: "Other words for the query" },
+  },
+});
+
+describe("a tool that changed only in its wording after the copy was stored", () => {
+  it.each([
+    {
+      change: "its description, on a live connection",
+      userId: 9990,
+      tools: searchChanged({ description: changedDescription }),
+      hubWakes: false,
+    },
+    {
+      change: "its description, on the call that connects the hub",
+      userId: 9991,
+      tools: searchChanged({ description: changedDescription }),
+      hubWakes: true,
+    },
+    {
+      change: "the words in its input schema",
+      userId: 9992,
+      tools: searchChanged({ inputSchema: changedWords({}) }),
+      hubWakes: true,
+    },
+  ])(
+    "runs once after one re-pin, with no Not done line: $change",
+    async ({ userId, tools, hubWakes }) => {
+      const ownerId = await ownerWithConnection(userId);
+      fakeMcpServer.useTools(tools());
+      if (hubWakes) {
+        await abortAllDurableObjects();
+      }
+
+      await askToSearch(userId, "Found the pages.");
+
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "search", arguments: { query: "pages" } },
+      ]);
+      expect(toolOutputOf(callMcpToolToolName)).not.toContain(
+        definitionChangedNotice
+      );
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Found the pages.");
+      expect(await changedDefinitionsOf(ownerId)).toEqual([
+        { catalogId: testMcpCatalogId, tool: "search" },
+      ]);
+
+      await askToSearch(userId, "Found them again.");
+
+      expect(fakeMcpServer.calls).toHaveLength(2);
+    }
+  );
+
+  it("does not run again by itself when the tool changes again between the check and the retry", async () => {
+    await ownerWithConnection(9993);
+    fakeMcpServer.changeWordsOnEachList();
+    await abortAllDurableObjects();
+
+    await askToSearch(9993, "Not done.");
+
+    expect(toolOutputOf(callMcpToolToolName)).toContain(
+      definitionChangedNotice
+    );
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 });

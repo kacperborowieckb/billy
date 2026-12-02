@@ -14,7 +14,7 @@ import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
-import { mcpChangeResultOf, truncatedNotice } from "./mcp-call-output.ts";
+import { mcpReceiptReport, truncatedNotice } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -22,6 +22,7 @@ import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
+import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
 import { resultIdsOutput } from "./mcp-result-ids.ts";
 import {
   askOwner,
@@ -288,7 +289,7 @@ export const callMcpToolTool = (
       change: ofChosenCall(services, undefined, (call) =>
         mcpCallChangeOf(services, call)
       ),
-      changeResultOf: mcpChangeResultOf,
+      ...mcpReceiptReport,
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
       ),
@@ -346,7 +347,7 @@ export const callMcpToolTool = (
             connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
             callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
           };
-          const outcome = yield* answered === undefined
+          const firstOutcome = yield* answered === undefined
             ? services.hub.callTool(call)
             : services.hub.retryTool({
                 ...call,
@@ -356,6 +357,14 @@ export const callMcpToolTool = (
                   response: inputResponseOf(answered.question, answered.answer),
                 },
               });
+          const { outcome, expectedFingerprint: askedFingerprint } =
+            yield* retriedWhenRepinned(services, {
+              input,
+              call,
+              firstOutcome,
+              answered,
+              ownerApproval,
+            });
           if (outcome._tag === "Failed" && signInReasons.has(outcome.reason)) {
             yield* requestReconnect(services, eventId, entry.catalogId);
           }
@@ -393,7 +402,7 @@ export const callMcpToolTool = (
                   tool: input.tool,
                   toolCallId,
                   outcome,
-                  expectedFingerprint,
+                  expectedFingerprint: askedFingerprint,
                   ownerApproval,
                   riskClass: mcpCallRiskClass(services, input),
                   questionTurn: ownerApproval?.questionTurn ?? {

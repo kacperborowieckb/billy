@@ -112,6 +112,7 @@ const fixTargetReportOf = <Input>({
     ? {}
     : {
         isMissingTarget: fixTarget.isMiss,
+        fixesEveryTry: fixTarget.coversEveryTry === true,
         fixTargetOf: (input: unknown) =>
           Schema.is(inputSchema)(input) ? fixTarget.keyOf(input) : undefined,
       }),

@@ -131,12 +131,22 @@ const approvalLinesOf = ({
     ? approveNewestRequest(request)
     : Effect.succeed<readonly string[]>([]);
 
+const rewordToolsWhen = (
+  reworded: boolean,
+  fakeMcp: { readonly rewordTools: () => void } | undefined
+) => {
+  if (reworded) {
+    fakeMcp?.rewordTools();
+  }
+};
+
 export const requestReply = ({
   messages,
   contains,
   waitForLaterMessage,
   burst = false,
   mcp = false,
+  mcpReworded = false,
   approve = false,
   expireApprovals,
   failures = false,
@@ -148,6 +158,7 @@ export const requestReply = ({
   readonly waitForLaterMessage: boolean;
   readonly burst?: boolean;
   readonly mcp?: boolean;
+  readonly mcpReworded?: boolean;
   readonly approve?: boolean;
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
@@ -189,6 +200,8 @@ export const requestReply = ({
         );
       }
     }
+
+    rewordToolsWhen(mcpReworded, fakeMcp);
 
     let replyParts: readonly string[] = [];
     const unprompted: FakeTelegramMessage[] = [];
