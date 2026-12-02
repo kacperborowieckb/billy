@@ -27,6 +27,10 @@ Checked on 2026-12-02 against the Cloudflare AI Gateway documentation, for the C
 
 Reason: a Budget that adds all tokens with the same weight stops the work too early or too late, because a cached input token costs a small part of an input token. Reading the cost from the gateway logs needs a second request after the Turn, and the logs keep no bodies. A price in the route needs no extra call and keeps Usage the record of what a Turn cost.
 
+## Rollback
+
+Do not roll back to a version before this record once a skipped Scheduled Task or a fold of a Proactive Message has been recorded. The old code cannot decode the new Journal and Trace fields, so it would fail when it reads those entries. Fix forward instead.
+
 ## Revisit if
 
 AI Gateway returns the cost of a request in the response. Then the Model Gateway reads it and the prices stay only for the Budget fallback.
