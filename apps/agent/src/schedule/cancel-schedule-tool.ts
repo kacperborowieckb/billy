@@ -7,6 +7,7 @@ import type { DoneItem } from "../receipt/tool-change.ts";
 import { shortLocalTimeOf } from "../time/local-time.ts";
 import { activeScheduleOf } from "./active-schedule.ts";
 import {
+  isNoActiveScheduleMessage,
   noActiveScheduleMessage,
   storedActionOf,
 } from "./schedule-presentation.ts";
@@ -76,6 +77,10 @@ export const cancelScheduleTool = (
         activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
       change: changing("change to a Schedule"),
       undoable: () => true,
+      fixTarget: {
+        keyOf: ({ scheduleId }) => scheduleId,
+        isMiss: isNoActiveScheduleMessage,
+      },
       doneItemOf,
       approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
       description:

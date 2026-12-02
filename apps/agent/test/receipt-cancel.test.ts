@@ -174,6 +174,24 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
   });
 });
 
+describe("a failed try of an unrelated change", { timeout: 60_000 }, () => {
+  it("keeps the line when a later call of the same tool succeeds on another target", async () => {
+    const userId = 9708;
+    const ownerId = await ownerInWarsaw(userId);
+    scriptModel([
+      { callTools: [reminderAt("Pay Ana", "2001-01-01T09:00")] },
+      { callTools: [reminderAt("Call Bob", "2099-01-01T09:00")] },
+      { say: "One set." },
+    ]);
+    scriptReviewer([allowed, allowed]);
+    await forwardedThenSay(userId, ownerId, "remind me about two things");
+
+    expect(sentTexts()).toEqual([
+      ["One set.", "", ...notDoneLines("new Schedule")].join("\n"),
+    ]);
+  });
+});
+
 describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   it("runs with no Approval after text from outside, gets a line with the text and the time, and the undo puts the Schedule back", async () => {
     const userId = 9704;

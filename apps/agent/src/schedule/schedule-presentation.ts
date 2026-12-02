@@ -39,5 +39,10 @@ export const listedScheduleOf = (
   action: storedActionOf(schedule),
 });
 
+const noActiveScheduleStart = "No active Schedule has the id ";
+
+export const isNoActiveScheduleMessage = (message: string) =>
+  message.startsWith(noActiveScheduleStart);
+
 export const noActiveScheduleMessage = (scheduleId: string) =>
-  `No active Schedule has the id ${scheduleId}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call list_schedules when you need the ids of the active Schedules.`;
+  `${noActiveScheduleStart}${scheduleId}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call list_schedules when you need the ids of the active Schedules.`;

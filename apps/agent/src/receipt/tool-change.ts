@@ -66,7 +66,14 @@ export interface UndoneItem {
   readonly undoneTool: string;
 }
 
+export interface FixTarget<Input> {
+  readonly keyOf: (input: Input) => string;
+  readonly isMiss: (failureMessage: string) => boolean;
+}
+
 export interface ChangeReport {
+  readonly fixTargetOf: (input: unknown) => string | undefined;
+  readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
@@ -79,12 +86,16 @@ export const changeReportOf = ({
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
   doneItemOf = namingNoItem,
+  fixTargetOf = () => "",
+  isMissingTarget = () => false,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
   changeOf,
   changeResultOf,
   savedItemsOf,
   doneItemOf,
+  fixTargetOf,
+  isMissingTarget,
   undoneItemsOf,
 });
 

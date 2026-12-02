@@ -6,7 +6,10 @@ import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
 import { noteText } from "./note-summary.ts";
-import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
+import {
+  isUnknownNotesMessage,
+  noteToolFailureMessage,
+} from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import { OpenLoopClosedReasonSchema } from "./open-loop.ts";
 import type { OpenLoop } from "./open-loop.ts";
@@ -17,8 +20,13 @@ export const closeOpenLoopToolName = "close_open_loop";
 export const openLoopNotClosedMessage =
   "The Open Loop was not closed. Tell the Owner that you could not close it.";
 
+const noOpenLoopEnd = " has no open Open Loop, so";
+
+const isNoOpenLoopMessage = (message: string) =>
+  message.startsWith("The Note ") && message.includes(noOpenLoopEnd);
+
 export const noOpenLoopMessage = (noteId: string) =>
-  `The Note ${noteId} has no open Open Loop, so nothing was closed. Use a Note id whose Open Loop is open, from list_open_loops or search_notes.`;
+  `The Note ${noteId}${noOpenLoopEnd} nothing was closed. Use a Note id whose Open Loop is open, from list_open_loops or search_notes.`;
 
 const CloseOpenLoopInput = Schema.Struct({
   noteId: Schema.String.pipe(
@@ -89,6 +97,11 @@ export const closeOpenLoopTool = (
       change: changing("change to an Open Loop"),
       riskClass: "change",
       undoable: () => true,
+      fixTarget: {
+        keyOf: ({ noteId }) => noteId,
+        isMiss: (message) =>
+          isUnknownNotesMessage(message) || isNoOpenLoopMessage(message),
+      },
       resolve: resolveClose(notes, eventId),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,

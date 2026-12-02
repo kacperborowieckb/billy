@@ -214,6 +214,22 @@ const isFailedTry = (output: ToolOutput | undefined) =>
   (output.type === "error-json" ||
     (output.type === "error-text" && !isUnconfirmedToolMessage(output.value)));
 
+const failureMessageOf = (output: ToolOutput | undefined) =>
+  output?.type === "error-text" ? output.value : "";
+
+interface FailedTry {
+  readonly call: ToolCallPart;
+  readonly output: ToolOutput | undefined;
+}
+
+const isSameChange = (
+  tool: AgentTool,
+  { call, output }: FailedTry,
+  later: ToolCallPart
+) =>
+  tool.isMissingTarget(failureMessageOf(output)) ||
+  tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
+
 const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
   output?.type === "json" &&
   succeededResults.has(tool.changeResultOf(output.value));
@@ -234,15 +250,21 @@ const fixedTryCallIds = (
   new Set(
     calls.flatMap((failed, index) => {
       const tool = toolNamed(tools, failed.toolName);
+      const failedOutput = outputs.get(failed.toolCallId);
       const isFixedLater =
         tool !== undefined &&
-        isFailedTry(outputs.get(failed.toolCallId)) &&
+        isFailedTry(failedOutput) &&
         tool.isUndoable(failed.input) &&
         calls
           .slice(index + 1)
           .some(
             (later) =>
               later.toolName === failed.toolName &&
+              isSameChange(
+                tool,
+                { call: failed, output: failedOutput },
+                later
+              ) &&
               succeededUndoableCall(tool, later, outputs)
           );
       return isFixedLater ? [failed.toolCallId] : [];

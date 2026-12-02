@@ -2,11 +2,16 @@ import { Cause, Option } from "effect";
 
 import { UnknownNotes } from "./unknown-notes.ts";
 
+const unknownNotesStart = "No Note of the Owner has the id ";
+
+export const isUnknownNotesMessage = (message: string) =>
+  message.startsWith(unknownNotesStart);
+
 export const unknownNotesMessage = (
   noteIds: readonly string[],
   consequence: string
 ) =>
-  `No Note of the Owner has the id ${noteIds.join(", ")}. ${consequence} Use a Note id that search_notes or capture_note returned.`;
+  `${unknownNotesStart}${noteIds.join(", ")}. ${consequence} Use a Note id that search_notes or capture_note returned.`;
 
 export const noteToolFailureMessage = (
   cause: Cause.Cause<unknown>,
