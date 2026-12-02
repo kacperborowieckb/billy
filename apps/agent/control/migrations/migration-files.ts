@@ -53,6 +53,7 @@ export const readMigrationFolder = (
   snapshot: JSON.parse(
     readFileSync(nodePath.join(directory, folder, "snapshot.json"), "utf-8")
   ) as Snapshot,
+  sql: readFileSync(nodePath.join(directory, folder, "migration.sql"), "utf-8"),
 });
 
 const personalAgentPathInRepository = () =>

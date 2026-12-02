@@ -4,6 +4,7 @@ import type { Snapshot } from "./snapshot-delta.ts";
 export interface MigrationFolder {
   readonly folder: string;
   readonly snapshot: Snapshot;
+  readonly sql?: string;
 }
 
 export interface RebasedMigration {
@@ -69,6 +70,20 @@ const requireNoSharedTable = (
   }
 };
 
+const requireCustomSqlAvoidsTables = (
+  migration: MigrationFolder,
+  baseTables: ReadonlySet<string>
+) => {
+  const mentioned = [...baseTables].filter((table) =>
+    migration.sql?.includes(`\`${table}\``)
+  );
+  if (mentioned.length > 0) {
+    throw new MigrationRebaseConflictError(
+      `${migration.folder} is a custom migration that names the table ${mentioned.join(", ")}, which the base changed. Read its SQL against the new table. Then delete the folder, restore migrations.js from the base, and make the custom migration again.`
+    );
+  }
+};
+
 export const rebaseMigrations = (input: {
   readonly base: readonly MigrationFolder[];
   readonly own: readonly MigrationFolder[];
@@ -103,6 +118,9 @@ export const rebaseMigrations = (input: {
       tablesTouchedBy(delta, parent.ddl),
       baseTables
     );
+    if (delta.removedKeys.length === 0 && delta.upserted.length === 0) {
+      requireCustomSqlAvoidsTables(migration, baseTables);
+    }
     ddl = applyDelta(ddl, delta);
     const folder = laterThan(migration.folder, previous.folder);
     rebased.push({

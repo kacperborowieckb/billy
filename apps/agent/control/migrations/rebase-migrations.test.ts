@@ -150,4 +150,37 @@ describe("rebaseMigrations", () => {
   it("returns nothing for a branch with no migration", () => {
     expect(rebaseMigrations({ base: [fork, baseTip], own: [] })).toEqual([]);
   });
+
+  it("refuses a custom migration that names a table that the base changed", () => {
+    const baseChangesNotes = folderOf(
+      "20261202000000_base_notes_title",
+      { id: "base", prevId: "fork" },
+      [...forkDdl, column("notes", "title")]
+    );
+    const custom = {
+      ...folderOf(
+        "20261201100000_own_backfill",
+        { id: "own-1", prevId: "fork" },
+        forkDdl
+      ),
+      sql: "UPDATE `notes` SET `id` = `id`;",
+    };
+    expect(() =>
+      rebaseMigrations({ base: [fork, baseChangesNotes], own: [custom] })
+    ).toThrow(MigrationRebaseConflictError);
+  });
+
+  it("keeps a custom migration that names only tables that the base left alone", () => {
+    const custom = {
+      ...folderOf(
+        "20261201100000_own_backfill",
+        { id: "own-1", prevId: "fork" },
+        forkDdl
+      ),
+      sql: "UPDATE `notes` SET `id` = `id`;",
+    };
+    expect(
+      rebaseMigrations({ base: [fork, baseTip], own: [custom] })
+    ).toHaveLength(1);
+  });
 });

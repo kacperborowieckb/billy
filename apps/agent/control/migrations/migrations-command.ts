@@ -99,6 +99,8 @@ const rebase = (base: string) => {
     for (const original of originals) {
       writeSnapshot(original.folder, original.snapshot);
     }
+    writeMigrationsBundle();
+    formatMigrations();
     throw error;
   }
   writeMigrationsBundle();
