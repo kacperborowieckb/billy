@@ -117,6 +117,8 @@ The rollback limit: a version before this record reads and sends the `receipt` r
 
 A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stopped at the refusal limit and is not settled at a rollback to that version fails when it reads its Receipt.
 
+The listing of #500 needs no migration. A rollback to a version before #500 stops listing changes that the Owner asked for, but rows that the new version already marked as listed stay listed, and the old version accepts them. Before the old version serves, set `listed` to 0 and `owner_line` to null for the rows of `receipt_undos` whose Turn has no Receipt item, or accept that these changes stay undoable until their state changes.
+
 ## Known limits
 
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does ([0039](0039-auto-review.md)). A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the "not done" lines, and no "done" line.
@@ -134,3 +136,4 @@ A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stop
 - A real model run shows that a reply repeats the lines, or says that a change of a line is done. The Eval Cases come with [#463](https://github.com/kacperborowieckb/billy/issues/463).
 - The Owner often gets a line for a call that the model then made with success. Then match calls by their tool and target.
 - The Owner needs the lines in the language of the chat.
+- A change that the Owner asked for is undone by the choice of the model, with no software check of the Owner's intent. In a Turn with Untrusted Content, text from outside could steer the model to undo one of the listed changes. The undo only puts back an earlier state of the Owner's own data, it runs only while the state is as the change left it, and it needs the id of a listed change, so the harm is bounded. A Real Eval Case for it comes with the Evals ticket (#463), which is on hold.
