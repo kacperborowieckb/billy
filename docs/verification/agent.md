@@ -157,7 +157,7 @@ Decision [0045](../decisions/archive/0045-failed-turn-visibility.md). Each faile
 | Failure kind | Meaning |
 | --- | --- |
 | `model_timeout` | Each attempt of the model call passed its time limit |
-| `turn_time_limit` | The Turn passed `turnTimeLimitMillis` (90 seconds) before the model finished, so code stopped the model call |
+| `turn_time_limit` | The Turn passed `turnTimeLimitMillis` (90 seconds) before the model finished, so code stopped the running model call or refused the next one |
 | `gateway_error` | The model call through AI Gateway failed. The HTTP status is there when the gateway answered. |
 | `model_error` | The model run failed outside the model call |
 | `invalid_output` | The answer of the model or the gateway could not be used, for example only Stubs, or a body that code cannot read |

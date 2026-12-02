@@ -359,6 +359,25 @@ describe("Failure visibility: each failure kind", () => {
     });
     expect(fakeTool.kept).toEqual(["kept"]);
     expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+
+    vi.restoreAllMocks();
+    fakeModelLimits.turnTimeLimitMillis =
+      defaultBehaviorConfig.turnTimeLimitMillis;
+    scriptModel([{ say: "Done." }]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9792, text: ownerText, messageId: 78 })
+    );
+    await advanceUntil(() => expect(sentTexts()).toHaveLength(2));
+
+    const nextPrompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
+    const partTypes = nextPrompt.flatMap((message) =>
+      typeof message.content === "string"
+        ? []
+        : message.content.map((part) => part.type)
+    );
+    expect(partTypes).toEqual(
+      expect.arrayContaining(["tool-call", "tool-result"])
+    );
   });
 
   it("shows gateway_error with the HTTP status", async () => {

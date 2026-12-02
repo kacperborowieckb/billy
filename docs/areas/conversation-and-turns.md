@@ -48,7 +48,13 @@ The current rules for how Billy takes in Owner messages, runs a Turn, delivers o
 - **Result.** The Model Turn returns a typed result: `Sent`, `Silent`, `Failed`, `SendFailed`, or `Superseded`. The caller matches each case. A Turn kind has no hooks.
 - **Step limit.** All model calls of a Turn share `maxToolSteps` (8). A Turn that reaches it fails with the failure kind `step_limit`.
 - **Model calls.** Each model call has 3 attempts of at most 30 seconds each.
-- **Turn time limit.** One run of the Model Turn has the wall-clock limit `turnTimeLimitMillis` (90 seconds) for all its model calls together ([0084](../decisions/0084-turn-time-limit.md)). At the limit, code stops the running model call and starts no new one (a tool call that is running ends under its own limit, so the Turn can pass the limit by that time), and the Turn ends as a failed model call with the failure kind `turn_time_limit`: it drops the drafts, marks the Event failed, and sends one failure notice (an Owner message Turn with a newer pending message restarts instead, as for every failure). Tool calls that finished stay done and keep their Receipt. A Turn that ends within the limit does not change. A restarted Turn has its own limit. The Trace `error` says that the Turn reached its time limit.
+- **Turn time limit.** One run of the Model Turn has the limit `turnTimeLimitMillis` (90 seconds) for all its model calls ([0084](../decisions/0084-turn-time-limit.md)).
+  - At the limit, code stops the running model call. It starts no new model call.
+  - A tool call that is running ends under its own limit. So a Turn can pass the limit by that time.
+  - The Turn ends as a failed model call with the failure kind `turn_time_limit`. It drops the drafts, marks the Event failed, and sends one failure notice.
+  - The Restart rules apply as for every failure. A Turn that restarts sends no notice.
+  - Tool calls that finished stay done and keep their Receipt. A Turn that ends within the limit does not change.
+  - A restarted Turn has its own limit. The Trace `error` says that the Turn reached its time limit.
 - **Tool sets.** Each Turn kind has its own tool set. Inside a kind, the content and the order are fixed. No tool is added or removed by Trust Level, by the connected MCP servers, or during a Turn. A test proves that the serialized tool definitions of a kind are the same bytes between Turns.
 - **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
 - **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
@@ -307,7 +313,6 @@ Forget is not built. When it is built, these rules hold:
 
 ## Known limits
 
-- **Not built: a wall-clock limit for a Turn.** [0034](../decisions/archive/0034-architecture-review-changes.md) plans one limit of 90 seconds for each Turn. Code has none. Each model attempt stops after 30 seconds, with 3 attempts for each call and 8 steps for each Turn, so a Turn can show typing for minutes before it fails.
 - **Not built: `search_notes` matches all words first.** [0034](../decisions/archive/0034-architecture-review-changes.md) plans a search for Notes with all words of the query first. Code matches a Note when any word matches, so an unrelated `untrusted` Note can appear in a search and make the Turn `untrusted`.
 - **One Turn at a time.** `runTurn` is a scheduled job of the Agents SDK, not a detached call, so Turns keep their order. A long Turn delays the other jobs of the Personal Agent. A press on an Approval button is an RPC call and is answered at once ([approvals-and-trust.md](approvals-and-trust.md)).
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
