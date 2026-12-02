@@ -25,7 +25,7 @@ A live check on 2026-12-02 through the gateway `assistant` with the stored key s
 
 Without the cache, Claude Sonnet input costs about 20 times as much, so a Claude route on the OpenAI format would spend the credit fast. The Anthropic format also carries `effort` and the thinking blocks of a tool loop in the form that Claude expects.
 
-The default cache lifetime of Claude is 5 minutes, and an Owner often writes again after more than 5 minutes. A one-hour cache write costs 2 times the input price, against 1.25 times for 5 minutes, and one read costs 0.1 times, so one hit within the hour already pays for the longer lifetime.
+The default cache lifetime of Claude is 5 minutes, and an Owner often writes again after more than 5 minutes. A one-hour cache write costs 2 times the input price, against 1.25 times for 5 minutes, and a read costs 0.1 times. When the next call comes within 5 minutes, both lifetimes serve it, and the one-hour cache costs a little more (2.1 against 1.35 times the input price). When it comes after 5 minutes and within the hour, the 5-minute entry has expired: the one-hour cache costs 2.1 times, and the 5-minute cache writes again for 2.5 times. Most Owner messages come more than 5 minutes apart.
 
 The 128,000 tokens that the AI SDK provider sends as `max_tokens` for a Claude model with no limit can hit the output token rate limit of a new Claude API account, which counts `max_tokens` when a request starts. 16,000 is enough for a reply, and Compaction keeps its own lower limit.
 
