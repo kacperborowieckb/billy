@@ -1,0 +1,19 @@
+# Area docs
+
+An area doc holds the rules that are true now for one product area. Read it before the decision records of the area. A record gives the reason for a choice; an area doc gives the result of all records together.
+
+- A change of behavior updates its area doc in the same PR.
+- Each rule has one place. A rule that a live record also states links to that record.
+- An area doc holds no history. Its short Why section names the main reasons and links to the records. The full reasons stay in the records and in the PRs.
+
+| Area | Doc |
+| --- | --- |
+| Approvals, Trust Levels, the gate, Auto-review, Bounded values | [approvals-and-trust.md](approvals-and-trust.md) |
+| MCP Connections, Owner Summaries, Server Questions, Web Search | [mcp-connections.md](mcp-connections.md) |
+| Proposals and Choices | [proposals.md](proposals.md) |
+| Receipts and undo | [receipts-and-undo.md](receipts-and-undo.md) |
+| Schedules, the Brief, follow-ups, Proactive Messages, Outcomes | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
+| Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
+| Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
+
+The [decision records](../decisions/README.md) that stay live hold choices of stack, stores, and process. Archived records in [../decisions/archive](../decisions/archive/) keep the full history and reasons. Read them only for a reason that an area doc does not give.

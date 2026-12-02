@@ -7,6 +7,7 @@ import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -51,6 +52,18 @@ const searchOf = async (ownerId: string, query: string, limit = 5) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       Notes.pipe(Effect.flatMap((notes) => notes.search({ query, limit })))
+    )
+  );
+
+const trustLevelChangesOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      TurnTraces.pipe(
+        Effect.flatMap((traces) => traces.readReplies),
+        Effect.map((stored) =>
+          stored.map(({ trace }) => trace.trustLevelChange ?? null)
+        )
+      )
     )
   );
 
@@ -209,6 +222,7 @@ describe("Recall with keyword search", () => {
     expect(toolResult).toContain("Tom liked Trattoria Roma");
     expect(toolResult).not.toContain("wire the money");
     expect(toolResult).not.toContain("Untrusted Content");
+    expect(await trustLevelChangesOf(ownerId)).toEqual([null]);
   });
 
   it("returns an empty list when no Note matches", async () => {
