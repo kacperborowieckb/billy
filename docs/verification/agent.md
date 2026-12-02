@@ -223,6 +223,15 @@ Vitest runs three projects.
 - `unit`: tests in `test/unit/` run in Node. They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper. A `.sql` import loads as its text, as in the Worker. Put a new test here when it can run in Node. Each `worker` test file starts its own Miniflare. It also loads the whole Worker module graph, which uses about 2.5 seconds of CPU. A `unit` test file uses almost no time. The start cost of the `worker` files is most of the time of the `Verify` job.
 - `control`: tests in `control/` run in Node and check the control CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
 
+Which project a test belongs to:
+
+- A `worker` test is for behavior that crosses the Edge, the Personal Agent, and storage: Owner isolation, the Approval and Trust Level gates, Delivery, recovery after a restart or a reset, alarms, and current migrations.
+- Text and format rules, Risk Classes, and input variants are `unit` tests on the pure function. A table of inputs (`it.each`) runs in the `unit` project, not as a full Turn for each row.
+- A new `worker` test file costs about 4 seconds of CPU before its first test (measured in #300: about 1.6 seconds to load about 650 modules in workerd, about 0.9 seconds of setup, the rest Vitest and Miniflare start). So a behavior gets a new `describe` in the file of its area. A new `worker` file is for a new area only. Two files that cover one area and share their helpers are one file. Keep a file below about 1500 lines, so that the four CI shards stay balanced.
+- A test creates its own Owner and asserts only on the data of that Owner, never on global counts of rows. Then the files do not depend on each other, which is the condition for `isolate: false` (it would cut the cost of a file to about 1 second, and it fails today because of shared state).
+- A test that waits for a Quiet Gap, a retry delay, or a timeout uses the fake clock (`test/fake-clock.ts`) or a configured short value, never a real wait.
+- A check must still fail when its behavior is broken. Before you delete or move a test, name the test that still covers the behavior.
+
 Local fixtures:
 
 - Test Worker entry. `test/worker.ts` exports the real Edge and a `PersonalAgent` subclass. The subclass gives the Turn a fake model from the AI SDK test utilities (`MockLanguageModelV4`) and the real Telegram Channel with a fake Telegram API `fetch`. A fake Analytics Engine dataset replaces the `OPERATOR_METRICS` binding for the Edge and the Turn. The fakes are in `test/fakes.ts`, and they record each call. The real Model Gateway, Inbox, Journal, and Usage code runs.
