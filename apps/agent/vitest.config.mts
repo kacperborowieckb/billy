@@ -33,12 +33,21 @@ const sqlModuleOf = (sql: string) => ({
   map: null,
 });
 
-const isEffectLogRecord = (log: string) =>
-  /\blevel:/u.test(log) && /\bfiberId:/u.test(log);
+const expectedLogMessages = [
+  "MCP failure",
+  "MCP tool definition changed",
+  "MCP tool catalog",
+  "MCP call",
+  "Approval path",
+];
+
+const isExpectedLogRecord = (log: string) =>
+  /\bfiberId:/u.test(log) &&
+  expectedLogMessages.some((message) => log.includes(`'${message}'`));
 
 export default defineConfig({
   test: {
-    onConsoleLog: (log) => (isEffectLogRecord(log) ? false : undefined),
+    onConsoleLog: (log) => (isExpectedLogRecord(log) ? false : undefined),
     projects: [
       {
         plugins: [

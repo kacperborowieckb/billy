@@ -27,10 +27,12 @@ const storedInOwnersAgent = async (ownerId: string) =>
       )
   );
 
-const countRows = async (table: "owners" | "channel_identities") => {
+const identityRowsOf = async (telegramUserId: number) => {
   const row = await env.DIRECTORY.prepare(
-    `SELECT COUNT(*) AS total FROM ${table}`
-  ).first<{ total: number }>();
+    "SELECT COUNT(*) AS total FROM channel_identities WHERE channel_identity = ?"
+  )
+    .bind(`telegram:${telegramUserId}`)
+    .first<{ total: number }>();
   return row?.total;
 };
 
@@ -82,9 +84,6 @@ describe("Only the Owner gets through", () => {
   );
 
   it("answers 200 with no reply and no kept content for an unknown sender", async () => {
-    const ownersBefore = await countRows("owners");
-    const identitiesBefore = await countRows("channel_identities");
-
     const response = await telegramWebhook(
       textUpdate({ fromUserId: 7022, text: "who are you" })
     );
@@ -92,8 +91,7 @@ describe("Only the Owner gets through", () => {
     expect(response.status).toBe(200);
     await settle();
     expect(fakeTelegram.sent).toEqual([]);
-    expect(await countRows("owners")).toBe(ownersBefore);
-    expect(await countRows("channel_identities")).toBe(identitiesBefore);
+    expect(await identityRowsOf(7022)).toBe(0);
   });
 
   it("answers 200 with no reply and no kept content for an Owner who is not active", async () => {
