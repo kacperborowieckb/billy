@@ -973,7 +973,7 @@ The `ai` binding `AI` in `wrangler.jsonc` is the Workers AI binding of Web Searc
 
 `MCP_OAUTH_CLIENTS` is optional, so it is not in the list. It holds the OAuth clients that the Operator registered (see [Pre-registered OAuth clients](#pre-registered-oauth-clients)).
 
-For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit, log, or paste secret values. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
+For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit, log, or paste secret values into a chat, issue, PR, or file. The hidden prompt of `wrangler secret put` is the only place to enter one. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
 
 ### Operator token
 
@@ -988,7 +988,7 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 
 The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md), one data file for each server. That page says how to add and re-review a server. The catalog has the Notion and the Google Calendar profiles. A Notion connection needs no app registration at Notion, because the Edge serves a client metadata document. For an entry that needs a pre-registered client, do the steps of [Pre-registered OAuth clients](#pre-registered-oauth-clients) too. Do these steps one time for an Instance. Deploying and setting secrets need the repository owner's approval (decision 0037). Run the commands in `apps/agent`.
 
-1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and paste the value at the prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
+1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and enter the value at the hidden prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
 2. **Edge origin.** Deploy with the public origin of the Edge: `pnpm exec wrangler deploy --var AI_GATEWAY_URL:<AI Gateway URL> --var EDGE_PUBLIC_URL:https://<Edge domain>`. A deploy sets the variables from `wrangler.jsonc` and `--var`, so pass both on every deploy. The deploy also creates the `McpHub` Durable Object class.
 3. **BotFather.** In Telegram, send `/setdomain` to `@BotFather`, choose the bot of the Instance, and send the Edge domain (the host only, the same as in `EDGE_PUBLIC_URL`). BotFather accepts a `workers.dev` domain. Without this step Telegram refuses the Connect button.
 4. **Button presses.** The Telegram webhook must receive `callback_query` updates (`allowed_updates` is `["message", "callback_query"]`), for Approve, Reject, and Details.
