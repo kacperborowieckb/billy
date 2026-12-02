@@ -49,10 +49,10 @@ const idleInbox = async (ownerId: string) => {
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
-const forwarded = (userId: number) =>
+const forwarded = (userId: number, text = "Dinner Friday?") =>
   textUpdate({
     fromUserId: userId,
-    text: "Dinner Friday?",
+    text,
     messageId: 78,
     forwardOrigin: {
       type: "user",
@@ -66,16 +66,24 @@ const say = async (userId: number, ownerId: string, text: string) => {
   await idleInbox(ownerId);
 };
 
-const forwardedThenSay = async (
+interface ForwardedBurst {
+  readonly text: string;
+  readonly forwardedText?: string;
+}
+
+const forwardedBurstThenSay = async (
   userId: number,
   ownerId: string,
-  text: string
+  { text, forwardedText }: ForwardedBurst
 ) => {
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
-  await telegramWebhook(forwarded(userId));
+  await telegramWebhook(forwarded(userId, forwardedText));
   await say(userId, ownerId, text);
 };
+
+const forwardedThenSay = (userId: number, ownerId: string, text: string) =>
+  forwardedBurstThenSay(userId, ownerId, { text });
 
 const keptTasks = async (ownerId: string, count: number) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -359,7 +367,10 @@ describe(
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
       scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
-      await forwardedThenSay(userId, ownerId, "read this");
+      await forwardedBurstThenSay(userId, ownerId, {
+        text: "read this",
+        forwardedText: "undo that",
+      });
 
       expect(await storedQuietHours(ownerId)).toEqual([
         { start: "23:00", end: "07:30" },
