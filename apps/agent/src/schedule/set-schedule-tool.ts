@@ -234,7 +234,13 @@ export const setScheduleTool = (
         ].join(", "),
       undoable: () => true,
       fixTarget: {
-        keyOf: ({ action }) => JSON.stringify(action),
+        keyOf: ({ action, noteId, openLoopIds = [] }) =>
+          JSON.stringify([
+            action._tag,
+            action._tag === "SendText" ? action.text : action.prompt,
+            noteId ?? null,
+            [...new Set(openLoopIds)].toSorted(),
+          ]),
         isMiss: () => false,
       },
       storesStandingInstruction: ({ action }) => action._tag === "RunPrompt",
