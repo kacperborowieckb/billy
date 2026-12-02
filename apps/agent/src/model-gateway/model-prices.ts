@@ -31,7 +31,11 @@ export const costUsdOf = (
   usage: LanguageModelUsage
 ): number | undefined => {
   const { inputTokens, outputTokens } = usage;
-  if (inputTokens === undefined || outputTokens === undefined) {
+  if (
+    inputTokens === undefined ||
+    outputTokens === undefined ||
+    inputTokens + outputTokens === 0
+  ) {
     return undefined;
   }
   const { cacheReadTokens = 0, cacheWriteTokens = 0 } = usage.inputTokenDetails;

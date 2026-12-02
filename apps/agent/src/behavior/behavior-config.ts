@@ -23,6 +23,7 @@ export interface BehaviorConfig {
   readonly maxActiveAgentSchedules: number;
   readonly proactiveDailyCostBudgetUsd: number;
   readonly unknownCostUsdPerMillionInputTokens: number;
+  readonly unknownCostUsdPerMillionCachedInputTokens: number;
   readonly unknownCostUsdPerMillionOutputTokens: number;
   readonly unknownCostUsdForCallWithNoTokens: number;
   readonly proactiveResponseWindowMillis: number;
@@ -74,6 +75,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxActiveAgentSchedules: 20,
   proactiveDailyCostBudgetUsd: 1,
   unknownCostUsdPerMillionInputTokens: 2,
+  unknownCostUsdPerMillionCachedInputTokens: 0.1,
   unknownCostUsdPerMillionOutputTokens: 10,
   unknownCostUsdForCallWithNoTokens: 0.25,
   proactiveResponseWindowMillis: 24 * 60 * 60 * 1000,

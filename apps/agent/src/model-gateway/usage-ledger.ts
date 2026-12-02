@@ -44,8 +44,14 @@ export const UsageRecordSchema = Schema.Struct({
 
 export type UsageRecord = typeof UsageRecordSchema.Type;
 
+const nanoUsdPerUsd = 1_000_000_000;
+
+const roundedToNanoUsd = (usd: number) =>
+  Math.round(usd * nanoUsdPerUsd) / nanoUsdPerUsd;
+
 export interface UnknownCostPrices {
   readonly unknownCostUsdPerMillionInputTokens: number;
+  readonly unknownCostUsdPerMillionCachedInputTokens: number;
   readonly unknownCostUsdPerMillionOutputTokens: number;
   readonly unknownCostUsdForCallWithNoTokens: number;
 }
@@ -117,6 +123,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       since: DateTime.Utc,
       {
         unknownCostUsdPerMillionInputTokens,
+        unknownCostUsdPerMillionCachedInputTokens,
         unknownCostUsdPerMillionOutputTokens,
         unknownCostUsdForCallWithNoTokens,
       }: UnknownCostPrices
@@ -124,7 +131,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       database
         .select({
           spent: sum(
-            sql`coalesce(${modelUsage.costUsd}, case when ${modelUsage.inputTokens} is null and ${modelUsage.outputTokens} is null then ${unknownCostUsdForCallWithNoTokens} else (coalesce(${modelUsage.inputTokens}, 0) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
+            sql`coalesce(${modelUsage.costUsd}, case when ${modelUsage.inputTokens} is null and ${modelUsage.outputTokens} is null then ${unknownCostUsdForCallWithNoTokens} else ((coalesce(${modelUsage.inputTokens}, 0) - coalesce(${modelUsage.cachedInputTokens}, 0)) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.cachedInputTokens}, 0) * ${unknownCostUsdPerMillionCachedInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
           ),
         })
         .from(modelUsage)
@@ -135,7 +142,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
             gte(modelUsage.recordedAt, DateTime.formatIso(since))
           )
         )
-        .pipe(Effect.map(([row]) => Number(row?.spent ?? 0)));
+        .pipe(Effect.map(([row]) => roundedToNanoUsd(Number(row?.spent ?? 0))));
 
     const lastSequenceOf = (eventId: string) =>
       database

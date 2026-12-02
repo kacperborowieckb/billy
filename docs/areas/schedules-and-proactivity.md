@@ -63,7 +63,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - **Reset.** A reset after `TurnFailed` and before the send makes code send the failure notice. A reset after `SendStarted` sends no second message.
 - **Cost Budget.** `scheduledTaskDailyCostBudgetUsd` (1 USD) is the cost that Scheduled Task Turns of one Owner may spend in one local day. Code sums the recorded `cost_usd` of the Usage rows of the Model Task `scheduled_task` since the start of the local day (UTC with no known time zone). A row with no cost counts from its tokens at `unknownCostUsdPerMillionInputTokens` (2) and `unknownCostUsdPerMillionOutputTokens` (10), and a row with no token counts counts `unknownCostUsdForCallWithNoTokens` (0.25), so an unknown cost never makes the Budget unlimited ([0084](../decisions/0084-model-call-cost-and-cost-budgets.md)). An index on Owner Id, Model Task, and time serves the sum.
   - Code checks once, before the first model step. A Turn with a recorded model step is not checked again. It finishes, and its tokens count.
-  - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent tokens, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
+  - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent cost in USD, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
 
@@ -81,7 +81,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Proactive Turn
 
-- A Proactive Turn is a Side Session with the Model Task `proactive`. Usage, the Trace, and the token Budget use that name.
+- A Proactive Turn is a Side Session with the Model Task `proactive`. Usage, the Trace, and the cost Budget use that name.
 - **Fixed tool set.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, `make_proposal`, `close_open_loop`, and `set_schedule`. A test reads the offered names, so a new tool needs a change of this list. Its message to the Owner is its reply.
 - The instructions allow `close_open_loop` only when the Notes already show that the Open Loop is done or dropped. To close a stale Open Loop, it offers the close with `make_proposal`. In an `untrusted` run, `close_open_loop` runs with a Receipt item ([receipts-and-undo.md](receipts-and-undo.md)).
 - The instructions tell it to read the events of today from a ready MCP Connection that holds them, for example a calendar, and to name the events that matter. In the Brief, it points out events of today that overlap.

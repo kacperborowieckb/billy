@@ -6,6 +6,8 @@ Partly superseded: [0056](0056-outcomes-of-proactive-proposals.md) changes "Outc
 
 Partly superseded: [0034](0034-architecture-review-changes.md) makes the daily token Budget of proactive work a cost Budget when Usage records the real cost ([#27](https://github.com/kacperborowieckb/billy/issues/27)), and changes "Tools of a proactive Turn": the Turn also has `set_schedule` for its own next follow-up ([0020](0020-follow-ups-set-by-the-agent.md)), and a Proactive Turn that read Untrusted Content gets a code-written follow-up prompt and no `close_open_loop`.
 
+Partly superseded: [0084](../0084-model-call-cost-and-cost-budgets.md) ships the cost Budget of 0034: the Behavior Config value is `proactiveDailyCostBudgetUsd` (first value 1 USD), and it replaces the token value of this record.
+
 Partly superseded: [0033](0033-prompt-and-conversation-architecture.md) changes the place of the Open Loops in reach (the run block of a Side Session) and of the connected Proactive Message (the Turn Context Block). Both were "in the system prompt". A Proactive Turn runs as a Side Session. The code follows 0033 when [#182](https://github.com/kacperborowieckb/billy/issues/182) ships.
 
 Partly superseded: [0066](0066-offer-rules-in-each-turn.md) changes "Which scope": the agent offers the whole kind with a button and asks no yes or no question.

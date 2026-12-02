@@ -434,6 +434,31 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     ]);
   });
 
+  it("counts cached tokens of a row with no cost at the cached price, and adds costs without float error", async () => {
+    const ownerId = await ownerWithBrief(9897);
+    await seedProactiveCost(ownerId, 0.001);
+    await seedProactiveCost(ownerId, 0.059);
+    await seedProactiveCost(ownerId, 0.89);
+    await sqlIn(
+      ownerId,
+      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens, cached_input_tokens) VALUES (?, ?, 'proactive', 'seeded', 500000, 0, 500000)",
+      ownerId,
+      DateTime.formatIso(DateTime.nowUnsafe())
+    );
+    await addFollowUp(ownerId, "follow-up-9");
+    const callsBefore = modelCalls();
+
+    await fireFollowUp(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await followUpState(ownerId)).toBe("done")
+    );
+    expect(modelCalls()).toBe(callsBefore);
+    expect(await foldTraces(ownerId)).toMatchObject([
+      { reason: "cost_budget", budget: 1, used: 1 },
+    ]);
+  });
+
   it("still runs the Brief", async () => {
     const ownerId = await ownerWithBrief(9806);
     await seedProactiveCost(ownerId, 1.5);

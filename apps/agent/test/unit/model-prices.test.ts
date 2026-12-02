@@ -59,6 +59,10 @@ describe("the cost of a model call from its tokens", () => {
     ).toBeUndefined();
   });
 
+  it("has no cost when the provider reports zero input and output tokens", () => {
+    expect(costUsdOf(prices, usageOf({ input: 0, output: 0 }))).toBeUndefined();
+  });
+
   it("uses the long prompt prices when the prompt is over the limit, cached tokens included", () => {
     const withLongPrompt: ModelPrices = {
       ...prices,

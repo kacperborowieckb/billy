@@ -18,6 +18,7 @@ export const costSpentTodayUsd = Effect.fnUntraced(function* costSpentTodayUsd(
     BehaviorConfig,
     | "defaultTimeZone"
     | "unknownCostUsdPerMillionInputTokens"
+    | "unknownCostUsdPerMillionCachedInputTokens"
     | "unknownCostUsdPerMillionOutputTokens"
     | "unknownCostUsdForCallWithNoTokens"
   >

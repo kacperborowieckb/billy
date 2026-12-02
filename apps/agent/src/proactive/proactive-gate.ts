@@ -44,6 +44,7 @@ type GateBehavior = Pick<
   | "proactiveMergeWindowMillis"
   | "proactiveDailyCostBudgetUsd"
   | "unknownCostUsdPerMillionInputTokens"
+  | "unknownCostUsdPerMillionCachedInputTokens"
   | "unknownCostUsdPerMillionOutputTokens"
   | "unknownCostUsdForCallWithNoTokens"
 >;
