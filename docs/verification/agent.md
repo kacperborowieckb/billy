@@ -499,7 +499,8 @@ What the tests prove now:
   - `set_schedule` refuses a follow-up for a muted Open Loop and stores nothing.
   - `undo` removes the preference and the next follow-up is sent.
   - An Owner message Turn offers the tool, also for an untrusted Event, where the gate decides each call (see Approval requests below)
-  - a proactive Turn does not. Not proved: how a real model chooses between the scopes (no Eval Case yet), and the interaction with the Send Budget fold of #104.
+  - A proactive Turn does not offer the tool.
+  - Not proved: how a real model chooses between the scopes (no Eval Case yet), and the interaction with the Send Budget fold of #104.
 - Recall with keyword search (`test/recall-a-note.test.ts`, `test/owner-isolation.test.ts`):
   - `Notes.search` finds a Note by keywords or by its URL, ranks the better match first with bm25, honors the limit, and returns nothing for a query without words.
   - It returns only the Notes that have all words of the query when at least one Note has them, and the Notes that have any word when none has all (decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#185](https://github.com/kacperborowieckb/billy/issues/185)).
@@ -707,7 +708,7 @@ What the tests prove now:
   - A Scheduled Task with a reset after a confirmed send gets no `reminder_delivery` Trace, and one with a reset after `ReplyPlanned` runs again and gets a `scheduled_task` Trace.
   - No module outside `src/personal-agent/delivery.ts` and `src/personal-agent/delivery-plans.ts` reads a delivery Journal tag.
   - Known limit: older end-to-end recovery tests in `test/schedules.test.ts`, `test/scheduled-tasks.test.ts`, `test/honest-failures.test.ts`, and `test/one-outcome.test.ts` still seed Journal tag sequences through the Durable Object
-  - they check the same states from the outside.
+  - those tests check the same states from the outside.
 - Burst (`test/burst.test.ts`):
   - the test Worker sets `burstQuietMillis` and `burstMaxWaitMillis` to 0 (`fakeBurstWait`), so a pending Owner message is due at once and the other Worker tests run the one-message flow unchanged
   - every pending Owner message forms one Burst.
@@ -772,13 +773,14 @@ What the tests prove now:
   - A reply that goes out after `burstMaxRestarts` or `burstMaxWaitMillis`, while a newer Owner message waits, also quotes.
   - A Burst stored straight into the Inbox has no Owner Channel Conversation, so its reply quotes.
   - The control CLI takes a message that quotes the input as its reply.
-  - When no message quotes the input, the control CLI takes the unquoted messages that arrive after the fake model got a request for the input.
+  - If no message quotes the input, the CLI takes the unquoted messages after the fake model got a request for the input.
   - So a Reminder in the Quiet Gap is not the reply.
   - After a reaction or silence, the control CLI takes no unquoted message as the reply.
   - The Eval gives no reply for a Turn that ended with an accepted `react` or `stay_silent`.
   - Known limit: the control CLI does not find a failure notice that the agent sends with no model request.
-  - Such a failure notice happens only after a reset or a step limit used by stored steps, and `request` cannot cause these cases.
-  - When the control CLI finds no reply, `ReplyMissing` lists the other messages, and issue #382 tracks an exact check.
+  - Such a notice happens only after a reset or a step limit used by stored steps, and `request` cannot cause these cases.
+  - When the CLI finds no reply, `ReplyMissing` lists the other messages.
+  - Issue #382 tracks an exact check.
   - The tests do not show what a real model picks from the reaction list.
   - That needs the Eval or a real chat.
 - Fired Schedule (`test/schedules.test.ts`, `test/scheduled-tasks.test.ts`, `test/repeating-schedules.test.ts`, `test/fired-schedule.test.ts`): `src/personal-agent/fired-schedule.ts` is the one entry point that the Turn loop calls for a `ScheduleFired` Event, and it reads the Schedule once.
@@ -874,7 +876,7 @@ What the tests prove now:
 - The sent text is the scripted reply.
 - The Brief after that lists neither, and then lists an Approval that expired between the two.
 - After a Brief with a failed model call or a refused send, the next Brief lists the Approval again.
-- After a Brief with a reset during the send, a send that Telegram did not answer, a refused later part, or a refused Proposal message after the text, it does not.
+- After a Brief with a reset during the send, a send that Telegram did not answer, a refused later part, or a refused Proposal message after the text, the next Brief does not.
 - `test/unit/telegram-channel.test.ts` checks the mark `mayBeInChat` of a failed later part.
 - An Approval past its expiry that the alarm did not mark yet is listed.
 - A follow-up gets no list.
@@ -882,7 +884,7 @@ What the tests prove now:
 - No test shows how a real model names the Approval or offers the change again.
 - Untrusted tool results (`test/untrusted-tool-result.test.ts`, decision [0029](../decisions/archive/0029-untrusted-tool-results.md)):
   - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `search_notes`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
-  - the second stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
+  - the second call stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
   - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `search_notes` call.
   - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and an edit or a link to an existing Note still waits for Approval.
   - A `list_linked_notes` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
@@ -1130,7 +1132,7 @@ Decision [0046](../decisions/archive/0046-annotation-risk-classes.md), issue #28
 Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 
 - The test-only entry `test_server` pins every tool that it lists, and `test/mcp-catalog.test.ts` checks each pin against the fingerprint of the definition of the fake server, so a change of the fingerprint method fails the test.
-- It also checks that a fingerprint that is not a digest fails the catalog.
+- `test/mcp-catalog.test.ts` also checks that a fingerprint that is not a digest fails the catalog.
 - `test/mcp-pinned-definitions.test.ts` checks, through the Durable Objects and the scripted model:
   - after a search that returns only pinned definitions, a `change` call runs with no Approval and the Pending Approval of a `needsApproval` call keeps the Trust Level `owner`
   - the result has no marker and the stored Conversation keeps it
@@ -1263,24 +1265,23 @@ Decision [0027](../decisions/archive/0027-actions-and-approval.md) ("Answer afte
 
 Known limit: the scripted model writes the answer text, so the tests prove what the model gets and that a new message is sent, not the words that a real model writes.
 
-`pnpm control mcp-flow` proves the whole path on the local Worker with the Notion and Google Calendar entries and no network:
-
-- the Connect button
-- the consent page and the OAuth start through the Edge (DCR, PKCE S256)
-- the callback
-- "Connected Notion (account Acme Workspace)"
-- `find_mcp_tools`
-- a search and a fetch with no Approval (the flow Worker pins the definitions of the fake server)
-- a page create and a text insert that run with no Approval after Auto-review (the flow scripts the reviewer answer `allow`)
-- a page replace that waits with the template line
-- Details (the file with the full arguments)
-- Approve (one call with the exact arguments, a text insert in the reply Turn that runs after Auto-review, and the answer message)
-- a comment that waits and that the Owner rejects
-- a page move to Trash whose Approval line names the page and that one Approve press confirms (the fake server refuses it with no `user_confirmed: true`)
-- a version restore whose Approval line lists the changes and that the Owner rejects (#281)
-- a search and an approved comment after the fake server changed those two tools (#265)
-- disconnect (revocation at the token endpoint)
-- the Journal
+- `pnpm control mcp-flow` proves the whole path on the local Worker with the Notion and Google Calendar entries and no network:
+  - the Connect button
+  - the consent page and the OAuth start through the Edge (DCR, PKCE S256)
+  - the callback
+  - "Connected Notion (account Acme Workspace)"
+  - `find_mcp_tools`
+  - a search and a fetch with no Approval (the flow Worker pins the definitions of the fake server)
+  - a page create and a text insert that run with no Approval after Auto-review (the flow scripts the reviewer answer `allow`)
+  - a page replace that waits with the template line
+  - Details (the file with the full arguments)
+  - Approve (one call with the exact arguments, a text insert in the reply Turn that runs after Auto-review, and the answer message)
+  - a comment that waits and that the Owner rejects
+  - a page move to Trash whose Approval line names the page and that one Approve press confirms (the fake server refuses it with no `user_confirmed: true`)
+  - a version restore whose Approval line lists the changes and that the Owner rejects (#281)
+  - a search and an approved comment after the fake server changed those two tools (#265)
+  - disconnect (revocation at the token endpoint)
+  - the Journal
 - It fails when a step does not happen, when the create or the insert asks, when the replace runs before Approve, when the review of the reply Turn does not get the request of the Owner as current, when the insert of the reply Turn has other arguments, when the comment reaches the server, when a line of the Trash or the restore differs, when code reads the changes with other arguments, when the server gets the restore, when the server gets a call of a changed tool, or when a fake token, code, or client secret is in the Journal or in the chat.
 - It then connects with a pre-registered client and with an API key through the consent page (#291), and checks that neither value is in the Journal or in the chat.
 - It then connects the Google Calendar entry to a fake Calendar server, and shows a delete line with no event name while the Conversation holds no calendar text, one approved calendar read, a delete line that names the event, and a delete line of an unknown event (#395).
@@ -1831,7 +1832,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
   - `reasoningEffort`:
     - on an `openai` route `none`, `low`, `medium`, or `high`, sent as `reasoning_effort`. On an `anthropic` route `low`, `medium`, or `high`
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
-    - on the Artificial Analysis Intelligence Index (2026-11-30) it scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
+    - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
   - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `style_writer`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
