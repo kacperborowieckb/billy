@@ -16,7 +16,7 @@ For tool configuration problems, run `pnpm exec ultracite doctor`.
 
 Create each workspace only at its stage, as [repository foundation](docs/decisions/0001-repository-foundation.md) describes. Read [repository foundation](docs/decisions/0001-repository-foundation.md) before changing the toolchain and [agent merge and automations](docs/decisions/0037-agent-merge-and-automations.md) before taking an external action.
 
-Add a short decision record for a choice that has real alternatives and affects several PRs. Include the decision, reason, and a concrete condition for review. A fix or a small rule change gets no record: it updates the [area doc](docs/areas/README.md) and explains the reason in the PR. Supersede accepted records instead of changing their history. Number and list each record as the [decision records index](docs/decisions/README.md) describes.
+A rule of the product lives in its [area doc](docs/areas/README.md). A change of a rule, also a fix after a live test, updates the area doc in the same PR, and the PR gives the reason. Add a decision record only when a later reader could ask "why X and not Y?" and Y was a real option, for example a store, a framework, a provider, or a security model. Include the decision, reason, rejected options, and a concrete condition for review. Supersede accepted records instead of changing their history. Number and list each record as the [decision records index](docs/decisions/README.md) describes.
 
 ## Pull requests
 

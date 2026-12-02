@@ -2,9 +2,9 @@
 
 Date: 2026-11-23
 
-Issue: [#179](https://github.com/kacperborowieckb/billy/issues/179). Decision: [0033](../decisions/0033-prompt-and-conversation-architecture.md). Code on `main` at `a1287c5`. [Part D](#part-d-results-after-the-change) measures the code of [#182](https://github.com/kacperborowieckb/billy/issues/182) on 2026-11-25 ([#202](https://github.com/kacperborowieckb/billy/issues/202)). [Part E](#part-e-results-compaction) measures Compaction ([#215](https://github.com/kacperborowieckb/billy/issues/215)).
+Issue: [#179](https://github.com/kacperborowieckb/billy/issues/179). Decision: [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md). Code on `main` at `a1287c5`. [Part D](#part-d-results-after-the-change) measures the code of [#182](https://github.com/kacperborowieckb/billy/issues/182) on 2026-11-25 ([#202](https://github.com/kacperborowieckb/billy/issues/202)). [Part E](#part-e-results-compaction) measures Compaction ([#215](https://github.com/kacperborowieckb/billy/issues/215)).
 
-The repository owner approved the real model calls (decision [0002](../decisions/0002-agent-authority.md)). All content was synthetic. This record has no tokens, account ids, or URLs.
+The repository owner approved the real model calls (decision [0002](../decisions/archive/0002-agent-authority.md)). All content was synthetic. This record has no tokens, account ids, or URLs.
 
 ## Sources
 
@@ -314,7 +314,7 @@ As in the earlier runs, the doctor result was "problems found" only because the 
 
 ### Retest after #228
 
-Date: 2026-11-26, about 12:21 to 12:26 UTC. Issue: [#231](https://github.com/kacperborowieckb/billy/issues/231). Code on `main` at `bc71780`. This code has the fix of [#228](https://github.com/kacperborowieckb/billy/issues/228) (decision [0035](../decisions/0035-summary-open-items.md)). The model writes only prose with no ids. Code adds a list of the open items with their ids after the prose. The Summary limit applies only to the model output. The repository owner approved this run on 2026-11-26 (decision 0002).
+Date: 2026-11-26, about 12:21 to 12:26 UTC. Issue: [#231](https://github.com/kacperborowieckb/billy/issues/231). Code on `main` at `bc71780`. This code has the fix of [#228](https://github.com/kacperborowieckb/billy/issues/228) (decision [0035](../decisions/archive/0035-summary-open-items.md)). The model writes only prose with no ids. Code adds a list of the open items with their ids after the prose. The Summary limit applies only to the model output. The repository owner approved this run on 2026-11-26 (decision 0002).
 
 Method: the same as the earlier retests, with the same driver, the same 21 Owner messages, and the same lowered values. So the first attempt asked for at most 300 tokens of prose, and the retry for at most 150. The free run before the paid run had 41 calls. All of them went through the proxy. The fake model got the same 41 calls. Each of the 41 calls has a Usage row.
 

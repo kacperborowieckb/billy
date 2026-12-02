@@ -1,6 +1,6 @@
 # 0060: A Choice runs up to ten actions
 
-Status: superseded by [0083](../0083-proposals-and-choices.md)
+Status: superseded by [0083](0083-proposals-and-choices.md)
 
 Partly superseded: [0061](0061-auto-review-of-choices.md) changes "Draft": a refusal of the reviewer removes only the Choice of the action.
 

@@ -1,6 +1,6 @@
 # Proposals and Choices
 
-The current rules for offers that wait for a tap of the Owner. Terms follow [CONTEXT.md](../../CONTEXT.md). The reasons are in [decision 0083](../decisions/0083-proposals-and-choices.md) and in the live records that each section names.
+The current rules for offers that wait for a tap of the Owner. Terms follow [CONTEXT.md](../../CONTEXT.md). The main reasons are in [Why](#why). The full reasons are in the archived records [0052](../decisions/archive/0052-proposals.md) to [0069](../decisions/archive/0069-short-action-forms.md) and [0083](../decisions/archive/0083-proposals-and-choices.md).
 
 ## Terms
 
@@ -21,7 +21,7 @@ The current rules for offers that wait for a tap of the Owner. Terms follow [CON
 | Proactive Turn (the Brief, a follow-up) | yes | yes | no |
 | Compaction, the reviewer | no | no | no |
 
-A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that includes `make_proposal` ([0072](../decisions/0072-prompt-origin-and-agent-run-tools.md)). A Scheduled Task Turn also gets `list_open_loops`, so that it can offer to close stale Open Loops.
+A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that includes `make_proposal` ([0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)). A Scheduled Task Turn also gets `list_open_loops`, so that it can offer to close stale Open Loops.
 
 ## The gate and the MCP write Proposal
 
@@ -30,9 +30,9 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - A write never runs without a tap. No Trust Level, Risk Class, or reviewer answer changes this.
 - In a Turn that can propose, the gate asks the Owner for a write at every Trust Level. The Approval is the Proposal. In an `owner` run this includes a `change` call, a `needsApproval` call, and a call that a rule of the MCP Catalog raises.
 - In a Turn that cannot propose, the gate denies a write with the reason of a `blocked` call. No draft and no review exist.
-- The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
+- The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/archive/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
 - A Side Session makes no Server Question for a direct call. A tap can make one, because the Owner is present.
-- Local changes of a Side Session follow the write classes of [0075](../decisions/0075-write-classes.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. In an `untrusted` Side Session, each other local change goes to Auto-review, and only `allow` runs it. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
+- Local changes of a Side Session follow the write classes of [0075](../decisions/archive/0075-write-classes.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. In an `untrusted` Side Session, each other local change goes to Auto-review, and only `allow` runs it. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
 
 ## make_proposal
 
@@ -50,7 +50,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - A call is an action when its Risk Class for the input is `change` or `needsApproval`. Code refuses a `read` and a `blocked` call.
 - A Side Session has the same action tools, also a tool that the run cannot call directly. Code takes them from the tool set of a tap: the main Conversation tools with no Owner message Burst.
 - A call with no context for a tap is refused at the draft with the reason of its tool. Example: `capture_note` in a Side Session has no Owner message as its source.
-- A change of a style rule is never an action ([0076](../decisions/0076-style-writer.md)).
+- A change of a style rule is never an action ([0076](../decisions/archive/0076-style-writer.md)).
 
 ### Action schema
 
@@ -64,14 +64,14 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - All checks of code come first, for all Choices. One refusal of a check of code refuses the whole call, stores nothing, and gives the model the reason.
 - Code decodes each action with its tool. It refuses an input with a field that the form does not have. The reason names the tool and the wrong, missing, or unknown field, and repeats the form. Code redacts Operator secrets and cuts the field text at 500 characters.
 - A tool can check and complete the input before code stores it. `call_mcp_tool` stores the Connection that code chose when the input names none. A call that cannot run now (unknown tool, wrong arguments, a Connection that is not ready) is refused with the reason of a direct call. A Connection that is not ready also gets the Reconnect button.
-- Each action gets the checks of a Pending Approval: the check against stored data, the Operator secret rule, the Call Fingerprint, and the line size. A service action also gets its Owner Summary rules ([0057](../decisions/0057-calendar-approval-lines-name-the-event.md), [0081](../decisions/0081-live-test-fixes-507.md)).
+- Each action gets the checks of a Pending Approval: the check against stored data, the Operator secret rule, the Call Fingerprint, and the line size. A service action also gets its Owner Summary rules ([0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md), [0081](../decisions/archive/0081-live-test-fixes-507.md)).
 
 ### Lines and buttons
 
 - Code writes one line for each action and never cuts or hides one. All lines of a Proposal together have the limit of one Approval line (3,500 characters), or code refuses the Proposal.
-- A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `set_identity_preset` holds the sample of the preset ([0068](../decisions/0068-billy-identity.md)).
+- A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `set_identity_preset` holds the sample of the preset ([0068](../decisions/archive/0068-billy-identity.md)).
 - A Choice with no action gets the code line "Nothing runs".
-- **Undoable calls:** close an Open Loop, set a new Schedule, cancel a Schedule, mute or unmute proactive messages, change the Quiet Hours or the Budget, and set the Identity Preset. The gate reads the same declaration ([0075](../decisions/0075-write-classes.md)).
+- **Undoable calls:** close an Open Loop, set a new Schedule, cancel a Schedule, mute or unmute proactive messages, change the Quiet Hours or the Budget, and set the Identity Preset. The gate reads the same declaration ([0075](../decisions/archive/0075-write-classes.md)).
 - An action is **quick** when its call is undoable and sends nothing outside. A service action is never quick.
 - When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: the offer of the three Identity Presets. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
 - Button data holds only the Pending Approval id and the index of the Choice.
@@ -79,7 +79,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 
 ## Auto-review
 
-A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/0039-auto-review.md) before code stores it, in each Turn kind, for every Risk Class, also `needsApproval` and a Connection that is not a source.
+A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/archive/0039-auto-review.md) before code stores it, in each Turn kind, for every Risk Class, also `needsApproval` and a Connection that is not a source.
 
 `maxProposalsPerRun` is checked before the review, so a call over the limit gets no review.
 
@@ -104,7 +104,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Draft and delivery
 
-- `make_proposal` has the Risk Class `needsApproval`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/0027-actions-and-approval.md), [0028](../decisions/0028-approval-requests-in-telegram.md)).
+- `make_proposal` has the Risk Class `needsApproval`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/archive/0027-actions-and-approval.md), [0028](../decisions/archive/0028-approval-requests-in-telegram.md)).
 - The draft opens only when the Delivery of the run is `Sent` or `Unconfirmed`. A failed send, a failed model call, and a Restart delete the drafts.
 - A Turn cannot end silent while a draft waits. A Side Session has no `stay_silent` and no `react`.
 - **Limit.** `maxProposalsPerRun` (3) counts the drafts of both forms in each message and run, also in an Owner message Turn. Over the limit, code refuses with its own reason and no draft exists.
@@ -133,8 +133,8 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 - **Trust of a tap.** An action of an `untrusted` Proposal marks its work as a direct call of an `untrusted` Turn does. A tap never makes outside text the text of the Owner.
 - **Changed state.** The tool resolves the stored input again. When it cannot run, the action fails with the reason and changes nothing.
 - **Repeat.** `set_schedule` and `capture_note` write one record for a request of one Event. After a tap or an Approve of a direct call, an earlier record counts as done only when it still matches the line. A direct call with no tap keeps its own repeat rule. A close of an Open Loop counts as done only when it closed in the same Event with the requested reason.
-- **Offered Schedule.** A `set_schedule` action follows the rules of a tap, not of the run. A call with Open Loops and no `ownerAskedForSchedule` is a follow-up, and its line says so. Each other offered Schedule is a Schedule of the Owner. Its prompt origin is `model_text` for a follow-up and `owner_asked` for an Owner Schedule ([0072](../decisions/0072-prompt-origin-and-agent-run-tools.md)).
-- **Service action.** It runs as an approved call: stored input, Call Fingerprint, and the confirmation argument ([0042](../decisions/0042-confirmed-calls-and-failed-call-text.md)). A changed live definition fails it. A Server Question ends it as `asked`. The Owner gets the question with the reply Turn, and an answer runs only the call that asked.
+- **Offered Schedule.** A `set_schedule` action follows the rules of a tap, not of the run. A call with Open Loops and no `ownerAskedForSchedule` is a follow-up, and its line says so. Each other offered Schedule is a Schedule of the Owner. Its prompt origin is `model_text` for a follow-up and `owner_asked` for an Owner Schedule ([0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md)).
+- **Service action.** It runs as an approved call: stored input, Call Fingerprint, and the confirmation argument ([0042](../decisions/archive/0042-confirmed-calls-and-failed-call-text.md)). A changed live definition fails it. A Server Question ends it as `asked`. The Owner gets the question with the reply Turn, and an answer runs only the call that asked.
 - A due time in a line is a local time. A tap reads it in the time zone of the Owner at the tap.
 
 ## Withdraw
@@ -152,11 +152,11 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 - An Approve or a Choice with actions changes an earlier `replied` to `acted`, with a second `ProactiveMessageOutcome` Journal Entry and a second `outcome` metric. A reader takes the newest one. Each other Outcome stays.
 - A tap on an expired or answered Proposal records nothing new. A Proposal of the reply Turn or of an Owner-set Scheduled Task has no Proactive Message and records no Outcome.
 - A tap proves delivery. After an unconfirmed send, a tap records the Proactive Message as sent, at the time the send started. It then counts for the Budget.
-- A message with a recorded Outcome connects no later Owner message ([0019](../decisions/0019-proactivity.md)). A message that was already connected keeps its connection, but its Turn does not replace the Outcome of the tap.
+- A message with a recorded Outcome connects no later Owner message ([0019](../decisions/archive/0019-proactivity.md)). A message that was already connected keeps its connection, but its Turn does not replace the Outcome of the tap.
 
 ## Expiry and disconnect
 
-- An expiry gets no message and no model call. The next Brief lists expired gate Approvals, but not an expired Proposal ([0074](../decisions/0074-brief-names-expired-approvals.md)). The Brief can offer the change of an expired gate Approval again with `make_proposal`.
+- An expiry gets no message and no model call. The next Brief lists expired gate Approvals, but not an expired Proposal ([0074](../decisions/archive/0074-brief-names-expired-approvals.md)). The Brief can offer the change of an expired gate Approval again with `make_proposal`.
 - When a Connection is removed, each pending Pending Approval that names it expires, also a Proposal with one action that names it.
 
 ## Prompt rules
@@ -166,10 +166,10 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 - **Side Session.** The model proposes when it read a concrete problem or the stored prompt asks for a change, it cannot make the change itself, and a clear fix exists. Otherwise it reports the facts. A change that it can make itself follows the other rules. It can also ask, when the work does not need the reply.
 - A Proactive Turn offers to close a stale Open Loop.
 - The model uses a button for each yes or no decision, and says that an offered change waits for a tap.
-- To cover a whole kind of Proactive Message, the agent offers it with a button and saves the default in the same Turn ([0019](../decisions/0019-proactivity.md)).
+- To cover a whole kind of Proactive Message, the agent offers it with a button and saves the default in the same Turn ([0019](../decisions/archive/0019-proactivity.md)).
 - The reason after `ask` in an `untrusted` Side Session tells the model to offer the change when the fix is clear. The reason after `refuse` tells the model to make no offer.
 - The shared system text names the buttons, both forms, the Choices, a tap, the limits, and `withdraw_proposal`.
-- Identity onboarding: the model offers the three Identity Presets with `make_proposal` until a Proposal with a preset action exists ([0068](../decisions/0068-billy-identity.md)).
+- Identity onboarding: the model offers the three Identity Presets with `make_proposal` until a Proposal with a preset action exists ([0068](../decisions/archive/0068-billy-identity.md)).
 
 ## Known limits
 
@@ -182,3 +182,13 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 - A line shows the stored data at the draft. A tap runs the stored input on the data at the tap.
 - An action that sends data outside records its result after its work. A reset between the two gives `unconfirmed`. An action of a Connection that needs a new sign-in at the tap ends as `unconfirmed`.
 - The Conversation entry of an `untrusted` MCP write names `call_mcp_tool`, not the service tool.
+
+## Why
+
+- **A tap is the one way to run an offer.** The Owner is not present at the draft, so a write that no person saw must never run. A Proposal arrives unasked and looks like a recommendation of Billy, so an offer that outside text planted works like phishing. The reviewer and the code lines stop it before the Owner sees it, and the tap is the last check ([0052](../decisions/archive/0052-proposals.md), [0055](../decisions/archive/0055-auto-review-of-proposals.md)).
+- **Code says what a tap does.** The model writes only the name of a Choice. A name that says one thing and an action that does another is the main risk, so the reviewer reads both, and a refusal removes only that Choice ([0061](../decisions/archive/0061-auto-review-of-choices.md)).
+- **One tool definition for a direct call and an action.** One list and one resolve path keep the line that the Owner sees true, and a new tool gets a button with no second change ([0062](../decisions/archive/0062-local-changes-as-actions.md), [0065](../decisions/archive/0065-side-sessions-offer-choices.md)).
+- **Stop at the first action that does not end as done.** The actions of one Choice are related, and a service call cannot be rolled back. One run row for each started action makes recovery exact ([0058](../decisions/archive/0058-choice-proposals.md), [0060](../decisions/archive/0060-choice-with-several-actions.md)).
+- **Short action forms.** The full input schemas made `make_proposal` about 4,700 of 11,900 tool definition tokens. The short forms cut it to about 1,500 with no loss in the real model `proposal-*` runs ([0069](../decisions/archive/0069-short-action-forms.md)).
+- **Withdraw is `read`.** Closing an offer is the safe direction, so it needs no tap and no review ([0063](../decisions/archive/0063-withdraw-a-proposal.md)).
+- **Rejected:** run an `owner` Side Session write at once, review in the gate (a write in the first step that reads outside text would get no review), draft only after `allow` (the reviewer asks for each unasked change), one review of the whole call, a code "no" button, and a code withdrawal on each text message ([0083](../decisions/archive/0083-proposals-and-choices.md)).

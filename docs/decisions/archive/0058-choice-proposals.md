@@ -1,6 +1,6 @@
 # 0058: Billy offers a Choice with make_proposal
 
-Status: superseded by [0083](../0083-proposals-and-choices.md)
+Status: superseded by [0083](0083-proposals-and-choices.md)
 
 Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "The tool": a Scheduled Task Turn and a Proactive Turn also have `make_proposal`.
 
@@ -12,15 +12,15 @@ Date: 2026-11-30
 
 Partly superseded: [0059](0059-choice-menus.md) changes "The tool": `make_proposal` accepts one to five Choices. [0062](0062-local-changes-as-actions.md) changes "The tool" and "Quick actions": each local change can be an action, and more calls are undoable.
 
-Issue [#394](https://github.com/kacperborowieckb/billy/issues/394), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](../0027-actions-and-approval.md) and [0052](0052-proposals.md). It builds the first path of the spec. Later records of #392 add the other parts.
+Issue [#394](https://github.com/kacperborowieckb/billy/issues/394), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](0027-actions-and-approval.md) and [0052](0052-proposals.md). It builds the first path of the spec. Later records of #392 add the other parts.
 
 It supersedes these rules. All other rules of the named records stay in force.
 
 - [0052](0052-proposals.md), "Term": only a Side Session run sends a Proposal. A Proposal is a Pending Approval that Billy offers without an Owner request, also in the main Conversation.
 - [0052](0052-proposals.md), "Rejected options", "A separate propose tool": the model has two ways to reach one call. It calls the tool, or it offers the call.
 - [0052](0052-proposals.md), "Limit": `maxProposalsPerRun` counts only in a Side Session run. It counts in each message, also in an Owner message Turn.
-- [0027](../0027-actions-and-approval.md), "What the Owner sees": each Pending Approval has Approve and Reject buttons. A Proposal that `make_proposal` makes has one button for each Choice.
-- [0027](../0027-actions-and-approval.md), "Pending Approval": the states end at `unconfirmed`, and one row holds one frozen call. There is also the state `withdrawn`, and a Proposal holds Choices with ordered actions.
+- [0027](0027-actions-and-approval.md), "What the Owner sees": each Pending Approval has Approve and Reject buttons. A Proposal that `make_proposal` makes has one button for each Choice.
+- [0027](0027-actions-and-approval.md), "Pending Approval": the states end at `unconfirmed`, and one row holds one frozen call. There is also the state `withdrawn`, and a Proposal holds Choices with ordered actions.
 
 ## Decision
 

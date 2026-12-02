@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-11-15
 
-Extends [0002](0002-agent-authority.md) and [0009](0009-agent-loop-and-client-boundaries.md). Issue #37.
+Extends [0002](archive/0002-agent-authority.md) and [0009](0009-agent-loop-and-client-boundaries.md). Issue #37.
 
 ## Decision
 

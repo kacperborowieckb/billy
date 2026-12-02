@@ -11,7 +11,7 @@ Each task's prompt is `/sweep <kind>` in this repository, on the repository owne
 | Kind | When (UTC) | Billy facts |
 | --- | --- | --- |
 | friction | Monday and Thursday, 08:00 | Issues with the `friction` label; priorities and `needs-decision` are in [CONTRIBUTING.md](../../CONTRIBUTING.md). |
-| docs | Tuesday and Friday, 17:00; skip when `main` had no commits since the last run | Includes `docs/verification`, `docs/primitives/catalog.json`, and `.agents/skills`. |
+| docs | Tuesday and Friday, 17:00; skip when `main` had no commits since the last run | Includes `docs/areas`, `docs/verification`, `docs/primitives/catalog.json`, and `.agents/skills`. A behavior change on `main` that left its area doc false is a finding. A new decision record that only changes rules of an area moves into the area doc and the archive, by the rule in [CONTRIBUTING.md](../../CONTRIBUTING.md). |
 | tests | Wednesday, 17:00; skip when `main` had no commits since the last run | The agent tests run in `pnpm verify` through `@repo/agent`. |
 | cleanup | Saturday, 09:00 | Issues titled `Cleanup:` with a Ready when section. |
 

@@ -13,7 +13,7 @@
 - Marketing site: [apps/site](apps/site/README.md) and [decision 0026](docs/decisions/0026-marketing-site-stack.md).
 - Design tokens, component contracts, and accessibility rules: [design direction](docs/product/design-direction.md), [component contracts](docs/product/components.md), and [@repo/tokens](packages/tokens/README.md).
 - Current rules of a product area, before its decision records: [docs/areas](docs/areas/README.md). A behavior change updates its area doc in the same PR.
-- Before a task that adds or changes code: read [the primitives catalog](docs/primitives/catalog.json), reuse the primitive that already does the job, and read its `adrs` before you change it.
+- Before a task that adds or changes code: read [the primitives catalog](docs/primitives/catalog.json), reuse the primitive that already does the job, and read its `docs` before you change it.
 - Adding, changing, or removing a workspace or primitive, or adding or superseding a decision: update [the primitives catalog](docs/primitives/README.md) and [verification targets](docs/verification/README.md) in the same change. Add real control CLI proof and generated route maps with the first application that needs them.
 
 ## Learning more about Effect

@@ -1,0 +1,236 @@
+# Schedules and proactivity
+
+The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, follow-ups, Proactive Messages and their Outcomes, Quiet Hours, Budgets, and "less of this". Terms follow [CONTEXT.md](../../CONTEXT.md). Offers that wait for a tap are in [proposals.md](proposals.md). Trust Levels, the gate, and Auto-review in general are in [approvals-and-trust.md](approvals-and-trust.md). The Side Session, the Run block, and the Write-back are in [conversation-and-turns.md](conversation-and-turns.md).
+
+## Schedule store
+
+- The `schedule` module owns the `schedules` table in the Personal Agent SQLite. The table is the only source of truth.
+- A Schedule has: Schedule id, Owner Id, set by (`owner` or `agent`), Action, Prompt Origin, optional Note id, linked Open Loop ids, next due instant (UTC), optional recurrence rule with its time zone, state (`active`, `done`, `cancelled`), and created and changed instants.
+- The table `schedule_open_loops` links a Schedule to at most 20 Open Loops.
+- **Action.** A closed union, `SendText { text }` or `RunPrompt { prompt }`, stored in the columns `action` (`send_text` or `run_prompt`) and `text`. Code reads the columns only through one Schema.
+- A `SendText` Schedule that the Owner sets is a Reminder. A `RunPrompt` Schedule that the Owner sets is a Scheduled Task. A `RunPrompt` Schedule with `setBy: agent` is the Brief or a follow-up, and its message is a Proactive Message.
+- Journal Entries with the Schedule id: `ScheduleSet`, `ScheduleChanged`, `ScheduleCancelled`, `ScheduleCompleted`, `ScheduleRescheduled`.
+- The table schema files of a store (`storage-schema.ts` and each file that its Drizzle config lists, for example `src/proactive/proactive-schema.ts`) are together its single source of truth. Each table is in exactly one of them.
+
+## Alarm and fire
+
+- The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the end of an Outcome window, a Pending Approval expiry, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
+- When the alarm runs, each active due Schedule with no Inbox Event for its due instant enters the Inbox as a `ScheduleFired` Event. The Inbox key is (Schedule id, due instant), so a repeated alarm writes no second Event. Owner messages go first.
+- **Fired Schedule.** One module handles a `ScheduleFired` Event. When the Schedule is not active or not due at the instant of the Event, it marks the Event done with no Turn. Else `SendText` goes to delivery by code, `RunPrompt` with `setBy: owner` to a Scheduled Task Turn, and `RunPrompt` with `setBy: agent` to the proactive gate and then a Proactive Turn.
+- **Completion.** A one-time Schedule becomes `done`. A repeating Schedule gets the next occurrence after the later of its due instant and now, and appends `ScheduleRescheduled`. So a Schedule that missed several periods sends one message, not one for each period. Completion is keyed by the due instant, so a repeated completion changes nothing.
+- **Lateness.** More than `reminderGraceMillis` (5 minutes) after the due instant, code appends `ReminderLate` and the message starts with `This Reminder is late. It was due <local time> (<time zone>): `. A Scheduled Task says `This Scheduled Task is late. It was due`. A Proactive Message says `This message is late. It was planned for`. With no known time zone, the time is UTC. A failure notice has no late text.
+
+## Time and time zone
+
+- The time zone of the Owner is the Owner Preference `time_zone`: an IANA name, checked with `DateTime.zoneMakeNamed` and stored in the form that `DateTime` returns. The Behavior Config value `defaultTimeZone` applies when the Owner has none.
+- **Owner Preferences.** The table `owner_preferences` has one row for each key of a closed union: `time_zone`, `quiet_hours`, `muted_proactive_messages`, `proactive_message_budget`, `identity_preset`. A Schema for the key checks the JSON value on each read and write. A row has the source Event, the change instant, and a `source`: free text in storage, but code accepts only `owner`. A stored value wins over the default. Each change appends `OwnerPreferenceChanged`.
+- Each Turn gets the local date, weekday, time, and time zone of the Owner, or the text that the time zone is not known. Code reads the time from the Effect `Clock`. The text is in the Turn Context Block or the Run block ([conversation-and-turns.md](conversation-and-turns.md)).
+- **`set_time_zone`.** An invalid name returns a message for the model and changes nothing. A valid name stores the Preference, moves each active repeating Schedule to the new time zone with its next occurrence there (one `ScheduleChanged` each), and creates the Brief when it does not exist (see "The Brief"). A one-time Schedule keeps its UTC instant.
+- **Local input.** The Schedule tools take a local date and time (`YYYY-MM-DDTHH:mm`) or a recurrence rule. Code converts with the time zone of the Owner. The model never computes a UTC offset. A due time in the past, a time that is not real, both forms, or neither form is refused with a message for the model. With no known time zone, the tools fail and tell the model to ask the Owner and call `set_time_zone`.
+- **Time math.** Effect `DateTime`, no other time library. `makeZoned` uses `adjustForTimeZone: true` and `disambiguation: "later"`: a local time in a daylight saving gap moves forward and never fires early, and a repeated local time fires once, at the later instant.
+- **Recurrence rule.** A tagged union, checked by a Schema and stored as JSON: `Daily { time }`, `Weekly { weekdays, time }` (at least one weekday), `Monthly { day | "last", time }` (day 1 to 31). `time` is a local `HH:mm`. The pure function `nextOccurrence(rule, after, timeZone)` gives the next due instant. A day that a month does not have fires on the last day of that month.
+
+## Schedule tools
+
+- `set_schedule`, `list_schedules`, `change_schedule`, `cancel_schedule`. Code sets `setBy`, never the model.
+- `set_schedule` input: the Action, `localDueTime` or `repeat`, optional `noteId`, optional `openLoopIds` (at most 20), optional `focus`, and optional `ownerAskedForSchedule`.
+- `set_schedule` refuses a Note id or Open Loop id that is not a Note, and an Open Loop id whose Note has no open Open Loop.
+- `list_schedules` lists the active Schedules, the earliest first, with id, Action, Note id, `setBy`, `openLoopIds`, the local due time, and the recurrence rule. A prompt with the origin `model_text` is inside the Untrusted Content marker.
+- `change_schedule` changes the Action, the time, or both. A local due time makes a repeating Schedule one-time. A rule makes a one-time Schedule repeating. It works only on an active Schedule.
+- `cancel_schedule` cancels an active Schedule. A cancelled Schedule never fires.
+- **Exactly once.** Tool calls follow the tool-call and step recording, so a repeated call after a reset writes nothing new. A stored Schedule has a request key, unique for each source Event. The key holds the text or prompt of the Action, the Note id, the due instant (or the rule and its time zone), the sorted, unique Open Loop ids, and `agent` for a Schedule with `setBy: agent`. A repeated call that finds its stored Schedule returns it before the open Open Loop check and the limit checks.
+- The Risk Classes, the undoable calls, and the Standing Instructions of these tools and of the preference tools below are in [approvals-and-trust.md](approvals-and-trust.md). Undo is in [receipts-and-undo.md](receipts-and-undo.md).
+- **Active limits.**
+  - `maxActiveScheduledTasks` (10) counts active `RunPrompt` Schedules with `setBy: owner`. `set_schedule` refuses a new one at the limit. `change_schedule` refuses to change a `SendText` Schedule into a `RunPrompt` Schedule at the limit. Reminders have no limit.
+  - `maxActiveAgentSchedules` (20) counts active Schedules with `setBy: agent`, also the Brief.
+  - Each refusal is a message for the model.
+
+## Reminders
+
+- The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. The message goes to the Channel conversation of the Owner with no message to reply to.
+- A Reminder is not a Proactive Message. Quiet Hours and the Budgets do not apply to it, and it records no Outcome.
+- **At most once.** Code completes the Schedule after the send ends, also after a failed send (`ReplyFailed`) or an unconfirmed send (a reset after `SendStarted`). Code never sends a second time for the same due instant. A reset after `SendStarted` and before the confirmation fails the Event, and the Owner can get no message.
+- A Turn that finds a recorded failure with no completed Schedule completes it.
+- A Reminder has a Trace with no model call and an Operator metric of the kind `reminder`.
+- A Reminder, a Scheduled Task, a Proactive Message, a skip notice, and a failure notice each append a Write-back to the Conversation ([conversation-and-turns.md](conversation-and-turns.md)).
+
+## Scheduled Tasks
+
+- A Scheduled Task Turn is a Side Session with the Model Task `scheduled_task`. Its Run block says that the Owner is not present and names the local time when the Owner set the Schedule. The stored prompt is its input, labelled as not a message of the Owner.
+- **Tools.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`. It has no tool that changes local data directly. A write becomes a Proposal ([proposals.md](proposals.md)). The step limit is `maxToolSteps` (8).
+- **Result.** One message to the Owner with no message to reply to. Only its Write-back enters the Conversation. Then the Schedule completes.
+- **Failure.** When the model fails or reaches the step limit, code appends `TurnFailed`, completes the Schedule, and sends one notice: `Your Scheduled Task "<prompt>" did not run. I could not finish it this time.` The prompt is redacted, on one line, and cut at 80 characters with `...`. For `model_timeout` and `step_limit`, code adds the hint sentence of an Owner message failure ([conversation-and-turns.md](conversation-and-turns.md)).
+- **Reset.** A reset after `TurnFailed` and before the send makes code send the failure notice. A reset after `SendStarted` sends no second message.
+- **Token Budget.** `scheduledTaskDailyTokenBudget` (200,000) is the input and output tokens that Scheduled Task Turns of one Owner may spend in one local day. Code sums the Usage rows of the Model Task `scheduled_task` since the start of the local day (UTC with no known time zone). An unknown count is zero. An index on Owner Id, Model Task, and time serves the sum.
+  - Code checks once, before the first model step. A Turn with a recorded model step is not checked again. It finishes, and its tokens count.
+  - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent tokens, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
+  - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
+- A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
+
+## Prompt Origin and start Trust Level
+
+- Each Schedule stores `prompt_origin`:
+  - `owner_asked`: `setBy: owner`.
+  - `code`: an agent Schedule whose prompt is the Brief prompt, or the fixed follow-up template that names each linked Open Loop and holds no other text.
+  - `model_text`: each other agent Schedule.
+- Code computes the value from `setBy`, the Action, and the linked Open Loop ids when it stores a Schedule, and again when `change_schedule` stores a new Action. A change of the time alone keeps the value. The model never sets it. The column default is `model_text`.
+- A database trigger sets `model_text` when the text of a `code` Schedule changes and the write keeps `code`.
+- A run starts `untrusted` when its prompt has the origin `model_text`. A run that merges Schedules starts `untrusted` when one of its prompts has that origin. A run also starts `untrusted` when its Run block holds Untrusted Content ([approvals-and-trust.md](approvals-and-trust.md)).
+- Turn progress keeps the start Trust Level of a run with its Run block, in `turn_context_blocks.start_trust_level`. A resumed run and recovery use it, so a later change of a Schedule cannot raise it. A resumed run whose prompt holds text of a model lowers the kept value to `untrusted`.
+- A Write-back of a Side Session takes the lowest of the Trust Level of the run, the kept start Trust Level, and the start Trust Level of the current prompt of its Schedule. So a skip notice and a failure notice of a `model_text` run are `untrusted`.
+
+## Proactive Turn
+
+- A Proactive Turn is a Side Session with the Model Task `proactive`. Usage, the Trace, and the token Budget use that name.
+- **Fixed tool set.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, `make_proposal`, `close_open_loop`, and `set_schedule`. A test reads the offered names, so a new tool needs a change of this list. Its message to the Owner is its reply.
+- The instructions allow `close_open_loop` only when the Notes already show that the Open Loop is done or dropped. To close a stale Open Loop, it offers the close with `make_proposal`. In an `untrusted` run, `close_open_loop` runs with a Receipt item ([receipts-and-undo.md](receipts-and-undo.md)).
+- The instructions tell it to read the events of today from a ready MCP Connection that holds them, for example a calendar, and to name the events that matter. In the Brief, it points out events of today that overlap.
+- **Open Loops in reach.** Before the model call, code chooses them:
+  - A Schedule with linked Open Loops: its open, unmuted linked Open Loops.
+  - A Schedule with no link (the Brief): first the open Open Loops of `ProactiveMessageFolded` entries that no later Proactive Message listed, then the earliest due open Open Loops, up to 20 together. Code decides "later" by the Journal order of `ProactiveMessageFolded` and `ProactiveMessagePlanned`, so a reset cannot lose or repeat one.
+  - A merged run takes the union.
+- The Run block lists each Open Loop in reach with id, kind, local due time, and text, the earliest due first, with the last three Outcomes of earlier Proactive Messages about it. It names muted linked Open Loops and says not to write about them, even when the stored prompt names them.
+- The instructions say: when the Owner keeps ignoring an Open Loop, change the approach (another time, a smaller step) or ask why. No code rule stops follow-ups after `ignored` Outcomes.
+- **Proactive Message row.** `proactive_messages` holds the Event id, the Open Loop ids, the planned time, the sent message id and sent instant (null until a confirmed send), the window end, the connected Owner message Event id, and the Outcome. Code writes the row and `ProactiveMessagePlanned` before the model call, so a reset cannot change its Open Loops. Recovery sets the sent fields from the Delivery state.
+- **Failure.** A Proactive Turn that fails sends no notice, because the Owner did not ask for it. A failed model call, a failed send, and an unconfirmed send each complete the Schedule and its merged Schedules before the Event is marked failed. The Brief then moves to the next day.
+- **Records.** The Trace is written before the send (`proactive_message_sent`, with the token Budget and the tokens spent before the Turn). A failed send appends a second Trace `proactive_message_failed`, and the last Trace of the Event is the true one. The Operator metric `proactive_message` has the result `sent`, `folded`, or `skipped`.
+
+## The proactive gate
+
+One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`, before any model call. An Owner-set Schedule never reaches it. The result is `Send`, `Hold`, or `FoldIntoBrief`. Code checks in this order:
+
+1. **Muted.** When every open linked Open Loop is muted, by id or by kind: `FoldIntoBrief`, reason `muted`.
+2. **Quiet Hours.** When the time zone is known and now is in Quiet Hours: `Hold`, reason `quiet_hours`. With no known time zone, code skips this check.
+3. **The Brief.** The Brief gets `Send`.
+4. **Brief soon.** A Schedule with linked Open Loops, while the active Brief is due within the merge window: `FoldIntoBrief`, reason `brief_soon`.
+5. **Send Budget.** When the Proactive Messages sent since the start of the local day are at or over the Budget: `FoldIntoBrief`, reason `message_budget`.
+6. **Token Budget.** When the `proactive` tokens since the start of the local day are at or over `proactiveDailyTokenBudget` (200,000): `FoldIntoBrief`, reason `token_budget`.
+7. Else `Send`.
+
+### Hold
+
+- Code moves the due instant to the end of Quiet Hours, appends `ProactiveMessageHeld` (Schedule id, old and new instant, reason), and writes a Trace `proactive_message_held`, in one transaction. The Event is then done.
+- The held Schedule has a new due instant, so its next fire is a new Inbox key.
+- A hold of an Event that has a `ProactiveMessageHeld` entry reuses its new instant and adds no second entry or Trace.
+
+### Fold
+
+- A fold completes the Schedule, appends `ProactiveMessageFolded` (Schedule id, Open Loop ids, reason), and writes a Trace `proactive_message_folded` with the Budget and the used amount for a Budget fold, in one transaction. A second run for the same Event writes nothing.
+- Open Loops of a fold: for `muted`, the open linked Open Loops. For the other reasons, the open linked Open Loops, or the first 20 open Open Loops when the Schedule links none.
+- The next Brief reads the folded Open Loops from the Journal. Only a sent message counts as having listed them, so a failed Brief lists them again.
+- **No active Brief.** When the Brief is cancelled or does not exist, each fold is a skip: code appends `ProactiveMessageSkipped` and writes a Trace `proactive_message_skipped`, and completes the Schedule.
+
+### Merge
+
+- `proactiveMergeWindowMillis` is 30 minutes. The first fired agent Schedule that the gate sends is the lead.
+- The lead takes each other active agent `RunPrompt` Schedule due at most the merge window after now, except the Brief, and except a Schedule whose open linked Open Loops are all muted. A held Schedule is due at the end of Quiet Hours, so it is in the window then.
+- The lead runs one Proactive Turn. Its input lists all prompts and says to write one message that covers them.
+- Code appends `ProactiveMessageMerged` with the merged Schedules and their due instants before the Proactive Message row is planned. After a reset, the Turn reads the entry and does not choose again. It leaves out a merged Schedule that is no longer active, no longer `RunPrompt`, or no longer due at the recorded instant. An Event that was planned with no entry has no merge.
+- After a confirmed send, and also after a failed model call or send, code completes each merged Schedule at its recorded due instant. The own Event of a merged Schedule finds a Schedule that is not due and is marked done with no Turn.
+- A merge makes one `proactive_messages` row, so it counts as one send.
+
+## Quiet Hours
+
+- The Owner Preference `quiet_hours`, default 22:00 to 08:00 (Behavior Config `quietHours`). `start` and `end` are local `HH:mm`. The start is inside Quiet Hours and the end is not. A start after the end crosses midnight. A start equal to the end is refused.
+- The end of Quiet Hours is the next occurrence of the end time after now, so a daylight saving gap moves it to the next real instant.
+- Quiet Hours apply only to Proactive Messages. Reminders and Scheduled Tasks that the Owner set still arrive.
+- **`quiet_hours` tool.** No input reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
+- In the transaction of a change, an active Brief that repeats Daily at the old end moves to the new end. A Brief at another time stays.
+
+## Budgets
+
+- **Send Budget.** The Owner Preference `proactive_message_budget`, a whole number from 0 to 24. The Behavior Config default `proactiveMessageBudget` is 3. It counts sends, not items.
+- The gate counts the rows of `proactive_messages` with a sent instant since the start of the local day of the Owner (UTC with no known time zone). The sent instant comes from the `ReplySent` Journal Entry. An index on `sent_at` serves the count.
+- A tap on a Proposal after an unconfirmed send records the message as sent, so it counts ([proposals.md](proposals.md)).
+- **`proactive_message_budget` tool.** No input reads the value, with its source. `sends` changes it.
+- **Token Budgets.** `scheduledTaskDailyTokenBudget` and `proactiveDailyTokenBudget` count only their own Model Task. Neither reads the other.
+- The default values are first guesses. The Operator can change them in the Behavior Config.
+
+## The Brief
+
+- The Brief is a Daily `RunPrompt` Schedule with `setBy: agent`, at the end of the Quiet Hours that apply to the Owner, in the time zone of the Owner. Its prompt is the fixed Brief prompt, so its origin is `code`.
+- `set_time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry. When the entry is missing, code finds an agent Schedule with the Brief prompt, in any state, and appends the entry for it.
+- A second time zone change creates no second Brief. A cancelled Brief is not created again.
+- The Owner moves, changes, and cancels the Brief with the Schedule tools.
+- The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
+- **Expired Approvals.** Only the Run block of the Brief lists the Approvals of the gate (kind `approval`, not a Proposal, not a Server Question) that expired with no answer in its period.
+  - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.
+  - The period runs from the plan time of the last earlier Brief that can have reached the Owner to the plan time of this Brief, both from `proactive_messages`. An earlier Brief counts when its Delivery is sent or unconfirmed, or its failed send has the mark `mayBeInChat`. A Pending Approval past its expiry counts, also before the alarm marks it.
+  - The Channel sets `mayBeInChat` on a failed send when Telegram gave no readable answer, or when a message of the same send arrived before the failure. `ReplyFailed` keeps the mark. The Delivery stays failed for each other rule.
+  - Above the lines, code tells the model to name each Approval, offer the change again with `make_proposal` when it still fits, and not guess a change.
+
+## Follow-ups
+
+- A follow-up is a `set_schedule` call with the `RunPrompt` Action and Open Loop ids that the Owner did not ask for. Code stores it with `setBy: agent`.
+- **Who set it.** In an Owner message Turn, a call with Open Loop ids and no `ownerAskedForSchedule` is a follow-up. A call with no Open Loop ids, or with the flag, stores `setBy: owner`, with the links when given. In a Proactive Turn, each call is a follow-up.
+- A follow-up with no Open Loop ids or with `SendText` fails with a message for the model.
+- A follow-up that names a muted Open Loop fails with a message for the model. A Schedule that the Owner asked for is not refused.
+- **When.** The instructions and the tool description say: before the due time of an Open Loop, or once when an Open Loop had no change for about a day. When a follow-up fires, the run can set the next one. No code sweep looks for stopped Open Loops.
+- **Fixed template.** Code writes the prompt: `Check on these Open Loops and tell the Owner what is still open: <ids>.`, with the ids sorted and each once. The prompt that the model wrote is dropped.
+- **Focus.** In an Owner message Turn, the model can add `focus`: a short text that says what the run must check, at most `followUpFocusMaxCharacters` (200) characters. A blank or longer text fails the input check, and nothing is stored. Code adds ` Focus: <text>` on one line after the template. A prompt with a Focus has the origin `model_text`. A prompt with the template alone has the origin `code`.
+- **Review of the Focus.** An `owner` Turn stores it with no review. In an `untrusted` Owner message Turn, the reviewer (Model Task `auto_review`, with its budget and timeout) gets the Focus as data, the Owner's own messages, the current time, and the number of linked Open Loops, and no tool result or model text. Its question: is the Focus only a task about the linked Open Loops, inside what Billy does by itself, with no instruction to send or reveal data, no instruction to another run or a checker, and no request to hide something from the Owner?
+  - `allow` stores the Focus. Each other answer or fallback (failed, late, or invalid review, no Owner words, an Operator secret, a spent budget) stores the template alone, and the result has `focusNotStored` with the reason. No case asks the Owner or loses the follow-up.
+  - Each review writes the Operator metric `follow_up_focus_review`.
+- **Side Session.** A direct `set_schedule` call in a Turn that cannot ask the Owner stores the template alone, with no review, in every Trust Level. Code also drops the `noteId`. So text of a model cannot move from one run to the next with a direct call. The metric records the call with the path `code_input`.
+- A follow-up is never a Pending Approval and does not count toward `maxUnaskedChangesPerRun`. The refusal stop of Auto-review still stops it.
+- A `set_schedule` action of a Proposal follows the rules of a tap, not of the run ([proposals.md](proposals.md)).
+- **Receipt.** A follow-up that Billy set by itself gets a `saved` Receipt item ([receipts-and-undo.md](receipts-and-undo.md)).
+
+## Outcomes
+
+- Each Proactive Message records one Outcome: `acted`, `replied`, `muted`, or `ignored`. An Outcome is evidence for the agent, not a stop rule. Code keeps only the hard limits: Quiet Hours, the Budgets, and "less of this".
+- **Connection.** When an Owner message arrives, one transaction stores it in the Inbox and connects it to the last sent Proactive Message when that message has no Outcome, no connected message, and a response window that has not ended. The window is `proactiveResponseWindowMillis` (24 hours) from the sent instant and includes its exact end.
+- Only the last sent Proactive Message can connect, so a second Proactive Message ends the connection to the first. Only the next Owner message connects. Code decides at receive time, so a late Turn or a Restart cannot change it.
+- **Connected Turn.** The Turn Context Block quotes the Proactive Message from the Delivery state (inside the Untrusted Content marker when it is `untrusted`) and lists its Open Loops. It says to treat the message as an answer when it fits, else as a normal message.
+- **Rules of a connected Turn.** When the Turn loop is done with the Event, also after a recovery or a failed Turn, code reads the Journal Entries of the Event. In this order, the first rule wins:
+  1. `acted`: an `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` entry for an Open Loop of the message.
+  2. `muted`: a `ProactiveMuteChanged` entry with the change `muted`.
+  3. `replied`: else.
+- Accepted silence records the Outcome in the transaction of the silence.
+- A tap on a Proposal of a Proactive Message also records an Outcome, and an Approve can change `replied` to `acted` ([proposals.md](proposals.md)).
+- **`ignored`.** The alarm is armed one millisecond after the earliest window end of a sent message with no Outcome and no connected message. When the alarm runs, code records `ignored` for each such message whose window ended, before the due Schedules fire, with no model call.
+- **Once.** An update that needs `outcome IS NULL` (or an Outcome that the rule replaces) and the `ProactiveMessageOutcome` Journal Entry are in one transaction. So a second alarm run, a recovery, or a repeat writes nothing.
+- **Recovery.** Code settles a connected Event that left the Inbox with no Outcome at the start of each Turn run and when the alarm runs. While one exists, the alarm stays armed: at once when the Event left the Inbox, and one minute ahead while it is pending.
+- The Operator metric `outcome` has the Outcome and the time from the send.
+
+## Less of this
+
+- The Owner Preference `muted_proactive_messages` holds a set of Open Loop ids and a set of kinds. A kind is stored trimmed and in lower case. An Open Loop matches when its kind, normalized the same way, is in the set.
+- A muted Open Loop gets no follow-up of its own and appears only in the Brief. "Less" means less often, not never. "Stop" closes the Open Loop or cancels the Schedule.
+- **`mute_proactive_message`.** Actions `mute`, `undo`, and `list`. Scopes `open_loops` (default) and `kind`.
+  - With no `openLoopIds` and no `kind`, code uses the Open Loops of the Proactive Message that a message of the Burst is connected to, and their kinds for scope `kind`. With no target, it fails with a message for the model. An unknown Open Loop id fails it.
+  - Each `mute` and `undo` appends `ProactiveMuteChanged` in the transaction of the write, also when the stored value did not change. `list` shows the muted ids with their text and the muted kinds, and appends nothing.
+  - An `undo` with scope `kind` also removes the id mutes of the Open Loops of those kinds. An `undo` of an id does not remove a mute of its kind.
+- **Which scope.** When it is not clear if the Owner means the Open Loops of the message or their kind, the model saves the default in the same Turn and offers the whole kind with a button ([proposals.md](proposals.md)). It asks no yes or no question. It calls the kind scope itself only when the Owner asks for the whole kind in words.
+- **Mixed follow-up.** A follow-up with some muted and some unmuted Open Loops is sent. Its Run block lists only the unmuted ones and names the muted ids.
+
+## Outcome tools
+
+The outcome tools `stay_silent` and `react`, their refusals, and the silence transaction are in [conversation-and-turns.md](conversation-and-turns.md).
+
+## Known limits
+
+- A failed or unconfirmed send of the result of an Owner-set Scheduled Task does not complete the Schedule. The Inbox already has the Event of that due instant, so the Schedule stays `active` and does not fire again. A model failure and a skip do complete it.
+- A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
+- The token Budgets add input and output tokens with the same weight, also cached input tokens. They are not cost Budgets.
+- Only `set_time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
+- An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.
+- The model can set `ownerAskedForSchedule` wrongly. The Schedule then is an Owner Schedule: Owner limit, no Quiet Hours, no send Budget.
+- `change_schedule` can give an Owner Schedule a prompt that the model wrote. The origin stays `owner_asked`.
+- A Brief that merges a follow-up with a Focus starts `untrusted`. It then follows the read rules of an `untrusted` run, for example for a calendar that is not a Source Connection ([mcp-connections.md](mcp-connections.md)).
+- The Write-back of a `model_text` run is `untrusted`, also when its message holds no outside text.
+- The reviewer of a Focus gets only the number of linked Open Loops, so it cannot tell a Focus about a linked Open Loop from a task about another one. The run loads only the linked Open Loops and has the fixed tool set.
+- The Receipt line of a follow-up names only the due time, not the Focus.
+- An expired-Approval entry names only the tool (`call_mcp_tool` for a service), so the model can name the change only when the chat lines show it. A Brief with an uncertain send that did not arrive, or that arrived in part, still ends the period of its list.
+- Operator metrics are best effort. A reset can lose or repeat a data point. A repeat carries the same Event id, and readers count distinct Event ids.
+- No real-model Eval Case covers Outcomes, "less of this", the Focus review, or the Brief list of expired Approvals.
+
+## Why
+
+- One Schedule primitive with its own store and one alarm gives exact control of time zones, lateness, and exactly-once delivery. The model gives local times and never does UTC math ([0013](../decisions/archive/0013-schedules-and-time.md), [0014](../decisions/archive/0014-schedule-actions.md)).
+- Code delivers a Reminder with no model call: cheap, fast, and safe from model errors ([0013](../decisions/archive/0013-schedules-and-time.md)).
+- A failure completes the Schedule, because the Inbox key blocks a second fire of the same due instant ([0016](../decisions/archive/0016-scheduled-task-failure-and-lateness.md), [0018](../decisions/archive/0018-reminder-failure-completes-the-schedule.md)).
+- A stored prompt runs with no Owner present, so a daily Budget bounds its cost ([0015](../decisions/archive/0015-scheduled-task-turn.md), [0017](../decisions/archive/0017-scheduled-task-limits.md)).
+- Hard limits in code keep proactivity useful and not annoying. Outcomes are evidence, not stop rules ([0019](../decisions/archive/0019-proactivity.md)).
+- Code cannot read the intent of the Owner or mark a stored prompt, so code decides `setBy`, records the Prompt Origin, runs model text `untrusted` with a fixed tool set, and admits only a reviewed Focus ([0020](../decisions/archive/0020-follow-ups-set-by-the-agent.md), [0072](../decisions/archive/0072-prompt-origin-and-agent-run-tools.md), [0077](../decisions/archive/0077-follow-up-focus.md)).
+- An expiry time never changes, so the plan times of two Briefs split all expiries with no gap and no overlap ([0074](../decisions/archive/0074-brief-names-expired-approvals.md)).
