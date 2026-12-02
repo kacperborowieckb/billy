@@ -6,6 +6,8 @@ When an agent adds a workspace, the same change must add its target entry, guide
 
 ## Libraries and tooling
 
+Keep each paragraph of a guide short. Put one topic in each sub-item, so a change to one rule does not edit the lines of other rules.
+
 The guide states what behavior is checked, required local fixtures, and the commands that prove it. TypeScript workspaces include type checks. Libraries test behavior through their public interface. Add dead-code checks when the implementation gives them a useful target. A check must fail when its expected behavior is broken.
 
 ## First runnable application
