@@ -70,10 +70,12 @@ export interface UndoneItem {
 export interface FixTarget<Input> {
   readonly keyOf: (input: Input) => string;
   readonly isMiss: (failureMessage: string) => boolean;
+  readonly coversEveryTry?: true;
 }
 
 export interface ChangeReport {
   readonly createsNew: boolean;
+  readonly fixesEveryTry: boolean;
   readonly fixTargetOf: (input: unknown) => string | undefined;
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
@@ -86,6 +88,7 @@ export interface ChangeReport {
 
 export const changeReportOf = ({
   createsNew = false,
+  fixesEveryTry = false,
   changeOf = changingNothing,
   namesOnlyDeniedCalls = false,
   changeResultOf = changeResultOfRun,
@@ -96,6 +99,7 @@ export const changeReportOf = ({
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
   createsNew,
+  fixesEveryTry,
   changeOf,
   namesOnlyDeniedCalls,
   changeResultOf,

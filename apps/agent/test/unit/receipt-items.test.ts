@@ -18,6 +18,12 @@ import {
 const isInput = (value: unknown): value is { readonly word: string } =>
   z.object({ word: z.string() }).safeParse(value).success;
 
+const isCall = (
+  value: unknown
+): value is { readonly connection: string; readonly tool: string } =>
+  z.object({ connection: z.string(), tool: z.string() }).safeParse(value)
+    .success;
+
 const tools = {
   change_word: agentTool({
     description: "Change a word",
@@ -35,6 +41,23 @@ const tools = {
     riskClass: "change",
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: () => ({ words: "change to a Note" }),
+    execute: () => Effect.succeed(null),
+  }),
+  call_service: agentTool({
+    description: "Call a service",
+    inputSchema: z.object({ connection: z.string(), tool: z.string() }),
+    riskClass: "change",
+    approvalSummary: {
+      isInput: isCall,
+      of: ({ tool }) => Effect.succeed(tool),
+    },
+    changeOf: () => ({ words: "change in a connected service" }),
+    changeResultOf: mcpChangeResultOf,
+    fixesEveryTry: true,
+    fixTargetOf: (input) =>
+      isCall(input)
+        ? JSON.stringify([input.connection, input.tool])
+        : undefined,
     execute: () => Effect.succeed(null),
   }),
   read_word: agentTool({
@@ -345,5 +368,81 @@ describe("the items of a Receipt for a change with no allow", () => {
 
   it("has none for a change that ran with an allow", () => {
     expect(notDoneItemsOf(stepsOf(changeAll({ changed: true })))).toEqual([]);
+  });
+});
+
+const call = (
+  tool: string,
+  output: ToolResultPart["output"],
+  connection = "calendar"
+): ScriptedCall => ({
+  toolName: "call_service",
+  input: { connection, tool },
+  output,
+});
+
+const ran = serviceOutput({ status: "done" });
+
+const notDoneLinesOf = (calls: readonly ScriptedCall[]) =>
+  notDoneItemsOf(severalCalls(calls)).map(({ ownerLine }) => ownerLine);
+
+describe("the items of a Receipt for tries of a service call that a later call fixes", () => {
+  it.each<{ name: string; output: ToolResultPart["output"] }>([
+    { name: "a refused call", output: { type: "error-text", value: "No" } },
+    { name: "a denied call", output: { type: "execution-denied" } },
+    {
+      name: "a call that code did not make",
+      output: serviceOutput({ status: "failed", notMade: true }),
+    },
+    {
+      name: "an error of the service",
+      output: serviceOutput({ status: "failed", result: "No" }),
+    },
+  ])(
+    "has no line for $name when the same tool of the same Connection ran later",
+    ({ output }) => {
+      expect(
+        notDoneLinesOf([
+          call("create_event", output),
+          call("create_event", ran),
+        ])
+      ).toEqual([]);
+    }
+  );
+
+  it.each<{ name: string; output: ToolResultPart["output"] }>([
+    { name: "a refused call", output: { type: "error-text", value: "No" } },
+    { name: "a denied call", output: { type: "execution-denied" } },
+  ])("keeps the line for $name when no later call ran", ({ output }) => {
+    expect(notDoneLinesOf([call("create_event", output)])).toEqual([
+      "Not done: 1 change in a connected service",
+    ]);
+  });
+
+  it.each([
+    {
+      name: "another tool",
+      later: call("delete_event", ran),
+    },
+    {
+      name: "another Connection",
+      later: call("create_event", ran, "tasks"),
+    },
+  ])("keeps the line when only $name ran later", ({ later }) => {
+    expect(
+      notDoneLinesOf([
+        call("create_event", { type: "execution-denied" }),
+        later,
+      ])
+    ).toEqual(["Not done: 1 change in a connected service"]);
+  });
+
+  it("keeps the line when the success came before the failed try", () => {
+    expect(
+      notDoneLinesOf([
+        call("create_event", ran),
+        call("create_event", { type: "execution-denied" }),
+      ])
+    ).toEqual(["Not done: 1 change in a connected service"]);
   });
 });

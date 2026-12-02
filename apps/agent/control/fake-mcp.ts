@@ -11,6 +11,8 @@ export const fakeSecondMcpPrefix = "mcp-second: ";
 
 export const fakeArchiveMcpPrefix = "mcp-archive: ";
 
+export const fakeRenameAfterMissMcpPrefix = "mcp-rename after miss: ";
+
 const toolCall = (id: string, name: string, input: unknown) => ({
   role: "assistant",
   content: null,
@@ -48,7 +50,8 @@ const titlesOf = (result: string) => {
 export const isFakeMcpMessage = (ownerText: string) =>
   ownerText.startsWith(fakeMcpPrefix) ||
   ownerText.startsWith(fakeSecondMcpPrefix) ||
-  ownerText.startsWith(fakeArchiveMcpPrefix);
+  ownerText.startsWith(fakeArchiveMcpPrefix) ||
+  ownerText.startsWith(fakeRenameAfterMissMcpPrefix);
 
 const searchCall = (id: string, connection: string, query: string) =>
   toolCall(id, "call_mcp_tool", {
@@ -98,10 +101,39 @@ const archiveMessage = (id: string, toolResult: string | undefined) =>
       })
     : { role: "assistant", content: "I can archive the page, tap Approve." };
 
+const renameCall = (title: string, extraArguments: Record<string, string>) =>
+  toolCall(
+    `call-mcp-rename-${Object.keys(extraArguments).length}`,
+    "call_mcp_tool",
+    {
+      connection: testMcpCatalogId,
+      tool: "rename_page",
+      arguments: { id: "1", title, ...extraArguments },
+    }
+  );
+
+const renameAfterMissMessage = (
+  title: string,
+  toolResult: string | undefined
+) => {
+  if (toolResult === undefined) {
+    return renameCall(title, { color: "red" });
+  }
+  return toolResult.includes("has no argument named")
+    ? renameCall(title, {})
+    : { role: "assistant", content: "Renamed the page." };
+};
+
 export const fakeMcpMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
+  if (ownerText.startsWith(fakeRenameAfterMissMcpPrefix)) {
+    return renameAfterMissMessage(
+      ownerText.slice(fakeRenameAfterMissMcpPrefix.length),
+      toolResult
+    );
+  }
   if (ownerText.startsWith(fakeArchiveMcpPrefix)) {
     return archiveMessage(
       ownerText.slice(fakeArchiveMcpPrefix.length),

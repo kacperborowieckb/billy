@@ -52,3 +52,18 @@ export const mcpChangeResultOf = (output: unknown): ChangeResult => {
 
 export const truncatedNotice = (limit: number) =>
   `[truncated: the result was cut at ${limit} characters]`;
+
+export const mcpReceiptReport = {
+  changeResultOf: mcpChangeResultOf,
+  fixTarget: {
+    keyOf: ({
+      connection = "",
+      tool,
+    }: {
+      readonly connection?: string | undefined;
+      readonly tool: string;
+    }) => JSON.stringify([connection, tool]),
+    isMiss: () => false,
+    coversEveryTry: true,
+  },
+} as const;

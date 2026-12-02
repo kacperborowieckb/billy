@@ -219,6 +219,12 @@ const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    mcpReworded: Flag.Boolean("mcp-reworded").pipe(
+      Flag.withDescription(
+        "After the Connections are added, the fake MCP server changes only the words of its tool descriptions. Use it with --mcp and a message that starts with 'mcp: ', to see the call run after one automatic re-pin."
+      ),
+      Flag.withDefault(false)
+    ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
         "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
@@ -239,6 +245,7 @@ const request = Command.make(
     burst,
     forward,
     mcp,
+    mcpReworded,
     approve,
     expireApprovals,
     review,
@@ -254,6 +261,7 @@ const request = Command.make(
       waitForLaterMessage,
       burst,
       mcp,
+      mcpReworded,
       messages: message.length === 0 ? ["Hello agent"] : message,
     }).pipe(Effect.flatMap(Console.log))
 ).pipe(
