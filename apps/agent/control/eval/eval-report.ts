@@ -52,7 +52,7 @@ const tokensOf = (usage: readonly ObservedUsage[]) =>
 const costOf = (usage: readonly ObservedUsage[]) => {
   const costs = usage.map((record) => record.costUsd);
   if (costs.length === 0 || costs.includes(null)) {
-    return "unknown (no model call reported its tokens)";
+    return "unknown (one model call or more reported no tokens)";
   }
   return `${sumOf(costs)} USD`;
 };
