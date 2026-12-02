@@ -51,7 +51,8 @@ The current rules for how Billy takes in Owner messages, runs a Turn, delivers o
 - **Turn time limit.** One run of the Model Turn has the limit `turnTimeLimitMillis` (90 seconds) for all its model calls ([0084](../decisions/0084-turn-time-limit.md)).
   - At the limit, code stops the running model call. It starts no new model call.
   - A tool call that is running ends under its own limit. So a Turn can pass the limit by that time.
-  - The Turn ends as a failed model call with the failure kind `turn_time_limit`. It drops the drafts, marks the Event failed, and sends one failure notice.
+  - The Turn ends as a failed model call with the failure kind `turn_time_limit`. It drops the drafts and marks the Event failed.
+  - An Owner message Turn and a Scheduled Task Turn send one failure notice. A Proactive Turn sends none, as for every failure.
   - The Restart rules apply as for every failure. A Turn that restarts sends no notice.
   - Tool calls that finished stay done and keep their Receipt. A Turn that ends within the limit does not change.
   - A restarted Turn has its own limit. The Trace `error` says that the Turn reached its time limit.
