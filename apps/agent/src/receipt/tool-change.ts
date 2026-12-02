@@ -72,6 +72,7 @@ export interface FixTarget<Input> {
 }
 
 export interface ChangeReport {
+  readonly createsNew: boolean;
   readonly fixTargetOf: (input: unknown) => string | undefined;
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
@@ -82,6 +83,7 @@ export interface ChangeReport {
 }
 
 export const changeReportOf = ({
+  createsNew = false,
   changeOf = changingNothing,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
@@ -90,6 +92,7 @@ export const changeReportOf = ({
   isMissingTarget = () => false,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
+  createsNew,
   changeOf,
   changeResultOf,
   savedItemsOf,

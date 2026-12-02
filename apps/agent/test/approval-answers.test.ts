@@ -15,12 +15,14 @@ import {
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
   fakeModel,
   fakeTelegram,
+  holdModel,
   fakeTool,
   resetFakes,
   scriptModel,
@@ -186,6 +188,14 @@ const waitForInboxDone = (ownerId: string) =>
     { timeout: 10_000 }
   );
 
+const waitForTurnToWaitOnModel = () => {
+  const callsBefore = fakeModel.doGenerateCalls.length;
+  return vi.waitFor(
+    () => expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(callsBefore),
+    { timeout: 10_000 }
+  );
+};
+
 const askForScheduledTask = async (userId: number, sendsBefore = 0) => {
   const ownerId = await ownerInWarsaw(userId);
   if (sendsBefore > 0) {
@@ -274,6 +284,55 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls + 1);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Your Reminder is set.");
     expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
+  });
+
+  it("answers a press at once while a slow Turn runs, answers it once, and runs the call after that Turn", async () => {
+    const { ownerId, id, messageId } = await askForScheduledTask(9230, 1);
+    scriptModel([{ say: "Slow answer." }, { say: "Your Reminder is set." }]);
+    const releaseModel = holdModel(fakeModel.doGenerateCalls.length);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9230, text: "what is up?", messageId: 900 })
+    );
+    await waitForTurnToWaitOnModel();
+
+    await press(9230, `approve:${id}`, { messageId });
+    await waitForPressAnswers(1);
+
+    expect(fakeTelegram.pressAnswers).toEqual([
+      { callback_query_id: expect.any(String), text: workingOnItNotice },
+    ]);
+    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
+    expect(await firstStateOf(ownerId)).toBe("pending");
+
+    releaseModel();
+    await waitForEdits(1);
+    await waitForInboxDone(ownerId);
+
+    expect(fakeTelegram.pressAnswers).toHaveLength(1);
+    expect(await firstStateOf(ownerId)).toBe("executed");
+    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+  });
+
+  it("answers a press of an expired Approval with its notice at once while a slow Turn runs", async () => {
+    const { ownerId, id, messageId } = await askForScheduledTask(9231, 1);
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec("UPDATE pending_approvals SET state = 'rejected'");
+    });
+    scriptModel([{ say: "Slow answer." }]);
+    const releaseModel = holdModel(fakeModel.doGenerateCalls.length);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9231, text: "what is up?", messageId: 901 })
+    );
+    await waitForTurnToWaitOnModel();
+
+    await press(9231, `approve:${id}`, { messageId });
+    await waitForPressAnswers(1);
+    releaseModel();
+    await waitForInboxDone(ownerId);
+
+    expect(fakeTelegram.pressAnswers).toEqual([
+      { callback_query_id: expect.any(String), text: alreadyAnsweredNotice },
+    ]);
   });
 
   it("runs nothing on Reject, shows Rejected, and names only the id, the tool, and the status of the untrusted Pending Approval in the Conversation", async () => {

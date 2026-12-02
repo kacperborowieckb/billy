@@ -33,6 +33,8 @@ export const McpApprovalReadSchema = Schema.TaggedUnion({
     readArgumentOf: ReadArgumentsSchema,
     optionalReadArgumentOf: ReadArgumentsSchema,
     nameField: ArgumentNameSchema,
+    whenField: Schema.optionalKey(ArgumentNameSchema),
+    targetArgument: ArgumentNameSchema,
     one: LineTextSchema,
   },
 });

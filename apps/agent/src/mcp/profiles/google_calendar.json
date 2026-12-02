@@ -56,6 +56,8 @@
         "readArgumentOf": { "eventId": "eventId" },
         "optionalReadArgumentOf": { "calendarId": "calendarId" },
         "nameField": "summary",
+        "whenField": "start",
+        "targetArgument": "eventId",
         "one": "event"
       },
       "drafted": {
@@ -100,6 +102,8 @@
         "readArgumentOf": { "eventId": "eventId" },
         "optionalReadArgumentOf": { "calendarId": "calendarId" },
         "nameField": "summary",
+        "whenField": "start",
+        "targetArgument": "eventId",
         "one": "event"
       },
       "drafted": {
@@ -153,6 +157,8 @@
         "readArgumentOf": { "eventId": "eventId" },
         "optionalReadArgumentOf": { "calendarId": "calendarId" },
         "nameField": "summary",
+        "whenField": "start",
+        "targetArgument": "eventId",
         "one": "event"
       },
       "drafted": {

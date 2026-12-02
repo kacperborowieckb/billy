@@ -14,7 +14,7 @@ import {
   fakeFollowUpRun,
 } from "./fake-follow-up.ts";
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
-import { fakeKeepMessage, fakeKeepPrefix } from "./fake-keep.ts";
+import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
@@ -198,7 +198,7 @@ export const fakeAssistantMessage = (
   if (isFakeOffer(ownerText)) {
     return fakeOfferMessage(ownerText, toolResult, systemText);
   }
-  return ownerText.startsWith(fakeKeepPrefix)
-    ? fakeKeepMessage(ownerText, toolResult)
+  return isFakeKeepMessage(request)
+    ? fakeKeepMessage(request, toolResult)
     : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
 };

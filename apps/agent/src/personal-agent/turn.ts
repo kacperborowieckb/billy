@@ -190,12 +190,13 @@ const answerBurst = Effect.fnUntraced(function* answerBurst(
 
 interface TurnOptions {
   readonly tools?: AgentTools;
+  readonly acknowledgedPresses?: Set<string>;
 }
 
 export const takeTurn = (
   ownerId: OwnerId,
   behavior: BehaviorConfig,
-  { tools = noTools }: TurnOptions = {}
+  { tools = noTools, acknowledgedPresses }: TurnOptions = {}
 ) =>
   Effect.gen(function* takeTurnEffect() {
     const inbox = yield* Inbox;
@@ -207,7 +208,17 @@ export const takeTurn = (
     const events = yield* inbox.pending;
     for (const event of events) {
       if (event._tag === "ApprovalAnswered") {
-        yield* handleApprovalAnswered(ownerId, { behavior, tools }, event);
+        yield* handleApprovalAnswered(
+          ownerId,
+          {
+            behavior,
+            tools,
+            ...(acknowledgedPresses === undefined
+              ? {}
+              : { acknowledgedPresses }),
+          },
+          event
+        );
       }
     }
     const ownerMessages = events.filter(

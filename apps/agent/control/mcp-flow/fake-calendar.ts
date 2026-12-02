@@ -19,11 +19,13 @@ const events = [
     id: fakeCalendarEventIds.dentist,
     calendarId: fakeCalendarPrimaryId,
     summary: "Dentist",
+    start: { dateTime: "2026-12-03T10:00:00+01:00" },
   },
   {
     id: fakeCalendarEventIds.planning,
     calendarId: fakeCalendarTeamId,
     summary: "Team planning",
+    start: { date: "2026-12-04" },
   },
 ] as const;
 
@@ -46,7 +48,13 @@ export const answerCalendarTool = (
   );
   return event === undefined
     ? textResult("No such event", true)
-    : textResult(JSON.stringify({ id: event.id, summary: event.summary }));
+    : textResult(
+        JSON.stringify({
+          id: event.id,
+          summary: event.summary,
+          start: event.start,
+        })
+      );
 };
 
 export const createFakeCalendar = (client: FakeRegisteredClient) => {

@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -97,6 +98,11 @@ const undoOf = (itemId: string) => ({
   input: { itemId },
 });
 
+const keepOf = (text: string, message?: number) => ({
+  tool: captureNoteToolName,
+  input: message === undefined ? { text } : { text, message },
+});
+
 const reminderAt = (text: string, localDueTime: string) => ({
   tool: setScheduleToolName,
   input: { action: { _tag: "SendText", text }, localDueTime },
@@ -174,6 +180,43 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
   });
 });
 
+describe(
+  "a failed try of a tool that creates a Note",
+  { timeout: 60_000 },
+  () => {
+    it("has no line when a later capture_note of the same run kept the Note", async () => {
+      const userId = 9709;
+      const ownerId = await ownerInWarsaw(userId);
+      scriptModel([
+        { callTools: [keepOf("Dinner Friday")] },
+        { callTools: [keepOf("Dinner Friday", 1)] },
+        { say: "Kept it." },
+      ]);
+      scriptReviewer([allowed, allowed]);
+      await forwardedThenSay(userId, ownerId, "keep the forward");
+
+      expect(sentTexts()).toEqual(["Kept it."]);
+      expect(await countOf(ownerId, "notes")).toBe(1);
+    });
+
+    it("keeps the line when no later capture_note kept the Note", async () => {
+      const userId = 9710;
+      const ownerId = await ownerInWarsaw(userId);
+      scriptModel([
+        { callTools: [keepOf("Dinner Friday")] },
+        { say: "Could not keep it." },
+      ]);
+      scriptReviewer([allowed]);
+      await forwardedThenSay(userId, ownerId, "keep the forward");
+
+      expect(sentTexts()).toEqual([
+        ["Could not keep it.", "", ...notDoneLines("new Note")].join("\n"),
+      ]);
+      expect(await countOf(ownerId, "notes")).toBe(0);
+    });
+  }
+);
+
 describe("a failed try of an unrelated change", { timeout: 60_000 }, () => {
   it("keeps the line when a later call of the same tool succeeds on another target", async () => {
     const userId = 9708;
@@ -191,6 +234,37 @@ describe("a failed try of an unrelated change", { timeout: 60_000 }, () => {
     ]);
   });
 });
+
+describe(
+  "the Receipt line of a cancelled Reminder",
+  { timeout: 60_000 },
+  () => {
+    it("drops the end punctuation of the quoted text", async () => {
+      const userId = 9711;
+      const ownerId = await ownerInWarsaw(userId);
+      const { scheduleId } = await seedNoteAndReminder(ownerId);
+      await runInDurableObject(await agentOf(ownerId), (_, state) => {
+        state.storage.sql.exec(
+          "UPDATE schedules SET text = ?",
+          `${seededReminderText}.`
+        );
+      });
+      scriptModel([
+        { callTools: [cancelOf(scheduleId)] },
+        { say: "Dropped it." },
+      ]);
+      scriptReviewer([refused]);
+      await forwardedThenSay(userId, ownerId, "forget the reminder");
+
+      expect(sentTexts()[0]).toMatch(
+        new RegExp(
+          `^Dropped it\\.\\n\\nReminder cancelled: ${seededReminderText}, \\w{3} 09:00$`,
+          "u"
+        )
+      );
+    });
+  }
+);
 
 describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   it("runs with no Approval after text from outside, gets a line with the text and the time, and the undo puts the Schedule back", async () => {

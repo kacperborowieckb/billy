@@ -45,6 +45,7 @@ import { Inbox } from "./inbox.ts";
 import { newestMessageChannel } from "./newest-message-channel.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
+import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
 import { receiveEvent } from "./receive-event.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { traceSkeletonFor } from "./trace-skeleton-read.ts";
@@ -107,8 +108,25 @@ export class PersonalAgent extends Agent<Env> {
     )
   );
 
+  private turnsRunning = 0;
+
+  private readonly acknowledgedPresses = new Set<string>();
+
   async receive(event: Event): Promise<StoreConfirmation> {
     await this.runtime.runPromise(receiveEvent(event));
+    if (event._tag === "ApprovalAnswered" && this.turnsRunning > 0) {
+      this.acknowledgedPresses.add(event.pressId);
+      this.ctx.waitUntil(
+        this.runtime.runPromise(
+          acknowledgePressAtOnce(event).pipe(
+            this.withTurnServices,
+            Effect.catchCause((cause) =>
+              Effect.logWarning("The press was not acknowledged", cause)
+            )
+          )
+        )
+      );
+    }
     if (event._tag === "OwnerMessage") {
       await this.runtime.runPromise(
         Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
@@ -278,11 +296,17 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async runTurn(): Promise<void> {
-    const { nextBurstIsDue } = await this.runtime.runPromise(
-      takeTurn(this.ownerId, this.behavior, { tools: this.turnTools }).pipe(
-        this.withTurnServices
+    this.turnsRunning += 1;
+    const { nextBurstIsDue } = await this.runtime
+      .runPromise(
+        takeTurn(this.ownerId, this.behavior, {
+          tools: this.turnTools,
+          acknowledgedPresses: this.acknowledgedPresses,
+        }).pipe(this.withTurnServices)
       )
-    );
+      .finally(() => {
+        this.turnsRunning -= 1;
+      });
     if (nextBurstIsDue) {
       await this.queueTurn();
     }
