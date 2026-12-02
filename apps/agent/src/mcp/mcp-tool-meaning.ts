@@ -8,7 +8,7 @@ const wordingKeywords: ReadonlySet<string> = new Set([
   "$comment",
 ]);
 
-const keywordsOfNames: ReadonlySet<string> = new Set([
+const keywordsOfSchemaMaps: ReadonlySet<string> = new Set([
   "properties",
   "patternProperties",
   "$defs",
@@ -16,29 +16,59 @@ const keywordsOfNames: ReadonlySet<string> = new Set([
   "dependentSchemas",
 ]);
 
-const keywordsOfValues: ReadonlySet<string> = new Set([
-  "enum",
-  "const",
-  "default",
+const keywordsOfSchemas: ReadonlySet<string> = new Set([
+  "items",
+  "additionalProperties",
+  "unevaluatedProperties",
+  "unevaluatedItems",
+  "contains",
+  "propertyNames",
+  "not",
+  "if",
+  "then",
+  "else",
 ]);
 
-const withoutWording = (node: unknown, namesProperties = false): unknown => {
-  if (Array.isArray(node)) {
-    return node.map((item) => withoutWording(item));
-  }
-  if (typeof node !== "object" || node === null) {
+const keywordsOfSchemaLists: ReadonlySet<string> = new Set([
+  "allOf",
+  "anyOf",
+  "oneOf",
+  "prefixItems",
+]);
+
+const isRecord = (node: unknown): node is Record<string, unknown> =>
+  typeof node === "object" && node !== null && !Array.isArray(node);
+
+const schemaWithoutWording = (node: unknown): unknown => {
+  if (!isRecord(node)) {
     return node;
   }
   return Object.fromEntries(
     Object.entries(node)
-      .filter(([key]) => namesProperties || !wordingKeywords.has(key))
-      .map(([key, value]) => [
-        key,
-        !namesProperties && keywordsOfValues.has(key)
-          ? value
-          : withoutWording(value, !namesProperties && keywordsOfNames.has(key)),
+      .filter(([keyword]) => !wordingKeywords.has(keyword))
+      .map(([keyword, value]) => [
+        keyword,
+        subschemasWithoutWording(keyword, value),
       ])
   );
+};
+
+const subschemasWithoutWording = (keyword: string, value: unknown): unknown => {
+  if (keywordsOfSchemas.has(keyword)) {
+    return schemaWithoutWording(value);
+  }
+  if (keywordsOfSchemaLists.has(keyword) && Array.isArray(value)) {
+    return value.map(schemaWithoutWording);
+  }
+  if (keywordsOfSchemaMaps.has(keyword) && isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, schema]) => [
+        name,
+        schemaWithoutWording(schema),
+      ])
+    );
+  }
+  return value;
 };
 
 const meaningOf = async ({ name, inputSchema }: McpToolCopy) => {
@@ -46,7 +76,9 @@ const meaningOf = async ({ name, inputSchema }: McpToolCopy) => {
     {
       name,
       description: "",
-      inputSchema: withoutWording(inputSchema) as McpToolCopy["inputSchema"],
+      inputSchema: schemaWithoutWording(
+        inputSchema
+      ) as McpToolCopy["inputSchema"],
     },
   ]);
   return fingerprints[name];

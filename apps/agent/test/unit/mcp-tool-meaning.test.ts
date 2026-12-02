@@ -114,8 +114,26 @@ describe("a tool definition that keeps its meaning", () => {
         annotations: { readOnlyHint: true, destructiveHint: false },
       }),
     },
+    {
+      name: "another rule under a key that is named like a wording keyword",
+      live: copy({
+        inputSchema: {
+          ...copy().inputSchema,
+          dependentRequired: { description: ["summary"] },
+        },
+      }),
+      previous: copy({
+        inputSchema: {
+          ...copy().inputSchema,
+          dependentRequired: { description: ["status"] },
+        },
+      }),
+    },
     { name: "another name", live: copy({ name: "update_event" }) },
-  ])("is lost with $name", async ({ live }) => {
-    expect(await keepsMcpToolMeaning(copy(), live)).toBe(false);
-  });
+  ] as { name: string; live: McpToolCopy; previous?: McpToolCopy }[])(
+    "is lost with $name",
+    async ({ live, previous }) => {
+      expect(await keepsMcpToolMeaning(previous ?? copy(), live)).toBe(false);
+    }
+  );
 });
