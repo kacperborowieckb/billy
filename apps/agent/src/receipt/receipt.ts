@@ -218,6 +218,14 @@ const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
   output?.type === "json" &&
   succeededResults.has(tool.changeResultOf(output.value));
 
+const succeededUndoableCall = (
+  tool: AgentTool,
+  call: ToolCallPart,
+  outputs: ReadonlyMap<string, ToolOutput>
+) =>
+  tool.isUndoable(call.input) &&
+  isSucceededChange(tool, outputs.get(call.toolCallId));
+
 const fixedTryCallIds = (
   tools: AgentTools,
   calls: readonly ToolCallPart[],
@@ -235,8 +243,7 @@ const fixedTryCallIds = (
           .some(
             (later) =>
               later.toolName === failed.toolName &&
-              tool.isUndoable(later.input) &&
-              isSucceededChange(tool, outputs.get(later.toolCallId))
+              succeededUndoableCall(tool, later, outputs)
           );
       return isFixedLater ? [failed.toolCallId] : [];
     })
