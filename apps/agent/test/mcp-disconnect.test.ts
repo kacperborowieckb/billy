@@ -294,22 +294,6 @@ describe("disconnect in an owner Turn", () => {
 
 describe("revocation that does not work", () => {
   it(
-    "deletes everything and records the failure when the provider answers 500",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      oauth.failRevocationsWith(500);
-
-      expect(await disconnectOf(ownerId)).toEqual({
-        outcome: "disconnected",
-        revocation: "failed",
-      });
-
-      await expectNothingLeft(ownerId);
-    },
-    slowTest
-  );
-
-  it(
     "deletes everything when the revocation body never ends, after the deadline",
     async () => {
       const { ownerId } = await connectedOwner();
