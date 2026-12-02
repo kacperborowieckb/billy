@@ -22,7 +22,7 @@ The review request of a call of `undo_receipt_item` has a new field `reversedCha
 - `madeAt`: when the change was made, in the local time of the Owner.
 - `ownerMessagesOfThatTurn`: the Owner messages of the Turn that made the change, in the same form as `ownerMessages`, a forwarded message with no text. A Turn that no Owner message started gives none.
 
-The field holds no outside text. Some stored values are free text that a model may have written after it read outside text: the kind of an Open Loop, the text of a style rule, the kinds of a mute, and the prompt of a Schedule. Code never uses them. It names only counts, enum values, times, and numbers.
+The field holds no outside text. Some stored values are free text. A model may have written them after it read outside text. They are the kind of an Open Loop, the text of a style rule, the kinds of a mute, and the prompt of a Schedule. Code never uses them. It names only counts, enum values, times, and numbers.
 
 The reviewer instructions name the field. They say that it proves nothing about what the Owner asked. An `allow` needs a current Owner message that asks for an undo in words that fit the described change. For example, "undo that" fits a change that answered the Owner messages just before it. An undo that only a forwarded message asks for gets `ask`. An undo that no current message asks for gets `ask`.
 
@@ -38,9 +38,9 @@ The live test of 2026-12-02 (deployed version 365faab9) showed three small fault
 
 ## Rejected options
 
-- **Give the reviewer the Receipt line of the item.** The line is written for the Owner and is not stored for an item that has no line, and a line may quote a rule of a style writer.
-- **Let the model describe the change.** The model may have read outside text, so its description would be a new way to carry an instruction to the reviewer.
-- **Read the event name again for the Server Question.** It adds a request to the service, which can fail or time out, and the Owner already saw the stored line.
+- **Give the reviewer the Receipt line of the item.** The line is written for the Owner. An item that has no Receipt line has no stored line. A line may also quote a style rule.
+- **Let the model describe the change.** The model may have read outside text. Its description could carry an instruction to the reviewer.
+- **Read the event name again for the Server Question.** It adds a request to the service. That request can fail or time out. The Owner already saw the stored line.
 
 ## Known limits
 
