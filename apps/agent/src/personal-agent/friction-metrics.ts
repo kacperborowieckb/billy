@@ -35,37 +35,35 @@ type McpConnectionsService = McpConnections["Service"];
 
 export interface KnownMcpTargets {
   readonly hasConnection: (catalogId: string) => boolean;
-  readonly hasTool: (
-    catalogId: string,
-    toolName: string
-  ) => Effect.Effect<boolean>;
+  readonly hasTool: (catalogId: string, toolName: string) => boolean;
 }
 
 export const knownMcpTargetsOf = (
-  connections: Pick<McpConnectionsService, "catalog" | "tools">
+  connections: Pick<McpConnectionsService, "catalog">
 ): KnownMcpTargets => ({
   hasConnection: (catalogId) =>
     connections.catalog.some((entry) => entry.catalogId === catalogId),
   hasTool: (catalogId, toolName) =>
-    connections.tools(catalogId).pipe(
-      Effect.map((copies) => copies.some(({ name }) => name === toolName)),
-      Effect.catchCause(() => Effect.succeed(false))
+    connections.catalog.some(
+      (entry) =>
+        entry.catalogId === catalogId &&
+        entry.tools.some(({ name }) => name === toolName)
     ),
 });
 
 const unverifiedTarget = { tool: callMcpToolToolName, connection: "" };
 
-const verifiedMcpTarget = Effect.fnUntraced(function* verifiedMcpTarget(
+const verifiedMcpTarget = (
   known: KnownMcpTargets,
   { tool, connection }: MeteredCall
-) {
+) => {
   if (!known.hasConnection(connection)) {
     return unverifiedTarget;
   }
-  return (yield* known.hasTool(connection, tool))
+  return known.hasTool(connection, tool)
     ? { tool, connection }
     : { tool: callMcpToolToolName, connection };
-});
+};
 
 const verifiedMeteredCall = (
   known: KnownMcpTargets,
@@ -73,10 +71,8 @@ const verifiedMeteredCall = (
 ) => {
   const metered = meteredCallOf(call);
   return call.toolName === callMcpToolToolName
-    ? verifiedMcpTarget(known, metered).pipe(
-        Effect.map((target) => ({ ...metered, ...target }))
-      )
-    : Effect.succeed(metered);
+    ? { ...metered, ...verifiedMcpTarget(known, metered) }
+    : metered;
 };
 
 export const deniedCallRecorder = Effect.fnUntraced(
@@ -91,18 +87,16 @@ export const deniedCallRecorder = Effect.fnUntraced(
       recorded.has(toolCallId)
         ? Effect.void
         : Effect.sync(() => recorded.add(toolCallId)).pipe(
-            Effect.andThen(verifiedMeteredCall(known, call)),
-            Effect.flatMap((metered) =>
+            Effect.andThen(
               metrics.record({
                 kind: "denied_call",
                 result: "denied",
                 path: code,
                 ownerId,
                 eventId,
-                ...metered,
+                ...verifiedMeteredCall(known, call),
               })
-            ),
-            Effect.catchCause(() => Effect.void)
+            )
           );
   }
 );

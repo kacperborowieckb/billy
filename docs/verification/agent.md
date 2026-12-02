@@ -82,7 +82,7 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `blob1` | `denied_call` |
 | `blob2` | `denied` |
 | `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), or `operator_secret` (the input holds a secret of the Operator) |
-| `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the Connection has a copy of that tool, else `call_mcp_tool` |
+| `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the catalog entry of the Connection lists that tool, else `call_mcp_tool` |
 | `blob5` | The Event id of the Turn |
 | `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
 | `blob7` | The Risk Class |

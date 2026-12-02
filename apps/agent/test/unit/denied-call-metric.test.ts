@@ -32,7 +32,7 @@ const ownerId = OwnerIdSchema.make("owner-1");
 
 const noMcpTargets: KnownMcpTargets = {
   hasConnection: () => false,
-  hasTool: () => Effect.succeed(false),
+  hasTool: () => false,
 };
 
 const written: AnalyticsEngineDataPoint[] = [];
@@ -141,7 +141,7 @@ describe("the denied call data point", () => {
     written.length = 0;
     const known: KnownMcpTargets = {
       hasConnection: (catalogId) => catalogId === "calendar",
-      hasTool: (_, toolName) => Effect.succeed(toolName === "list_events"),
+      hasTool: (_, toolName) => toolName === "list_events",
     };
     const deniedCall = await Effect.runPromise(
       deniedCallRecorder(ownerId, "event-2", known).pipe(
@@ -168,31 +168,5 @@ describe("the denied call data point", () => {
       [callMcpToolToolName, "calendar"],
       [callMcpToolToolName, ""],
     ]);
-  });
-
-  it("never fails the denial when the lookup of the tool copies fails", async () => {
-    written.length = 0;
-    const failing: KnownMcpTargets = {
-      hasConnection: () => true,
-      hasTool: () => Effect.die("storage is not available"),
-    };
-    const deniedCall = await Effect.runPromise(
-      deniedCallRecorder(ownerId, "event-3", failing).pipe(
-        Effect.provide(metricsLayer)
-      )
-    );
-
-    await expect(
-      Effect.runPromise(
-        deniedCall({
-          toolCallId: "d",
-          toolName: callMcpToolToolName,
-          input: { connection: "calendar", tool: "list_events" },
-          riskClass: "read",
-          code: "other_connection",
-        })
-      )
-    ).resolves.toBeUndefined();
-    expect(written).toEqual([]);
   });
 });
