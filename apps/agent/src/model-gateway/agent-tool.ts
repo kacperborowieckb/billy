@@ -96,6 +96,8 @@ export interface AgentTool extends GatedTool, ChangeReport {
 
 export type AgentTools = Readonly<Record<string, AgentTool>>;
 
+export const NoToolInput = Schema.Record(Schema.String, Schema.Never);
+
 export const effectInputSchema = <Input>(
   schema: Schema.Codec<Input, unknown>
 ): FlexibleSchema<Input> =>

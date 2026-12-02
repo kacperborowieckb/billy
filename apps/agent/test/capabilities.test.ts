@@ -55,6 +55,24 @@ describe("Capabilities in the system prompt", () => {
     expect(prompt).not.toContain("Only reading tools run now");
   });
 
+  it("gives every tool of an Owner message Turn an object input schema, which Claude requires", async () => {
+    await addOwner(8309);
+    await telegramWebhook(textUpdate({ fromUserId: 8309, text: "hi" }));
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
+      timeout: 10_000,
+    });
+
+    const inputTypes = Object.fromEntries(
+      (firstCall()?.tools ?? []).flatMap((tool) =>
+        tool.type === "function" ? [[tool.name, tool.inputSchema.type]] : []
+      )
+    );
+    expect(Object.keys(inputTypes)).toContain(staySilentToolName);
+    for (const [name, type] of Object.entries(inputTypes)) {
+      expect({ name, type }).toStrictEqual({ name, type: "object" });
+    }
+  });
+
   it("names the buttons, both forms of a Proposal, its Choices, its limits, and withdraw", async () => {
     await addOwner(8307);
     await telegramWebhook(
