@@ -25,6 +25,7 @@ import { mainConversationTools } from "./owner-message-tools.ts";
 export interface ApprovalAnswerSettings {
   readonly behavior: BehaviorConfig;
   readonly tools: AgentTools;
+  readonly acknowledgedPresses?: Set<string>;
 }
 
 export const turnGoneReason = "The Turn of this Approval is no longer stored";

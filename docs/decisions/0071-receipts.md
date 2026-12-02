@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Extended: [0079](0079-live-test-fixes-499.md) adds the fixed try of a tool that creates something and the end punctuation of quoted text in a line.
+
 Partly superseded: [0075](0075-write-classes.md) changes "What gets an item": in every run, an undoable local change that ran with no `allow` of Auto-review also gets a `done` item.
 
 Partly superseded: [#500](https://github.com/kacperborowieckb/billy/issues/500) changes "Undo" ("The item id", "The Turn Context Block", "The tool"): a change that the Owner asked for is also undoable in words, so the rule "only an item of a Receipt can be undone" is replaced (see "A change that the Owner asked for" under "Undo"). Where the item id rule below differs, that rule holds.

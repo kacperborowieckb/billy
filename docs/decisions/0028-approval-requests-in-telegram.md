@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Extended: [0079](0079-live-test-fixes-499.md) answers a press at once while a Turn runs.
+
 Date: 2026-11-21
 
 Ticket [#147](https://github.com/kacperborowieckb/billy/issues/147) of spec [#139](https://github.com/kacperborowieckb/billy/issues/139). It builds on [0027](0027-actions-and-approval.md) and adds rules that 0027 does not give. All rules of 0027 stay in force.

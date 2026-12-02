@@ -33,14 +33,23 @@ const decodeRecord = Schema.decodeUnknownOption(
 
 const decodeText = Schema.decodeUnknownOption(Schema.String);
 
-export const quotedFieldIn = (
+export const shownFieldIn = (
   resultText: string,
   field: string,
   maxCharacters: number
 ): Option.Option<string> =>
   decodeRecord(resultText).pipe(
     Option.flatMap((record) => decodeText(record[field])),
-    Option.flatMap((text) =>
-      Option.fromNullishOr(quotedServiceText(text, maxCharacters))
-    )
+    Option.map(shownLineTextOf),
+    Option.filter((shown) => shown !== ""),
+    Option.map((shown) => cut(shown, maxCharacters))
+  );
+
+export const quotedFieldIn = (
+  resultText: string,
+  field: string,
+  maxCharacters: number
+): Option.Option<string> =>
+  shownFieldIn(resultText, field, maxCharacters).pipe(
+    Option.map((shown) => `"${shown}"`)
   );

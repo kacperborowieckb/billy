@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0079](0079-live-test-fixes-499.md) changes the form of the line when the name is read (no id, with the start time) and the known limit about the time of the event.
+
 Date: 2026-11-30
 
 Issue [#395](https://github.com/kacperborowieckb/billy/issues/395), part of [#392](https://github.com/kacperborowieckb/billy/issues/392). The repository owner decided on 2026-11-30 that code reads the name of a Google Calendar event before it asks. This record extends [0049](0049-owner-summary-from-service-reads.md). It meets the first "Revisit if" condition of that record that names another server and another shape of read. It supersedes no rule: every rule of 0049 stays in force, also for these calls.

@@ -2,6 +2,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { DoneItem } from "../receipt/tool-change.ts";
 import { shortLocalTimeOf } from "../time/local-time.ts";
@@ -40,7 +41,7 @@ const doneItemOf = (output: unknown): DoneItem | undefined =>
     Option.map(decodeCancelled(output), ({ action, shortDue }) =>
       action._tag === "SendText"
         ? {
-            ownerLine: `Reminder cancelled: ${action.text}, ${shortDue}`,
+            ownerLine: `Reminder cancelled: ${quotedInLine(action.text)}, ${shortDue}`,
             listedAs: `Reminder cancelled, ${shortDue}`,
           }
         : {

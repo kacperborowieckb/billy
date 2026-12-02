@@ -97,7 +97,8 @@
         "docs/decisions/0075-write-classes.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0078-stored-form-of-an-exposed-turn.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -139,7 +140,8 @@
         "docs/decisions/0034-architecture-review-changes.md",
         "docs/decisions/0058-choice-proposals.md",
         "docs/decisions/0060-choice-with-several-actions.md",
-        "docs/decisions/0062-local-changes-as-actions.md"
+        "docs/decisions/0062-local-changes-as-actions.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -165,7 +167,8 @@
       "adrs": [
         "docs/decisions/0068-billy-identity.md",
         "docs/decisions/0071-receipts.md",
-        "docs/decisions/0076-style-writer.md"
+        "docs/decisions/0076-style-writer.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -189,7 +192,8 @@
         "docs/decisions/0062-local-changes-as-actions.md",
         "docs/decisions/0072-prompt-origin-and-agent-run-tools.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -233,7 +237,8 @@
         "docs/decisions/0071-receipts.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -276,7 +281,8 @@
         "docs/decisions/0074-brief-names-expired-approvals.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -299,7 +305,8 @@
         "docs/decisions/0071-receipts.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -316,7 +323,8 @@
         "docs/decisions/0062-local-changes-as-actions.md",
         "docs/decisions/0064-service-calls-as-actions.md",
         "docs/decisions/0071-receipts.md",
-        "docs/decisions/0075-write-classes.md"
+        "docs/decisions/0075-write-classes.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -327,7 +335,8 @@
         "docs/decisions/0071-receipts.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -362,7 +371,8 @@
         "docs/decisions/0071-receipts.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -381,7 +391,8 @@
         "docs/decisions/0058-choice-proposals.md",
         "docs/decisions/0059-choice-menus.md",
         "docs/decisions/0060-choice-with-several-actions.md",
-        "docs/decisions/0074-brief-names-expired-approvals.md"
+        "docs/decisions/0074-brief-names-expired-approvals.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -406,7 +417,8 @@
         "docs/decisions/0071-receipts.md",
         "docs/decisions/0076-style-writer.md",
         "docs/decisions/0075-write-classes.md",
-        "docs/decisions/0077-follow-up-focus.md"
+        "docs/decisions/0077-follow-up-focus.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -482,7 +494,8 @@
         "docs/decisions/0062-local-changes-as-actions.md",
         "docs/decisions/0064-service-calls-as-actions.md",
         "docs/decisions/0071-receipts.md",
-        "docs/decisions/0073-bounded-read.md"
+        "docs/decisions/0073-bounded-read.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     },
     {
@@ -493,7 +506,8 @@
         "docs/decisions/0037-agent-merge-and-automations.md",
         "docs/decisions/0036-mcp-connections.md",
         "docs/decisions/0049-owner-summary-from-service-reads.md",
-        "docs/decisions/0057-calendar-approval-lines-name-the-event.md"
+        "docs/decisions/0057-calendar-approval-lines-name-the-event.md",
+        "docs/decisions/0079-live-test-fixes-499.md"
       ]
     }
   ]

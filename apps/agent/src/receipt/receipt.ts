@@ -228,19 +228,23 @@ const isSameChange = (
   { call, output }: FailedTry,
   later: ToolCallPart
 ) =>
+  tool.createsNew ||
   tool.isMissingTarget(failureMessageOf(output)) ||
   tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
+
+const isFixableChange = (tool: AgentTool, input: unknown) =>
+  tool.createsNew || tool.isUndoable(input);
 
 const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
   output?.type === "json" &&
   succeededResults.has(tool.changeResultOf(output.value));
 
-const succeededUndoableCall = (
+const succeededFixableCall = (
   tool: AgentTool,
   call: ToolCallPart,
   outputs: ReadonlyMap<string, ToolOutput>
 ) =>
-  tool.isUndoable(call.input) &&
+  isFixableChange(tool, call.input) &&
   isSucceededChange(tool, outputs.get(call.toolCallId));
 
 const fixedTryCallIds = (
@@ -255,7 +259,7 @@ const fixedTryCallIds = (
       const isFixedLater =
         tool !== undefined &&
         isFailedTry(failedOutput) &&
-        tool.isUndoable(failed.input) &&
+        isFixableChange(tool, failed.input) &&
         calls
           .slice(index + 1)
           .some(
@@ -266,7 +270,7 @@ const fixedTryCallIds = (
                 { call: failed, output: failedOutput },
                 later
               ) &&
-              succeededUndoableCall(tool, later, outputs)
+              succeededFixableCall(tool, later, outputs)
           );
       return isFixedLater ? [failed.toolCallId] : [];
     })

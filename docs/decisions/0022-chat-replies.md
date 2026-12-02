@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Extended: [0079](0079-live-test-fixes-499.md) adds what the model keeps from a forwarded message.
+
 Date: 2026-11-20
 
 Spec #119 (Chat replies), ticket #123. Builds on [0009](0009-agent-loop-and-client-boundaries.md) and [0021](0021-outcome-tools.md). Later tickets of #119 add their rules here: the restart when a message arrives mid-Turn (Option A), and the three outcomes (reply, reaction, silence) with their guardrails.

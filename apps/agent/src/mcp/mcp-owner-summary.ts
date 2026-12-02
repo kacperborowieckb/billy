@@ -7,14 +7,18 @@ import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpChangeSummaryOf, shownMcpChangesIn } from "./mcp-change-summary.ts";
 import { failureReasonOf } from "./mcp-failure.ts";
-import { quotedFieldIn } from "./mcp-line-text.ts";
-import { mcpNameSummaryOf } from "./mcp-name-summary.ts";
+import { quotedFieldIn, shownFieldIn } from "./mcp-line-text.ts";
+import { mcpNameSummaryOf, shownTargetOf } from "./mcp-name-summary.ts";
+import type { ReadTarget } from "./mcp-name-summary.ts";
 import { readForOwner } from "./mcp-owner-read.ts";
 import type { McpOwnerReading } from "./mcp-owner-read.ts";
 import { mcpTitleSummaryOf } from "./mcp-title-summary.ts";
 import type { McpCallInput } from "./mcp-tool-services.ts";
+import { shownWhenIn } from "./mcp-when-text.ts";
 
 const maxShownNameCharacters = 60;
+const maxShownNameWithoutTimeCharacters = 40;
+const shownTargetCharacterBudget = 55;
 const maxReadTitles = 20;
 const concurrentReads = 5;
 
@@ -61,7 +65,7 @@ const unreadSummaryOf = (
         summary,
         displayName: entry.displayName,
         read,
-        quotedName: Option.none(),
+        target: undefined,
       });
     }
     default: {
@@ -157,15 +161,40 @@ const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
   const resultText = Option.isSome(readArguments)
     ? yield* readOf(readArguments.value)
     : Option.none<string>();
+  const target = resultText.pipe(
+    Option.flatMap((text) => {
+      const when = Option.getOrUndefined(
+        read.whenField === undefined
+          ? Option.none()
+          : shownWhenIn(text, read.whenField)
+      );
+      return shownFieldIn(
+        text,
+        read.nameField,
+        when === undefined
+          ? maxShownNameWithoutTimeCharacters
+          : shownTargetCharacterBudget - when.length
+      ).pipe(Option.map((name): ReadTarget => ({ name, when })));
+    }),
+    Option.getOrUndefined
+  );
   return mcpNameSummaryOf({
-    summary: codeSummaryOf(call),
+    summary:
+      target === undefined
+        ? codeSummaryOf(call)
+        : codeSummaryOf({
+            entry,
+            input: {
+              ...input,
+              arguments: {
+                ...args,
+                [read.targetArgument]: shownTargetOf(target),
+              },
+            },
+          }),
     displayName: entry.displayName,
     read,
-    quotedName: resultText.pipe(
-      Option.flatMap((text) =>
-        quotedFieldIn(text, read.nameField, maxShownNameCharacters)
-      )
-    ),
+    target,
   });
 });
 

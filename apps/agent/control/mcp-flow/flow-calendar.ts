@@ -98,7 +98,7 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
     yield* rejectedDelete(
       run,
       planning,
-      `${lineOf(planning)}. The event is "Team planning" (name from ${displayName})`
+      `${displayName}: delete event "Team planning, Fri 4 Dec" on calendar "${fakeCalendarTeamId}" (name and time from ${displayName})`
     );
     yield* rejectedDelete(run, unknownEventId, unreadLineOf(unknownEventId));
     yield* expectCalendarCalls(run, [planning, planning, unknownEventId]);
