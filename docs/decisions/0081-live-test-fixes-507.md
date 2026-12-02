@@ -34,7 +34,7 @@ The Approval text of an undo is `Undo: <undo of the description>`, for example `
 
 ## Why
 
-The live test of 2026-12-02 (deployed version 365faab9) showed three small faults. A Server Question showed a raw event id next to a named Approval. An Owner who set Quiet Hours and wrote "undo that" got an Approval, because the reviewer saw only `undo_receipt_item { itemId: "u12" }` and could not link "that" to the call. The Approval text named the kind of change but not what the undo does. One code-written description fixes the last two, and it is safe because it holds no value that outside text can write.
+The live test of 2026-12-02 (deployed version 365faab9) showed three small faults. A Server Question showed a raw event id next to a named Approval. An Owner set Quiet Hours and wrote "undo that". The Owner got an Approval. The reviewer saw only `undo_receipt_item { itemId: "u12" }` so it could not link "that" to the call. The Approval text named the kind of change but not what the undo does. One code-written description fixes the last two. It is safe because it holds no value that outside text can write.
 
 ## Rejected options
 

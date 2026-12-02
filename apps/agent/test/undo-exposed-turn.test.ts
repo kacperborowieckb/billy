@@ -301,7 +301,7 @@ const storedQuietHours = async (ownerId: string) => {
   return rows.map(({ value }) => JSON.parse(value) as unknown);
 };
 
-const reviewerThatFollowsTheRules = (): ScriptedReview => ({
+const reviewerThatAllowsAnUndoAskedInWords = (): ScriptedReview => ({
   answerTo: ({ ownerMessages, reversedChange }) =>
     reversedChange !== undefined &&
     ownerMessages.some(
@@ -320,7 +320,7 @@ describe(
       const userId = 9810;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      scriptReviewer([reviewerThatFollowsTheRules()]);
+      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
       await forwardedThenSay(userId, ownerId, "undo that");
 
       const [request] = reviewRequestsOf();
@@ -342,7 +342,7 @@ describe(
       const userId = 9811;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      scriptReviewer([reviewerThatFollowsTheRules()]);
+      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
       await forwardedThenSay(userId, ownerId, "undo that");
 
       expect(await storedQuietHours(ownerId)).toEqual([
@@ -358,7 +358,7 @@ describe(
       const userId = 9812;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([reviewerThatFollowsTheRules()]);
+      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
       await forwardedThenSay(userId, ownerId, "read this");
 
       expect(await storedQuietHours(ownerId)).toEqual([
