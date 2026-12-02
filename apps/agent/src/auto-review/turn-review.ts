@@ -172,7 +172,11 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
       ),
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review was not recorded", cause).pipe(
-          Effect.as<ReviewVerdict>({ _tag: "Ask" })
+          Effect.as(
+            verdictOfReviewed(
+              undoNeedsAnAnswer(call, askBecause("review_failed"))
+            )
+          )
         )
       )
     );
