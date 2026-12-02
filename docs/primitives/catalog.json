@@ -67,7 +67,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0084-turn-time-limit.md"
       ]
     },
     {
@@ -172,7 +173,8 @@
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
-        "docs/decisions/0082-model-route-format.md"
+        "docs/decisions/0082-model-route-format.md",
+        "docs/decisions/0084-turn-time-limit.md"
       ]
     },
     {

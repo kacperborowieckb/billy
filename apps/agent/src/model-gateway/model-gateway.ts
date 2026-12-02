@@ -13,7 +13,11 @@ import {
   ModelRetryDelay,
   modelAttempts,
 } from "./model-call-policy.ts";
-import { attemptTimedOut, modelCallErrorKindOf } from "./model-error-kind.ts";
+import {
+  attemptTimedOut,
+  modelCallErrorKindOf,
+  turnTimeLimitReached,
+} from "./model-error-kind.ts";
 import type { ModelErrorKind } from "./model-error-kind.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type {
@@ -61,6 +65,7 @@ export interface ModelRequest {
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
   readonly stepLimit: number;
+  readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
 }
 
@@ -274,7 +279,15 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       });
       const finishedSteps: ModelStep[] = [];
 
-      const result = yield* Effect.tryPromise({
+      const modelUnavailable = (cause: unknown, errorKind: ModelErrorKind) =>
+        new ModelUnavailable({
+          modelId,
+          reasoningEffort,
+          cause,
+          errorKind,
+          steps: [...finishedSteps],
+        });
+      const generated = Effect.tryPromise({
         try: (abortSignal) =>
           agent.generate({
             messages: [...request.messages],
@@ -285,14 +298,26 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             },
           }),
         catch: (cause) =>
-          new ModelUnavailable({
-            modelId,
-            reasoningEffort,
-            cause,
-            errorKind: failedCall ?? { kind: "model_error" },
-            steps: [...finishedSteps],
-          }),
-      }).pipe(
+          modelUnavailable(cause, failedCall ?? { kind: "model_error" }),
+      });
+      const result = yield* (
+        request.deadlineAtMillis === undefined
+          ? generated
+          : generated.pipe(
+              Effect.timeoutOrElse({
+                duration: `${Math.max(
+                  0,
+                  request.deadlineAtMillis - clock.currentTimeMillisUnsafe()
+                )} millis`,
+                orElse: () =>
+                  Effect.fail(
+                    modelUnavailable(turnTimeLimitReached, {
+                      kind: "turn_time_limit",
+                    })
+                  ),
+              })
+            )
+      ).pipe(
         Effect.tapError((error) => recordUsage(request, modelId, error.steps))
       );
 

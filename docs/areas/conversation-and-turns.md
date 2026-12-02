@@ -48,6 +48,7 @@ The current rules for how Billy takes in Owner messages, runs a Turn, delivers o
 - **Result.** The Model Turn returns a typed result: `Sent`, `Silent`, `Failed`, `SendFailed`, or `Superseded`. The caller matches each case. A Turn kind has no hooks.
 - **Step limit.** All model calls of a Turn share `maxToolSteps` (8). A Turn that reaches it fails with the failure kind `step_limit`.
 - **Model calls.** Each model call has 3 attempts of at most 30 seconds each.
+- **Turn time limit.** One run of the Model Turn has the wall-clock limit `turnTimeLimitMillis` (90 seconds) for all its model calls together ([0084](../decisions/0084-turn-time-limit.md)). At the limit, code stops the running model call, and the Turn ends as a failed model call with the failure kind `turn_time_limit`: it drops the drafts, marks the Event failed, and sends one failure notice. Tool calls that finished stay done and keep their Receipt. A Turn that ends within the limit does not change. A restarted Turn has its own limit. The Trace `error` says that the Turn reached its time limit.
 - **Tool sets.** Each Turn kind has its own tool set. Inside a kind, the content and the order are fixed. No tool is added or removed by Trust Level, by the connected MCP servers, or during a Turn. A test proves that the serialized tool definitions of a kind are the same bytes between Turns.
 - **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
 - **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
@@ -128,9 +129,9 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 
 ## Failed Turns
 
-- **Failure kind.** Code gives each failed Turn one failure kind from a closed list: `model_timeout`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`.
+- **Failure kind.** Code gives each failed Turn one failure kind from a closed list: `model_timeout`, `turn_time_limit`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`.
 - The `TurnFailed` Journal Entry keeps the failure kind, the Turn kind, the HTTP status when there is one, the model id, and the full reason. The reason can quote a service, so it stays in the Journal and the Trace.
-- **Owner message.** A failed Owner message Turn sends the honest failure text: "Sorry, I could not answer that. Please try again in a moment." For `model_timeout`, code adds "The model did not answer in time." For `step_limit`, it adds "It needed too many steps, so a smaller request can help." A failed Scheduled Task sends its own failure message ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- **Owner message.** A failed Owner message Turn sends the honest failure text: "Sorry, I could not answer that. Please try again in a moment." For `model_timeout`, code adds "The model did not answer in time." For `turn_time_limit`, it adds "It took too long, so a smaller request can help." For `step_limit`, it adds "It needed too many steps, so a smaller request can help." A failed Scheduled Task sends its own failure message ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - **Log line.** Each `TurnFailed` Entry writes one `Failed Turn` log line with the Owner Id, the Event id, the Turn kind, the failure kind, the HTTP status, and the model id.
 - **Metric.** The data point of the failure has the failure kind in `blob7`. It is a Turn data point, or the reminder data point for a Reminder.
 - **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them, but does not lose them.

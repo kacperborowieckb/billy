@@ -11,6 +11,7 @@ export const failedTurnsLimit = 100;
 
 const operatorReasons: Readonly<Record<FailureKind, string>> = {
   model_timeout: "The model did not answer in time in any attempt",
+  turn_time_limit: "The Turn reached its time limit before the model finished",
   gateway_error: "The call to the model through AI Gateway failed",
   model_error: "The model run failed outside the model call",
   invalid_output: "The model gave an answer that code could not use",

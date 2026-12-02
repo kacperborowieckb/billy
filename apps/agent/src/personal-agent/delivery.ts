@@ -28,6 +28,7 @@ export const honestFailureText =
 
 const failureHints: Partial<Record<FailureKind, string>> = {
   model_timeout: "The model did not answer in time.",
+  turn_time_limit: "It took too long, so a smaller request can help.",
   step_limit: "It needed too many steps, so a smaller request can help.",
 };
 

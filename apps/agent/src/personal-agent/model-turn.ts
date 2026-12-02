@@ -128,6 +128,7 @@ export const runModelTurn = <Failure, Requirements>({
         ranWithoutTap,
         deniedCall,
         stepLimit: stepsLeft,
+        deadlineAtMillis: startedAt + behavior.turnTimeLimitMillis,
       },
       callReview,
       tools: kind.tools,

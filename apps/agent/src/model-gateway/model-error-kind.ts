@@ -10,6 +10,7 @@ import {
 export interface ModelErrorKind {
   readonly kind:
     | "model_timeout"
+    | "turn_time_limit"
     | "gateway_error"
     | "invalid_output"
     | "model_error";
@@ -17,6 +18,8 @@ export interface ModelErrorKind {
 }
 
 export const attemptTimedOut = "timeout";
+
+export const turnTimeLimitReached = "turn_time_limit";
 
 const isUnusableAnswer = (cause: unknown) =>
   EmptyResponseBodyError.isInstance(cause) ||

@@ -297,6 +297,48 @@ describe("Failure visibility: each failure kind", () => {
     );
   });
 
+  it("shows turn_time_limit when the model does not answer within the Turn limit", async () => {
+    const ownerId = await addOwner(9791);
+    fakeModelLimits.turnTimeLimitMillis = 20;
+    vi.spyOn(fakeModel, "doGenerate").mockImplementation(
+      () => Promise.withResolvers<never>().promise
+    );
+
+    await advanceWhile(ownerSays(ownerId, 9791));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+    expect(failureNoticeText("turn_time_limit")).toBe(
+      `${honestFailureText} It took too long, so a smaller request can help.`
+    );
+  });
+
+  it("keeps a finished tool call when the Turn reaches its limit", async () => {
+    const ownerId = await addOwner(9792);
+    fakeModelLimits.turnTimeLimitMillis = 20;
+    scriptModel([{ callTool: fakeTool.name, input: { word: "kept" } }]);
+    const answerOfScript = fakeModel.doGenerate.bind(fakeModel);
+    let calls = 0;
+    vi.spyOn(fakeModel, "doGenerate").mockImplementation((options) => {
+      calls += 1;
+      return calls === 1
+        ? answerOfScript(options)
+        : Promise.withResolvers<never>().promise;
+    });
+
+    await advanceWhile(ownerSays(ownerId, 9792));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(fakeTool.kept).toEqual(["kept"]);
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+  });
+
   it("shows gateway_error with the HTTP status", async () => {
     const ownerId = await addOwner(9702);
     failEveryModelCall(apiError(429));
