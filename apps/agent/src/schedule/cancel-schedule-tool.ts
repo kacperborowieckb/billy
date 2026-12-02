@@ -1,15 +1,54 @@
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
+import type { DoneItem } from "../receipt/tool-change.ts";
+import { shortLocalTimeOf } from "../time/local-time.ts";
 import { activeScheduleOf } from "./active-schedule.ts";
 import {
+  isNoActiveScheduleMessage,
   noActiveScheduleMessage,
   storedActionOf,
 } from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
+
+const cancelledScheduleFields = {
+  state: Schema.Literal("cancelled"),
+  shortDue: Schema.String,
+};
+
+const CancelledScheduleOutput = Schema.Union([
+  Schema.Struct({
+    ...cancelledScheduleFields,
+    action: Schema.Struct({
+      _tag: Schema.Literal("SendText"),
+      text: Schema.String,
+    }),
+  }),
+  Schema.Struct({
+    ...cancelledScheduleFields,
+    action: Schema.Struct({ _tag: Schema.Literal("RunPrompt") }),
+  }),
+]);
+
+const decodeCancelled = Schema.decodeUnknownOption(CancelledScheduleOutput);
+
+const doneItemOf = (output: unknown): DoneItem | undefined =>
+  Option.getOrUndefined(
+    Option.map(decodeCancelled(output), ({ action, shortDue }) =>
+      action._tag === "SendText"
+        ? {
+            ownerLine: `Reminder cancelled: ${action.text}, ${shortDue}`,
+            listedAs: `Reminder cancelled, ${shortDue}`,
+          }
+        : {
+            ownerLine: `Scheduled Task cancelled, ${shortDue}`,
+            listedAs: `Scheduled Task cancelled, ${shortDue}`,
+          }
+    )
+  );
 
 export const cancelScheduleToolName = "cancel_schedule";
 
@@ -26,7 +65,7 @@ const CancelScheduleInput = Schema.Struct({
 });
 
 export const cancelScheduleTool = (
-  { schedules, progress, redactor }: ScheduleToolServices,
+  { schedules, undos, ownerTimeZone, progress, redactor }: ScheduleToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -37,22 +76,54 @@ export const cancelScheduleTool = (
       resolve: ({ scheduleId }) =>
         activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
       change: changing("change to a Schedule"),
+      undoable: () => true,
+      fixTarget: {
+        keyOf: ({ scheduleId }) => scheduleId,
+        isMiss: isNoActiveScheduleMessage,
+      },
+      doneItemOf,
       approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",
       inputSchema: CancelScheduleInput,
       failureMessage: scheduleNotCancelledMessage,
-      work: Effect.fnUntraced(function* cancelActiveEffect({ scheduleId }) {
+      work: Effect.fnUntraced(function* cancelActiveEffect(
+        { scheduleId },
+        { toolCallId }
+      ) {
         const result = yield* schedules.cancel({ scheduleId, eventId });
         if (result._tag === "None") {
           return yield* new ToolFailed({
             message: noActiveScheduleMessage(scheduleId),
           });
         }
+        const cancelled = result.value;
+        yield* undos
+          .record({
+            eventId,
+            toolCallId,
+            inverse: {
+              _tag: "RestoreSchedule",
+              scheduleId,
+              cancelledAt: DateTime.formatIso(cancelled.changedAt),
+              kind:
+                cancelled.action._tag === "SendText"
+                  ? "Reminder"
+                  : "Scheduled Task",
+            },
+          })
+          .pipe(Effect.orDie);
+        const timeZone = Option.getOrElse(yield* ownerTimeZone, () =>
+          DateTime.zoneMakeOffset(0)
+        );
         return {
           scheduleId,
-          action: storedActionOf(result.value),
-          state: result.value.state,
+          action: storedActionOf(cancelled),
+          state: cancelled.state,
+          shortDue: shortLocalTimeOf(
+            cancelled.nextDueAt,
+            cancelled.repeat?.timeZone ?? timeZone
+          ),
         };
       }),
     }

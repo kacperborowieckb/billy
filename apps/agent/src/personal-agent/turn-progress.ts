@@ -83,12 +83,15 @@ export interface RecordedTurnContext {
 }
 
 const listedCallsOf = (
-  items: readonly Pick<ReceiptItem, "callId" | "ownerLine">[]
+  items: readonly Pick<ReceiptItem, "callId" | "ownerLine" | "listedAs">[]
 ) => {
   const linesOf = new Map<string, string[]>();
-  for (const { callId, ownerLine } of items) {
+  for (const { callId, ownerLine, listedAs } of items) {
     if (callId !== undefined) {
-      linesOf.set(callId, [...(linesOf.get(callId) ?? []), ownerLine]);
+      linesOf.set(callId, [
+        ...(linesOf.get(callId) ?? []),
+        listedAs ?? ownerLine,
+      ]);
     }
   }
   return [...linesOf].map(([callId, ownerLines]) => ({

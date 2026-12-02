@@ -456,7 +456,7 @@ const cases: readonly ActionCase[] = [
     seed: [warsaw, reminder("Call Ana")],
     input: ({ scheduleId }) => ({ scheduleId: scheduleId("Call Ana") }),
     line: 'Cancel Reminder "Call Ana"',
-    undoable: false,
+    undoable: true,
     data: ownerSchedules,
     changedTo: [["Call Ana", "cancelled", "2099-11-26T08:00:00.000Z"]],
   },

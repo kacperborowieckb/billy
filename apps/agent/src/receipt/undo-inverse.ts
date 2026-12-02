@@ -35,6 +35,11 @@ export const UndoInverseSchema = Schema.Union([
     scheduleId: Schema.String,
     changedAt: Schema.String,
   }),
+  Schema.TaggedStruct("RestoreSchedule", {
+    scheduleId: Schema.String,
+    cancelledAt: Schema.String,
+    kind: Schema.Literals(["Reminder", "Scheduled Task"]),
+  }),
   Schema.TaggedStruct("ReopenOpenLoop", {
     noteId: Schema.String,
     earlier: Schema.Struct(StoredOpenLoopFields),

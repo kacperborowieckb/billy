@@ -19,6 +19,8 @@ import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
   ChangeResult,
   DeclaredChange,
+  DoneItem,
+  FixTarget,
   SavedItem,
   UndoneItem,
 } from "../receipt/tool-change.ts";
@@ -89,8 +91,25 @@ export type RecordedToolDefinition<
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
   readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
+  readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
+  readonly fixTarget?: FixTarget<Input>;
   readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
 };
+
+const fixTargetReportOf = <Input>({
+  fixTarget,
+  inputSchema,
+}: {
+  readonly fixTarget?: FixTarget<Input> | undefined;
+  readonly inputSchema: Schema.Codec<Input, unknown>;
+}) =>
+  fixTarget === undefined
+    ? {}
+    : {
+        isMissingTarget: fixTarget.isMiss,
+        fixTargetOf: (input: unknown) =>
+          Schema.is(inputSchema)(input) ? fixTarget.keyOf(input) : undefined,
+      };
 
 export const unconfirmedToolMessage =
   "It is not confirmed that this call ran. Tell the Owner that you cannot confirm it, and never say that it is done.";
@@ -208,6 +227,10 @@ export const recordedTool = <
     ...(definition.savedItemsOf === undefined
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
+    ...fixTargetReportOf(definition),
+    ...(definition.doneItemOf === undefined
+      ? {}
+      : { doneItemOf: definition.doneItemOf }),
     ...(definition.undoneItemsOf === undefined
       ? {}
       : { undoneItemsOf: definition.undoneItemsOf }),

@@ -49,6 +49,9 @@ export const isInverseStillValid = (
     case "CancelSchedule": {
       return schedules.isUnchangedSinceSet(inverse);
     }
+    case "RestoreSchedule": {
+      return schedules.isUnchangedSinceCancel(inverse);
+    }
     case "ReopenOpenLoop": {
       return notes.isUnchangedSinceClose(closedOpenLoopOf(inverse));
     }

@@ -10,6 +10,7 @@ import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
 import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import type { Profile } from "../profile/profile.ts";
+import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -25,6 +26,8 @@ export const undoReceiptItemToolName = "undo_receipt_item";
 
 export const undoPutBackWords = [
   "Schedule cancelled",
+  "Reminder put back",
+  "Scheduled Task put back",
   "Open Loop opened again",
   "Quiet Hours put back",
   "Budget put back",
@@ -75,7 +78,13 @@ const undoneItemsOf = (output: unknown): readonly UndoneItem[] =>
     ],
   });
 
-export interface UndoToolServices extends QuietHoursBriefServices {
+interface ScheduleLimits {
+  readonly maxActiveScheduledTasks: number;
+  readonly maxActiveAgentSchedules: number;
+}
+
+export interface UndoToolServices
+  extends QuietHoursBriefServices, ScheduleLimits {
   readonly undos: ChangeUndos["Service"];
   readonly schedules: Schedules["Service"];
   readonly notes: Notes["Service"];
@@ -112,6 +121,12 @@ const putBackOf = ({ inverse }: RecordedUndo) => {
         undoneTool: "set_schedule",
       } as const;
     }
+    case "RestoreSchedule": {
+      return {
+        putBack: `${inverse.kind} put back`,
+        undoneTool: cancelScheduleToolName,
+      } as const;
+    }
     case "ReopenOpenLoop": {
       return {
         putBack: "Open Loop opened again",
@@ -134,7 +149,7 @@ const putBackOf = ({ inverse }: RecordedUndo) => {
 };
 
 const runInverse = (
-  services: InverseServices & QuietHoursBriefServices,
+  services: InverseServices & QuietHoursBriefServices & ScheduleLimits,
   eventId: string,
   { inverse }: RecordedUndo
 ): Effect.Effect<boolean, unknown> => {
@@ -145,6 +160,17 @@ const runInverse = (
           scheduleId: inverse.scheduleId,
           changedAt: inverse.changedAt,
           eventId,
+        })
+        .pipe(Effect.map(Option.isSome));
+    }
+    case "RestoreSchedule": {
+      return services.schedules
+        .restoreIfUnchanged({
+          scheduleId: inverse.scheduleId,
+          cancelledAt: inverse.cancelledAt,
+          eventId,
+          activeScheduledTaskLimit: services.maxActiveScheduledTasks,
+          activeAgentScheduleLimit: services.maxActiveAgentSchedules,
         })
         .pipe(Effect.map(Option.isSome));
     }
