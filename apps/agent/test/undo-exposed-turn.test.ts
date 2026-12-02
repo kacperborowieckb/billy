@@ -395,17 +395,18 @@ describe(
       expect(request?.reversedChange).toBeUndefined();
     });
 
-    it("gives no tap-free undo when the reviewer allows an item that has no description", async () => {
+    it("gives no tap-free undo when only a forwarded message is current, also after an allow", async () => {
       const userId = 9815;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      await say(userId, ownerId, "undo that");
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
       scriptReviewer([allowed]);
-      await forwardedThenSay(userId, ownerId, "undo that again");
+      fakeBurstWait.quietMillis = 400;
+      fakeBurstWait.maxWaitMillis = 5000;
+      await telegramWebhook(forwarded(userId, "undo that"));
+      await idleInbox(ownerId);
 
       expect(await storedQuietHours(ownerId)).toEqual([
-        { start: "23:00", end: "07:00" },
+        { start: "23:00", end: "07:30" },
       ]);
       expect(await countOf(ownerId, "pending_approvals")).toBe(1);
     });

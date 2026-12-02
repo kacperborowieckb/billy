@@ -65,7 +65,7 @@ const undoAllowNeedsContext = (
 ): Reviewed =>
   request.plannedCall.tool === undoReceiptItemToolName &&
   reviewed.answer === "allow" &&
-  (request.reversedChange === undefined || !holdsCurrentOwnerWords(request))
+  !holdsCurrentOwnerWords(request)
     ? { answer: "ask" }
     : reviewed;
 
