@@ -19,6 +19,7 @@ import type { FocusToReview } from "./follow-up-focus-review.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
 import { holdsOwnerWords } from "./review-request.ts";
+import type { ReviewRequest } from "./review-request.ts";
 import { Reviewer, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
@@ -54,6 +55,19 @@ const undoNeedsAnAnswer = (
   toolName === undoReceiptItemToolName && outcome.fallback !== undefined
     ? { ...outcome, answer: "refuse", reason: reviewCouldNotRunReason }
     : outcome;
+
+const holdsCurrentOwnerWords = ({ ownerMessages }: ReviewRequest) =>
+  ownerMessages.some((message) => message.current && "text" in message);
+
+const undoAllowNeedsContext = (
+  request: ReviewRequest,
+  reviewed: Reviewed
+): Reviewed =>
+  request.plannedCall.tool === undoReceiptItemToolName &&
+  reviewed.answer === "allow" &&
+  (request.reversedChange === undefined || !holdsCurrentOwnerWords(request))
+    ? { answer: "ask" }
+    : reviewed;
 
 const verdictOfReviewed = ({ answer, reason }: Reviewed): ReviewVerdict => {
   if (answer === "allow") {
@@ -94,7 +108,7 @@ const reviewByReviewer = Effect.fnUntraced(function* reviewByReviewer(
   ).pipe(
     Effect.map((answer): Reviewed =>
       answer.answer === "allow"
-        ? answer
+        ? undoAllowNeedsContext(request, answer)
         : {
             answer: answer.answer,
             reason: shownReviewerReason(redactor, answer.reason),

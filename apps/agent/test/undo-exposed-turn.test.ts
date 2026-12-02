@@ -395,6 +395,21 @@ describe(
       expect(request?.reversedChange).toBeUndefined();
     });
 
+    it("gives no tap-free undo when the reviewer allows an item that has no description", async () => {
+      const userId = 9815;
+      const ownerId = await ownerSetsQuietHoursTwice(userId);
+      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
+      await say(userId, ownerId, "undo that");
+      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
+      scriptReviewer([allowed]);
+      await forwardedThenSay(userId, ownerId, "undo that again");
+
+      expect(await storedQuietHours(ownerId)).toEqual([
+        { start: "23:00", end: "07:00" },
+      ]);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+    });
+
     it("holds no outside text in the description of an undo of a closed Open Loop", async () => {
       const userId = 9813;
       const { ownerId } = await ownerClosesOneTask(userId);
