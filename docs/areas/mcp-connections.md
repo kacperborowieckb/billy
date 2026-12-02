@@ -124,7 +124,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A call that times out or fails returns a status and a notice to the model.
 - Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the Risk Class, and the status. It holds no argument and no result.
 - The stored Conversation keeps a Stub of the call ([conversation-and-turns.md](conversation-and-turns.md)). The Stub keeps at most 50 ordered result ids that match the declared shape.
-- **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A call that was never sent (the Connection needs a new sign-in, or is not connected) gives the reason "The call was not sent" and the notice, so a retry is safe. A timeout gives the unconfirmed text, never "done".
+- **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A call that was never sent because the Connection was not ready at the run (for example it needs a new sign-in) gives the reason "The call was not sent" and the notice, so a retry is safe. A timeout gives the unconfirmed text, never "done".
 
 ## Source Connections
 

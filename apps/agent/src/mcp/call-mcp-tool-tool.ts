@@ -170,6 +170,7 @@ const notReadyOutputOf = (
     status: "failed",
     notice: callRefusalOf(services, input) ?? "",
     notMade: true,
+    notSent: true,
   };
 };
 

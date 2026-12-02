@@ -22,7 +22,7 @@ export const approvedRunOutcomeOf = (
   if (output.status !== "failed") {
     return { result: "unconfirmed" };
   }
-  if (output.notMade === true) {
+  if (output.notSent === true) {
     return {
       result: "failed",
       reason: callNotSentReason,

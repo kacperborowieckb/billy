@@ -11,6 +11,7 @@ export const McpCallOutputSchema = Schema.Struct({
   truncated: Schema.optionalKey(Schema.Literal(true)),
   notice: Schema.optionalKey(Schema.String),
   notMade: Schema.optionalKey(Schema.Literal(true)),
+  notSent: Schema.optionalKey(Schema.Literal(true)),
   pendingApprovalId: Schema.optionalKey(Schema.String),
   resultCount: Schema.optionalKey(Schema.Int),
   omittedIds: Schema.optionalKey(Schema.Int),
