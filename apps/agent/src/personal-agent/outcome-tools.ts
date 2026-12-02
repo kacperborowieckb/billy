@@ -130,6 +130,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             callReview,
             earlierDrafts: drafts,
+            deniedCall: request.deniedCall,
           },
           reply.awaitingApproval
         );
