@@ -4,6 +4,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import {
   agentTool,
   effectInputSchema,
+  NoToolInput,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import { toolOutputsOfTool } from "../personal-agent/tool-steps.ts";
@@ -70,8 +71,6 @@ const changeResultOf = (output: unknown): ChangeResult =>
     onNone: () => "unconfirmed",
     onSome: changeResultOfOutput,
   });
-
-const NoInput = Schema.Struct({});
 
 export interface LearnStyleToolServices {
   readonly learning: StyleLearning;
@@ -156,12 +155,12 @@ export const learnStyleTool = (
   return agentTool({
     description:
       "Tell code that the messages of the Owner call for a change of your style rules. It takes no input. Code then reads only the Owner's own messages, writes, changes, or removes the style rules, and returns what changed. Call it only in the reply to a message of the Owner.",
-    inputSchema: effectInputSchema(NoInput),
+    inputSchema: effectInputSchema(NoToolInput),
     riskClass: "change",
     writesOnlyFromOwnerWords: true,
-    standingInstruction: { isInput: Schema.is(NoInput), holds: () => true },
+    standingInstruction: { isInput: Schema.is(NoToolInput), holds: () => true },
     approvalSummary: {
-      isInput: Schema.is(NoInput),
+      isInput: Schema.is(NoToolInput),
       of: () => Effect.succeed("Learn a habit from your messages"),
     },
     changeOf: () => changing("save of a habit"),

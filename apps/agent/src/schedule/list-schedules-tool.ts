@@ -1,6 +1,6 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
-import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { listedScheduleOf } from "./schedule-presentation.ts";
@@ -23,7 +23,7 @@ export const listSchedulesTool = (
       name: listSchedulesToolName,
       description:
         "List the active Schedules of the Owner, the earliest first. Each has its id, its Action (SendText with its text, or RunPrompt with its prompt), optional Note id, and local due weekday, date, and time. A Schedule that is done or cancelled is not listed. An empty list means that the Owner has no active Schedule.",
-      inputSchema: Schema.Struct({}),
+      inputSchema: NoToolInput,
       riskClass: "read",
       failureMessage: schedulesNotListedMessage,
       work: Effect.fnUntraced(function* listActiveEffect() {
