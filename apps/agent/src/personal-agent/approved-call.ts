@@ -95,7 +95,8 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
   approval: PendingApproval,
   { call, answerEventId, serverAnswer }: ApprovedCallRun
 ) {
-  const { callId, toolName, frozenInput, expectedFingerprint } = call;
+  const { callId, toolName, frozenInput, expectedFingerprint, ownerSummary } =
+    call;
   const redactor = yield* Redactor;
   const turnTools = yield* turnToolsOf(settings, approval);
   const couldNotStart = (reason: string) =>
@@ -118,6 +119,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     .executeApproved(frozenInput, {
       toolCallId: callId,
       expectedFingerprint,
+      ownerSummary,
       questionTurn: {
         turnEventId: answerEventId,
         trustLevel: approval.trustLevel,

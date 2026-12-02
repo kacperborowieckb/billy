@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ReviewedCall } from "../model-gateway/tool-approval.ts";
@@ -8,11 +8,19 @@ import { Inbox } from "../personal-agent/inbox.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import { originBurstOf } from "../personal-agent/origin-burst.ts";
 import type { OwnWords } from "../personal-agent/own-words.ts";
+import {
+  ChangeUndos,
+  sequenceOfReceiptItemId,
+} from "../receipt/change-undos.ts";
+import { reversedChangeWordsOf } from "../receipt/reversed-change.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type {
+  ChangeOwnerMessageSchema,
   FocusReviewRequest,
+  ReversedChange,
   ReviewedMessage,
   ReviewRequest,
 } from "./review-request.ts";
@@ -107,6 +115,49 @@ const plannedCallOf = ({ toolName, input, buttonName }: ReviewedCall) => ({
     : { buttonName: markUntrustedContent(buttonName) }),
 });
 
+const UndoCallInput = Schema.Struct({ itemId: Schema.String });
+
+const decodeUndoCallInput = Schema.decodeUnknownOption(UndoCallInput);
+
+const changeOwnerMessageOf = (
+  message: Pick<OwnerMessageEvent, "text" | "sentAt" | "forwardOrigin">,
+  { timeZone, redactor }: Omit<MessageView, "current">
+): typeof ChangeOwnerMessageSchema.Type => {
+  const sentAt = sentAtText(message.sentAt, timeZone);
+  return message.forwardOrigin === undefined
+    ? { sentAt, text: redactor.redact(message.text) }
+    : { sentAt, forwarded: true };
+};
+
+const reversedChangeOf = Effect.fnUntraced(function* reversedChangeOf(
+  { toolName, input }: ReviewedCall,
+  view: Omit<MessageView, "current">
+) {
+  if (toolName !== undoReceiptItemToolName) {
+    return Option.none<ReversedChange>();
+  }
+  const sequence = decodeUndoCallInput(input).pipe(
+    Option.flatMap(({ itemId }) => sequenceOfReceiptItemId(itemId))
+  );
+  if (Option.isNone(sequence)) {
+    return Option.none<ReversedChange>();
+  }
+  const undos = yield* ChangeUndos;
+  const recorded = yield* undos.find(sequence.value).pipe(Effect.orDie);
+  if (Option.isNone(recorded)) {
+    return Option.none<ReversedChange>();
+  }
+  const { inverse, eventId, recordedAt } = recorded.value;
+  const origin = yield* originBurstOf(eventId);
+  return Option.some<ReversedChange>({
+    ...reversedChangeWordsOf(inverse),
+    madeAt: sentAtText(recordedAt, view.timeZone),
+    ownerMessagesOfThatTurn: Option.getOrElse(origin, () => []).map((message) =>
+      changeOwnerMessageOf(message, view)
+    ),
+  });
+});
+
 interface PlannedReview {
   readonly turnEventId: string;
   readonly call: ReviewedCall;
@@ -126,10 +177,14 @@ export const reviewRequestOf = Effect.fnUntraced(function* reviewRequestOf({
     behavior.autoReviewRecentOwnerMessages,
     { timeZone, redactor }
   );
+  const reversedChange = yield* reversedChangeOf(call, { timeZone, redactor });
   return {
     currentTime: currentTimeOf(yield* DateTime.now, timeZone),
     ownerMessages,
     plannedCall: plannedCallOf(call),
+    ...(Option.isSome(reversedChange)
+      ? { reversedChange: reversedChange.value }
+      : {}),
   } satisfies ReviewRequest;
 });
 

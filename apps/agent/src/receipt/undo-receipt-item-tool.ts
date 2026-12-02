@@ -5,19 +5,17 @@ import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
-import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import type { Profile } from "../profile/profile.ts";
-import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import type { Schedules } from "../schedule/schedules.ts";
-import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
 import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
+import {
+  reversedChangeWordsOf,
+  undoApprovalSummaryOf,
+} from "./reversed-change.ts";
 import { changing } from "./tool-change.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
@@ -95,59 +93,42 @@ export interface UndoToolServices
   readonly redactor: Redactor["Service"];
 }
 
-const putBackOfPreference = {
-  quiet_hours: {
-    putBack: "Quiet Hours put back",
-    undoneTool: quietHoursToolName,
-  },
-  proactive_message_budget: {
-    putBack: "Budget put back",
-    undoneTool: proactiveMessageBudgetToolName,
-  },
-  identity_preset: {
-    putBack: "Identity Preset put back",
-    undoneTool: setIdentityPresetToolName,
-  },
-  muted_proactive_messages: {
-    putBack: "Mute put back",
-    undoneTool: muteProactiveMessageToolName,
-  },
+const putBackWordsOfPreference = {
+  quiet_hours: "Quiet Hours put back",
+  proactive_message_budget: "Budget put back",
+  identity_preset: "Identity Preset put back",
+  muted_proactive_messages: "Mute put back",
 } as const;
 
-const putBackOf = ({ inverse }: RecordedUndo) => {
+const putBackWordsOf = ({
+  inverse,
+}: RecordedUndo): (typeof undoPutBackWords)[number] => {
   switch (inverse._tag) {
     case "CancelSchedule": {
-      return {
-        putBack: "Schedule cancelled",
-        undoneTool: "set_schedule",
-      } as const;
+      return "Schedule cancelled";
     }
     case "RestoreSchedule": {
-      return {
-        putBack: `${inverse.kind} put back`,
-        undoneTool: cancelScheduleToolName,
-      } as const;
+      return `${inverse.kind} put back`;
     }
     case "ReopenOpenLoop": {
-      return {
-        putBack: "Open Loop opened again",
-        undoneTool: "close_open_loop",
-      } as const;
+      return "Open Loop opened again";
     }
     case "RestorePreference": {
-      return putBackOfPreference[inverse.key];
+      return putBackWordsOfPreference[inverse.key];
     }
     case "RestoreStyleRules": {
-      return {
-        putBack: "Style rules put back",
-        undoneTool: learnStyleToolName,
-      } as const;
+      return "Style rules put back";
     }
     default: {
       return inverse satisfies never;
     }
   }
 };
+
+const putBackOf = (recorded: RecordedUndo) => ({
+  putBack: putBackWordsOf(recorded),
+  undoneTool: reversedChangeWordsOf(recorded.inverse).tool,
+});
 
 const runInverse = (
   services: InverseServices & QuietHoursBriefServices & ScheduleLimits,
@@ -250,7 +231,7 @@ export const undoReceiptItemTool = (
       approvalSummary: ({ recorded }) =>
         Option.match(recorded, {
           onNone: () => "Undo a change",
-          onSome: ({ ownerLine }) => `Undo this change: ${ownerLine}`,
+          onSome: ({ inverse }) => undoApprovalSummaryOf(inverse),
         }),
       description:
         'Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". In a Turn that read text from outside, a safety check decides if the Owner asked for the undo. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',

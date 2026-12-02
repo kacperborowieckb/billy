@@ -394,6 +394,7 @@ export const callMcpToolTool = (
                   toolCallId,
                   outcome,
                   expectedFingerprint,
+                  ownerApproval,
                   riskClass: mcpCallRiskClass(services, input),
                   questionTurn: ownerApproval?.questionTurn ?? {
                     turnEventId: eventId,

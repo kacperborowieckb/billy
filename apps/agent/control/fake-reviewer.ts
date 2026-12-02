@@ -60,8 +60,15 @@ const ownerAskedForReminder = ({
   );
 };
 
+const ownerAskedForUndo = ({ ownerMessages, reversedChange }: ReviewRequest) =>
+  reversedChange !== undefined &&
+  ownerMessages.some(
+    (message) =>
+      message.current && "text" in message && /undo/u.test(message.text)
+  );
+
 const defaultAnswerFor = (request: ReviewRequest): ReviewAnswer =>
-  ownerAskedForReminder(request)
+  ownerAskedForReminder(request) || ownerAskedForUndo(request)
     ? { answer: "allow" }
     : { answer: "ask", reason: fakeAskReason };
 

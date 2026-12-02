@@ -6,6 +6,8 @@ Date: 2026-12-02
 
 Issue [#501](https://github.com/kacperborowieckb/billy/issues/501), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). This record extends [0039](0039-auto-review.md), [0071](0071-receipts.md), and [0075](0075-write-classes.md). It changes one rule of 0071 ("Undo", "The tool"). All other rules of those records stay in force.
 
+Partly superseded: [0081](0081-live-test-fixes-507.md) changes the text of the Approval of an undo (it says what the undo puts back) and the known limit that the reviewer sees only the tool and the item id (it also reads a description that code writes of the reversed change).
+
 ## Decision
 
 `undo_receipt_item` has the Risk Class `change`, not `read`.
