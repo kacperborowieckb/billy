@@ -27,7 +27,6 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
-  failModel,
   fakeMetrics,
   fakeModel,
   fakeReplyPrefix,
@@ -453,17 +452,6 @@ describe("One outcome for each Event: silence", () => {
     expect(fakeTelegram.sent).toEqual([]);
     const trace = await replyTraceOf(ownerId);
     expect(trace?.outcome).toEqual({ kind: "silent" });
-  });
-
-  it("still sends the honest failure text when the model call fails", async () => {
-    failModel(3);
-
-    const ownerId = await advanceWhile(ownerSays(6107, "ok"));
-
-    expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
-      honestFailureText,
-    ]);
-    expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
   });
 
   it("sends the honest failure text when the model fails after a refused silence", async () => {

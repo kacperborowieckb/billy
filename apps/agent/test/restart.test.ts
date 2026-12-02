@@ -230,20 +230,6 @@ describe(
           "restart" in trace ? trace.restart : undefined
         )
       ).toEqual([{ coveredEventIds: ids, newEventIds: [ids[1]] }, undefined]);
-    });
-
-    it("records the restart in the Operator metrics", async () => {
-      const ownerId = await addOwner(14_002);
-      waitBurst(quietMillis);
-      const releaseModel = holdModel();
-
-      await send(14_002, "first", 1);
-      await waitForModelCalls(1);
-      await send(14_002, "second", 2);
-      releaseModel();
-      await advanceWhile(waitForSent(1));
-      await allDone(ownerId, 2);
-
       const turns = fakeMetrics.dataPoints.filter(
         (point) => point.blobs?.[0] === "turn"
       );
