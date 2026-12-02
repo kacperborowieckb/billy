@@ -17,7 +17,8 @@ import type { McpCallInput } from "./mcp-tool-services.ts";
 import { shownWhenIn } from "./mcp-when-text.ts";
 
 const maxShownNameCharacters = 60;
-const maxShownTargetNameCharacters = 40;
+const maxShownNameWithoutTimeCharacters = 40;
+const shownTargetCharacterBudget = 55;
 const maxReadTitles = 20;
 const concurrentReads = 5;
 
@@ -161,18 +162,20 @@ const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
     ? yield* readOf(readArguments.value)
     : Option.none<string>();
   const target = resultText.pipe(
-    Option.flatMap((text) =>
-      shownFieldIn(text, read.nameField, maxShownTargetNameCharacters).pipe(
-        Option.map((name): ReadTarget => ({
-          name,
-          when: Option.getOrUndefined(
-            read.whenField === undefined
-              ? Option.none()
-              : shownWhenIn(text, read.whenField)
-          ),
-        }))
-      )
-    ),
+    Option.flatMap((text) => {
+      const when = Option.getOrUndefined(
+        read.whenField === undefined
+          ? Option.none()
+          : shownWhenIn(text, read.whenField)
+      );
+      return shownFieldIn(
+        text,
+        read.nameField,
+        when === undefined
+          ? maxShownNameWithoutTimeCharacters
+          : shownTargetCharacterBudget - when.length
+      ).pipe(Option.map((name): ReadTarget => ({ name, when })));
+    }),
     Option.getOrUndefined
   );
   return mcpNameSummaryOf({

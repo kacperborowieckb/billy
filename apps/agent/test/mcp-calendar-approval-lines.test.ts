@@ -122,7 +122,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       userId: 9800,
       tool: "delete_event",
       args: { eventId: dentist },
-      line: `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)`,
+      line: `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
     {
       userId: 9801,
@@ -131,13 +131,13 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
         eventId: dentist,
         addedAttendeeEmails: ["ana@example.com"],
       },
-      line: `Google Calendar: update event "Dentist, Thu 3 Dec 10:00", invites "ana@example.com" (name and time from Google Calendar)`,
+      line: `Google Calendar: update event "Dentist, Thu 3 Dec 10:00 +01:00", invites "ana@example.com" (name and time from Google Calendar)`,
     },
     {
       userId: 9802,
       tool: "respond_to_event",
       args: { responseStatus: "declined", eventId: dentist },
-      line: `Google Calendar: respond "declined" to event "Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)`,
+      line: `Google Calendar: respond "declined" to event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
   ])(
     "names the event of $tool with a read before the Approval",
@@ -193,7 +193,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     await waitForSentAfter(sentBefore);
 
     expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
-      `${waitingLine(`Google Calendar: delete event "Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)`)}\nApproved, done`
+      `${waitingLine(`Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`)}\nApproved, done`
     );
     expect(everyPrompt()).toContain(dentist);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -226,6 +226,25 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     expect(shownLine()).toBe(
       waitingLine(
         `Google Calendar: delete event "${"x".repeat(40)}..." (name from Google Calendar)`
+      )
+    );
+  });
+
+  it("keeps the offset of the event start and cuts a long name to fit the value limit", async () => {
+    answerEveryReadWith(
+      textResult(
+        JSON.stringify({
+          summary: "y".repeat(500),
+          start: { dateTime: "2026-12-03T10:00:00-08:00" },
+        })
+      )
+    );
+
+    await askForCall(9807, deleteEvent(dentist));
+
+    expect(shownLine()).toBe(
+      waitingLine(
+        `Google Calendar: delete event "${"y".repeat(33)}..., Thu 3 Dec 10:00 -08:00" (name and time from Google Calendar)`
       )
     );
   });
@@ -336,7 +355,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     await untrustedApprovalOf(ownerId);
     await waitForSentAfter(0, 2);
     expect(shownLine()).toContain(
-      '"Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)'
+      '"Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)'
     );
   });
 });
@@ -360,7 +379,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     await say(userId, "what should I change?", 0);
 
     expect(shownLine()).toBe(
-      `Cancel both:\n- Google Calendar: delete event "Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
+      `Cancel both:\n- Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
     );
     expect(readCalls()).toEqual(["get_event", "get_event"]);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -399,7 +418,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     await waitForSentAfter(sentBefore, 2);
 
     expect(shownLine()).toContain(
-      `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00" (name and time from Google Calendar)`
+      `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`
     );
     await vi.waitFor(async () =>
       expect(

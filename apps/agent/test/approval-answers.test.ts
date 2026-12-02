@@ -188,13 +188,11 @@ const waitForInboxDone = (ownerId: string) =>
     { timeout: 10_000 }
   );
 
-const waitForTurnToWaitOnModel = () => {
-  const callsBefore = fakeModel.doGenerateCalls.length;
-  return vi.waitFor(
+const waitForTurnToWaitOnModel = (callsBefore: number) =>
+  vi.waitFor(
     () => expect(fakeModel.doGenerateCalls.length).toBeGreaterThan(callsBefore),
     { timeout: 10_000 }
   );
-};
 
 const askForScheduledTask = async (userId: number, sendsBefore = 0) => {
   const ownerId = await ownerInWarsaw(userId);
@@ -289,11 +287,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
   it("answers a press at once while a slow Turn runs, answers it once, and runs the call after that Turn", async () => {
     const { ownerId, id, messageId } = await askForScheduledTask(9230, 1);
     scriptModel([{ say: "Slow answer." }, { say: "Your Reminder is set." }]);
-    const releaseModel = holdModel(fakeModel.doGenerateCalls.length);
+    const callsBefore = fakeModel.doGenerateCalls.length;
+    const releaseModel = holdModel(callsBefore);
     await telegramWebhook(
       textUpdate({ fromUserId: 9230, text: "what is up?", messageId: 900 })
     );
-    await waitForTurnToWaitOnModel();
+    await waitForTurnToWaitOnModel(callsBefore);
 
     await press(9230, `approve:${id}`, { messageId });
     await waitForPressAnswers(1);
@@ -319,11 +318,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       state.storage.sql.exec("UPDATE pending_approvals SET state = 'rejected'");
     });
     scriptModel([{ say: "Slow answer." }]);
-    const releaseModel = holdModel(fakeModel.doGenerateCalls.length);
+    const callsBefore = fakeModel.doGenerateCalls.length;
+    const releaseModel = holdModel(callsBefore);
     await telegramWebhook(
       textUpdate({ fromUserId: 9231, text: "what is up?", messageId: 901 })
     );
-    await waitForTurnToWaitOnModel();
+    await waitForTurnToWaitOnModel(callsBefore);
 
     await press(9231, `approve:${id}`, { messageId });
     await waitForPressAnswers(1);

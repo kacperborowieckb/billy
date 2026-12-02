@@ -30,7 +30,7 @@ const months = [
 ] as const;
 
 const localDateTimePattern =
-  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<time>\d{2}:\d{2}))?/u;
+  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<time>\d{2}:\d{2})(?:[^Z+-]*)(?<offset>Z|[+-]\d{2}:\d{2})?)?/u;
 
 const shownWhenOf = (text: string) => {
   const parts = localDateTimePattern.exec(text)?.groups;
@@ -47,8 +47,14 @@ const shownWhenOf = (text: string) => {
     return Option.none<string>();
   }
   const dateText = `${weekday} ${day} ${month}`;
-  const { time } = parts;
-  return Option.some(time === undefined ? dateText : `${dateText} ${time}`);
+  const { time, offset } = parts;
+  if (time === undefined) {
+    return Option.some(dateText);
+  }
+  const shownOffset = offset === "Z" ? "+00:00" : offset;
+  return Option.some(
+    [dateText, time, shownOffset].filter((part) => part !== undefined).join(" ")
+  );
 };
 
 export const shownWhenIn = (
