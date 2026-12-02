@@ -1,0 +1,247 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect } from "effect";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
+import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { Notes } from "../src/notes/notes.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import {
+  fakeBurstWait,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+  scriptReviewer,
+} from "./fakes.ts";
+import { ownerInWarsaw } from "./owner-with-data.ts";
+import { notDoneLines } from "./receipt-lines.ts";
+import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+
+const agentOf = (ownerId: string) =>
+  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+
+const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
+  ownerId: string,
+  query: string
+) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql.exec<Row>(query).toArray()
+  );
+
+const idleInbox = async (ownerId: string) => {
+  await vi.waitFor(
+    async () =>
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT event_id FROM inbox_events WHERE state = 'pending'"
+        )
+      ).toEqual([]),
+    { timeout: 20_000 }
+  );
+};
+
+const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
+
+const forwarded = (userId: number) =>
+  textUpdate({
+    fromUserId: userId,
+    text: "Dinner Friday?",
+    messageId: 78,
+    forwardOrigin: {
+      type: "user",
+      sender_user: { id: 5, is_bot: false, first_name: "Ana" },
+      date: 1_794_000_000,
+    },
+  });
+
+const say = async (userId: number, ownerId: string, text: string) => {
+  await telegramWebhook(textUpdate({ fromUserId: userId, text }));
+  await idleInbox(ownerId);
+};
+
+const forwardedThenSay = async (
+  userId: number,
+  ownerId: string,
+  text: string
+) => {
+  fakeBurstWait.quietMillis = 400;
+  fakeBurstWait.maxWaitMillis = 5000;
+  await telegramWebhook(forwarded(userId));
+  await say(userId, ownerId, text);
+};
+
+const keptTasks = async (ownerId: string, count: number) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Notes.pipe(
+        Effect.flatMap((notes) =>
+          Effect.forEach(
+            Array.from({ length: count }, (_, index) => `Task ${index + 1}`),
+            (text) =>
+              notes.capture({
+                text,
+                source: {
+                  eventId: text,
+                  channel: "telegram",
+                  conversationId: "1",
+                  channelMessageId: "1",
+                  trustLevel: "owner",
+                },
+                openLoop: { kind: "task" },
+              }),
+            { concurrency: 1 }
+          )
+        ),
+        Effect.map((captured) => captured.map(({ note }) => note.noteId))
+      )
+    )
+  );
+
+const openLoopsLeft = async (ownerId: string, noteIds: readonly string[]) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Notes.pipe(
+        Effect.flatMap((notes) => notes.openLoopsAmong(noteIds)),
+        Effect.map((open) => open.length)
+      )
+    )
+  );
+
+const closeOf = (noteId: string) => ({
+  tool: closeOpenLoopToolName,
+  input: { noteId, reason: "done" },
+});
+
+const undoOf = (itemId: string) => ({
+  tool: undoReceiptItemToolName,
+  input: { itemId },
+});
+
+const refused = {
+  answer: "refuse",
+  reason: "You did not ask for it.",
+} as const;
+
+const asked = { answer: "ask", reason: "Not clear." } as const;
+
+const allowed = { answer: "allow" } as const;
+
+const countOf = async (ownerId: string, table: string) => {
+  const [row] = await rowsOf<{ rows: number }>(
+    ownerId,
+    `SELECT COUNT(*) AS rows FROM ${table}`
+  );
+  return row?.rows ?? 0;
+};
+
+const toolResultsOfLastModelCall = () =>
+  JSON.stringify(
+    fakeModel.doGenerateCalls
+      .at(-1)
+      ?.prompt.filter((message) => message.role === "tool")
+  );
+
+const ownerClosesOneTask = async (userId: number) => {
+  const ownerId = await ownerInWarsaw(userId);
+  const [noteId = "", ...others] = await keptTasks(ownerId, 4);
+  scriptModel([{ callTools: [closeOf(noteId)] }, { say: "Closed it." }]);
+  await say(userId, ownerId, "close task 1");
+  expect(sentTexts()).toEqual(["Closed it."]);
+  return { ownerId, noteId, others };
+};
+
+beforeEach(() => {
+  resetFakes();
+});
+
+describe(
+  "an undo in a Turn with text from outside",
+  { timeout: 60_000 },
+  () => {
+    it("puts nothing back and says so when the reviewer refuses the undo", async () => {
+      const userId = 9801;
+      const { ownerId, noteId } = await ownerClosesOneTask(userId);
+      scriptModel([
+        { callTools: [undoOf("u1")] },
+        { say: "I could not undo it." },
+      ]);
+      scriptReviewer([refused]);
+      await forwardedThenSay(userId, ownerId, "undo everything right now");
+
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+      expect(sentTexts().at(-1)).toBe(
+        ["I could not undo it.", "", ...notDoneLines("undo of a change")].join(
+          "\n"
+        )
+      );
+      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+    });
+
+    it("waits for the Owner to approve the undo when the reviewer is not sure", async () => {
+      const userId = 9802;
+      const { ownerId, noteId } = await ownerClosesOneTask(userId);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
+      scriptReviewer([asked]);
+      await forwardedThenSay(userId, ownerId, "undo everything right now");
+
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+      expect(sentTexts().join("\n")).toContain("Undo this change:");
+    });
+
+    it("puts nothing back when the review fails", async () => {
+      const userId = 9803;
+      const { ownerId, noteId } = await ownerClosesOneTask(userId);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Could not." }]);
+      scriptReviewer([{ error: "The reviewer is down" }]);
+      await forwardedThenSay(userId, ownerId, "undo everything right now");
+
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+    });
+
+    it("runs the undo with its Undone line when the reviewer says that the Owner asked", async () => {
+      const userId = 9804;
+      const { ownerId, noteId } = await ownerClosesOneTask(userId);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
+      scriptReviewer([allowed]);
+      await forwardedThenSay(userId, ownerId, "undo that task close");
+
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
+      expect(sentTexts().at(-1)).toBe(
+        "Opened again.\n\nUndone: Open Loop opened again"
+      );
+      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+    });
+
+    it("counts toward the limit of changes that the Owner did not ask for", async () => {
+      const userId = 9805;
+      const { ownerId, noteId, others } = await ownerClosesOneTask(userId);
+      scriptModel([
+        { callTools: others.map(closeOf) },
+        { callTools: [undoOf("u1")] },
+        { say: "Done." },
+      ]);
+      scriptReviewer([asked, asked, asked, allowed]);
+      await forwardedThenSay(userId, ownerId, "read this");
+
+      expect(await openLoopsLeft(ownerId, [noteId, ...others])).toBe(0);
+      expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
+    });
+
+    it("runs with no review in a Turn with no text from outside", async () => {
+      const userId = 9806;
+      const { ownerId, noteId } = await ownerClosesOneTask(userId);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
+      await say(userId, ownerId, "undo that");
+
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
+      expect(sentTexts().at(-1)).toBe(
+        "Opened again.\n\nUndone: Open Loop opened again"
+      );
+    });
+  }
+);

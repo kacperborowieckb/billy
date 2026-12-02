@@ -13,6 +13,7 @@ export type ChangeWords =
   | "change to a mute"
   | "new Schedule"
   | "change to a Schedule"
+  | "undo of a change"
   | "change in a connected service"
   | "disconnect of a service";
 
@@ -76,6 +77,7 @@ export interface ChangeReport {
   readonly fixTargetOf: (input: unknown) => string | undefined;
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
+  readonly namesOnlyDeniedCalls: boolean;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
   readonly doneItemOf: (output: unknown) => DoneItem | undefined;
@@ -85,6 +87,7 @@ export interface ChangeReport {
 export const changeReportOf = ({
   createsNew = false,
   changeOf = changingNothing,
+  namesOnlyDeniedCalls = false,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
   doneItemOf = namingNoItem,
@@ -94,6 +97,7 @@ export const changeReportOf = ({
 }: Partial<ChangeReport>): ChangeReport => ({
   createsNew,
   changeOf,
+  namesOnlyDeniedCalls,
   changeResultOf,
   savedItemsOf,
   doneItemOf,

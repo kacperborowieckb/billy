@@ -95,6 +95,8 @@ const refused = {
   reason: "You did not ask for it.",
 } as const;
 
+const allowed = { answer: "allow", reason: "The Owner asked." } as const;
+
 const undoOf = (itemId: string) => ({
   tool: undoReceiptItemToolName,
   input: { itemId },
@@ -159,6 +161,8 @@ describe(
       await say(userId, ownerId, { text: "close the seeded task" });
       expect(sentTexts()).toEqual(["Closed it."]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
       await say(userId, ownerId, { text: "undo that" });
 
@@ -178,6 +182,8 @@ describe(
       await say(userId, ownerId, { text: "remind me to pay Ana" });
       expect(sentTexts()).toEqual(["Set."]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cancelled." }]);
       await say(userId, ownerId, { text: "undo that" });
 
@@ -192,6 +198,7 @@ describe(
           "UPDATE schedules SET state = 'done', changed_at = '2099-01-01T07:00:00.000Z' WHERE state = 'active'"
         );
       });
+      scriptReviewer([allowed]);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Too late." }]);
       await say(userId, ownerId, { text: "undo that" });
 
@@ -226,6 +233,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
       },
     ]);
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
     await say(userId, ownerId, { text: "undo that" });
 
@@ -255,6 +264,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
       undoPoints().map(({ blobs, indexes }) => [blobs?.slice(0, 4), indexes])
     ).toEqual([[["undo", "undone", "", closeOpenLoopToolName], [ownerId]]]);
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "It was undone." }]);
     await say(userId, ownerId, { text: "undo that again" });
 
@@ -269,6 +280,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptReviewer([refused]);
     await forwardedThenSay(userId, ownerId, "remind me");
     expect(sentTexts()[0]).toBe("Set.\n\nDone: 1 new Schedule");
+
+    scriptReviewer([allowed, allowed]);
 
     scriptModel([
       { callTools: [undoOf("u99")] },
@@ -301,6 +314,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
         "UPDATE schedules SET state = 'done', changed_at = '2099-01-01T07:00:00.000Z'"
       );
     });
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Too late." }]);
     await say(userId, ownerId, { text: "undo that" });
@@ -338,6 +353,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
       );
     });
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
     await say(userId, ownerId, { text: "undo that" });
 
@@ -358,6 +375,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
         "UPDATE schedules SET changed_at = '2099-01-01T07:00:00.000Z'"
       );
     });
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
     await say(userId, ownerId, { text: "undo that" });
@@ -391,6 +410,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
       );
     });
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
     await say(userId, ownerId, { text: "undo that" });
 
@@ -403,6 +424,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
   it("refuses a silent end after a failed undo", async () => {
     const userId = 8608;
     const ownerId = await ownerInWarsaw(userId);
+    scriptReviewer([allowed, allowed]);
     scriptModel([
       { callTools: [undoOf("u99")] },
       { callTool: "stay_silent", input: {} },
@@ -457,6 +479,8 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     ]);
     await say(userId, ownerId, { text: "Anna's dinner is Friday" });
     expect(sentTexts()[0]).toContain("Follow-up set:");
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cancelled." }]);
     await say(userId, ownerId, { text: "undo that" });

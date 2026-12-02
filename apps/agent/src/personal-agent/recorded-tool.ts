@@ -89,6 +89,7 @@ export type RecordedToolDefinition<
   readonly undoable?: (input: Input) => boolean;
   readonly storesStandingInstruction?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
+  readonly namesOnlyDeniedCalls?: true;
   readonly changeResultOf?: (output: unknown) => ChangeResult;
   readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
   readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
@@ -226,6 +227,7 @@ export const recordedTool = <
             Schema.is(definition.inputSchema)
           ),
         }),
+    namesOnlyDeniedCalls: definition.namesOnlyDeniedCalls === true,
     ...(definition.changeResultOf === undefined
       ? {}
       : { changeResultOf: definition.changeResultOf }),

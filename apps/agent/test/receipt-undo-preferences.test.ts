@@ -89,6 +89,8 @@ const refused = {
   reason: "You did not ask for it.",
 } as const;
 
+const allowed = { answer: "allow", reason: "The Owner asked." } as const;
+
 const undoOf = (itemId: string) => ({
   tool: undoReceiptItemToolName,
   input: { itemId },
@@ -233,6 +235,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
         testCase.storedFirst(noteId),
       ]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
@@ -267,12 +271,16 @@ describe("undo of a preference, a mute, or a style rule", () => {
         testCase.storedSecond(noteId),
       ]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo the last one");
 
       expect(await storedOf(ownerId, testCase.key)).toEqual([
         testCase.storedFirst(noteId),
       ]);
+
+      scriptReviewer([allowed]);
 
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
       await say(userId, ownerId, "undo the first one too");
@@ -301,6 +309,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
           `UPDATE owner_preferences SET changed_at = '2099-01-01T07:00:00.000Z' WHERE key = '${testCase.key}'`
         );
       });
+
+      scriptReviewer([allowed]);
 
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
       await say(userId, ownerId, "undo that");
@@ -334,6 +344,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
         testCase.storedFirst(noteId),
       ]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
@@ -359,6 +371,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
           `UPDATE owner_preferences SET changed_at = '2099-01-01T07:00:00.000Z' WHERE key = '${testCase.key}'`
         );
       });
+
+      scriptReviewer([allowed]);
 
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
       await say(userId, ownerId, "undo that");
@@ -388,6 +402,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
     await forwardedThenSay(userId, ownerId, "change it");
     expect(await briefRecurrenceOf(ownerId)).not.toEqual([original]);
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
     await say(userId, ownerId, "undo that");
 
@@ -410,6 +426,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
     ]);
     await forwardedThenSay(userId, ownerId, "change it");
     expect(await briefRecurrenceOf(ownerId)).toEqual([original]);
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
     await say(userId, ownerId, "undo that");
@@ -466,6 +484,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
       );
       expect(await rulesOf(ownerId)).toHaveLength(2);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
@@ -502,6 +522,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
         { source: "owner", text: "No jokes" },
       ]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
@@ -523,6 +545,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
       await say(userId, ownerId, "no more short replies");
       expect(await rulesOf(ownerId)).toEqual([]);
 
+      scriptReviewer([allowed]);
+
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
@@ -540,6 +564,8 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptModel([signal, { say: "Noted." }]);
       await say(userId, ownerId, "no emoji");
       await seedRule(ownerId, "Replies are short");
+
+      scriptReviewer([allowed]);
 
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
       await say(userId, ownerId, "undo that");

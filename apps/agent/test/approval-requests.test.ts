@@ -31,6 +31,7 @@ import { setIdentityPresetToolName } from "../src/preferences/set-identity-prese
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -165,6 +166,7 @@ const gatedInputsOf = ({
   readonly scheduleId: string;
 }): Readonly<Record<string, Record<string, unknown>>> => ({
   [setScheduleToolName]: scheduledTaskInput,
+  [undoReceiptItemToolName]: { itemId: "u1" },
   [changeScheduleToolName]: { scheduleId, localDueTime: "2099-11-27T10:00" },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
   [updateProfileToolName]: {

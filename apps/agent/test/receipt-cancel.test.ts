@@ -335,6 +335,8 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     );
     expect(item?.owner_line).toMatch(/^Reminder cancelled, \w{3} 09:00$/u);
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
     await say(userId, ownerId, "undo that");
 
@@ -361,6 +363,8 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     expect(sentTexts()).toEqual(["Dropped it."]);
     expect(await countOf(ownerId, "pending_approvals")).toBe(0);
 
+    scriptReviewer([allowed]);
+
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
     await say(userId, ownerId, "undo that");
 
@@ -385,6 +389,8 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
         "UPDATE schedules SET next_due_at = '2001-01-01T08:00:00.000Z'"
       );
     });
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Too late." }]);
     await say(userId, ownerId, "undo that");
@@ -413,6 +419,8 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
         "UPDATE schedules SET changed_at = '2099-01-01T07:00:00.000Z'"
       );
     });
+
+    scriptReviewer([allowed]);
 
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
     await say(userId, ownerId, "undo that");
