@@ -117,7 +117,7 @@ The rollback limit: a version before this record reads and sends the `receipt` r
 
 A version of #453 cannot read a `done` or `unconfirmed` item. So a run that stopped at the refusal limit and is not settled at a rollback to that version fails when it reads its Receipt.
 
-The listing of #500 needs no migration. A rollback to a version before #500 stops listing changes that the Owner asked for, but rows that the new version already marked as listed stay listed, and the old version accepts them. Before the old version serves, set `listed` to 0 and `owner_line` to null for the rows of `receipt_undos` whose Turn has no Receipt item, or accept that these changes stay undoable until their state changes.
+The listing of #500 needs no migration. A rollback to a version before #500 stops listing changes that the Owner asked for, but rows that the new version already marked as listed stay listed, and the old version accepts them. Before the old version serves, set `listed` to 0 and `owner_line` to null for each row of `receipt_undos` whose tool call has no Receipt item (also when its Turn has other items), or accept that these changes stay undoable until their state changes.
 
 ## Known limits
 
