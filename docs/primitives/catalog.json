@@ -68,7 +68,8 @@
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
+        "docs/decisions/0085-turn-time-limit.md"
       ]
     },
     {
@@ -174,7 +175,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
         "docs/decisions/0082-model-route-format.md",
-        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
+        "docs/decisions/0085-turn-time-limit.md"
       ]
     },
     {

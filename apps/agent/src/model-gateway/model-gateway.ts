@@ -13,7 +13,11 @@ import {
   ModelRetryDelay,
   modelAttempts,
 } from "./model-call-policy.ts";
-import { attemptTimedOut, modelCallErrorKindOf } from "./model-error-kind.ts";
+import {
+  attemptTimedOut,
+  modelCallErrorKindOf,
+  turnTimeLimitReached,
+} from "./model-error-kind.ts";
 import type { ModelErrorKind } from "./model-error-kind.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type {
@@ -61,6 +65,7 @@ export interface ModelRequest {
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
   readonly stepLimit: number;
+  readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
 }
 
@@ -119,6 +124,7 @@ const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
 interface ModelCallObserver {
   readonly attemptTimeoutMillis: number;
   readonly firstRetryDelayMillis: number;
+  readonly millisLeftInTurn: () => number | undefined;
   readonly onCallStarted: () => void;
   readonly onCallFailed: (cause: unknown) => void;
 }
@@ -160,11 +166,31 @@ const toolLoopAgentOf = (
       : { maxOutputTokens: request.maxOutputTokens }),
   });
 
+const turnLimited = <Value>(
+  attempt: Effect.Effect<Value, ModelCallFailed>,
+  millisLeft: number | undefined,
+  timeLimited: ModelCallFailed
+) => {
+  if (millisLeft === undefined) {
+    return attempt;
+  }
+  if (millisLeft <= 0) {
+    return Effect.fail(timeLimited);
+  }
+  return attempt.pipe(
+    Effect.timeoutOrElse({
+      duration: `${millisLeft} millis`,
+      orElse: () => Effect.fail(timeLimited),
+    })
+  );
+};
+
 const retryingModelCalls = (
   model: ResolvedRoute["model"],
   {
     attemptTimeoutMillis,
     firstRetryDelayMillis,
+    millisLeftInTurn,
     onCallStarted,
     onCallFailed,
   }: ModelCallObserver
@@ -190,8 +216,16 @@ const retryingModelCalls = (
             schedule: Schedule.exponential(`${firstRetryDelayMillis} millis`),
           })
         );
+        const turnTimeLimited = new ModelCallFailed({
+          cause: turnTimeLimitReached,
+        });
+        const withinTurnLimit = turnLimited(
+          attempt,
+          millisLeftInTurn(),
+          turnTimeLimited
+        );
         const outcome = await Effect.runPromise(
-          attempt.pipe(
+          withinTurnLimit.pipe(
             Effect.map((result) => ({ _tag: "Succeeded", result }) as const),
             Effect.catchTag("ModelCallFailed", (failure) =>
               Effect.succeed({ _tag: "Failed", cause: failure.cause } as const)
@@ -263,6 +297,10 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
         modelCalls: {
           attemptTimeoutMillis,
           firstRetryDelayMillis,
+          millisLeftInTurn: () =>
+            request.deadlineAtMillis === undefined
+              ? undefined
+              : request.deadlineAtMillis - clock.currentTimeMillisUnsafe(),
           onCallStarted: () => {
             failedCall = undefined;
             callStartedAt = clock.currentTimeMillisUnsafe();

@@ -4,6 +4,7 @@ import { Effect, Layer, Schema } from "effect";
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import type { ReviewRequest } from "../src/auto-review/review-request.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import {
   ownerContextLabel,
@@ -755,6 +756,7 @@ export const failModel = (
 
 export const fakeModelLimits = {
   attemptTimeoutMillis,
+  turnTimeLimitMillis: defaultBehaviorConfig.turnTimeLimitMillis,
 };
 
 export const fakeToolApprovalExpiryMillis = 60 * 60 * 1000;
@@ -837,6 +839,8 @@ export const resetFakes = () => {
   releaseModel = Promise.resolve();
   callsBeforeHold = 0;
   fakeModelLimits.attemptTimeoutMillis = attemptTimeoutMillis;
+  fakeModelLimits.turnTimeLimitMillis =
+    defaultBehaviorConfig.turnTimeLimitMillis;
 };
 
 export const fakeWebSearchResults: readonly WebSearchResult[] = [

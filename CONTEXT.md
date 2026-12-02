@@ -121,7 +121,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Trace skeleton**: what one Turn did, as the Operator sees it: each step with its tool calls. It holds only names that the Turn offered or that the MCP Catalog has, and fixed codes. It holds no text of the Owner, no input value, no result, and no text of a service ([Conversation and Turns](docs/areas/conversation-and-turns.md)).
 - **Trace id**: the sequence number of one Trace inside one Personal Agent. An Event can have several Traces.
 - **Failed Turn**: a Turn, or a Reminder delivery, that code recorded with a `TurnFailed` Journal Entry ([Conversation and Turns](docs/areas/conversation-and-turns.md)).
-- **Failure kind**: the value that code gives to a failed Turn: `model_timeout`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`. It holds no text of the Owner, so the Operator can see it.
+- **Failure kind**: the value that code gives to a failed Turn: `model_timeout`, `turn_time_limit`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`. It holds no text of the Owner, so the Operator can see it.
 - **Turn failure**: the failure kind, the reason, the HTTP status, and the model id of one failed Turn. The reason can quote a service, so it stays in the Journal and the Trace.
 - **Eval**: a repeatable case that scores the full sequence of steps of a Turn. Measured as pass^k: it passes on every one of k runs.
 - **Eval Case**: one Eval: the Notes and Profile entries to seed (optional), the Owner Events to send, and the checks on storage, the Trace, and the replies.

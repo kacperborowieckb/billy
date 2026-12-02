@@ -24,6 +24,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
 import { unconfirmedSend } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { turnTimeLimitReason } from "../src/personal-agent/turn-record.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -294,6 +295,88 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([failureNoticeText("model_timeout")]);
     expect(failureNoticeText("model_timeout")).toBe(
       `${honestFailureText} The model did not answer in time.`
+    );
+  });
+
+  it("shows turn_time_limit when the model does not answer within the Turn limit", async () => {
+    const ownerId = await addOwner(9791);
+    fakeModelLimits.turnTimeLimitMillis = 20;
+    vi.spyOn(fakeModel, "doGenerate").mockImplementation(
+      () => Promise.withResolvers<never>().promise
+    );
+
+    await advanceWhile(ownerSays(ownerId, 9791));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+    expect(failureNoticeText("turn_time_limit")).toBe(
+      `${honestFailureText} It took too long, so a smaller request can help.`
+    );
+    const { failures } = await failuresOf(ownerId);
+    const eventId = failures[0]?.eventId ?? "";
+    const traces = await inAgent(
+      ownerId,
+      TurnTraces.pipe(Effect.flatMap((turns) => turns.readForEvent(eventId)))
+    );
+    expect(JSON.stringify(traces)).toContain(turnTimeLimitReason);
+  });
+
+  it("sends no model request when the Turn limit has already passed", async () => {
+    const ownerId = await addOwner(9793);
+    fakeModelLimits.turnTimeLimitMillis = 0;
+
+    await advanceWhile(ownerSays(ownerId, 9793));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(fakeModel.doGenerateCalls).toHaveLength(0);
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+  });
+
+  it("keeps a finished tool call when the Turn reaches its limit", async () => {
+    const ownerId = await addOwner(9792);
+    fakeModelLimits.turnTimeLimitMillis = 20;
+    scriptModel([{ callTool: fakeTool.name, input: { word: "kept" } }]);
+    const answerOfScript = fakeModel.doGenerate.bind(fakeModel);
+    let calls = 0;
+    vi.spyOn(fakeModel, "doGenerate").mockImplementation((options) => {
+      calls += 1;
+      return calls === 1
+        ? answerOfScript(options)
+        : Promise.withResolvers<never>().promise;
+    });
+
+    await advanceWhile(ownerSays(ownerId, 9792));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(fakeTool.kept).toEqual(["kept"]);
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
+
+    vi.restoreAllMocks();
+    fakeModelLimits.turnTimeLimitMillis =
+      defaultBehaviorConfig.turnTimeLimitMillis;
+    scriptModel([{ say: "Done." }]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9792, text: ownerText, messageId: 78 })
+    );
+    await advanceUntil(() => expect(sentTexts()).toHaveLength(2));
+
+    const nextPrompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
+    const partTypes = nextPrompt.flatMap((message) =>
+      typeof message.content === "string"
+        ? []
+        : message.content.map((part) => part.type)
+    );
+    expect(partTypes).toEqual(
+      expect.arrayContaining(["tool-call", "tool-result"])
     );
   });
 

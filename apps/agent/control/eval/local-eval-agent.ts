@@ -7,10 +7,6 @@ import type {
   ObservedToolCall,
 } from "../../eval/eval-contract.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
-import {
-  attemptTimeoutMillis,
-  modelAttempts,
-} from "../../src/model-gateway/model-call-policy.ts";
 import type { ModelRouteTable } from "../../src/model-gateway/model-routes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
@@ -31,10 +27,9 @@ import { TurnUnfinished } from "./turn-unfinished.ts";
 
 export const evalWorkerMain = "eval/worker.ts";
 
-const turnMarginMillis = 30_000;
+const turnMarginMillis = 150_000;
 export const turnTimeoutMillis =
-  defaultBehaviorConfig.maxToolSteps * modelAttempts * attemptTimeoutMillis +
-  turnMarginMillis;
+  defaultBehaviorConfig.turnTimeLimitMillis + turnMarginMillis;
 
 export interface ModelAccess {
   readonly aiGatewayUrl: string;

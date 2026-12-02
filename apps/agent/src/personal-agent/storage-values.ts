@@ -134,6 +134,7 @@ export type SendFailureKind = (typeof sendFailureKinds)[number];
 
 export const failureKinds = [
   "model_timeout",
+  "turn_time_limit",
   "gateway_error",
   "model_error",
   "invalid_output",

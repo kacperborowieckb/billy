@@ -3,6 +3,7 @@ import type { TraceRetentionDays } from "../tracing/trace-retention-days.ts";
 
 export interface BehaviorConfig {
   readonly maxToolSteps: number;
+  readonly turnTimeLimitMillis: number;
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
   readonly maxLearnedStyleRules: number;
@@ -55,6 +56,7 @@ export interface BehaviorConfig {
 
 export const defaultBehaviorConfig: BehaviorConfig = {
   maxToolSteps: 8,
+  turnTimeLimitMillis: 90_000,
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,
   maxLearnedStyleRules: 5,

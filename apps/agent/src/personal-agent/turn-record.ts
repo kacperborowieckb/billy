@@ -27,15 +27,22 @@ export type ModelFailure = ModelUnavailable | StepLimitReached;
 export const stepLimitReason = (stepLimit: number) =>
   `The model did not give a final answer in ${stepLimit} steps`;
 
+export const turnTimeLimitReason =
+  "The Turn reached its time limit before the model finished";
+
+const modelFailureText = (error: ModelFailure) => {
+  if (error._tag === "StepLimitReached") {
+    return stepLimitReason(error.stepLimit);
+  }
+  return error.errorKind.kind === "turn_time_limit"
+    ? turnTimeLimitReason
+    : `The model failed ${modelAttempts} times: ${String(error.cause)}`;
+};
+
 export const modelFailureReason = (
   error: ModelFailure,
   redactor: Redactor["Service"]
-) =>
-  redactor.redact(
-    error._tag === "StepLimitReached"
-      ? stepLimitReason(error.stepLimit)
-      : `The model failed ${modelAttempts} times: ${String(error.cause)}`
-  );
+) => redactor.redact(modelFailureText(error));
 
 export interface ReactionOutcome {
   readonly emoji: string;
