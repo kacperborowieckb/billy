@@ -6,6 +6,7 @@ import type { ApprovalMode } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
+import type { DeniedRunObserver } from "./denied-run.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
 import { ModelAttemptTimeout, modelAttempts } from "./model-call-policy.ts";
 import { attemptTimedOut, modelCallErrorKindOf } from "./model-error-kind.ts";
@@ -36,6 +37,7 @@ import {
 } from "./tool-approval.ts";
 import type {
   CallReview,
+  DeniedCallObserver,
   TurnGate,
   UntappedCallObserver,
 } from "./tool-approval.ts";
@@ -53,6 +55,7 @@ export interface ModelRequest {
   readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
   readonly ranWithoutTap?: UntappedCallObserver;
+  readonly deniedCall?: DeniedCallObserver;
   readonly stepLimit: number;
   readonly maxOutputTokens?: number;
 }
@@ -79,6 +82,14 @@ const untappedRunObserverOf = (
     ? undefined
     : (run) => ranWithoutTap({ ...run, toolName });
 
+const deniedRunObserverOf = (
+  toolName: string,
+  { deniedCall }: TurnGate
+): DeniedRunObserver | undefined =>
+  deniedCall === undefined
+    ? undefined
+    : (run) => deniedCall({ ...run, toolName });
+
 const aiSdkToolsOf = (
   tools: AgentTools,
   turnGate: TurnGate,
@@ -87,11 +98,10 @@ const aiSdkToolsOf = (
   Object.fromEntries(
     Object.entries(tools).map(([name, agentTool]) => [
       name,
-      agentTool.toAiSdkTool(
-        runTool,
-        toolInputGateOf(agentTool, turnGate),
-        untappedRunObserverOf(name, turnGate)
-      ),
+      agentTool.toAiSdkTool(runTool, toolInputGateOf(agentTool, turnGate), {
+        ranWithoutTap: untappedRunObserverOf(name, turnGate),
+        denied: deniedRunObserverOf(name, turnGate),
+      }),
     ])
   );
 

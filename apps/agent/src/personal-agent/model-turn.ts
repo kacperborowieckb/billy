@@ -19,7 +19,10 @@ import {
   sendConnectButtons,
 } from "./connect-buttons.ts";
 import { staySilent } from "./delivery.ts";
-import { untappedCallRecorder } from "./friction-metrics.ts";
+import {
+  deniedCallRecorder,
+  untappedCallRecorder,
+} from "./friction-metrics.ts";
 import { keepFinishedSteps } from "./kept-steps.ts";
 import { recordModelSteps } from "./model-step-metrics.ts";
 import type { ModelTurn } from "./model-turn-kind.ts";
@@ -105,6 +108,7 @@ export const runModelTurn = <Failure, Requirements>({
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);
+    const deniedCall = yield* deniedCallRecorder(ownerId, eventId);
     const decided = yield* generateWithOutcomeTools({
       eventId,
       earlierMessages: earlier,
@@ -115,6 +119,7 @@ export const runModelTurn = <Failure, Requirements>({
         tools: kind.tools,
         trust,
         ranWithoutTap,
+        deniedCall,
         stepLimit: stepsLeft,
       },
       callReview,

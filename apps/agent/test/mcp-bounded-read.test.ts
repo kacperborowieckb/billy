@@ -205,6 +205,23 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
         "read",
       ],
     });
+    const deniedPoints = fakeMetrics.frictionDataPoints.filter(
+      (point) => point.blobs?.[0] === "denied_call"
+    );
+    expect(deniedPoints).toEqual([
+      {
+        indexes: [ownerId],
+        blobs: [
+          "denied_call",
+          "denied",
+          "other_connection",
+          "list_events",
+          expect.any(String),
+          calendarId,
+          "read",
+        ],
+      },
+    ]);
   });
 
   it("is denied in the Brief when the definition differs from the pin", async () => {

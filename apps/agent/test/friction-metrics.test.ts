@@ -207,15 +207,29 @@ describe(
       ]);
     });
 
-    it("records no point for a change that the reviewer refuses", async () => {
-      await ownerInWarsaw(9905);
+    it("records a denied call, and no ran point, for a change that the reviewer refuses", async () => {
+      const ownerId = await ownerInWarsaw(9905);
       scriptModel([scheduledTaskCall, { say: "I did not set it." }]);
       scriptReviewer([{ answer: "refuse", reason: "Not asked" }]);
 
       await forwardWithRequest(9905, "What is this about?");
       await waitForSends(1);
 
-      expect(metricPoints()).toEqual([]);
+      expect(metricPoints()).toEqual([
+        {
+          ownerId,
+          kind: "denied_call",
+          result: "denied",
+          path: "review_refused",
+          tool: setScheduleToolName,
+          riskClass: "change",
+          connection: "",
+          eventId: metricPoints()[0]?.eventId,
+        },
+      ]);
+      expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
+        "PRIVATE"
+      );
     });
 
     it("records the marked untrusted path for a new Note of an untrusted Turn", async () => {

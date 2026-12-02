@@ -19,6 +19,7 @@ import { frictionKinds } from "./friction-values.ts";
 import type {
   ApprovalAnswerPath,
   ApprovalAnswerResult,
+  DenyCode,
 } from "./friction-values.ts";
 import { noEarlierCallMinutes, noPlannedMiss } from "./hit-rate-values.ts";
 
@@ -79,7 +80,16 @@ export interface UntappedCallMetric extends FrictionFields {
   readonly path: UntappedPath;
 }
 
-export type FrictionMetric = ApprovalAnswerMetric | UntappedCallMetric;
+export interface DeniedCallMetric extends FrictionFields {
+  readonly kind: "denied_call";
+  readonly result: "denied";
+  readonly path: DenyCode;
+}
+
+export type FrictionMetric =
+  | ApprovalAnswerMetric
+  | UntappedCallMetric
+  | DeniedCallMetric;
 
 export interface ReceiptItemMetric extends Omit<FrictionFields, "riskClass"> {
   readonly kind: "receipt_item";

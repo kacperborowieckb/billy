@@ -5,7 +5,10 @@ import {
   meteredCallOfApproval,
 } from "../approval/metered-call.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
-import type { UntappedCall } from "../model-gateway/tool-approval.ts";
+import type {
+  DeniedCall,
+  UntappedCall,
+} from "../model-gateway/tool-approval.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import type { ApprovalAnswerMetric } from "../tracing/operator-metrics.ts";
@@ -22,6 +25,28 @@ export const untappedCallRecorder = Effect.fnUntraced(
         eventId,
         ...meteredCallOf({ toolName, input, riskClass }),
       });
+  }
+);
+
+export const deniedCallRecorder = Effect.fnUntraced(
+  function* deniedCallRecorder(ownerId: OwnerId, eventId: string) {
+    const metrics = yield* OperatorMetrics;
+    const recorded = new Set<string>();
+    return ({ toolName, toolCallId, input, riskClass, code }: DeniedCall) =>
+      recorded.has(toolCallId)
+        ? Effect.void
+        : Effect.sync(() => recorded.add(toolCallId)).pipe(
+            Effect.andThen(
+              metrics.record({
+                kind: "denied_call",
+                result: "denied",
+                path: code,
+                ownerId,
+                eventId,
+                ...meteredCallOf({ toolName, input, riskClass }),
+              })
+            )
+          );
   }
 );
 

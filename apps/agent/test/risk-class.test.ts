@@ -193,6 +193,7 @@ describe("Risk Class", () => {
     ).toEqual({
       _tag: "Deny",
       reason: blockedCallReason,
+      code: "blocked_tool",
     });
   });
 });
@@ -202,13 +203,13 @@ const expectedDecision = {
     read: { _tag: "Run" },
     change: { _tag: "Run" },
     needsApproval: { _tag: "AskOwner" },
-    blocked: { _tag: "Deny", reason: blockedCallReason },
+    blocked: { _tag: "Deny", reason: blockedCallReason, code: "blocked_tool" },
   },
   untrusted: {
     read: { _tag: "Run" },
     change: { _tag: "AskReviewer" },
     needsApproval: { _tag: "AskOwner" },
-    blocked: { _tag: "Deny", reason: blockedCallReason },
+    blocked: { _tag: "Deny", reason: blockedCallReason, code: "blocked_tool" },
   },
 } as const;
 
@@ -506,6 +507,7 @@ describe("The gate for a call that sends data outside", () => {
       ).toEqual({
         _tag: "Deny",
         reason: untrustedCallToAnotherConnectionReason,
+        code: "other_connection",
       });
     }
   );
@@ -514,6 +516,7 @@ describe("The gate for a call that sends data outside", () => {
     expect(gateDecisionOf(callToB({ riskClass: "blocked" }))).toEqual({
       _tag: "Deny",
       reason: blockedCallReason,
+      code: "blocked_tool",
     });
   });
 
@@ -586,7 +589,11 @@ describe("The gate for a call that sends only Bounded values outside", () => {
   });
 });
 
-const deniedAsBlocked = { _tag: "Deny", reason: blockedCallReason } as const;
+const deniedAsBlocked = {
+  _tag: "Deny",
+  reason: blockedCallReason,
+  code: "blocked_tool",
+} as const;
 
 describe("The gate for an outside write when the Owner is not present", () => {
   it.each(["change", "needsApproval"] as const)(
@@ -649,7 +656,7 @@ describe("The gate after Auto-review", () => {
     });
     expect(
       decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, "AskOwner")
-    ).toEqual({ _tag: "Deny", reason: "Refused" });
+    ).toEqual({ _tag: "Deny", reason: "Refused", code: "review_refused" });
   });
 
   it("never runs a reviewed Proposal, drafts it after allow and after ask with its reason, and denies it after refuse", () => {
@@ -664,7 +671,7 @@ describe("The gate after Auto-review", () => {
     });
     expect(
       proposalDecisionAfterReview({ _tag: "Refuse", reason: "Refused" })
-    ).toEqual({ _tag: "Deny", reason: "Refused" });
+    ).toEqual({ _tag: "Deny", reason: "Refused", code: "review_refused" });
   });
 
   it.each(["Propose", "Unavailable"] as const)(
@@ -675,12 +682,17 @@ describe("The gate after Auto-review", () => {
       });
       expect(
         decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, approvalMode)
-      ).toEqual({ _tag: "Deny", reason: reviewAskedChangeWithoutOwnerReason });
+      ).toEqual({
+        _tag: "Deny",
+        reason: reviewAskedChangeWithoutOwnerReason,
+        code: "review_asked_without_owner",
+      });
       expect(
         decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, approvalMode)
       ).toEqual({
         _tag: "Deny",
         reason: reviewRefusedChangeWithoutOwnerReason,
+        code: "review_refused",
       });
     }
   );

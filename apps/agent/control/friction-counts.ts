@@ -16,11 +16,13 @@ import type {
   OperatorMetricSourceResult,
 } from "./operator-metric-query.ts";
 
-export const approvalTapsWeeks = 4;
+export const frictionCountsWeeks = 4;
 
-const daysBeforeThisWeek = (approvalTapsWeeks - 1) * 7;
+const countedKinds = [...frictionKinds, "receipt_item", "undo"] as const;
 
-export const approvalTapsQuery = (dataset: string) =>
+const daysBeforeThisWeek = (frictionCountsWeeks - 1) * 7;
+
+export const frictionCountsQuery = (dataset: string) =>
   [
     "SELECT index1 AS owner_id,",
     "toStartOfWeek(timestamp) AS week,",
@@ -28,29 +30,31 @@ export const approvalTapsQuery = (dataset: string) =>
     "SUM(_sample_interval) AS points",
     `FROM ${dataset}`,
     `WHERE timestamp >= toStartOfWeek(NOW() - INTERVAL '${daysBeforeThisWeek}' DAY)`,
-    `AND blob1 IN (${frictionKinds.map((kind) => `'${kind}'`).join(", ")})`,
+    `AND blob1 IN (${countedKinds.map((kind) => `'${kind}'`).join(", ")})`,
     "GROUP BY owner_id, week, kind, result, path",
   ].join(" ");
 
-const ApprovalTapsRowSchema = Schema.Struct({
+const FrictionCountsRowSchema = Schema.Struct({
   owner_id: Schema.String,
   week: Schema.String,
-  kind: Schema.Literals(frictionKinds),
+  kind: Schema.Literals(countedKinds),
   result: Schema.String,
   path: Schema.String,
   points: QueriedCount,
 });
 
-type ApprovalTapsRow = typeof ApprovalTapsRowSchema.Type;
+type FrictionCountsRow = typeof FrictionCountsRowSchema.Type;
 
-export type ApprovalTapsResult = OperatorMetricRead<readonly ApprovalTapsRow[]>;
+export type FrictionCountsResult = OperatorMetricRead<
+  readonly FrictionCountsRow[]
+>;
 
-export const readApprovalTaps = (
+export const readFrictionCounts = (
   configured: OperatorMetricSourceResult
-): Effect.Effect<ApprovalTapsResult> =>
+): Effect.Effect<FrictionCountsResult> =>
   readOperatorMetric(configured, {
-    sqlOf: approvalTapsQuery,
-    rowSchema: ApprovalTapsRowSchema,
+    sqlOf: frictionCountsQuery,
+    rowSchema: FrictionCountsRowSchema,
   });
 
 const dateLength = "YYYY-MM-DD".length;
@@ -59,10 +63,10 @@ const tapPath: ApprovalAnswerPath = "button";
 
 const approvedResult: ApprovalAnswerResult = "approved";
 
-const pointsOf = (rows: readonly ApprovalTapsRow[]) =>
+const pointsOf = (rows: readonly FrictionCountsRow[]) =>
   rows.reduce((total, { points }) => total + points, 0);
 
-const tapSummaryOf = (rows: readonly ApprovalTapsRow[]) => {
+const tapSummaryOf = (rows: readonly FrictionCountsRow[]) => {
   const taps = rows.filter(
     ({ kind, path }) => kind === "approval_answer" && path === tapPath
   );
@@ -76,23 +80,26 @@ const tapSummaryOf = (rows: readonly ApprovalTapsRow[]) => {
   return `${tapCount} Approval taps, ${((approved / tapCount) * 100).toFixed(1)}% approved`;
 };
 
-const kindLinesOf = (rows: readonly ApprovalTapsRow[]) =>
-  frictionKinds.flatMap((kind) => {
+const countOf = ({ result, path, points }: FrictionCountsRow) =>
+  path === "" ? `${result} ${points}` : `${result} by ${path} ${points}`;
+
+const kindLinesOf = (rows: readonly FrictionCountsRow[]) =>
+  countedKinds.flatMap((kind) => {
     const counts = rows
       .filter((row) => row.kind === kind)
-      .map(({ result, path, points }) => `${result} by ${path} ${points}`)
+      .map(countOf)
       .toSorted();
     return counts.length === 0 ? [] : [`    ${kind}: ${counts.join(", ")}`];
   });
 
-const ownerWeekOf = ({ week, owner_id }: ApprovalTapsRow) =>
+const ownerWeekOf = ({ week, owner_id }: FrictionCountsRow) =>
   `week of ${week.slice(0, dateLength)}, Owner ${owner_id}`;
 
-const newestWeekFirst = (left: ApprovalTapsRow, right: ApprovalTapsRow) =>
+const newestWeekFirst = (left: FrictionCountsRow, right: FrictionCountsRow) =>
   right.week.localeCompare(left.week) ||
   left.owner_id.localeCompare(right.owner_id);
 
-const ownerWeekLinesOf = (rows: readonly ApprovalTapsRow[]) => {
+const ownerWeekLinesOf = (rows: readonly FrictionCountsRow[]) => {
   const groups = Map.groupBy(rows.toSorted(newestWeekFirst), ownerWeekOf);
   return [...groups].flatMap(([ownerWeek, group]) => [
     `  ${ownerWeek}: ${tapSummaryOf(group)}`,
@@ -100,13 +107,13 @@ const ownerWeekLinesOf = (rows: readonly ApprovalTapsRow[]) => {
   ]);
 };
 
-export const approvalTapsLines = (
-  result: Exclude<ApprovalTapsResult, { readonly _tag: "NotConfigured" }>
+export const frictionCountsLines = (
+  result: Exclude<FrictionCountsResult, { readonly _tag: "NotConfigured" }>
 ) => {
   if (result._tag === "Unreadable") {
     return [`  problem  ${unreadableMetricLabel(result.reason)}`];
   }
   return result.rows.length === 0
-    ? ["  no Approval answers and no calls without a tap"]
+    ? ["  no friction data points"]
     : ownerWeekLinesOf(result.rows);
 };

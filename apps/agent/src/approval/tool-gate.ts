@@ -1,6 +1,7 @@
 import { Option } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
+import type { DenyCode } from "../tracing/friction-values.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
 import type { RiskClass, RiskClassified } from "./risk-class.ts";
 
@@ -59,7 +60,11 @@ export type SettledGateDecision =
   | { readonly _tag: "RunUndoableChange" }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
-  | { readonly _tag: "Deny"; readonly reason: string };
+  | {
+      readonly _tag: "Deny";
+      readonly reason: string;
+      readonly code: DenyCode;
+    };
 
 export type GateDecision =
   | SettledGateDecision
@@ -163,21 +168,25 @@ const askOwner = { _tag: "AskOwner" } as const;
 const blocked: SettledGateDecision = {
   _tag: "Deny",
   reason: blockedCallReason,
+  code: "blocked_tool",
 };
 
 const reviewAskedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: reviewAskedChangeWithoutOwnerReason,
+  code: "review_asked_without_owner",
 };
 
 const reviewRefusedChangeWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: reviewRefusedChangeWithoutOwnerReason,
+  code: "review_refused",
 };
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedCallToAnotherConnectionReason,
+  code: "other_connection",
 };
 
 export const sendsUntrustedDataElsewhere = ({
@@ -269,7 +278,7 @@ export const proposalDecisionAfterReview = (
   verdict: ReviewVerdict
 ): ProposalDecision => {
   if (verdict._tag === "Refuse") {
-    return { _tag: "Deny", reason: verdict.reason };
+    return { _tag: "Deny", reason: verdict.reason, code: "review_refused" };
   }
   return verdict._tag === "Ask" && verdict.reason !== undefined
     ? { _tag: "AskOwner", reviewerReason: verdict.reason }
