@@ -1,5 +1,8 @@
 # Billy
 
+> [!WARNING]
+> **Billy is in early development and is not ready for use yet.** Star or watch the repository to know when the first version is ready.
+
 Billy the Beaver is a self-hosted personal agent that you text like a colleague: it remembers what you tell it and starts the conversation when it can help. `apps/agent` holds the agent Worker. Its verification guide is [docs/verification/agent.md](docs/verification/agent.md).
 
 Use the Node.js and pnpm versions specified in `package.json`.
