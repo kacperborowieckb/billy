@@ -3,7 +3,10 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { closedOpenLoopsAmong, knownNotesOf } from "../notes/known-notes.ts";
 import { noteListText } from "../notes/note-summary.ts";
-import { noteToolFailureMessage } from "../notes/note-tool-failure-message.ts";
+import {
+  isUnknownNotesMessage,
+  noteToolFailureMessage,
+} from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
@@ -241,7 +244,7 @@ export const setScheduleTool = (
             noteId ?? null,
             [...new Set(openLoopIds)].toSorted(),
           ]),
-        isMiss: () => false,
+        isMiss: isUnknownNotesMessage,
       },
       storesStandingInstruction: ({ action }) => action._tag === "RunPrompt",
       description:

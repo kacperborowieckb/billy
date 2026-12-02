@@ -222,7 +222,7 @@ export const muteProactiveMessageTool = (
         keyOf: ({ action, scope, kind, openLoopIds = [] }) =>
           JSON.stringify([
             action,
-            scope ?? null,
+            scope ?? "open_loops",
             kind ?? null,
             [...new Set(openLoopIds)].toSorted(),
           ]),
