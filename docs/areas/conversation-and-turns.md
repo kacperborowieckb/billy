@@ -315,7 +315,7 @@ Forget is not built. When it is built, these rules hold:
 
 ## Known limits
 
-- **Not built: `search_notes` matches all words first.** [0034](../decisions/archive/0034-architecture-review-changes.md) plans a search for Notes with all words of the query first. Code matches a Note when any word matches, so an unrelated `untrusted` Note can appear in a search and make the Turn `untrusted`.
+- **`search_notes` matches all words first.** [0034](../decisions/archive/0034-architecture-review-changes.md) and issue [#185](https://github.com/kacperborowieckb/billy/issues/185). The search returns the Notes that have all words of the query. Only when no Note has all words, it returns the Notes that have any word. The order is best match first, and the limit stays. When a Note has all words, an unrelated `untrusted` Note that shares one word with the question does not enter the result. In the any-word search, such a Note can still enter it.
 - **One Turn at a time.** `runTurn` is a scheduled job of the Agents SDK, not a detached call, so Turns keep their order. A long Turn delays the other jobs of the Personal Agent. A press on an Approval button is an RPC call and is answered at once ([approvals-and-trust.md](approvals-and-trust.md)).
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
 - **Typing after a Restart.** The wait after a Restart shows no typing until the next Turn starts. With a Quiet Gap of 5 seconds or more, a waiting Burst also needs its own typing repeat.
