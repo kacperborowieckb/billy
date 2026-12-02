@@ -337,9 +337,10 @@ describe("starting OAuth from the consent page", () => {
   });
 
   it("sends the Owner to the authorization server with PKCE S256 and a state without the Owner", async () => {
-    const ownerId = await addOwner(9954);
+    const ownerTelegramId = 7_700_099_540_031;
+    const ownerId = await addOwner(ownerTelegramId);
 
-    const response = await postConsent(await loginOf(9954, ownerId));
+    const response = await postConsent(await loginOf(ownerTelegramId, ownerId));
 
     const location = await startedAuthorizationOf(response);
     expect(location.origin + location.pathname).toBe(
@@ -358,7 +359,7 @@ describe("starting OAuth from the consent page", () => {
     expect(routingId).toBe(env.MCP_HUB.idFromName(ownerId).toString());
     expect(state).not.toContain(ownerId);
     expect(state).not.toContain("telegram");
-    expect(state).not.toContain("9954");
+    expect(state).not.toContain(String(ownerTelegramId));
     const pending = await pendingOAuthOf(ownerId);
     expect([...pending.keys()]).toEqual([`oauth:${nonce}`]);
     const stored = pending.get(`oauth:${nonce}`) as {

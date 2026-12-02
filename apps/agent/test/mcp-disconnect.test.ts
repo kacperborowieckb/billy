@@ -116,6 +116,11 @@ const approvalStatesOf = async (ownerId: string) =>
       .map((row) => row.state)
   );
 
+const approvalIsPending = (ownerId: string) =>
+  vi.waitFor(async () =>
+    expect(await approvalStatesOf(ownerId)).toEqual(["pending"])
+  );
+
 const sdkServerIdsOf = (ownerId: string) =>
   runInDurableObject(hubOf(ownerId), (_instance, { storage }) => {
     try {
@@ -855,6 +860,7 @@ describe("a removal that is not acknowledged", () => {
         fakeTelegram.sent.length
       );
       await approveButtonOf();
+      await approvalIsPending(ownerId);
       await runInDurableObject(await agentOf(ownerId), (instance) =>
         instance.runtime.runPromise(
           removeMcpConnection(testMcpCatalogId, "revoked")

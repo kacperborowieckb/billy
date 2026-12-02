@@ -1,5 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { Effect, Layer, Schema } from "effect";
+import { onTestFinished } from "vitest";
 
 import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
@@ -743,6 +744,7 @@ export const holdModel = (answeredCalls = 0) => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   releaseModel = promise;
   callsBeforeHold = answeredCalls;
+  onTestFinished(() => resolve(undefined));
   return () => resolve(undefined);
 };
 
