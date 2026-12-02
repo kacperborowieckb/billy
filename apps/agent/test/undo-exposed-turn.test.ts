@@ -381,6 +381,20 @@ describe(
       );
     });
 
+    it("holds no description for an item that was already undone, so no earlier Owner text is read", async () => {
+      const userId = 9814;
+      const ownerId = await ownerSetsQuietHoursTwice(userId);
+      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
+      await say(userId, ownerId, "undo that");
+      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
+      scriptReviewer([asked]);
+      await forwardedThenSay(userId, ownerId, "undo that again");
+
+      const [request] = reviewRequestsOf();
+      expect(request).toBeDefined();
+      expect(request?.reversedChange).toBeUndefined();
+    });
+
     it("holds no outside text in the description of an undo of a closed Open Loop", async () => {
       const userId = 9813;
       const { ownerId } = await ownerClosesOneTask(userId);

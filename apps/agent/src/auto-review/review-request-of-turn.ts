@@ -144,7 +144,11 @@ const reversedChangeOf = Effect.fnUntraced(function* reversedChangeOf(
   }
   const undos = yield* ChangeUndos;
   const recorded = yield* undos.find(sequence.value).pipe(Effect.orDie);
-  if (Option.isNone(recorded)) {
+  if (
+    Option.isNone(recorded) ||
+    !recorded.value.listed ||
+    recorded.value.undone
+  ) {
     return Option.none<ReversedChange>();
   }
   const { inverse, eventId, recordedAt } = recorded.value;
