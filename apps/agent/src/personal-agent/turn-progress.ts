@@ -10,7 +10,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import { listReceiptCalls } from "../receipt/change-undos.ts";
 import type { ListedCall } from "../receipt/change-undos.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
-import type { Receipt, ReceiptItem } from "../receipt/receipt.ts";
+import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {

@@ -337,7 +337,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
-      expect(lastPromptText()).toContain("- u1: Done: 1 " + testCase.changedBy);
+      expect(lastPromptText()).toContain(`- u1: Done: 1 ${testCase.changedBy}`);
       expect(sentTexts().at(-1)).toBe(`Undone.\n\nUndone: ${testCase.putBack}`);
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
