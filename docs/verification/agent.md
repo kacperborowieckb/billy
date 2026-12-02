@@ -773,7 +773,7 @@ What the tests prove now:
   - A reply that goes out after `burstMaxRestarts` or `burstMaxWaitMillis`, while a newer Owner message waits, also quotes.
   - A Burst stored straight into the Inbox has no Owner Channel Conversation, so its reply quotes.
   - The control CLI takes a message that quotes the input as its reply.
-  - If no message quotes the input, the CLI takes the unquoted messages after the fake model got a request for the input.
+  - If no message quotes the input, the CLI takes the unquoted messages that arrive after the fake model got a request for the input.
   - So a Reminder in the Quiet Gap is not the reply.
   - After a reaction or silence, the control CLI takes no unquoted message as the reply.
   - The Eval gives no reply for a Turn that ended with an accepted `react` or `stay_silent`.
@@ -946,36 +946,36 @@ What the tests prove now:
   - A second Compaction gets the old Summary and the new block, and exactly one Summary stays.
   - A Burst that becomes due stops the call
   - after a stop, a failed model call, or a reset the Conversation does not change (the Usage rows of a finished model step stay), and the next check runs Compaction again.
-    - The Turn goes first, and the stopped model call is not cancelled: it runs to its end and records its Usage row and its `model_step` point, because the provider bills it (`stops when an Owner Burst becomes due, writes nothing, answers the Turn first, records the Usage of the stopped call, and runs again at the next check`, [#217](https://github.com/kacperborowieckb/billy/issues/217)).
-    - The call sends `compactionOutputTokenLimit` (8,000) as its output limit, which counts the thinking.
-    - Code checks the Summary alone against `maxSummaryTokens` (1,500).
-    - A reply with much thinking can hold a Summary within the limit.
-    - Code stores it (`accepts a Summary within the size limit when the thinking is much longer than the limit`).
-    - A Summary over the limit by the reported text tokens is refused, and code asks once more with the smaller target (`asks again for a shorter Summary when the first one is over the size limit, and writes the second one`).
-    - With no reported thinking tokens, code estimates the count from the text (`estimates the size of the Summary from the bytes of its text when the provider reports no thinking tokens`).
-    - Code also refuses a short reply that reached the output limit (`keeps compacting each new block after a Summary at the size limit, also when the first attempt is cut`).
-    - The scripted model gives these token counts, so the tests do not show what Workers AI reports.
-    - After a deploy, read the next Operator metrics data points with `compaction` in `blob6`.
-    - Each has fewer than 8,000 output tokens.
-    - The logs show no `The Compaction Summary was refused`.
-    - The stored Summary row has two text parts (decision [0035](../decisions/archive/0035-summary-open-items.md)).
-    - The first is the model prose after `[Summary of earlier chat]`.
-    - The second is the open items that code lists from storage, before `[End of summary]`.
-    - The list has the ids of the open Open Loops, the active Schedules, and the `pending` Pending Approvals that did not expire.
-    - It has no closed, cancelled, expired, or answered item.
-    - Test: `lists the open items from storage after the Summary: the ids come from code, and closed, cancelled, and answered items are not listed`.
-    - The compaction instructions ask for no ids, and the next Compaction gets only the old prose as `earlierSummary`.
-    - Seven Compactions run in a row.
-    - Each one sends the prose before it and lists the items of its own time.
-    - Test: `writes Summary after Summary from the earlier prose with no ids, and lists the open items of the time of each Compaction`.
-    - `test/unit/open-items.test.ts` checks the list text.
-    - The list has no Note, Schedule, or Approval text, and at most 10 items of each kind.
-    - A Schedule line names at most 3 Open Loops and counts the others.
-    - Code checks for a due Burst after it reads the open items, just before it writes the Summary.
-    - The list uses UTC times when the time zone is not known.
-    - Usage has a row with the Model Task `compaction`.
-    - The migration `20261125013821_compaction` adds `compacted_at` to `conversation_messages`, the row kind `summary`, and `event_id` to `model_usage`.
-    - The Summary of a block with an `untrusted` row, and of an `untrusted` earlier Summary, is `untrusted`, and a Turn whose request holds only that `untrusted` row asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md))
+  - The Turn goes first, and the stopped model call is not cancelled: it runs to its end and records its Usage row and its `model_step` point, because the provider bills it (`stops when an Owner Burst becomes due, writes nothing, answers the Turn first, records the Usage of the stopped call, and runs again at the next check`, [#217](https://github.com/kacperborowieckb/billy/issues/217)).
+  - The call sends `compactionOutputTokenLimit` (8,000) as its output limit, which counts the thinking.
+  - Code checks the Summary alone against `maxSummaryTokens` (1,500).
+  - A reply with much thinking can hold a Summary within the limit.
+  - Code stores it (`accepts a Summary within the size limit when the thinking is much longer than the limit`).
+  - A Summary over the limit by the reported text tokens is refused, and code asks once more with the smaller target (`asks again for a shorter Summary when the first one is over the size limit, and writes the second one`).
+  - With no reported thinking tokens, code estimates the count from the text (`estimates the size of the Summary from the bytes of its text when the provider reports no thinking tokens`).
+  - Code also refuses a short reply that reached the output limit (`keeps compacting each new block after a Summary at the size limit, also when the first attempt is cut`).
+  - The scripted model gives these token counts, so the tests do not show what Workers AI reports.
+  - After a deploy, read the next Operator metrics data points with `compaction` in `blob6`.
+  - Each has fewer than 8,000 output tokens.
+  - The logs show no `The Compaction Summary was refused`.
+  - The stored Summary row has two text parts (decision [0035](../decisions/archive/0035-summary-open-items.md)).
+  - The first is the model prose after `[Summary of earlier chat]`.
+  - The second is the open items that code lists from storage, before `[End of summary]`.
+  - The list has the ids of the open Open Loops, the active Schedules, and the `pending` Pending Approvals that did not expire.
+  - It has no closed, cancelled, expired, or answered item.
+  - Test: `lists the open items from storage after the Summary: the ids come from code, and closed, cancelled, and answered items are not listed`.
+  - The compaction instructions ask for no ids, and the next Compaction gets only the old prose as `earlierSummary`.
+  - Seven Compactions run in a row.
+  - Each one sends the prose before it and lists the items of its own time.
+  - Test: `writes Summary after Summary from the earlier prose with no ids, and lists the open items of the time of each Compaction`.
+  - `test/unit/open-items.test.ts` checks the list text.
+  - The list has no Note, Schedule, or Approval text, and at most 10 items of each kind.
+  - A Schedule line names at most 3 Open Loops and counts the others.
+  - Code checks for a due Burst after it reads the open items, just before it writes the Summary.
+  - The list uses UTC times when the time zone is not known.
+  - Usage has a row with the Model Task `compaction`.
+  - The migration `20261125013821_compaction` adds `compacted_at` to `conversation_messages`, the row kind `summary`, and `event_id` to `model_usage`.
+  - The Summary of a block with an `untrusted` row, and of an `untrusted` earlier Summary, is `untrusted`, and a Turn whose request holds only that `untrusted` row asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md))
   - the Summary of `owner` rows is `owner`. The retention step that deletes compacted rows is not built yet.
 - The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/risk-class.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
   - through the Durable Object with the scripted model and the fake Telegram API.
