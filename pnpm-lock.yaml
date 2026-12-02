@@ -32,7 +32,7 @@ importers:
   apps/agent:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: 4.0.105
+        specifier: ^4.0.105
         version: 4.0.105(zod@4.6.7)
       '@ai-sdk/openai-compatible':
         specifier: ^3.0.92
