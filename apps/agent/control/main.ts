@@ -2,7 +2,6 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { readApprovalTaps } from "./approval-taps.ts";
 import { reviewSetCommand } from "./auto-review/review-set-command.ts";
 import {
   bundleTargets,
@@ -26,6 +25,7 @@ import {
   featureMapPath,
   writeFeatureMap,
 } from "./feature-map.ts";
+import { readFrictionCounts } from "./friction-counts.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
 import { runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
@@ -47,20 +47,20 @@ const doctor = Command.make("doctor", {}, () =>
       operatorMetricsDatasetOf(wranglerConfigPath)
     );
     const source = operatorMetricSourceOf(process.env, dataset);
-    const { hitRate, approvalTaps } = yield* Effect.all(
+    const { hitRate, frictionCounts } = yield* Effect.all(
       {
         hitRate: readHitRate(source),
-        approvalTaps: readApprovalTaps(source),
+        frictionCounts: readFrictionCounts(source),
       },
       { concurrency: "unbounded" }
     );
-    const diagnosis = { ...configured, hitRate, approvalTaps };
+    const diagnosis = { ...configured, hitRate, frictionCounts };
     yield* Console.log(renderDiagnosis(diagnosis));
     yield* exitWithFailureWhen(!isHealthy(diagnosis));
   })
 ).pipe(
   Command.withDescription(
-    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit, and show for each Owner and week the Approval taps, the share of approvals, and the calls that ran with no tap. Never prints secret values."
+    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit, and show for each Owner and week the Approval taps, the share of approvals, the calls that ran with no tap, the Receipt items by case, the undos, and the calls that the gate denied. Never prints secret values."
   )
 );
 

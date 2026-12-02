@@ -5,8 +5,8 @@ import { Option, Schema } from "effect";
 import { unstable_getVarsForDev, unstable_readConfig } from "wrangler";
 
 import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
-import { approvalTapsLines, approvalTapsWeeks } from "./approval-taps.ts";
-import type { ApprovalTapsResult } from "./approval-taps.ts";
+import { frictionCountsLines, frictionCountsWeeks } from "./friction-counts.ts";
+import type { FrictionCountsResult } from "./friction-counts.ts";
 import { hitRateFindings } from "./hit-rate.ts";
 import type { HitRateResult } from "./hit-rate.ts";
 
@@ -19,7 +19,7 @@ export interface Diagnosis {
   readonly configuration: readonly Finding[];
   readonly secrets: readonly Finding[];
   readonly hitRate?: HitRateResult;
-  readonly approvalTaps?: ApprovalTapsResult;
+  readonly frictionCounts?: FrictionCountsResult;
 }
 
 const personalAgentBinding = "PERSONAL_AGENT";
@@ -176,7 +176,7 @@ const hitRateFindingsOf = (diagnosis: Diagnosis) =>
   diagnosis.hitRate === undefined ? [] : hitRateFindings(diagnosis.hitRate);
 
 export const isHealthy = (diagnosis: Diagnosis) =>
-  diagnosis.approvalTaps?._tag !== "Unreadable" &&
+  diagnosis.frictionCounts?._tag !== "Unreadable" &&
   [
     ...diagnosis.configuration,
     ...diagnosis.secrets,
@@ -201,15 +201,15 @@ const renderHitRate = (diagnosis: Diagnosis) => {
   ];
 };
 
-const renderApprovalTaps = ({ approvalTaps }: Diagnosis) => {
-  if (approvalTaps === undefined) {
+const renderFrictionCounts = ({ frictionCounts }: Diagnosis) => {
+  if (frictionCounts === undefined) {
     return [];
   }
   return [
-    `Approval taps (Operator metric, per Owner and week from Monday 00:00 UTC, last ${approvalTapsWeeks} weeks)`,
-    ...(approvalTaps._tag === "NotConfigured"
+    `Approval taps, Receipt items, undos, and denied calls (Operator metric, per Owner and week from Monday 00:00 UTC, last ${frictionCountsWeeks} weeks)`,
+    ...(frictionCounts._tag === "NotConfigured"
       ? [metricNotReadLine]
-      : approvalTapsLines(approvalTaps)),
+      : frictionCountsLines(frictionCounts)),
   ];
 };
 
@@ -220,6 +220,6 @@ export const renderDiagnosis = (diagnosis: Diagnosis) =>
     "Required secrets for local dev (.dev.vars, or .env and the shell environment)",
     ...diagnosis.secrets.map(renderFinding),
     ...renderHitRate(diagnosis),
-    ...renderApprovalTaps(diagnosis),
+    ...renderFrictionCounts(diagnosis),
     isHealthy(diagnosis) ? "Result: healthy" : "Result: problems found",
   ].join("\n");

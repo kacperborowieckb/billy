@@ -20,6 +20,7 @@ import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { FocusToReview } from "../auto-review/follow-up-focus-review.ts";
 import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
+import type { DeniedRun } from "./denied-run.ts";
 import type { UntappedRun } from "./untapped-run.ts";
 
 export interface TurnGate {
@@ -27,6 +28,7 @@ export interface TurnGate {
   readonly approvalMode: ApprovalMode;
   readonly callReview?: CallReview;
   readonly ranWithoutTap?: UntappedCallObserver;
+  readonly deniedCall?: DeniedCallObserver;
 }
 
 export interface UntappedCall extends UntappedRun {
@@ -34,6 +36,12 @@ export interface UntappedCall extends UntappedRun {
 }
 
 export type UntappedCallObserver = (call: UntappedCall) => Effect.Effect<void>;
+
+export interface DeniedCall extends DeniedRun {
+  readonly toolName: string;
+}
+
+export type DeniedCallObserver = (call: DeniedCall) => Effect.Effect<void>;
 
 export interface ReviewedCall {
   readonly toolCallId: string;
@@ -83,7 +91,7 @@ const gateOf = (
   turnGate: TurnGate
 ): GateDecision =>
   stopsChange(tool, input, turnGate)
-    ? { _tag: "Deny", reason: reviewStoppedReason }
+    ? { _tag: "Deny", reason: reviewStoppedReason, code: "review_stopped" }
     : gateDecisionOf({
         tool,
         input,
@@ -152,7 +160,11 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
     runsAChange(tool, call.input, decision) &&
     (yield* callReview.changeLimitReached)
   ) {
-    return { _tag: "Deny", reason: unaskedChangeLimitReason } as const;
+    return {
+      _tag: "Deny",
+      reason: unaskedChangeLimitReason,
+      code: "change_limit",
+    } as const;
   }
   if (decision._tag === "AskFocusReviewer") {
     const followUp = tool.followUpOf(call.input);
@@ -183,7 +195,8 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   );
   return Option.match(refusal, {
     onNone: () => decision,
-    onSome: (reason) => ({ _tag: "Deny", reason }) as const,
+    onSome: (reason) =>
+      ({ _tag: "Deny", reason, code: "operator_secret" }) as const,
   });
 });
 
@@ -209,11 +222,21 @@ export const approvalStatusOf =
     if (tool === undefined) {
       return "not-applicable";
     }
-    return approvalStatusOfDecision(
-      await runPromise(
-        settledDecisionOf({ tool, call: toolCall, turnGate, callReview })
-      )
+    const decision = await runPromise(
+      settledDecisionOf({ tool, call: toolCall, turnGate, callReview })
     );
+    if (decision._tag === "Deny" && turnGate.deniedCall !== undefined) {
+      await runPromise(
+        turnGate.deniedCall({
+          toolName: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+          input: toolCall.input,
+          riskClass: tool.riskClassOf(toolCall.input),
+          code: decision.code,
+        })
+      );
+    }
+    return approvalStatusOfDecision(decision);
   };
 
 const anyBlockedInput = "{}";

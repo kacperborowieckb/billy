@@ -33,6 +33,7 @@ const toolNotRun = runToolEffect(Effect.runPromise);
 const definitionOnlyGate: ToolInputGate = () => ({
   _tag: "Deny",
   reason: "Only the tool definition is read",
+  code: "blocked_tool",
 });
 
 const toolDefinitionsText = async (tools: AgentTools) => {

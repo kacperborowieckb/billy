@@ -24,6 +24,7 @@ import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
+import type { DeniedRunObserver } from "./denied-run.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import {
@@ -56,6 +57,11 @@ export type ToolInputGate = (
 
 export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
+export interface RunObservers {
+  readonly ranWithoutTap: UntappedRunObserver | undefined;
+  readonly denied: DeniedRunObserver | undefined;
+}
+
 export interface AgentTool extends GatedTool, ChangeReport {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
@@ -84,7 +90,7 @@ export interface AgentTool extends GatedTool, ChangeReport {
   readonly toAiSdkTool: (
     runEffect: RunToolEffect,
     gate: ToolInputGate,
-    ranWithoutTap?: UntappedRunObserver
+    observers?: RunObservers
   ) => Tool;
 }
 
@@ -286,16 +292,28 @@ interface GatedRun<Input> {
 interface RunGate extends Pick<RiskClassified, "riskClassOf"> {
   readonly decisionOf: ToolInputGate;
   readonly ranWithoutTap: UntappedRunObserver | undefined;
+  readonly denied: DeniedRunObserver | undefined;
 }
 
 const gatedRun = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  { decisionOf, riskClassOf, ranWithoutTap }: RunGate,
+  { decisionOf, riskClassOf, ranWithoutTap, denied }: RunGate,
   { input, ...call }: GatedRun<Input>
 ) => {
   const decision = decisionOf(input, call.toolCallId);
   if (decision._tag === "Deny") {
-    return Effect.fail(new ToolFailed({ message: decision.reason }));
+    return (
+      denied === undefined
+        ? Effect.void
+        : denied({
+            toolCallId: call.toolCallId,
+            input,
+            riskClass: riskClassOf(input),
+            code: decision.code,
+          })
+    ).pipe(
+      Effect.andThen(Effect.fail(new ToolFailed({ message: decision.reason })))
+    );
   }
   return definition
     .execute(storedInputOf(definition, decision, input), {
@@ -366,7 +384,7 @@ export const agentTool = <Input, Output>(
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
-    toAiSdkTool: (runEffect, gate, ranWithoutTap) =>
+    toAiSdkTool: (runEffect, gate, observers) =>
       definition.riskClass === "blocked"
         ? blockedAiSdkTool(definition, runEffect)
         : tool<Input, unknown, Record<string, unknown>>({
@@ -379,7 +397,8 @@ export const agentTool = <Input, Output>(
                   {
                     decisionOf: gate,
                     riskClassOf: classified.riskClassOf,
-                    ranWithoutTap,
+                    ranWithoutTap: observers?.ranWithoutTap,
+                    denied: observers?.denied,
                   },
                   { input, toolCallId, modelStepKey: messages.length }
                 )

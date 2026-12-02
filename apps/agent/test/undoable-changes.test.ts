@@ -250,6 +250,9 @@ describe(
           ["undoable_change", closeOpenLoopToolName],
           ["undoable_change", proactiveMessageBudgetToolName],
           ["undoable_change", quietHoursToolName],
+          ["change_limit", setIdentityPresetToolName],
+          ["change_limit", setScheduleToolName],
+          ["change_limit", updateProfileToolName],
         ].toSorted()
       );
     });

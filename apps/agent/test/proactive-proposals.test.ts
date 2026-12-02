@@ -308,16 +308,18 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       userId: 9427,
       review: { answer: "allow" } as const,
       drafts: ["untrusted"],
+      deniedPaths: [],
     },
     {
       name: "drafts nothing when the reviewer refuses it",
       userId: 9428,
       review: { answer: "refuse", reason: "Not from the Owner." } as const,
       drafts: [],
+      deniedPaths: ["review_refused"],
     },
   ])(
     "of a Brief that read from a service goes to Auto-review and $name",
-    async ({ userId, review, drafts }) => {
+    async ({ userId, review, drafts, deniedPaths }) => {
       const ownerId = await ownerWithBrief(userId);
       scriptReviewer([review]);
       scriptModel([
@@ -337,6 +339,11 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       expect(fakeMcpServer.calls).toEqual([
         { tool: "search", arguments: { query: "pages" } },
       ]);
+      expect(
+        fakeMetrics.frictionDataPoints
+          .filter(({ blobs }) => blobs?.[0] === "denied_call")
+          .map(({ blobs }) => blobs?.[2])
+      ).toEqual(deniedPaths);
     }
   );
 
