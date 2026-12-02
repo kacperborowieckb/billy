@@ -149,8 +149,10 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     scheduleId: Schema.String,
     dueAt: Schema.String,
-    dailyTokenBudget: Schema.Number,
-    tokensSpent: Schema.Number,
+    dailyCostBudgetUsd: Schema.optionalKey(Schema.Number),
+    costSpentUsd: Schema.optionalKey(Schema.Number),
+    dailyTokenBudget: Schema.optionalKey(Schema.Number),
+    tokensSpent: Schema.optionalKey(Schema.Number),
   },
   BriefCreated: { eventId: Schema.String, scheduleId: Schema.String },
   ProactiveMessageHeld: {

@@ -1,5 +1,7 @@
 import type { LanguageModelUsage, ModelMessage, StepResult, ToolSet } from "ai";
 
+import { costUsdOf } from "./model-prices.ts";
+import type { ModelPrices } from "./model-prices.ts";
 import type {
   ApprovalRequestedCall,
   ModelStep,
@@ -8,11 +10,11 @@ import type {
 } from "./model-step.ts";
 import type { Usage } from "./usage-ledger.ts";
 
-const usageOf = (usage: LanguageModelUsage): Usage => ({
+const usageOf = (usage: LanguageModelUsage, prices: ModelPrices): Usage => ({
   inputTokens: usage.inputTokens,
   outputTokens: usage.outputTokens,
   cachedInputTokens: usage.inputTokenDetails.cacheReadTokens,
-  costUsd: undefined,
+  costUsd: costUsdOf(prices, usage),
 });
 
 const stringify = (value: unknown) =>
@@ -140,9 +142,10 @@ export const pendingToolCallsOf = (
 
 export const modelStepOf = (
   step: StepResult<ToolSet>,
-  calledAtMillis: number
+  calledAtMillis: number,
+  prices: ModelPrices
 ): ModelStep => ({
-  usage: usageOf(step.usage),
+  usage: usageOf(step.usage, prices),
   calledAtMillis,
   toolCalls: toolCallsOf(step),
   responseMessages: step.response.messages.map(withoutApprovalParts),

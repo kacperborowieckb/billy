@@ -129,7 +129,7 @@ interface UnsentRun {
 const resumeUnsentFor = ({ ownerId, event, schedule, session }: UnsentRun) =>
   Effect.fnUntraced(function* resumeSkipped(
     skipped:
-      | { readonly dailyTokenBudget: number; readonly tokensSpent: number }
+      | { readonly dailyCostBudgetUsd?: number; readonly costSpentUsd?: number }
       | undefined
   ) {
     if (skipped === undefined) {

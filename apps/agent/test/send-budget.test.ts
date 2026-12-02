@@ -106,13 +106,26 @@ const seedSentMessages = async (ownerId: string, count: number) => {
   );
 };
 
-const seedProactiveTokens = async (ownerId: string, tokens: number) => {
+const seedProactiveCost = async (ownerId: string, costUsd: number) => {
+  await sqlIn(
+    ownerId,
+    "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, cost_usd) VALUES (?, ?, 'proactive', 'seeded', ?)",
+    ownerId,
+    DateTime.formatIso(DateTime.nowUnsafe()),
+    costUsd
+  );
+};
+
+const seedProactiveTokensWithNoCost = async (
+  ownerId: string,
+  inputTokens: number
+) => {
   await sqlIn(
     ownerId,
     "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens) VALUES (?, ?, 'proactive', 'seeded', ?, 0)",
     ownerId,
     DateTime.formatIso(DateTime.nowUnsafe()),
-    tokens
+    inputTokens
   );
 };
 
@@ -353,10 +366,10 @@ describe("a muted follow-up", () => {
   });
 });
 
-describe("a follow-up over proactiveDailyTokenBudget", () => {
+describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
   it("folds with no model call and leaves the Scheduled Task Budget alone", async () => {
     const ownerId = await ownerWithBrief(9805);
-    await seedProactiveTokens(ownerId, 200_000);
+    await seedProactiveCost(ownerId, 1);
     await addFollowUp(ownerId, "follow-up-5");
     const callsBefore = modelCalls();
 
@@ -369,9 +382,9 @@ describe("a follow-up over proactiveDailyTokenBudget", () => {
     expect(await foldTraces(ownerId)).toMatchObject([
       {
         result: "proactive_message_folded",
-        reason: "token_budget",
-        budget: 200_000,
-        used: 200_000,
+        reason: "cost_budget",
+        budget: 1,
+        used: 1,
       },
     ]);
     const traces = await tracesOf(ownerId);
@@ -380,9 +393,75 @@ describe("a follow-up over proactiveDailyTokenBudget", () => {
     ).toEqual([]);
   });
 
+  it("counts a model call with no known cost by its tokens", async () => {
+    const ownerId = await ownerWithBrief(9899);
+    await seedProactiveTokensWithNoCost(ownerId, 500_000);
+    await addFollowUp(ownerId, "follow-up-7");
+    const callsBefore = modelCalls();
+
+    await fireFollowUp(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await followUpState(ownerId)).toBe("done")
+    );
+    expect(modelCalls()).toBe(callsBefore);
+    expect(await foldTraces(ownerId)).toMatchObject([
+      { reason: "cost_budget", budget: 1, used: 1 },
+    ]);
+  });
+
+  it("counts a model call with no or zero token counts at a fixed charge, so repeated calls use up the Budget", async () => {
+    const ownerId = await ownerWithBrief(9898);
+    await sqlIn(
+      ownerId,
+      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens) VALUES (?, ?, 'proactive', 'seeded', NULL, NULL), (?, ?, 'proactive', 'seeded', NULL, NULL), (?, ?, 'proactive', 'seeded', 0, 0), (?, ?, 'proactive', 'seeded', 0, 0)",
+      ...Array.from({ length: 4 }, () => [
+        ownerId,
+        DateTime.formatIso(DateTime.nowUnsafe()),
+      ]).flat()
+    );
+    await addFollowUp(ownerId, "follow-up-8");
+    const callsBefore = modelCalls();
+
+    await fireFollowUp(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await followUpState(ownerId)).toBe("done")
+    );
+    expect(modelCalls()).toBe(callsBefore);
+    expect(await foldTraces(ownerId)).toMatchObject([
+      { reason: "cost_budget", budget: 1, used: 1 },
+    ]);
+  });
+
+  it("counts cached tokens of a row with no cost at the cached price, and adds costs without float error", async () => {
+    const ownerId = await ownerWithBrief(9897);
+    await seedProactiveCost(ownerId, 0.001);
+    await seedProactiveCost(ownerId, 0.059);
+    await seedProactiveCost(ownerId, 0.89);
+    await sqlIn(
+      ownerId,
+      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens, cached_input_tokens) VALUES (?, ?, 'proactive', 'seeded', 500000, 0, 500000)",
+      ownerId,
+      DateTime.formatIso(DateTime.nowUnsafe())
+    );
+    await addFollowUp(ownerId, "follow-up-9");
+    const callsBefore = modelCalls();
+
+    await fireFollowUp(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await followUpState(ownerId)).toBe("done")
+    );
+    expect(modelCalls()).toBe(callsBefore);
+    expect(await foldTraces(ownerId)).toMatchObject([
+      { reason: "cost_budget", budget: 1, used: 1 },
+    ]);
+  });
+
   it("still runs the Brief", async () => {
     const ownerId = await ownerWithBrief(9806);
-    await seedProactiveTokens(ownerId, 300_000);
+    await seedProactiveCost(ownerId, 1.5);
     scriptModel([{ say: "Good morning" }]);
     await sqlIn(
       ownerId,

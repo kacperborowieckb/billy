@@ -18,10 +18,14 @@ export interface BehaviorConfig {
   readonly webSearchTimeoutMillis: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
-  readonly scheduledTaskDailyTokenBudget: number;
+  readonly scheduledTaskDailyCostBudgetUsd: number;
   readonly maxActiveScheduledTasks: number;
   readonly maxActiveAgentSchedules: number;
-  readonly proactiveDailyTokenBudget: number;
+  readonly proactiveDailyCostBudgetUsd: number;
+  readonly unknownCostUsdPerMillionInputTokens: number;
+  readonly unknownCostUsdPerMillionCachedInputTokens: number;
+  readonly unknownCostUsdPerMillionOutputTokens: number;
+  readonly unknownCostUsdForCallWithNoTokens: number;
   readonly proactiveResponseWindowMillis: number;
   readonly proactiveMessageBudget: number;
   readonly proactiveMergeWindowMillis: number;
@@ -66,10 +70,14 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   webSearchTimeoutMillis: 15_000,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
-  scheduledTaskDailyTokenBudget: 200_000,
+  scheduledTaskDailyCostBudgetUsd: 1,
   maxActiveScheduledTasks: 10,
   maxActiveAgentSchedules: 20,
-  proactiveDailyTokenBudget: 200_000,
+  proactiveDailyCostBudgetUsd: 1,
+  unknownCostUsdPerMillionInputTokens: 2,
+  unknownCostUsdPerMillionCachedInputTokens: 0.1,
+  unknownCostUsdPerMillionOutputTokens: 10,
+  unknownCostUsdForCallWithNoTokens: 0.25,
   proactiveResponseWindowMillis: 24 * 60 * 60 * 1000,
   proactiveMessageBudget: 3,
   proactiveMergeWindowMillis: 30 * 60 * 1000,

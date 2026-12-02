@@ -27,7 +27,7 @@ import {
   proactiveSection,
 } from "./proactive-section.ts";
 import { proactiveTools } from "./proactive-tools.ts";
-import { tokensSpentToday } from "./scheduled-task-budget.ts";
+import { costSpentTodayUsd } from "./scheduled-task-budget.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
@@ -193,7 +193,7 @@ export const runProactiveMessage = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const startedAt = yield* Clock.currentTimeMillis;
     const merged = yield* mergedSchedulesFor(behavior, event, schedule);
-    const tokensSpentBefore = yield* tokensSpentToday("proactive", behavior);
+    const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
 
     const result = yield* runModelTurn({
       ownerId,
@@ -224,8 +224,8 @@ export const runProactiveMessage = Effect.fnUntraced(
         traceOf: (model) =>
           proactiveTraceOf({
             event,
-            dailyTokenBudget: behavior.proactiveDailyTokenBudget,
-            tokensSpentBefore,
+            dailyCostBudgetUsd: behavior.proactiveDailyCostBudgetUsd,
+            costSpentBeforeUsd,
             ...model,
           }),
       },
