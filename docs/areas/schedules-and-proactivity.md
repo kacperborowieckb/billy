@@ -61,9 +61,9 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - **Result.** One message to the Owner with no message to reply to. Only its Write-back enters the Conversation. Then the Schedule completes.
 - **Failure.** When the model fails or reaches the step limit, code appends `TurnFailed`, completes the Schedule, and sends one notice: `Your Scheduled Task "<prompt>" did not run. I could not finish it this time.` The prompt is redacted, on one line, and cut at 80 characters with `...`. For `model_timeout`, `turn_time_limit`, and `step_limit`, code adds the hint sentence of an Owner message failure ([conversation-and-turns.md](conversation-and-turns.md)).
 - **Reset.** A reset after `TurnFailed` and before the send makes code send the failure notice. A reset after `SendStarted` sends no second message.
-- **Token Budget.** `scheduledTaskDailyTokenBudget` (200,000) is the input and output tokens that Scheduled Task Turns of one Owner may spend in one local day. Code sums the Usage rows of the Model Task `scheduled_task` since the start of the local day (UTC with no known time zone). An unknown count is zero. An index on Owner Id, Model Task, and time serves the sum.
-  - Code checks once, before the first model step. A Turn with a recorded model step is not checked again. It finishes, and its tokens count.
-  - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent tokens, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
+- **Cost Budget.** `scheduledTaskDailyCostBudgetUsd` (1 USD) is the cost that Scheduled Task Turns of one Owner may spend in one local day. Code sums the recorded `cost_usd` of the Usage rows of the Model Task `scheduled_task` since the start of the local day (UTC with no known time zone). A row with no cost counts from its tokens at `unknownCostUsdPerMillionInputTokens` (2) and `unknownCostUsdPerMillionOutputTokens` (10), and a row with no token counts counts `unknownCostUsdForCallWithNoTokens` (0.25), so an unknown cost never makes the Budget unlimited ([0084](../decisions/0084-model-call-cost-and-cost-budgets.md)). An index on Owner Id, Model Task, and time serves the sum.
+  - Code checks once, before the first model step. A Turn with a recorded model step is not checked again. It finishes, and its cost counts.
+  - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent cost in USD, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
 
@@ -81,7 +81,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Proactive Turn
 
-- A Proactive Turn is a Side Session with the Model Task `proactive`. Usage, the Trace, and the token Budget use that name.
+- A Proactive Turn is a Side Session with the Model Task `proactive`. Usage, the Trace, and the cost Budget use that name.
 - **Fixed tool set.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, `make_proposal`, `close_open_loop`, and `set_schedule`. A test reads the offered names, so a new tool needs a change of this list. Its message to the Owner is its reply.
 - The instructions allow `close_open_loop` only when the Notes already show that the Open Loop is done or dropped. To close a stale Open Loop, it offers the close with `make_proposal`. In an `untrusted` run, `close_open_loop` runs with a Receipt item ([receipts-and-undo.md](receipts-and-undo.md)).
 - The instructions tell it to read the events of today from a ready MCP Connection that holds them, for example a calendar, and to name the events that matter. In the Brief, it points out events of today that overlap.
@@ -93,7 +93,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - The instructions say: when the Owner keeps ignoring an Open Loop, change the approach (another time, a smaller step) or ask why. No code rule stops follow-ups after `ignored` Outcomes.
 - **Proactive Message row.** `proactive_messages` holds the Event id, the Open Loop ids, the planned time, the sent message id and sent instant (null until a confirmed send), the window end, the connected Owner message Event id, and the Outcome. Code writes the row and `ProactiveMessagePlanned` before the model call, so a reset cannot change its Open Loops. Recovery sets the sent fields from the Delivery state.
 - **Failure.** A Proactive Turn that fails sends no notice, because the Owner did not ask for it. A failed model call, a failed send, and an unconfirmed send each complete the Schedule and its merged Schedules before the Event is marked failed. The Brief then moves to the next day.
-- **Records.** The Trace is written before the send (`proactive_message_sent`, with the token Budget and the tokens spent before the Turn). A failed send appends a second Trace `proactive_message_failed`, and the last Trace of the Event is the true one. The Operator metric `proactive_message` has the result `sent`, `folded`, or `skipped`.
+- **Records.** The Trace is written before the send (`proactive_message_sent`, with the cost Budget and the cost spent before the Turn). A failed send appends a second Trace `proactive_message_failed`, and the last Trace of the Event is the true one. The Operator metric `proactive_message` has the result `sent`, `folded`, or `skipped`.
 
 ## The proactive gate
 
@@ -104,7 +104,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 3. **The Brief.** The Brief gets `Send`.
 4. **Brief soon.** A Schedule with linked Open Loops, while the active Brief is due within the merge window: `FoldIntoBrief`, reason `brief_soon`.
 5. **Send Budget.** When the Proactive Messages sent since the start of the local day are at or over the Budget: `FoldIntoBrief`, reason `message_budget`.
-6. **Token Budget.** When the `proactive` tokens since the start of the local day are at or over `proactiveDailyTokenBudget` (200,000): `FoldIntoBrief`, reason `token_budget`.
+6. **Cost Budget.** When the `proactive` cost since the start of the local day is at or over `proactiveDailyCostBudgetUsd` (1 USD), counted as for the Scheduled Task Budget: `FoldIntoBrief`, reason `cost_budget` (`token_budget` in records from before decision 0084).
 7. Else `Send`.
 
 ### Hold
@@ -143,7 +143,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - The gate counts the rows of `proactive_messages` with a sent instant since the start of the local day of the Owner (UTC with no known time zone). The sent instant comes from the `ReplySent` Journal Entry. An index on `sent_at` serves the count.
 - A tap on a Proposal after an unconfirmed send records the message as sent, so it counts ([proposals.md](proposals.md)).
 - **`proactive_message_budget` tool.** No input reads the value, with its source. `sends` changes it.
-- **Token Budgets.** `scheduledTaskDailyTokenBudget` and `proactiveDailyTokenBudget` count only their own Model Task. Neither reads the other.
+- **Cost Budgets.** `scheduledTaskDailyCostBudgetUsd` and `proactiveDailyCostBudgetUsd` count only their own Model Task. Neither reads the other.
 - The default values are first guesses. The Operator can change them in the Behavior Config.
 
 ## The Brief
@@ -212,7 +212,6 @@ The outcome tools `stay_silent` and `react`, their refusals, and the silence tra
 
 - A failed or unconfirmed send of the result of an Owner-set Scheduled Task does not complete the Schedule. The Inbox already has the Event of that due instant, so the Schedule stays `active` and does not fire again. A model failure and a skip do complete it.
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
-- The token Budgets add input and output tokens with the same weight, also cached input tokens. They are not cost Budgets.
 - Only `set_time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
 - An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.
 - The model can set `ownerAskedForSchedule` wrongly. The Schedule then is an Owner Schedule: Owner limit, no Quiet Hours, no send Budget.

@@ -36,7 +36,7 @@ export type TurnMetricResult = (typeof turnMetricResults)[number];
 
 export const reminderMetricResults = ["delivered", "delivery_failed"] as const;
 
-export const skipMetricResults = ["daily_token_budget_spent"] as const;
+export const skipMetricResults = ["daily_cost_budget_spent"] as const;
 
 export const proactiveMetricResults = ["sent", "folded", "skipped"] as const;
 

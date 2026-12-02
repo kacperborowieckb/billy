@@ -553,6 +553,13 @@ const finishReasonOf = ({
 let releaseModel = Promise.resolve();
 let callsBeforeHold = 0;
 
+export const fakePrices = {
+  inputUsdPerMillion: 2,
+  cachedInputUsdPerMillion: 0.1,
+  cacheWriteUsdPerMillion: 4,
+  outputUsdPerMillion: 10,
+} as const;
+
 export const fakeModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-reply-model",

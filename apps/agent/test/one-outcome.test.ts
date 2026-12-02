@@ -354,7 +354,7 @@ describe("One outcome for each Event: silence", () => {
         "turn",
         "silent",
         "fake-reply-model",
-        "cost_unknown",
+        "cost_known",
         trace?.eventId,
         "silent",
         "",

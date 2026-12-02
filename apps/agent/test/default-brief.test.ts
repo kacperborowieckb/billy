@@ -351,7 +351,7 @@ describe("a Brief that fires", () => {
       task: "proactive",
       result: "proactive_message_sent",
       eventId: row?.event_id,
-      tokensSpentBefore: 0,
+      costSpentBeforeUsd: 0,
     });
     const usage = await inAgent(
       ownerId,

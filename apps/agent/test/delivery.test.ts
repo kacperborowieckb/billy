@@ -550,8 +550,8 @@ describe("a Scheduled Task Event after a reset", () => {
             result: "scheduled_task_skipped",
             scheduleId: "schedule",
             dueAt: "2026-01-01T00:00:00.000Z",
-            dailyTokenBudget: 1,
-            tokensSpent: 1,
+            dailyCostBudgetUsd: 1,
+            costSpentUsd: 1,
             text: "skipped",
           });
           yield* journal.append({

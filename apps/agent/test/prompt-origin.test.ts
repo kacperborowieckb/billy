@@ -500,10 +500,10 @@ describe(
         UsageLedger.pipe(
           Effect.flatMap((ledger) =>
             ledger.record({ task: "scheduled_task" }, "model", {
-              inputTokens: defaultBehaviorConfig.scheduledTaskDailyTokenBudget,
-              outputTokens: 0,
+              inputTokens: undefined,
+              outputTokens: undefined,
               cachedInputTokens: undefined,
-              costUsd: undefined,
+              costUsd: defaultBehaviorConfig.scheduledTaskDailyCostBudgetUsd,
             })
           )
         )

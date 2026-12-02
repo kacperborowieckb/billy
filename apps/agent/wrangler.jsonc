@@ -36,16 +36,41 @@
         "format": "anthropic",
         "model": "anthropic/claude-haiku-5.5",
         "reasoningEffort": "medium",
+        "prices": {
+          "inputUsdPerMillion": 0.1,
+          "cachedInputUsdPerMillion": 0.01,
+          "cacheWriteUsdPerMillion": 0.2,
+          "outputUsdPerMillion": 0.5,
+          "longPrompt": {
+            "aboveInputTokens": 100000,
+            "inputUsdPerMillion": 0.5,
+            "cachedInputUsdPerMillion": 0.05,
+            "cacheWriteUsdPerMillion": 1,
+            "outputUsdPerMillion": 2.5,
+          },
+        },
       },
       "secondary": {
         "format": "anthropic",
         "model": "anthropic/claude-sonnet-5.5",
         "reasoningEffort": "medium",
+        "prices": {
+          "inputUsdPerMillion": 2,
+          "cachedInputUsdPerMillion": 0.1,
+          "cacheWriteUsdPerMillion": 4,
+          "outputUsdPerMillion": 10,
+        },
       },
       "reviewer": {
         "format": "anthropic",
         "model": "anthropic/claude-sonnet-5.5",
         "reasoningEffort": "medium",
+        "prices": {
+          "inputUsdPerMillion": 2,
+          "cachedInputUsdPerMillion": 0.1,
+          "cacheWriteUsdPerMillion": 4,
+          "outputUsdPerMillion": 10,
+        },
       },
       "tasks": {
         "reply": "primary",

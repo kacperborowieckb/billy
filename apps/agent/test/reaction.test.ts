@@ -204,7 +204,7 @@ describe("One outcome for each Event: a reaction", () => {
         "turn",
         "reacted",
         "fake-reply-model",
-        "cost_unknown",
+        "cost_known",
         trace?.eventId,
         "reaction",
         "",

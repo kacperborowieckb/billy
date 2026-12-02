@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { modelTasks } from "../personal-agent/storage-values.ts";
+import { ModelPricesSchema } from "./model-prices.ts";
 import { ReasoningEffortSchema } from "./model-provider.ts";
 import type { ModelTask } from "./model-provider.ts";
 
@@ -10,6 +11,7 @@ const OpenAiRouteSchema = Schema.Struct({
   format: Schema.Literal("openai"),
   model: ModelIdSchema,
   reasoningEffort: ReasoningEffortSchema,
+  prices: ModelPricesSchema,
 });
 
 const AnthropicEffortSchema = Schema.Literals(["low", "medium", "high"]);
@@ -18,6 +20,7 @@ const AnthropicRouteSchema = Schema.Struct({
   format: Schema.Literal("anthropic"),
   model: ModelIdSchema,
   reasoningEffort: AnthropicEffortSchema,
+  prices: ModelPricesSchema,
 });
 
 const ModelRouteSchema = Schema.Union([

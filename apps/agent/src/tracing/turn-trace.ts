@@ -30,8 +30,10 @@ const ProactiveTraceBodySchema = Schema.Struct({
   task: Schema.Literal("proactive"),
   scheduleId: Schema.String,
   dueAt: Schema.String,
-  dailyTokenBudget: Schema.Number,
-  tokensSpentBefore: Schema.Number,
+  dailyCostBudgetUsd: Schema.optionalKey(Schema.Number),
+  costSpentBeforeUsd: Schema.optionalKey(Schema.Number),
+  dailyTokenBudget: Schema.optionalKey(Schema.Number),
+  tokensSpentBefore: Schema.optionalKey(Schema.Number),
   ...modelTraceFields,
 });
 
@@ -57,8 +59,10 @@ const ScheduledTaskSkipTraceBodySchema = Schema.Struct({
   task: Schema.Literal("scheduled_task_skip"),
   scheduleId: Schema.String,
   dueAt: Schema.String,
-  dailyTokenBudget: Schema.Number,
-  tokensSpent: Schema.Number,
+  dailyCostBudgetUsd: Schema.optionalKey(Schema.Number),
+  costSpentUsd: Schema.optionalKey(Schema.Number),
+  dailyTokenBudget: Schema.optionalKey(Schema.Number),
+  tokensSpent: Schema.optionalKey(Schema.Number),
   text: Schema.String,
 });
 

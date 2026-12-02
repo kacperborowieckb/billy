@@ -22,4 +22,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0043: Expo for the mobile app and its widgets and Live Activities](0043-mobile-app-stack.md)
 - [0044: An index of decision records stops number collisions](0044-decision-record-index.md)
 - [0082: Each model route has a format, and a Claude route uses the Anthropic format](0082-model-route-format.md)
-- [0084: A Turn has a time limit, with its own failure kind](0084-turn-time-limit.md)
+- [0084: Usage records the cost of a model call, and background Budgets count cost](0084-model-call-cost-and-cost-budgets.md)
+- [0085: A Turn has a time limit, with its own failure kind](0085-turn-time-limit.md)

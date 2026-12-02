@@ -180,7 +180,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 - The reviewer sees data only by id, so it cannot see if a name fits that data. The name is model text and can try to steer the reviewer. The tap and the code lines are the protection.
 - Reviews and Owner Summary reads run one action after the other. A slow reviewer or service holds the Turn for each action, up to `autoReviewTimeoutMillis` (45 seconds) for each review.
 - A line shows the stored data at the draft. A tap runs the stored input on the data at the tap.
-- An action that sends data outside records its result after its work. A reset between the two gives `unconfirmed`. An action of a Connection that needs a new sign-in at the tap ends as `unconfirmed`.
+- An action that sends data outside records its result after its work. A reset between the two gives `unconfirmed`. An action of a Connection that needs a new sign-in at the tap sends nothing and ends as `failed` with the reason "The call was not sent".
 - The Conversation entry of an `untrusted` MCP write names `call_mcp_tool`, not the service tool.
 
 ## Why

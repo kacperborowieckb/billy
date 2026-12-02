@@ -12,7 +12,7 @@ import { scheduledTaskInputMessage } from "./event-message.ts";
 import { nameOfPrompt } from "./fired-scheduled-task-name.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
-import { scheduledTaskTokensSpentToday } from "./scheduled-task-budget.ts";
+import { scheduledTaskCostSpentTodayUsd } from "./scheduled-task-budget.ts";
 import { replied } from "./stored-turn.ts";
 import { sendFailureOf } from "./turn-failure.ts";
 import type { TurnSession } from "./turn-session.ts";
@@ -67,8 +67,8 @@ interface SkipRecord {
   readonly ownerId: OwnerId;
   readonly event: ScheduleFiredEvent;
   readonly text: string;
-  readonly dailyTokenBudget: number;
-  readonly tokensSpent: number;
+  readonly dailyCostBudgetUsd?: number;
+  readonly costSpentUsd?: number;
   readonly latencyMillis: number;
 }
 
@@ -76,9 +76,8 @@ const recordSkip = Effect.fnUntraced(function* recordSkip({
   ownerId,
   event,
   text,
-  dailyTokenBudget,
-  tokensSpent,
   latencyMillis,
+  ...budget
 }: SkipRecord) {
   yield* recordOutcome({
     trace: {
@@ -87,15 +86,14 @@ const recordSkip = Effect.fnUntraced(function* recordSkip({
       result: "scheduled_task_skipped",
       scheduleId: event.scheduleId,
       dueAt: event.dueAt,
-      dailyTokenBudget,
-      tokensSpent,
+      ...budget,
       text,
     },
     metric: {
       kind: "scheduled_task_skipped",
       ownerId,
       eventId: event.eventId,
-      result: "daily_token_budget_spent",
+      result: "daily_cost_budget_spent",
       latencyMillis,
     },
   });
@@ -106,8 +104,8 @@ interface ScheduledTaskSkip {
   readonly event: ScheduleFiredEvent;
   readonly action: RunPrompt;
   readonly session: TurnSession;
-  readonly dailyTokenBudget: number;
-  readonly tokensSpent: number;
+  readonly dailyCostBudgetUsd: number;
+  readonly costSpentUsd: number;
   readonly startedAt: number;
 }
 
@@ -116,8 +114,8 @@ const skipScheduledTask = Effect.fnUntraced(function* skipScheduledTask({
   event,
   action,
   session,
-  dailyTokenBudget,
-  tokensSpent,
+  dailyCostBudgetUsd,
+  costSpentUsd,
   startedAt,
 }: ScheduledTaskSkip) {
   const journal = yield* Journal;
@@ -128,15 +126,15 @@ const skipScheduledTask = Effect.fnUntraced(function* skipScheduledTask({
     eventId: event.eventId,
     scheduleId: event.scheduleId,
     dueAt: event.dueAt,
-    dailyTokenBudget,
-    tokensSpent,
+    dailyCostBudgetUsd,
+    costSpentUsd,
   });
   yield* recordSkip({
     ownerId,
     event,
     text: notice.text,
-    dailyTokenBudget,
-    tokensSpent,
+    dailyCostBudgetUsd,
+    costSpentUsd,
     latencyMillis: (yield* Clock.currentTimeMillis) - startedAt,
   });
   yield* finishSkippedScheduledTask(event, session, notice);
@@ -159,8 +157,8 @@ export const skipOverBudget = Effect.fnUntraced(function* skipOverBudget({
   session,
   startedAt,
 }: BudgetCheck) {
-  const tokensSpent = yield* scheduledTaskTokensSpentToday(behavior);
-  if (tokensSpent < behavior.scheduledTaskDailyTokenBudget) {
+  const costSpentUsd = yield* scheduledTaskCostSpentTodayUsd(behavior);
+  if (costSpentUsd < behavior.scheduledTaskDailyCostBudgetUsd) {
     return "Proceed" as const;
   }
   yield* skipScheduledTask({
@@ -168,8 +166,8 @@ export const skipOverBudget = Effect.fnUntraced(function* skipOverBudget({
     event,
     action,
     session,
-    dailyTokenBudget: behavior.scheduledTaskDailyTokenBudget,
-    tokensSpent,
+    dailyCostBudgetUsd: behavior.scheduledTaskDailyCostBudgetUsd,
+    costSpentUsd,
     startedAt,
   });
   return "Stopped" as const;
@@ -185,7 +183,9 @@ interface SkippedRun {
 export const resumeSkippedScheduledTask = Effect.fnUntraced(
   function* resumeSkippedScheduledTask(
     { ownerId, event, action, session }: SkippedRun,
-    skipped: Pick<ScheduledTaskSkip, "dailyTokenBudget" | "tokensSpent">
+    skipped: Partial<
+      Pick<ScheduledTaskSkip, "dailyCostBudgetUsd" | "costSpentUsd">
+    >
   ) {
     const notice = yield* skipNoticeOf(action.prompt);
     yield* recordSkip({

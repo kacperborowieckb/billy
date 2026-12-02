@@ -48,7 +48,7 @@ The current rules for how Billy takes in Owner messages, runs a Turn, delivers o
 - **Result.** The Model Turn returns a typed result: `Sent`, `Silent`, `Failed`, `SendFailed`, or `Superseded`. The caller matches each case. A Turn kind has no hooks.
 - **Step limit.** All model calls of a Turn share `maxToolSteps` (8). A Turn that reaches it fails with the failure kind `step_limit`.
 - **Model calls.** Each model call has 3 attempts of at most 30 seconds each.
-- **Turn time limit.** One run of the Model Turn has the limit `turnTimeLimitMillis` (90 seconds) for all its model calls ([0084](../decisions/0084-turn-time-limit.md)).
+- **Turn time limit.** One run of the Model Turn has the limit `turnTimeLimitMillis` (90 seconds) for all its model calls ([0085](../decisions/0085-turn-time-limit.md)).
   - At the limit, code stops the running model call. It starts no new model call.
   - A tool call that is running ends under its own limit. So a Turn can pass the limit by that time.
   - The limit acts only on a model call that runs or starts after the deadline. A tool call that ends the last allowed step is not such a call. That Turn fails with `step_limit`, as the step limit says.

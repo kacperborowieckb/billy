@@ -30,4 +30,6 @@ The tool also passes a `CodeRabbit` check that ended as skipped or neutral, whic
 
 ## After merge
 
-No post-merge check yet: no production Instance exists (#190). Add a running-version check here when one does.
+The repository owner's production Instance exists and is in use. Deploys stay the repository owner's decision: an agent deploys only when the repository owner asks it to.
+
+No post-merge check or running-version check exists yet. #431 adds one and then rewrites this section.
