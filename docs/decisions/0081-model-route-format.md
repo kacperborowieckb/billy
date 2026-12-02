@@ -1,0 +1,38 @@
+# 0081: Each model route has a format, and a Claude route uses the Anthropic format
+
+Status: accepted
+
+Date: 2026-12-02
+
+This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034](0034-architecture-review-changes.md). All their rules stay in force: all model calls go through AI Gateway, `MODEL_ROUTES` is the one model configuration, and the billing mode is part of the Model Credentials.
+
+## Decision
+
+- **A route has a format.** Each route of `MODEL_ROUTES` names its `format`: `openai` or `anthropic`. There is no default format, as there is no default route.
+- **`openai`** calls `<AI_GATEWAY_URL>/chat/completions` with the OpenAI chat format, as before. It is the format of Workers AI models such as DeepSeek V4.1 Flash. Its `reasoningEffort` is `none`, `low`, `medium`, or `high`, sent as `reasoning_effort`.
+- **`anthropic`** calls `<AI_GATEWAY_URL>/messages` with the Anthropic Messages format, with the same token (`Authorization: Bearer`) and the same AI Gateway headers. Its `model` is the AI Gateway name, for example `anthropic/claude-sonnet-5.5`. Its `reasoningEffort` is `low`, `medium`, or `high`, sent as `output_config.effort`. `none` is refused, because the current Claude models do not turn thinking off. Each request asks for automatic prompt caching (top-level `cache_control: {type: "ephemeral"}`) and sends no `x-api-key`. A request with no output limit of its own sends `max_tokens` 16,000.
+- **Billing stays one setting.** `MODEL_BILLING: "byok"` makes AI Gateway use the stored provider key for every route. A Workers AI model still answers with `cf-aig-no-wholesale: true` (live check, 2026-12-02), so a table can mix an `anthropic` route on the Operator's key with an `openai` Workers AI route.
+
+## Why
+
+The repository owner wants to run Billy on the monthly Claude API credit of their Claude plan. That credit pays only for direct Claude API calls, which AI Gateway makes with the stored key (BYOK).
+
+A live check on 2026-12-02 through the gateway `assistant` with the stored key showed:
+
+- On `/chat/completions`, a Claude model never used the prompt cache: two identical calls of 16,420 input tokens read 0 cached tokens, also with a `cache_control` part in the system message.
+- On `/messages`, the second identical call read 16,418 of 16,420 input tokens from the cache.
+- A Billy request through this provider code, with a tool call and two Turns of about 10,000 input tokens each, read about 99% of its input from the cache from the second model call on.
+
+Without the cache, Claude Sonnet input costs about 20 times as much, so a Claude route on the OpenAI format would spend the credit fast. The Anthropic format also carries `effort` and the thinking blocks of a tool loop in the form that Claude expects.
+
+The 128,000 tokens that the AI SDK provider sends as `max_tokens` for a Claude model with no limit can hit the output token rate limit of a new Claude API account, which counts `max_tokens` when a request starts. 16,000 is enough for a reply, and Compaction keeps its own lower limit.
+
+## Known limits
+
+- AI Gateway names the newest Claude models with a dot (`anthropic/claude-sonnet-5.5`). The dashed name (`anthropic/claude-sonnet-5-5`) answers `Model not found`. The AI SDK provider does not know the dotted name, so it uses its generic settings for a current Claude model.
+- No Eval ran with a Claude route. The repository owner paused paid Evals while Billy runs on the Claude credit.
+
+## Revisit if
+
+- AI Gateway adds prompt caching to `/chat/completions` for Claude models.
+- A Claude reply needs more than 16,000 output tokens, or the rate limit of the account allows a higher default.

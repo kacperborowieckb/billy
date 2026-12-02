@@ -46,9 +46,21 @@ const runFakeEval = (
           aiGatewayUrl: fakes.aiGatewayUrl,
           aiGatewayToken: "local-eval-token",
           modelRoutes: {
-            primary: { model: "fake-agent-model", reasoningEffort: "none" },
-            secondary: { model: fakeJudgeModel, reasoningEffort: "low" },
-            reviewer: { model: "fake-agent-model", reasoningEffort: "low" },
+            primary: {
+              format: "openai",
+              model: "fake-agent-model",
+              reasoningEffort: "none",
+            },
+            secondary: {
+              format: "openai",
+              model: fakeJudgeModel,
+              reasoningEffort: "low",
+            },
+            reviewer: {
+              format: "openai",
+              model: "fake-agent-model",
+              reasoningEffort: "low",
+            },
             tasks: {
               reply: "primary",
               scheduled_task: "primary",

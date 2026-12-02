@@ -33,14 +33,17 @@
     "WEB_SEARCH_PROVIDER": "ceramic",
     "MODEL_ROUTES": {
       "primary": {
+        "format": "openai",
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
         "reasoningEffort": "high",
       },
       "secondary": {
+        "format": "openai",
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
         "reasoningEffort": "high",
       },
       "reviewer": {
+        "format": "openai",
         "model": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
         "reasoningEffort": "high",
       },
