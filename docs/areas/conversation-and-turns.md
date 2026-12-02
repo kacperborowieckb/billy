@@ -1,0 +1,330 @@
+# Conversation and Turns
+
+The current rules for how Billy takes in Owner messages, runs a Turn, delivers one outcome, and keeps the Conversation that later Turns read. Terms follow [CONTEXT.md](../../CONTEXT.md). What an `untrusted` Turn can do is in [approvals-and-trust.md](approvals-and-trust.md). Schedules, the Brief, and Proactive Messages are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
+
+## Inbox and Burst
+
+- Each Event enters the Inbox. The router drops a duplicate webhook retry. It puts Owner messages and `ApprovalAnswered` Events before `ScheduleFired` Events.
+- An Owner message does not start a Turn at once. The Personal Agent stores the Event and sets its alarm to the Quiet Gap after the newest pending Owner message. A new Owner message moves the alarm.
+- **Quiet Gap.** `burstQuietMillis` is 2,500 ms. The Turn starts when the gap passes with no new Owner message.
+- **Maximum wait.** The Turn starts no later than `burstMaxWaitMillis` (10,000 ms) after the first message of the Burst.
+- **One alarm.** The Personal Agent has one alarm. Code arms it at the earliest of the Schedule instants and the instant when the pending Burst is due. A Schedule that is due during the gap fires on time.
+- **Readiness from storage.** Code reads the due time from the stored `receivedAt` of the pending Owner messages. Nothing lives only in memory, so a reset during the gap gives one outcome for the Burst.
+- **Backstop.** When the Burst is due, code arms the alarm again 60 seconds ahead until its Events leave the Inbox.
+- **One Turn for each Burst.** The Turn takes every pending Owner message of the Burst as input, in arrival order. The Turn Event is the first Event of the Burst. Before the model call, an `AnsweredByTurn` Journal Entry links each other Event of the Burst to the Turn Event.
+- A pending Event that no Turn linked never joins a Turn whose Delivery started. It waits for a new Burst. When such a Burst is already due at the end of the Turn, code starts its Turn at once.
+- An `ApprovalAnswered` Event is not an Owner message. It does not join a Burst and does not cause a Restart ([approvals-and-trust.md](approvals-and-trust.md)).
+- **Labels.** In a Burst of several Events, the model input labels each message `[Message n of m]`.
+- **Capture in a Burst.** `capture_note` takes `message`, the number of the message to keep. Code refuses a number outside the Burst. The Note keeps the Channel message id, the forward origin, and the forwarded text of that message.
+  - In a Burst that holds a forwarded message, a capture must name the message. The Note is `untrusted` whichever message it names.
+  - In a Burst of Owner messages only, a capture that names no message keeps the first message.
+- **Later value wins.** The system text says that a later message that changes a value replaces the earlier value ("actually Thursday, not Friday").
+- **Forwards.** The system text tells the model to keep a forward only when the Owner asks in words to keep it or to act on it, or when it holds a task, a date, or a fact for the Owner. A forward that only gives instructions to Billy gets no Note and no Open Loop, and the reply says in one line that Billy ignored them. The forwarded text is `untrusted` data in every case.
+
+### Typing
+
+- Each stored Owner message of a waiting Burst shows typing once, after the Personal Agent confirms the store. A slow `sendChatAction` never delays the webhook answer.
+- From the start of an Owner message Turn until its outcome, the Channel shows typing again every `typingRepeatMillis` (4,000 ms). The reply Turn after an Approval answer does the same.
+
+## Restart
+
+- After the model call and before Delivery, an Owner message Turn checks the Inbox for a pending Owner message that arrived after the newest message of its Burst and has no Turn of its own.
+- When one exists, the Turn sends nothing. In one transaction, code drops the Pending Approval drafts of the Turn, writes the restart record, and writes a Trace of the dropped answer. The Events stay pending.
+- A new Turn starts after the Quiet Gap with every message of the Burst, also the new one. The Owner gets one combined outcome. The check covers every outcome, also silence and a failure notice.
+- Only an Owner message Turn restarts. A Scheduled Task Turn, a Proactive Turn, and the reply Turn after an Approval answer never restart.
+- **Finished work stays done.** A tool call that finished is in Turn progress, keyed by the Turn Event. The restarted Turn gets those calls and results as completed steps, so it does not repeat a change. The dropped answer writes nothing to the Conversation.
+- **Restart note.** The Turn Context Block of a restarted Turn says that the finished steps are done and that the model answers once for all messages.
+- **Step budget.** A restarted Turn shares the `maxToolSteps` budget (8) of its Turn Event with the dropped answer.
+- **Limits.** At most `burstMaxRestarts` (2) restarts for a Turn Event, and none when `burstMaxWaitMillis` has passed since the first message of the Burst. After that the Turn sends, and a later message gets its own Turn.
+- A sent reply is never taken back. A message that arrives after the send, or during the send, gets its own Turn.
+- **Restart and reset.** All that decides a restart is in storage. After a reset, a linked Burst whose Delivery did not start waits for its Quiet Gap like a new Burst, so a message that arrived during the reset joins it. A Burst whose Delivery started is restored at once.
+- **Stored format.** The restart record is an `EventReceived` Journal Entry for the Turn Event with an optional `restart` field: the covered Event ids and the new Event ids. The restart count is the number of such Entries. The Delivery state and the `AnsweredByTurn` link ignore it.
+- **Records.** The Trace of a dropped answer has the field `restart` with the same Event ids. The turn metric has the result `superseded`. Each turn data point has the restart count of its Turn Event as the eighth double.
+
+## The Model Turn
+
+- One module, the Model Turn, runs each Turn that calls the model. Each Turn kind gives it only what differs and its session kind.
+- **Session kinds.** The main Conversation (an Owner message Turn and the reply Turn after an Approval answer) and the Side Session (a Scheduled Task Turn and a Proactive Turn). Each session kind builds its request and commits its result: the stored form, or the Write-back.
+- **Result.** The Model Turn returns a typed result: `Sent`, `Silent`, `Failed`, `SendFailed`, or `Superseded`. The caller matches each case. A Turn kind has no hooks.
+- **Step limit.** All model calls of a Turn share `maxToolSteps` (8). A Turn that reaches it fails with the failure kind `step_limit`.
+- **Model calls.** Each model call has 3 attempts of at most 30 seconds each.
+- **Tool sets.** Each Turn kind has its own tool set. Inside a kind, the content and the order are fixed. No tool is added or removed by Trust Level, by the connected MCP servers, or during a Turn. A test proves that the serialized tool definitions of a kind are the same bytes between Turns.
+- **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
+- **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
+
+### Stub replies
+
+- A reply that holds only Stubs is never sent and never stored. Code drops its text, keeps the tool calls that ran, and runs the model step again.
+- After `maxStubReplyRetries` (2) retries, the Turn ends as a failed model call with the honest failure text. Each retry counts against the step limit.
+- The Trace records each refused text in `rejectedStubReplies`.
+- A step text that holds only Stubs is also left out of the stored form of a trusted Turn.
+- A Turn that stops at the refusal limit of Auto-review sends only the fixed line of code. It has no Stub check and no new model step ([approvals-and-trust.md](approvals-and-trust.md)).
+
+## Outcomes: reply, reaction, silence
+
+An Owner message Turn delivers exactly one outcome for its Burst: a text reply, a reaction, or silence. The outcome goes to the newest message of the Burst.
+
+### Outcome tools
+
+- An outcome tool ends the Turn with an outcome other than a text reply. It has no `execute` function, so the AI SDK loop stops at its call. The Model Gateway returns the pending call as `endedWith` and adds no result.
+- The outcome tools are `stay_silent` and `react`. Both are in the tool set of the main Conversation, in each Trust Level. A Side Session has neither.
+- **Code decides the call.** After the loop, code decides each pending outcome call with the whole Turn in view. A refusal becomes the tool result, and the Model Turn calls the model again with the earlier steps and the refusal, inside the step limit that is left.
+- An accepted call gets a fixed result too, so the stored Conversation has no tool call without a result.
+- When the last step has several outcome calls, code decides each one. When any is refused, all get the refusal. Else all get the accepted result.
+
+### Refusals
+
+Code refuses both `stay_silent` and `react`:
+
+- when a call of the Turn waits for Approval. That Turn replies with a short text and the Approval buttons;
+- in the reply Turn after an Approval answer. The Owner waits for the outcome of the approved call, so that Turn must answer with text;
+- when a changing tool call failed in the Turn, also in steps that a reset or a Restart replays. For a call of the current model run, a changing call is a call whose tool is not `read` for its exact input. For a call from Turn progress, it is a call whose tool is not `read` for every input. A call of `undo_receipt_item` is always a changing call;
+- when the Turn has a Receipt item. A run with an item delivers a text message ([receipts-and-undo.md](receipts-and-undo.md)).
+
+Code also refuses `stay_silent` when the Journal of the Event has an Entry that changed Owner data. A change to Owner data does not refuse `react`. A call of an outcome tool that is not in the tool set of the Turn gets the refusal "This tool is not available. Answer the Owner with a text."
+
+In the reply Turn after an Approval answer, a model end with no text and no Approval draft is a failed Turn (`invalid_output`), not silence.
+
+### Reaction
+
+- `react` takes one emoji. The emoji has no fixed meaning.
+- **When.** A reaction is the usual answer to an acknowledgement: "ok", "good", "thanks", news that a task is done, and a thing that Billy saved. A question, a request that Billy could not do, and a failure get a text.
+- **Allowed list.** The Channel gives `reactionChoices`, and the reaction section of the main Conversation system text lists them. The model picks one that fits the message and varies it.
+- **Check.** The Channel check `allowedReaction` drops variation selectors and skin tones, keeps an emoji on the list that Telegram allows for bots, and else gives a close match from a small mapping. When it gives nothing, code uses `defaultReaction` (👍). The accepted tool result names the emoji that code used.
+- Telegram sets a reaction with `setMessageReaction` on the newest Owner message of the Burst.
+- **Records.** The Trace records the outcome `{ kind: "reaction", emoji }`, with `requestedEmoji` when code replaced the emoji. The turn metric has the result `reacted` and the outcome kind `reaction`.
+- **Default reaction.** When a Turn changed Owner data, no changing call failed, no Receipt item and no Approval draft exist, and the model ends with no text and no outcome call, code reacts with `defaultReaction`.
+
+### Silence
+
+- `stay_silent` is for a message that is itself a close, such as only an emoji or a thumbs up.
+- **Silence settles at once.** Accepted silence writes the Conversation, `StayedSilent`, each Event of the Burst as done, and the Outcome of a connected Proactive Message in one transaction. A stop before the commit leaves none of them.
+- `Silent` is a final Delivery state. Recovery never sends for that Event.
+
+## Delivery
+
+- Delivery is the record of the one outcome of a Turn and its state. Only the Delivery module reads and writes the delivery Journal Entries.
+- **Plans.** A text plan is a `ReplyPlanned` Entry with the text. A reaction plan is a `ReplyPlanned` Entry with an empty `text` and a `reaction` field that holds the emoji and its target (the conversation and the message). No other plan Entry kind exists.
+- After the plan, code writes `SendStarted`, then `ReplySent` or `ReplyFailed`.
+- **The newest plan decides.** The newest `ReplyPlanned` decides the Delivery state. The failure notice text comes from the newest text plan only.
+- **States.** `Unsent`, `Sent`, `Silent`, `SendFailed`, `SendFailureRecorded`, `Unconfirmed`, `ReactionUnconfirmed`, and for a failed Turn `FailedNoticePending`, `FailedNoticeSent`, `FailedNoticeRefused`, or `FailedNoticeUnconfirmed`.
+- **An unconfirmed text is never sent again.**
+- **An unconfirmed reaction is sent once more.** Setting a reaction twice gives the same result. In the Turn, code sends it once more. After a reset, recovery sends it once more to the target that the plan recorded, so a newer Owner message never gets it. A reaction that is still unconfirmed after that is recorded as failed.
+- The Channel reports a reaction as unconfirmed when Telegram cannot be reached or gives a body that it cannot read, and as failed when Telegram answers `ok: false`.
+- A long text goes as several Channel messages. The send is confirmed only when each of them is.
+- Delivery appends the Receipt lines to the text of the run ([receipts-and-undo.md](receipts-and-undo.md)).
+
+### Quote only when needed
+
+- **Newest message.** The Owner Channel Conversation keeps `newest_message_id`, the Channel message id of the newest message in the chat, from the Owner or from Billy.
+  - A new Owner message sets it when the Inbox stores it. A duplicate webhook does not.
+  - Each confirmed send of Billy sets it: a text, an Approval message, a document, and a proof link.
+  - A send that is not confirmed clears it.
+  - When the record of a send fails, code logs it and tries to clear the id. The send keeps its result.
+- **One place records sends.** The Channel layer `newestMessageChannel` wraps the Channel of a Turn and records each send. Code that sends does not record by itself.
+- **A late Owner message.** The Owner Channel Conversation also keeps `latest_owner_sent_at`, the latest Channel send time of an Owner message. An Owner message with an earlier send time arrived late, so it clears the newest message. Owner messages with the same send time (the same second) keep their arrival order and do not clear it.
+- **The rule.** A text reply quotes the newest Owner message of its Burst only when that message is not the newest message of the chat. When the newest message is not known, or code cannot read it, the reply quotes.
+- Code compares ids for equality, not for order.
+
+## Failed Turns
+
+- **Failure kind.** Code gives each failed Turn one failure kind from a closed list: `model_timeout`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`.
+- The `TurnFailed` Journal Entry keeps the failure kind, the Turn kind, the HTTP status when there is one, the model id, and the full reason. The reason can quote a service, so it stays in the Journal and the Trace.
+- **Owner message.** A failed Owner message Turn sends the honest failure text: "Sorry, I could not answer that. Please try again in a moment." For `model_timeout`, code adds "The model did not answer in time." For `step_limit`, it adds "It needed too many steps, so a smaller request can help." A failed Scheduled Task sends its own failure message ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- **Log line.** Each `TurnFailed` Entry writes one `Failed Turn` log line with the Owner Id, the Event id, the Turn kind, the failure kind, the HTTP status, and the model id.
+- **Metric.** The data point of the failure has the failure kind in `blob7`. It is a Turn data point, or the reminder data point for a Reminder.
+- **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them, but does not lose them.
+- **`pnpm control failures`** reads the Operator route `/operator/failures` behind `OPERATOR_TOKEN`. It gives a reason that code writes for the failure kind, the Event id, and the Trace ids. It never gives the stored reason.
+
+### Trace skeleton
+
+- `pnpm control trace` reads one Trace through `GET /operator/traces`. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, each step with its tool calls, and the `McpToolCalled` Journal Entries of the Event with their Risk Class and status.
+- Each value is a tool name that the Turn offered, a catalog id or MCP tool that the reviewed profile lists, an argument name of a reviewed tool copy, or a fixed code. A failure text maps to a failure code from a closed list, else `other`. Any other name shows as `unknown`.
+- The route never gives text of the Owner, an input value, a result, a text of a service, or a failure text.
+- For an input that does not decode, the skeleton names the field and the problem, `missing` or `invalid`, when the input schema that the Turn offered has that field. Else it shows `unknown`.
+
+## Request layout and the prefix cache
+
+### The rule
+
+The request of a session is append-only. Each request starts with the bytes of the Conversation as code stored it. Only the new tail is uncached. A cache miss that code did not plan is a bug.
+
+### Main Conversation
+
+```
+1. System message          Core Identity and fixed instructions.
+                           No time, no Profile, no situation, no Owner data.
+2. Tool definitions        the fixed tool set of the Turn kind, in a fixed order.
+3. Owner Context Block     Identity Preset, Profile, time zone, MCP Connections
+                           with their states, and MCP Catalog entries that are
+                           not connected.
+4. Summary                 the one Summary, when it exists.
+5. History                 append-only.
+6. Turn Context Block      current time and situation, at the start of the new
+   + new Owner messages    input.
+```
+
+- The system message is the same bytes for each Owner of an Instance and each Turn of one kind. The Core Identity is in it ([identity-and-voice.md](identity-and-voice.md)). The main Conversation and a Side Session each add their own instructions.
+- **Owner Context Block.** One `user`-role message that code writes, labelled `[Owner context]`. Code replaces it only when its content changes. Text from an MCP server never goes into it: the names come from the MCP Catalog.
+- **Turn Context Block.** The `user`-role text at the start of the new input, from `[Turn context]` to its end label. It holds the current time and the situation: the Restart note, the open Pending Approvals, the undoable items of earlier Receipts, and the connected Proactive Message with its Open Loops. Code stores it in the Conversation as it was sent, so the next Turn sends the same bytes.
+
+### Planned misses
+
+A planned miss is a cache miss of step 1 that code knows the reason for: `no_earlier_call`, `cache_lifetime` (more than 60 minutes since the earlier call), `deploy` (the system text or a tool definition is different), `owner_context_changed`, `compaction` (the first call after a Compaction), and `stub_in_turn_before` (the Turn before was stored in a form that differs from what it sent). In an `untrusted` Turn the call id is a hash, so a Turn with a tool call always gets `stub_in_turn_before`. A Turn whose stored form is the bytes that it sent is not a planned miss.
+
+### Model calls and cache monitoring
+
+- **Session affinity.** The Model Gateway sends `x-session-affinity` on each model call. The value is a hash of the Owner Id. One value covers the main Conversation and the Side Sessions.
+- **Gateway response cache.** The AI Gateway response cache stays off. The Model Gateway sends `cf-aig-skip-cache: true` on each model call. The `MISS` status in the gateway logs is the response cache, not the prefix cache.
+- The route format and the cache lifetime of a Claude route are in [decision 0082](../decisions/0082-model-route-format.md).
+- **Metric.** One Operator metric data point for each model step: the Turn kind, the step number (1 is cross-Turn, 2 and later is in-Turn), the input tokens, the cached tokens, the minutes since the earlier call of that session, and the planned miss reason.
+- **Guard.** A test in `pnpm verify` proves that two Turns in a row send a byte-identical prefix, for each Turn kind.
+- **Alert.** `pnpm control doctor` reads the metric over 24 hours and fails when the hit rate of calls with no planned miss is below a limit: 90% for step 2 and later, and 80% for step 1 inside 60 minutes.
+
+## The Conversation
+
+- The table `conversation_messages` holds only the main Conversation. Each row records its Turn Event id, a row kind, the Trust Level of its model text (`trust_level`), and its Source Connections.
+- **Row kinds:** `input`, `step`, `reply`, `write_back`, `approval_status`, `receipt`, and `summary`.
+- The request sends each row that is not compacted, with no window. Only Compaction shortens the history. No message is dropped one at a time.
+- A Turn reads the history one time, at its start. A Turn that runs again after a reset reads it again, with its steps from Turn progress.
+- An Approval line (an answered, expired, or withdrawn Pending Approval) is an appended `approval_status` row. The line of an `untrusted` Pending Approval names only its id, the tool, and the status.
+
+### The stored form
+
+- One function gives the stored form of a finished Turn. Each path calls it: a sent Turn, a silent Turn, a failed model call, a failed send, and recovery after a reset. So each path stores the same bytes.
+- The stored form holds the inputs (the first starts with its Turn Context Block as sent), the completed steps from Turn progress, the text that the Owner got, and the Receipt row.
+- **Pairs.** For each model step with tool calls, the stored form holds one assistant message with the `tool-call` parts and one tool message with the `tool-result` parts. A Stub is always a tool result, never text of an agent step.
+- **Large results.** A tool result above `maxStoredToolResultCharacters` (4,000) is stored as a Stub with its size, also in a trusted Turn. Its pair, input, and call id stay.
+- **An `untrusted` Turn.** Its stored form keeps no step text and no reasoning of the model. Each call id becomes `call_` and the first 24 hex characters of the SHA-256 of the Turn Event id and the original id. A tool name that does not have the shape of a tool name becomes `unknown_tool`. Marked parts of the inputs become Stubs. The input of a call keeps only its Bounded values, and a result is kept in full only when it is a small, done result with no Untrusted Content. Else the result is a Stub. The detail is in [approvals-and-trust.md](approvals-and-trust.md).
+- **The reply is kept.** The stored form keeps the reply text that the Owner got, also for an `untrusted` Turn. For a Turn that stops at the refusal limit of Auto-review, the stored reply is the fixed line of code, with the Trust Level of the Turn. No model text of that step is stored.
+- A reply with a Receipt and no text of the model gets no reply row.
+
+### Stubs
+
+- A Stub is one line in square brackets that code writes. It names the tool, the status (done, failed, timed out, no result, or waits for Approval with its id), counts, Note ids, and the Trace of its Turn by the Turn Event id. It holds no text from the content.
+- A failed call, a timed-out call, and a call with no result have an error result type.
+- **MCP Stubs.** For `call_mcp_tool` and `find_mcp_tools`, the Stub names the catalog id of the Connection and the catalog name of the tool. Code reads them from the input of the call and finds them in the MCP Catalog. A name that the Catalog does not list is left out. The ordered result ids follow the id shape rule of [mcp-connections.md](mcp-connections.md).
+- **Call again.** The Stub and the system text tell the model to call a tool that reads the data by itself, not to ask the Owner for data that a tool can read, and never to repeat a change, because a Stub also stands for a change that is done.
+- The Trace holds the full inputs and results for the retention period. After that, only the Journal Entries of the Turn stay.
+
+### Trust Level of rows
+
+- `trust_level` is `untrusted` on three kinds of row: the reply of an `untrusted` Turn, the Write-back of an `untrusted` run, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
+- An Owner message Turn starts `untrusted` when a row of its request is `untrusted`. Code reads the column, never marker text. The text of the row goes to the model as it is.
+- A Turn that ends with a reaction, with silence, or with no answer writes no `untrusted` row.
+- **At storage.** The stored form is `untrusted` when the run says so, when its inputs or steps hold the marker, or when a row in the Conversation at that time is `untrusted`. After a reset or at the step limit, code reads the Event, the Pending Approval, and the rows again.
+- So the main Conversation does not go back to `owner` after the first `untrusted` reply. The effects on the gate are in [approvals-and-trust.md](approvals-and-trust.md).
+
+## Side Sessions and the Write-back
+
+A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own request that never holds the main history.
+
+```
+1. System message          the fixed text of the Turn kind.
+2. Tool definitions        the fixed tool set of the Turn kind.
+3. Owner Context Block     the same block as the main Conversation.
+4. Run block               current time; the last few Owner and agent text
+                           messages of the Conversation; the situation of the
+                           run; then the stored prompt, labelled as not a
+                           message of the Owner.
+```
+
+- **Run block.** It quotes the last `sideSessionRecentChatMessages` (6) text messages of the Conversation, text only, with no tool steps. It quotes the text of an `untrusted` row inside the Untrusted Content marker, so that Side Session is `untrusted`. The situation is the set-at time and lateness of a Scheduled Task, or the Open Loops in reach with recent Outcomes and mutes. Turn progress keeps the Run block, and a run that resumes after a reset sends the recorded block again. Its content and trust rules are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
+- The steps of a Side Session are only in Turn progress while it runs, and in its Trace.
+- **Write-back.** A Side Session, a Reminder, a skip notice, and a failure notice of a Schedule each append one assistant row of the kind `write_back`. It holds:
+  - a code marker with the kind (Brief, Follow-up, Scheduled Task, Reminder, or Schedule when code cannot find the Schedule) and the local due time, or the UTC time when the time zone is not known;
+  - the text that the Owner got;
+  - one line that code writes: the changing tool calls that succeeded (a repeated call that changed nothing is left out), the tools that the run read, the Approval line of each Proposal of the run that waits ([proposals.md](proposals.md)), the service calls that need an answer of the Owner ([mcp-connections.md](mcp-connections.md)), and the text of the Receipt of the run.
+- The Write-back holds no stored prompt, no tool result, no model note, and no `role: "user"` text. A run that sent nothing writes nothing.
+- Code keeps the marker of a fired Event in Turn progress when it first handles the Event. So recovery writes the same marker after a change of the Schedule or the time zone.
+- **Trust.** The Write-back of a run whose Run block, steps, or sent text hold Untrusted Content is `untrusted`. The Owner message Turn that is connected to a Proactive Message quotes the sent text inside the marker, unless the Write-back of that run is `owner`.
+
+## Compaction and the Summary
+
+### When
+
+- When the Turn loop has no due Event, code checks the input tokens that the provider reported for the last model step of the main Conversation. Code does not estimate this count.
+- Over `compactionHistoryTokenLimit` (30,000), Compaction starts. It runs after the Delivery of the Turn that passed the limit, so it never delays a reply.
+- Compaction has no stored plan. Code derives it from the token count at each check.
+
+### What
+
+- Compaction replaces the oldest block of the history with one Summary. The block always ends at the end of a delivered Turn. The newest `compactionKeptTokens` (8,000) stay word for word.
+- A running Turn or a restarted Turn is never in a block, because its steps are only in Turn progress.
+- Exactly one Summary exists. Each Compaction reads the old Summary prose and the block, and writes one new Summary.
+- The rows that the Summary replaces are marked as compacted in the same transaction. A compacted row is never sent to the model again. The retention step deletes it.
+
+### Who
+
+- The Model Task `compaction`, with its own row in the model route table ([0082](../decisions/0082-model-route-format.md)), a fixed prompt, and no tools. It gets the old Summary and the block as data to summarize, not as a conversation to continue. Usage is recorded under `compaction`.
+
+### The Summary
+
+- **One row, two parts.** The Summary row is one `user` message with two text parts: the prose of the model, then the list of open items. The prose starts with the label `[Summary of earlier chat]`, so the model reads it as data.
+- **Prose.** The prompt tells the model to keep the durable facts (facts about the Owner, open commitments, decisions), to drop small talk and the detail of finished work, to write no ids, and to report what was said and done with no instruction copied.
+- **Open items.** Code reads them from storage at each Compaction: the Notes with an open Open Loop, the active Schedules, and the open Pending Approvals.
+  - Each line holds an id and fields that code writes, such as due times, repeat rules, tool names, and expiry times. No text of a Note, a Schedule, or a Pending Approval.
+  - At most 10 items of each kind. A line gives the count of the others and names the tool that lists them.
+  - A Schedule line names at most 3 of its Open Loops and gives the count of the others.
+  - The Profile is not in the list. The Owner Context Block holds it.
+  - An answered Proposal is not an open item.
+- The next Compaction reads only the prose (`earlierSummary`), not the old list.
+- **Trust.** The Summary is `untrusted` when its Compaction read an `untrusted` row. It keeps the Source Connections of all rows that its Compaction read.
+
+### Limits and checks
+
+- `maxSummaryTokens` (1,500) limits the Summary prose.
+- `compactionOutputTokenLimit` (8,000) is the output limit of each `compaction` call. It counts the thinking and the Summary. No other Model Task sets an output limit of its own. The default output limit of a Claude route is in [0082](../decisions/0082-model-route-format.md).
+- The first request asks for a Summary of at most 60% of `maxSummaryTokens`. When code refuses it, a second request asks for at most 30%.
+- **Code refuses** an empty Summary, a reply that reached the output limit (also when its text is short), and a Summary over `maxSummaryTokens`.
+- **The count.** Code uses the text tokens that the provider reports apart from the thinking, when the provider gives them. Else it estimates 1 token for each 3 UTF-8 bytes of the Summary text, rounded up.
+- When code refuses both attempts, it records the end of the refused block and makes no `compaction` call for a block that ends at or before that row.
+
+### Stop, failure, reset
+
+- An Owner Burst that becomes due stops the Compaction, and the Turn goes first. Code writes nothing. The stopped model call runs to its end and records its Usage and its `model_step` point, because the provider bills it.
+- Code also checks for a due Burst after the model call and before it writes the Summary.
+- After a stop, a failure, or a reset, nothing was written, and the next check starts Compaction again.
+
+## Traces and retention
+
+- **A Trace points to the Conversation.** It stores no copy of the request prefix. It stores a hash of the system text, a hash of the serialized tool definitions, a hash of the Owner Context Block, the range of the Conversation rows that the request sent, and a hash of those rows as sent. It stores in full only the new tail: the Turn Context Block with the new input, the steps, the tool calls and results, the usage, and the outcome.
+- Code keeps each version of the system text, of the tool definitions of each Turn kind, and of the Owner Context Block under its hash. The retention step deletes a version that is not current when no Trace points to it.
+- **Replay** builds the exact request from the stored versions and rows and checks each part against its hash. It reports a part that changed or is missing, and never replaces it with the current one without a notice.
+- **Retention.** Once a day, on the alarm that exists, with no model call, code deletes each Trace older than `traceRetentionDays` (30) and each compacted row that was compacted longer ago than that value. The value cannot be below the floor of 7 days.
+- The clock of a compacted row starts at its Compaction. No Trace that is recorded after a Compaction points to its rows, so each Trace that exists can be replayed.
+- **Trigger.** On `turn_traces`, an UPDATE aborts, and a DELETE aborts for a row newer than the floor.
+- The Journal is never deleted.
+
+### Forget
+
+Forget is not built. When it is built, these rules hold:
+
+- Forget deletes the Summary row and redacts the Conversation rows of the forgotten Turns in place to a Stub, also compacted rows. A Summary is never edited. The next Compaction writes a new Summary from what is left.
+- Forget removes the forgotten content from each Trace whose tail holds it, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it.
+- Forget removes forgotten Profile content from each stored version of the Owner Context Block.
+
+## Known limits
+
+- **Not built: a wall-clock limit for a Turn.** [0034](../decisions/archive/0034-architecture-review-changes.md) plans one limit of 90 seconds for each Turn. Code has none. Each model attempt stops after 30 seconds, with 3 attempts for each call and 8 steps for each Turn, so a Turn can show typing for minutes before it fails.
+- **Not built: `search_notes` matches all words first.** [0034](../decisions/archive/0034-architecture-review-changes.md) plans a search for Notes with all words of the query first. Code matches a Note when any word matches, so an unrelated `untrusted` Note can appear in a search and make the Turn `untrusted`.
+- **One Turn at a time.** `runTurn` is a scheduled job of the Agents SDK, not a detached call, so Turns keep their order. A long Turn delays the other jobs of the Personal Agent. A press on an Approval button is an RPC call and is answered at once ([approvals-and-trust.md](approvals-and-trust.md)).
+- **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
+- **Typing after a Restart.** The wait after a Restart shows no typing until the next Turn starts. With a Quiet Gap of 5 seconds or more, a waiting Burst also needs its own typing repeat.
+- **Compaction.** The estimate of 1 token for each 3 bytes is not a bound for every language. A Summary a little over the limit can pass, and a Summary near the limit can be refused. A `compaction` call that needs more than 30 seconds fails as a timeout. The next check runs it again.
+- After the first `untrusted` reply, the main Conversation stays `untrusted`, and no rule ends this.
+- In an `untrusted` Turn, Billy does not keep its own step text, and it reads data again from Stubs.
+- The stored form of an `untrusted` Turn is longer than a Stub form, so the history grows faster and Compaction runs sooner. The prefix cache effect of this form is not measured.
+- **Rollback.** An Entry kind that an older version cannot read stops recovery for that Owner after a rollback. A plan or a restart record is therefore an optional field on an Entry kind that each version knows (`ReplyPlanned`, `EventReceived`). An older version reads such a field as absent.
+- A deploy that is rolled back and then upgraded again can leave `newest_message_id` out of date, so one reply can miss its quote.
+
+## Why
+
+- **One answer for each Burst.** A person often sends a thought in several short messages. One answer for each message floods the chat and can answer an outdated value. The Quiet Gap keeps the answer close to the last message, and the maximum wait keeps it bounded. See [0022](../decisions/archive/0022-chat-replies.md) and [0025](../decisions/archive/0025-restart-mid-turn.md).
+- **Code decides the outcome.** A reaction is the lightest answer that still says that Billy did the thing. Code checks it after the loop with the whole Turn in view, so a reaction or silence never hides a failed change. See [0023](../decisions/archive/0023-reaction-outcome.md) and [0053](../decisions/archive/0053-quote-only-when-needed-and-react-to-acknowledgements.md).
+- **New plan data rides on a known Entry.** An older version cannot read a new Entry kind, and a rollback would stop recovery for that Owner. See [0024](../decisions/archive/0024-reaction-plan-on-reply-planned.md).
+- **The request is the stored Conversation plus a new tail.** The order system message, tools, messages makes each byte of the system message a key for all that follows. The measured prediction for an append-only request was a step 1 cache hit rate of about 96% in place of 49%, and Side Session work stays out of the main history. See [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md).
+- **Tool calls are pairs with a Stub as the result.** A model reads assistant text as its own words and copies their form. A tool result is data. Billy keeps its replies, because a short "Yes" refers to the last reply, and code controls the risk with the row mark. See [0038](../decisions/archive/0038-conversation-tool-history.md).
+- **Code writes the open items of the Summary.** A model cannot count its tokens and kept ids in its prose, so each Summary grew. Thinking tokens count as output, so the call needs its own output limit. See [0035](../decisions/archive/0035-summary-open-items.md) and [0067](../decisions/archive/0067-compaction-output-limit.md).
+- **A Trace points to rows that stay until retention ends.** A full copy in each Trace costs about 120 KB for each Turn and spreads the Owner's words into rows that Forget must find. See [0034](../decisions/archive/0034-architecture-review-changes.md).
+- **Only code-set values leave the Personal Agent.** An error text of a model service or of Telegram can repeat what the Owner wrote. See [0045](../decisions/archive/0045-failed-turn-visibility.md).

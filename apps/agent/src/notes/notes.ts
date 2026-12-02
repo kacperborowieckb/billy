@@ -13,7 +13,7 @@ import { normalizeNoteText } from "./note.ts";
 import type { NoteSource, NoteSourceLocation, TrustLevel } from "./note.ts";
 import {
   bestMatchFirst,
-  ftsMatchOf,
+  ftsMatchesOf,
   matchesQuery,
   notesFts,
 } from "./notes-fts.ts";
@@ -189,16 +189,22 @@ const makeNotes = (ownerId: OwnerId) =>
       query,
       limit,
     }: SearchRequest) {
-      const match = ftsMatchOf(query);
-      if (match === undefined) {
+      const matches = ftsMatchesOf(query);
+      if (matches === undefined) {
         return [];
       }
-      const ranked = yield* database
-        .select({ noteId: notesFts.noteId })
-        .from(notesFts)
-        .where(matchesQuery(match))
-        .orderBy(bestMatchFirst)
-        .limit(limit);
+      const rankedBy = (match: string) =>
+        database
+          .select({ noteId: notesFts.noteId })
+          .from(notesFts)
+          .where(matchesQuery(match))
+          .orderBy(bestMatchFirst)
+          .limit(limit);
+      const withAllWords = yield* rankedBy(matches.allWords);
+      const ranked =
+        withAllWords.length > 0
+          ? withAllWords
+          : yield* rankedBy(matches.anyWord);
       const noteIds = ranked.map((row) => row.noteId);
       if (noteIds.length === 0) {
         return [];

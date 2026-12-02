@@ -52,6 +52,28 @@ requireUnique(
   "primitive IDs"
 );
 
+const isAreaDoc = (path) =>
+  /^docs\/areas\/[a-z0-9-]+\.md$/u.test(path) &&
+  path !== "docs/areas/README.md";
+
+const isDecisionRecord = (path) =>
+  /^docs\/decisions\/\d{4}-[a-z0-9-]+\.md$/u.test(path);
+
+const requireCurrentDoc = (path) => {
+  requirePath(path);
+  assert.ok(
+    isAreaDoc(path) || isDecisionRecord(path),
+    `A primitive doc must be an area doc or a live decision record: ${path}`
+  );
+  if (isDecisionRecord(path)) {
+    assert.match(
+      readFileSync(nodePath.resolve(repository, path), "utf-8"),
+      /^Status: accepted\s*$/mu,
+      `Decision must be current and accepted: ${path}`
+    );
+  }
+};
+
 for (const primitive of primitives) {
   requireText(primitive.id, "Primitive ID");
   requireText(primitive.purpose, `${primitive.id} purpose`);
@@ -60,8 +82,8 @@ for (const primitive of primitives) {
     `${primitive.id} needs code roots`
   );
   assert.ok(
-    Array.isArray(primitive.adrs),
-    `${primitive.id} needs an adrs array`
+    Array.isArray(primitive.docs),
+    `${primitive.id} needs a docs array`
   );
   for (const path of primitive.roots) {
     requirePath(path);
@@ -72,17 +94,8 @@ for (const primitive of primitives) {
       `Code root must belong to a workspace: ${path}`
     );
   }
-  for (const path of primitive.adrs) {
-    requirePath(path);
-    assert.ok(
-      path.startsWith("docs/decisions/") && path.endsWith(".md"),
-      `Invalid decision path: ${path}`
-    );
-    assert.match(
-      readFileSync(nodePath.resolve(repository, path), "utf-8"),
-      /^Status: accepted\s*$/mu,
-      `Decision must be current and accepted: ${path}`
-    );
+  for (const path of primitive.docs) {
+    requireCurrentDoc(path);
   }
 }
 
@@ -126,6 +139,21 @@ assert.equal(
   decisionIndexLines.length,
   `${decisionIndex} lists more records than exist`
 );
+
+const recordNumbersIn = (folder) =>
+  readdirSync(nodePath.resolve(repository, folder))
+    .map((file) => file.match(/^(?<number>\d{4})-.+\.md$/u)?.groups?.number)
+    .filter((number) => number !== undefined);
+
+const archivedRecordNumbers = new Set(
+  recordNumbersIn("docs/decisions/archive")
+);
+for (const number of recordNumbersIn("docs/decisions")) {
+  assert.ok(
+    !archivedRecordNumbers.has(number),
+    `Decision number ${number} is taken by an archived record. Take the next number after the highest live or archived number.`
+  );
+}
 
 const { targets } = readJson("docs/verification/targets.json");
 assert.ok(Array.isArray(targets), "Verification must contain a targets array");

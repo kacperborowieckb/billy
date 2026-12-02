@@ -1,10 +1,10 @@
 # Reviewed Profiles
 
-A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in this folder. It holds only what the Operator decided, and the record of the last draft. `mcpCatalogEntryOf` makes the MCP Catalog entry from it ([decision 0048](../../../../../docs/decisions/0048-reviewed-profile-data-files.md)). A server needs no code of its own. A key that the schema does not know makes the file invalid, so a typing mistake cannot drop a mark.
+A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in this folder. It holds only what the Operator decided, and the record of the last draft. `mcpCatalogEntryOf` makes the MCP Catalog entry from it ([decision 0048](../../../../../docs/decisions/archive/0048-reviewed-profile-data-files.md)). A server needs no code of its own. A key that the schema does not know makes the file invalid, so a typing mistake cannot drop a mark.
 
 ## Fields
 
-The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/0036-mcp-connections.md), "Scope and provider parameters"), and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
+The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/archive/0036-mcp-connections.md), "Scope and provider parameters"), and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
 
 A stored sign-in is bound to the origin (scheme, host, and port) of `serverUrl`. A change of that origin makes each Owner of the entry sign in again (decision 0036).
 
@@ -12,7 +12,7 @@ Each tool has a `name`. The draft writes these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `drafted.annotationRiskClass` | The class that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the class of a call ([decision 0046](../../../../../docs/decisions/0046-annotation-risk-classes.md)). |
+| `drafted.annotationRiskClass` | The class that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the class of a call ([decision 0046](../../../../../docs/decisions/archive/0046-annotation-risk-classes.md)). |
 | `drafted.fingerprint` | The fingerprint of the definition at the last draft. Code does not use it. |
 | `drafted.absent` | The server did not list the tool at the last draft. The other `drafted` values are from the draft before. |
 | `fingerprint` | The pin of a reviewed definition. The draft proposes it for a `read` tool. A pinned definition is trusted. |
@@ -24,15 +24,15 @@ The Operator writes the exceptions. Each is optional.
 | `riskClass`, `riskClassBySelection` | The class of the annotations is wrong for this tool, or for one value of an argument. |
 | `send`, `permissionChange`, `payment`, `deletion` | The call must always ask: it sends to other people, changes permissions, pays, or deletes. |
 | `summary` | The generic Approval line (the tool name and the first two scalar arguments) does not show what the call changes. Otherwise leave it out. |
-| `approvalRead` | The summary names only ids or a time, and a read of the server shows the Owner what the call removes or changes ([decision 0049](../../../../../docs/decisions/0049-owner-summary-from-service-reads.md)). `Titles` reads one title for each id. `Changes` reads one list of changes. `Name` reads the name of the one object that the call changes, and keeps the summary before the name ([decision 0057](../../../../../docs/decisions/0057-calendar-approval-lines-name-the-event.md)). It passes each argument of `optionalReadArgumentOf` only when the call has it. Give the tool a `summary` that always shows the id. `readTool` must be a pinned `read` tool of the profile. The other texts are fixed words of the line. |
+| `approvalRead` | The summary names only ids or a time, and a read of the server shows the Owner what the call removes or changes ([decision 0049](../../../../../docs/decisions/archive/0049-owner-summary-from-service-reads.md)). `Titles` reads one title for each id. `Changes` reads one list of changes. `Name` reads the name of the one object that the call changes, and keeps the summary before the name ([decision 0057](../../../../../docs/decisions/archive/0057-calendar-approval-lines-name-the-event.md)). It passes each argument of `optionalReadArgumentOf` only when the call has it. Give the tool a `summary` that always shows the id. `readTool` must be a pinned `read` tool of the profile. The other texts are fixed words of the line. |
 | `resultIds` | A `read` tool whose result ids the Stub keeps, and that the Personal Agent keeps for `idArguments`. It needs `riskClass` `read`. |
 | `idArguments` | A string argument of a `read` tool takes an id that a result of the same server gives. A call can then send such an id as a Bounded value. The tool needs a pin. See [Bounded reads](#bounded-reads). |
-| `confirmationArgument`, `argumentRequirement`, `modelNote` | The call rules of [decision 0042](../../../../../docs/decisions/0042-confirmed-calls-and-failed-call-text.md). |
+| `confirmationArgument`, `argumentRequirement`, `modelNote` | The call rules of [decision 0042](../../../../../docs/decisions/archive/0042-confirmed-calls-and-failed-call-text.md). |
 | `reasonToKeep` | The server did not list the tool at the draft, and the profile keeps it. State why. |
 
 ## Bounded reads
 
-A `read` call runs in every run, also in an `untrusted` Side Session and to a Connection that is not a source, when each argument is a Bounded value ([decision 0073](../../../../../docs/decisions/0073-bounded-read.md)). Code reads this from the pinned definition, so a pin also decides which arguments are bounded:
+A `read` call runs in every run, also in an `untrusted` Side Session and to a Connection that is not a source, when each argument is a Bounded value ([decision 0073](../../../../../docs/decisions/archive/0073-bounded-read.md)). Code reads this from the pinned definition, so a pin also decides which arguments are bounded:
 
 - an `enum` or `const` value, a `boolean`, a `number`, or an `integer`;
 - a `string` with the `format` `date`, `date-time`, or `time`;
