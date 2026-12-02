@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import nodePath from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { Effect, Schema } from "effect";
 
+import { withWorkDirectory } from "./work-directory.ts";
 import { runWranglerQuietly } from "./wrangler.ts";
 
 export interface BundleTarget {
@@ -77,36 +77,36 @@ const activeStartupMs = (profilePath: string) => {
   return activeMicroseconds / 1000;
 };
 
-export const measureBundle = Effect.fnUntraced(function* measureBundle(
-  target: BundleTarget
-) {
-  const workDirectory = mkdtempSync(nodePath.join(tmpdir(), "agent-bundle-"));
-  const bundlePath = nodePath.join(workDirectory, "worker.bundle");
-  const profilePath = nodePath.join(workDirectory, "startup.cpuprofile");
+export const measureBundle = (target: BundleTarget) =>
+  withWorkDirectory("agent-bundle-", (workDirectory) =>
+    Effect.gen(function* measureWorkDirectory() {
+      const bundlePath = nodePath.join(workDirectory, "worker.bundle");
+      const profilePath = nodePath.join(workDirectory, "startup.cpuprofile");
 
-  yield* runWranglerQuietly([
-    "deploy",
-    target.entry,
-    "--dry-run",
-    "--outfile",
-    bundlePath,
-  ]);
-  yield* runWranglerQuietly([
-    "check",
-    "startup",
-    "--worker",
-    bundlePath,
-    "--outfile",
-    profilePath,
-  ]);
-  const size = yield* Effect.promise(() => measureSize(bundlePath));
+      yield* runWranglerQuietly([
+        "deploy",
+        target.entry,
+        "--dry-run",
+        "--outfile",
+        bundlePath,
+      ]);
+      yield* runWranglerQuietly([
+        "check",
+        "startup",
+        "--worker",
+        bundlePath,
+        "--outfile",
+        profilePath,
+      ]);
+      const size = yield* Effect.promise(() => measureSize(bundlePath));
 
-  return {
-    target,
-    ...size,
-    startupMs: activeStartupMs(profilePath),
-  } satisfies BundleMeasurement;
-});
+      return {
+        target,
+        ...size,
+        startupMs: activeStartupMs(profilePath),
+      } satisfies BundleMeasurement;
+    })
+  );
 
 export const withinSizeLimit = (measurement: BundleMeasurement) =>
   measurement.sizeBytes <= workerSizeLimitBytes;

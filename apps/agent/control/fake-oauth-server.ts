@@ -14,6 +14,7 @@ import {
   answerInvalidChallengeLayout,
   answerTenantLayout,
 } from "./fake-oauth-tenant-layout.ts";
+import { formOf } from "./request-form.ts";
 
 export { fakeOAuthSecrets } from "./fake-oauth-secrets.ts";
 
@@ -93,7 +94,7 @@ export const createFakeOAuthServer = () => {
   };
 
   const answerToken = async (request: Request) => {
-    const form = new URLSearchParams(await request.text());
+    const form = await formOf(request);
     tokenRequests.push(Object.fromEntries(form));
     await state.tokenHold;
     if (refusesClient(request, form)) {

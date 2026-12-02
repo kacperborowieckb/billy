@@ -226,7 +226,7 @@ beforeEach(() => {
 
 describe("the style writer", { timeout: 60_000 }, () => {
   it("adds a Learned Style Rule in an untrusted Conversation, with its Receipt, Usage, and metric", async () => {
-    const userId = 8301;
+    const userId = 100_522;
     const ownerId = await addOwner(userId);
     scriptModel([{ say: "Noted." }]);
     await forward(userId, ownerId, "Dinner on Friday?");
@@ -292,7 +292,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("saves a rule that the Owner stated with the source owner and no Receipt", async () => {
-    const userId = 8302;
+    const userId = 100_523;
     const ownerId = await addOwner(userId);
     learnAndSay("French from now on.");
     writes(add("Always answer in French", "owner"));
@@ -306,7 +306,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("gets only own-words messages, code facts about the replies, and the style rules", async () => {
-    const userId = 8303;
+    const userId = 100_524;
     const ownerId = await addOwner(userId);
     await seedRules(ownerId, [{ source: "owner", text: "Use my first name" }]);
     await inAgent(
@@ -400,7 +400,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   };
 
   it("adds no rule from a forwarded message, also when the model sends the signal", async () => {
-    const userId = 8304;
+    const userId = 100_525;
     const ownerId = await addOwner(userId);
     scriptModel([{ say: "Hi." }]);
     await say(userId, ownerId, "hello");
@@ -419,7 +419,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("makes no call for the signal when the Owner never wrote an own message", async () => {
-    const userId = 8305;
+    const userId = 100_526;
     const ownerId = await addOwner(userId);
     learnAndSay("I kept my style.");
 
@@ -432,7 +432,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("adds no rule from an MCP result, also when the model sends the signal", async () => {
-    const userId = 8306;
+    const userId = 100_527;
     const ownerId = await addOwner(userId);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,
@@ -479,7 +479,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("makes update_profile refuse each add and removal of a style rule", async () => {
-    const userId = 8307;
+    const userId = 100_528;
     const ownerId = await addOwner(userId);
     await seedRules(ownerId, [
       { source: "owner", text: "No emoji" },
@@ -542,7 +542,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   });
 
   it("refuses the signal in the reply after a tap", async () => {
-    const userId = 8309;
+    const userId = 100_529;
     const ownerId = await addOwner(userId);
     scriptModel([offerToRemember("Likes tea"), { say: "Here is my offer." }]);
     await say(userId, ownerId, "what should you keep?");

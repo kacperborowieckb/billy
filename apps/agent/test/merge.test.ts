@@ -226,7 +226,7 @@ beforeEach(() => {
 
 describe("follow-ups that are due close together", () => {
   it("run as one Turn with one message, and both Schedules complete", async () => {
-    const ownerId = await ownerWithBrief(9901);
+    const ownerId = await ownerWithBrief(100_265);
     const cake = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     const gift = await keepOpenLoop(ownerId, "Buy the gift for Ana");
     await addFollowUp(ownerId, {
@@ -261,7 +261,7 @@ describe("follow-ups that are due close together", () => {
   });
 
   it("send two messages when the third Schedule is outside the merge window", async () => {
-    const ownerId = await ownerWithBrief(9902);
+    const ownerId = await ownerWithBrief(100_266);
     await addFollowUp(ownerId, { name: "first", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "second", dueInMinutes: 10 });
     await addFollowUp(ownerId, { name: "third", dueInMinutes: 40 });
@@ -279,7 +279,7 @@ describe("follow-ups that are due close together", () => {
   });
 
   it("count as one send for the Budget", async () => {
-    const ownerId = await ownerWithBrief(9903);
+    const ownerId = await ownerWithBrief(100_267);
     await addFollowUp(ownerId, { name: "one", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "two", dueInMinutes: 5 });
     await addFollowUp(ownerId, { name: "three", dueInMinutes: 10 });
@@ -296,7 +296,7 @@ describe("follow-ups that are due close together", () => {
   });
 
   it("move a repeating Schedule to its next occurrence", async () => {
-    const ownerId = await ownerWithBrief(9904);
+    const ownerId = await ownerWithBrief(100_268);
     const dueAt = DateTime.add(DateTime.nowUnsafe(), { minutes: 10 });
     await addFollowUp(ownerId, { name: "lead", dueInMinutes: 0 });
     await inAgent(
@@ -338,7 +338,7 @@ describe("follow-ups that are due close together", () => {
 
 describe("a follow-up that is due shortly before the Brief", () => {
   it("folds into the Brief and makes no model call", async () => {
-    const ownerId = await ownerWithBrief(9910);
+    const ownerId = await ownerWithBrief(100_269);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await addFollowUp(ownerId, {
       name: "early",
@@ -362,7 +362,7 @@ describe("a follow-up that is due shortly before the Brief", () => {
   });
 
   it("is taken by the Brief when the Brief fires first", async () => {
-    const ownerId = await ownerWithBrief(9911);
+    const ownerId = await ownerWithBrief(100_270);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await addFollowUp(ownerId, {
       name: "late",
@@ -393,7 +393,7 @@ describe("a follow-up that is due shortly before the Brief", () => {
 
 describe("follow-ups held by Quiet Hours", () => {
   it("merge into one message at the end of Quiet Hours", async () => {
-    const ownerId = await ownerWithBrief(9920);
+    const ownerId = await ownerWithBrief(160_023);
     await storeQuietHours(ownerId, -1, 1);
     await addFollowUp(ownerId, { name: "night-a", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "night-b", dueInMinutes: 0 });
@@ -426,7 +426,7 @@ describe("follow-ups held by Quiet Hours", () => {
 
 describe("a merge that repeats", () => {
   it("sends once when the alarm runs twice", async () => {
-    const ownerId = await ownerWithBrief(9930);
+    const ownerId = await ownerWithBrief(100_271);
     await addFollowUp(ownerId, { name: "twice-a", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "twice-b", dueInMinutes: 5 });
     scriptModel([{ say: "Both" }, { say: "Again" }]);
@@ -443,7 +443,7 @@ describe("a merge that repeats", () => {
   });
 
   it("completes each merged Schedule once after a reset that follows the confirmed send", async () => {
-    const ownerId = await ownerWithBrief(9931);
+    const ownerId = await ownerWithBrief(100_272);
     await addFollowUp(ownerId, { name: "reset-a", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "reset-b", dueInMinutes: 5 });
     await makeDue(ownerId, "reset-a");
@@ -509,7 +509,7 @@ describe("a merge that repeats", () => {
 
 describe("a merge whose model call fails", () => {
   it("sends nothing and completes the lead and the merged Schedule", async () => {
-    const ownerId = await ownerWithBrief(9940);
+    const ownerId = await ownerWithBrief(100_273);
     await addFollowUp(ownerId, { name: "fail-a", dueInMinutes: 0 });
     await addFollowUp(ownerId, { name: "fail-b", dueInMinutes: 5 });
     failModel(10);

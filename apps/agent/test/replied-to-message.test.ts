@@ -64,7 +64,7 @@ beforeEach(() => {
 
 describe("the message that an Owner message replies to", () => {
   it("stays on the Inbox row of each message of a Burst", async () => {
-    const ownerId = await addOwner(9701);
+    const ownerId = await addOwner(100_425);
 
     const { pending, linked } = await inPersonalAgent(
       ownerId,
@@ -100,11 +100,11 @@ describe("the message that an Owner message replies to", () => {
   });
 
   it("is stored from the webhook and changes no model input, Delivery, or stored Turn", async () => {
-    const ownerId = await addOwner(9702);
+    const ownerId = await addOwner(100_426);
 
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9702,
+        fromUserId: 100_426,
         text: "that one",
         replyToMessageId: repliedToMessageId,
       })
@@ -121,7 +121,7 @@ describe("the message that an Owner message replies to", () => {
     expect(ownerTextsOf(prompt)).toEqual(["that one"]);
     expect(JSON.stringify(prompt)).not.toContain(String(repliedToMessageId));
     expect(fakeTelegram.sent.map((sent) => sent.body)).toEqual([
-      { chat_id: 9702, text: `${fakeReplyPrefix}that one` },
+      { chat_id: 100_426, text: `${fakeReplyPrefix}that one` },
     ]);
     const history = await inPersonalAgent(
       ownerId,

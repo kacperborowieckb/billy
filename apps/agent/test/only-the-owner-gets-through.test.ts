@@ -54,9 +54,13 @@ beforeEach(() => {
 
 describe("Only the Owner gets through", () => {
   it.each([
-    ["no secret token", 7001, null],
-    ["a wrong secret token of the same length", 7002, sameLengthWrongSecret()],
-    ["a secret token of another length", 7003, "x"],
+    ["no secret token", 100_277, null],
+    [
+      "a wrong secret token of the same length",
+      100_278,
+      sameLengthWrongSecret(),
+    ],
+    ["a secret token of another length", 100_279, "x"],
   ])(
     "answers 401 and stores nothing for %s",
     async (_, telegramUserId, secret) => {
@@ -112,7 +116,7 @@ describe("Only the Owner gets through", () => {
   it.each([
     [
       "a sticker",
-      7011,
+      100_280,
       (fromUserId: number) => ({
         update_id: 99_000,
         message: {
@@ -126,7 +130,7 @@ describe("Only the Owner gets through", () => {
     ],
     [
       "an edited message",
-      7012,
+      100_281,
       (fromUserId: number) => ({
         update_id: 99_001,
         edited_message: textUpdate({ fromUserId, text: "edit" }).message,
@@ -134,7 +138,7 @@ describe("Only the Owner gets through", () => {
     ],
     [
       "a text in a group chat",
-      7013,
+      100_282,
       (fromUserId: number) => {
         const update = textUpdate({ fromUserId, text: "group" });
         return {
@@ -157,7 +161,7 @@ describe("Only the Owner gets through", () => {
         };
       },
     ],
-    ["a body that is not an update", 7014, () => ({ hello: "world" })],
+    ["a body that is not an update", 100_283, () => ({ hello: "world" })],
   ])(
     "answers 200 and ignores %s from the Owner",
     async (_, telegramUserId, makeUpdate) => {

@@ -182,7 +182,7 @@ const multiTurnTimeout = { timeout: 30_000 };
 
 describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
   it("runs in a Scheduled Task Turn, reaches the model, and the untrusted Write-back keeps the sent text and names the Connection", async () => {
-    const ownerId = await ownerWithConnection(9951);
+    const ownerId = await ownerWithConnection(100_197);
     scriptModel([callOf("search", { query: "pages" }), { say: "Three pages" }]);
 
     await runScheduledTask(ownerId);
@@ -220,7 +220,7 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
       },
       requestState: "state-1",
     }));
-    const ownerId = await ownerWithConnection(9993);
+    const ownerId = await ownerWithConnection(100_210);
     scriptModel([callOf("search", { query: "pages" }), { say: "Not done" }]);
 
     await runScheduledTask(ownerId);
@@ -239,7 +239,7 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
   });
 
   it("runs in the Brief and reaches the model", async () => {
-    const ownerId = await ownerWithConnection(9952);
+    const ownerId = await ownerWithConnection(100_198);
     scriptModel([callOf("search", { query: "pages" }), { say: "Your day" }]);
 
     await runBrief(ownerId);
@@ -264,7 +264,7 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
       )
     );
     fakeMcpServer.listHiddenTools();
-    const ownerId = await ownerWithConnection(9988);
+    const ownerId = await ownerWithConnection(160_033);
     scriptModel([callOf("hidden_new_tool"), { say: "Your day" }]);
 
     await runBrief(ownerId);
@@ -281,7 +281,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("denies a blocked tool in the Brief, with the reason and no Pending Approval", async () => {
-      const ownerId = await ownerWithConnection(9959);
+      const ownerId = await ownerWithConnection(100_201);
       scriptModel([callOf("wipe_workspace"), { say: "I could not do it" }]);
 
       await runBrief(ownerId);
@@ -312,7 +312,7 @@ describe(
 
       scriptModel([{ say: "Nothing was wiped." }]);
       await telegramWebhook(
-        textUpdate({ fromUserId: 9959, text: "what happened?" })
+        textUpdate({ fromUserId: 100_201, text: "what happened?" })
       );
       await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3), {
         timeout: 10_000,
@@ -329,7 +329,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("runs close_open_loop with a Receipt item, stores the fixed prompt for set_schedule, and creates no Pending Approval", async () => {
-      const ownerId = await ownerWithConnection(9955);
+      const ownerId = await ownerWithConnection(100_199);
       const { note } = await inAgent(
         ownerId,
         Notes.pipe(
@@ -398,7 +398,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("names the Connection for a call that returned an error text", async () => {
-      const ownerId = await ownerWithConnection(9960);
+      const ownerId = await ownerWithConnection(100_202);
       scriptModel([callOf("failing_read"), { say: "Nothing to report" }]);
 
       await runBrief(ownerId);
@@ -416,7 +416,7 @@ describe(
             : tool
         )
       );
-      const ownerId = await ownerWithConnection(9961);
+      const ownerId = await ownerWithConnection(100_203);
       scriptModel([
         {
           callTool: findMcpToolsToolName,
@@ -434,7 +434,7 @@ describe(
     });
 
     it("names no Connection for a search that returned only pinned definitions", async () => {
-      const ownerId = await ownerWithConnection(9962);
+      const ownerId = await ownerWithConnection(100_204);
       scriptModel([
         {
           callTool: findMcpToolsToolName,
@@ -484,8 +484,8 @@ describe(
   multiTurnTimeout,
   () => {
     it.each([
-      ["a Scheduled Task Turn", 9963, runScheduledTask],
-      ["the Brief, a Proactive Turn", 9964, runBrief],
+      ["a Scheduled Task Turn", 100_205, runScheduledTask],
+      ["the Brief, a Proactive Turn", 100_206, runBrief],
     ])(
       "is denied in %s after a result of the first Connection, which stays readable",
       async (_, telegramUserId, run) => {
@@ -511,14 +511,14 @@ describe(
     );
 
     it("is denied when the Run block quotes a reply that came from the first Connection, which stays readable", async () => {
-      const ownerId = await ownerWithConnection(9965);
+      const ownerId = await ownerWithConnection(100_207);
       await addSecondConnection(ownerId);
       scriptModel([
         callOf("search", { query: "in the chat" }),
         { say: "Found pages" },
       ]);
       await telegramWebhook(
-        textUpdate({ fromUserId: 9965, text: "search my pages" })
+        textUpdate({ fromUserId: 100_207, text: "search my pages" })
       );
       await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
       scriptModel([
@@ -550,7 +550,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("continues the Turn without it and still sends the message", async () => {
-      const ownerId = await ownerWithConnection(9956);
+      const ownerId = await ownerWithConnection(100_200);
       await inAgent(
         ownerId,
         McpConnections.pipe(
@@ -607,7 +607,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("adds one reconnect button to the Brief message even when the model reads nothing", async () => {
-      const ownerId = await ownerWithConnection(9981);
+      const ownerId = await ownerWithConnection(100_208);
       await markNeedsSignIn(ownerId);
       scriptModel([{ say: "Your day, without the pages" }]);
 
@@ -622,7 +622,7 @@ describe(
     });
 
     it("adds one reconnect button to a Scheduled Task message, once, when the model also calls the Connection", async () => {
-      const ownerId = await ownerWithConnection(9982);
+      const ownerId = await ownerWithConnection(100_209);
       await markNeedsSignIn(ownerId);
       scriptModel([
         { ...callOf("search", { query: "pages" }), times: 2 },

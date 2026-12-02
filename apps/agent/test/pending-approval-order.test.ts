@@ -86,7 +86,7 @@ const readOrders = Effect.gen(function* readOrdersEffect() {
 
 describe("the order of Pending Approvals", () => {
   it("follows the position column, not the insertion order", async () => {
-    const ownerId = await addOwner(9702);
+    const ownerId = await addOwner(100_306);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
       OwnerIdSchema.make(ownerId)

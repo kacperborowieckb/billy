@@ -33,8 +33,12 @@ const sqlModuleOf = (sql: string) => ({
   map: null,
 });
 
+const isEffectLogRecord = (log: string) =>
+  /\blevel:/u.test(log) && /\bfiberId:/u.test(log);
+
 export default defineConfig({
   test: {
+    onConsoleLog: (log) => (isEffectLogRecord(log) ? false : undefined),
     projects: [
       {
         plugins: [
@@ -50,6 +54,7 @@ export default defineConfig({
         ],
         test: {
           name: "worker",
+          isolate: false,
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
           setupFiles: ["./test/apply-migrations.ts"],

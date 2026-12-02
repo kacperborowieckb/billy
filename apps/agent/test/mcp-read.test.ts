@@ -119,7 +119,7 @@ beforeEach(() => {
 
 describe("reading a connected MCP server", () => {
   it("stores the tool catalog copy and the state when the Connection is added", async () => {
-    const ownerId = await ownerWithConnection(9901);
+    const ownerId = await ownerWithConnection(100_169);
 
     const stored = await runInDurableObject(await agentOf(ownerId), (agent) =>
       agent.runtime.runPromise(
@@ -141,7 +141,7 @@ describe("reading a connected MCP server", () => {
   });
 
   it("finds tools from the copy with no request to the server", async () => {
-    await ownerWithConnection(9902);
+    await ownerWithConnection(100_170);
     const requestsAfterConnect = fakeMcpServer.requests;
     scriptModel([
       {
@@ -151,7 +151,7 @@ describe("reading a connected MCP server", () => {
       { say: "Found it" },
     ]);
 
-    await say(9902, "find the search tool", 0);
+    await say(100_170, "find the search tool", 0);
 
     expect(fakeMcpServer.requests).toBe(requestsAfterConnect);
     expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
@@ -160,7 +160,7 @@ describe("reading a connected MCP server", () => {
   });
 
   it("gives the input schemas of the best matches and an index of the others when many tools match", async () => {
-    await ownerWithConnection(9905);
+    await ownerWithConnection(100_173);
     scriptModel([
       {
         callTool: findMcpToolsToolName,
@@ -169,7 +169,7 @@ describe("reading a connected MCP server", () => {
       { say: "Found them" },
     ]);
 
-    await say(9905, "find the page tools", 0);
+    await say(100_173, "find the page tools", 0);
 
     const found = foundToolsOf(findMcpToolsToolName);
     const pageTools = listedFakeTools.filter((tool) =>
@@ -186,7 +186,7 @@ describe("reading a connected MCP server", () => {
   });
 
   it("puts the tool with the exact name first, and lists every tool with no query", async () => {
-    await ownerWithConnection(9906);
+    await ownerWithConnection(100_174);
     scriptModel([
       {
         callTool: findMcpToolsToolName,
@@ -194,7 +194,7 @@ describe("reading a connected MCP server", () => {
       },
       { say: "Found it" },
     ]);
-    await say(9906, "find the create tool", 0);
+    await say(100_174, "find the create tool", 0);
     const exact = foundToolsOf(findMcpToolsToolName);
 
     scriptModel([
@@ -204,7 +204,7 @@ describe("reading a connected MCP server", () => {
       },
       { say: "Found them" },
     ]);
-    await say(9906, "list the tools", 1);
+    await say(100_174, "list the tools", 1);
     const all = foundToolsOf(findMcpToolsToolName);
 
     expect(exact.detailed[0]?.name).toBe("create_page");
@@ -215,13 +215,13 @@ describe("reading a connected MCP server", () => {
   });
 
   it("searches every ready Connection when the call names no connection", async () => {
-    await ownerWithConnection(9907);
+    await ownerWithConnection(100_175);
     scriptModel([
       { callTool: findMcpToolsToolName, input: { query: "create_page" } },
       { say: "Found it" },
     ]);
 
-    await say(9907, "find the create tool anywhere", 0);
+    await say(100_175, "find the create tool anywhere", 0);
 
     const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
     expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
@@ -230,7 +230,7 @@ describe("reading a connected MCP server", () => {
   });
 
   it("searches two ready Connections and names the catalog id of each group", async () => {
-    const ownerId = await ownerWithConnection(9909);
+    const ownerId = await ownerWithConnection(100_177);
     expect(
       await env.MCP_HUB.getByName(ownerId).addConnection(
         secondTestMcpCatalogId,
@@ -242,7 +242,7 @@ describe("reading a connected MCP server", () => {
       { say: "Found them" },
     ]);
 
-    await say(9909, "find a search tool anywhere", 0);
+    await say(100_177, "find a search tool anywhere", 0);
 
     const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
     expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
@@ -250,13 +250,13 @@ describe("reading a connected MCP server", () => {
   });
 
   it("says that no Connection is ready when the call names none and nothing is connected", async () => {
-    await addOwner(9908);
+    await addOwner(100_176);
     scriptModel([
       { callTool: findMcpToolsToolName, input: { query: "page" } },
       { say: "Nothing" },
     ]);
 
-    await say(9908, "find a page tool", 0);
+    await say(100_176, "find a page tool", 0);
 
     expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
       "No MCP Connection is ready"
@@ -264,7 +264,7 @@ describe("reading a connected MCP server", () => {
   });
 
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {
-    const ownerId = await ownerWithConnection(9903);
+    const ownerId = await ownerWithConnection(100_171);
     scriptModel([
       {
         callTool: callMcpToolToolName,
@@ -277,7 +277,7 @@ describe("reading a connected MCP server", () => {
       { say: "Your reading list is a page" },
     ]);
 
-    await say(9903, "search my pages for reading", 0);
+    await say(100_171, "search my pages for reading", 0);
 
     expect(fakeMcpServer.calls).toEqual([
       { tool: "search", arguments: { query: "reading" } },
@@ -308,12 +308,12 @@ describe("reading a connected MCP server", () => {
   });
 
   it("does not wake the MCP Hub for a Telegram message or an alarm", async () => {
-    const ownerId = await ownerWithConnection(9904);
+    const ownerId = await ownerWithConnection(100_172);
     const wakesBefore = mcpHubWakes.count;
     const requestsBefore = fakeMcpServer.requests;
     scriptModel([{ say: "Hi" }]);
 
-    await say(9904, "hello", 0);
+    await say(100_172, "hello", 0);
     await runInDurableObject(await agentOf(ownerId), (agent) =>
       agent.fireDueSchedules()
     );
@@ -347,11 +347,11 @@ const inAgent = async <A, E>(
 
 describe("the results of an MCP call", () => {
   it("cuts a result over the size limit and shows the truncated marker", async () => {
-    await ownerWithConnection(9911);
+    await ownerWithConnection(100_178);
     fakeMcpLimits.resultMaxCharacters = 100;
     scriptModel([callOf("big_dump"), { say: "Big page" }]);
 
-    await say(9911, "dump the big page", 0);
+    await say(100_178, "dump the big page", 0);
 
     const output = JSON.stringify(toolOutputOf(callMcpToolToolName));
     expect(output).toContain(
@@ -362,10 +362,10 @@ describe("the results of an MCP call", () => {
   });
 
   it("returns a failed call to the model", async () => {
-    await ownerWithConnection(9912);
+    await ownerWithConnection(100_179);
     scriptModel([callOf("failing_read"), { say: "It failed" }]);
 
-    await say(9912, "read the failing page", 0);
+    await say(100_179, "read the failing page", 0);
 
     expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
       "The page cannot be read"
@@ -407,11 +407,11 @@ describe("the results of an MCP call", () => {
   });
 
   it("returns a timeout to the model and journals it", async () => {
-    const ownerId = await ownerWithConnection(9913);
+    const ownerId = await ownerWithConnection(100_180);
     fakeMcpLimits.callTimeoutMillis = 100;
     scriptModel([callOf("slow_read"), { say: "It timed out" }]);
 
-    await advanceWhile(say(9913, "read the slow page", 0));
+    await advanceWhile(say(100_180, "read the slow page", 0));
 
     expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
       "The call timed out"
@@ -429,7 +429,7 @@ describe("the results of an MCP call", () => {
   });
 
   it("makes the Turn untrusted: a new Note saves and an edit of an existing Note waits for Approval", async () => {
-    const ownerId = await ownerWithConnection(9914);
+    const ownerId = await ownerWithConnection(100_181);
     const existing = await inAgent(
       ownerId,
       Notes.pipe(
@@ -457,7 +457,7 @@ describe("the results of an MCP call", () => {
       { say: "Done reading" },
     ]);
 
-    await say(9914, "read the poisoned page", 0);
+    await say(100_181, "read the poisoned page", 0);
 
     expect(JSON.stringify(toolOutputOf(updateNoteToolName))).toContain(
       "waits for the Owner's Approval"
@@ -480,13 +480,13 @@ describe("the results of an MCP call", () => {
   });
 
   it("stores an untrusted Turn as a tool pair with a Stub result that holds the ordered ids, with no Untrusted Content, no input, and no step text of the model", async () => {
-    const ownerId = await ownerWithConnection(9915);
+    const ownerId = await ownerWithConnection(100_182);
     scriptModel([
       callOf("search", { query: "model-written-query" }),
       { say: "Three pages" },
     ]);
 
-    await say(9915, "list my pages", 0);
+    await say(100_182, "list my pages", 0);
 
     const rows = await vi.waitFor(async () => {
       const stored = await inAgent(
@@ -554,15 +554,15 @@ describe("the results of an MCP call", () => {
   });
 
   it("calls the tool with the second id from the Stub in a later Turn", async () => {
-    await ownerWithConnection(9916);
+    await ownerWithConnection(100_183);
     scriptModel([searchCall, { say: "Three pages" }]);
-    await say(9916, "list my pages", 0);
+    await say(100_183, "list my pages", 0);
     scriptModel([
       callOf("fetch", { id: fakeMcpPages[1].id }),
       { say: "Trip plan" },
     ]);
 
-    await say(9916, "open the second one", 1);
+    await say(100_183, "open the second one", 1);
 
     const secondTurnPrompt = JSON.stringify(
       fakeModel.doGenerateCalls.find((call) =>
@@ -611,7 +611,7 @@ describe("lazy connect", () => {
   });
 
   it("fails a call for a Connection that the hub does not know", async () => {
-    await addOwner(9931);
+    await addOwner(140_002);
 
     const outcome = await env.MCP_HUB.getByName("unknown-owner").callTool({
       catalogId: testMcpCatalogId,

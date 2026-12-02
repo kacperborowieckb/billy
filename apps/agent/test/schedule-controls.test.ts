@@ -214,7 +214,7 @@ beforeEach(() => {
 
 describe("list_schedules", () => {
   it("lists the active Reminders in local time, earliest first, and no done or cancelled Reminder", async () => {
-    const ownerId = await ownerInWarsaw(9101);
+    const ownerId = await ownerInWarsaw(100_434);
     await seedReminder(ownerId, "second", utc("02-01T08:00:00.000"));
     await seedReminder(ownerId, "first", utc("01-14T08:00:00.000"));
     await seedReminder(ownerId, "finished", utc("01-10T08:00:00.000"));
@@ -241,7 +241,7 @@ describe("list_schedules", () => {
       { say: "Here" },
     ]);
 
-    await askAndWaitForReply(9101, "what Reminders do I have?");
+    await askAndWaitForReply(100_434, "what Reminders do I have?");
 
     const [call] = await toolCallsOf(ownerId);
     expect(call?.failed).toBe(false);
@@ -256,13 +256,13 @@ describe("list_schedules", () => {
   });
 
   it("returns an empty list when no Reminder is active", async () => {
-    const ownerId = await ownerInWarsaw(9102);
+    const ownerId = await ownerInWarsaw(100_435);
     scriptModel([
       { callTool: listSchedulesToolName, input: {} },
       { say: "None" },
     ]);
 
-    await askAndWaitForReply(9102, "what Reminders do I have?");
+    await askAndWaitForReply(100_435, "what Reminders do I have?");
 
     const [call] = await toolCallsOf(ownerId);
     expect(call?.output).toContain('"schedules":[]');
@@ -271,7 +271,7 @@ describe("list_schedules", () => {
 
 describe("change_schedule", () => {
   it("moves the Reminder, arms the alarm at the earliest due instant, and writes a Journal Entry", async () => {
-    const ownerId = await ownerInWarsaw(9110);
+    const ownerId = await ownerInWarsaw(100_436);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     await seedReminder(ownerId, "tax", utc("02-01T08:00:00.000"));
     expect(await alarmsOf(ownerId)).toEqual(alarmAt(utc("01-14T08:00:00.000")));
@@ -284,7 +284,7 @@ describe("change_schedule", () => {
       { say: "Moved" },
     ]);
 
-    await askAndWaitForReply(9110, "move the gift to March 1 at 10");
+    await askAndWaitForReply(100_436, "move the gift to March 1 at 10");
 
     expect(await rowOf(ownerId, "gift")).toMatchObject({
       next_due_at: `${nextYear}-03-01T09:00:00.000Z`,
@@ -298,7 +298,7 @@ describe("change_schedule", () => {
   });
 
   it("changes only the text and keeps the due time", async () => {
-    const ownerId = await ownerInWarsaw(9111);
+    const ownerId = await ownerInWarsaw(100_437);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
@@ -312,7 +312,7 @@ describe("change_schedule", () => {
       { say: "Reworded" },
     ]);
 
-    await askAndWaitForReply(9111, "also buy a card");
+    await askAndWaitForReply(100_437, "also buy a card");
 
     expect(await schedulesOf(ownerId)).toEqual([
       expect.objectContaining({
@@ -324,7 +324,7 @@ describe("change_schedule", () => {
   });
 
   it("changes nothing and tells the model when the id is unknown, done, or cancelled", async () => {
-    const ownerId = await ownerInWarsaw(9112);
+    const ownerId = await ownerInWarsaw(100_438);
     await seedReminder(ownerId, "finished", utc("01-10T08:00:00.000"));
     await seedReminder(ownerId, "dropped", utc("01-11T08:00:00.000"));
     const finished = await rowOf(ownerId, "finished");
@@ -362,7 +362,7 @@ describe("change_schedule", () => {
       { say: "Nothing changed" },
     ]);
 
-    await askAndWaitForReply(9112, "move it");
+    await askAndWaitForReply(100_438, "move it");
 
     const calls = await toolCallsOf(ownerId);
     expect(calls.map((call) => [call.failed, call.output])).toEqual([
@@ -381,7 +381,7 @@ describe("change_schedule", () => {
   });
 
   it("refuses a new time in the past, a time that does not exist, and an empty change", async () => {
-    const ownerId = await ownerInWarsaw(9113);
+    const ownerId = await ownerInWarsaw(100_439);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
@@ -397,7 +397,7 @@ describe("change_schedule", () => {
       { say: "Sorry" },
     ]);
 
-    await askAndWaitForReply(9113, "move it");
+    await askAndWaitForReply(100_439, "move it");
 
     const calls = await toolCallsOf(ownerId);
     expect(calls.map((call) => call.output)).toEqual([
@@ -412,8 +412,8 @@ describe("change_schedule", () => {
   });
 
   it("fires at the new due instant and not at the old one", async () => {
-    const ownerId = await ownerInWarsaw(9114);
-    await owner(9114, "hello");
+    const ownerId = await ownerInWarsaw(100_440);
+    await owner(100_440, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await seedReminder(ownerId, "moved", dueSecondsAgo(5));
 
@@ -433,7 +433,7 @@ describe("change_schedule", () => {
 
 describe("cancel_schedule", () => {
   it("cancels the Reminder, leaves no alarm, and writes a Journal Entry", async () => {
-    const ownerId = await ownerInWarsaw(9120);
+    const ownerId = await ownerInWarsaw(100_441);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
@@ -441,7 +441,7 @@ describe("cancel_schedule", () => {
       { say: "Cancelled" },
     ]);
 
-    await askAndWaitForReply(9120, "cancel it");
+    await askAndWaitForReply(100_441, "cancel it");
 
     expect(await rowOf(ownerId, "gift")).toMatchObject({ state: "cancelled" });
     expect(await alarmsOf(ownerId)).toEqual(
@@ -453,7 +453,7 @@ describe("cancel_schedule", () => {
   });
 
   it("moves the alarm to the next Reminder after a cancel", async () => {
-    const ownerId = await ownerInWarsaw(9121);
+    const ownerId = await ownerInWarsaw(100_442);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     await seedReminder(ownerId, "tax", utc("02-01T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
@@ -462,13 +462,13 @@ describe("cancel_schedule", () => {
       { say: "Cancelled" },
     ]);
 
-    await askAndWaitForReply(9121, "cancel the gift");
+    await askAndWaitForReply(100_442, "cancel the gift");
 
     expect(await alarmsOf(ownerId)).toEqual(alarmAt(utc("02-01T08:00:00.000")));
   });
 
   it("changes nothing and tells the model when the id is unknown or the Reminder is already cancelled", async () => {
-    const ownerId = await ownerInWarsaw(9122);
+    const ownerId = await ownerInWarsaw(100_443);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
     scriptModel([
@@ -478,7 +478,7 @@ describe("cancel_schedule", () => {
       { say: "Done" },
     ]);
 
-    await askAndWaitForReply(9122, "cancel it twice");
+    await askAndWaitForReply(100_443, "cancel it twice");
 
     const calls = await toolCallsOf(ownerId);
     expect(calls.map((call) => call.failed)).toEqual([false, true, true]);
@@ -488,8 +488,8 @@ describe("cancel_schedule", () => {
   });
 
   it("never fires a cancelled Reminder", async () => {
-    const ownerId = await ownerInWarsaw(9123);
-    await owner(9123, "hello");
+    const ownerId = await ownerInWarsaw(100_444);
+    await owner(100_444, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await seedReminder(ownerId, "never", dueSecondsAgo(5));
     const { schedule_id: scheduleId } = await rowOf(ownerId, "never");
@@ -511,8 +511,8 @@ describe("cancel_schedule", () => {
   });
 
   it("sends no Reminder that is cancelled after its Event entered the Inbox", async () => {
-    const ownerId = await ownerInWarsaw(9124);
-    await owner(9124, "hello");
+    const ownerId = await ownerInWarsaw(100_445);
+    await owner(100_445, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await seedReminder(ownerId, "too late", dueSecondsAgo(5));
     await inAgent(ownerId, storeDueScheduleEvents);
@@ -522,7 +522,7 @@ describe("cancel_schedule", () => {
       { say: "Cancelled" },
     ]);
 
-    await askAndWaitForReply(9124, "cancel it");
+    await askAndWaitForReply(100_445, "cancel it");
 
     await fireTheAlarm(ownerId);
     expect(sentTexts()).not.toContain("too late");
@@ -534,9 +534,9 @@ describe("cancel_schedule", () => {
 
 describe("the Reminder controls", () => {
   it("are given to an Owner message and to a forwarded message", async () => {
-    await ownerInWarsaw(9130);
+    await ownerInWarsaw(100_446);
     scriptModel([{ say: "ok" }]);
-    await askAndWaitForReply(9130, "hello");
+    await askAndWaitForReply(100_446, "hello");
     const ownerTools = toolNamesOf(fakeModel.doGenerateCalls[0] ?? {});
     expect(ownerTools).toEqual(
       expect.arrayContaining([
@@ -549,7 +549,7 @@ describe("the Reminder controls", () => {
     scriptModel([{ say: "ok" }]);
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9130,
+        fromUserId: 100_446,
         text: "forwarded",
         forwardOrigin: {
           type: "user",

@@ -1,5 +1,7 @@
+import { formOf } from "./request-form.ts";
+
 const isRevocationForm = async (request: Request) => {
-  const form = new URLSearchParams(await request.text());
+  const form = await formOf(request);
   return !form.has("grant_type") && form.has("token");
 };
 
@@ -14,7 +16,7 @@ export const createFakeRevocationEndpoint = () => {
   };
 
   const answer = async (request: Request) => {
-    const form = new URLSearchParams(await request.text());
+    const form = await formOf(request);
     requests.push(Object.fromEntries(form));
     await state.hold;
     if (state.bodyNeverEnds) {

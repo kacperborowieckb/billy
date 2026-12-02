@@ -181,7 +181,7 @@ beforeEach(() => {
 
 describe("creating the Brief", () => {
   it("creates one active Daily RunPrompt Schedule set by the agent at 08:00 local, with a Journal Entry", async () => {
-    const ownerId = await ownerWithBrief(9601);
+    const ownerId = await ownerWithBrief(100_021);
 
     const rows = await schedulesOf(ownerId);
 
@@ -207,9 +207,9 @@ describe("creating the Brief", () => {
   });
 
   it("creates no second Brief when the time zone changes again", async () => {
-    const ownerId = await ownerWithBrief(9602);
+    const ownerId = await ownerWithBrief(100_022);
 
-    await ownerSetsTimeZone(9602, "America/New_York", 1);
+    await ownerSetsTimeZone(100_022, "America/New_York", 1);
 
     const rows = await schedulesOf(ownerId);
     expect(rows).toHaveLength(1);
@@ -217,7 +217,7 @@ describe("creating the Brief", () => {
   });
 
   it("does not create the Brief again after it was cancelled", async () => {
-    const ownerId = await ownerWithBrief(9603);
+    const ownerId = await ownerWithBrief(100_023);
     const [brief] = await schedulesOf(ownerId);
     scriptModel([
       {
@@ -227,11 +227,11 @@ describe("creating the Brief", () => {
       { say: "Cancelled" },
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 9603, text: "no more morning briefs" })
+      textUpdate({ fromUserId: 100_023, text: "no more morning briefs" })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
-    await ownerSetsTimeZone(9603, "America/New_York", 2);
+    await ownerSetsTimeZone(100_023, "America/New_York", 2);
 
     const rows = await schedulesOf(ownerId);
     expect(rows).toHaveLength(1);
@@ -241,14 +241,14 @@ describe("creating the Brief", () => {
 
 describe("an edited Brief", () => {
   it("creates no second Brief after the Owner changed its prompt", async () => {
-    const ownerId = await ownerWithBrief(9606);
+    const ownerId = await ownerWithBrief(100_025);
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       state.storage.sql.exec(
         "UPDATE schedules SET text = 'Tell me the weather' WHERE set_by = 'agent'"
       );
     });
 
-    await ownerSetsTimeZone(9606, "America/New_York", 1);
+    await ownerSetsTimeZone(100_025, "America/New_York", 1);
 
     expect(await schedulesOf(ownerId)).toHaveLength(1);
   });
@@ -256,7 +256,7 @@ describe("an edited Brief", () => {
 
 describe("an orphaned Brief Schedule", () => {
   it("creates no second Brief when the Schedule exists without its Journal Entry", async () => {
-    const ownerId = await addOwner(9605);
+    const ownerId = await addOwner(100_024);
     await inAgent(
       ownerId,
       Schedules.pipe(
@@ -271,7 +271,7 @@ describe("an orphaned Brief Schedule", () => {
       )
     );
 
-    await ownerSetsTimeZone(9605, "Europe/Warsaw", 0);
+    await ownerSetsTimeZone(100_024, "Europe/Warsaw", 0);
 
     expect(await schedulesOf(ownerId)).toHaveLength(1);
     const tags = await journalTagsOf(ownerId);
@@ -281,7 +281,7 @@ describe("an orphaned Brief Schedule", () => {
 
 describe("a Brief that fires", () => {
   it("runs a proactive Turn with Open Loops in reach and sends one message to the Owner Channel Conversation", async () => {
-    const ownerId = await ownerWithBrief(9610);
+    const ownerId = await ownerWithBrief(100_026);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     scriptModel([{ say: "Good morning. Buy a gift for Ana today." }]);
 
@@ -328,7 +328,7 @@ describe("a Brief that fires", () => {
   });
 
   it("records the Proactive Message, the Trace, the Usage, the metric, and moves the Brief to the next day", async () => {
-    const ownerId = await ownerWithBrief(9611);
+    const ownerId = await ownerWithBrief(100_027);
     const note = await keepOpenLoop(ownerId, "Call the bank");
 
     await makeBriefDue(ownerId);
@@ -375,7 +375,7 @@ describe("a Brief that fires", () => {
   });
 
   it("sends one message when the alarm runs twice", async () => {
-    const ownerId = await ownerWithBrief(9612);
+    const ownerId = await ownerWithBrief(100_028);
 
     await makeBriefDue(ownerId);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -387,7 +387,7 @@ describe("a Brief that fires", () => {
   });
 
   it("sends no message and no failure notice when the model fails, and the Brief moves on", async () => {
-    const ownerId = await ownerWithBrief(9613);
+    const ownerId = await ownerWithBrief(100_029);
     failModel(10);
 
     await makeBriefDue(ownerId);
@@ -406,7 +406,7 @@ describe("a Brief that fires", () => {
 
 describe("a Brief that Telegram refuses", () => {
   it("records a proactive_message_failed Trace after the Trace of the reply and still moves the Brief on", async () => {
-    const ownerId = await ownerWithBrief(9614);
+    const ownerId = await ownerWithBrief(100_030);
     fakeTelegram.answerWith("refuse");
 
     await makeBriefDue(ownerId);
@@ -472,7 +472,7 @@ const seedFiredBriefWithConfirmedSend = async (telegramUserId: number) => {
 
 describe("a Brief after a reset", () => {
   it("sends nothing again and still records the sent message and moves to the next day", async () => {
-    const { ownerId, eventId } = await seedFiredBriefWithConfirmedSend(9620);
+    const { ownerId, eventId } = await seedFiredBriefWithConfirmedSend(100_031);
     await abortAllDurableObjects();
 
     await runInDurableObject(await agentOf(ownerId), (instance) =>

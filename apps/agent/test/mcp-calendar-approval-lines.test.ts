@@ -125,7 +125,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       line: `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
     {
-      userId: 9801,
+      userId: 100_089,
       tool: "update_event",
       args: {
         eventId: dentist,
@@ -134,7 +134,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       line: `Google Calendar: update event "Dentist, Thu 3 Dec 10:00 +01:00", invites "ana@example.com" (name and time from Google Calendar)`,
     },
     {
-      userId: 9802,
+      userId: 100_090,
       tool: "respond_to_event",
       args: { responseStatus: "declined", eventId: dentist },
       line: `Google Calendar: respond "declined" to event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
@@ -155,7 +155,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 
   it("reads the event on the calendar of the call", async () => {
     await askForCall(
-      9803,
+      100_091,
       calendarCall("delete_event", {
         eventId: planning,
         calendarId: fakeCalendarTeamId,
@@ -174,7 +174,10 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
   });
 
   it("keeps the name away from the model, the Trust Level, the Source Connections, and all other storage", async () => {
-    const { ownerId, approval } = await askForCall(9804, deleteEvent(dentist));
+    const { ownerId, approval } = await askForCall(
+      100_092,
+      deleteEvent(dentist)
+    );
 
     expect(
       await valuesOfColumn(ownerId, "pending_approvals.trust_level")
@@ -186,10 +189,10 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       await valuesOfColumn(ownerId, "conversation_messages.source_connections")
     ).toEqual(["[]"]);
     scriptModel([{ say: "It still waits." }]);
-    await say(9804, "what waits for me?", fakeTelegram.sent.length);
+    await say(100_092, "what waits for me?", fakeTelegram.sent.length);
     scriptModel([{ say: "It is done." }]);
     const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9804, approval);
+    await pressApprove(100_092, approval);
     await waitForSentAfter(sentBefore);
 
     expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
@@ -209,7 +212,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       )
     );
 
-    await askForCall(9805, deleteEvent(dentist));
+    await askForCall(100_093, deleteEvent(dentist));
 
     expect(shownLine()).toBe(
       waitingLine(
@@ -221,7 +224,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
   it("cuts a long name", async () => {
     answerEveryReadWith(named("x".repeat(500)));
 
-    await askForCall(9806, deleteEvent(dentist));
+    await askForCall(100_094, deleteEvent(dentist));
 
     expect(shownLine()).toBe(
       waitingLine(
@@ -240,7 +243,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       )
     );
 
-    await askForCall(9807, deleteEvent(dentist));
+    await askForCall(100_095, deleteEvent(dentist));
 
     expect(shownLine()).toBe(
       waitingLine(

@@ -174,13 +174,13 @@ beforeEach(() => {
 
 describe("set_schedule", () => {
   it("stores one active Schedule at the UTC instant of the Warsaw time and tells the local time", async () => {
-    const ownerId = await ownerInWarsaw(9001);
+    const ownerId = await ownerInWarsaw(100_477);
     scriptModel([
       setReminderStep(`${nextYear}-01-14T09:00`),
       { say: "Reminder set" },
     ]);
 
-    await owner(9001, "remind me Thursday at 9 to buy the gift");
+    await owner(100_477, "remind me Thursday at 9 to buy the gift");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toEqual([
@@ -201,7 +201,7 @@ describe("set_schedule", () => {
   });
 
   it("links the Reminder to the Note that the same message kept", async () => {
-    const ownerId = await ownerInWarsaw(9002);
+    const ownerId = await ownerInWarsaw(100_478);
     scriptModel([
       {
         callTool: captureNoteToolName,
@@ -218,7 +218,7 @@ describe("set_schedule", () => {
       { say: "Kept and set" },
     ]);
 
-    await owner(9002, "buy the gift for Ana, remind me Thursday at 9");
+    await owner(100_478, "buy the gift for Ana, remind me Thursday at 9");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const notes = await runInDurableObject(await agentOf(ownerId), (_, state) =>
@@ -233,7 +233,7 @@ describe("set_schedule", () => {
   });
 
   it("creates one Schedule when a failed model call is followed by the same call again", async () => {
-    const ownerId = await ownerInWarsaw(9003);
+    const ownerId = await ownerInWarsaw(100_479);
     scriptModel([
       setReminderStep(`${nextYear}-01-14T09:00`),
       { error: "The model provider is down" },
@@ -241,7 +241,7 @@ describe("set_schedule", () => {
       { say: "Reminder set" },
     ]);
 
-    await owner(9003, "remind me Thursday at 9 to buy the gift");
+    await owner(100_479, "remind me Thursday at 9 to buy the gift");
 
     await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toHaveLength(1);
@@ -250,13 +250,13 @@ describe("set_schedule", () => {
   });
 
   it("sets no Reminder without a time zone and tells the model to ask", async () => {
-    const ownerId = await addOwner(9004);
+    const ownerId = await addOwner(160_001);
     scriptModel([
       setReminderStep(`${nextYear}-01-14T09:00`),
       { say: "Where do you live?" },
     ]);
 
-    await owner(9004, "remind me Thursday at 9");
+    await owner(160_001, "remind me Thursday at 9");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toEqual([]);
@@ -271,14 +271,14 @@ describe("set_schedule", () => {
   });
 
   it("refuses a due time in the past and a time that does not exist", async () => {
-    const ownerId = await ownerInWarsaw(9005);
+    const ownerId = await ownerInWarsaw(160_002);
     scriptModel([
       setReminderStep("2020-01-14T09:00"),
       setReminderStep(`${nextYear}-02-30T09:00`),
       { say: "Sorry" },
     ]);
 
-    await owner(9005, "remind me at some time");
+    await owner(160_002, "remind me at some time");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toEqual([]);
@@ -290,10 +290,10 @@ describe("set_schedule", () => {
   });
 
   it("gives the tool to an Owner message and to a forwarded message", async () => {
-    await ownerInWarsaw(9006);
+    await ownerInWarsaw(100_480);
     scriptModel([{ say: "ok" }]);
 
-    await owner(9006, "hello");
+    await owner(100_480, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(toolNamesOf(fakeModel.doGenerateCalls[0] ?? {})).toContain(
       setScheduleToolName
@@ -302,7 +302,7 @@ describe("set_schedule", () => {
     scriptModel([{ say: "ok" }]);
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9006,
+        fromUserId: 100_480,
         text: "forwarded",
         forwardOrigin: {
           type: "user",

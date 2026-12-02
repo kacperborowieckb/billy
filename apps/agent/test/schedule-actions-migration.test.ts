@@ -126,7 +126,7 @@ beforeEach(() => {
 
 describe("the Schedule Action migration", () => {
   it("turns each Reminder into a send_text Schedule with the same text, due time, rule, and state, and sends it as before", async () => {
-    const ownerId = await addOwner(9601);
+    const ownerId = await addOwner(100_433);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
       OwnerIdSchema.make(ownerId)
@@ -150,7 +150,7 @@ describe("the Schedule Action migration", () => {
       await seedBeforeActions(state.storage, ownerId, reminders);
     });
 
-    await telegramWebhook(textUpdate({ fromUserId: 9601, text: "hello" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_433, text: "hello" }));
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
     const migrated = await runInDurableObject(agent, (_instance, state) => ({

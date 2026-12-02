@@ -179,7 +179,7 @@ beforeEach(() => {
 
 describe("set_schedule with a repeat rule", () => {
   it("stores the rule and its time zone and tells the first local due time and the rule", async () => {
-    const ownerId = await ownerIn(9101, "Europe/Warsaw");
+    const ownerId = await ownerIn(100_417, "Europe/Warsaw");
     scriptModel([
       {
         callTool: setScheduleToolName,
@@ -191,7 +191,7 @@ describe("set_schedule with a repeat rule", () => {
       { say: "Set" },
     ]);
 
-    await owner(9101, "remind me every Monday at 9 to water the plants");
+    await owner(100_417, "remind me every Monday at 9 to water the plants");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const row = await onlyScheduleOf(ownerId);
@@ -233,13 +233,13 @@ describe("set_schedule with a repeat rule", () => {
       noDueGivenMessage,
     ],
   ])("sets no Reminder with %s", async (_name, input, message) => {
-    const ownerId = await ownerIn(9102 + message.length, "Europe/Warsaw");
+    const ownerId = await ownerIn(170_002 + message.length, "Europe/Warsaw");
     scriptModel([
       { callTool: setScheduleToolName, input },
       { say: "Could not" },
     ]);
 
-    await owner(9102 + message.length, "remind me");
+    await owner(170_002 + message.length, "remind me");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await schedulesOf(ownerId)).toEqual([]);
@@ -251,7 +251,7 @@ describe("set_schedule with a repeat rule", () => {
 
 describe("a repeated set_schedule call with a rule", () => {
   it("creates one Schedule when the same call arrives again after an occurrence", async () => {
-    const ownerId = await ownerIn(9103, "Europe/Warsaw");
+    const ownerId = await ownerIn(100_418, "Europe/Warsaw");
     const request = (dueAt: DateTime.Utc) =>
       inAgent(
         ownerId,
@@ -279,7 +279,7 @@ describe("a repeated set_schedule call with a rule", () => {
 
 describe("list_schedules and change_schedule", () => {
   it("lists the rule with the next local due time", async () => {
-    const ownerId = await ownerIn(9110, "Europe/Warsaw");
+    const ownerId = await ownerIn(100_419, "Europe/Warsaw");
     await seedRepeating(
       ownerId,
       weeklyMondayAtNine,
@@ -290,7 +290,7 @@ describe("list_schedules and change_schedule", () => {
       { say: "Listed" },
     ]);
 
-    await owner(9110, "what Reminders do I have?");
+    await owner(100_419, "what Reminders do I have?");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const [call] = await toolCallsOf(ownerId);
@@ -300,7 +300,7 @@ describe("list_schedules and change_schedule", () => {
   });
 
   it("changes a one-time Reminder into a repeating one and back", async () => {
-    const ownerId = await ownerIn(9111, "Europe/Warsaw");
+    const ownerId = await ownerIn(100_420, "Europe/Warsaw");
     await seedOneTime(ownerId, DateTime.add(DateTime.nowUnsafe(), { days: 3 }));
     expect(await onlyScheduleOf(ownerId)).toMatchObject({
       recurrence: null,
@@ -314,7 +314,7 @@ describe("list_schedules and change_schedule", () => {
       { say: "Changed" },
     ]);
 
-    await owner(9111, "make it daily at 03:15");
+    await owner(100_420, "make it daily at 03:15");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const changed = await onlyScheduleOf(ownerId);
@@ -331,7 +331,7 @@ describe("list_schedules and change_schedule", () => {
       },
       { say: "Changed again" },
     ]);
-    await owner(9111, "only once, on 4 January 2099 at 10");
+    await owner(100_420, "only once, on 4 January 2099 at 10");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(await onlyScheduleOf(ownerId)).toMatchObject({
@@ -342,7 +342,7 @@ describe("list_schedules and change_schedule", () => {
   });
 
   it("refuses a change with both a due time and a rule", async () => {
-    const ownerId = await ownerIn(9112, "Europe/Warsaw");
+    const ownerId = await ownerIn(100_421, "Europe/Warsaw");
     await seedRepeating(
       ownerId,
       weeklyMondayAtNine,
@@ -361,7 +361,7 @@ describe("list_schedules and change_schedule", () => {
       { say: "Could not" },
     ]);
 
-    await owner(9112, "change it");
+    await owner(100_421, "change it");
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     expect(await onlyScheduleOf(ownerId)).toEqual(before);
@@ -372,8 +372,8 @@ describe("list_schedules and change_schedule", () => {
 
 describe("delivery of a repeating Reminder", () => {
   it("sends the text once, stays active, and moves to the next local due time", async () => {
-    const ownerId = await ownerIn(9120, "Europe/Warsaw");
-    await owner(9120, "hello");
+    const ownerId = await ownerIn(100_422, "Europe/Warsaw");
+    await owner(100_422, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
     await seedRepeating(
@@ -415,8 +415,8 @@ describe("delivery of a repeating Reminder", () => {
   });
 
   it("sends one message and moves to the next future instant after several missed periods", async () => {
-    const ownerId = await ownerIn(9121, "Europe/Warsaw");
-    await owner(9121, "hello");
+    const ownerId = await ownerIn(100_423, "Europe/Warsaw");
+    await owner(100_423, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await seedRepeating(
       ownerId,
@@ -446,8 +446,8 @@ describe("delivery of a repeating Reminder", () => {
 
 describe("a failed send of a repeating Reminder", () => {
   it("moves the Schedule to its next occurrence and fires there", async () => {
-    const ownerId = await ownerIn(9122, "Europe/Warsaw");
-    await owner(9122, "hello");
+    const ownerId = await ownerIn(100_424, "Europe/Warsaw");
+    await owner(100_424, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await seedRepeating(
       ownerId,

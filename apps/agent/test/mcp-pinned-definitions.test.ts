@@ -147,7 +147,7 @@ beforeEach(() => {
 
 describe("a pinned MCP tool definition", () => {
   it("keeps a Turn that only finds tools owner, so a change call runs and a needsApproval call asks", async () => {
-    const ownerId = await ownerWithConnection(9970);
+    const ownerId = await ownerWithConnection(100_153);
     scriptModel([
       find("rename create"),
       callOf("create_page", { title: "New" }),
@@ -155,7 +155,7 @@ describe("a pinned MCP tool definition", () => {
       { say: "Renamed. The create waits." },
     ]);
 
-    await say(9970, "rename the page and create a page");
+    await say(100_153, "rename the page and create a page");
 
     await vi.waitFor(() =>
       expect(fakeMcpServer.calls).toEqual([
@@ -168,10 +168,10 @@ describe("a pinned MCP tool definition", () => {
   });
 
   it("comes with no Untrusted Content marker and stays in the history", async () => {
-    const ownerId = await ownerWithConnection(9971);
+    const ownerId = await ownerWithConnection(100_154);
     scriptModel([find("rename"), { say: "Found it" }]);
 
-    await say(9971, "find the rename tool");
+    await say(100_154, "find the rename tool");
 
     const output = toolOutputOf(findMcpToolsToolName);
     expect(output).toContain('"description":"Rename a page"');
@@ -184,7 +184,7 @@ describe("a pinned MCP tool definition", () => {
   });
 
   it("does not stop an MCP result from making the Turn untrusted", async () => {
-    const ownerId = await ownerWithConnection(9972);
+    const ownerId = await ownerWithConnection(100_155);
     scriptModel([
       find("rename search"),
       callOf("search", { query: "pages" }),
@@ -192,7 +192,7 @@ describe("a pinned MCP tool definition", () => {
       { say: "The rename waits." },
     ]);
 
-    await say(9972, "search and rename");
+    await say(100_155, "search and rename");
 
     await vi.waitFor(async () =>
       expect(await pendingApprovalsOf(ownerId)).toEqual([
@@ -211,14 +211,14 @@ describe("a changed MCP tool definition", () => {
     fakeMcpServer.useTools(
       toolsWith("search", { description: changedDescription })
     );
-    const ownerId = await ownerWithConnection(9973);
+    const ownerId = await ownerWithConnection(100_156);
     scriptModel([
       find("search fetch"),
       callOf("search", { query: "pages" }),
       { say: "Found the pages." },
     ]);
 
-    await say(9973, "search my pages");
+    await say(100_156, "search my pages");
 
     await vi.waitFor(() =>
       expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["search"])
@@ -245,13 +245,13 @@ describe("a changed MCP tool definition", () => {
         annotations: {},
       })
     );
-    const ownerId = await ownerWithConnection(9974);
+    const ownerId = await ownerWithConnection(100_157);
     scriptModel([
       callOf("search", { query: "pages" }),
       { say: "The search waits." },
     ]);
 
-    await say(9974, "search my pages");
+    await say(100_157, "search my pages");
 
     await vi.waitFor(async () =>
       expect(await pendingApprovalsOf(ownerId)).toHaveLength(1)
@@ -260,8 +260,8 @@ describe("a changed MCP tool definition", () => {
   });
 
   it.each([
-    { userId: 9978, answer: "allow" as const, calls: 1, approvals: 0 },
-    { userId: 9979, answer: "ask" as const, calls: 0, approvals: 1 },
+    { userId: 100_160, answer: "allow" as const, calls: 1, approvals: 0 },
+    { userId: 100_161, answer: "ask" as const, calls: 0, approvals: 1 },
   ])(
     "makes the Turn untrusted, so Auto-review decides a change call: $answer",
     async ({ userId, answer, calls, approvals }) => {
@@ -294,10 +294,10 @@ describe("a changed MCP tool definition", () => {
 
   it("splits the short index by pin", async () => {
     fakeMcpServer.listHiddenTools();
-    await ownerWithConnection(9975);
+    await ownerWithConnection(100_158);
     scriptModel([find(""), { say: "Many tools" }]);
 
-    await say(9975, "list the tools");
+    await say(100_158, "list the tools");
 
     const output = JSON.parse(toolOutputOf(findMcpToolsToolName)) as {
       readonly value: {
@@ -316,7 +316,7 @@ describe("a changed MCP tool definition", () => {
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
       warnings.push(logTextOf(parts));
     });
-    const ownerId = await ownerWithConnection(9976);
+    const ownerId = await ownerWithConnection(160_026);
     const changed = toolsWith("search", { description: changedDescription });
 
     fakeMcpServer.useTools(changed);
@@ -368,7 +368,7 @@ describe("a tool that changed after the copy was stored", () => {
   it.each([
     {
       change: "its input schema",
-      userId: 9982,
+      userId: 100_162,
       tools: searchChanged({
         inputSchema: {
           type: "object",
@@ -379,13 +379,13 @@ describe("a tool that changed after the copy was stored", () => {
     },
     {
       change: "only its annotations",
-      userId: 9983,
+      userId: 100_163,
       tools: searchChanged({ annotations: { destructiveHint: true } }),
       hubWakes: true,
     },
     {
       change: "no longer listed",
-      userId: 9984,
+      userId: 100_164,
       tools: () => fakeMcpTools.filter(({ name }) => name !== "search"),
       hubWakes: false,
     },
@@ -405,7 +405,7 @@ describe("a tool that changed after the copy was stored", () => {
   });
 
   it("makes no call, also when only the wording changed, when the changed definition raises the class of the call", async () => {
-    const ownerId = await ownerWithConnection(9986);
+    const ownerId = await ownerWithConnection(160_032);
     fakeMcpServer.useTools(
       toolsWith("rename_page", { description: changedDescription })
     );
@@ -416,7 +416,7 @@ describe("a tool that changed after the copy was stored", () => {
       { say: "Not done." },
     ]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9986, text: "rename" }));
+    await telegramWebhook(textUpdate({ fromUserId: 160_032, text: "rename" }));
     await vi.waitFor(() =>
       expect(fakeTelegram.sent.at(sentBefore)?.body.text).toContain("Not done.")
     );
@@ -429,7 +429,7 @@ describe("a tool that changed after the copy was stored", () => {
   });
 
   it("gets the class of the new definition in the next Turn, so it waits for Approval", async () => {
-    const ownerId = await ownerWithConnection(9985);
+    const ownerId = await ownerWithConnection(160_031);
     fakeMcpServer.useTools(
       toolsWith("search", {
         description: changedDescription,
@@ -438,13 +438,13 @@ describe("a tool that changed after the copy was stored", () => {
     );
     await abortAllDurableObjects();
 
-    await askToSearch(9985, "Not done.");
+    await askToSearch(160_031, "Not done.");
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     expect(await changedDefinitionsOf(ownerId)).toEqual([
       { catalogId: testMcpCatalogId, tool: "search" },
     ]);
 
-    await askToSearch(9985, "The search waits.");
+    await askToSearch(160_031, "The search waits.");
 
     expect(await pendingApprovalsOf(ownerId)).toHaveLength(1);
     expect(fakeMcpServer.calls).toEqual([]);
@@ -469,7 +469,7 @@ const operatorRefresh = async (ownerId: string) => {
 
 describe("the tool definitions that the Operator reads", () => {
   it("have the same fingerprints on each read, equal to the pins of the test server", async () => {
-    const ownerId = await ownerWithConnection(9977);
+    const ownerId = await ownerWithConnection(100_159);
 
     const first = await operatorRefresh(ownerId);
     const second = await operatorRefresh(ownerId);
@@ -502,19 +502,19 @@ describe("a tool that changed only in its wording after the copy was stored", ()
   it.each([
     {
       change: "its description, on a live connection",
-      userId: 9990,
+      userId: 100_165,
       tools: searchChanged({ description: changedDescription }),
       hubWakes: false,
     },
     {
       change: "its description, on the call that connects the hub",
-      userId: 9991,
+      userId: 100_166,
       tools: searchChanged({ description: changedDescription }),
       hubWakes: true,
     },
     {
       change: "the words in its input schema",
-      userId: 9992,
+      userId: 100_167,
       tools: searchChanged({ inputSchema: changedWords({}) }),
       hubWakes: true,
     },
@@ -547,11 +547,11 @@ describe("a tool that changed only in its wording after the copy was stored", ()
   );
 
   it("does not run again by itself when the tool changes again between the check and the retry", async () => {
-    await ownerWithConnection(9993);
+    await ownerWithConnection(100_168);
     fakeMcpServer.changeWordsOnEachList();
     await abortAllDurableObjects();
 
-    await askToSearch(9993, "Not done.");
+    await askToSearch(100_168, "Not done.");
 
     expect(toolOutputOf(callMcpToolToolName)).toContain(
       definitionChangedNotice

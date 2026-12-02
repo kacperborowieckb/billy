@@ -117,7 +117,7 @@ const failedCallMessages = (message: string) => [
 
 describe("Recorded tool", () => {
   it("marks the model step, runs the work, and records the call and its result", async () => {
-    const ownerId = await addOwner(9501);
+    const ownerId = await addOwner(100_410);
     const outcome = await inRecordedTool(ownerId, ({ progress, toolOf }) =>
       Effect.gen(function* successEffect() {
         const result = yield* call(
@@ -161,7 +161,7 @@ describe("Recorded tool", () => {
   });
 
   it("keeps the ToolFailed message of the work and records only the failed call", async () => {
-    const ownerId = await addOwner(9502);
+    const ownerId = await addOwner(100_411);
     const outcome = await inRecordedTool(ownerId, ({ progress, toolOf }) =>
       Effect.gen(function* toolFailedEffect() {
         const failure = yield* call(
@@ -179,7 +179,7 @@ describe("Recorded tool", () => {
   });
 
   it("maps a defect of the work to ToolFailed with the failure message", async () => {
-    const ownerId = await addOwner(9503);
+    const ownerId = await addOwner(100_412);
     const outcome = await inRecordedTool(ownerId, ({ progress, toolOf }) =>
       Effect.gen(function* defectEffect() {
         const failure = yield* call(
@@ -196,7 +196,7 @@ describe("Recorded tool", () => {
   });
 
   it("writes once when the same call runs again after a crash", async () => {
-    const ownerId = await addOwner(9504);
+    const ownerId = await addOwner(100_413);
     const outcome = await runInDurableObject(
       await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
       (instance) =>
@@ -279,7 +279,7 @@ describe("Recorded tool", () => {
   });
 
   it("redacts a secret in the recorded input and output", async () => {
-    const ownerId = await addOwner(9505);
+    const ownerId = await addOwner(100_414);
     const outcome = await inRecordedTool(ownerId, ({ progress, toolOf }) =>
       Effect.gen(function* redactionEffect() {
         yield* call(
@@ -327,7 +327,7 @@ const lostRecordToolOf = (
 
 describe("a recorded tool with an external effect", () => {
   it("reports a lost record after the call as unconfirmed when it runs after an Approval", async () => {
-    const ownerId = await addOwner(9970);
+    const ownerId = await addOwner(100_415);
 
     const failure = await inRecordedTool(ownerId, ({ progress, redactor }) =>
       lostRecordToolOf(progress, redactor)
@@ -346,7 +346,7 @@ describe("a recorded tool with an external effect", () => {
   });
 
   it("tells the model that it is not confirmed when the record is lost on the ordinary path", async () => {
-    const ownerId = await addOwner(9971);
+    const ownerId = await addOwner(100_416);
 
     const error = await inRecordedTool(ownerId, ({ progress, redactor }) =>
       call(lostRecordToolOf(progress, redactor), {

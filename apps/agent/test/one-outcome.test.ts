@@ -113,8 +113,8 @@ beforeEach(() => {
 
 describe("One outcome for each Event: a reply", () => {
   it("gives no second reply when Telegram sends the same update again", async () => {
-    const ownerId = await addOwner(6001);
-    const update = textUpdate({ fromUserId: 6001, text: "once" });
+    const ownerId = await addOwner(100_274);
+    const update = textUpdate({ fromUserId: 100_274, text: "once" });
 
     const first = await telegramWebhook(update);
     const second = await telegramWebhook(update);
@@ -137,9 +137,9 @@ describe("One outcome for each Event: a reply", () => {
   });
 
   it("replies once to an Event whose Turn stopped before the reply was planned", async () => {
-    const ownerId = await addOwner(6002);
+    const ownerId = await addOwner(100_275);
 
-    await interruptedAfter(ownerId, 6002, () => []);
+    await interruptedAfter(ownerId, 100_275, () => []);
 
     expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
       `${fakeReplyPrefix}interrupted`,
@@ -165,9 +165,9 @@ describe("One outcome for each Event: a reply", () => {
   });
 
   it("sends nothing after a confirmed send and only marks the Event done", async () => {
-    const ownerId = await addOwner(6003);
+    const ownerId = await addOwner(100_276);
 
-    await interruptedAfter(ownerId, 6003, (eventId) => [
+    await interruptedAfter(ownerId, 100_276, (eventId) => [
       { _tag: "ReplyPlanned", eventId, text: "already sent" },
       { _tag: "SendStarted", eventId },
       { _tag: "ReplySent", eventId, channelMessageId: "9100" },

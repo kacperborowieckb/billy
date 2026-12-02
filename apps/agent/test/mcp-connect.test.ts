@@ -54,7 +54,7 @@ beforeEach(() => {
 
 describe("the Connect button", () => {
   it("sends a login_url button that code writes, with no link from the model", async () => {
-    const ownerId = await addOwner(9951);
+    const ownerId = await addOwner(100_097);
     scriptModel([
       {
         callTool: connectMcpServerToolName,
@@ -64,7 +64,7 @@ describe("the Connect button", () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9951, text: "connect the test server" })
+      textUpdate({ fromUserId: 100_097, text: "connect the test server" })
     );
     await vi.waitFor(() =>
       expect(fakeTelegram.sent.length).toBeGreaterThanOrEqual(2)
@@ -77,7 +77,7 @@ describe("the Connect button", () => {
       "https://telegram.fake/bottest-telegram-bot-token/sendMessage"
     );
     expect(button?.body).toEqual({
-      chat_id: 9951,
+      chat_id: 100_097,
       text: "Connect Test server",
       reply_markup: {
         inline_keyboard: [
@@ -104,7 +104,7 @@ describe("a service that the Instance has not set up", () => {
   const notSetUpLine = "Client test server is not set up on this Instance.";
 
   it("sends no Connect button and gives the model the line for the Owner", async () => {
-    await addOwner(9971);
+    await addOwner(100_111);
     scriptModel([
       {
         callTool: connectMcpServerToolName,
@@ -114,7 +114,10 @@ describe("a service that the Instance has not set up", () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9971, text: "connect the client test server" })
+      textUpdate({
+        fromUserId: 100_111,
+        text: "connect the client test server",
+      })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
@@ -134,10 +137,10 @@ describe("a service that the Instance has not set up", () => {
         client_id: "operator-client-77aa",
       },
     });
-    await addOwner(9972);
+    await addOwner(100_112);
     scriptModel([{ say: "Hello." }]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9972, text: "hi" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_112, text: "hi" }));
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
     const [canConnect, notSetUp] = connectSectionsOfPrompts();
@@ -148,10 +151,10 @@ describe("a service that the Instance has not set up", () => {
 
 describe("the consent page", () => {
   it("shows the page to the Owner and starts nothing on a GET", async () => {
-    const ownerId = await addOwner(9952);
+    const ownerId = await addOwner(100_098);
     const wakes = mcpHubWakes.count;
 
-    const response = await getConsent(await loginOf(9952, ownerId));
+    const response = await getConsent(await loginOf(100_098, ownerId));
     const html = await response.text();
 
     expect(response.status).toBe(200);
@@ -165,27 +168,36 @@ describe("the consent page", () => {
   });
 
   it.each([
-    ["another Telegram account", (ownerId) => loginOf(9999, ownerId)],
+    [
+      "another Telegram account",
+      150_001,
+      (_userId, ownerId) => loginOf(9999, ownerId),
+    ],
     [
       "a bad signature",
-      async (ownerId: string) => {
-        const params = await loginOf(9953, ownerId);
+      150_002,
+      async (userId: number, ownerId: string) => {
+        const params = await loginOf(userId, ownerId);
         params.set("hash", "0".repeat(64));
         return params;
       },
     ],
     [
       "a signature made with another bot token",
-      (ownerId) => loginOf(9953, ownerId, { botToken: "another-bot" }),
+      150_003,
+      (userId, ownerId) =>
+        loginOf(userId, ownerId, { botToken: "another-bot" }),
     ],
     [
       "an old auth_date",
-      (ownerId) => loginOf(9953, ownerId, { authDate: nowSeconds() - 3600 }),
+      150_004,
+      (userId, ownerId) =>
+        loginOf(userId, ownerId, { authDate: nowSeconds() - 3600 }),
     ],
-  ])("refuses %s and starts nothing", async (_name, makeParams) => {
-    const ownerId = await addOwner(9953);
+  ])("refuses %s and starts nothing", async (_name, userId, makeParams) => {
+    const ownerId = await addOwner(userId);
     const wakes = mcpHubWakes.count;
-    const params = await makeParams(ownerId);
+    const params = await makeParams(userId, ownerId);
 
     const getAnswer = await getConsent(params);
     const postAnswer = await postConsent(params);
@@ -201,9 +213,9 @@ describe("the consent page", () => {
 
 describe("a forwarded button or link", () => {
   it("refuses another registered Owner and starts nothing", async () => {
-    const ownerId = await addOwner(9958);
-    const otherOwnerId = await addOwner(9959);
-    const params = await loginOf(9959, ownerId);
+    const ownerId = await addOwner(100_104);
+    const otherOwnerId = await addOwner(100_105);
+    const params = await loginOf(100_105, ownerId);
 
     const getAnswer = await getConsent(params);
     const postAnswer = await postConsent(params);
@@ -229,8 +241,8 @@ describe("a forwarded button or link", () => {
   });
 
   it("uses up the login proof at the first POST", async () => {
-    const ownerId = await addOwner(9960);
-    const params = await loginOf(9960, ownerId);
+    const ownerId = await addOwner(100_106);
+    const params = await loginOf(100_106, ownerId);
 
     const first = await postConsent(params);
     const second = await postConsent(params);
@@ -249,31 +261,31 @@ describe("a forwarded button or link", () => {
 
 describe("discovering the authorization server", () => {
   it("follows the resource_metadata challenge to a tenant issuer", async () => {
-    const ownerId = await addOwner(9961);
+    const ownerId = await addOwner(100_107);
     fakeMcpServer.oauth.useLayout("challenged_tenant");
 
-    const response = await postConsent(await loginOf(9961, ownerId));
+    const response = await postConsent(await loginOf(100_107, ownerId));
 
     const location = await startedAuthorizationOf(response);
     expect(location.pathname).toBe("/tenant1/authorize");
   });
 
   it("uses well-known metadata when the challenged metadata cannot be decoded", async () => {
-    const ownerId = await addOwner(9965);
+    const ownerId = await addOwner(100_109);
     fakeMcpServer.oauth.useLayout("invalid_challenge");
 
-    const response = await postConsent(await loginOf(9965, ownerId));
+    const response = await postConsent(await loginOf(100_109, ownerId));
 
     const location = await startedAuthorizationOf(response);
     expect(location.pathname).toBe("/authorize");
   });
 
   it("finishes discovery when metadata endpoints send headers and never end the body", async () => {
-    const ownerId = await addOwner(9966);
+    const ownerId = await addOwner(100_110);
     fakeMcpServer.oauth.useLayout("hanging_metadata");
 
     const response = await advanceWhile(
-      postConsent(await loginOf(9966, ownerId))
+      postConsent(await loginOf(100_110, ownerId))
     );
 
     const location = await startedAuthorizationOf(response);
@@ -292,10 +304,10 @@ describe("discovering the authorization server", () => {
   });
 
   it("accepts metadata whose issuer differs from the selected issuer only by the slash of an empty path", async () => {
-    const ownerId = await addOwner(9973);
+    const ownerId = await addOwner(100_113);
     fakeMcpServer.oauth.useLayout("root_issuer_with_slash");
 
-    const response = await postConsent(await loginOf(9973, ownerId));
+    const response = await postConsent(await loginOf(100_113, ownerId));
 
     const location = await startedAuthorizationOf(response);
     expect(location.pathname).toBe("/authorize");
@@ -303,10 +315,10 @@ describe("discovering the authorization server", () => {
   });
 
   it("refuses metadata whose issuer is not the selected issuer", async () => {
-    const ownerId = await addOwner(9962);
+    const ownerId = await addOwner(100_108);
     fakeMcpServer.oauth.useLayout("root_metadata_only");
 
-    const response = await postConsent(await loginOf(9962, ownerId));
+    const response = await postConsent(await loginOf(100_108, ownerId));
 
     expect(response.status).toBe(502);
     expect(await pendingOAuthCountOf(ownerId)).toBe(0);
@@ -373,10 +385,10 @@ describe("starting OAuth from the consent page", () => {
   });
 
   it("registers a client when the server has no client metadata documents", async () => {
-    const ownerId = await addOwner(9955);
+    const ownerId = await addOwner(100_101);
     fakeMcpServer.oauth.supportClientIdMetadata(false);
 
-    const response = await postConsent(await loginOf(9955, ownerId));
+    const response = await postConsent(await loginOf(100_101, ownerId));
 
     const location = await startedAuthorizationOf(response);
     expect(location.searchParams.get("client_id")).toBe("fake-dcr-client");
@@ -389,10 +401,10 @@ describe("starting OAuth from the consent page", () => {
   });
 
   it("starts nothing when the authorization server has no PKCE S256", async () => {
-    const ownerId = await addOwner(9956);
+    const ownerId = await addOwner(100_102);
     fakeMcpServer.oauth.supportPkce(false);
 
-    const response = await postConsent(await loginOf(9956, ownerId));
+    const response = await postConsent(await loginOf(100_102, ownerId));
 
     expect(response.status).toBe(502);
     expect(await pendingOAuthCountOf(ownerId)).toBe(0);
@@ -400,8 +412,8 @@ describe("starting OAuth from the consent page", () => {
   });
 
   it("answers 404 for a service that the catalog does not list", async () => {
-    const ownerId = await addOwner(9957);
-    const params = await loginOf(9957, ownerId);
+    const ownerId = await addOwner(100_103);
+    const params = await loginOf(100_103, ownerId);
     params.set("c", "unknown");
 
     const response = await postConsent(params);

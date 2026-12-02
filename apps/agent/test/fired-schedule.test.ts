@@ -62,12 +62,12 @@ beforeEach(() => {
 describe.each([
   {
     name: "Reminder",
-    telegramUserId: 9601,
+    telegramUserId: 100_037,
     action: { _tag: "SendText", text: "Buy the gift" },
   },
   {
     name: "Scheduled Task",
-    telegramUserId: 9602,
+    telegramUserId: 100_038,
     action: { _tag: "RunPrompt", prompt: "List my tasks" },
   },
 ] as const)(

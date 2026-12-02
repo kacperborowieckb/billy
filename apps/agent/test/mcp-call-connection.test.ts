@@ -117,10 +117,10 @@ describe("a call_mcp_tool call with no connection", () => {
   });
 
   it("refuses the call when no ready Connection has a tool with that exact name", async () => {
-    await ownerWithConnection(9983);
+    await ownerWithConnection(100_096);
     scriptModel([callWithNoConnection("Fetch"), { say: "Not found" }]);
 
-    await say(9983, "fetch something", 0);
+    await say(100_096, "fetch something", 0);
 
     expect(toolOutputOf()).toContain(
       `No ready MCP Connection has a tool named \\"Fetch\\", so the call was refused.`

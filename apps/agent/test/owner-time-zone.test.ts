@@ -145,9 +145,9 @@ beforeEach(() => {
 
 describe("Owner time zone", () => {
   it("says that the time zone is not known when nothing sets it", async () => {
-    await addOwner(8301);
+    await addOwner(100_303);
 
-    await ownerSays(8301, "hello", 1);
+    await ownerSays(100_303, "hello", 1);
 
     expect(instructionsAndContextOfCall(0)).toContain(
       "time zone of the Owner is not known"
@@ -155,7 +155,7 @@ describe("Owner time zone", () => {
   });
 
   it("sets the preference and shows the local time in the next Turn", async () => {
-    const ownerId = await addOwner(8302);
+    const ownerId = await addOwner(100_304);
     scriptModel([
       {
         callTool: setTimeZoneToolName,
@@ -163,9 +163,9 @@ describe("Owner time zone", () => {
       },
       { say: "Done, your time zone is Europe/Warsaw" },
     ]);
-    await ownerSays(8302, "I live in Warsaw", 1);
+    await ownerSays(100_304, "I live in Warsaw", 1);
 
-    await ownerSays(8302, "what time is it?", 2);
+    await ownerSays(100_304, "what time is it?", 2);
 
     expect(Option.getOrUndefined(await timeZoneOf(ownerId))).toBe(
       "Europe/Warsaw"
@@ -229,10 +229,10 @@ describe("Owner time zone", () => {
   });
 
   it("gives the tool to an Event of the Owner and to a forwarded Event", async () => {
-    await addOwner(8306);
+    await addOwner(100_305);
     await telegramWebhook(
       textUpdate({
-        fromUserId: 8306,
+        fromUserId: 100_305,
         text: "set the time zone to Asia/Tokyo",
         forwardOrigin: {
           type: "user",
@@ -244,7 +244,7 @@ describe("Owner time zone", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
       timeout: 10_000,
     });
-    await ownerSays(8306, "hello", 2);
+    await ownerSays(100_305, "hello", 2);
 
     expect(toolNames(0)).toContain(setTimeZoneToolName);
     expect(toolNames(1)).toContain(setTimeZoneToolName);

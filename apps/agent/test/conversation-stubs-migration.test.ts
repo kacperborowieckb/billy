@@ -55,7 +55,7 @@ const migrateTo = (
 
 describe("the Conversation Stubs migration", () => {
   it("deletes the Conversation rows and recorded Event keys stored before Stubs, so no later Turn reads their Untrusted Content", async () => {
-    const ownerId = await addOwner(9702);
+    const ownerId = await addOwner(100_020);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
       OwnerIdSchema.make(ownerId)

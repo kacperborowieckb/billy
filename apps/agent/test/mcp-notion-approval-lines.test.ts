@@ -144,7 +144,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
 
   it("names a database", async () => {
     await askForCall(
-      9701,
+      100_126,
       mcpCallOf(notionCatalogEntry.catalogId, "notion-delete-databases", {
         database_ids: [fakeNotionDatabaseId],
       })
@@ -159,12 +159,12 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
 
   it("keeps the title away from the model, the Trust Level, and all other storage", async () => {
     const { ownerId, approval } = await askForCall(
-      9702,
+      100_127,
       deletePages([tripPlan])
     );
 
     scriptModel([{ say: "It still waits." }]);
-    await say(9702, "what waits for me?", fakeTelegram.sent.length);
+    await say(100_127, "what waits for me?", fakeTelegram.sent.length);
     expect(
       await valuesOfColumn(ownerId, "conversation_messages.trust_level")
     ).toEqual(["owner"]);
@@ -173,7 +173,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     ).toEqual(["owner"]);
     scriptModel([{ say: "It is done." }]);
     const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9702, approval);
+    await pressApprove(100_127, approval);
     await waitForSentAfter(sentBefore);
 
     expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
@@ -187,7 +187,10 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
   });
 
   it("shows the id and says so when the read fails, and still asks", async () => {
-    const { ownerId } = await askForCall(9703, deletePages(["unknown-page"]));
+    const { ownerId } = await askForCall(
+      100_128,
+      deletePages(["unknown-page"])
+    );
 
     expect(shownLine()).toBe(
       waitingLine(
@@ -199,7 +202,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
 
   it("marks only the titles that code read as text from Notion", async () => {
     await askForCall(
-      9704,
+      100_129,
       deletePages([readingList, "unknown-a", "unknown-b"])
     );
 
@@ -217,7 +220,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
       )
     );
 
-    await askForCall(9705, deletePages([tripPlan]));
+    await askForCall(100_130, deletePages([tripPlan]));
 
     expect(shownLine()).toBe(
       waitingLine(
@@ -229,7 +232,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
   it("cuts a long title", async () => {
     answerEveryFetchWith(titled("x".repeat(500)));
 
-    await askForCall(9706, deletePages([tripPlan]));
+    await askForCall(100_131, deletePages([tripPlan]));
 
     expect(shownLine()).toBe(
       waitingLine(
@@ -239,11 +242,11 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
   });
 
   it.each([
-    { userId: 9707, name: "empty", answer: titled("\u200B \u3164") },
-    { userId: 9708, name: "absent", answer: textResult("{}") },
-    { userId: 9709, name: "not JSON", answer: textResult("Trip plan") },
+    { userId: 100_132, name: "empty", answer: titled("\u200B \u3164") },
+    { userId: 100_133, name: "absent", answer: textResult("{}") },
+    { userId: 100_134, name: "not JSON", answer: textResult("Trip plan") },
     {
-      userId: 9710,
+      userId: 100_135,
       name: "in an error result",
       answer: textResult(JSON.stringify({ title: "Trip plan" }), true),
     },
@@ -266,7 +269,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     answerEveryFetchWith(titled("Page"));
     const pageIds = Array.from({ length: 23 }, (_, index) => `page-${index}`);
 
-    await askForCall(9711, deletePages(pageIds));
+    await askForCall(100_136, deletePages(pageIds));
 
     expect(readCalls()).toHaveLength(20);
     expect(shownLine()).toContain("(titles from Notion), and 3 more");
@@ -276,7 +279,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     answerEveryFetchWith(titled("\u{1F9AB}".repeat(500)));
     const pageIds = Array.from({ length: 23 }, (_, index) => `page-${index}`);
 
-    await askForCall(9717, deletePages(pageIds));
+    await askForCall(170_003, deletePages(pageIds));
 
     expect(shownLine()?.length).toBeLessThanOrEqual(
       waitingLine("").length + 3500
@@ -293,7 +296,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
       )
     );
 
-    await askForCall(9712, deletePages([tripPlan]));
+    await askForCall(100_137, deletePages([tripPlan]));
 
     expect(readCalls()).toEqual([]);
     expect(shownLine()).toContain("(code could not read the title)");
@@ -311,7 +314,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
       )
     );
 
-    await askForCall(9713, deletePages([tripPlan]));
+    await askForCall(100_138, deletePages([tripPlan]));
 
     expect(readCalls()).toEqual([]);
     expect(shownLine()).toContain("(code could not read the title)");
@@ -321,7 +324,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
     fakeMcpLimits.approvalReadTimeoutMillis = 200;
     const release = fakeMcpServer.holdToolCalls();
 
-    await askForCall(9714, deletePages([tripPlan]));
+    await askForCall(100_139, deletePages([tripPlan]));
 
     expect(shownLine()).toContain("(code could not read the title)");
     release();
@@ -330,14 +333,14 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
 
   it("reads nothing in an untrusted Turn that did not read from Notion", async () => {
     const ownerId = await ownerWithConnection(
-      9715,
+      100_140,
       notionCatalogEntry.catalogId
     );
     scriptModel([deletePages([tripPlan]), { say: "This waits." }]);
 
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9715,
+        fromUserId: 100_140,
         text: "Delete the trip plan",
         forwardOrigin: { type: "hidden_user", sender_user_name: "Stranger" },
       })
@@ -354,7 +357,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
 
   it("reads the title in an untrusted Turn that read from Notion", async () => {
     const ownerId = await ownerWithConnection(
-      9716,
+      100_141,
       notionCatalogEntry.catalogId
     );
     scriptModel([
@@ -365,7 +368,7 @@ describe("The Approval line of a Notion delete", { timeout: 40_000 }, () => {
       { say: "This waits." },
     ]);
 
-    await say(9716, "delete the trip plan", 0);
+    await say(100_141, "delete the trip plan", 0);
 
     await vi.waitFor(async () =>
       expect(await approvalsOf(ownerId)).toEqual([
@@ -381,7 +384,7 @@ describe(
   { timeout: 40_000 },
   () => {
     it("lists what the restore undoes, from the changes since the restore time", async () => {
-      const { approval } = await askForCall(9720, restore);
+      const { approval } = await askForCall(170_004, restore);
 
       expect(shownLine()).toBe(
         waitingLine(
@@ -405,7 +408,7 @@ describe(
         }))
       );
 
-      await askForCall(9721, restore);
+      await askForCall(170_005, restore);
 
       expect(shownLine()).toContain('added "line 7"; and 3 more. ');
       expect(shownLine()).not.toContain("line 8");
@@ -434,17 +437,17 @@ describe(
 
     it.each([
       {
-        userId: 9722,
+        userId: 160_020,
         name: "the read fails",
         answer: textResult("No access", true),
       },
       {
-        userId: 9723,
+        userId: 160_021,
         name: "code does not know the reply",
         answer: textResult("<changes><change/></changes>"),
       },
       {
-        userId: 9724,
+        userId: 160_022,
         name: "the reply lists no change",
         answer: textResult(JSON.stringify({ changes: [] })),
       },
