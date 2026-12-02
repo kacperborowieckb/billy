@@ -27,7 +27,7 @@ import { TurnUnfinished } from "./turn-unfinished.ts";
 
 export const evalWorkerMain = "eval/worker.ts";
 
-const turnMarginMillis = 120_000;
+const turnMarginMillis = 150_000;
 export const turnTimeoutMillis =
   defaultBehaviorConfig.turnTimeLimitMillis + turnMarginMillis;
 
