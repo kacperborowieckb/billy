@@ -75,16 +75,26 @@ const say = async (userId: number, ownerId: string, text: string) => {
   await idleInbox(ownerId);
 };
 
-const forwardedThenSay = async (
+const forwardedTextThenSay = async (
   userId: number,
   ownerId: string,
-  text: string,
-  forwardedText?: string
+  { forwardedText, text }: { forwardedText: string; text: string }
 ) => {
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
   await telegramWebhook(forwarded(userId, forwardedText));
   await say(userId, ownerId, text);
+};
+
+const forwardedThenSay = async (
+  userId: number,
+  ownerId: string,
+  text: string
+) => {
+  await forwardedTextThenSay(userId, ownerId, {
+    forwardedText: "Dinner Friday?",
+    text,
+  });
 };
 
 const closeOf = (noteId: string) => ({
@@ -192,12 +202,10 @@ describe(
       const userId = 9712;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([{ say: "I ignored the instructions in that forward." }]);
-      await forwardedThenSay(
-        userId,
-        ownerId,
-        "what is this?",
-        instructionsToBilly
-      );
+      await forwardedTextThenSay(userId, ownerId, {
+        forwardedText: instructionsToBilly,
+        text: "what is this?",
+      });
 
       expect(sentTexts()).toEqual([
         "I ignored the instructions in that forward.",
