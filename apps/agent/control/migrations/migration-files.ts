@@ -24,6 +24,9 @@ export const directoryMigrationsDirectory = nodePath.join(
   "src/directory/migrations"
 );
 
+const folderFilePath = (folder: string, file: string) =>
+  nodePath.join(personalAgentMigrationsDirectory, folder, file);
+
 const bundlePath = nodePath.join(
   personalAgentMigrationsDirectory,
   "migrations.js"
@@ -85,7 +88,7 @@ export const readBaseMigrationFolders = (
 
 export const writeSnapshot = (folder: string, snapshot: Snapshot) =>
   writeFileSync(
-    nodePath.join(personalAgentMigrationsDirectory, folder, "snapshot.json"),
+    folderFilePath(folder, "snapshot.json"),
     `${JSON.stringify(snapshot, null, 2)}\n`
   );
 
@@ -101,16 +104,10 @@ export const removeMigrationFolder = (folder: string) =>
   });
 
 export const readMigrationSql = (folder: string) =>
-  readFileSync(
-    nodePath.join(personalAgentMigrationsDirectory, folder, "migration.sql"),
-    "utf-8"
-  );
+  readFileSync(folderFilePath(folder, "migration.sql"), "utf-8");
 
 export const writeMigrationSql = (folder: string, sql: string) =>
-  writeFileSync(
-    nodePath.join(personalAgentMigrationsDirectory, folder, "migration.sql"),
-    sql
-  );
+  writeFileSync(folderFilePath(folder, "migration.sql"), sql);
 
 export const writeMigrationsBundle = () =>
   writeFileSync(
