@@ -131,7 +131,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       database
         .select({
           spent: sum(
-            sql`coalesce(${modelUsage.costUsd}, case when ${modelUsage.inputTokens} is null and ${modelUsage.outputTokens} is null then ${unknownCostUsdForCallWithNoTokens} else ((coalesce(${modelUsage.inputTokens}, 0) - coalesce(${modelUsage.cachedInputTokens}, 0)) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.cachedInputTokens}, 0) * ${unknownCostUsdPerMillionCachedInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
+            sql`coalesce(${modelUsage.costUsd}, case when coalesce(${modelUsage.inputTokens}, 0) + coalesce(${modelUsage.outputTokens}, 0) = 0 then ${unknownCostUsdForCallWithNoTokens} else ((coalesce(${modelUsage.inputTokens}, 0) - coalesce(${modelUsage.cachedInputTokens}, 0)) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.cachedInputTokens}, 0) * ${unknownCostUsdPerMillionCachedInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
           ),
         })
         .from(modelUsage)

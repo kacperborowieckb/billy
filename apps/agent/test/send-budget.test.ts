@@ -410,11 +410,11 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     ]);
   });
 
-  it("counts a model call with no token counts at a fixed charge, so repeated calls use up the Budget", async () => {
+  it("counts a model call with no or zero token counts at a fixed charge, so repeated calls use up the Budget", async () => {
     const ownerId = await ownerWithBrief(9898);
     await sqlIn(
       ownerId,
-      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id) VALUES (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded'), (?, ?, 'proactive', 'seeded')",
+      "INSERT INTO model_usage (owner_id, recorded_at, task, model_id, input_tokens, output_tokens) VALUES (?, ?, 'proactive', 'seeded', NULL, NULL), (?, ?, 'proactive', 'seeded', NULL, NULL), (?, ?, 'proactive', 'seeded', 0, 0), (?, ?, 'proactive', 'seeded', 0, 0)",
       ...Array.from({ length: 4 }, () => [
         ownerId,
         DateTime.formatIso(DateTime.nowUnsafe()),
