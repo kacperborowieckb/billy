@@ -1,6 +1,5 @@
 import { Effect, Result } from "effect";
 
-import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
@@ -11,6 +10,7 @@ import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import type { TurnSession } from "../personal-agent/turn-session.ts";
 import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
+import { approvedRunOutcomeOf } from "./mcp-approved-run-outcome.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
@@ -147,30 +147,6 @@ const outputOf = ({
     ...(truncated ? { truncated: true, notice: truncatedNotice(limit) } : {}),
     ...resultIdsOutput(mcpCatalogToolOf(entry, tool)?.resultIds, outcome.text),
   };
-};
-
-const serviceReportedErrorReason = "The service reported an error";
-
-const errorTextOf = ({ notice }: McpCallOutput, result: string) =>
-  notice === undefined ? result : `${result}\n${notice}`;
-
-const approvedRunOutcomeOf = (output: McpCallOutput): ApprovalRunOutcome => {
-  if (output.status === "done") {
-    return { result: "executed", output };
-  }
-  if (
-    output.status === "asks_owner" &&
-    output.pendingApprovalId !== undefined
-  ) {
-    return { result: "asked", output };
-  }
-  return output.status === "failed" && output.result !== undefined
-    ? {
-        result: "failed",
-        reason: serviceReportedErrorReason,
-        detailForModel: errorTextOf(output, output.result),
-      }
-    : { result: "unconfirmed" };
 };
 
 const requestReconnect = (
