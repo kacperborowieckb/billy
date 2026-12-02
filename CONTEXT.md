@@ -126,7 +126,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Eval**: a repeatable case that scores the full sequence of steps of a Turn. Measured as pass^k: it passes on every one of k runs.
 - **Eval Case**: one Eval: the Notes and Profile entries to seed (optional), the Owner Events to send, and the checks on storage, the Trace, and the replies.
 - **Judge**: the model that checks the replies of an Eval Case against the fixed rubric of the case. It is its own Model Task, `eval_judge`.
-- **Usage**: the tokens, messages, and cost for each Owner. Code records one row for each model step, with its Model Task and the Event of the request, so Compaction reads the input tokens that the provider reported.
+- **Usage**: the tokens, messages, and cost for each Owner. The cost is computed by code from the tokens and the prices of the route (decision 0083). Code records one row for each model step, with its Model Task and the Event of the request, so Compaction reads the input tokens that the provider reported.
 
 ## Model
 

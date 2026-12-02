@@ -22,11 +22,14 @@ const sumDefined = (values: readonly (number | undefined)[]) => {
     : defined.reduce((total, value) => total + value, 0);
 };
 
+const sumAllDefined = (values: readonly (number | undefined)[]) =>
+  values.includes(undefined) ? undefined : sumDefined(values);
+
 export const sumUsage = (usages: readonly Usage[]): Usage => ({
   inputTokens: sumDefined(usages.map((usage) => usage.inputTokens)),
   outputTokens: sumDefined(usages.map((usage) => usage.outputTokens)),
   cachedInputTokens: sumDefined(usages.map((usage) => usage.cachedInputTokens)),
-  costUsd: sumDefined(usages.map((usage) => usage.costUsd)),
+  costUsd: sumAllDefined(usages.map((usage) => usage.costUsd)),
 });
 
 export const UsageRecordSchema = Schema.Struct({

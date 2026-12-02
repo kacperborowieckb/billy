@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { costUsdOf } from "../../src/model-gateway/model-prices.ts";
 import type { ModelPrices } from "../../src/model-gateway/model-prices.ts";
+import { sumUsage } from "../../src/model-gateway/usage-ledger.ts";
 
 const prices: ModelPrices = {
   inputUsdPerMillion: 2,
@@ -79,5 +80,22 @@ describe("the cost of a model call from its tokens", () => {
         usageOf({ input: 100_001, output: 0, cacheRead: 100_000 })
       )
     ).toBeCloseTo(1.0001e-1, 4);
+  });
+});
+
+const step = (costUsd: number | undefined) => ({
+  inputTokens: 1,
+  outputTokens: 1,
+  cachedInputTokens: undefined,
+  costUsd,
+});
+
+describe("the cost of a Turn from its steps", () => {
+  it("is the sum when every step has a cost", () => {
+    expect(sumUsage([step(1), step(2)]).costUsd).toBe(3);
+  });
+
+  it("is unknown when one step has no cost", () => {
+    expect(sumUsage([step(1), step(undefined)]).costUsd).toBeUndefined();
   });
 });

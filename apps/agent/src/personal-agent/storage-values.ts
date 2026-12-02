@@ -175,6 +175,7 @@ export const proactiveFoldReasons = [
   "muted",
   "message_budget",
   "cost_budget",
+  "token_budget",
   "brief_soon",
 ] as const;
 

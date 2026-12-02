@@ -12,6 +12,8 @@ Partly superseded: [0072](0072-prompt-origin-and-agent-run-tools.md) changes "A 
 
 Partly superseded: [0077](0077-follow-up-focus.md) changes "Revisit if": the Focus makes the fixed follow-up prompt specific.
 
+Partly superseded: [0083](0083-model-call-cost-and-cost-budgets.md) ships "Budgets for background work count cost" with these values: `scheduledTaskDailyCostBudgetUsd` and `proactiveDailyCostBudgetUsd`.
+
 Date: 2026-11-24
 
 The repository owner decided these rules on 2026-11-24, in a review of the agent design, the open issues, and the roadmap ([#183](https://github.com/kacperborowieckb/billy/issues/183)). The review used the code at `80dfa8a`, the decision records, and the season 2 lessons of the MEGA course on agent design (agent loop, context and memory, tools, guardrails, observability, evals).

@@ -16,7 +16,7 @@ export const ModelPricesSchema = Schema.Struct({
   ...TokenPricesSchema.fields,
   longPrompt: Schema.optionalKey(
     Schema.Struct({
-      aboveInputTokens: Schema.Number,
+      aboveInputTokens: Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))),
       ...TokenPricesSchema.fields,
     })
   ),
