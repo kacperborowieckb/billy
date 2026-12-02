@@ -21,6 +21,7 @@ const keywordsOfSchemas: ReadonlySet<string> = new Set([
   "additionalProperties",
   "unevaluatedProperties",
   "unevaluatedItems",
+  "additionalItems",
   "contains",
   "propertyNames",
   "not",
@@ -40,6 +41,9 @@ const isRecord = (node: unknown): node is Record<string, unknown> =>
   typeof node === "object" && node !== null && !Array.isArray(node);
 
 const schemaWithoutWording = (node: unknown): unknown => {
+  if (Array.isArray(node)) {
+    return node.map(schemaWithoutWording);
+  }
   if (!isRecord(node)) {
     return node;
   }
@@ -56,6 +60,16 @@ const schemaWithoutWording = (node: unknown): unknown => {
 const subschemasWithoutWording = (keyword: string, value: unknown): unknown => {
   if (keywordsOfSchemas.has(keyword)) {
     return schemaWithoutWording(value);
+  }
+  if (keyword === "dependencies" && isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, dependency]) => [
+        name,
+        Array.isArray(dependency)
+          ? dependency
+          : schemaWithoutWording(dependency),
+      ])
+    );
   }
   if (keywordsOfSchemaLists.has(keyword) && Array.isArray(value)) {
     return value.map(schemaWithoutWording);

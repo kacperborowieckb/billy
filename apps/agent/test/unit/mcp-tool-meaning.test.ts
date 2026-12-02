@@ -61,9 +61,29 @@ describe("a tool definition that keeps its meaning", () => {
         },
       })),
     },
-  ])("is kept with $name", async ({ live }) => {
-    expect(await keepsMcpToolMeaning(copy(), live)).toBe(true);
-  });
+    {
+      name: "other words in a tuple of items and in a schema dependency",
+      live: copy({
+        inputSchema: {
+          ...copy().inputSchema,
+          items: [{ type: "string", description: "New" }],
+          dependencies: { summary: { type: "object", title: "New" } },
+        },
+      }),
+      previous: copy({
+        inputSchema: {
+          ...copy().inputSchema,
+          items: [{ type: "string", description: "Old" }],
+          dependencies: { summary: { type: "object", title: "Old" } },
+        },
+      }),
+    },
+  ] as { name: string; live: McpToolCopy; previous?: McpToolCopy }[])(
+    "is kept with $name",
+    async ({ live, previous }) => {
+      expect(await keepsMcpToolMeaning(previous ?? copy(), live)).toBe(true);
+    }
+  );
 
   it.each([
     {
