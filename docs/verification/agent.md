@@ -87,7 +87,7 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
 | `blob7` | The Risk Class |
 
-A denied call never ran, so code did not check its names. Model text could hold anything in the tool name or the Connection of the input. So code writes a name only when the catalog and the stored tool copies of the Connection hold it.
+A denied call never ran, so code did not check its names. Model text could hold anything in the tool name or the Connection of the input. So code writes a name only when the in-memory catalog holds it. The check reads no storage, so it cannot delay the denial.
 
 The gate can ask for the status of one call more than once, so the recorder of the Turn writes one point for each call id. A reset that runs the Turn again can repeat a point with the same Event id. Readers sum `_sample_interval`. A call that waits for a Proposal in a run with no Owner to ask has the same points when the reviewer refuses it (`review_refused`) or has stopped the Turn (`review_stopped`). A refusal for a Proposal limit or for no way to ask has no point; the Receipt shows it as `not_done`. A denied call, a refused call, and a failed call all give a `not_done` item, so the `denied_call` count and the `not_done` count do not match.
 
