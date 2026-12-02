@@ -99,6 +99,9 @@ jobs:
           cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Throwaway failure of shard 3
+        if: ${{ matrix.shard == 3 }}
+        run: exit 1
       - name: Run one shard of the agent tests
         run: pnpm turbo run test --affected --filter=@repo/agent -- --shard=${{ matrix.shard }}/4
 
