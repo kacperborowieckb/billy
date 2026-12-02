@@ -29,6 +29,7 @@ import { readFrictionCounts } from "./friction-counts.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
 import { runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
+import { migrations } from "./migrations/migrations-command.ts";
 import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import {
   addOwner,
@@ -359,6 +360,7 @@ const control = Command.make("control").pipe(
     request,
     mcpFlow,
     mcpFingerprints,
+    migrations,
     evalCommand,
     reviewSetCommand,
     map,
