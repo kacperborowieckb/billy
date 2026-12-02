@@ -1,4 +1,4 @@
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { lateNoticeOf } from "../approval/approval-status.ts";
@@ -18,12 +18,16 @@ export const acknowledgePressAtOnce = Effect.fnUntraced(
     const approval = yield* pendingApprovals.byId(event.pendingApprovalId);
     const notice =
       lateNoticeOf(approval, yield* DateTime.now) ?? workingOnItNotice;
-    yield* channel
+    const answered = yield* channel
       .answerPress({ pressId: event.pressId, notice })
       .pipe(Effect.timeoutOption(channelAnswerTimeoutMillis));
+    if (Option.isNone(answered)) {
+      return false;
+    }
     yield* approvalPathLog({
       pendingApprovalId: event.pendingApprovalId,
       step: "press_acknowledged_at_once",
     });
+    return true;
   }
 );

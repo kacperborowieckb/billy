@@ -5,7 +5,7 @@ import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Channel } from "../channels/channel.ts";
-import type { Event } from "../event.ts";
+import type { ApprovalAnswered, Event } from "../event.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import type { McpHubPort } from "../mcp/mcp-hub-contract.ts";
@@ -112,20 +112,28 @@ export class PersonalAgent extends Agent<Env> {
 
   private readonly acknowledgedPresses = new Set<string>();
 
+  private async acknowledgePress(
+    event: Pick<ApprovalAnswered, "pressId" | "pendingApprovalId">
+  ) {
+    const acknowledged = await this.runtime.runPromise(
+      acknowledgePressAtOnce(event).pipe(
+        this.withTurnServices,
+        Effect.catchCause((cause) =>
+          Effect.logWarning("The press was not acknowledged", cause).pipe(
+            Effect.as(false)
+          )
+        )
+      )
+    );
+    if (acknowledged) {
+      this.acknowledgedPresses.add(event.pressId);
+    }
+  }
+
   async receive(event: Event): Promise<StoreConfirmation> {
     await this.runtime.runPromise(receiveEvent(event));
     if (event._tag === "ApprovalAnswered" && this.turnsRunning > 0) {
-      this.acknowledgedPresses.add(event.pressId);
-      this.ctx.waitUntil(
-        this.runtime.runPromise(
-          acknowledgePressAtOnce(event).pipe(
-            this.withTurnServices,
-            Effect.catchCause((cause) =>
-              Effect.logWarning("The press was not acknowledged", cause)
-            )
-          )
-        )
-      );
+      this.ctx.waitUntil(this.acknowledgePress(event));
     }
     if (event._tag === "OwnerMessage") {
       await this.runtime.runPromise(

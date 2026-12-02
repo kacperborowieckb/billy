@@ -239,7 +239,7 @@ const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
   output?.type === "json" &&
   succeededResults.has(tool.changeResultOf(output.value));
 
-const succeededUndoableCall = (
+const succeededFixableCall = (
   tool: AgentTool,
   call: ToolCallPart,
   outputs: ReadonlyMap<string, ToolOutput>
@@ -270,7 +270,7 @@ const fixedTryCallIds = (
                 { call: failed, output: failedOutput },
                 later
               ) &&
-              succeededUndoableCall(tool, later, outputs)
+              succeededFixableCall(tool, later, outputs)
           );
       return isFixedLater ? [failed.toolCallId] : [];
     })
