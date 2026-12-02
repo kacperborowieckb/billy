@@ -59,6 +59,15 @@ const anthropicMessage = {
   },
 };
 
+const flash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+
+const openAiRoutes: ModelRouteTable = {
+  primary: { format: "openai", model: flash, reasoningEffort: "high" },
+  secondary: { format: "openai", model: flash, reasoningEffort: "high" },
+  reviewer: { format: "openai", model: flash, reasoningEffort: "high" },
+  tasks: env.MODEL_ROUTES.tasks,
+};
+
 useFakeClock();
 
 describe("Model Gateway transport", () => {
@@ -166,7 +175,7 @@ describe("Model Gateway transport", () => {
             {
               url: "https://gateway.example/compat",
               gatewayId: "assistant",
-              routes: env.MODEL_ROUTES,
+              routes: openAiRoutes,
               fetch: recordingFetch,
             },
             { token: "gateway-token", billing: "unified-billing" },
@@ -296,33 +305,38 @@ describe("Model Gateway transport", () => {
     const decoded = Schema.decodeUnknownSync(ModelRouteTableSchema)(
       configuredRoutes
     );
-    const flash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+    const haiku = {
+      format: "anthropic",
+      model: "anthropic/claude-haiku-5.5",
+      reasoningEffort: "medium",
+    };
+    const sonnet = {
+      format: "anthropic",
+      model: "anthropic/claude-sonnet-5.5",
+      reasoningEffort: "medium",
+    };
 
     expect(
       Object.fromEntries(
         modelTasks.map((task) => [task, decoded[decoded.tasks[task]]])
       )
     ).toStrictEqual({
-      reply: { format: "openai", model: flash, reasoningEffort: "high" },
-      scheduled_task: {
-        format: "openai",
-        model: flash,
-        reasoningEffort: "high",
-      },
-      proactive: { format: "openai", model: flash, reasoningEffort: "high" },
-      eval_judge: { format: "openai", model: flash, reasoningEffort: "high" },
-      compaction: { format: "openai", model: flash, reasoningEffort: "high" },
-      auto_review: { format: "openai", model: flash, reasoningEffort: "high" },
-      style_writer: { format: "openai", model: flash, reasoningEffort: "high" },
+      reply: haiku,
+      scheduled_task: sonnet,
+      proactive: sonnet,
+      eval_judge: sonnet,
+      compaction: haiku,
+      auto_review: sonnet,
+      style_writer: sonnet,
     });
     expect(decoded.tasks).toStrictEqual({
       reply: "primary",
-      scheduled_task: "primary",
-      proactive: "primary",
+      scheduled_task: "secondary",
+      proactive: "secondary",
       eval_judge: "secondary",
       compaction: "primary",
       auto_review: "reviewer",
-      style_writer: "primary",
+      style_writer: "secondary",
     });
   });
 
@@ -386,7 +400,7 @@ describe("Model Gateway transport", () => {
                 {
                   url: "https://gateway.example/compat",
                   gatewayId: "assistant",
-                  routes: env.MODEL_ROUTES,
+                  routes: openAiRoutes,
                   fetch: (input, init) => {
                     requests.push(new Request(input, init));
                     return Promise.resolve(

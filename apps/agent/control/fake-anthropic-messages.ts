@@ -1,0 +1,132 @@
+import { Schema } from "effect";
+
+import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+
+const TextBlockSchema = Schema.Struct({
+  type: Schema.Literal("text"),
+  text: Schema.String,
+});
+
+const ToolUseBlockSchema = Schema.Struct({
+  type: Schema.Literal("tool_use"),
+  id: Schema.String,
+  name: Schema.String,
+  input: Schema.Unknown,
+});
+
+const ToolResultBlockSchema = Schema.Struct({
+  type: Schema.Literal("tool_result"),
+  tool_use_id: Schema.String,
+  content: Schema.Union([Schema.String, Schema.Array(TextBlockSchema)]),
+});
+
+const OtherBlockSchema = Schema.Struct({ type: Schema.String });
+
+const ContentBlockSchema = Schema.Union([
+  TextBlockSchema,
+  ToolUseBlockSchema,
+  ToolResultBlockSchema,
+  OtherBlockSchema,
+]);
+
+type ContentBlock = typeof ContentBlockSchema.Type;
+
+const ContentSchema = Schema.Union([
+  Schema.String,
+  Schema.Array(ContentBlockSchema),
+]);
+
+export const AnthropicMessagesBodySchema = Schema.Struct({
+  model: Schema.String,
+  system: Schema.optionalKey(ContentSchema),
+  messages: Schema.Array(
+    Schema.Struct({ role: Schema.String, content: ContentSchema })
+  ),
+});
+
+type ChatMessage = (typeof ChatCompletionBodySchema.Type)["messages"][number];
+
+const isText = (block: ContentBlock) => Schema.is(TextBlockSchema)(block);
+
+const isToolResult = (block: ContentBlock) =>
+  Schema.is(ToolResultBlockSchema)(block);
+
+const textOf = (content: typeof ContentSchema.Type) =>
+  typeof content === "string"
+    ? content
+    : content
+        .filter(isText)
+        .map((block) => block.text)
+        .join("");
+
+const chatMessagesOf = ({
+  role,
+  content,
+}: (typeof AnthropicMessagesBodySchema.Type)["messages"][number]): ChatMessage[] => {
+  if (typeof content === "string") {
+    return [{ role, content }];
+  }
+  const toolResults = content.filter(isToolResult).map((block) => ({
+    role: "tool",
+    content: textOf(block.content),
+  }));
+  const texts = content.filter(isText).map((block) => ({
+    role,
+    content: block.text,
+  }));
+  return [...toolResults, ...texts];
+};
+
+export const chatCompletionOfMessages = (
+  body: typeof AnthropicMessagesBodySchema.Type
+): typeof ChatCompletionBodySchema.Type => ({
+  model: body.model,
+  messages: [
+    ...(body.system === undefined
+      ? []
+      : [{ role: "system", content: textOf(body.system) }]),
+    ...body.messages.flatMap(chatMessagesOf),
+  ],
+});
+
+const FakeToolCallSchema = Schema.Struct({
+  id: Schema.String,
+  function: Schema.Struct({ name: Schema.String, arguments: Schema.String }),
+});
+
+const FakeAssistantMessageSchema = Schema.Struct({
+  content: Schema.NullOr(Schema.String),
+  tool_calls: Schema.optionalKey(Schema.Array(FakeToolCallSchema)),
+});
+
+export const anthropicMessageOf = ({
+  id,
+  model,
+  message,
+}: {
+  readonly id: string;
+  readonly model: string;
+  readonly message: unknown;
+}) => {
+  const { content, tool_calls: toolCalls = [] } = Schema.decodeUnknownSync(
+    FakeAssistantMessageSchema
+  )(message);
+  return {
+    id,
+    type: "message",
+    role: "assistant",
+    model,
+    content: [
+      ...(content === null ? [] : [{ type: "text", text: content }]),
+      ...toolCalls.map((call) => ({
+        type: "tool_use",
+        id: call.id,
+        name: call.function.name,
+        input: JSON.parse(call.function.arguments),
+      })),
+    ],
+    stop_reason: toolCalls.length > 0 ? "tool_use" : "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: 20, output_tokens: 5 },
+  };
+};

@@ -13,6 +13,15 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 - **`anthropic`** calls `<AI_GATEWAY_URL>/messages` with the Anthropic Messages format, with the same token (`Authorization: Bearer`) and the same AI Gateway headers. Its `model` is the AI Gateway name, for example `anthropic/claude-sonnet-5.5`. Its `reasoningEffort` is `low`, `medium`, or `high`, sent as `output_config.effort`. `none` is refused, because the current Claude models do not turn thinking off. Each request asks for automatic prompt caching with a lifetime of one hour (top-level `cache_control: {type: "ephemeral", ttl: "1h"}`), the cache lifetime that decision [0033](0033-prompt-and-conversation-architecture.md) plans for, and it sends no `x-api-key`. A request with no output limit of its own sends `max_tokens` 16,000.
 - **Billing stays one setting.** `MODEL_BILLING: "byok"` makes AI Gateway use the stored provider key for every route. A Workers AI model still answers with `cf-aig-no-wholesale: true` (live check, 2026-12-02), so a table can mix an `anthropic` route on the Operator's key with an `openai` Workers AI route.
 
+- **Repository value.** The repository owner chose this table on 2026-12-02 to try Claude on the deployed Instance, with `MODEL_BILLING: "byok"` and effort `medium` on every route:
+  - `primary`, Claude Haiku 5.5: `reply` and `compaction`, the frequent calls.
+  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, and `eval_judge`.
+  - `reviewer`, Claude Sonnet 5.5: `auto_review`, a stronger model than the reply model, as decision [0039](0039-auto-review.md) plans.
+
+  An estimate from the measured request size (about 11,000 input tokens for each Owner message Turn) gives about $0.31 a day for an Owner with 25 messages a day.
+
+- **Local fakes.** The fake AI Gateway of `pnpm control` answers `/messages` as well, so `request`, `dev`, and `mcp-flow` run the Claude routes of the repository table with scripted answers.
+
 ## Why
 
 The repository owner wants to run Billy on the monthly Claude API credit of their Claude plan. That credit pays only for direct Claude API calls, which AI Gateway makes with the stored key (BYOK).
