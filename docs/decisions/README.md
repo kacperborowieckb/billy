@@ -86,3 +86,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0080: An undo in an exposed Turn is reviewed](0080-undo-in-an-exposed-turn.md)
 - [0081: Fixes after a second live test of the deployed Instance](0081-live-test-fixes-507.md)
 - [0082: Each model route has a format, and a Claude route uses the Anthropic format](0082-model-route-format.md)
+- [0083: Usage records the cost of a model call, and background Budgets count cost](0083-model-call-cost-and-cost-budgets.md)

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNotNull, max, sum } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNotNull, max, sql, sum } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -40,6 +40,11 @@ export const UsageRecordSchema = Schema.Struct({
 });
 
 export type UsageRecord = typeof UsageRecordSchema.Type;
+
+export interface UnknownCostPrices {
+  readonly unknownCostUsdPerMillionInputTokens: number;
+  readonly unknownCostUsdPerMillionOutputTokens: number;
+}
 
 export interface UsageSource {
   readonly task: ModelTask;
@@ -103,6 +108,30 @@ const makeUsageLedger = (ownerId: OwnerId) =>
           )
         );
 
+    const costSpentUsd = (
+      task: ModelTask,
+      since: DateTime.Utc,
+      {
+        unknownCostUsdPerMillionInputTokens,
+        unknownCostUsdPerMillionOutputTokens,
+      }: UnknownCostPrices
+    ) =>
+      database
+        .select({
+          spent: sum(
+            sql`coalesce(${modelUsage.costUsd}, (coalesce(${modelUsage.inputTokens}, 0) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0)`
+          ),
+        })
+        .from(modelUsage)
+        .where(
+          and(
+            eq(modelUsage.ownerId, ownerId),
+            eq(modelUsage.task, task),
+            gte(modelUsage.recordedAt, DateTime.formatIso(since))
+          )
+        )
+        .pipe(Effect.map(([row]) => Number(row?.spent ?? 0)));
+
     const lastSequenceOf = (eventId: string) =>
       database
         .select({ last: max(modelUsage.sequence) })
@@ -141,7 +170,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       .orderBy(asc(modelUsage.sequence))
       .pipe(Effect.map((rows) => rows.map(toUsageRecord)));
 
-    return { record, read, tokensSpent, stepsAfterEvent };
+    return { record, read, tokensSpent, costSpentUsd, stepsAfterEvent };
   });
 
 export class UsageLedger extends Context.Service<

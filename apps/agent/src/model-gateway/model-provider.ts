@@ -2,6 +2,7 @@ import type { LanguageModel } from "ai";
 import { Context, Schema } from "effect";
 
 import type { modelTasks } from "../personal-agent/storage-values.ts";
+import type { ModelPrices } from "./model-prices.ts";
 
 export type ModelTask = (typeof modelTasks)[number];
 
@@ -20,6 +21,7 @@ export interface ResolvedRoute {
     { readonly specificationVersion: "v4" }
   >;
   readonly reasoningEffort: ReasoningEffort;
+  readonly prices: ModelPrices;
 }
 
 export class ModelProvider extends Context.Service<

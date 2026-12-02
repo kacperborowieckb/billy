@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0034](0034-architecture-review-changes.md) makes the daily Token Budget a cost Budget when Usage records the real cost ([#27](https://github.com/kacperborowieckb/billy/issues/27)).
+Partly superseded: [0034](0034-architecture-review-changes.md) and [0083](0083-model-call-cost-and-cost-budgets.md) make the daily Token Budget a cost Budget in USD. The Behavior Config value is `scheduledTaskDailyCostBudgetUsd` (first value 1), and Usage records the cost of each model call ([#27](https://github.com/kacperborowieckb/billy/issues/27)).
 
 Date: 2026-11-17
 

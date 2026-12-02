@@ -64,8 +64,8 @@ const recordConversation = Effect.fnUntraced(function* recordConversation(
 });
 
 interface SkippedScheduledTask {
-  readonly dailyTokenBudget: number;
-  readonly tokensSpent: number;
+  readonly dailyCostBudgetUsd?: number;
+  readonly costSpentUsd?: number;
 }
 
 interface RecoveredTurn {

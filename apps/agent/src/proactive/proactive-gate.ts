@@ -3,7 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import { Notes } from "../notes/notes.ts";
-import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
+import { costSpentTodayUsd } from "../personal-agent/scheduled-task-budget.ts";
 import type {
   proactiveFoldReasons,
   proactiveHoldReasons,
@@ -42,7 +42,9 @@ type GateBehavior = Pick<
   | "quietHours"
   | "proactiveMessageBudget"
   | "proactiveMergeWindowMillis"
-  | "proactiveDailyTokenBudget"
+  | "proactiveDailyCostBudgetUsd"
+  | "unknownCostUsdPerMillionInputTokens"
+  | "unknownCostUsdPerMillionOutputTokens"
 >;
 
 type GatedSchedule = Pick<Schedule, "openLoopIds" | "scheduleId">;
@@ -50,15 +52,15 @@ type GatedSchedule = Pick<Schedule, "openLoopIds" | "scheduleId">;
 interface BudgetUse {
   readonly sends: number;
   readonly sentToday: number;
-  readonly tokenBudget: number;
-  readonly tokensSpent: number;
+  readonly costBudgetUsd: number;
+  readonly costSpentUsd: number;
 }
 
 const budgetExceeded = ({
   sends,
   sentToday,
-  tokenBudget,
-  tokensSpent,
+  costBudgetUsd,
+  costSpentUsd,
 }: BudgetUse) => {
   if (sentToday >= sends) {
     return {
@@ -67,11 +69,11 @@ const budgetExceeded = ({
       used: sentToday,
     } as const;
   }
-  return tokensSpent >= tokenBudget
+  return costSpentUsd >= costBudgetUsd
     ? ({
-        reason: "token_budget",
-        budget: tokenBudget,
-        used: tokensSpent,
+        reason: "cost_budget",
+        budget: costBudgetUsd,
+        used: costSpentUsd,
       } as const)
     : undefined;
 };
@@ -125,12 +127,12 @@ const budgetFold = Effect.fnUntraced(function* budgetFold(
     Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0))
   );
   const sentToday = yield* proactiveMessages.sentSince(dayStart);
-  const tokensSpent = yield* tokensSpentToday("proactive", behavior);
+  const costSpentUsd = yield* costSpentTodayUsd("proactive", behavior);
   const exceeded = budgetExceeded({
     sends,
     sentToday,
-    tokenBudget: behavior.proactiveDailyTokenBudget,
-    tokensSpent,
+    costBudgetUsd: behavior.proactiveDailyCostBudgetUsd,
+    costSpentUsd,
   });
   if (exceeded === undefined) {
     return Option.none<ProactiveGateDecision>();

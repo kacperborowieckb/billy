@@ -174,7 +174,7 @@ export const proactiveHoldReasons = ["quiet_hours"] as const;
 export const proactiveFoldReasons = [
   "muted",
   "message_budget",
-  "token_budget",
+  "cost_budget",
   "brief_soon",
 ] as const;
 

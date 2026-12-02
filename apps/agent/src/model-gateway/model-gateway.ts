@@ -280,7 +280,9 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             messages: [...request.messages],
             abortSignal,
             onStepFinish: (step) => {
-              finishedSteps.push(modelStepOf(step, callStartedAt));
+              finishedSteps.push(
+                modelStepOf(step, callStartedAt, route.prices)
+              );
               request.trust.readToolResults(step.toolResults);
             },
           }),

@@ -28,7 +28,7 @@ Extends [0002](0002-agent-authority.md) and [0009](0009-agent-loop-and-client-bo
 
 ### Report
 
-- For each case: pass or fail, the number of passed runs of k, each failed check with its run and what the runner found, and the input, cached, and output tokens of the agent and of the judge. Cost shows as unknown until Usage records cost (#27).
+- For each case: pass or fail, the number of passed runs of k, each failed check with its run and what the runner found, and the input, cached, and output tokens of the agent and of the judge. Cost is the sum of the Usage costs of the run, and shows as unknown when a model call reported no tokens (0083).
 - A Turn that does not finish within the worst case of the step limit and the model retries fails its run, not the command, and the report keeps the Usage that the run recorded. A failure of the local Worker itself stops the command.
 
 ## Why
@@ -39,5 +39,4 @@ The quality of Capture and Recall is model behavior, and tests with a fake model
 
 - A case needs a check that data cannot express, such as a check on the order of tool calls.
 - The cost or duration of an Eval run needs concurrent runs.
-- Usage records cost (#27): show the real cost and remove the unknown text.
 - The judge model gives unstable verdicts for the same reply. Then pin a stronger model for `eval_judge` or score with code.

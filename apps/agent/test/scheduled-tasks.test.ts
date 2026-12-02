@@ -276,7 +276,11 @@ const jsonTextOf = (text: string) => JSON.stringify(text).slice(1, -1);
 describe("the Conversation history of a skipped or failed Scheduled Task", () => {
   it("gives the next reply Turn the skip notice as a Write-back and not the stored prompt", async () => {
     const ownerId = await ownerInWarsaw(9450);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     await seedScheduledTask(ownerId);
     await fireTheAlarm(ownerId);
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
@@ -378,8 +382,8 @@ describe("the Conversation history of a skipped or failed Scheduled Task", () =>
               eventId,
               scheduleId: schedule.scheduleId,
               dueAt: DateTime.formatIso(schedule.nextDueAt),
-              dailyTokenBudget: scheduledTaskDailyTokenBudget,
-              tokensSpent: scheduledTaskDailyTokenBudget,
+              dailyCostBudgetUsd: scheduledTaskDailyCostBudgetUsd,
+              costSpentUsd: scheduledTaskDailyCostBudgetUsd,
             });
             yield* journal.append({
               _tag: "ReplyPlanned",
@@ -428,8 +432,8 @@ describe("the Conversation history of a skipped or failed Scheduled Task", () =>
             eventId,
             scheduleId: schedule.scheduleId,
             dueAt: DateTime.formatIso(schedule.nextDueAt),
-            dailyTokenBudget: scheduledTaskDailyTokenBudget,
-            tokensSpent: scheduledTaskDailyTokenBudget,
+            dailyCostBudgetUsd: scheduledTaskDailyCostBudgetUsd,
+            costSpentUsd: scheduledTaskDailyCostBudgetUsd,
           })
         )
       )
@@ -915,7 +919,7 @@ describe("the saved Conversation of a Scheduled Task with a secret in its prompt
   });
 });
 
-const { scheduledTaskDailyTokenBudget, maxActiveScheduledTasks } =
+const { scheduledTaskDailyCostBudgetUsd, maxActiveScheduledTasks } =
   defaultBehaviorConfig;
 
 const skipMessage = `Your Scheduled Task "${prompt}" was skipped because of the daily limit for Scheduled Tasks.`;
@@ -923,17 +927,17 @@ const skipMessage = `Your Scheduled Task "${prompt}" was skipped because of the 
 const recordUsage = (
   ownerId: string,
   task: "reply" | "scheduled_task",
-  inputTokens: number
+  costUsd: number
 ) =>
   inAgent(
     ownerId,
     UsageLedger.pipe(
       Effect.flatMap((ledger) =>
         ledger.record({ task }, "model", {
-          inputTokens,
-          outputTokens: 0,
+          inputTokens: undefined,
+          outputTokens: undefined,
           cachedInputTokens: undefined,
-          costUsd: undefined,
+          costUsd,
         })
       )
     )
@@ -946,10 +950,14 @@ const skipPointsOf = (eventId: string) =>
       point.blobs[4] === eventId
   );
 
-describe("the daily Token Budget of Scheduled Tasks", () => {
+describe("the daily cost Budget of Scheduled Tasks", () => {
   it("makes no model call when the Budget is spent, sends the skip message, and moves a Daily Schedule on", async () => {
     const ownerId = await ownerInWarsaw(9440);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     const calls = fakeModel.doGenerateCalls.length;
     await seedScheduledTask(ownerId, {
       rule: { _tag: "Daily", time: "08:00" },
@@ -979,14 +987,18 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
     ).toBe(true);
     expect(await lastTraceOf(ownerId)).toMatchObject({
       result: "scheduled_task_skipped",
-      dailyTokenBudget: scheduledTaskDailyTokenBudget,
-      tokensSpent: scheduledTaskDailyTokenBudget,
+      dailyCostBudgetUsd: scheduledTaskDailyCostBudgetUsd,
+      costSpentUsd: scheduledTaskDailyCostBudgetUsd,
     });
   });
 
   it("writes no ReminderLate Journal Entry for a late Scheduled Task that is skipped", async () => {
     const ownerId = await ownerInWarsaw(9471);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     await seedScheduledTask(ownerId, undefined, { hours: 2 });
 
     await fireTheAlarm(ownerId);
@@ -1013,8 +1025,8 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
             eventId,
             scheduleId: schedule.scheduleId,
             dueAt: DateTime.formatIso(schedule.nextDueAt),
-            dailyTokenBudget: scheduledTaskDailyTokenBudget,
-            tokensSpent: scheduledTaskDailyTokenBudget,
+            dailyCostBudgetUsd: scheduledTaskDailyCostBudgetUsd,
+            costSpentUsd: scheduledTaskDailyCostBudgetUsd,
           })
         )
       )
@@ -1029,7 +1041,7 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(1);
     expect(await lastTraceOf(ownerId)).toMatchObject({
       result: "scheduled_task_skipped",
-      tokensSpent: scheduledTaskDailyTokenBudget,
+      costSpentUsd: scheduledTaskDailyCostBudgetUsd,
     });
     expect(skipPointsOf(eventId)).toHaveLength(1);
     const [row] = await schedulesOf(ownerId);
@@ -1039,7 +1051,11 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
 
   it("repeats the skip metric with the same Event id when a reset comes between the metric write and the Trace write", async () => {
     const ownerId = await ownerInWarsaw(9449);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     const schedule = await seedScheduledTask(ownerId, {
       rule: { _tag: "Daily", time: "08:00" },
       timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
@@ -1100,7 +1116,11 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
 
   it("completes a one-time Scheduled Task that is skipped", async () => {
     const ownerId = await ownerInWarsaw(9441);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     await seedScheduledTask(ownerId);
 
     await fireTheAlarm(ownerId);
@@ -1112,11 +1132,11 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
 
   it("does not count the tokens of reply Turns, and runs the task below the Budget", async () => {
     const ownerId = await ownerInWarsaw(9442);
-    await recordUsage(ownerId, "reply", scheduledTaskDailyTokenBudget * 5);
+    await recordUsage(ownerId, "reply", scheduledTaskDailyCostBudgetUsd * 5);
     await recordUsage(
       ownerId,
       "scheduled_task",
-      scheduledTaskDailyTokenBudget - 1
+      scheduledTaskDailyCostBudgetUsd / 2
     );
     await seedScheduledTask(ownerId);
 
@@ -1128,7 +1148,11 @@ describe("the daily Token Budget of Scheduled Tasks", () => {
 
   it("puts the prompt of a skipped task through the Redactor", async () => {
     const ownerId = await ownerInWarsaw(9443);
-    await recordUsage(ownerId, "scheduled_task", scheduledTaskDailyTokenBudget);
+    await recordUsage(
+      ownerId,
+      "scheduled_task",
+      scheduledTaskDailyCostBudgetUsd
+    );
     await inAgent(
       ownerId,
       Effect.gen(function* seedSecretEffect() {

@@ -42,6 +42,7 @@ import {
   fakeTraceRetention,
   fakeWebSearchLayer,
   testTypingRepeatMillis,
+  fakePrices,
 } from "./fakes.ts";
 
 export { default } from "../src/index.ts";
@@ -83,6 +84,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
           route: (task) => ({
             model: fakeModelFor(task),
             reasoningEffort: "none",
+            prices: fakePrices,
           }),
         })
       )

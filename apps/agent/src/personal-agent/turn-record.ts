@@ -211,14 +211,14 @@ export const scheduledTaskTraceOf = ({
 
 interface ProactiveTraceInput extends ModelTraceInput {
   readonly event: ScheduleFiredEvent;
-  readonly dailyTokenBudget: number;
-  readonly tokensSpentBefore: number;
+  readonly dailyCostBudgetUsd: number;
+  readonly costSpentBeforeUsd: number;
 }
 
 export const proactiveTraceOf = ({
   event,
-  dailyTokenBudget,
-  tokensSpentBefore,
+  dailyCostBudgetUsd,
+  costSpentBeforeUsd,
   delivered = false,
   ...input
 }: ProactiveTraceInput): ProactiveTurnTrace => ({
@@ -227,8 +227,8 @@ export const proactiveTraceOf = ({
   task: "proactive",
   scheduleId: event.scheduleId,
   dueAt: event.dueAt,
-  dailyTokenBudget,
-  tokensSpentBefore,
+  dailyCostBudgetUsd,
+  costSpentBeforeUsd,
   result:
     input.outcome._tag === "Replied" && delivered
       ? "proactive_message_sent"
