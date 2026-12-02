@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import {
   agentTool,
   runToolEffect,
@@ -13,6 +14,7 @@ import {
 import type { TurnGate } from "../../src/model-gateway/tool-approval.ts";
 import { OwnerIdSchema } from "../../src/owner-id.ts";
 import { deniedCallRecorder } from "../../src/personal-agent/friction-metrics.ts";
+import type { KnownMcpTargets } from "../../src/personal-agent/friction-metrics.ts";
 import { OperatorMetrics } from "../../src/tracing/operator-metrics.ts";
 
 const blockedTool = agentTool({
@@ -28,6 +30,11 @@ const blockedTool = agentTool({
 
 const ownerId = OwnerIdSchema.make("owner-1");
 
+const noMcpTargets: KnownMcpTargets = {
+  hasConnection: () => false,
+  hasTool: () => Effect.succeed(false),
+};
+
 const written: AnalyticsEngineDataPoint[] = [];
 
 const metricsLayer = OperatorMetrics.layer({
@@ -42,7 +49,9 @@ describe("the denied call data point", () => {
   it("is written once for a call whose status the gate asks for twice", async () => {
     written.length = 0;
     const deniedCall = await Effect.runPromise(
-      deniedCallRecorder(ownerId, "event-1").pipe(Effect.provide(metricsLayer))
+      deniedCallRecorder(ownerId, "event-1", noMcpTargets).pipe(
+        Effect.provide(metricsLayer)
+      )
     );
     const turnGate: TurnGate = {
       trust: {
@@ -125,6 +134,39 @@ describe("the denied call data point", () => {
         riskClass: "change",
         code: "review_stopped",
       },
+    ]);
+  });
+
+  it("names an MCP tool and Connection only when they are in the catalog", async () => {
+    written.length = 0;
+    const known: KnownMcpTargets = {
+      hasConnection: (catalogId) => catalogId === "calendar",
+      hasTool: (_, toolName) => Effect.succeed(toolName === "list_events"),
+    };
+    const deniedCall = await Effect.runPromise(
+      deniedCallRecorder(ownerId, "event-2", known).pipe(
+        Effect.provide(metricsLayer)
+      )
+    );
+    const mcpCall = (toolCallId: string, connection: string, tool: string) =>
+      Effect.runPromise(
+        deniedCall({
+          toolCallId,
+          toolName: callMcpToolToolName,
+          input: { connection, tool },
+          riskClass: "read",
+          code: "other_connection",
+        })
+      );
+
+    await mcpCall("a", "calendar", "list_events");
+    await mcpCall("b", "calendar", "SECRETTEXTINTOOL");
+    await mcpCall("c", "SECRETTEXTINCONNECTION", "list_events");
+
+    expect(written.map(({ blobs }) => [blobs?.[3], blobs?.[5]])).toEqual([
+      ["list_events", "calendar"],
+      [callMcpToolToolName, "calendar"],
+      [callMcpToolToolName, ""],
     ]);
   });
 });

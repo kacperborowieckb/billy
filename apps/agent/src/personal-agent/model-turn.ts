@@ -4,6 +4,7 @@ import { Clock, Effect, Option } from "effect";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
 import {
   everyChange,
   savedUnaskedAndNotDone,
@@ -21,6 +22,7 @@ import {
 import { staySilent } from "./delivery.ts";
 import {
   deniedCallRecorder,
+  knownMcpTargetsOf,
   untappedCallRecorder,
 } from "./friction-metrics.ts";
 import { keepFinishedSteps } from "./kept-steps.ts";
@@ -108,7 +110,11 @@ export const runModelTurn = <Failure, Requirements>({
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);
-    const deniedCall = yield* deniedCallRecorder(ownerId, eventId);
+    const deniedCall = yield* deniedCallRecorder(
+      ownerId,
+      eventId,
+      knownMcpTargetsOf(yield* McpConnections)
+    );
     const decided = yield* generateWithOutcomeTools({
       eventId,
       earlierMessages: earlier,

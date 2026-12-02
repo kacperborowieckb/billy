@@ -82,10 +82,12 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `blob1` | `denied_call` |
 | `blob2` | `denied` |
 | `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), or `operator_secret` (the input holds a secret of the Operator) |
-| `blob4` | The tool. For a call of a connected service, the name of the MCP tool |
+| `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the Connection has a copy of that tool, else `call_mcp_tool` |
 | `blob5` | The Event id of the Turn |
-| `blob6` | The catalog id of the MCP Connection, or empty |
+| `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
 | `blob7` | The Risk Class |
+
+A denied call never ran, so code did not check its names. Model text could hold anything in the tool name or the Connection of the input. So code writes a name only when the catalog and the stored tool copies of the Connection hold it.
 
 The gate can ask for the status of one call more than once, so the recorder of the Turn writes one point for each call id. A reset that runs the Turn again can repeat a point with the same Event id. Readers sum `_sample_interval`. A call that waits for a Proposal in a run with no Owner to ask has the same points when the reviewer refuses it (`review_refused`) or has stopped the Turn (`review_stopped`). A refusal for a Proposal limit or for no way to ask has no point; the Receipt shows it as `not_done`. A denied call, a refused call, and a failed call all give a `not_done` item, so the `denied_call` count and the `not_done` count do not match.
 
