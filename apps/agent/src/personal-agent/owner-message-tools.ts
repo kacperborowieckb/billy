@@ -287,10 +287,18 @@ const callToolsOf = (
   };
 };
 
+const offerableToolsOf = ({
+  [undoReceiptItemToolName]: _undo,
+  ...tools
+}: AgentTools): AgentTools => tools;
+
 export const sideSessionProposalTool = (
   services: OwnerMessageToolServices,
   eventId: string
-) => makeProposalTool(callToolsOf({ burst: Option.none(), eventId }, services));
+) =>
+  makeProposalTool(
+    offerableToolsOf(callToolsOf({ burst: Option.none(), eventId }, services))
+  );
 
 const burstEventIdsOf = ([first, ...rest]: Burst): readonly [
   string,
@@ -317,7 +325,7 @@ export const mainConversationTools = (
         localToolNames: () => new Set(Object.keys(tools)),
       }
     ),
-    [makeProposalToolName]: makeProposalTool(callTools),
+    [makeProposalToolName]: makeProposalTool(offerableToolsOf(callTools)),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
   };

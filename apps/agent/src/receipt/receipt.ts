@@ -110,6 +110,9 @@ const caseOfOutput = (
   tool: AgentTool,
   output: ToolOutput
 ): OutcomeCase | undefined => {
+  if (tool.namesOnlyDeniedCalls && output.type !== "execution-denied") {
+    return undefined;
+  }
   switch (output.type) {
     case "error-text": {
       return isUnconfirmedToolMessage(output.value)

@@ -31,6 +31,7 @@ import { setIdentityPresetToolName } from "../src/preferences/set-identity-prese
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -309,6 +310,7 @@ describe("Approval for a forwarded message", () => {
         ...Object.keys(gatedInputs),
         ...undoableToolNames,
         captureNoteToolName,
+        undoReceiptItemToolName,
       ])
     ).toEqual(new Set([...changeTools, "keep_note"]));
     const before = await ownerDataCounts(ownerId);

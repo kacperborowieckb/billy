@@ -18,6 +18,7 @@ import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
 import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
+import { changing } from "./tool-change.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
@@ -213,11 +214,21 @@ const runInverse = (
   }
 };
 
+interface ResolvedUndo {
+  readonly itemId: string;
+  readonly recorded: Option.Option<RecordedUndo>;
+}
+
 export const undoReceiptItemTool = (
   services: UndoToolServices,
   eventId: string
 ) =>
-  recordedTool(
+  recordedTool<
+    typeof UndoInput.Type,
+    typeof UndoOutput.Type,
+    unknown,
+    ResolvedUndo
+  >(
     {
       eventId,
       progress: services.progress,
@@ -225,17 +236,28 @@ export const undoReceiptItemTool = (
     },
     {
       name: undoReceiptItemToolName,
-      riskClass: "read",
-      description:
-        'Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". It never asks the Owner to tap. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
-      inputSchema: UndoInput,
-      undoneItemsOf,
-      failureMessage: undoNotCompletedMessage,
-      work: Effect.fnUntraced(function* undoEffect({ itemId }) {
+      riskClass: "change",
+      change: changing("undo of a change"),
+      namesOnlyDeniedCalls: true,
+      changeResultOf: () => "changed_nothing",
+      resolve: Effect.fnUntraced(function* resolveItem({ itemId }) {
         const sequence = sequenceOfReceiptItemId(itemId);
         const recorded = Option.isNone(sequence)
           ? Option.none<RecordedUndo>()
           : yield* services.undos.find(sequence.value).pipe(Effect.orDie);
+        return { itemId, recorded };
+      }),
+      approvalSummary: ({ recorded }) =>
+        Option.match(recorded, {
+          onNone: () => "Undo a change",
+          onSome: ({ ownerLine }) => `Undo this change: ${ownerLine}`,
+        }),
+      description:
+        'Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". In a Turn that read text from outside, a safety check decides if the Owner asked for the undo. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
+      inputSchema: UndoInput,
+      undoneItemsOf,
+      failureMessage: undoNotCompletedMessage,
+      work: Effect.fnUntraced(function* undoEffect({ itemId, recorded }) {
         if (Option.isNone(recorded) || !recorded.value.listed) {
           return yield* new ToolFailed({ message: unknownReceiptItemMessage });
         }

@@ -12,6 +12,7 @@ import type {
 } from "../model-gateway/tool-approval.ts";
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
 import type { ReviewFallback } from "../personal-agent/storage-values.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { followUpFocusReviewOf } from "./follow-up-focus-review.ts";
 import type { FocusToReview } from "./follow-up-focus-review.ts";
@@ -43,6 +44,16 @@ const askBecause = (fallback: ReviewFallback): Reviewed => ({
   answer: "ask",
   fallback,
 });
+
+const reviewCouldNotRunReason = "The safety check could not run.";
+
+const undoNeedsAnAnswer = (
+  { toolName }: ReviewedCall,
+  outcome: Reviewed
+): Reviewed =>
+  toolName === undoReceiptItemToolName && outcome.fallback !== undefined
+    ? { ...outcome, answer: "refuse", reason: reviewCouldNotRunReason }
+    : outcome;
 
 const verdictOfReviewed = ({ answer, reason }: Reviewed): ReviewVerdict => {
   if (answer === "allow") {
@@ -156,10 +167,16 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
           Effect.as(askBecause("review_failed"))
         )
       ),
-      Effect.flatMap((outcome) => recorded(call, outcome)),
+      Effect.flatMap((outcome) =>
+        recorded(call, undoNeedsAnAnswer(call, outcome))
+      ),
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review was not recorded", cause).pipe(
-          Effect.as<ReviewVerdict>({ _tag: "Ask" })
+          Effect.as(
+            verdictOfReviewed(
+              undoNeedsAnAnswer(call, askBecause("review_failed"))
+            )
+          )
         )
       )
     );

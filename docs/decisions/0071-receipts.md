@@ -8,6 +8,8 @@ Partly superseded: [0075](0075-write-classes.md) changes "What gets an item": in
 
 Partly superseded: [#500](https://github.com/kacperborowieckb/billy/issues/500) changes "Undo" ("The item id", "The Turn Context Block", "The tool"): a change that the Owner asked for is also undoable in words, so the rule "only an item of a Receipt can be undone" is replaced (see "A change that the Owner asked for" under "Undo"). Where the item id rule below differs, that rule holds.
 
+Partly superseded: [0080](0080-undo-in-an-exposed-turn.md) changes "Undo" ("The tool"): in an `untrusted` Turn, an undo is reviewed and counts toward the limit of unasked changes. In an `owner` Turn it runs as before.
+
 Partly superseded: [0077](0077-follow-up-focus.md) changes "What gets an item": a follow-up that Billy sets by itself gets a `saved` item.
 
 Date: 2026-12-01
