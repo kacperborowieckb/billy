@@ -81,14 +81,18 @@ describe("Recall with keyword search", () => {
     const ownerId = await addOwner(7101);
     await keepNotes(ownerId, [
       { text: "Tom likes pizza" },
-      { text: "Tom liked the restaurant Trattoria Roma, a lovely restaurant" },
+      {
+        text: "Tom mentioned a restaurant while we talked about the weekend and the weather",
+      },
+      { text: "Tom restaurant restaurant restaurant" },
       { text: "buy milk" },
     ]);
 
-    const found = await searchOf(ownerId, "restaurant Tom liked");
+    const found = await searchOf(ownerId, "restaurant Tom");
 
     expect(found.map((note) => note.text)).toEqual([
-      "Tom liked the restaurant Trattoria Roma, a lovely restaurant",
+      "Tom restaurant restaurant restaurant",
+      "Tom mentioned a restaurant while we talked about the weekend and the weather",
     ]);
     expect(await searchOf(ownerId, "unrelated zebra")).toEqual([]);
     expect(await searchOf(ownerId, "!!! ???")).toEqual([]);
