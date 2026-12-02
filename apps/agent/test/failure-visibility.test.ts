@@ -315,7 +315,8 @@ describe("Failure visibility: each failure kind", () => {
     expect(failureNoticeText("turn_time_limit")).toBe(
       `${honestFailureText} It took too long, so a smaller request can help.`
     );
-    const [{ eventId = "" } = {}] = (await failuresOf(ownerId)).failures;
+    const { failures } = await failuresOf(ownerId);
+    const eventId = failures[0]?.eventId ?? "";
     const traces = await inAgent(
       ownerId,
       TurnTraces.pipe(Effect.flatMap((turns) => turns.readForEvent(eventId)))

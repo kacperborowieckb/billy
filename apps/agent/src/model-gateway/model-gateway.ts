@@ -166,6 +166,25 @@ const toolLoopAgentOf = (
       : { maxOutputTokens: request.maxOutputTokens }),
   });
 
+const turnLimited = <Value>(
+  attempt: Effect.Effect<Value, ModelCallFailed>,
+  millisLeft: number | undefined,
+  timeLimited: ModelCallFailed
+) => {
+  if (millisLeft === undefined) {
+    return attempt;
+  }
+  if (millisLeft <= 0) {
+    return Effect.fail(timeLimited);
+  }
+  return attempt.pipe(
+    Effect.timeoutOrElse({
+      duration: `${millisLeft} millis`,
+      orElse: () => Effect.fail(timeLimited),
+    })
+  );
+};
+
 const retryingModelCalls = (
   model: ResolvedRoute["model"],
   {
@@ -200,18 +219,11 @@ const retryingModelCalls = (
         const turnTimeLimited = new ModelCallFailed({
           cause: turnTimeLimitReached,
         });
-        const millisLeft = millisLeftInTurn();
-        const withinTurnLimit =
-          millisLeft === undefined
-            ? attempt
-            : millisLeft <= 0
-              ? Effect.fail(turnTimeLimited)
-              : attempt.pipe(
-                  Effect.timeoutOrElse({
-                    duration: `${millisLeft} millis`,
-                    orElse: () => Effect.fail(turnTimeLimited),
-                  })
-                );
+        const withinTurnLimit = turnLimited(
+          attempt,
+          millisLeftInTurn(),
+          turnTimeLimited
+        );
         const outcome = await Effect.runPromise(
           withinTurnLimit.pipe(
             Effect.map((result) => ({ _tag: "Succeeded", result }) as const),
