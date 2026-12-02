@@ -169,4 +169,30 @@ describe("the denied call data point", () => {
       [callMcpToolToolName, ""],
     ]);
   });
+
+  it("never fails the denial when the lookup of the tool copies fails", async () => {
+    written.length = 0;
+    const failing: KnownMcpTargets = {
+      hasConnection: () => true,
+      hasTool: () => Effect.die("storage is not available"),
+    };
+    const deniedCall = await Effect.runPromise(
+      deniedCallRecorder(ownerId, "event-3", failing).pipe(
+        Effect.provide(metricsLayer)
+      )
+    );
+
+    await expect(
+      Effect.runPromise(
+        deniedCall({
+          toolCallId: "d",
+          toolName: callMcpToolToolName,
+          input: { connection: "calendar", tool: "list_events" },
+          riskClass: "read",
+          code: "other_connection",
+        })
+      )
+    ).resolves.toBeUndefined();
+    expect(written).toEqual([]);
+  });
 });

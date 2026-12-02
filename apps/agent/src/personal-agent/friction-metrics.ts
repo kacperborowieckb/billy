@@ -49,7 +49,7 @@ export const knownMcpTargetsOf = (
   hasTool: (catalogId, toolName) =>
     connections.tools(catalogId).pipe(
       Effect.map((copies) => copies.some(({ name }) => name === toolName)),
-      Effect.orElseSucceed(() => false)
+      Effect.catchCause(() => Effect.succeed(false))
     ),
 });
 
@@ -101,7 +101,8 @@ export const deniedCallRecorder = Effect.fnUntraced(
                 eventId,
                 ...metered,
               })
-            )
+            ),
+            Effect.catchCause(() => Effect.void)
           );
   }
 );
