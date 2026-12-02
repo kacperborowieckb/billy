@@ -12,6 +12,7 @@ import {
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
+import type { ListedCall } from "./change-undos.ts";
 import type { ChangeResult } from "./tool-change.ts";
 
 export const receiptCases = [
@@ -290,6 +291,28 @@ export const receiptItemsOf = (
     )
   );
   return receiptCases.flatMap((itemCase) => itemsOfCase(items, itemCase));
+};
+
+export const undoableCallsOf = (
+  tools: AgentTools,
+  steps: readonly ModelMessage[]
+): readonly ListedCall[] => {
+  const linesOf = new Map<string, string[]>();
+  for (const item of receiptItemsOf(tools, steps, everyChange)) {
+    if (
+      item.callId !== undefined &&
+      (item.case === "done" || item.case === "saved")
+    ) {
+      linesOf.set(item.callId, [
+        ...(linesOf.get(item.callId) ?? []),
+        item.listedAs ?? item.ownerLine,
+      ]);
+    }
+  }
+  return [...linesOf].map(([callId, ownerLines]) => ({
+    callId,
+    ownerLine: ownerLines.join("; "),
+  }));
 };
 
 const otherItemsLine = (count: number) =>

@@ -8,8 +8,9 @@ import {
 } from "../model-gateway/model-message-schema.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { listReceiptCalls } from "../receipt/change-undos.ts";
+import type { ListedCall } from "../receipt/change-undos.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
-import type { Receipt, ReceiptItem } from "../receipt/receipt.ts";
+import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {
@@ -81,24 +82,6 @@ export interface RecordedTurnContext {
   readonly sourceConnections: readonly string[];
   readonly startTrustLevel: TrustLevel;
 }
-
-const listedCallsOf = (
-  items: readonly Pick<ReceiptItem, "callId" | "ownerLine" | "listedAs">[]
-) => {
-  const linesOf = new Map<string, string[]>();
-  for (const { callId, ownerLine, listedAs } of items) {
-    if (callId !== undefined) {
-      linesOf.set(callId, [
-        ...(linesOf.get(callId) ?? []),
-        listedAs ?? ownerLine,
-      ]);
-    }
-  }
-  return [...linesOf].map(([callId, ownerLines]) => ({
-    callId,
-    ownerLine: ownerLines.join("; "),
-  }));
-};
 
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
@@ -242,16 +225,10 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
 
   const keepReceipt = Effect.fnUntraced(function* keepReceipt(
     eventId: string,
-    receipt: Option.Option<Receipt>
+    receipt: Option.Option<Receipt>,
+    undoableCalls: readonly ListedCall[]
   ) {
-    yield* listReceiptCalls(
-      database,
-      eventId,
-      Option.match(receipt, {
-        onNone: () => [],
-        onSome: ({ items }) => listedCallsOf(items),
-      })
-    );
+    yield* listReceiptCalls(database, eventId, undoableCalls);
     if (Option.isNone(receipt)) {
       yield* database
         .delete(turnReceipts)

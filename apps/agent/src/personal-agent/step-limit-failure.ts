@@ -4,7 +4,11 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { savedUnaskedAndNotDone, receiptOf } from "../receipt/receipt.ts";
+import {
+  savedUnaskedAndNotDone,
+  receiptOf,
+  undoableCallsOf,
+} from "../receipt/receipt.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
@@ -44,7 +48,8 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
         callIdsOf(yield* progress.unallowedChangesFor(eventId))
       ),
       maxItems: behavior.maxReceiptItems,
-    })
+    }),
+    undoableCallsOf(kind.tools, earlier)
   );
   yield* keepStoredInputs(kind.tools, eventId, earlier);
   yield* session.commit({

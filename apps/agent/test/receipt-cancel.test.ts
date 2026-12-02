@@ -248,6 +248,14 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
 
     expect(sentTexts()).toEqual(["Dropped it."]);
     expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
+    await say(userId, ownerId, "undo that");
+
+    expect(sentTexts().at(-1)).toBe("Back.\n\nUndone: Reminder put back");
+    expect(
+      await rowsOf<{ state: string }>(ownerId, "SELECT state FROM schedules")
+    ).toEqual([{ state: "active" }]);
   });
 
   it("refuses the undo after the due time passed", async () => {

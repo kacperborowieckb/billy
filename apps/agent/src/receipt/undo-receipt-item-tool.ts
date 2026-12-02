@@ -36,7 +36,7 @@ export const undoPutBackWords = [
   "Style rules put back",
 ] as const;
 
-export const unknownReceiptItemMessage = `No change of a Receipt that can still be undone has this id, so nothing was put back. Use an id from the list of Receipt items in the Turn context. Never guess an id.`;
+export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
 
 export const alreadyUndoneMessage =
   "This Receipt item was already undone, so nothing was put back. Tell the Owner that it is already undone.";
@@ -52,7 +52,7 @@ const UndoInput = Schema.Struct({
     Schema.check(Schema.isPattern(/\S/u)),
     Schema.annotate({
       description:
-        "The id of the Receipt item to undo, from the list of Receipt items in the Turn context.",
+        "The id of the change to undo, from the list of changes that can be undone in the Turn context.",
     })
   ),
 });
@@ -227,7 +227,7 @@ export const undoReceiptItemTool = (
       name: undoReceiptItemToolName,
       riskClass: "read",
       description:
-        'Undo one change of a Receipt: code puts back the state from before that change and nothing else. Give the id of the Receipt item from the list in the Turn context. Use it when the Owner asks in words to undo a change that the Receipt shows, for example "undo that". It never asks the Owner to tap. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
+        'Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". It never asks the Owner to tap. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,

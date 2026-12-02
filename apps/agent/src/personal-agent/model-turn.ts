@@ -9,6 +9,7 @@ import {
   everyChange,
   savedUnaskedAndNotDone,
   receiptOf,
+  undoableCallsOf,
 } from "../receipt/receipt.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -231,7 +232,11 @@ export const runModelTurn = <Failure, Requirements>({
       const committed = Option.isSome(steps)
         ? steps.value
         : yield* progress.completedFor(eventId);
-      yield* progress.keepReceipt(eventId, receiptOfSteps(committed));
+      yield* progress.keepReceipt(
+        eventId,
+        receiptOfSteps(committed),
+        undoableCallsOf(kind.tools, committed)
+      );
       yield* keepStoredInputs(kind.tools, eventId, committed);
       yield* finished(committed, unanswered);
       yield* recordMetric("model_failed", { failureKind: failure.kind });
