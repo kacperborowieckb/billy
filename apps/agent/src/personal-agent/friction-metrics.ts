@@ -88,15 +88,18 @@ export const deniedCallRecorder = Effect.fnUntraced(
         ? Effect.void
         : Effect.sync(() => recorded.add(toolCallId)).pipe(
             Effect.andThen(
-              metrics.record({
-                kind: "denied_call",
-                result: "denied",
-                path: code,
-                ownerId,
-                eventId,
-                ...verifiedMeteredCall(known, call),
-              })
-            )
+              Effect.suspend(() =>
+                metrics.record({
+                  kind: "denied_call",
+                  result: "denied",
+                  path: code,
+                  ownerId,
+                  eventId,
+                  ...verifiedMeteredCall(known, call),
+                })
+              )
+            ),
+            Effect.catchCause(() => Effect.void)
           );
   }
 );
