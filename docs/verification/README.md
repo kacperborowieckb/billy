@@ -29,3 +29,5 @@ The structural check proves that required records exist and link to current file
 `main` requires a pull request and a passing `Verify` check. Run local verification and include its evidence in the PR. If GitHub Actions minutes run out, merges block until the repository owner restores them. Do not bypass or remove the rule to merge.
 
 Throwaway proof line.
+
+Second throwaway line.
