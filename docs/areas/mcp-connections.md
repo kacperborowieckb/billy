@@ -1,0 +1,390 @@
+# MCP Connections
+
+The current rules for the outside services of an Owner: MCP Connections, the MCP Hub, the MCP Catalog and its Reviewed Profiles, the Risk Class of an MCP call, Source Connections, Owner Summaries from service reads, Server Questions, and Web Search. Terms follow [CONTEXT.md](../../CONTEXT.md). The general gate, Trust Levels, Auto-review, and Bounded values are in [approvals-and-trust.md](approvals-and-trust.md). Proposals are in [proposals.md](proposals.md).
+
+## Terms
+
+- An **MCP Connection** is one Owner's link to one MCP Catalog server. Its state is `authenticating`, `ready`, `failed`, or `needs sign-in`. An Owner has at most one MCP Connection for each catalog entry.
+- The **MCP Hub** is the Durable Object for one Owner that owns the MCP Connections and the MCP client.
+- The **MCP Catalog** is the Operator's list of supported servers. Code builds each entry from one **Reviewed Profile**.
+- The **fingerprint** of a tool definition is `fingerprintTools` of the AI SDK over its description and its input schema, keyed by the tool name.
+- A **Pinned Tool Definition** is a tool definition whose fingerprint equals the pin of the tool in the Reviewed Profile. It is trusted. Each other definition is Untrusted Content.
+- The **Call Fingerprint** of a tool is the fingerprint of its definition with its annotations `readOnlyHint` and `destructiveHint`.
+- A **destination** is where a call sends data outside: the catalog id of a Connection, or `web-search`.
+- A **Source Connection** is a destination that gave Untrusted Content to the request of a Turn.
+- An **Owner Summary** is a second Approval line with facts that code read from a service. Only the Owner sees it.
+- A **Server Question** is a kind of Pending Approval that holds the question of an MCP server in the middle of a call.
+
+## The MCP Hub
+
+- The MCP Hub is a Durable Object for each Owner, named by the Owner Id. It is separate from the Personal Agent. It owns the Agents SDK `MCPClientManager`.
+- The Personal Agent calls the hub only through RPC and the interface `McpHubPort`. SDK types stay inside `mcp-hub.ts`, `mcp-server-connector.ts`, and `sealed-oauth-provider.ts`.
+- **Lazy connect.** The hub uses a subclass of the manager that restores nothing on wake. The hub connects a server only on the first call for it, and waits at most `mcpConnectTimeoutMillis` (30 seconds).
+- The Personal Agent calls the hub only inside the MCP tools and at the add of a Connection. A Telegram message, an alarm, and an Approval press alone never call the hub.
+- **One queue for each catalog entry** (`KeyedQueue`). All changes of the hub state of one Connection run in it, one at a time: an OAuth start, a callback, a replay, a connect, a token refresh, a move to `needs sign-in`, an API key connect, the Operator add, and a disconnect.
+- **SDK operations.** Each SDK operation belongs to one SDK id `<catalog id>:<epoch>`. A caller reads the epoch once, before its first await, and uses it for each later step, so a call that started before a disconnect never opens a connection after it. A deadline, a failed connect, an SDK timeout, and each close retire the id. A late result of a retired id touches only that id. Each connect retires each tracked id that is not current.
+- **Deadlines.** Each MCP request that is not a GET has a deadline of 120 seconds (`mcpRequestDeadlineMillis`), also for a streamed body. A GET stream has no request deadline. Each request to an OAuth endpoint has a deadline of 3 seconds, also for the body read. A call has `mcpCallTimeoutMillis` (30 seconds).
+- **Outbound guard.** Each request of the hub goes through a guard. It refuses an address that is not HTTPS, a private, internal, loopback, or link-local address, a name with no dot, and each redirect. The Operator can name one exact origin as an exception for the test server (`MCP_TEST_SERVER_URL`).
+
+## The tool copy
+
+- The Personal Agent keeps the tool list and the state of each Connection in its SQLite tables `mcp_connections` and `mcp_tools`. It writes each tool with its own statement, in one transaction.
+- The hub sends the copy after a connect. A Turn reads a snapshot of the copy when it builds its tools. It never waits for the hub to search.
+- After `tools/list_changed`, the hub fetches the tools again. It sends the new copy when the fingerprint or the annotations of a tool differ from the last copy that it sent. The RPC `refreshToolCatalog` does the same on request.
+- The tool copy sync delivers a copy only when the Connection record is `ready`, checked inside the queue.
+- A completion that the Personal Agent already knows does not replace the tool copy.
+- A Turn computes the fingerprints from the tool copy when it takes its snapshot, so a new pin needs only a deploy.
+- **Drift.** When the Personal Agent stores a copy and a pinned tool has another fingerprint, it writes one `McpToolDefinitionChanged` Journal Entry and one `MCP tool definition changed` warning, in the same transaction. Each pair of pin and fingerprint is recorded once. A tool with no pin is not a drift.
+
+## The MCP Catalog and Reviewed Profiles
+
+- A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
+- A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
+- An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
+- For each tool, the Operator writes only the exceptions: `riskClass`, `riskClassBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `approvalRead`, `resultIds`, `idArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, and `reasonToKeep`.
+- **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
+- **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
+- **Removal of an entry.** Disconnect every Owner before you remove an entry. The disconnect tool refuses an unknown entry, so its sealed tokens stay and nothing is revoked. If the entry is already gone, put it back, then disconnect.
+
+### The draft command
+
+- `pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --write-profile` drafts the file. It calls the Operator refresh route, which fetches the tool list again and answers with each definition of the stored copy and its fingerprint. It needs no token of the service.
+- The command escapes each character that a terminal hides, so hidden instructions are visible in the review.
+- For each tool the draft writes the name and a `drafted` record: the class of the annotations and the fingerprint. Run-time code does not read the record.
+- The draft writes no `riskClass`.
+- The draft proposes a pin for a new `read` tool and for a tool that became `read`. It moves the pin of a `read` tool whose definition changed. It keeps the old pin of each other tool, which fails closed. It does not pin again a `read` tool whose pin the Operator removed.
+- The draft never removes a tool. A tool that the server no longer lists keeps its `drafted` record, marked `absent`. A test requires, for each tool, a `drafted` record that is not `absent`, or a `reasonToKeep`.
+- A second draft with no change writes nothing and says so. After a change, it prints only the changes and the changed definitions. Each draft prints the tool names that a profile cannot list.
+
+### The shipped profiles
+
+- **Notion** (`notion`, `https://mcp.notion.com/mcp`, OAuth). 18 reads have a pin and the class `read`: `notion-search`, `notion-fetch`, the list, get, query, and version reads. `notion-search` declares UUID result ids.
+  - `notion-update-page` is `change` for the command `insert_content`. A call that sets `allow_deleting_content` always asks.
+  - `send`: the comment tools, the suggested edit, the calendar event create and update, and the Custom Agent session start and message. `send` also covers a page create, a page update, a meeting note create, and a database create when its text mentions a person or a group (`user://`, `<mention-user`, or `space_permission_group`), or a page property holds an id.
+  - `permissionChange`: the page move, the Skill settings, and a view create or update that sets `configure`.
+  - `deletion`: the page delete, the database delete, the data source update, the folder update, the comment delete, the version restore, and the calendar event cancel.
+  - The confirmation argument `user_confirmed` is named for the page delete, the database delete, and the version restore.
+- **Google Calendar** (`google_calendar`, `https://calendarmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`). It asks for the four Calendar scopes and sends `access_type=offline` and `prompt=consent`.
+  - Five reads have a pin. `get_event` has the class `read`.
+  - `delete_event` has `deletion`. `respond_to_event` has `send`.
+  - `create_event` has `send` when it has attendees. `update_event` has `send` when it adds or removes attendees.
+  - `create_event` and `update_event` have `permissionChange` when they set `visibility` or `guestPermissions` (`WhenAnySet`).
+  - A move or an edit of the Owner's own event follows the annotations, also when Google emails the guests about it.
+
+## The Risk Class of an MCP call
+
+- **Annotations.** `readOnlyHint: true` gives `read`. A tool that is not read only and has `destructiveHint: false` gives `change`. Each other tool, also one with no hints, gives `needsApproval`. This holds for each Connection.
+- **Profile.** A Reviewed Profile can set the class of a tool higher or lower than the annotations (`riskClass`). It can also set a class for each value of one argument (`riskClassBySelection`). A value with no class takes the class of the tool. A tool with no class takes the class of the annotations.
+- **A changed pinned definition.** When a tool has a pin and its definition differs, the profile can only raise the class of the annotations. A tool with no pin keeps the class of the profile.
+- **A tool that the profile does not list** takes the class of the annotations.
+- **Always asks.** A call that a mark covers is at least `needsApproval`, whatever the annotations and the profile say. A `blocked` tool stays `blocked`. A mark covers each call (`Always`), a call that sets one argument (`WhenSet`), a call that sets any one of several arguments (`WhenAnySet`), or a call whose text matches a pattern, also only under one argument (`WhenTextMatches`).
+- A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `needsApproval` by itself.
+- A call that code refuses before the server is classed `read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
+- The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `blocked` call never runs, and the model gets the reason of the gate.
+
+## find_mcp_tools
+
+- `find_mcp_tools` is `read`. It answers from the tool copy and makes no request to the service.
+- `connection` is optional. With no `connection`, it searches each `ready` Connection, and each match names its catalog id. With no `ready` Connection, it fails with a fixed text.
+- `query` is optional. With no query, it lists the tools. A tool whose name is the query comes first.
+- It gives the input schemas of the best 5 matches, and an index of up to 40 other matches with 80 characters of each description.
+- A pinned definition comes with no marker (`tools`, `index`). Each other definition comes inside the Untrusted Content markers (`unpinnedTools`, `unpinnedIndex`).
+- Each Connection whose part of the answer holds Untrusted Content becomes a Source Connection of the Turn. A call that returns only pinned definitions reads nothing.
+- For a tool with a confirmation argument, it adds a code-written note outside the markers: leave the argument out, and do not ask for a typed confirmation. A `modelNote` of the profile adds its fixed words to the note. The note of the Notion restore says to read the changes with `notion-get-version-changes` first and to list them in the reply that asks for the Approval.
+
+## call_mcp_tool
+
+### Before the call
+
+- `connection` is optional. With none, code chooses the one `ready` Connection whose tool copy has a tool with that exact name. Code chooses it when the AI SDK reads the tool call, before the gate. Each reader of the input sees the chosen catalog id: the Risk Class, the gate, Auto-review, the frozen input, the Call Fingerprint, the Source Connections, the Stub, the Write-back, and the Trace skeleton.
+- When no `ready` Connection has the tool, or more than one has it, code refuses the call with a fixed text. The Trace codes are `no_connection_has_tool` and `many_connections_have_tool`.
+- Code checks the arguments against the cached input schema (`@cfworker/json-schema`) before the gate.
+- Code refuses an argument name that the input schema does not declare in `properties`, with no request. The check applies when the root of the schema has `properties`, sets `additionalProperties` to `false` or leaves it out, and has no `patternProperties`, `allOf`, `anyOf`, `oneOf`, `$ref`, `if`, `dependentSchemas`, `dependencies`, or `unevaluatedProperties`. The refusal names the declared arguments only for a pinned definition. For another definition, it sends the model to `find_mcp_tools`.
+- **Arguments that a command needs.** A profile can name, for each value of one argument, one more argument that the call needs (`argumentRequirement`). Code refuses a call that misses it, as it refuses a call that fails the input schema. `notion-update-page` names one for each of its commands.
+- A Connection that is not `ready` gives a tool result that says that the task is not done and that code adds a Reconnect button. Code stores a connect request for the Turn.
+
+### The call
+
+- **Confirmation Argument.** Code owns it. The run after an Approve press sends it as `true` when the cached definition declares it. Each other run removes it. A value of the model changes nothing. The Approval line does not show it, and the frozen input holds only what the model sent.
+- **Check at the time of a call.** The call request carries the expected Call Fingerprint from the tool copy of the Turn. A Pending Approval stores it in `expected_fingerprint`, and an approved call sends the stored value.
+- Before each call, the hub reads the tool list from the server again, with no cache, within `mcpConnectTimeoutMillis`. It makes the call only when the list has the tool and each tool of that name gives the expected value.
+- Otherwise it makes no call. The model gets a code-written reason, an approved call ends as failed, and `McpToolCalled` has the status `failed`. The hub sends the live tool copy to the Personal Agent, so the next Turn computes the class from the new tool. Another try of the model in the same Turn sends the value of the same copy, so the hub refuses it again. A tool list that fails or passes its deadline also makes no call. A refused Approval is used up. A Pending Approval with no stored value runs nothing.
+- **A change of wording only.** When the live tool differs, the `Failed` outcome of the hub carries the live tool copy. The Personal Agent then makes one second call with the Call Fingerprint of the live copy, in the same Turn, only when all of these are true:
+  - No tap approved the call, and the call answers no Server Question. A Pending Approval stores only the fingerprint, so code cannot compare the meaning of an approved call.
+  - The live copy has the same name, `readOnlyHint`, and `destructiveHint`.
+  - Its input schema is the same when code leaves out the wording keywords `description`, `title`, `examples`, and `$comment`. A property with such a name, and the values of `enum`, `const`, and `default`, still count (`mcp-tool-meaning.ts`).
+  - The Risk Class of the call, computed from the live copy and the pin state of the live definition, equals the class that the gate used. So a pinned tool whose wording changed loses its pin, its class can rise, and then the call stops.
+- Each other difference that the Call Fingerprint covers stops the call: a new or removed property, another type, another list of values, another required property, another annotation, or a tool that the server no longer lists. A change of the top-level `title` of the tool only does not change the fingerprint, so the call runs. A `title` inside the input schema is part of the fingerprint, so its change goes through the wording check above. The retry is the only one. When the live list differs again, the call stops with the same notice. A Server Question of the retried call stores the fingerprint of the live copy.
+- A JSON-RPC error that the server sends for `tools/call` is a failed result. Its message comes inside the Untrusted Content markers. A transport failure, a timeout, and a sign-in error keep their own outcomes.
+- **Exactly once.** `call_mcp_tool`, `search_web`, and `disconnect_mcp_connection` declare an external effect, so they follow the exactly-once rule of [Approvals and trust](approvals-and-trust.md).
+
+### The result
+
+- The result comes inside the Untrusted Content markers, so the Turn becomes `untrusted`. Code cuts it at `mcpResultMaxCharacters` (8,000) with a visible notice.
+- A call that times out or fails returns a status and a notice to the model.
+- Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the Risk Class, and the status. It holds no argument and no result.
+- The stored Conversation keeps a Stub of the call ([conversation-and-turns.md](conversation-and-turns.md)). The Stub keeps at most 50 ordered result ids that match the declared shape.
+- **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A timeout gives the unconfirmed text, never "done".
+
+## Source Connections
+
+- Each tool declares where a call sends data outside, from its checked input. `call_mcp_tool` names the Connection of the call. `search_web` names `web-search`. No other tool names a destination.
+- A call that code refuses before the server sends nothing, so it names no destination. `find_mcp_tools` and `connect_mcp_server` name no destination.
+- A destination becomes a source of a request when it gave Untrusted Content to it: a `call_mcp_tool` result inside the marker (also an error text of the server), a `find_mcp_tools` definition that is not pinned, or a `search_web` result. Code reads the id from the checked input of the call, never from text of the server or of the model.
+- The sources of a Turn are the sources of the rows that its request sends or its Run block quotes, and of the tool results of the Turn. They only grow in a Turn.
+- **Stored.** Each Conversation row has the column `source_connections`. The reply of a run and a Write-back hold the sources of that run. The Summary of a Compaction holds the sources of each row that it read. Each other row holds none.
+- Turn progress keeps the sources of the request, so a Side Session that resumes after a reset keeps them.
+- Content from a forwarded message or an `untrusted` Note has no source. A search that finds nothing or fails gives no source.
+
+### The destination rule
+
+- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each Risk Class except `blocked`, also for `read`.
+- A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
+- The rule comes before Auto-review. The reviewer never sees such a call. The reviewer of an `untrusted` Proposal is different: it also checks a Proposal to a destination that is not a source ([proposals.md](proposals.md)).
+- A call to a source runs by its Risk Class.
+- A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)).
+- An `owner` Turn can call each Connection by its Risk Class until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
+- After the Owner approves a call to a destination, that destination is a source of the reply Turn and of the later Turns that send its rows.
+
+## Side Sessions
+
+- A Scheduled Task Turn and a Proactive Turn have `find_mcp_tools`, `call_mcp_tool`, and `search_web`.
+- A `read` call runs by the destination rule, also for a tool that no profile lists.
+- A call that is not `read` never runs without a tap. It becomes a Proposal or is denied ([proposals.md](proposals.md)).
+- A Connection that is not `ready` returns its state to the model as a tool failure. The Turn continues and sends its message.
+- At the start, the run stores a connect request for each Connection in `needs sign-in`, so its message has the Reconnect button also when the model reads nothing.
+- The Write-back of a run that read a Connection names the Connection in its `read:` line, with the display name from the catalog.
+- A Side Session makes no Server Question. The model gets a fixed reason, and the Write-back says `not done, needs the Owner's answer: <service> <tool>`.
+
+## Approval lines
+
+### The code summary
+
+- Code writes the summary of a Pending Approval with no text from a server. Each path to the model uses it: the Turn Context Block, the reply Turn, the Conversation, and the Summary.
+- The line starts with the display name of the Connection.
+- A tool can have a `summary` template with `{field}` placeholders for scalar arguments. Dotted paths are allowed. A placeholder can name other paths after `|`, and code takes the first path that holds a scalar.
+- A path that crosses a list reads each item. It shows the first value and adds "and N more". For a flag, it shows `true` when any item sets it. Outside `[...]` the count is each list item. Inside `[...]` it is only the items that have a value.
+- Code drops a part in `[...]` only when no item has a value for its placeholders. A value that is present and cannot be read shows `...`.
+- Code fills the template from the frozen arguments. It quotes strings, keeps them on one line, and cuts each value at 60 characters.
+- A tool with no template gets the generic line: `<Connection name>: <tool title>` and at most two scalar argument values. The title comes from the tool name with only letters and digits, never from server text.
+- A template is optional. Add one only where the generic line is not clear. A template names each option of a call that deletes or replaces something.
+- The Approval line of `notion-update-page` shows the inserted text as its own part.
+
+### The Owner Summary
+
+- A profile can name an `approvalRead` for a tool. Code then reads facts from the service when it drafts the Pending Approval, and stores them in the column `owner_summary`.
+- Only the Approval message shows the Owner Summary, when code sends it and when code edits it. The model never gets it. The Details file does not change.
+- When the Channel must shorten the line of an answered Approval, it shortens the summary, not the Owner Summary.
+- Approval messages have no link preview.
+- The catalog check accepts only a `readTool` that the profile pins with the class `read`.
+- There are three shapes:
+  - `Titles`: one title for each id. `notion-delete-pages` and `notion-delete-databases` read titles with `notion-fetch`. Code reads at most 20 titles for one call, five at a time.
+  - `Changes`: one list of changes. `notion-restore-version` reads the changes from the restore time to now with `notion-get-version-changes`.
+  - `Name`: the name of the one object that the call changes. `update_event`, `delete_event`, and `respond_to_event` read `get_event` with the `eventId` of the call, and with its `calendarId` only when the call has one.
+- **When code reads.** Code reads only when each of these holds: the live read tool is a Pinned Tool Definition, the server marks it read only, its class is `read`, its arguments match its input schema, and the gate would let this Turn send data to that Connection with no question.
+- A read changes no Trust Level and adds no Source Connection. The model makes no request and gets no result. The read writes a `McpToolCalled` Journal Entry with no argument and no result.
+- All reads of one call share one time limit, `mcpApprovalReadTimeoutMillis` (15 seconds).
+- **Server text in the line.** It is in double quotes, on one line, and cut at 60 characters. Code removes control, format, private, unassigned, and other invisible characters. It replaces each quotation mark and backslash with an apostrophe. The line names the server after the text, for example `(title from Notion)`.
+- **A restore line** has the summary, then `It undoes (changes from Notion):` and at most 8 changes with up to 2 contributors each, then `and N more`. When long text makes the line too long for one Approval row, code lists fewer changes and counts the others. It ends with fixed words of the profile: the restore undoes each later edit, also edits of other people, removes later comments, and the line shows no comments and no changes inside inline databases. An entry that code cannot read is counted and shown as a change that code cannot show.
+- **A name line** keeps the whole code summary. It shows the target as the quoted name and the start time in place of the id, and ends with `(name and time from Google Calendar)`. With no start time, it ends with `(name from Google Calendar)`. The time is the wall clock of the event's start with its UTC offset, for example `Thu 3 Dec 10:00 +01:00`. Code cuts the name so that name and time fit the 60-character value limit. With no start time, code cuts the name at 40 characters. A quoted text in the middle of the line loses its end punctuation and spaces. The stored summary and the Details file keep the event id.
+- `delete_event` and `respond_to_event` have templates, so their code summary holds the event id. A name line replaces the id with the name and time. A failed read keeps the id. The line of a response also shows its comment.
+- **A failed read** still asks. The line shows the ids and says that code could not read the title, or says that code could not read the changes, or ends with `(code could not read the event name)`. This covers a refused read, an error, a time limit, an unexpected reply, an empty change list, and an unexpected failure.
+- A Proposal and an Approval of a direct call use the same draft, so both get the Owner Summary.
+
+## Server Questions
+
+### The MCP Hub
+
+- Billy supports the 2026-07-28 `input_required` flow only. The hub never waits for the Owner inside a call.
+- The client sets `inputRequired: { autoFulfill: false }` and registers no elicitation handler, so a 2025-era server gets no capability. On a connection of the 2026-07-28 era, each call adds `_meta["io.modelcontextprotocol/clientCapabilities"] = { elicitation: { form: {} } }`.
+- The outcome `InputRequired` holds the form, the `requestState`, and the arguments as sent. `retryTool` sends the frozen sent call, the byte-exact `requestState`, and one answer (`accept` with content, or `decline`).
+- A retry takes the same path as a call, with the state checks and the Call Fingerprint check. A retry on a connection that is not in the 2026-07-28 era sends nothing and fails.
+- The hub gives the SDK the live tool with no `outputSchema`.
+- On an API key connection, code removes the key from the server message only. When the `requestState`, the input key, the field, a value, or a label holds the key, the question is unsupported and code sends nothing.
+
+### Supported forms
+
+- Exactly one input request, a form-mode `elicitation/create`, with exactly one field. The field is a single-select enum (`enum` with optional `enumNames` of the same length, or `oneOf` with `const` and `title`) with 1 to 10 values, or a boolean. A `required` list can name only that field.
+- Two labels must differ after code cleans them and cuts them at 120 characters.
+- Each other shape is unsupported. The hub sends nothing again, no Server Question exists, and the model gets a fixed reason.
+
+### The Pending Approval
+
+- A Server Question has `kind = 'server_question'`. It keeps each rule of a Pending Approval: the draft, the Delivery rule, no answer by text, the expiry (default 24 hours), the `ApprovalAnswered` Event, the retry with no model call, and one reply Turn.
+- Its record holds the catalog id, the tool, the service name, the form, the `requestState`, the sent arguments, and the round. The retry sends the sent arguments, which include a Confirmation Argument that an Approve press set.
+- The buttons are each value of the server, in its order. A boolean shows Yes and No. Billy always adds its own Decline button. A choice sends `accept` with the value. Decline sends `decline`. The answer is stored in `server_answer`.
+- An expired Server Question sends nothing.
+- Button data holds an index (`choose<n>`) or `decline`, and the id. It never holds server text. An `approve` or `reject` press never answers a Server Question, and a `choose` or `decline` press never answers an Approval.
+- A retry that gets `input_required` again makes a new Server Question for the same call. After 3 rounds, the call fails with a fixed reason.
+- A Billy Approval whose run gets `input_required` ends in the state `asked`.
+
+### Where one starts
+
+- **In a model Turn.** The model gets a code line, and the draft belongs to the Turn. After each model call, the new drafts get the current Trust Level of the Turn. A Restart, a failed model call, or a failed send deletes the draft.
+- **After an Approve or an answer.** No model call runs. The draft belongs to the reply Turn and keeps the Trust Level of the answered Pending Approval. Recovery keeps only the drafts whose tool call id is the id of the answered Pending Approval.
+- A call that both gates ask gets two taps: Billy's Approve, then the Server Question.
+- Code never answers a Server Question from an Approve press, Auto-review, a rule, or the model. Auto-review never reviews one.
+
+### What the Owner and the model see
+
+- The header is Billy's code line for the call. After an approved call, it is the Owner Summary of that Approval, with no id. Code reads nothing again for it. A call with no Owner Summary keeps the code summary.
+- Then the server message: Markdown removed, cleaned as an Owner Summary, cut at 600 characters, in quotes, and named by the service: `Google Calendar asks: "..."`.
+- Button labels are cleaned and cut at 32 characters. When two labels look the same after the cut, a label looks like Decline, or a label is cut, code numbers the buttons and lists each label (up to 120 characters) under the question.
+- The service name is cut at 64 characters. Billy's line is at most 1,500 characters, else code shows the generic line. The question part is at most 2,000 UTF-16 code units. A longer question is unsupported and code sends nothing.
+- The model gets only code text: `<service> asks the Owner to confirm <tool>`, the id, and the rule not to try the action again with another write tool after a deny. It never gets the server message or the labels.
+- The model and the Owner's status line get a choice number: `choice <n> of <m>`, or `decline`. Code checks the action, not the text, so a server value named `decline` is not a Decline. The status line after an answer is, for example, `Answered choice 1 of 2, done`, or `Declined`.
+- The reply Turn gets the choice number and the outcome: `executed`, `failed` with the error text inside the markers, `unconfirmed`, or `asked`.
+- **Journal.** `ApprovalPending` holds the catalog id, the tool, and the field name. `ApprovalAnswered` also holds the value code: the value when it is a plain code (1 to 64 letters, digits, `_`, `.`, or `-`), else a fixed text. Decline has the value code `decline`. Neither holds the server message or the labels.
+
+## Web Search
+
+- `search_web` is our own tool, with the same wrapper and gate as each other tool. Its Risk Class is `read`.
+- One module, `WebSearch`, calls the Workers AI binding (`env.AI.websearch()`) through the AI Gateway. It sends the gateway id, the provider, the query, and the limit, and no `byokAlias`. It has a timeout (`webSearchTimeoutMillis`, 15 seconds) and no retry.
+- The query is at most 1,024 characters. The limit is 1 to 10, default `webSearchDefaultLimit` (5).
+- The Operator sets the provider in `WEB_SEARCH_PROVIDER`: `ceramic` (shipped), `exa`, or `linkup`. A Turn with a missing or unknown value fails and names the value.
+- Each result has a URL, a title, and a short description, each inside the Untrusted Content markers. No page content.
+- Each call that code sends names the destination `web-search`. A catalog id cannot hold `-`, so this id is never a Connection.
+- The Approval line is `Web search with <provider>: "<query>"`. A character that the Owner cannot see is written as its code point.
+- An approved search runs once.
+- **Records.** Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed`. When the Journal write fails, code logs the error and keeps the outcome.
+- No Journal Entry, Trace, log line, or metric holds the query or the result text. A Trace keeps the call with a removal mark in place of the query, and the provider and the result count in place of the results. Code removes the query from an Approval line in the tail of a Trace.
+- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). No prompt rule or code check enforces this yet (see Known limits). The reply follows the rules of each reply.
+
+## Connect
+
+### In the chat
+
+- `connect_mcp_server` (`read`, Owner message Turns only) checks the catalog id, refuses a `ready` Connection, and stores a connect request for the Turn. It changes nothing else.
+- After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. If the button cannot be sent, code sends a text that asks the Owner to try again.
+- Only a successful call of the tool in the Turn, or a tool result that says that code adds a Reconnect button, makes the button. The button for a Connection in `needs sign-in` says "Reconnect <name>". A request is keyed by Turn and catalog id, so a Turn has each button once.
+- The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case.
+- **An entry that the Instance has not set up.** An entry with `PreRegisteredClient` is set up only when `MCP_OAUTH_CLIENTS` holds a readable client for its catalog id. `connect_mcp_server` refuses it with "<service> is not set up on this Instance." and stores no connect request. A Connection that exists keeps its line and its state.
+
+### Owner proof at the Edge
+
+- `GET /mcp/connect` and `POST /mcp/connect` check the Telegram login data: the HMAC-SHA256 signature with the key SHA-256(bot token) over each field except `hash`, `c`, and `r`, an `auth_date` not older than 10 minutes and not more than a minute in the future, and a Telegram user id that is the Channel Identity of an active Owner.
+- The Edge refuses a login whose Owner has another routing id than `r`, so a forwarded button starts nothing.
+- Each failure gives one error page and starts nothing. The hub is not called.
+- **GET shows, POST starts.** The GET only describes the consent: the server name from the catalog, the origin of the authorization endpoint, and the client mode. The POST starts the sign-in. The consent page repeats the login fields, so the POST proves the Owner again with no cookie.
+- The hub uses up the login `hash` at the first POST that passes discovery, inside the queue of the entry. It keeps the used proof for 15 minutes.
+- The POST answers a page that goes to the authorization URL at once (`meta` refresh) and holds a "Continue to <server>" link. The policy stays `form-action 'self'`. No Edge page redirects after a form.
+- The pages are `no-store`, send no referrer, and cannot be framed.
+- The Operator runs BotFather `/setdomain` for the Edge domain and sets `EDGE_PUBLIC_URL`.
+
+### Sign-in Methods
+
+- `signIn` of the entry names the method. With no `signIn`, the hub uses OAuth.
+- **OAuth client order:** an Operator Client, then CIMD, then DCR with a public client (`token_endpoint_auth_method: none`). CIMD needs server support and an HTTPS Edge origin. Its client id is `/oauth/client-metadata.json` of the Edge. With no mode, the start fails.
+- **Operator Clients** come from the optional Worker secret `MCP_OAUTH_CLIENTS`, never from the catalog: a JSON object from a catalog id to `{"issuer", "client_id", "client_secret"}`. The secret is optional. Discovery of another issuer starts nothing. An unknown key makes the value unreadable.
+  - With a secret, each token, refresh, and revocation request uses `client_secret_basic` when the server lists it or lists no method, else `client_secret_post`. Any other server starts nothing. A client that names one method in `token_endpoint_auth_method` starts nothing at a server that does not list it.
+  - An Operator Client also applies to an entry with no `signIn`.
+  - An entry with `PreRegisteredClient` and no client starts nothing.
+- **A DCR client secret.** If a DCR server returns a client secret, the hub seals it and sends it in the way that the registration names (`client_secret_basic` by default, or `client_secret_post`). Any other method fails the start before the redirect.
+- **API Key.** The consent page shows the host that gets the key and one password field. The Edge removes the field before it checks the login data and gives it only to the hub RPC `connectWithApiKey`. The hub accepts 1 to 4,096 visible ASCII characters. A refused value uses up no login. The hub uses up the login proof, ends a live connection of the entry, seals the key, and connects in the queue. A connect that fails deletes the key.
+  - The key goes in `Authorization: Bearer <key>`, or in the header and prefix of the entry.
+  - The hub replaces the key with `[redacted]` in each tool definition and result before it leaves the hub.
+  - The Owner changes a key with a disconnect and a new connect, or at the Reconnect button. No route or tool takes a key in the chat.
+
+### OAuth
+
+- **Discovery.** The hub finds the authorization server from the protected resource metadata of the server URL (RFC 9728, with the server origin as the fallback), then the authorization server metadata (RFC 8414, then OpenID configuration). It requires PKCE S256. Each endpoint (authorization, token, registration, revocation) must be a public HTTPS address.
+- **Issuer.** Discovery compares the `issuer` of the metadata with the selected issuer as exact text. The only exception is the slash of an empty path: `https://accounts.google.com/` and `https://accounts.google.com` are the same.
+- **Scope.** The `scope` is the first of: `authorizationRequest.scopes` of the entry; the `scope` of the `Bearer` challenge of the first unauthenticated request; `scopes_supported` of the protected resource metadata. With none, the request has no `scope`, and the hub removes a `scope` from the query of the authorization endpoint. The hub merges no lists, adds no `offline_access`, and a DCR registration names no scope.
+- **Provider parameters.** `authorizationRequest.parameters` go on each authorization request and on no token, refresh, or revocation request. The catalog check refuses a parameter that the hub sets itself, `request`, `request_uri`, `response_mode`, a name with characters other than lowercase letters, digits, and `_`, and an authorization request on an API key entry.
+- A change of the scopes or the parameters of an entry asks for no new sign-in.
+- **The request** has `response_type=code`, the client id, the redirect URI `/oauth/callback` of the Edge, the S256 challenge, `resource`, `state`, and the scope and parameters.
+- **State.** The state is `<hub routing id>.<nonce>`. The routing id is the Durable Object id string of the hub, not the Owner Id. The nonce is 32 random bytes, base64url.
+- **The pending request** holds the catalog id, the sealed code verifier, the client id, the redirect URI, the issuer, the server origin, the Owner Id, and an expiry of 10 minutes, under `oauth:<nonce>`. The hub deletes expired ones at each start.
+- **A start** does discovery and registration outside the queue. Then, inside the queue, it checks the recorded Connection again, stores the pending request, and sets the state `authenticating`. A start that finds a recorded Connection stores nothing and shows the already-connected page. A start whose epoch moved, or that finds the removal marker, stores nothing. The start of a reconnect does not tell the Personal Agent `authenticating` when the state is `needs sign-in`.
+- **Callback.** `GET /oauth/callback` reads `state`, `code`, `iss`, and `error`. The Edge finds the hub with `idFromString` of the routing id (64 hex characters) and passes the values. The Edge does not exchange the code.
+- Inside the queue, the hub checks in this order: the nonce exists and has not expired, the `iss` agrees, and the callback has a `code` or an `error`. A failure changes nothing, and the pending request stays. A good callback deletes the pending request first, then exchanges the code.
+- **`iss` (RFC 9207).** When the callback has an `iss`, it must equal the issuer of the metadata. When it has none, the hub accepts it only if the server did not promise one.
+- A callback with `error`, and a failed exchange, set the state `failed`. The Owner asks Billy to connect again.
+- **Token exchange.** The hub sends the code, the redirect URI, the client id, the code verifier, and `resource` (RFC 8707). The token type must be Bearer.
+- A completion for an entry with a recorded Connection is refused before the exchange, so the live Connection, its account label, and the stored tokens always describe one account.
+- **Replay.** The hub writes `settled:<nonce>` (15 minutes), the sealed tokens, and `latest-exchange:<catalog id>` in one storage write. A second callback with the same state finds the marker. It shows the success page, or it finishes the connect with the saved tokens and makes no token request. A replay of an earlier attempt that a later attempt replaced is refused. A replay must pass the same `iss` check.
+- **After the exchange.** The hub connects with the new token, lists the tools, records the Connection, and calls `receiveMcpConnected` with the nonce as the completion id. If the call fails, the hub removes the record. A failed connect after the exchange sets `failed`, and the sealed tokens stay until a new connect replaces them.
+- The Personal Agent checks the completion id, stores the tool copy, sets `ready`, and writes `McpConnectionAdded` (event id `mcp-connection-added:<completion id>`) in one transaction. Then it sends "Connected <name> (account <label>)". A known completion only sets `ready`.
+- The account label is `account_name`, else `workspace_name`, of the token response, with control characters removed and cut at 80 characters. The hub replaces the client secret, the code, the code verifier, and the tokens in it with `[redacted]`. With no label the message is "Connected <name>".
+
+### The sealed store
+
+- The hub keeps no secret in the SDK storage. `SealedOAuthProvider` reads and writes `tokens:<catalog id>`, `client:<catalog id>`, and `api-key:<catalog id>`.
+- Each record is sealed with AES-256-GCM, a random 96-bit nonce, and the key id: `v1.<key id>.<nonce>.<ciphertext>`. The associated data is the Owner Id, the catalog id, and the purpose, so a copied record does not open.
+- The key is the Worker secret `MCP_SEALING_KEYS`: `<key id>:<base64 of 32 bytes>`, separated by commas. The first key seals. Each key opens. To rotate, add a new first key and keep the old one.
+- A missing or invalid secret makes a connect fail with a logged error that names no value.
+- **Origin binding.** A sign-in is bound to the origin (scheme, host, port) of the `serverUrl`. The token record holds `server_origin`. The API key record is `origin-bound:` and the sealed key with its origin. A refresh keeps the stored origin. A change of only the path or the query keeps the sign-in.
+
+## Token refresh and needs sign-in
+
+- `McpConnectionHealth` is the only code that reads tokens to refresh them or moves a Connection to `needs sign-in`. The SDK never refreshes: each MCP request goes through `authorizedFetch`, which adds the sealed access token.
+- The hub state of a Connection is `connection:<catalog id>` (`ready` or `needs_sign_in`) and `last-error:<catalog id>`, written by `McpConnectionLedger`.
+- **Refresh.** A request with an access token within 60 seconds of `expires_at_millis`, or a 401 answer, asks for a token inside the queue. If the stored token is not the one that the caller used, the caller gets the stored token with no request. Otherwise the hub sends one `refresh_token` request with the client authentication and `resource` of the exchange. A response with no refresh token keeps the old one. The request is retried once with the new token.
+- **Moves to `needs sign-in`:** a 400 or 401 with `invalid_grant`, `invalid_client`, or `unauthorized_client`; a missing refresh token; a second 401 after a refresh; a 403 with `insufficient_scope` (with no refresh); and a 401 or `insufficient_scope` for an API key. The move deletes the sealed tokens or the key.
+- **A changed sign-in.** Before each request, and before a connect under the queue, the hub compares the stored sign-in with the entry and the Operator Clients. The origin check comes first. A stored sign-in for another origin, or with no origin, moves to `needs sign-in`, also while the Operator Client is unavailable. The hub sends no credential of that record to the new address. These also move to `needs sign-in`: an issuer, client id, client secret, or `token_endpoint_auth_method` that differs, an Operator Client that is added or removed for an entry with no `signIn`, and a changed sign-in method.
+- A callback checks the client and the origin of its pending request before the token request. A mismatch sends no code, stores nothing, and sets `failed`.
+- While `MCP_OAUTH_CLIENTS` is unreadable, or a `PreRegisteredClient` entry has no client, the hub keeps the tokens, fails the call, and records `operator_client_unavailable`.
+- **Other failures** (network, deadline, 5xx, a body that is not a token response, a failed save) leave the state `ready`, write the last error `unavailable` or `failed`, and fail the call.
+- A connect that holds the queue does not refresh. Its requests use the stored token, and a 401 fails the connect.
+- **Personal Agent.** The hub tells the Personal Agent `needs_sign_in` at the move and again when a call finds it. `McpConnectionStateChanged` is written at each change of the stored state, in the transaction of the change.
+- **Last error.** The hub keeps one record for each Connection: the phase (`token_exchange`, `connect`, `refresh`, or `request`), a fixed reason, the HTTP status, and the time. It holds no server text and no token. The Operator reads it through the hub RPC `lastError`.
+
+## Disconnect
+
+- `disconnect_mcp_connection` (`change`, Owner message Turns only) asks the hub to disconnect. Then the Personal Agent removes its record, tool copy, connect requests, and read ids, makes each open Pending Approval of that Connection due at once, and writes `McpConnectionRemoved` (the Connection and the revocation result) in one transaction. It drops the Connection from the tool snapshot of the Turn.
+- The hub never calls the Personal Agent for this. A tool with an external effect runs its work outside the transaction and records its result in a transaction after it.
+- **The hub steps, in the queue:** (1) read the sealed tokens and the client record; (2) in one write, delete the tokens, the client record, the Connection record, the last error, `latest-exchange`, each pending request and settled marker of the entry, and write the removal marker `removing:<catalog id>`; (3) end the live connection, with a deadline of 3 seconds; (4) revoke at the provider.
+- The tool then calls `acknowledgeRemoval`. The marker holds `pending`, then the revocation result. A repeated disconnect with no credentials returns that stored result. The marker has no time limit. While it lives, an OAuth start and the Operator add answer "unavailable". A repeated disconnect, or a connect request when the Personal Agent has no record, clears it.
+- **Revocation.** The hub keeps `revocation_endpoint` only when it is a public HTTPS address. It sends RFC 7009 requests for the refresh token and the access token, in parallel, with the client authentication of the token endpoint. A status that is not 2xx, a network failure, and a deadline give `failed`. No endpoint or no token gives `not_attempted`. A failed revocation never stops the deletion. A disconnect revokes at the endpoint of the stored sign-in.
+- When the revocation failed, the tool result tells the model to say that the Owner can remove Billy in the settings of the service. For an API key, the result always says that the key still works at the service until the Owner deletes it there.
+- A refresh or a recovery from a 401 after a disconnect finds no Connection record. It answers "not connected" and never writes `needs sign-in` for a removed Connection.
+- A disconnect that finds nothing is not an error. It repeats the steps.
+- A Pending Approval of the removed Connection shows "This expired" at Approve and runs nothing, also after a reconnect.
+- **Owner removal.** The hub RPC `removeOwnerStorage` ends each connection under its queue and deletes the whole hub storage.
+
+## The Owner Context Block
+
+- It lists the Connections with their catalog ids, names, and states, the entries that the Owner can connect, and the entries that are not set up on this Instance. All text comes from the catalog.
+- A state change replaces the block one time. The system text and the tool definitions do not change with the Connections.
+
+## Logs
+
+- Each failed or unavailable end of an OAuth start, a callback, a token exchange, a connect, a completion, and a call writes one `MCP failure` warning with the phase and a fixed reason code.
+- The hub writes one `MCP call` line for each call. It names `input_required` and marks a retry. The Personal Agent writes an `Approval path` line for each finished run and for each branch that runs nothing. Each stored tool list writes an `MCP tool catalog` line.
+- No log line holds an argument, a result, a description, a message, a token, a code, an account name, or other server text.
+
+## Known limits
+
+- No prompt rule or code check makes a reply that uses a Web Search result name its URL.
+- A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.
+- The outbound guard checks the host text. It cannot stop a name that resolves to a private address. Treat it as one layer.
+- A person who gets the Owner's signed login URL and posts it within 10 minutes can start a sign-in. The tokens reach the Owner's hub only after that person signs in with their own account.
+- A callback with a routing id of the right shape wakes a hub even when no Owner has it. A hub that a callback creates has no name, so its connect fails with `durable_object_has_no_name`. The real behavior after an eviction between consent and callback is not proven.
+- A new sign-in is bound to the origin at the time of its POST. A deploy between the consent page and the POST binds it to an origin that the page did not show.
+- The SDK keeps one standing GET stream for notifications with no deadline. A close that never settles leaves an inert record until the next wake.
+- Code does not read the words of a reply. The model can say that a Connect button comes when no button comes.
+- A pin covers the description and the input schema, not the title or the annotations. A server can change a hint of a pinned tool, and the call follows it unless the profile sets a class or a mark. Neither the pin nor the check at call time sees a server that changes what a tool does and keeps its definition.
+- A new version of the AI SDK that computes fingerprints in another way makes each pin differ and makes each waiting Pending Approval of an MCP call run nothing. This fails closed.
+- Pins and marks come from one Notion workspace and one Calendar tool list. A workspace with another definition gets no match.
+- A server that nobody reviewed can mark a send, a payment, or a delete as not destructive. Then the call runs with no button in an `owner` Turn, and after Auto-review in an `untrusted` Turn. A new tool of a reviewed server has no marks until the Operator adds them.
+- The Notion mention mark reads only the arguments. It does not see a template or a copied page. `notion-create-attachment` with a source URL makes Notion request that URL, and it is `change`.
+- The destination rule does not stop data that goes to a source. An instruction in content of A can send data to B when both are sources, and a `read` to A can carry Owner data to A. A forwarded message next to a source Connection can steer a call to that Connection with no button.
+- A Pending Approval that a Turn Context Block lists adds no source. The reply row of the Turn that made it holds the sources.
+- No real Notion server ran the Owner Summary reads, and no real Calendar server ran the name read. A reply format that differs shows the failed-read line. A restore line shows no comments and names the page by the argument of the model. When Notion cuts the change list itself, the count of the other changes is too low. Two objects with the same name look the same. An event with no title shows as a name that code could not read. The line does not say whether an event id means one event of a series or the whole series. The state can change between the read and the press.
+- The era that Google negotiates and its expiry of `requestState` are not proven. A late answer that the server refuses is a failed call.
+- A Turn that becomes `untrusted` after a call, in the same model call, marks its own Server Question `untrusted` too.
+- The list of arguments that a command needs can go out of date. Then code refuses a call that the server would accept, until a deploy. A server that adds another confirmation argument needs a profile change.
+- `notion-update-sidebar-tabs` can remove tabs and shortcuts. It has no `deletion` mark, so a server that marks it not destructive makes it `change`. The draft shows that change.
+- The Owner Summary and the `server_question` column hold server text. A later Forget flow must delete them.
+- The search provider sees each query, also one that an instruction made. AI Gateway logs of the Operator can keep the query. A Trace whose tail held a search has a tail that differs from what was sent, so a replay reports the tail as changed. No test calls a real provider.
+- The system text of the main Conversation describes the class of an MCP call by the older catalog rules. Code decides by the rules of this doc.
+
+## Why
+
+- **A separate hub and a lazy connect.** Wakes, alarms, and presses stay free of network work, and SDK types stay behind one port. One queue for each entry makes each sign-in, refresh, and disconnect one state machine. See [0036](../decisions/archive/0036-mcp-connections.md).
+- **Code decides where data goes.** Sent data cannot be taken back, and a reviewer model is weakest against text in arguments. The source rule keeps the reads of one service free and asks when data can move to a second service. See [0040](../decisions/archive/0040-source-connections.md).
+- **Annotations give the class, marks keep the button.** When every write asks, the Owner taps without reading. Sends, permission changes, payments, and deletes reach other people or cannot be undone, so they always ask. See [0046](../decisions/archive/0046-annotation-risk-classes.md).
+- **One data file for each server.** A server review must be one command and one diff, and the draft takes no safety decision. See [0048](../decisions/archive/0048-reviewed-profile-data-files.md).
+- **Two stored lines.** The Owner can confirm only what the Owner sees, and the model must never get server text through a Pending Approval. See [0049](../decisions/archive/0049-owner-summary-from-service-reads.md) and [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md).
+- **The server asks its own question.** Only the server knows when it asks, and only the Owner can answer what the Owner saw. A kind of Pending Approval reuses its delivery, expiry, and answer rules. See [0050](../decisions/archive/0050-server-questions.md) and [0081](../decisions/archive/0081-live-test-fixes-507.md).
+- **Web Search is our own tool.** A built-in search of a provider sends the query inside the model call, where the gate cannot see it. See [0051](../decisions/archive/0051-web-search.md).

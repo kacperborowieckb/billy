@@ -2,7 +2,7 @@
 
 Date: 2026-11-28
 
-Issue: [#250](https://github.com/kacperborowieckb/billy/issues/250), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). Decision: [0036](../decisions/0036-mcp-connections.md). Code on `main` at `bf6c6d7`. All servers and tokens in this research are fakes.
+Issue: [#250](https://github.com/kacperborowieckb/billy/issues/250), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). Decision: [0036](../decisions/archive/0036-mcp-connections.md). Code on `main` at `bf6c6d7`. All servers and tokens in this research are fakes.
 
 ## Recommendation: keep our code
 

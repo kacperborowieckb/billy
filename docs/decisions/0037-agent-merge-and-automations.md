@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-11-28
 
-Supersedes [0002](0002-agent-authority.md).
+Supersedes [0002](archive/0002-agent-authority.md).
 
 ## Decision
 
