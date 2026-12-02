@@ -55,4 +55,15 @@ describe("keepRowCounter", () => {
       kept.indexOf("DROP TABLE `b_rows`")
     );
   });
+
+  it("covers a table definition that holds a semicolon", () => {
+    const sql = [
+      "CREATE TABLE `__new_a_rows` (",
+      "\t`sequence` integer PRIMARY KEY AUTOINCREMENT,",
+      "\t`text` text DEFAULT 'a;b'",
+      ");--> statement-breakpoint",
+      "DROP TABLE `a_rows`;--> statement-breakpoint",
+    ].join("\n");
+    expect(keepRowCounter(sql)).toContain("INSERT INTO `sqlite_sequence`");
+  });
 });

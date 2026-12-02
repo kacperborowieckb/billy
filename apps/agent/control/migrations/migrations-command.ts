@@ -1,4 +1,4 @@
-import { Console, Effect } from "effect";
+import { Console, Effect, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 
 import { exitWithFailureWhen } from "../exit-code.ts";
@@ -12,6 +12,7 @@ import {
   readMigrationSql,
   removeMigrationFolder,
   renameMigrationFolder,
+  gitIsAncestorOfHead,
   runDrizzleKitGenerate,
   takeBaseBundleWhenConflicted,
   gitRebaseIsRunning,
@@ -29,10 +30,18 @@ const newFoldersAfter = (before: readonly string[]) =>
     (folder) => !before.includes(folder)
   );
 
-const generate = () => {
+const generate = (customName: string | undefined) => {
   const before = migrationFolderNamesIn(personalAgentMigrationsDirectory);
-  runDrizzleKitGenerate("drizzle.directory.config.ts");
-  runDrizzleKitGenerate("drizzle.personal-agent.config.ts");
+  if (customName === undefined) {
+    runDrizzleKitGenerate("drizzle.directory.config.ts");
+    runDrizzleKitGenerate("drizzle.personal-agent.config.ts");
+  } else {
+    runDrizzleKitGenerate("drizzle.personal-agent.config.ts", [
+      "--custom",
+      "--name",
+      customName,
+    ]);
+  }
   for (const folder of newFoldersAfter(before)) {
     writeMigrationSql(folder, keepRowCounter(readMigrationSql(folder)));
   }
@@ -55,6 +64,11 @@ const requireSnapshotsMatchSchema = () => {
 };
 
 const rebase = (base: string) => {
+  if (!gitIsAncestorOfHead(base)) {
+    throw new MigrationRebaseConflictError(
+      `${base} is not part of this branch. Run git rebase ${base} first, or pass the ref that you rebased onto with --onto.`
+    );
+  }
   const baseFolders = readBaseMigrationFolders(base);
   const baseNames = new Set(baseFolders.map(({ folder }) => folder));
   const own = migrationFolderNamesIn(personalAgentMigrationsDirectory)
@@ -63,15 +77,30 @@ const rebase = (base: string) => {
       readMigrationFolder(personalAgentMigrationsDirectory, folder)
     );
   const rebased = rebaseMigrations({ base: baseFolders, own });
+  const originals = own.map((migration) => ({
+    folder: migration.folder,
+    snapshot: migration.snapshot,
+  }));
+  const renamed = rebased.filter(
+    ({ folder, previousFolder }) => folder !== previousFolder
+  );
   for (const migration of rebased) {
     writeSnapshot(migration.previousFolder, migration.snapshot);
   }
-  for (const migration of rebased.filter(
-    ({ folder, previousFolder }) => folder !== previousFolder
-  )) {
+  for (const migration of renamed) {
     renameMigrationFolder(migration.previousFolder, migration.folder);
   }
-  requireSnapshotsMatchSchema();
+  try {
+    requireSnapshotsMatchSchema();
+  } catch (error) {
+    for (const migration of renamed) {
+      renameMigrationFolder(migration.folder, migration.previousFolder);
+    }
+    for (const original of originals) {
+      writeSnapshot(original.folder, original.snapshot);
+    }
+    throw error;
+  }
   writeMigrationsBundle();
   formatMigrations();
   return rebased;
@@ -87,11 +116,20 @@ const renderRebased = (rebased: ReturnType<typeof rebase>) =>
         )
         .join("\n");
 
-const generateCommand = Command.make("generate", {}, () =>
-  Effect.sync(generate)
+const generateCommand = Command.make(
+  "generate",
+  {
+    custom: Flag.String("custom").pipe(
+      Flag.withDescription(
+        "Make an empty custom Personal Agent migration with this name, for SQL that Drizzle Kit cannot write. Then format the generated files."
+      ),
+      Flag.optional
+    ),
+  },
+  ({ custom }) => Effect.sync(() => generate(Option.getOrUndefined(custom)))
 ).pipe(
   Command.withDescription(
-    "Run Drizzle Kit for the Directory and the Personal Agent, keep the row counter (sqlite_sequence) of a rebuilt table with AUTOINCREMENT, and format the generated files."
+    "Run Drizzle Kit for the Directory and the Personal Agent. Keep the row counter (sqlite_sequence) of a rebuilt table with AUTOINCREMENT. Format the generated files."
   )
 );
 
@@ -134,7 +172,7 @@ const rebaseCommand = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Run it when a git rebase stops on migrations.js (it takes the file of the base), and again after the git rebase has ended: put the Personal Agent migrations of this branch after the ones of the base: rename the folders so that they sort last, chain and merge their snapshots, keep the SQL of each migration (custom data migrations too), and write migrations.js. Fails when the branch and the base changed the same table."
+    "Run it when a git rebase stops on migrations.js. It takes the file of the base. Run it again after the git rebase has ended. It renames the migration folders of this branch so that they sort after the base. It chains and merges their snapshots, keeps the SQL of each migration, and writes migrations.js. It fails when the branch and the base changed the same table."
   )
 );
 

@@ -273,13 +273,15 @@ The workspace `verify` script runs `pnpm verify:static` and then `pnpm test`. In
 
 After a change to a table schema, run `pnpm --filter @repo/agent migrations:generate` and commit the new migration files.
 
-`migrations:generate` runs Drizzle Kit for both stores. It then keeps the row counter of a rebuilt table with `AUTOINCREMENT` (it adds the `sqlite_sequence` statements, as [decision 0038](../decisions/archive/0038-conversation-tool-history.md) needs for `conversation_messages`), writes `migrations.js`, and formats the generated files. Do not add these statements by hand and do not run `oxfmt` yourself.
+`migrations:generate` runs Drizzle Kit for both stores. It adds the `sqlite_sequence` statements to a rebuilt table with `AUTOINCREMENT`, so the row counter stays ([decision 0038](../decisions/archive/0038-conversation-tool-history.md) needs this for `conversation_messages`). It writes `migrations.js` and formats the generated files. Do not add these statements by hand. Do not run `oxfmt` yourself. For SQL that Drizzle Kit cannot write, run `pnpm --filter @repo/agent migrations:generate --custom <name>`.
 
 After a `git rebase` over a merged Personal Agent migration, run `pnpm --filter @repo/agent migrations:rebase`. Do not delete your migration folders and generate again.
 
-1. When `git rebase` stops on `migrations.js`, run the command. It takes the file of the base and stages it. Run `git rebase --continue`. Repeat for each stop.
-2. When the `git rebase` has ended, run the command again. It renames your migration folders so that they sort after the ones of the base, keeps the order and the SQL of each migration (custom data migrations too), chains and merges the snapshots, and writes `migrations.js`. It then runs Drizzle Kit to prove that the snapshots match the table schema. Commit the result.
-3. It fails when your branch and the base changed the same table, because the SQL of a table rebuild is written for the old table. Then delete your folder for that table, restore `migrations.js` from the base, and generate it again.
+1. When `git rebase` stops on `migrations.js`, run the command. It takes the file of the base and stages it. Then run `git rebase --continue`. Repeat for each stop.
+2. When the `git rebase` has ended, run the command again. It renames your migration folders so that they sort after the base. It keeps the order and the SQL of each migration, custom data migrations too. It chains and merges the snapshots and writes `migrations.js`.
+3. The command then runs Drizzle Kit to prove that the snapshots match the table schema. If they do not match, it restores your folders and fails. Commit the result.
+4. The command fails when your branch and the base changed the same table. The SQL of a table rebuild is written for the old table. Delete your folder for that table and restore `migrations.js` from the base. Then generate the migration again.
+5. The command fails when `origin/main` is not part of your branch. Rebase first, or pass the ref that you rebased onto with `--onto`.
 
 After a change to `wrangler.jsonc`, run `pnpm --filter @repo/agent types` and commit the new `worker-configuration.d.ts`.
 

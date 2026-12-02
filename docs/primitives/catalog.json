@@ -806,11 +806,13 @@
         "A message that starts with 'follow up: ' makes the fake model set a follow-up with a prompt of the model for the next minute, whose run tries to close the Open Loop, and an Open Loop with the text 'next check: <words>' makes the Brief set a follow-up and answer with the stored prompt (fake-follow-up).",
         "A message that starts with 'learn: ', 'rule: ', or 'forget rule: ' makes the fake model call learn_style, and the fake style writer then saves a habit, saves a rule of the Owner, or removes the style rule with that text, and 'rules?' answers with each style rule and its source.",
         "failures prints the failed Turns of an Owner through an Operator route, with no Owner text.",
-        "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045)."
+        "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
+        "migrations generate runs Drizzle Kit, keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table, and formats the generated files; migrations rebase puts the Personal Agent migrations of a branch after the ones of the base after a git rebase (decision 0007)."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
+        "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0037-agent-merge-and-automations.md",
         "docs/decisions/0011-eval-runner.md",
         "docs/decisions/0012-eval-owners-and-judge-evidence.md",

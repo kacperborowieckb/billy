@@ -131,8 +131,24 @@ export const formatMigrations = () =>
     true
   );
 
-export const runDrizzleKitGenerate = (config: string) =>
-  run("pnpm", ["exec", "drizzle-kit", "generate", "--config", config], true);
+export const runDrizzleKitGenerate = (
+  config: string,
+  extraArguments: readonly string[] = []
+) =>
+  run(
+    "pnpm",
+    ["exec", "drizzle-kit", "generate", "--config", config, ...extraArguments],
+    true
+  );
+
+export const gitIsAncestorOfHead = (ref: string) => {
+  try {
+    git(["merge-base", "--is-ancestor", ref, "HEAD"]);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const gitRebaseIsRunning = () =>
   ["rebase-merge", "rebase-apply"].some((name) =>

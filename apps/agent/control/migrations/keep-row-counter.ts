@@ -1,5 +1,5 @@
 const rebuiltTablePattern =
-  /CREATE TABLE `__new_(?<table>\w+)` \((?<definition>[^;]*?)\);/gsu;
+  /CREATE TABLE `__new_(?<table>\w+)` \((?<definition>.*?)\n\);/gsu;
 
 const counterStatementsOf = (table: string) =>
   [
