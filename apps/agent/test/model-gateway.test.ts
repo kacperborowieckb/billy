@@ -200,7 +200,7 @@ describe("Model Gateway transport", () => {
     }
   });
 
-  it("calls a Claude route in the Anthropic format, with automatic prompt caching and its effort", async () => {
+  it("calls a Claude route in the Anthropic format, with automatic prompt caching for one hour and its effort", async () => {
     const requests: Request[] = [];
     const recordingFetch = (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(new Request(input, init));
@@ -252,7 +252,7 @@ describe("Model Gateway transport", () => {
     expect(body).toMatchObject({
       model: "anthropic/claude-sonnet-5.5",
       max_tokens: anthropicDefaultMaxOutputTokens,
-      cache_control: { type: "ephemeral" },
+      cache_control: { type: "ephemeral", ttl: "1h" },
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");

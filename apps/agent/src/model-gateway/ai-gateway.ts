@@ -107,7 +107,7 @@ const anthropicFormatModels = ({
           providerOptions: {
             anthropic: {
               effort: reasoningEffort,
-              cacheControl: { type: "ephemeral" },
+              cacheControl: { type: "ephemeral", ttl: "1h" },
             },
           },
         },
