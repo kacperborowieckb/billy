@@ -8,7 +8,8 @@
     "migrations:generate": "drizzle-kit generate --config drizzle.directory.config.ts && drizzle-kit generate --config drizzle.personal-agent.config.ts",
     "typecheck": "wrangler types --check && tsc --project tsconfig.json && tsc --project control/tsconfig.json",
     "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm control map --check && pnpm test && pnpm control mcp-flow && pnpm control bundle"
+    "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control mcp-flow && pnpm control bundle",
+    "verify": "pnpm verify:static && pnpm test"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.105",

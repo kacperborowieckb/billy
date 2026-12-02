@@ -199,7 +199,7 @@ The Owner gets "Sorry, I could not answer that. Please try again in a moment.", 
 
 Run `pnpm verify` at the repository root. Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). To run only this workspace, run `pnpm --filter @repo/agent verify`.
 
-The workspace `verify` script runs these checks in this order:
+The workspace `verify` script runs `pnpm verify:static` and then `pnpm test`. In GitHub CI the same checks run as parallel jobs, and the `Verify` job needs all of them: `Workspace` (lint, foundation, and the other workspaces), `Agent static` (`pnpm verify:static`), and `Agent tests 1/4` to `Agent tests 4/4` (`pnpm test --shard=<i>/4`, which together run every test file once). A change outside `apps/agent` runs no agent job (`--affected`). The workspace `verify` script runs these checks in this order:
 
 | Command | What it proves |
 | --- | --- |

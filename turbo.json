@@ -4,6 +4,12 @@
     "verify": {
       "dependsOn": ["^verify"],
       "outputs": []
+    },
+    "verify:static": {
+      "outputs": []
+    },
+    "test": {
+      "outputs": []
     }
   }
 }
