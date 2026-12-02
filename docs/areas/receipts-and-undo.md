@@ -73,8 +73,9 @@ A successful undo gives one `undone` item, for example "Undone: Schedule cancell
 
 A failed call gets no `not_done` item when a later call of the same run fixed it. This covers the usual failed try of the model, for example a call with a wrong id followed by a call with the right id.
 
-- Only a call of an undoable tool, or of a tool that declares that it creates something new (`capture_note`), can be a fixed try.
-- A failed call is a call with an error result. A call that the reviewer or the gate denied (`execution-denied`) keeps its item. A call that is not confirmed is not a failed try.
+- Only a call of an undoable tool, of a tool that declares that it creates something new (`capture_note`), or of a tool that declares `coversEveryTry` (`call_mcp_tool`) can be a fixed try.
+- A failed call is a call with an error result. A call that the reviewer or the gate denied (`execution-denied`) keeps its item, except for a `coversEveryTry` tool. A call that is not confirmed is not a failed try.
+- For `call_mcp_tool`, a failed try is also a denied call and a call with the result `not_run` (code did not make it, or the service answered with an error). Its target is the Connection and the tool, whatever the arguments. A failed try with no later success of the same Connection and tool keeps its line.
 - A success is a later call of the same tool with the result `ran`, `changed_nothing`, or `listed_as_saved`.
 - Each tool declares its target, "the same thing":
 
@@ -85,6 +86,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `mute_proactive_message` | The whole input: action, scope, kind, and the set of Open Loops |
 | `quiet_hours`, `proactive_message_budget`, `set_identity_preset` | Always the same, because each has a single stored value |
+| `call_mcp_tool` | The Connection and the tool |
 
 - A tool also declares when a failure is a miss of its target:
   - `close_open_loop`: an unknown Note, or a Note with no open Open Loop.
@@ -269,6 +271,7 @@ Rules of the field:
 
 ## Known limits
 
+- The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` line of the first. The repository owner chose this target.
 - No real model run shows if a reply repeats the lines or says that a change of a line is done. No real model run measured the review of an undo. Only a scripted model and a scripted reviewer check these rules.
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of unasked changes, so the "Done" lines of the undoable local changes with no `allow` stay, but a change that the Owner asked for gets no "Done" line.
 - A refused call of an answer that a reset or a Restart drops gets no line. It stays in the count of unasked changes, so the limit can stop a later change while the message does not name those refused calls.
