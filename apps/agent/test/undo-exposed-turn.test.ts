@@ -193,7 +193,7 @@ describe(
       expect(sentTexts().join("\n")).toContain("Undo this change:");
     });
 
-    it("puts nothing back when the review fails", async () => {
+    it("puts nothing back and says so when the review fails", async () => {
       const userId = 9803;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Could not." }]);
@@ -201,6 +201,10 @@ describe(
       await forwardedThenSay(userId, ownerId, "undo everything right now");
 
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+      expect(sentTexts().at(-1)).toBe(
+        ["Could not.", "", ...notDoneLines("undo of a change")].join("\n")
+      );
+      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
     });
 
     it("runs the undo with its Undone line when the reviewer says that the Owner asked", async () => {

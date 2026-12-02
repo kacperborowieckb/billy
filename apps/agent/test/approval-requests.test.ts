@@ -166,7 +166,6 @@ const gatedInputsOf = ({
   readonly scheduleId: string;
 }): Readonly<Record<string, Record<string, unknown>>> => ({
   [setScheduleToolName]: scheduledTaskInput,
-  [undoReceiptItemToolName]: { itemId: "u1" },
   [changeScheduleToolName]: { scheduleId, localDueTime: "2099-11-27T10:00" },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
   [updateProfileToolName]: {
@@ -311,6 +310,7 @@ describe("Approval for a forwarded message", () => {
         ...Object.keys(gatedInputs),
         ...undoableToolNames,
         captureNoteToolName,
+        undoReceiptItemToolName,
       ])
     ).toEqual(new Set([...changeTools, "keep_note"]));
     const before = await ownerDataCounts(ownerId);

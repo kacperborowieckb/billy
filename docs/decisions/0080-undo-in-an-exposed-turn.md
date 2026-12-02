@@ -15,7 +15,7 @@ Issue [#501](https://github.com/kacperborowieckb/billy/issues/501), spec [#451](
   - `allow` runs the undo. It gives its `undone` item and its line "Undone: ...".
   - `ask` makes a Pending Approval. Its text is "Undo this change: <line of the item>".
   - `refuse` and a denial of the gate give no run and the line "Not done: 1 undo of a change".
-  - A failed, late, or invalid review is `ask`, as for each other change, so it never fails open. A tap of the Owner then decides. This is a choice of this record: the ticket also names the line "Not done" for a failed review, and the general rule of 0039 holds instead, because a Pending Approval costs the Owner one tap and keeps the undo that the Owner asked for.
+  - A failed, late, or invalid review of an undo is a `refuse`, not an `ask` as for each other change. The ticket names the line "Not done" for it. The undo has no tap to fall back on that adds a check, so a review that did not answer is no sign that the Owner asked.
 - **The limit.** A refused undo and each other refused change share one count, so the limit of 0075 holds. At `maxUnaskedChangesPerRun`, code runs no more changes in the run, also an undo that the reviewer would allow. An allowed undo is a change that the Owner asked for, so it is not counted.
 - **The Receipt.** The undo has no `done` item. A failure of the call itself (an unknown item, an item that was already undone, a state that changed after the change) gives no Receipt line, as before. Only a denial gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
 - **Proposals.** A Proposal cannot offer an undo as an action, because the Owner undoes in words.
