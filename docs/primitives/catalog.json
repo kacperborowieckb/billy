@@ -67,9 +67,9 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/receipts-and-undo.md"
-      ],
-      "adrs": ["docs/decisions/0084-model-call-cost-and-cost-budgets.md"]
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
+      ]
     },
     {
       "id": "event",
@@ -284,9 +284,9 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/receipts-and-undo.md"
-      ],
-      "adrs": ["docs/decisions/0084-model-call-cost-and-cost-budgets.md"]
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
+      ]
     },
     {
       "id": "owner-id",
