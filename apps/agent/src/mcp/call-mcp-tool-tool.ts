@@ -357,13 +357,14 @@ export const callMcpToolTool = (
                   response: inputResponseOf(answered.question, answered.answer),
                 },
               });
-          const outcome = yield* retriedWhenRepinned(services, {
-            input,
-            call,
-            firstOutcome,
-            answered,
-            ownerApproval,
-          });
+          const { outcome, expectedFingerprint: askedFingerprint } =
+            yield* retriedWhenRepinned(services, {
+              input,
+              call,
+              firstOutcome,
+              answered,
+              ownerApproval,
+            });
           if (outcome._tag === "Failed" && signInReasons.has(outcome.reason)) {
             yield* requestReconnect(services, eventId, entry.catalogId);
           }
@@ -401,7 +402,7 @@ export const callMcpToolTool = (
                   tool: input.tool,
                   toolCallId,
                   outcome,
-                  expectedFingerprint,
+                  expectedFingerprint: askedFingerprint,
                   ownerApproval,
                   riskClass: mcpCallRiskClass(services, input),
                   questionTurn: ownerApproval?.questionTurn ?? {

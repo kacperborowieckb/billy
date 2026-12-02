@@ -306,6 +306,33 @@ describe("A Server Question in a model Turn", () => {
 });
 
 describe("An answer to a Server Question", { timeout: 30_000 }, () => {
+  it("is accepted after a call that ran again with the re-pinned definition and then asked", async () => {
+    const userId = 9798;
+    const ownerId = await ownerWithConnection(userId, testMcpCatalogId);
+    fakeMcpServer.useTools(
+      fakeMcpTools.map((tool) =>
+        tool.name === "search"
+          ? { ...tool, description: `${tool.description} (reworded)` }
+          : tool
+      )
+    );
+    fakeMcpServer.answerWith(askOnce);
+    scriptModel([searchCall, { say: "Test server asks you to confirm." }]);
+    await say(userId, "search", 0);
+    const [question] = await vi.waitFor(async () => {
+      const rows = await questionsOf(ownerId);
+      expect(rows.map((row) => row.state)).toEqual(["pending"]);
+      return rows;
+    });
+
+    await answerAndWait(() => choose(userId, question as QuestionRow, 0));
+
+    expect(fakeMcpServer.callParams).toHaveLength(2);
+    expect(fakeMcpServer.callParams[1]?.inputResponses).toBeDefined();
+    const answered = await questionsOf(ownerId);
+    expect(answered.map((row) => row.state)).toEqual(["executed"]);
+  });
+
   it("sends the same call again with the exact arguments, the exact state, and the chosen value, then one reply Turn answers", async () => {
     fakeMcpServer.answerWith(askOnce);
     const { ownerId, question } = await askedInTurn(9720);

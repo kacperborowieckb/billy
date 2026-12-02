@@ -64,10 +64,13 @@ export const retriedWhenRepinned = Effect.fnUntraced(
         ? yield* repinnedFingerprintOf(services, input, firstOutcome)
         : undefined;
     return repinned === undefined
-      ? firstOutcome
-      : yield* services.hub.callTool({
-          ...call,
+      ? { outcome: firstOutcome, expectedFingerprint: call.expectedFingerprint }
+      : {
+          outcome: yield* services.hub.callTool({
+            ...call,
+            expectedFingerprint: repinned,
+          }),
           expectedFingerprint: repinned,
-        });
+        };
   }
 );
