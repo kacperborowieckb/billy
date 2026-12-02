@@ -4,7 +4,6 @@ import { Command, Flag } from "effect/cli";
 import { exitWithFailureWhen } from "../exit-code.ts";
 import { keepRowCounter } from "./keep-row-counter.ts";
 import {
-  directoryMigrationsDirectory,
   formatMigrations,
   migrationFolderNamesIn,
   personalAgentMigrationsDirectory,
@@ -21,7 +20,7 @@ import {
   writeSnapshot,
 } from "./migration-files.ts";
 import {
-  MigrationRebaseConflict,
+  MigrationRebaseConflictError,
   rebaseMigrations,
 } from "./rebase-migrations.ts";
 
@@ -49,7 +48,7 @@ const requireSnapshotsMatchSchema = () => {
     removeMigrationFolder(folder);
   }
   if (invented.length > 0) {
-    throw new MigrationRebaseConflict(
+    throw new MigrationRebaseConflictError(
       `The rebuilt snapshots do not match the table schema: Drizzle Kit wants a new migration (${invented.join(", ")}). Change the schema files or generate the migration again by hand.`
     );
   }
@@ -122,9 +121,9 @@ const rebaseCommand = Command.make(
         catch: (error) => error,
       }).pipe(Effect.result);
       if (outcome._tag === "Failure") {
-        const failure = outcome.failure;
+        const { failure } = outcome;
         yield* Console.error(
-          failure instanceof MigrationRebaseConflict
+          failure instanceof MigrationRebaseConflictError
             ? failure.message
             : String(failure)
         );

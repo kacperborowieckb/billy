@@ -1,9 +1,5 @@
-import {
-  applyDelta,
-  deltaBetween,
-  tablesTouchedBy,
-  type Snapshot,
-} from "./snapshot-delta.ts";
+import { applyDelta, deltaBetween, tablesTouchedBy } from "./snapshot-delta.ts";
+import type { Snapshot } from "./snapshot-delta.ts";
 
 export interface MigrationFolder {
   readonly folder: string;
@@ -16,7 +12,9 @@ export interface RebasedMigration {
   readonly snapshot: Snapshot;
 }
 
-export class MigrationRebaseConflict extends Error {}
+export class MigrationRebaseConflictError extends Error {
+  override name = "MigrationRebaseConflictError";
+}
 
 const timestampLength = 14;
 
@@ -31,7 +29,7 @@ const folderTimestampOf = (folder: string) =>
   );
 
 const formatTimestamp = (milliseconds: number) =>
-  new Date(milliseconds).toISOString().slice(0, 19).replaceAll(/[-:T]/g, "");
+  new Date(milliseconds).toISOString().slice(0, 19).replaceAll(/[-:T]/gu, "");
 
 const folderNameOf = (folder: string) => folder.slice(timestampLength);
 
@@ -47,11 +45,12 @@ const requireFork = (
   own: readonly MigrationFolder[],
   known: ReadonlyMap<string, Snapshot>
 ) => {
-  const forkId = (own[0] as MigrationFolder).snapshot.prevIds[0] ?? "";
+  const first = own[0] as MigrationFolder;
+  const [forkId = ""] = first.snapshot.prevIds;
   const fork = known.get(forkId);
   if (fork === undefined) {
-    throw new MigrationRebaseConflict(
-      `The snapshot ${forkId} that ${(own[0] as MigrationFolder).folder} follows is in neither the base nor the branch.`
+    throw new MigrationRebaseConflictError(
+      `The snapshot ${forkId} that ${first.folder} follows is in neither the base nor the branch.`
     );
   }
   return fork;
@@ -64,7 +63,7 @@ const requireNoSharedTable = (
 ) => {
   const shared = [...ownTables].filter((table) => baseTables.has(table));
   if (shared.length > 0) {
-    throw new MigrationRebaseConflict(
+    throw new MigrationRebaseConflictError(
       `${folder} changes the table ${shared.join(", ")}, which the base changed too. Its SQL was written for the old table. Delete this folder, restore migrations.js from the base, and generate it again.`
     );
   }
@@ -93,10 +92,10 @@ export const rebaseMigrations = (input: {
     fork.ddl
   );
   const rebased: RebasedMigration[] = [];
-  let ddl = baseTip.snapshot.ddl;
+  let { ddl } = baseTip.snapshot;
   let previous = { id: baseTip.snapshot.id, folder: baseTip.folder };
   for (const migration of input.own) {
-    const parentId = migration.snapshot.prevIds[0] ?? "";
+    const [parentId = ""] = migration.snapshot.prevIds;
     const parent = known.get(parentId) ?? fork;
     const delta = deltaBetween(parent.ddl, migration.snapshot.ddl);
     requireNoSharedTable(

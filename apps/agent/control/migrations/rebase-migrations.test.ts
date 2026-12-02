@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  MigrationRebaseConflict,
+  MigrationRebaseConflictError,
   rebaseMigrations,
-  type MigrationFolder,
 } from "./rebase-migrations.ts";
+import type { MigrationFolder } from "./rebase-migrations.ts";
 import type { SnapshotEntity } from "./snapshot-delta.ts";
 
 const table = (name: string): SnapshotEntity => ({
@@ -20,47 +20,48 @@ const column = (tableName: string, name: string): SnapshotEntity => ({
 
 const folderOf = (
   folder: string,
-  id: string,
-  prevId: string,
+  ids: { readonly id: string; readonly prevId: string },
   ddl: readonly SnapshotEntity[]
 ): MigrationFolder => ({
   folder,
   snapshot: {
     version: "7",
     dialect: "sqlite",
-    id,
-    prevIds: [prevId],
+    id: ids.id,
+    prevIds: [ids.prevId],
     ddl,
     renames: [],
   },
 });
 
 const forkDdl = [table("notes"), column("notes", "id")];
-const fork = folderOf("20261201000000_fork", "fork", "root", forkDdl);
+const fork = folderOf(
+  "20261201000000_fork",
+  { id: "fork", prevId: "root" },
+  forkDdl
+);
 
-const baseTip = folderOf("20261202000000_base_adds_tags", "base", "fork", [
-  ...forkDdl,
-  table("tags"),
-  column("tags", "id"),
-]);
+const baseTip = folderOf(
+  "20261202000000_base_adds_tags",
+  { id: "base", prevId: "fork" },
+  [...forkDdl, table("tags"), column("tags", "id")]
+);
 
-const ownSchema = folderOf("20261201100000_own_adds_labels", "own-1", "fork", [
-  ...forkDdl,
-  table("labels"),
-  column("labels", "id"),
-]);
+const ownSchema = folderOf(
+  "20261201100000_own_adds_labels",
+  { id: "own-1", prevId: "fork" },
+  [...forkDdl, table("labels"), column("labels", "id")]
+);
 
 const ownCustom = folderOf(
   "20261201100001_own_backfill",
-  "own-2",
-  "own-1",
+  { id: "own-2", prevId: "own-1" },
   ownSchema.snapshot.ddl
 );
 
 const ownSecondSchema = folderOf(
   "20261201100002_own_label_name",
-  "own-3",
-  "own-2",
+  { id: "own-3", prevId: "own-2" },
   [...ownSchema.snapshot.ddl, column("labels", "name")]
 );
 
@@ -101,10 +102,11 @@ describe("rebaseMigrations", () => {
   });
 
   it("keeps a folder name that already sorts after the base", () => {
-    const later = folderOf("20261203000000_own_late", "own-1", "fork", [
-      ...forkDdl,
-      table("labels"),
-    ]);
+    const later = folderOf(
+      "20261203000000_own_late",
+      { id: "own-1", prevId: "fork" },
+      [...forkDdl, table("labels")]
+    );
     const rebased = rebaseMigrations({ base: [fork, baseTip], own: [later] });
     expect(rebased[0]?.folder).toBe(later.folder);
   });
@@ -129,14 +131,12 @@ describe("rebaseMigrations", () => {
   it("refuses a branch that changed a table that the base changed", () => {
     const baseChangesNotes = folderOf(
       "20261202000000_base_notes_title",
-      "base",
-      "fork",
+      { id: "base", prevId: "fork" },
       [...forkDdl, column("notes", "title")]
     );
     const ownChangesNotes = folderOf(
       "20261201100000_own_notes_body",
-      "own-1",
-      "fork",
+      { id: "own-1", prevId: "fork" },
       [...forkDdl, column("notes", "body")]
     );
     expect(() =>
@@ -144,7 +144,7 @@ describe("rebaseMigrations", () => {
         base: [fork, baseChangesNotes],
         own: [ownChangesNotes],
       })
-    ).toThrow(MigrationRebaseConflict);
+    ).toThrow(MigrationRebaseConflictError);
   });
 
   it("returns nothing for a branch with no migration", () => {

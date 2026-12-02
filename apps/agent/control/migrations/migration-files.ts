@@ -29,7 +29,7 @@ const bundlePath = nodePath.join(
   "migrations.js"
 );
 
-const folderPattern = /^\d{14}_/;
+const folderPattern = /^\d{14}_/u;
 
 const run = (program: string, args: readonly string[], inherit = false) =>
   execFileSync(program, args, {

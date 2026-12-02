@@ -1,4 +1,5 @@
-const rebuiltTablePattern = /CREATE TABLE `__new_(\w+)` \(([^;]*?)\);/gs;
+const rebuiltTablePattern =
+  /CREATE TABLE `__new_(?<table>\w+)` \((?<definition>[^;]*?)\);/gsu;
 
 const counterStatementsOf = (table: string) =>
   [
@@ -11,26 +12,24 @@ const counterStatementsOf = (table: string) =>
 
 const autoincrementTablesOf = (sql: string) =>
   [...sql.matchAll(rebuiltTablePattern)]
-    .map((match) => ({
-      table: match[1] ?? "",
-      definition: match[2] ?? "",
-    }))
-    .filter(({ definition }) => definition.includes("AUTOINCREMENT"))
-    .map(({ table }) => table);
+    .map((match) => match.groups ?? {})
+    .filter(({ definition }) => definition?.includes("AUTOINCREMENT"))
+    .map(({ table }) => table ?? "");
 
 const keepsCounterOf = (sql: string, table: string) =>
   sql.includes(`'__new_${table}'`);
 
 const dropStatementOf = (table: string) => `DROP TABLE \`${table}\`;`;
 
-export const keepRowCounter = (sql: string) =>
-  autoincrementTablesOf(sql)
-    .filter((table) => !keepsCounterOf(sql, table))
-    .reduce(
-      (kept, table) =>
-        kept.replace(
-          dropStatementOf(table),
-          `${counterStatementsOf(table)}\n${dropStatementOf(table)}`
-        ),
-      sql
-    );
+export const keepRowCounter = (sql: string) => {
+  let kept = sql;
+  for (const table of autoincrementTablesOf(sql)) {
+    if (!keepsCounterOf(sql, table)) {
+      kept = kept.replace(
+        dropStatementOf(table),
+        `${counterStatementsOf(table)}\n${dropStatementOf(table)}`
+      );
+    }
+  }
+  return kept;
+};

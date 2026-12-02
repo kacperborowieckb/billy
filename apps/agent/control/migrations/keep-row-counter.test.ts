@@ -13,8 +13,16 @@ const handKeptRowTrust = readFileSync(
 );
 
 const counterStatements =
-  /DELETE FROM `sqlite_sequence`.*?\(.*?;--> statement-breakpoint\n/s;
+  /DELETE FROM `sqlite_sequence`.*?\(.*?;--> statement-breakpoint\n/su;
 
+const rebuild = (table: string) =>
+  [
+    `CREATE TABLE \`__new_${table}\` (`,
+    "\t`sequence` integer PRIMARY KEY AUTOINCREMENT",
+    ");--> statement-breakpoint",
+    `DROP TABLE \`${table}\`;--> statement-breakpoint`,
+    `ALTER TABLE \`__new_${table}\` RENAME TO \`${table}\`;--> statement-breakpoint`,
+  ].join("\n");
 describe("keepRowCounter", () => {
   it("adds the statements that the hand edit of the row trust migration has", () => {
     const generated = handKeptRowTrust.replace(counterStatements, "");
@@ -38,16 +46,8 @@ describe("keepRowCounter", () => {
   });
 
   it("covers each rebuilt table with AUTOINCREMENT", () => {
-    const rebuild = (table: string) =>
-      [
-        `CREATE TABLE \`__new_${table}\` (`,
-        "\t`sequence` integer PRIMARY KEY AUTOINCREMENT",
-        ");--> statement-breakpoint",
-        `DROP TABLE \`${table}\`;--> statement-breakpoint`,
-        `ALTER TABLE \`__new_${table}\` RENAME TO \`${table}\`;--> statement-breakpoint`,
-      ].join("\n");
     const kept = keepRowCounter(`${rebuild("a_rows")}\n${rebuild("b_rows")}`);
-    expect(kept.match(/INSERT INTO `sqlite_sequence`/g)).toHaveLength(2);
+    expect(kept.match(/INSERT INTO `sqlite_sequence`/gu)).toHaveLength(2);
     expect(kept.indexOf("'__new_a_rows', `seq`")).toBeLessThan(
       kept.indexOf("DROP TABLE `a_rows`")
     );
