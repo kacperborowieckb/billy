@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0052](0052-proposals.md) changes "Side Sessions (#153)": `call_mcp_tool` there uses the normal gate. A write never runs without a tap, and in an `owner` Scheduled Task Turn it becomes a Proposal.
+Partly superseded: [0052](archive/0052-proposals.md) changes "Side Sessions (#153)": `call_mcp_tool` there uses the normal gate. A write never runs without a tap, and in an `owner` Scheduled Task Turn it becomes a Proposal.
 
 Partly superseded: [0038](0038-conversation-tool-history.md) changes "Stub": the Stub of an MCP call is the result of a tool pair, and it names the catalog id and the catalog tool name from the checked input of the call.
 

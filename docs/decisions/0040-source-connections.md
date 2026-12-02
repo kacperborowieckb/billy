@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0055](0055-auto-review-of-proposals.md) changes the review rule: the reviewer checks an `untrusted` Proposal, also to a Connection that is not a source.
+Partly superseded: [0055](archive/0055-auto-review-of-proposals.md) changes the review rule: the reviewer checks an `untrusted` Proposal, also to a Connection that is not a source.
 
 Partly superseded: [0073](0073-bounded-read.md) lets a `read` call that sends only Bounded values run to a Connection that is not a source.
 

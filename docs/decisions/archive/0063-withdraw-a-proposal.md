@@ -1,10 +1,10 @@
 # 0063: Billy withdraws an open Proposal
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Date: 2026-11-30
 
-Issue [#399](https://github.com/kacperborowieckb/billy/issues/399), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](0027-actions-and-approval.md), [0052](0052-proposals.md), and [0058](0058-choice-proposals.md). All rules of those records stay in force.
+Issue [#399](https://github.com/kacperborowieckb/billy/issues/399), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0027](../0027-actions-and-approval.md), [0052](0052-proposals.md), and [0058](0058-choice-proposals.md). All rules of those records stay in force.
 
 ## Decision
 

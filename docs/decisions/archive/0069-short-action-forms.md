@@ -1,6 +1,6 @@
 # 0069: An action of make_proposal has a short input form
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Date: 2026-12-01
 
@@ -19,7 +19,7 @@ The repository owner asked to make the tool definitions smaller on 2026-12-01 an
 
 ## Why
 
-The `anyOf` copied 13 input schemas into one tool. By characters divided by 4, `make_proposal` was about 4,700 of the 11,900 tokens of the tool definitions of an Owner message Turn, and most of the definitions of a Scheduled Task Turn. [0033](0033-prompt-and-conversation-architecture.md) says to act above 8,000 tokens.
+The `anyOf` copied 13 input schemas into one tool. By characters divided by 4, `make_proposal` was about 4,700 of the 11,900 tokens of the tool definitions of an Owner message Turn, and most of the definitions of a Scheduled Task Turn. [0033](../0033-prompt-and-conversation-architecture.md) says to act above 8,000 tokens.
 
 | Tool definitions, estimated tokens | Before | After |
 | ---------------------------------- | ------ | ----- |
@@ -54,7 +54,7 @@ The first run of the forms had no rule for `capture_note`. The model added it to
 - The provider schema no longer holds the shape of an input, so the model can send more wrong inputs. A refused offer costs one model step.
 - A form does not hold the descriptions of the fields. A Side Session does not see them for a tool that it does not have.
 - The first sentence of a tool description is now also part of `make_proposal`.
-- The Eval ran on `26fd31c` with this change, before the Identity changes of [0068](0068-billy-identity.md) and later.
+- The Eval ran on `26fd31c` with this change, before the Identity changes of [0068](../0068-billy-identity.md) and later.
 - The cases do not offer the actions of the Profile, a new Note, the time zone, the Budget, a mute, a disconnect, or a connected service. The scripted tests cover each of them.
 
 ## Rollback

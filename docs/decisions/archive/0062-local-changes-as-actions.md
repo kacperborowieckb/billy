@@ -1,14 +1,14 @@
 # 0062: Each local change can be an action
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Context of a tap": a Side Session resolves each action with the tool of a tap.
 
-Partly superseded: [0068](0068-billy-identity.md) adds a change of the Identity Preset to "Undoable calls".
+Partly superseded: [0068](../0068-billy-identity.md) adds a change of the Identity Preset to "Undoable calls".
 
 Partly superseded: [0069](0069-short-action-forms.md) changes "Schema of an action": the schema holds one short input form for each action tool, which code derives from its input schema.
 
-Partly superseded: [0075](0075-write-classes.md) changes "Undoable calls": the gate also reads the declaration.
+Partly superseded: [0075](../0075-write-classes.md) changes "Undoable calls": the gate also reads the declaration.
 
 Date: 2026-11-30
 

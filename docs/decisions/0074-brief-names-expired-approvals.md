@@ -33,7 +33,7 @@ Code finds the Brief by its stored prompt when it has no `BriefCreated` Journal 
 ## Known limits
 
 - An entry names only the tool, and for a connected service the tool is `call_mcp_tool`. The model can name the change only when the chat lines of the Run block show it. Otherwise it says only that an Approval expired, and it cannot offer the change again.
-- In an `untrusted` Brief, Auto-review checks the new offer ([0061](0061-auto-review-of-choices.md)) and can refuse it.
+- In an `untrusted` Brief, Auto-review checks the new offer ([0061](archive/0061-auto-review-of-choices.md)) and can refuse it.
 - A Brief with an uncertain send that did not reach the Owner takes its list with it, for example when Telegram cannot be reached. No later Brief names those Approvals.
 - A Brief that arrived only in part counts, also when the missing part named the Approval.
 - A `ReplyFailed` Journal Entry from before this record has no mark.

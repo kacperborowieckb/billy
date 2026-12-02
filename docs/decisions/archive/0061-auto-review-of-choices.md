@@ -1,15 +1,15 @@
 # 0061: Auto-review checks each action of a Choice
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Date: 2026-11-30
 
-Issue [#400](https://github.com/kacperborowieckb/billy/issues/400), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0039](0039-auto-review.md), [0055](0055-auto-review-of-proposals.md), [0058](0058-choice-proposals.md), [0059](0059-choice-menus.md), and [0060](0060-choice-with-several-actions.md).
+Issue [#400](https://github.com/kacperborowieckb/billy/issues/400), spec [#392](https://github.com/kacperborowieckb/billy/issues/392). This record extends [0039](../0039-auto-review.md), [0055](0055-auto-review-of-proposals.md), [0058](0058-choice-proposals.md), [0059](0059-choice-menus.md), and [0060](0060-choice-with-several-actions.md).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
-- [0039](0039-auto-review.md), "When the reviewer runs": a `needsApproval`-class call never goes to the reviewer. An action of an `untrusted` Proposal goes to it, also in an Owner message Turn.
-- [0039](0039-auto-review.md), "What the reviewer reads": no text that the model wrote. For an action of a Choice, the reviewer also gets the name of the Choice.
+- [0039](../0039-auto-review.md), "When the reviewer runs": a `needsApproval`-class call never goes to the reviewer. An action of an `untrusted` Proposal goes to it, also in an Owner message Turn.
+- [0039](../0039-auto-review.md), "What the reviewer reads": no text that the model wrote. For an action of a Choice, the reviewer also gets the name of the Choice.
 - [0055](0055-auto-review-of-proposals.md), "Auto-review first": code reviews one call for each Proposal, and `refuse` makes no draft. A Proposal that `make_proposal` makes gets one review for each action, and `refuse` removes only the Choice of that action.
 - [0055](0055-auto-review-of-proposals.md), "Limit": code checks `maxProposalsPerRun` before the review, also for `make_proposal`. The rest of the rule stays.
 - [0058](0058-choice-proposals.md), "Untrusted Turns": code refuses `make_proposal` when the Trust Level at the draft is `untrusted`.
@@ -47,7 +47,7 @@ A Proposal arrives unasked, and its button has a name that the model wrote. A na
 - The name is model text. It can try to steer the reviewer. The tap of the Owner and the code lines stay the protection.
 - The reviewer sees a call that names data only by an id. It cannot see if a name fits that data.
 - A Proposal can hold 50 actions, and the reviews run one after the other. A late review costs up to `autoReviewTimeoutMillis` (45 seconds), so a reviewer that does not answer holds the Turn that long for each action.
-- No real model run measured the answers of the reviewer for a Choice. The instructions of the reviewer changed, so the next run of the fixed set tests them ([0037](0037-agent-merge-and-automations.md)).
+- No real model run measured the answers of the reviewer for a Choice. The instructions of the reviewer changed, so the next run of the fixed set tests them ([0037](../0037-agent-merge-and-automations.md)).
 
 ## Rollback
 

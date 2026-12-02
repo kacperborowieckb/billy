@@ -1,8 +1,8 @@
 # 0066: Each Turn kind gets the rules for an offer
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
-Partly superseded: [0075](0075-write-classes.md) changes "Denied change": an `untrusted` Side Session runs an undoable local change, and the reason of a denied change says so.
+Partly superseded: [0075](../0075-write-classes.md) changes "Denied change": an `untrusted` Side Session runs an undoable local change, and the reason of a denied change says so.
 
 Date: 2026-11-30
 
@@ -10,9 +10,9 @@ Issue [#403](https://github.com/kacperborowieckb/billy/issues/403), spec [#392](
 
 It supersedes these rules. All other rules of the named records stay in force.
 
-- [0019](0019-proactivity.md), "Which scope": the agent asks one short question whether to cover the whole kind. The agent now offers the whole kind with a button and asks no yes or no question. It still saves the default in the same Turn.
-- [0039](0039-auto-review.md), "Side Sessions": "Every other answer denies it with the reason that an `untrusted` Side Session already used." An `ask` and a `refuse` now have different reasons.
-- [0039](0039-auto-review.md), the reason after `refuse`: it tells the model not to try the call again. It now also tells the model not to offer it.
+- [0019](../0019-proactivity.md), "Which scope": the agent asks one short question whether to cover the whole kind. The agent now offers the whole kind with a button and asks no yes or no question. It still saves the default in the same Turn.
+- [0039](../0039-auto-review.md), "Side Sessions": "Every other answer denies it with the reason that an `untrusted` Side Session already used." An `ask` and a `refuse` now have different reasons.
+- [0039](../0039-auto-review.md), the reason after `refuse`: it tells the model not to try the call again. It now also tells the model not to offer it.
 
 ## Decision
 
@@ -44,7 +44,7 @@ The old reason of a denied change told the model to report it only in text. An o
 
 ## Known limits
 
-- The tests check the text that each Turn kind sends. A scripted model decides what to offer. No run shows when a real model offers, follows these rules, or accepts the action schema. Real model runs need the approval of the repository owner ([0037](0037-agent-merge-and-automations.md)).
+- The tests check the text that each Turn kind sends. A scripted model decides what to offer. No run shows when a real model offers, follows these rules, or accepts the action schema. Real model runs need the approval of the repository owner ([0037](../0037-agent-merge-and-automations.md)).
 
 ## Rollback
 

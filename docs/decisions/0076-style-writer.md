@@ -10,7 +10,7 @@ Issue [#458](https://github.com/kacperborowieckb/billy/issues/458), spec [#451](
 - [0068](0068-billy-identity.md), "Learned Style Rules": "Source" (the tool `update_profile` takes the source of each entry), "Where code lets Billy add one", "An Owner who states the rule owns it" (how it happens), "Cap" (where code checks it and what the model does at the cap), and "When to add one". The column `source`, the number of the cap, and "Conflicts" stay.
 - [0068](0068-billy-identity.md), "Rejected options": the words "with no rule from an `untrusted` Turn". "Known limits": the first two entries. "Revisit if": the entry about Owners who get no Learned Style Rules.
 - [0039](0039-auto-review.md): Auto-review does not check the signal tool.
-- [0062](0062-local-changes-as-actions.md): a change of a style rule cannot be an action of a Choice.
+- [0062](archive/0062-local-changes-as-actions.md): a change of a style rule cannot be an action of a Choice.
 - [0071](0071-receipts.md): a Receipt has one more case of item, `saved`, in every run.
 
 ## Decision

@@ -1,17 +1,17 @@
 # 0056: A Proactive Turn proposes, and a tap records an Outcome
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Who can propose", "Outcome", and "No new Outcome": a Side Session also offers Choices with `make_proposal`, and a tap on a Choice records an Outcome.
 
 Date: 2026-11-30
 
-Issue [#375](https://github.com/kacperborowieckb/billy/issues/375), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0019](0019-proactivity.md), [0052](0052-proposals.md), and [0055](0055-auto-review-of-proposals.md).
+Issue [#375](https://github.com/kacperborowieckb/billy/issues/375), spec [#288](https://github.com/kacperborowieckb/billy/issues/288). This record extends [0019](../0019-proactivity.md), [0052](0052-proposals.md), and [0055](0055-auto-review-of-proposals.md).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
 - [0052](0052-proposals.md), "Who can propose": a Proactive Turn (the Brief and a Follow-up) does not propose yet.
-- [0019](0019-proactivity.md), "Outcome rules": an Outcome is recorded once, and only a connected Owner message or the end of the response window records it.
+- [0019](../0019-proactivity.md), "Outcome rules": an Outcome is recorded once, and only a connected Owner message or the end of the response window records it.
 
 ## Decision
 

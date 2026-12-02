@@ -297,7 +297,7 @@ What the tests prove now:
   - Each tool of three tool sets declares a Risk Class: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
   - These tools declare `read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`. `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change (decision [0031](../decisions/0031-gated-tools-resolve-their-input.md)). Every other tool is `change`.
   - An input function raises a class and never lowers it. The input function of `call_mcp_tool` can raise its class.
-  - A write rule comes first. A write is a call that is not `read` and not `blocked` and that sends data outside. In a Turn with no Owner present, a write never runs: the gate asks the Owner for it in a Turn that can propose, and denies it in every other case (decisions [0052](../decisions/0052-proposals.md) and [0055](../decisions/0055-auto-review-of-proposals.md), see [Proposals](#proposals)).
+  - A write rule comes first. A write is a call that is not `read` and not `blocked` and that sends data outside. In a Turn with no Owner present, a write never runs: the gate asks the Owner for it in a Turn that can propose, and denies it in every other case (decisions [0052](../decisions/archive/0052-proposals.md) and [0055](../decisions/archive/0055-auto-review-of-proposals.md), see [Proposals](#proposals)).
   - One more gate rule comes before the class. It applies in an `untrusted` Turn to a call that sends data to a Connection that is not a source. The gate asks the Owner for that call. A Turn that cannot ask the Owner denies it. A `blocked` call keeps its own denial (see [MCP Connections: a call to another Connection](#mcp-connections-a-call-to-another-connection)).
   - Then the class decides. The gate runs a `read` call. It runs a `change` call in an `owner` Turn. In an `untrusted` Turn it runs an undoable local change (see [Undoable changes](#undoable-changes)) and sends each other `change` call to Auto-review (see the Auto-review bullet). It asks the Owner for a `needsApproval` call. It denies a `blocked` call.
   - Four kinds of `change` call in an `untrusted` Turn get no blocking review. A tool that writes only from the Owner's own words runs (`learn_style`, decision [0076](../decisions/0076-style-writer.md)). A call whose tool marks its work untrusted runs (`capture_note` of a new Note with no links). In a Turn that cannot ask the Owner, a tool with a code-written input runs with that input. An undoable local change runs.
@@ -526,7 +526,7 @@ Decision [0050](../decisions/0050-server-questions.md), issue #341. The fake MCP
 
 ### Proposals with Choices
 
-Decisions [0058](../decisions/0058-choice-proposals.md), [0059](../decisions/0059-choice-menus.md), [0060](../decisions/0060-choice-with-several-actions.md), and [0061](../decisions/0061-auto-review-of-choices.md), issues #394, #396, #397, and #400. `test/choice-proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and a scripted reviewer:
+Decisions [0058](../decisions/archive/0058-choice-proposals.md), [0059](../decisions/archive/0059-choice-menus.md), [0060](../decisions/archive/0060-choice-with-several-actions.md), and [0061](../decisions/archive/0061-auto-review-of-choices.md), issues #394, #396, #397, and #400. `test/choice-proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and a scripted reviewer:
 
 - In an Owner message Turn, `make_proposal` sends the text of the reply, then one message with the code line under the name of the Choice and one button with the data `choose0:<id>`. The Open Loop stays open, the row holds the offer and no call of its own, and the `ApprovalPending` entry names the tools of each Choice.
 - A tap closes the Open Loop one time with no model call before the run, edits the message to `Done:` before the line and `Selected "<name>", done`, writes the run row and the Journal entries with the action index, adds the Conversation line, and starts one reply Turn that gets the call with the id `<id>.0` and its outcome. That Turn makes a new Proposal. A second tap changes nothing.
@@ -548,12 +548,12 @@ Decisions [0058](../decisions/0058-choice-proposals.md), [0059](../decisions/005
 
 `test/choice-proposal-migration.test.ts` checks that the migration keeps every stored Pending Approval and that storage refuses a Proposal with no offer. `test/unit/proposal-keyboard.test.ts` checks the button layouts, that a Proposal keeps its own message, that the largest menu fits the Telegram limits with its longest states and status, the names that look like a button of code, the names with a word of two alphabets, that the reason lines of the largest menu fit the Telegram limit, and the Conversation line of an `untrusted` Proposal. `test/unit/open-items.test.ts` checks the Summary line.
 
-Known limits: the scripted model decides to offer (decision 0058). The real model Eval cases `proposal-*` measure when a real model offers and how it fills the actions (decision [0069](../decisions/0069-short-action-forms.md)). The reviewer is scripted, so no run shows what a real reviewer answers for a Choice (decision 0061). The spent budget and the late review use the same code as for a change call (`test/auto-review.test.ts`) and have no test of their own for a Choice. No test measures how long the reviews of a Proposal with many actions take. No test resets during the run of a disconnect action, so only the service calls reach the recovery of a lost action run. The check of look-alike names does not find a whole word of another alphabet, or two Latin letters that look the same.
+Known limits: the scripted model decides to offer (decision 0058). The real model Eval cases `proposal-*` measure when a real model offers and how it fills the actions (decision [0069](../decisions/archive/0069-short-action-forms.md)). The reviewer is scripted, so no run shows what a real reviewer answers for a Choice (decision 0061). The spent budget and the late review use the same code as for a change call (`test/auto-review.test.ts`) and have no test of their own for a Choice. No test measures how long the reviews of a Proposal with many actions take. No test resets during the run of a disconnect action, so only the service calls reach the recovery of a lost action run. The check of look-alike names does not find a whole word of another alphabet, or two Latin letters that look the same.
 
-Decision [0062](../decisions/0062-local-changes-as-actions.md), issue #398. `test/proposal-actions.test.ts` checks:
+Decision [0062](../decisions/archive/0062-local-changes-as-actions.md), issue #398. `test/proposal-actions.test.ts` checks:
 
 - A table with a row for each action tool: the offer changes no data, the message shows the code line, only an undoable call shows the button alone and each other call also shows Reject and Details, one tap changes the data, and a second tap changes nothing.
-- The tool names in the schema of `make_proposal` are exactly the tools of the table and `call_mcp_tool`, so a new local tool needs a row. The input of an action is an object, and the schema describes one short form for each tool with each field of its input schema (decision [0069](../decisions/0069-short-action-forms.md)). An action with a wrong value, a missing field, or an unknown field is refused, and the reason names the field and repeats the form (`test/choice-proposals.test.ts`).
+- The tool names in the schema of `make_proposal` are exactly the tools of the table and `call_mcp_tool`, so a new local tool needs a row. The input of an action is an object, and the schema describes one short form for each tool with each field of its input schema (decision [0069](../decisions/archive/0069-short-action-forms.md)). An action with a wrong value, a missing field, or an unknown field is refused, and the reason names the field and repeats the form (`test/choice-proposals.test.ts`).
 - A `read` call and an outcome tool are refused. A mute with no target and a new Note with no Owner message are refused with the reason of the tool.
 - A menu with one change that the Owner cannot undo has the Choice buttons and Details.
 - One tap on a Choice with a local change and a disconnect runs each one time, outside the transaction of the answer.
@@ -561,7 +561,7 @@ Decision [0062](../decisions/0062-local-changes-as-actions.md), issue #398. `tes
 - A new Note that a Turn with outside text offered is stored as Untrusted Content after the tap.
 - Reject runs nothing, and Details sends the input. A tap after the Schedule was cancelled fails with the reason and changes nothing. A disconnect expires the open Proposal that names the Connection.
 
-Decision [0064](../decisions/0064-service-calls-as-actions.md), issue #401. `test/service-actions.test.ts` checks, with the fake MCP server:
+Decision [0064](../decisions/archive/0064-service-calls-as-actions.md), issue #401. `test/service-actions.test.ts` checks, with the fake MCP server:
 
 - A `change` call and a `needsApproval` call are offered with Reject and Details, the stored action keeps its Call Fingerprint, the server gets no call before the tap, and one call with the stored arguments after two taps.
 - An action that names no Connection stores the one that code chose.
@@ -576,7 +576,7 @@ Known limits: no real model run shows whether a real model writes correct argume
 
 ### The offer rules and the capability list
 
-Decision [0066](../decisions/0066-offer-rules-in-each-turn.md), issue #403. The tests read the system text that each Turn kind sends to the scripted model:
+Decision [0066](../decisions/archive/0066-offer-rules-in-each-turn.md), issue #403. The tests read the system text that each Turn kind sends to the scripted model:
 
 - `test/request-layout.test.ts`: an Owner message Turn holds the offer rules of the main Conversation and not those of a Side Session. The text is the same for two Owners and two Turns.
 - `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the main Conversation.
@@ -596,7 +596,7 @@ Known limits: the scripted model decides to offer. The text answer and the withd
 
 ### Withdrawal of a Proposal
 
-Decision [0063](../decisions/0063-withdraw-a-proposal.md), issue #399. `test/proposal-withdrawal.test.ts` checks, through the Durable Objects, the Edge button press, and the scripted model:
+Decision [0063](../decisions/archive/0063-withdraw-a-proposal.md), issue #399. `test/proposal-withdrawal.test.ts` checks, through the Durable Objects, the Edge button press, and the scripted model:
 
 - A text message of the Owner gets the open Approvals section that marks the Proposal and holds the withdrawal rule. After `withdraw_proposal`, the row is `withdrawn`, the message shows `Withdrawn` with no buttons, the Journal holds `ApprovalWithdrawn`, and a later Turn reads the Approval line and no open Proposal. A later tap gets the notice `This was withdrawn`, edits the message again, starts no model call, and runs nothing.
 - Billy can change the data that the Owner asked for and then withdraw. A withdrawal stays done, shows on the message, and is in the Conversation when the model call after it fails. A tap that arrives while the withdrawing Turn runs runs nothing.
@@ -611,7 +611,7 @@ Known limits: the scripted model decides to withdraw. No real model run shows wh
 
 ### Proposals
 
-Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write-back-names-proposals.md), [0055](../decisions/0055-auto-review-of-proposals.md), and [0056](../decisions/0056-outcomes-of-proactive-proposals.md), issues #377, #376, #374, and #375. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
+Decisions [0052](../decisions/archive/0052-proposals.md), [0054](../decisions/archive/0054-write-back-names-proposals.md), [0055](../decisions/archive/0055-auto-review-of-proposals.md), and [0056](../decisions/archive/0056-outcomes-of-proactive-proposals.md), issues #377, #376, #374, and #375. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
 
 - An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap, and the reviewer gets no call. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
@@ -628,7 +628,7 @@ Decisions [0052](../decisions/0052-proposals.md), [0054](../decisions/0054-write
 
 `test/risk-class.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief denies a `blocked` call with no draft (`test/mcp-side-sessions.test.ts`).
 
-Decision [0065](../decisions/0065-side-sessions-offer-choices.md), issue #402. A Scheduled Task Turn and a Proactive Turn also offer Choices with `make_proposal`:
+Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue #402. A Scheduled Task Turn and a Proactive Turn also offer Choices with `make_proposal`:
 
 - `test/proposals.test.ts`: a Scheduled Task run lists the Open Loops and offers to close one, a tool that it does not have. The Open Loop stays open, the Write-back names the Choice and its action, a later Owner message Turn gets that row, and one tap closes the Open Loop.
 - `test/default-brief.test.ts` and `test/scheduled-tasks.test.ts` check the tool set of each Turn kind. `test/compaction.test.ts` and `test/proactive-proposals.test.ts` check that a Compaction and the reviewer get no tool.

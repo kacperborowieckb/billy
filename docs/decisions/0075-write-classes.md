@@ -16,10 +16,10 @@ It supersedes these rules. All other rules of the named records stay in force.
 - [0039](0039-auto-review.md), "Side Sessions": an undoable local change gets no review there and runs.
 - [0039](0039-auto-review.md), "Limits": the refusals are one part of a count that they share with the changes that ran with no `allow`.
 - [0039](0039-auto-review.md), "What the reviewer answers", Operator secrets: an undoable local change with an Operator secret does not run. It makes no Pending Approval.
-- [0062](0062-local-changes-as-actions.md), "Undoable calls": the declaration no longer decides only the buttons of a Proposal. The gate reads it too. The list of calls stays.
+- [0062](archive/0062-local-changes-as-actions.md), "Undoable calls": the declaration no longer decides only the buttons of a Proposal. The gate reads it too. The list of calls stays.
 - [0072](0072-prompt-origin-and-agent-run-tools.md), "Known limits": a run that starts `untrusted` from a prompt with text of a model now runs `close_open_loop`, with a Receipt item. The model no longer only offers the change.
 - [0071](0071-receipts.md), "What gets an item": outside the refusal limit, a change that ran got no item. An undoable local change with no `allow` now gets one.
-- [0066](0066-offer-rules-in-each-turn.md), "Denied change": an `untrusted` Side Session denies only a change that the Owner cannot undo or that stores a Standing Instruction, and the reason says this.
+- [0066](archive/0066-offer-rules-in-each-turn.md), "Denied change": an `untrusted` Side Session denies only a change that the Owner cannot undo or that stores a Standing Instruction, and the reason says this.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 0059: A Proposal is a menu of up to five Choices
 
-Status: accepted
+Status: superseded by [0083](../0083-proposals-and-choices.md)
 
 Partly superseded: [0061](0061-auto-review-of-choices.md) changes "One refusal": a refusal of the reviewer removes only its Choice.
 
@@ -21,7 +21,7 @@ It supersedes this rule. All other rules of 0058 stay in force.
 - **Code lines.** Code writes the line "Nothing runs" under the name of a Choice with no action, so each name has a line and no line of another Choice reads as its own.
 - **One refusal.** One refused Choice, name, or action refuses the whole call, and code stores nothing.
 - **Answer.** A tap answers the whole Proposal. The Conversation line names the selected Choice. For an `untrusted` Proposal it holds no name, so it gives the number of the Choice.
-- **Open items.** An answered Proposal is not open, so the open items of the Summary do not list it ([0035](0035-summary-open-items.md)). The Conversation line holds its answer.
+- **Open items.** An answered Proposal is not open, so the open items of the Summary do not list it ([0035](../0035-summary-open-items.md)). The Conversation line holds its answer.
 
 ## Why
 

@@ -1,0 +1,184 @@
+# Proposals and Choices
+
+The current rules for offers that wait for a tap of the Owner. Terms follow [CONTEXT.md](../../CONTEXT.md). The reasons are in [decision 0083](../decisions/0083-proposals-and-choices.md) and in the live records that each section names.
+
+## Terms
+
+- A **Proposal** is a Pending Approval that Billy offers without an Owner request. Nothing changes before a tap, at each Trust Level.
+- It has two forms:
+  - **MCP write Proposal.** A Side Session run sends one MCP write as a Proposal. It has Approve, Reject, and Details.
+  - **Choice Proposal.** A call of `make_proposal` offers one to five Choices. Its Pending Approval has the kind `choice_proposal`.
+- A **Choice** is one button of a Choice Proposal. It has a name that Billy writes and an ordered list of zero to 10 frozen tool calls, its **actions**.
+- A Pending Approval that the gate makes for an approved call or its reply Turn is not a Proposal, also when it keeps the origin of a Side Session run. Another Turn drafted it.
+
+## Who can offer
+
+| Turn kind | MCP write Proposal | `make_proposal` | `withdraw_proposal` |
+| --- | --- | --- | --- |
+| Owner message Turn | no | yes | yes |
+| Reply Turn after an answer | no | yes | yes |
+| Scheduled Task Turn of an Owner-set Schedule | yes | yes | no |
+| Proactive Turn (the Brief, a follow-up) | yes | yes | no |
+| Compaction, the reviewer | no | no | no |
+
+A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that includes `make_proposal` ([0072](../decisions/0072-prompt-origin-and-agent-run-tools.md)). A Scheduled Task Turn also gets `list_open_loops`, so that it can offer to close stale Open Loops.
+
+## The gate and the MCP write Proposal
+
+- A **write** is a call that is not `read` and not `blocked` and that sends data to an outside destination.
+- In a Side Session, `call_mcp_tool` uses the normal gate and the normal Risk Classes.
+- A write never runs without a tap. No Trust Level, Risk Class, or reviewer answer changes this.
+- In a Turn that can propose, the gate asks the Owner for a write at every Trust Level. The Approval is the Proposal. In an `owner` run this includes a `change` call, a `needsApproval` call, and a call that a rule of the MCP Catalog raises.
+- In a Turn that cannot propose, the gate denies a write with the reason of a `blocked` call. No draft and no review exist.
+- The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
+- A Side Session makes no Server Question for a direct call. A tap can make one, because the Owner is present.
+- Local changes of a Side Session follow the write classes of [0075](../decisions/0075-write-classes.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. In an `untrusted` Side Session, each other local change goes to Auto-review, and only `allow` runs it. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
+
+## make_proposal
+
+### Choices and names
+
+- One to five Choices. At least one Choice has an action. At most one Choice has no action: it is the "no" answer. Code adds no "no" button to a Proposal with two or more Choices.
+- A name is cleaned as a Server Question label. Code refuses a blank name and a name over 32 characters, and never cuts a name.
+- Two names of a Proposal differ after NFKC normalization and lowercase. Digits, spaces, and symbols count, so "Drop 1" and "Drop 2" differ.
+- A name cannot look like a button of code: Approve, Reject, Details, or Decline. For this check, code compares only the letters, so a digit, a space, an accent, or a symbol does not make a name differ.
+- A word of a name cannot mix Latin letters with Armenian, Cherokee, Coptic, Cyrillic, or Greek letters.
+
+### Action tools
+
+- Each local tool of an Owner message Turn is an action tool, and also `call_mcp_tool`. Code takes the list from the tool set, so a new tool needs no second list.
+- A call is an action when its Risk Class for the input is `change` or `needsApproval`. Code refuses a `read` and a `blocked` call.
+- A Side Session has the same action tools, also a tool that the run cannot call directly. Code takes them from the tool set of a tap: the main Conversation tools with no Owner message Burst.
+- A call with no context for a tap is refused at the draft with the reason of its tool. Example: `capture_note` in a Side Session has no Owner message as its source.
+- A change of a style rule is never an action ([0076](../decisions/0076-style-writer.md)).
+
+### Action schema
+
+- `actions.items` is one object with `tool`, a string `enum` of the action tools, and `input`, an object. The schema uses no `anyOf`, `oneOf`, `$ref`, or array size keyword. Code enforces the limits.
+- The description of `input` holds two lines for each action tool: its name with the first sentence of its description, and its short form, for example `{noteId: string, reason: "done" | "dropped" | "replaced"}`. Code derives each form from the input schema of the tool. A string with a fixed form names it with the `title` of its schema.
+- The description of `make_proposal` says that `capture_note` can be an action only in a Turn that answers an Owner message.
+- For `call_mcp_tool`, the model gets the service tool schema from `find_mcp_tools`.
+
+### Checks at the draft
+
+- All checks of code come first, for all Choices. One refusal of a check of code refuses the whole call, stores nothing, and gives the model the reason.
+- Code decodes each action with its tool. It refuses an input with a field that the form does not have. The reason names the tool and the wrong, missing, or unknown field, and repeats the form. Code redacts Operator secrets and cuts the field text at 500 characters.
+- A tool can check and complete the input before code stores it. `call_mcp_tool` stores the Connection that code chose when the input names none. A call that cannot run now (unknown tool, wrong arguments, a Connection that is not ready) is refused with the reason of a direct call. A Connection that is not ready also gets the Reconnect button.
+- Each action gets the checks of a Pending Approval: the check against stored data, the Operator secret rule, the Call Fingerprint, and the line size. A service action also gets its Owner Summary rules ([0057](../decisions/0057-calendar-approval-lines-name-the-event.md), [0081](../decisions/0081-live-test-fixes-507.md)).
+
+### Lines and buttons
+
+- Code writes one line for each action and never cuts or hides one. All lines of a Proposal together have the limit of one Approval line (3,500 characters), or code refuses the Proposal.
+- A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `set_identity_preset` holds the sample of the preset ([0068](../decisions/0068-billy-identity.md)).
+- A Choice with no action gets the code line "Nothing runs".
+- **Undoable calls:** close an Open Loop, set a new Schedule, cancel a Schedule, mute or unmute proactive messages, change the Quiet Hours or the Budget, and set the Identity Preset. The gate reads the same declaration ([0075](../decisions/0075-write-classes.md)).
+- An action is **quick** when its call is undoable and sends nothing outside. A service action is never quick.
+- When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: the offer of the three Identity Presets. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
+- Button data holds only the Pending Approval id and the index of the Choice.
+- Expiry: the default expiry, or the shortest expiry of a tool of an action when that is shorter. Expiry and buttons come from the Choices that stay after review.
+
+## Auto-review
+
+A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/0039-auto-review.md) before code stores it, in each Turn kind, for every Risk Class, also `needsApproval` and a Connection that is not a source.
+
+`maxProposalsPerRun` is checked before the review, so a call over the limit gets no review.
+
+### MCP write Proposal
+
+- `refuse`: no draft. The model gets the reason. It counts against `autoReviewMaxRefusals`.
+- `ask`: code drafts the Proposal and keeps the reason on the Approval message. A failed, late, or invalid review, a spent budget, and no Owner message are `ask`.
+- `allow`: code drafts the Proposal. No answer runs the call.
+
+### Choice Proposal
+
+- Code reviews the actions one at a time, in the order of the Choices and their actions, never in parallel. A Choice with no action gets no review.
+- The reviewer gets the tool and frozen input of one action and the name of its Choice, with the markers of Untrusted Content. It gets no code summary, no Owner Summary, no other Choice, no tool result, and no other model text. Its instructions say to refuse a name that says another thing than the call does.
+- `refuse`: code removes that Choice and reviews no later action of it. The tool result names the button that is not offered and gives the reason. When no Choice with an action stays, code stores nothing.
+- `ask`: the Choice stays. The message has one reason line for each Choice that asks, in Choice order, with each different reason of its actions. With more than one Choice with an action, the line starts with the Choice name. When code lines and reason lines are longer than 3,900 characters, code cuts each reason line to the same share. It never cuts a code line. A failed, late, or invalid review and a spent budget are `ask` with no reason.
+- `allow`: the Choice stays.
+- In a run that can only propose, a direct write gets one review, and `make_proposal` gets only the reviews of its actions.
+
+### Refusal limit
+
+Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores nothing of the Proposal under review, also a Choice that the reviewer allowed, reviews and drafts no later Proposal of the run, and sends the fixed line of 0039. A Proposal that code drafted before keeps its buttons.
+
+## Draft and delivery
+
+- `make_proposal` has the Risk Class `needsApproval`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/0027-actions-and-approval.md), [0028](../decisions/0028-approval-requests-in-telegram.md)).
+- The draft opens only when the Delivery of the run is `Sent` or `Unconfirmed`. A failed send, a failed model call, and a Restart delete the drafts.
+- A Turn cannot end silent while a draft waits. A Side Session has no `stay_silent` and no `react`.
+- **Limit.** `maxProposalsPerRun` (3) counts the drafts of both forms in each message and run, also in an Owner message Turn. Over the limit, code refuses with its own reason and no draft exists.
+- **Origin.** A Side Session Proposal stores the origin `SideSessionRun` with the Event of the run. A Proactive Turn stores the Event of its Proactive Message.
+- Quiet Hours hold, fold, and merge decide before any model call. A held run drafts its Proposals when it runs after the hold. A merged Proactive Message is one run.
+- A Proactive Message with Proposals counts as one send for the Budget.
+
+## Write-back
+
+- The Write-back line of a run gets one part for each Proposal of the run that waits: `proposed, waits for the Owner's answer: <Approval line>`.
+- The Approval line is the code summary at the draft. It is never model text and holds no text of a server.
+- Code reads the Pending Approvals of the run when it writes the Write-back, also on recovery. A deleted draft and an answered Proposal add nothing. A run with no Write-back adds no part.
+- The Write-back is `untrusted` when one of its Proposals is `untrusted`.
+
+## A tap
+
+- A tap answers the whole Proposal. Only a tap runs a Proposal. A text message never runs one.
+- An MCP write Proposal runs its stored call once, then the reply Turn starts in the main Conversation with the stored Trust Level.
+- A Choice runs its actions in order, with the stored inputs and Trust Level, with no model call. The call id of an action is the Pending Approval id and the action index. A Choice with no action closes the Proposal as a Reject does.
+- The first action that fails, is not confirmed, or gets a Server Question stops the run. No later action runs. A run is never rolled back.
+- **Storage.** The offer is one Schema value on the Pending Approval, with the index of the selected Choice. The table `proposal_action_runs` holds one row for each action that started. Code writes the row `started` in the transaction that records the answer or the result before it. After a Restart, a `started` row becomes `unconfirmed`, and no action runs again. An action with no row did not run.
+- **Message.** After a run, each line of the selected Choice starts with its state: `Done`, `Failed`, `Not confirmed`, `The service asks`, or `Did not run`. The state comes before the line, so text in a summary cannot pass as a state.
+- **Conversation.** The line names the selected Choice. For an `untrusted` Proposal it gives the number of the Choice, not the name. An answered Proposal is not an open item of the Summary.
+- **Reply Turn.** It gets each call that ran and its outcome as completed steps. Its input names, with the code summaries, the actions that did not run.
+- **Context of a tap.** In the main Conversation, code resolves each action with the tool of the drafting Turn and the Owner message Burst of the same origin. In a Side Session, code resolves it with the tool of a tap.
+- **Trust of a tap.** An action of an `untrusted` Proposal marks its work as a direct call of an `untrusted` Turn does. A tap never makes outside text the text of the Owner.
+- **Changed state.** The tool resolves the stored input again. When it cannot run, the action fails with the reason and changes nothing.
+- **Repeat.** `set_schedule` and `capture_note` write one record for a request of one Event. After a tap or an Approve of a direct call, an earlier record counts as done only when it still matches the line. A direct call with no tap keeps its own repeat rule. A close of an Open Loop counts as done only when it closed in the same Event with the requested reason.
+- **Offered Schedule.** A `set_schedule` action follows the rules of a tap, not of the run. A call with Open Loops and no `ownerAskedForSchedule` is a follow-up, and its line says so. Each other offered Schedule is a Schedule of the Owner. Its prompt origin is `model_text` for a follow-up and `owner_asked` for an Owner Schedule ([0072](../decisions/0072-prompt-origin-and-agent-run-tools.md)).
+- **Service action.** It runs as an approved call: stored input, Call Fingerprint, and the confirmation argument ([0042](../decisions/0042-confirmed-calls-and-failed-call-text.md)). A changed live definition fails it. A Server Question ends it as `asked`. The Owner gets the question with the reply Turn, and an answer runs only the call that asked.
+- A due time in a line is a local time. A tap reads it in the time zone of the Owner at the tap.
+
+## Withdraw
+
+- `withdraw_proposal` takes the id of one `pending`, unexpired Proposal of either form. It cannot withdraw a gate Approval or a Server Question.
+- Its Risk Class is `read`: no tap and no review, also in an `untrusted` Turn.
+- A tap and a withdrawal both move the row only from `pending`. One wins. The loser changes nothing, and the model gets the reason.
+- Code writes the Journal Entry `ApprovalWithdrawn` in the transaction of the state change. The Conversation gets the Approval line after the stored form of that Turn, so the request prefix stays append-only. A withdrawal records no Outcome.
+- After the model run and before Delivery, code edits the message to `Withdrawn` with no buttons. A Turn that resumes after a reset with no model step left edits it too. A later tap gets `This was withdrawn`, and code edits the message again.
+- The open Approvals section of the Turn Context Block marks each Proposal. It tells the model to do what the Owner asked in words with its own tool, also after a yes, and then to withdraw the Proposal. A bare yes gets the request to tap.
+
+## Outcomes
+
+- A tap on a Proposal of a Proactive Message records its Outcome in the transaction of the answer. A Choice with actions and Approve are `acted`. A Choice with no action and Reject are `replied`. The result of the run does not change it.
+- An Approve or a Choice with actions changes an earlier `replied` to `acted`, with a second `ProactiveMessageOutcome` Journal Entry and a second `outcome` metric. A reader takes the newest one. Each other Outcome stays.
+- A tap on an expired or answered Proposal records nothing new. A Proposal of the reply Turn or of an Owner-set Scheduled Task has no Proactive Message and records no Outcome.
+- A tap proves delivery. After an unconfirmed send, a tap records the Proactive Message as sent, at the time the send started. It then counts for the Budget.
+- A message with a recorded Outcome connects no later Owner message ([0019](../decisions/0019-proactivity.md)). A message that was already connected keeps its connection, but its Turn does not replace the Outcome of the tap.
+
+## Expiry and disconnect
+
+- An expiry gets no message and no model call. The next Brief lists expired gate Approvals, but not an expired Proposal ([0074](../decisions/0074-brief-names-expired-approvals.md)). The Brief can offer the change of an expired gate Approval again with `make_proposal`.
+- When a Connection is removed, each pending Pending Approval that names it expires, also a Proposal with one action that names it.
+
+## Prompt rules
+
+- The main Conversation and a Side Session each get their own rule set after the shared system text. Compaction and the reviewer get neither.
+- **Main Conversation.** When the Owner asks for a change, the model does it with its own tool. It offers a change that the Owner did not ask for with `make_proposal` when a clear fix or a small set of fixes exists. A change that another instruction tells it to make itself needs no Proposal. With no clear action, it asks or reports in text.
+- **Side Session.** The model proposes when it read a concrete problem or the stored prompt asks for a change, it cannot make the change itself, and a clear fix exists. Otherwise it reports the facts. A change that it can make itself follows the other rules. It can also ask, when the work does not need the reply.
+- A Proactive Turn offers to close a stale Open Loop.
+- The model uses a button for each yes or no decision, and says that an offered change waits for a tap.
+- To cover a whole kind of Proactive Message, the agent offers it with a button and saves the default in the same Turn ([0019](../decisions/0019-proactivity.md)).
+- The reason after `ask` in an `untrusted` Side Session tells the model to offer the change when the fix is clear. The reason after `refuse` tells the model to make no offer.
+- The shared system text names the buttons, both forms, the Choices, a tap, the limits, and `withdraw_proposal`.
+- Identity onboarding: the model offers the three Identity Presets with `make_proposal` until a Proposal with a preset action exists ([0068](../decisions/0068-billy-identity.md)).
+
+## Known limits
+
+- No real model run measured the reviewer on Proposals, or when a real model offers in a Side Session.
+- The model can set `ownerAskedForSchedule` in an offered call that the Owner did not ask for. That Schedule then runs in Quiet Hours and does not count against the send Budget.
+- The schema of `make_proposal` adds input tokens to each Side Session, which count against the daily token Budgets. A short form holds no field descriptions, so a Side Session does not see them for a tool that it does not have.
+- A Side Session does not list the open Approvals, so it can offer a change that an earlier Proposal still offers.
+- The reviewer sees data only by id, so it cannot see if a name fits that data. The name is model text and can try to steer the reviewer. The tap and the code lines are the protection.
+- Reviews and Owner Summary reads run one action after the other. A slow reviewer or service holds the Turn for each action, up to `autoReviewTimeoutMillis` (45 seconds) for each review.
+- A line shows the stored data at the draft. A tap runs the stored input on the data at the tap.
+- An action that sends data outside records its result after its work. A reset between the two gives `unconfirmed`. An action of a Connection that needs a new sign-in at the tap ends as `unconfirmed`.
+- The Conversation entry of an `untrusted` MCP write names `call_mcp_tool`, not the service tool.

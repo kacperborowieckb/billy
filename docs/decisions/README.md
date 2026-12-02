@@ -4,6 +4,8 @@ Each record has its own number and one line in this list, in number order. `pnpm
 
 To add a record, take the next free number and add its line to the list. A merge conflict in the list can mean that another branch took that number first. Update your branch. If the number is taken, give your record the next free number and change its heading, file name, line, and links. [0044](0044-decision-record-index.md) gives the reason.
 
+A record gives the reason for a choice. The current rules of an area are in [docs/areas](../areas/README.md). When a later record joins several records into one, the joined records move to [archive](archive/) with the status `superseded`, and their lines leave this list.
+
 - [0001: Repository foundation](0001-repository-foundation.md)
 - [0002: Repository owner approval and local foundation scope](0002-agent-authority.md)
 - [0003: Runtime and model stack](0003-runtime-and-model-stack.md)
@@ -55,24 +57,10 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0049: Code reads a Notion title or change list for the Owner before an Approval](0049-owner-summary-from-service-reads.md)
 - [0050: Server Questions (MCP form elicitation)](0050-server-questions.md)
 - [0051: Web Search is our own tool with one destination](0051-web-search.md)
-- [0052: A Side Session run sends a Proposal](0052-proposals.md)
 - [0053: Quote only when needed, and react to acknowledgements](0053-quote-only-when-needed-and-react-to-acknowledgements.md)
-- [0054: The Write-back names each Proposal that waits](0054-write-back-names-proposals.md)
-- [0055: Auto-review checks an untrusted Proposal first](0055-auto-review-of-proposals.md)
-- [0056: A Proactive Turn proposes, and a tap records an Outcome](0056-outcomes-of-proactive-proposals.md)
 - [0057: The Approval line of a calendar change names the event](0057-calendar-approval-lines-name-the-event.md)
-- [0058: Billy offers a Choice with make_proposal](0058-choice-proposals.md)
-- [0059: A Proposal is a menu of up to five Choices](0059-choice-menus.md)
-- [0060: A Choice runs up to ten actions](0060-choice-with-several-actions.md)
-- [0061: Auto-review checks each action of a Choice](0061-auto-review-of-choices.md)
-- [0062: Each local change can be an action](0062-local-changes-as-actions.md)
-- [0063: Billy withdraws an open Proposal](0063-withdraw-a-proposal.md)
-- [0064: A service call can be an action](0064-service-calls-as-actions.md)
-- [0065: Scheduled and proactive runs offer Choices with make_proposal](0065-side-sessions-offer-choices.md)
-- [0066: Each Turn kind gets the rules for an offer](0066-offer-rules-in-each-turn.md)
 - [0067: The Compaction call has its own output limit](0067-compaction-output-limit.md)
 - [0068: The Identity of Billy has three layers](0068-billy-identity.md)
-- [0069: An action of make_proposal has a short input form](0069-short-action-forms.md)
 - [0070: Billy texts like a person](0070-human-texting-voice.md)
 - [0071: Receipts](0071-receipts.md)
 - [0072: A stored prompt keeps its origin, and a run of an agent Schedule has a fixed tool set](0072-prompt-origin-and-agent-run-tools.md)
@@ -86,3 +74,4 @@ To add a record, take the next free number and add its line to the list. A merge
 - [0080: An undo in an exposed Turn is reviewed](0080-undo-in-an-exposed-turn.md)
 - [0081: Fixes after a second live test of the deployed Instance](0081-live-test-fixes-507.md)
 - [0082: Each model route has a format, and a Claude route uses the Anthropic format](0082-model-route-format.md)
+- [0083: Proposals and Choices](0083-proposals-and-choices.md)

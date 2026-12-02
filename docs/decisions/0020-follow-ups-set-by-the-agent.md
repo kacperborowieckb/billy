@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0065](0065-side-sessions-offer-choices.md) changes "Who set it" and "Deviation from the ticket wording": a `set_schedule` call that a proactive Turn offers with `make_proposal` follows the rules of a tap.
+Partly superseded: [0065](archive/0065-side-sessions-offer-choices.md) changes "Who set it" and "Deviation from the ticket wording": a `set_schedule` call that a proactive Turn offers with `make_proposal` follows the rules of a tap.
 
 Partly superseded: [0034](0034-architecture-review-changes.md) changes "Tools": in a Proactive Turn that read Untrusted Content, `set_schedule` still runs, but code writes the prompt of the follow-up from a fixed template, and the model chooses only the time and the Open Loop ids. The code follows 0034 when [#182](https://github.com/kacperborowieckb/billy/issues/182) ships.
 
