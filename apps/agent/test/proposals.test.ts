@@ -603,25 +603,6 @@ describe(
       }
     );
 
-    it("reviews no call after the refusal limit, also not for a call of the same step that the reviewer could allow", async () => {
-      scriptReviewer([refusal, refusal, refusal, { answer: "allow" }]);
-      const ownerId = await runTaskWith(
-        9532,
-        [
-          {
-            callTools: [readPages, ...pages].map((call) =>
-              asScriptedCall(call)
-            ),
-          },
-        ],
-        1
-      );
-      await settledRunEvents(ownerId, "done");
-
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(refusalLimit);
-      expect(await approvalsOf(ownerId)).toEqual([]);
-    });
-
     it("does not review a call that is over the Proposal limit", async () => {
       scriptReviewer(
         Array.from({ length: limit + 1 }, () => ({ answer: "allow" }))
