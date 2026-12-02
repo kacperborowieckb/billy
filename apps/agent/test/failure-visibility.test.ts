@@ -24,6 +24,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
 import { unconfirmedSend } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import { turnTimeLimitReason } from "../src/personal-agent/turn-record.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -314,6 +315,26 @@ describe("Failure visibility: each failure kind", () => {
     expect(failureNoticeText("turn_time_limit")).toBe(
       `${honestFailureText} It took too long, so a smaller request can help.`
     );
+    const [{ eventId = "" } = {}] = (await failuresOf(ownerId)).failures;
+    const traces = await inAgent(
+      ownerId,
+      TurnTraces.pipe(Effect.flatMap((turns) => turns.readForEvent(eventId)))
+    );
+    expect(JSON.stringify(traces)).toContain(turnTimeLimitReason);
+  });
+
+  it("sends no model request when the Turn limit has already passed", async () => {
+    const ownerId = await addOwner(9793);
+    fakeModelLimits.turnTimeLimitMillis = 0;
+
+    await advanceWhile(ownerSays(ownerId, 9793));
+
+    await expectFailureSeen(ownerId, {
+      failureKind: "turn_time_limit",
+      result: "model_failed",
+    });
+    expect(fakeModel.doGenerateCalls).toHaveLength(0);
+    expect(sentTexts()).toEqual([failureNoticeText("turn_time_limit")]);
   });
 
   it("keeps a finished tool call when the Turn reaches its limit", async () => {

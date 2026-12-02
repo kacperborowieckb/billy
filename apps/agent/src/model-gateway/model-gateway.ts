@@ -124,6 +124,7 @@ const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
 interface ModelCallObserver {
   readonly attemptTimeoutMillis: number;
   readonly firstRetryDelayMillis: number;
+  readonly millisLeftInTurn: () => number | undefined;
   readonly onCallStarted: () => void;
   readonly onCallFailed: (cause: unknown) => void;
 }
@@ -170,6 +171,7 @@ const retryingModelCalls = (
   {
     attemptTimeoutMillis,
     firstRetryDelayMillis,
+    millisLeftInTurn,
     onCallStarted,
     onCallFailed,
   }: ModelCallObserver
@@ -195,8 +197,23 @@ const retryingModelCalls = (
             schedule: Schedule.exponential(`${firstRetryDelayMillis} millis`),
           })
         );
+        const turnTimeLimited = new ModelCallFailed({
+          cause: turnTimeLimitReached,
+        });
+        const millisLeft = millisLeftInTurn();
+        const withinTurnLimit =
+          millisLeft === undefined
+            ? attempt
+            : millisLeft <= 0
+              ? Effect.fail(turnTimeLimited)
+              : attempt.pipe(
+                  Effect.timeoutOrElse({
+                    duration: `${millisLeft} millis`,
+                    orElse: () => Effect.fail(turnTimeLimited),
+                  })
+                );
         const outcome = await Effect.runPromise(
-          attempt.pipe(
+          withinTurnLimit.pipe(
             Effect.map((result) => ({ _tag: "Succeeded", result }) as const),
             Effect.catchTag("ModelCallFailed", (failure) =>
               Effect.succeed({ _tag: "Failed", cause: failure.cause } as const)
@@ -268,6 +285,10 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
         modelCalls: {
           attemptTimeoutMillis,
           firstRetryDelayMillis,
+          millisLeftInTurn: () =>
+            request.deadlineAtMillis === undefined
+              ? undefined
+              : request.deadlineAtMillis - clock.currentTimeMillisUnsafe(),
           onCallStarted: () => {
             failedCall = undefined;
             callStartedAt = clock.currentTimeMillisUnsafe();
@@ -279,15 +300,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       });
       const finishedSteps: ModelStep[] = [];
 
-      const modelUnavailable = (cause: unknown, errorKind: ModelErrorKind) =>
-        new ModelUnavailable({
-          modelId,
-          reasoningEffort,
-          cause,
-          errorKind,
-          steps: [...finishedSteps],
-        });
-      const generated = Effect.tryPromise({
+      const result = yield* Effect.tryPromise({
         try: (abortSignal) =>
           agent.generate({
             messages: [...request.messages],
@@ -298,26 +311,14 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
             },
           }),
         catch: (cause) =>
-          modelUnavailable(cause, failedCall ?? { kind: "model_error" }),
-      });
-      const result = yield* (
-        request.deadlineAtMillis === undefined
-          ? generated
-          : generated.pipe(
-              Effect.timeoutOrElse({
-                duration: `${Math.max(
-                  0,
-                  request.deadlineAtMillis - clock.currentTimeMillisUnsafe()
-                )} millis`,
-                orElse: () =>
-                  Effect.fail(
-                    modelUnavailable(turnTimeLimitReached, {
-                      kind: "turn_time_limit",
-                    })
-                  ),
-              })
-            )
-      ).pipe(
+          new ModelUnavailable({
+            modelId,
+            reasoningEffort,
+            cause,
+            errorKind: failedCall ?? { kind: "model_error" },
+            steps: [...finishedSteps],
+          }),
+      }).pipe(
         Effect.tapError((error) => recordUsage(request, modelId, error.steps))
       );
 
