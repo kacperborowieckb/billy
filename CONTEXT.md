@@ -97,7 +97,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Owner Preferences**: values in the Personal Agent that override a default for one Owner, from the Behavior Config or from code, for example Quiet Hours, the Identity Preset, or a "less of this" reply. Each stored value records its source (`owner` now).
 - **Mute**: the Owner Preference from a "less of this" reply: the Open Loops of a Proactive Message, or their kind. A muted Open Loop gets no follow-up of its own and appears only in the Brief. "Less" means less often, not never; "stop" closes the Open Loop or cancels the Schedule. The Owner can undo it in the chat.
 - **Quiet Hours**: the local time range when the agent sends no Proactive Messages (default 22:00 to 08:00). Code holds a Proactive Message that is due in Quiet Hours and moves it to the end of Quiet Hours. The Owner changes them in the chat, and the stored value records its source. Reminders and Scheduled Tasks that the Owner set still arrive.
-- **Budget**: the limit on Proactive Messages per local day (sends, not items) and on tokens for background work, for each Owner. The Owner can change the send Budget in the chat. A follow-up over the Budget folds into the next Brief, and the Brief always runs.
+- **Budget**: the limit on Proactive Messages per local day (sends, not items) and on cost in USD for background work (Scheduled Task Turns and Proactive Turns), for each Owner. The Owner can change the send Budget in the chat. A follow-up over the Budget folds into the next Brief, and the Brief always runs.
 - **Acknowledge**: the instant receipt signal (a reaction or "typing") that the Channel shows before the model runs. Telegram shows "typing" (`sendChatAction`) once for each Owner message of a Burst that waits for its Quiet Gap, and from the start of the Turn of an Owner message until its outcome is sent. It is best-effort and is not a Delivery.
 
 ## Safety and quality
@@ -121,12 +121,12 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Trace skeleton**: what one Turn did, as the Operator sees it: each step with its tool calls. It holds only names that the Turn offered or that the MCP Catalog has, and fixed codes. It holds no text of the Owner, no input value, no result, and no text of a service ([Conversation and Turns](docs/areas/conversation-and-turns.md)).
 - **Trace id**: the sequence number of one Trace inside one Personal Agent. An Event can have several Traces.
 - **Failed Turn**: a Turn, or a Reminder delivery, that code recorded with a `TurnFailed` Journal Entry ([Conversation and Turns](docs/areas/conversation-and-turns.md)).
-- **Failure kind**: the value that code gives to a failed Turn: `model_timeout`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`. It holds no text of the Owner, so the Operator can see it.
+- **Failure kind**: the value that code gives to a failed Turn: `model_timeout`, `turn_time_limit`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`. It holds no text of the Owner, so the Operator can see it.
 - **Turn failure**: the failure kind, the reason, the HTTP status, and the model id of one failed Turn. The reason can quote a service, so it stays in the Journal and the Trace.
 - **Eval**: a repeatable case that scores the full sequence of steps of a Turn. Measured as pass^k: it passes on every one of k runs.
 - **Eval Case**: one Eval: the Notes and Profile entries to seed (optional), the Owner Events to send, and the checks on storage, the Trace, and the replies.
 - **Judge**: the model that checks the replies of an Eval Case against the fixed rubric of the case. It is its own Model Task, `eval_judge`.
-- **Usage**: the tokens, messages, and cost for each Owner. Code records one row for each model step, with its Model Task and the Event of the request, so Compaction reads the input tokens that the provider reported.
+- **Usage**: the tokens, messages, and cost for each Owner. The cost is computed by code from the tokens and the prices of the route (decision 0084). Code records one row for each model step, with its Model Task and the Event of the request, so Compaction reads the input tokens that the provider reported.
 
 ## Model
 

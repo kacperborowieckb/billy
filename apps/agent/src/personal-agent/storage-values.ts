@@ -134,6 +134,7 @@ export type SendFailureKind = (typeof sendFailureKinds)[number];
 
 export const failureKinds = [
   "model_timeout",
+  "turn_time_limit",
   "gateway_error",
   "model_error",
   "invalid_output",
@@ -174,6 +175,7 @@ export const proactiveHoldReasons = ["quiet_hours"] as const;
 export const proactiveFoldReasons = [
   "muted",
   "message_budget",
+  "cost_budget",
   "token_budget",
   "brief_soon",
 ] as const;

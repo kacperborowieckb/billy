@@ -26,7 +26,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeModel, fakePrices, resetFakes, scriptModel } from "./fakes.ts";
 
 const chatCompletion = {
   id: "chatcmpl-1",
@@ -62,9 +62,24 @@ const anthropicMessage = {
 const flash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 const openAiRoutes: ModelRouteTable = {
-  primary: { format: "openai", model: flash, reasoningEffort: "high" },
-  secondary: { format: "openai", model: flash, reasoningEffort: "high" },
-  reviewer: { format: "openai", model: flash, reasoningEffort: "high" },
+  primary: {
+    format: "openai",
+    model: flash,
+    reasoningEffort: "high",
+    prices: fakePrices,
+  },
+  secondary: {
+    format: "openai",
+    model: flash,
+    reasoningEffort: "high",
+    prices: fakePrices,
+  },
+  reviewer: {
+    format: "openai",
+    model: flash,
+    reasoningEffort: "high",
+    prices: fakePrices,
+  },
   tasks: env.MODEL_ROUTES.tasks,
 };
 
@@ -86,16 +101,19 @@ describe("Model Gateway transport", () => {
             format: "openai",
             model: "anthropic/claude-sonnet-5-5",
             reasoningEffort: "none",
+            prices: fakePrices,
           },
           secondary: {
             format: "openai",
             model: "anthropic/claude-opus-5-5",
             reasoningEffort: "low",
+            prices: fakePrices,
           },
           reviewer: {
             format: "openai",
             model: "anthropic/claude-opus-5-5",
             reasoningEffort: "medium",
+            prices: fakePrices,
           },
           tasks: {
             reply: "primary",
@@ -219,6 +237,7 @@ describe("Model Gateway transport", () => {
       format: "anthropic",
       model: "anthropic/claude-sonnet-5.5",
       reasoningEffort: "medium",
+      prices: fakePrices,
     } as const;
     const provider = aiGatewayModelProvider(
       {
@@ -278,6 +297,7 @@ describe("Model Gateway transport", () => {
           format: "anthropic",
           model: "anthropic/claude-sonnet-5.5",
           reasoningEffort: "high",
+          prices: fakePrices,
         })
       )
     ).toBe(true);
@@ -287,6 +307,7 @@ describe("Model Gateway transport", () => {
           format: "anthropic",
           model: "anthropic/claude-sonnet-5.5",
           reasoningEffort: "none",
+          prices: fakePrices,
         })
       )
     ).toBe(true);
@@ -309,11 +330,13 @@ describe("Model Gateway transport", () => {
       format: "anthropic",
       model: "anthropic/claude-haiku-5.5",
       reasoningEffort: "medium",
+      prices: env.MODEL_ROUTES.primary.prices,
     };
     const sonnet = {
       format: "anthropic",
       model: "anthropic/claude-sonnet-5.5",
       reasoningEffort: "medium",
+      prices: env.MODEL_ROUTES.secondary.prices,
     };
 
     expect(
@@ -551,13 +574,18 @@ describe("Model Gateway transport", () => {
         ),
       read: Effect.succeed([]),
       tokensSpent: () => Effect.succeed(0),
+      costSpentUsd: () => Effect.succeed(0),
       stepsAfterEvent: () => Effect.succeed([]),
     });
     const gateway = ModelGateway.layer.pipe(
       Layer.provide(failingLedger),
       Layer.provide(
         Layer.succeed(ModelProvider, {
-          route: () => ({ model: fakeModel, reasoningEffort: "none" }),
+          route: () => ({
+            model: fakeModel,
+            reasoningEffort: "none",
+            prices: fakePrices,
+          }),
         })
       )
     );
@@ -590,6 +618,7 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
         record: () => Effect.void,
         read: Effect.succeed([]),
         tokensSpent: () => Effect.succeed(0),
+        costSpentUsd: () => Effect.succeed(0),
         stepsAfterEvent: () => Effect.succeed([]),
       })
     ),
@@ -599,7 +628,7 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
 const gatewayWith = (model: ResolvedRoute["model"]) =>
   gatewayOver(
     Layer.succeed(ModelProvider, {
-      route: () => ({ model, reasoningEffort: "none" }),
+      route: () => ({ model, reasoningEffort: "none", prices: fakePrices }),
     })
   );
 
@@ -806,6 +835,44 @@ describe("The gate in the Model Gateway", () => {
     expect(toolOutputs).toEqual([
       { type: "execution-denied", reason: blockedCallReason },
     ]);
+  });
+
+  it("records the cost of a step from its tokens, with each kind of token at its own price", async () => {
+    const pricedModel = new MockLanguageModelV4({
+      doGenerate: () =>
+        Promise.resolve({
+          content: [{ type: "text", text: "Hi" }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: {
+            inputTokens: {
+              total: 1000,
+              noCache: 100,
+              cacheRead: 800,
+              cacheWrite: 100,
+            },
+            outputTokens: { total: 50, text: 50, reasoning: 0 },
+          },
+          warnings: [],
+        }),
+    });
+
+    const reply = await Effect.runPromise(
+      ModelGateway.pipe(
+        Effect.flatMap((models) =>
+          models.generate({
+            task: "reply",
+            system: "Be brief.",
+            messages: [{ role: "user", content: "Hi" }],
+            trust: fixedTurnTrust("owner"),
+            approvalMode: "AskOwner",
+            stepLimit: 1,
+          })
+        ),
+        Effect.provide(gatewayWith(pricedModel))
+      )
+    );
+
+    expect(reply.usage.costUsd).toBeCloseTo(1.18e-3, 10);
   });
 
   it("never runs the work of a blocked tool, even when execute is called without the gate", async () => {

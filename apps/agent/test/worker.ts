@@ -42,6 +42,7 @@ import {
   fakeTraceRetention,
   fakeWebSearchLayer,
   testTypingRepeatMillis,
+  fakePrices,
 } from "./fakes.ts";
 
 export { default } from "../src/index.ts";
@@ -83,6 +84,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
           route: (task) => ({
             model: fakeModelFor(task),
             reasoningEffort: "none",
+            prices: fakePrices,
           }),
         })
       )
@@ -155,6 +157,9 @@ export class PersonalAgent extends LivePersonalAgent {
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
     typingRepeatMillis: testTypingRepeatMillis,
+    get turnTimeLimitMillis() {
+      return fakeModelLimits.turnTimeLimitMillis;
+    },
     get burstQuietMillis() {
       return fakeBurstWait.quietMillis;
     },

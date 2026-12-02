@@ -88,7 +88,7 @@ export const renderFeatureMap = () =>
     "",
     "## The send Budget",
     "",
-    "The agent sends at most a set number of Proactive Messages per local day of the Owner (default 3). The Owner reads and changes the Budget in the chat with the tool `proactive_message_budget`, and the stored value has the source `owner`. When the Budget or `proactiveDailyTokenBudget` is used up, a follow-up that the agent set makes no model call and folds into the next Brief, and the Brief names its Open Loops. The Brief itself always runs. With no active Brief, the follow-up is skipped and recorded. The local fake model has no message for the Budget; the Worker tests in `test/send-budget.test.ts` prove the fold.",
+    "The agent sends at most a set number of Proactive Messages per local day of the Owner (default 3). The Owner reads and changes the Budget in the chat with the tool `proactive_message_budget`, and the stored value has the source `owner`. When the Budget or `proactiveDailyCostBudgetUsd` is used up, a follow-up that the agent set makes no model call and folds into the next Brief, and the Brief names its Open Loops. The Brief itself always runs. With no active Brief, the follow-up is skipped and recorded. The local fake model has no message for the Budget; the Worker tests in `test/send-budget.test.ts` prove the fold.",
     "",
     "## Merged follow-ups",
     "",

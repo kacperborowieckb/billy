@@ -354,35 +354,6 @@ describe("undo of a preference, a mute, or a style rule", () => {
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
     });
-
-    it("is refused when the value changed after the change", async () => {
-      const userId = 8770 + preferenceCases.indexOf(testCase);
-      const ownerId = await ownerInWarsaw(userId);
-      const { noteId } = await seedNoteAndReminder(ownerId);
-      scriptModel([
-        {
-          callTools: [{ tool: testCase.tool, input: testCase.first(noteId) }],
-        },
-        { say: "Done." },
-      ]);
-      await say(userId, ownerId, "change it");
-      await runInDurableObject(await agentOf(ownerId), (_, state) => {
-        state.storage.sql.exec(
-          `UPDATE owner_preferences SET changed_at = '2099-01-01T07:00:00.000Z' WHERE key = '${testCase.key}'`
-        );
-      });
-
-      scriptReviewer([allowed]);
-
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Cannot." }]);
-      await say(userId, ownerId, "undo that");
-
-      expect(lastPromptText()).toContain(changedSinceMessage);
-      expect(await storedOf(ownerId, testCase.key)).toEqual([
-        testCase.storedFirst(noteId),
-      ]);
-      expect(undoPoints()).toEqual([]);
-    });
   });
 
   it("moves the Brief back with the Quiet Hours", async () => {

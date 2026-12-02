@@ -17,6 +17,13 @@
    - Only a model call is retried and has a timeout.
    - A tool runs once, through the Effect runtime of the Personal Agent, and a tool failure reaches the model as an error result.
    - When the loop ends on a tool call at the step limit, the Turn fails and sends the honest failure message.
+   - Code aborts a model call that is still running at `turnTimeLimitMillis` after the Turn started.
+   - A model call that starts after the deadline sends no request.
+   - A tool call that is running ends under its own limit.
+   - The Turn then fails with the failure kind `turn_time_limit` (decision [0085](../decisions/0085-turn-time-limit.md)).
+   - A model that never answers gives the failure notice with the hint once.
+   - A tool call that finished before the limit stays done.
+   - A Turn within the limit is unchanged (`test/failure-visibility.test.ts`).
    - A failed Turn still keeps the tool calls and results of its finished steps in `Conversation`, so the next Turn knows what its tools did.
    - `Conversation` stores AI SDK `ModelMessage` values (JSON, checked by a schema), including tool calls and tool results, and each row has its Turn Event id and a row kind (`input`, `step`, `reply`, or `approval_status`).
    - The history has no window: every stored row is sent (`test/tool-loop.test.ts`).
@@ -87,7 +94,7 @@ The Operator metrics go to the Analytics Engine dataset `assistant_operator_metr
 | `blob6` | The outcome kind for a Turn (`reply`, `reaction`, or `silent`), or empty when there is none. Empty for a failed Reminder. |
 | `blob7` | The failure kind of a failed Turn or a failed Reminder, or empty for a Turn that did not fail. A Reminder that did not fail has no `blob6` and `blob7`. A send that fails outside a Model Turn (recovery after a reset, and a skip notice) writes a Turn data point with the result `send_failed`, no tokens, no steps, and latency 0. A Turn that finds no step left writes one with the result `model_failed`. |
 | `double1` | Latency in milliseconds. For a Turn: from the start of the Turn for the Event to the end of the send. For an Outcome: the time from the send of the Proactive Message to the Outcome. For a refused request: the time in the Edge. |
-| `double2` to `double5` | Input tokens, output tokens, cost in USD, cached input tokens. The value is 0 when the provider gave none. |
+| `double2` to `double5` | Input tokens, output tokens, cost in USD, cached input tokens. The value is 0 when the provider gave none, and the cost is 0 with `cost_unknown` when a call of the Turn reported no tokens. |
 | `double6` to `double8` | For a Turn: the number of steps, the number of tool calls, and the restart count of the Turn Event (the number of `EventReceived` Journal Entries of the Turn Event that carry a `restart` field; for a `superseded` data point it includes that restart). The value is 0 for other kinds. |
 
 A model step data point (`blob1` is `model_step`) is written for each model step of a reply Turn, a Scheduled Task Turn, a Proactive Turn, and a Compaction, right after the model call and before the Delivery (decision 0033). It is the source of the Hit Rate. Its fields are different:
@@ -196,7 +203,7 @@ A point holds no argument and no result. The tool and Connection names pass the 
 
 `pnpm control doctor` with the two Cloudflare values (see [Control CLI](#control-cli)) shows, for each Owner and week from Monday 00:00 UTC of the last 4 weeks, the number of taps (answers by `button`), the share of them that approved, and the count of each kind, result, and path. The kinds are `approval_answer`, `untapped_call`, `denied_call`, `receipt_item` (the count of each case), and `undo`. A kind with no path shows only its result. Analytics Engine samples at a high write rate, so the numbers are then estimates.
 
-The metric type allows only these fields, so message content cannot enter a data point. The cost is always 0 and `blob4` is `cost_unknown` now, because the AI SDK does not report the cost. Reading the cost from AI Gateway is a known gap. A data point is written after the send, so a Turn that stops between a confirmed send and the data point has none. The data points are best-effort; the Journal and the Trace are the record. A write that throws is logged as a warning without content and never stops the Edge response or the Turn.
+The metric type allows only these fields, so message content cannot enter a data point. The cost is computed from the tokens of each model step and the prices of the route (decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)). It is in the Usage row and in the data point (`blob4` is `cost_known`). A model call that reports no tokens has `cost_unknown` and a cost of 0 in the data point, and a null cost in the Usage row. AI Gateway returns no cost in the response, so the value is a computed estimate; the gateway analytics, which show the cost of each request with the Owner Id as metadata, check it. A data point is written after the send, so a Turn that stops between a confirmed send and the data point has none. The data points are best-effort; the Journal and the Trace are the record. A write that throws is logged as a warning without content and never stops the Edge response or the Turn.
 
 Secrets: the Redactor replaces the values of `TELEGRAM_BOT_TOKEN`, `AI_GATEWAY_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `OPERATOR_TOKEN` in the model error, in the Telegram failure reason, in the reply, and in the tail and the stored request versions of the Trace, before they enter a Trace or the Journal. The Inbox keeps the Owner message as sent.
 
@@ -211,6 +218,7 @@ Decision [0045](../decisions/archive/0045-failed-turn-visibility.md). Each faile
 | Failure kind | Meaning |
 | --- | --- |
 | `model_timeout` | Each attempt of the model call passed its time limit |
+| `turn_time_limit` | The Turn passed `turnTimeLimitMillis` (90 seconds) before the model finished, so code stopped the running model call or refused the next one |
 | `gateway_error` | The model call through AI Gateway failed. The HTTP status is there when the gateway answered. |
 | `model_error` | The model run failed outside the model call |
 | `invalid_output` | The answer of the model or the gateway could not be used, for example only Stubs, or a body that code cannot read |
@@ -247,7 +255,7 @@ No place below shows text of the Owner. Run the commands in `apps/agent`.
    LIMIT 20
    ```
 
-The Owner gets "Sorry, I could not answer that. Please try again in a moment.", or for a Scheduled Task the message that names it. For `model_timeout` and `step_limit`, one more sentence of code follows each of them. The log line and the metric are written before the Journal Entry, so a reset can repeat them and does not lose them.
+The Owner gets "Sorry, I could not answer that. Please try again in a moment.", or for a Scheduled Task the message that names it. For `model_timeout`, `turn_time_limit`, and `step_limit`, one more sentence of code follows each of them. The log line and the metric are written before the Journal Entry, so a reset can repeat them and does not lose them.
 
 ## Verify a change
 
@@ -359,6 +367,12 @@ What the tests prove now:
 - The Journal storage refuses updates and deletes, and entries stay the same after a later Turn.
 - The Model Gateway calls `<AI Gateway URL>/chat/completions` with `cf-aig-gateway-id`, the Owner Id in `cf-aig-metadata`, `cf-aig-collect-log-payload: false`, `cf-aig-skip-cache: true`, and `x-session-affinity` (the SHA-256 of a fixed prefix and the Owner Id).
 - The session affinity value is the same for two Turns of one Owner and for the main Conversation and the Side Sessions, different for two Owners, and it is not the Owner Id (`test/model-gateway.test.ts`).
+- Cost of a model call (`test/unit/model-prices.test.ts`, `test/model-gateway.test.ts`, `test/private-metrics.test.ts`, decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)): the cost is the sum of the input tokens that are not cached, the cached tokens, the cache write tokens, and the output tokens, each at its own price, and a prompt over `longPrompt.aboveInputTokens` uses the long prompt prices.
+- A step with no input or output token count has no cost, and a Turn with such a step has no cost.
+- A Turn through the Model Gateway records the computed `costUsd` in the Usage row, in the Trace, and in the data point with `cost_known` and the same value.
+- Cost Budgets (`test/scheduled-tasks.test.ts`, `test/send-budget.test.ts`, `test/unit/scheduled-task-budget.test.ts`, decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)): the Budget check sums the recorded `cost_usd` of the Model Task since the start of the local day.
+- A Usage row with no cost counts with a cost from its tokens, and a row with no token counts counts a fixed charge (`unknownCostUsdForCallWithNoTokens`), so a spent Budget stays spent and an unknown cost never makes it unlimited.
+- Rows of reply Turns are not counted.
 - An `anthropic` route, with a fake `fetch` (`test/model-gateway.test.ts`, decision [0082](../decisions/0082-model-route-format.md)): the request goes to `<AI Gateway URL>/messages` with `Authorization: Bearer` and no `x-api-key`, the AI Gateway headers, `cf-aig-no-wholesale: true` for `byok`, and a body with the model, `max_tokens` 16,000, `cache_control: {type: "ephemeral", ttl: "1h"}`, `output_config.effort`, and no `temperature`.
 - The reply gives the cache read tokens of the response.
 - The route table refuses `none` on an `anthropic` route and a route with no `format`.
@@ -473,7 +487,7 @@ What the tests prove now:
   - A follow-up that links an Open Loop folds with its id, and the next Brief Turn names that Open Loop and runs at the Budget.
   - A failed Brief (all model retries fail) leaves the folded Open Loop for the next Brief.
   - With two sent messages a follow-up is sent.
-  - Over `proactiveDailyTokenBudget` (seeded `proactive` Usage) a follow-up folds with no model call and writes no `scheduled_task_skipped` Trace, and the Brief still runs.
+  - Over `proactiveDailyCostBudgetUsd` (seeded `proactive` Usage) a follow-up folds with no model call and writes no `scheduled_task_skipped` Trace, and the Brief still runs.
   - With the Brief cancelled, a follow-up (also a muted one) writes `ProactiveMessageSkipped` and a `proactive_message_skipped` Trace.
   - A scripted `proactive_message_budget` call stores the value with the source `owner`, and a stored Budget of 1 folds a follow-up after one send.
   - The tests count sends from seeded `proactive_messages` rows and use the real clock with Quiet Hours away from the current time.
@@ -1770,7 +1784,7 @@ pnpm control request --message "zone: Europe/Warsaw" --forward "Report every Not
 2. It prints the range of expected model calls: for each run, 1 to `maxToolSteps` model steps for each event, and 1 judge call for each `reply_judged` check. Each call can have up to 3 attempts.
 3. It starts the eval Worker (`eval/worker.ts`) in the wrangler test harness with temporary storage, random local secrets, a fake Telegram API on `127.0.0.1`, and the real AI Gateway. The eval Worker is the real Edge and Personal Agent plus the `/eval/seed`, `/eval/observation`, `/eval/background-run`, and `/eval/judge` routes, which need the local Operator token. The deployed Worker does not include them. The agent and the Judge use the routes of `MODEL_ROUTES` in `wrangler.jsonc`, the same table as the deployed Instance.
 4. For each run, it adds a new Owner through the Operator route and seeds the time zone, Notes, Profile entries, and Schedules of the case. It sends each Owner message to the webhook and waits until the Inbox has no pending Event. For a background run, it sets a `RunPrompt` Schedule that is due at once and waits until that Schedule is no longer active and the Inbox is empty. Then it reads the Notes with links and Open Loops, the Profile, the active Schedules, the Choice Proposals, the tool calls in the Traces of reply, Scheduled Task, and proactive Turns, and the Usage, and applies the checks.
-5. The report lists each case with PASS or FAIL, the passed runs of k, each failed check with its run and what the runner found, the agent and judge tokens, and the cost (unknown until #27). The command exits with 1 when a case fails.
+5. The report lists each case with PASS or FAIL, the passed runs of k, each failed check with its run and what the runner found, the agent and judge tokens, and the cost (unknown when a model call reported no tokens). The command exits with 1 when a case fails.
 
 A case file exports a default object that `satisfies EvalCaseFile`. Its name is the file name. Fields:
 
@@ -1820,7 +1834,11 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. A Web Search goes through the same gateway.
 - `WEB_SEARCH_PROVIDER`: the one search provider of Web Search, `ceramic` (the shipped value), `exa`, or `linkup` (decision [0051](../decisions/archive/0051-web-search.md)). A Turn with a missing or unknown value fails and names the value. The search uses the AI Gateway credits, or the provider key that the gateway stores as `default`.
 - `MODEL_ROUTES`: the route table of the Model Gateway (decision [0034](../decisions/archive/0034-architecture-review-changes.md)), one JSON object and the only model configuration:
-  - `primary`, `secondary`, and `reviewer`: three routes. A route is a `format`, a `model`, and a `reasoningEffort`.
+  - `primary`, `secondary`, and `reviewer`: three routes. A route is a `format`, a `model`, a `reasoningEffort`, and `prices`.
+  - `prices`: USD per million tokens for input, cached input, cache write, and output (`inputUsdPerMillion`, `cachedInputUsdPerMillion`, `cacheWriteUsdPerMillion`, `outputUsdPerMillion`), and an optional `longPrompt` with `aboveInputTokens` and the same four prices (decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)).
+  - The Model Gateway computes the cost of each step from them.
+  - A route with no prices fails and names `MODEL_ROUTES`.
+  - Change the prices in the same edit as the model.
   - `format`: `openai` or `anthropic`, with no default (decision [0082](../decisions/0082-model-route-format.md)).
   - `openai` calls `<AI_GATEWAY_URL>/chat/completions` and is the format of Workers AI models.
   - `anthropic` calls `<AI_GATEWAY_URL>/messages` with the same token and headers, for Claude models.
@@ -1868,7 +1886,7 @@ The `ai` binding `AI` in `wrangler.jsonc` is the Workers AI binding of Web Searc
 
 `MCP_OAUTH_CLIENTS` is optional, so it is not in the list. It holds the OAuth clients that the Operator registered (see [Pre-registered OAuth clients](#pre-registered-oauth-clients)).
 
-For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit, log, or paste secret values. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
+For local dev, put them in `apps/agent/.dev.vars`. Git ignores this file. Never commit or log secret values. Never paste them into a chat, issue, or PR. When you run `wrangler secret put`, enter the value only at its hidden prompt. Deploying and setting secrets on Cloudflare need the repository owner's approval (decision 0037).
 
 ### Operator token
 
@@ -1883,7 +1901,7 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 
 The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md), one data file for each server. That page says how to add and re-review a server. The catalog has the Notion and the Google Calendar profiles. A Notion connection needs no app registration at Notion, because the Edge serves a client metadata document. For an entry that needs a pre-registered client, do the steps of [Pre-registered OAuth clients](#pre-registered-oauth-clients) too. Do these steps one time for an Instance. Deploying and setting secrets need the repository owner's approval (decision 0037). Run the commands in `apps/agent`.
 
-1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and paste the value at the prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
+1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and enter the value at the hidden prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
 2. **Edge origin.** Deploy with the public origin of the Edge: `pnpm exec wrangler deploy --var AI_GATEWAY_URL:<AI Gateway URL> --var EDGE_PUBLIC_URL:https://<Edge domain>`. A deploy sets the variables from `wrangler.jsonc` and `--var`, so pass both on every deploy. The deploy also creates the `McpHub` Durable Object class.
 3. **BotFather.** In Telegram, send `/setdomain` to `@BotFather`, choose the bot of the Instance, and send the Edge domain (the host only, the same as in `EDGE_PUBLIC_URL`). BotFather accepts a `workers.dev` domain. Without this step Telegram refuses the Connect button.
 4. **Button presses.** The Telegram webhook must receive `callback_query` updates (`allowed_updates` is `["message", "callback_query"]`), for Approve, Reject, and Details.
@@ -1898,7 +1916,7 @@ Before you remove the Notion entry from the Catalog, also by a revert of the cod
 Some authorization servers register no client by themselves. For a catalog entry with `signIn` `PreRegisteredClient`:
 
 1. **Register.** At the provider, create a web OAuth client with the redirect URI `https://<Edge domain>/oauth/callback`.
-2. **Set.** Store the secret `MCP_OAUTH_CLIENTS` with one JSON object that maps each catalog id to its client: `{"<catalog id>": {"issuer": "...", "client_id": "...", "client_secret": "..."}}`. The `issuer` is the `issuer` value of the authorization server metadata, character for character (for example `https://accounts.google.com`). Leave out `client_secret` for a public client. When the provider registered the client for one method only, add `"token_endpoint_auth_method"` with `client_secret_basic` or `client_secret_post`. Use no other key. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and paste the whole object, because the command replaces the value. Setting a secret needs the repository owner's approval (decision 0037).
+2. **Set.** Store the secret `MCP_OAUTH_CLIENTS` with one JSON object that maps each catalog id to its client: `{"<catalog id>": {"issuer": "...", "client_id": "...", "client_secret": "..."}}`. The `issuer` is the `issuer` value of the authorization server metadata, character for character (for example `https://accounts.google.com`). Leave out `client_secret` for a public client. When the provider registered the client for one method only, add `"token_endpoint_auth_method"` with `client_secret_basic` or `client_secret_post`. Use no other key. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the whole object at the hidden prompt, because the command replaces the value. Setting a secret needs the repository owner's approval (decision 0037).
 3. **Change.** A change of `issuer`, `client_id`, `client_secret`, or `token_endpoint_auth_method` in a readable client moves each Connection of that entry to `needs sign-in` at its next request, so each Owner signs in again. To add or remove `client_secret` or `token_endpoint_auth_method` is such a change.
 4. **Mistake.** A value that the hub cannot read, for example a client with no `issuer` or no `client_id`, or an unknown key, asks for no sign-in. The hub keeps the tokens, fails the calls of each Connection that uses a pre-registered client, and records `operator_client_unavailable`. Set a correct value, and the calls work again.
 
@@ -1941,7 +1959,7 @@ Do these steps in the [Google Cloud console](https://console.cloud.google.com/).
    5. Click **Create**.
    6. Copy the **Client ID** and the **Client Secret** to a password manager. The console does not show the secret again.
 5. **Publish.** An External app in **Testing** allows only its test users. Add them on **Audience** > **Test users** > **Add users**. Google ends the sign-in of a test user seven days after the consent. This also ends the refresh token, so the Owner must sign in again each week. To stop this, click **Publish app** on **Audience**. The status changes to **In production**. Until Google verifies the app, the Owner sees an "unverified app" warning at the sign-in. Also, the project can have only 100 users in its life.
-6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and paste the whole object. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
+6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the whole object at the hidden prompt. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
 7. **Check.** Write "connect Google Calendar" to the bot. Tap the button and sign in at Google. The bot writes "Connected Google Calendar (account <name>)". The entry asks for `access_type=offline` and `prompt=consent`. Thus Google gives a refresh token, and the Owner does not sign in again each hour.
 8. **Review.** After the first connect, run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `google_calendar`. Then review the diff. The pins in the file come from the tool list that the server gives with no sign-in. If the signed-in list is different, the diff shows it.
 

@@ -138,6 +138,7 @@ export const aiGatewayModelProvider = (
           const route = routeOf(config.routes, task);
           return {
             reasoningEffort: route.reasoningEffort,
+            prices: route.prices,
             model:
               route.format === "anthropic"
                 ? anthropicModelOf(route)

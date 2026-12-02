@@ -175,7 +175,7 @@ describe("Owner texts, agent replies", () => {
         inputTokens: 42,
         outputTokens: 7,
         cachedInputTokens: 12,
-        costUsd: null,
+        costUsd: 1.312e-4,
       },
     ]);
   });

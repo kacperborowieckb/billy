@@ -6,11 +6,13 @@ import type { JournalEntry } from "../journal/journal.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { FailureKind } from "./storage-values.ts";
 import { stepsNotKeptReason, unconfirmedSendReason } from "./turn-failure.ts";
+import { turnTimeLimitReason } from "./turn-record.ts";
 
 export const failedTurnsLimit = 100;
 
 const operatorReasons: Readonly<Record<FailureKind, string>> = {
   model_timeout: "The model did not answer in time in any attempt",
+  turn_time_limit: turnTimeLimitReason,
   gateway_error: "The call to the model through AI Gateway failed",
   model_error: "The model run failed outside the model call",
   invalid_output: "The model gave an answer that code could not use",

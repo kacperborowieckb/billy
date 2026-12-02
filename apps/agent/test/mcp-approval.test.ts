@@ -267,6 +267,27 @@ describe("Approval for an MCP call that changes a service", () => {
     );
   });
 
+  it("shows that an approved call did not run when the Connection needs a new sign-in", async () => {
+    const { ownerId, approval } = await askFor(9966, "create_page", {
+      title: "New",
+    });
+    await runInDurableObject(await agentOf(ownerId), (agent) =>
+      agent.receiveMcpConnectionState(testMcpCatalogId, "needs_sign_in")
+    );
+    scriptModel([{ say: "It did not run." }]);
+
+    const sentBefore = fakeTelegram.sent.length;
+    await pressApprove(9966, approval);
+    await advanceWhile(waitForSentAfter(sentBefore));
+
+    expect(await statesOf(ownerId)).toEqual(["failed"]);
+    expect(fakeMcpServer.calls).toHaveLength(0);
+    expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
+      "Approved, but it failed: The call was not sent"
+    );
+    expect(toolOutputOf()).toContain("The call was not made.");
+  });
+
   it("logs the approved call with its result and duration, and no argument", async () => {
     fakeMcpLimits.callTimeoutMillis = 100;
     const { ownerId, approval } = await askFor(9965, "slow_write", {

@@ -99,7 +99,7 @@ describe("Replayable Traces", () => {
             inputTokens: 42,
             outputTokens: 7,
             cachedInputTokens: 12,
-            costUsd: null,
+            costUsd: 1.312e-4,
           },
         },
       ],
@@ -109,7 +109,7 @@ describe("Replayable Traces", () => {
         inputTokens: 42,
         outputTokens: 7,
         cachedInputTokens: 12,
-        costUsd: null,
+        costUsd: 1.312e-4,
       },
     });
     expect(stored?.trace.modelLatencyMillis).toBeGreaterThanOrEqual(0);

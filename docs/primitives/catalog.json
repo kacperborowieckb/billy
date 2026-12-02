@@ -169,7 +169,7 @@
         "An Approve changes replied to acted, and every other recorded Outcome stays (decision 0056).",
         "A proactive Turn sees the recent Outcomes of each Open Loop in reach.",
         "The gate result FoldIntoBrief has the reasons muted, message_budget, and token_budget.",
-        "A follow-up whose open Open Loops are all muted, or that comes when the daily send Budget or proactiveDailyTokenBudget is used up (the Brief always runs), completes with no model call, a ProactiveMessageFolded Journal Entry, and a proactive_message_folded Trace (with the Budget and the used amount for a Budget reason).",
+        "A follow-up whose open Open Loops are all muted, or that comes when the daily send Budget or proactiveDailyCostBudgetUsd is used up (the Brief always runs), completes with no model call, a ProactiveMessageFolded Journal Entry, and a proactive_message_folded Trace (with the Budget and the used amount for a Budget reason).",
         "With no active Brief the Journal Entry is ProactiveMessageSkipped and the Trace result proactive_message_skipped.",
         "The Operator metric of the kind proactive_message has the result folded or skipped; the Brief still lists those Open Loops.",
         "set_schedule refuses a follow-up for a muted Open Loop.",
@@ -210,7 +210,9 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
+        "docs/decisions/0085-turn-time-limit.md"
       ]
     },
     {
@@ -434,7 +436,8 @@
       "id": "model-gateway",
       "purpose": [
         "The one interface to models.",
-        "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, and a reasoning effort, and for each Model Task which of them it uses.",
+        "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
+        "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching and the effort of the route, decision 0082).",
         "The Model Tasks are reply, scheduled_task, proactive, eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), and style_writer (the writer of style rules, decision 0076).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
@@ -446,8 +449,8 @@
         "A reply says if it reached the output limit.",
         "It gives the text tokens of its last step when the provider reports thinking tokens apart from them (decision 0067).",
         "It records Usage for each model step in the Personal Agent SQLite, with the time from the Effect clock and the Event id of the request when it has one.",
-        "The Usage ledger sums the input and output tokens of one Model Task since an instant.",
-        "The daily Token Budget of Scheduled Tasks reads that sum.",
+        "The Usage ledger sums the recorded cost of one Model Task since an instant, and counts a row with no cost from its tokens.",
+        "The daily cost Budget of Scheduled Tasks reads that sum.",
         "The Model Task proactive has its own Usage rows.",
         "It gives the gate of the approval primitive to the native toolApproval option of the AI SDK ToolLoopAgent, with the current Trust Level of the Turn from the Turn trust of the Model Request and whether the Turn can ask the Owner for Approval (asksOwnerForApproval).",
         "Each AI SDK tool reads the same gate when it runs, so a RunCodeWrittenInput decision runs the tool with its code-written input.",
@@ -475,7 +478,9 @@
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
-        "docs/decisions/0082-model-route-format.md"
+        "docs/decisions/0082-model-route-format.md",
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
+        "docs/decisions/0085-turn-time-limit.md"
       ]
     },
     {
@@ -686,7 +691,7 @@
         "The Trace and the Operator metrics of a Turn.",
         "The Trace is one append-only record for each model-answered Event.",
         "A Scheduled Task Turn is a model-answered Event, and its record also has the Schedule id and the due instant.",
-        "A skipped Scheduled Task has a record with the Schedule id, the due instant, the Budget, the spent tokens, and the message.",
+        "A skipped Scheduled Task has a record with the Schedule id, the due instant, the Budget, the spent cost in USD, and the message.",
         "It has no model fields.",
         "A Reminder delivery has a record with the Schedule id, the due instant, the text, and the result, and no model fields.",
         "The records are in the Personal Agent SQLite.",
@@ -712,7 +717,7 @@
         "Each model step of a reply Turn, a Scheduled Task Turn, a Proactive Turn, or a Compaction writes one data point of the kind model_step (model-step-metrics, decision 0033): the planned-miss reason or none, the session (the Turn kind, or compaction), the step number, the input and cached tokens, and the minutes since the earlier call of that session.",
         "The prefix cache sessions (prefix-cache, table prefix_cache_sessions) keep for each session the start time of its last model call and the hashes of its system text, tool definitions, and Owner Context Block.",
         "Code compares them on step 1 to name a cache lifetime, deploy, or Owner Context Block miss, and a Compaction or a stored main Conversation Turn with a Stub marks the next main Conversation call in the same transaction as its Conversation write.",
-        "A proactive Turn writes a Trace with the task proactive, the result proactive_message_sent or proactive_message_failed, the Budget, and the tokens spent before the Turn, and an Operator metric of the kind proactive_message with the Event id in blob5.",
+        "A proactive Turn writes a Trace with the task proactive, the result proactive_message_sent or proactive_message_failed, the Budget, and the cost spent before the Turn, and an Operator metric of the kind proactive_message with the Event id in blob5.",
         "An Outcome has an Operator metric of the kind outcome, with the result acted, replied, muted, or ignored and the Event id of the Proactive Message in blob5.",
         "A held Proactive Message has a Trace with the task proactive_hold, the result proactive_message_held, the Schedule id, the old and new due instant, and the reason, and no model fields.",
         "The seventh blob of a Turn data point is the failure kind, and the reminder data point of a failed Reminder has it too (decision 0045).",
@@ -766,7 +771,7 @@
       "id": "behavior-config",
       "purpose": [
         "The typed Behavior Config defaults: the tool step limit of a Turn, the size limit of the Profile in characters, maxLearnedStyleRules (5, the cap of Learned Style Rules, decision 0068), the three limits of the style writer (styleWriterMaxRunsPerDay 10, styleWriterRecentOwnerMessages 10, and styleWriterTimeoutMillis 45 seconds, decision 0076), and an optional default time zone that the Owner Preference overrides.",
-        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, proactiveDailyTokenBudget, proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
+        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd and proactiveDailyCostBudgetUsd (the daily cost Budgets in USD for background work, first value 1, decision 0084), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
         "maxReceiptItems (5) caps the lines of a Receipt (decision 0071).",
         "maxListedUndoItems (5) caps the Receipt items that the Turn Context Block lists for undo (decision 0071).",
         "maxUnaskedChangesPerRun (3) is the limit of refused calls and undoable changes with no allow in one run (decision 0075).",
@@ -780,7 +785,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
       ]
     },
     {

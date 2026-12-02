@@ -50,16 +50,19 @@ const runFakeEval = (
               format: "openai",
               model: "fake-agent-model",
               reasoningEffort: "none",
+              prices: freePrices,
             },
             secondary: {
               format: "openai",
               model: fakeJudgeModel,
               reasoningEffort: "low",
+              prices: freePrices,
             },
             reviewer: {
               format: "openai",
               model: "fake-agent-model",
               reasoningEffort: "low",
+              prices: freePrices,
             },
             tasks: {
               reply: "primary",
@@ -76,6 +79,13 @@ const runFakeEval = (
       return { results, modelCalls: fakes.modelCalls() };
     }).pipe(Effect.scoped)
   );
+
+const freePrices = {
+  inputUsdPerMillion: 0,
+  cachedInputUsdPerMillion: 0,
+  cacheWriteUsdPerMillion: 0,
+  outputUsdPerMillion: 0,
+} as const;
 
 describe("Eval runner with a fake model", () => {
   it(
@@ -119,9 +129,7 @@ describe("Eval runner with a fake model", () => {
       expect(report).toContain(
         "Tokens: agent 120 input (0 cached), 30 output; judge 60 input (0 cached), 15 output"
       );
-      expect(report).toContain(
-        "Cost: unknown (Usage records no cost yet, see issue #27)"
-      );
+      expect(report).toContain("Cost: 0 USD");
       expect(report).toContain("Result: 0 of 2 cases passed pass^3.");
       expect(
         modelCalls.filter((call) => call.model === fakeJudgeModel)

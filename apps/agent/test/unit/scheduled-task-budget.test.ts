@@ -4,18 +4,18 @@ import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { UsageLedger } from "../../src/model-gateway/usage-ledger.ts";
-import { scheduledTaskTokensSpentToday } from "../../src/personal-agent/scheduled-task-budget.ts";
+import { scheduledTaskCostSpentTodayUsd } from "../../src/personal-agent/scheduled-task-budget.ts";
 import { OwnerPreferences } from "../../src/preferences/owner-preferences.ts";
 import { startOfLocalDay } from "../../src/time/start-of-local-day.ts";
 
-const { scheduledTaskDailyTokenBudget } = defaultBehaviorConfig;
+const { scheduledTaskDailyCostBudgetUsd } = defaultBehaviorConfig;
 
-interface SpentTokens {
+interface SpentCost {
   readonly recordedAt: number;
-  readonly tokens: number;
+  readonly costUsd: number;
 }
 
-const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentTokens[]) => {
+const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentCost[]) => {
   const services = Layer.mergeAll(
     TestClock.layer(),
     Layer.succeed(
@@ -40,31 +40,32 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentTokens[]) => {
       record: () => Effect.die("not used"),
       read: Effect.succeed([]),
       stepsAfterEvent: () => Effect.die("not used"),
-      tokensSpent: (_task, since) =>
+      tokensSpent: () => Effect.die("not used"),
+      costSpentUsd: (_task, since) =>
         Effect.succeed(
           spent
             .filter(
               ({ recordedAt }) => recordedAt >= DateTime.toEpochMillis(since)
             )
-            .reduce((total, { tokens }) => total + tokens, 0)
+            .reduce((total, { costUsd }) => total + costUsd, 0)
         ),
     })
   );
   return Effect.gen(function* budgetIsSpentEffect() {
     yield* TestClock.setTime(Date.parse(isoInstant));
-    const tokensSpent = yield* scheduledTaskTokensSpentToday(
+    const costSpentUsd = yield* scheduledTaskCostSpentTodayUsd(
       defaultBehaviorConfig
     );
-    return tokensSpent >= scheduledTaskDailyTokenBudget;
+    return costSpentUsd >= scheduledTaskDailyCostBudgetUsd;
   }).pipe(Effect.provide(services), Effect.runPromise);
 };
 
-const spentAt = (isoInstant: string): SpentTokens => ({
+const spentAt = (isoInstant: string): SpentCost => ({
   recordedAt: Date.parse(isoInstant),
-  tokens: scheduledTaskDailyTokenBudget,
+  costUsd: scheduledTaskDailyCostBudgetUsd,
 });
 
-describe("the daily Token Budget across midnight of the Owner", () => {
+describe("the daily cost Budget across midnight of the Owner", () => {
   it("stays spent until midnight in the time zone of the Owner", async () => {
     const spent = [spentAt("2027-01-14T10:00:00.000Z")];
     expect(await budgetIsSpentAt("2027-01-14T22:59:59.999Z", spent)).toBe(true);
