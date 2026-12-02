@@ -19,7 +19,7 @@ import type {
 import { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { TurnUnfinished } from "./turn-unfinished.ts";
 
-const observationInterval = "250 millis";
+const observationInterval = "50 millis";
 
 interface JsonPost {
   readonly workerUrl: URL;

@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
@@ -11,6 +11,7 @@ import {
 } from "../src/receipt/undo-receipt-item-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeTelegram,
@@ -40,18 +41,15 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
     state.storage.sql.exec<Row>(query).toArray()
   );
 
-const idleInbox = async (ownerId: string) => {
-  await vi.waitFor(
-    async () =>
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT event_id FROM inbox_events WHERE state = 'pending'"
-        )
-      ).toEqual([]),
-    { timeout: 20_000 }
+const idleInbox = (ownerId: string) =>
+  advanceUntil(async () =>
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM inbox_events WHERE state = 'pending'"
+      )
+    ).toEqual([])
   );
-};
 
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
 
@@ -139,6 +137,8 @@ const countOf = async (ownerId: string, table: string) => {
 
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();

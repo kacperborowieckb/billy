@@ -11,7 +11,10 @@ import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
-import { ModelAttemptTimeout } from "../src/model-gateway/model-call-policy.ts";
+import {
+  ModelAttemptTimeout,
+  ModelRetryDelay,
+} from "../src/model-gateway/model-call-policy.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
@@ -74,6 +77,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
           () => fakeModelLimits.attemptTimeoutMillis
         )
       ),
+      Layer.provide(Layer.succeed(ModelRetryDelay, 1)),
       Layer.provide(
         Layer.succeed(ModelProvider, {
           route: (task) => ({

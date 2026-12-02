@@ -4,7 +4,7 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -23,6 +23,7 @@ import {
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeBurstWait,
@@ -107,15 +108,13 @@ const rowsOfKind = async (ownerId: string, kind: string) => {
 };
 
 const idleInbox = async (ownerId: string) => {
-  await vi.waitFor(
-    async () =>
-      expect(
-        await rowsOf(
-          ownerId,
-          "SELECT event_id FROM inbox_events WHERE state = 'pending'"
-        )
-      ).toEqual([]),
-    { timeout: 20_000 }
+  await advanceUntil(async () =>
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM inbox_events WHERE state = 'pending'"
+      )
+    ).toEqual([])
   );
 };
 
@@ -183,6 +182,8 @@ const forwardedWithRequest = async (userId: number, ownerId: string) => {
   await telegramWebhook(forwardedInvoice(userId));
   await say(userId, ownerId, "Close the seeded task");
 };
+
+useFakeClock();
 
 beforeEach(() => {
   resetFakes();
@@ -355,12 +356,10 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     scriptModel([{ callTools: [closeUnknown] }]);
     const release = holdModel(1);
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
+    await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
     failModel(10);
     release();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 20_000,
-    });
+    await advanceUntil(() => expect(fakeTelegram.sent).toHaveLength(1));
     await idleInbox(ownerId);
 
     expect(sentTexts()[0]).toContain(honestFailureText);
@@ -378,7 +377,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     scriptModel([{ callTools: [closeUnknown] }]);
     holdModel(1);
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
+    await advanceUntil(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
 
     holdModel(Number.POSITIVE_INFINITY);
     scriptModel([{ say: "It stays open." }]);
@@ -401,15 +400,12 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     scriptModel([{ callTools: [closeUnknown] }, { say: "It stays open." }]);
     const release = fakeTelegram.holdSends();
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
-    const eventId = await vi.waitFor(
-      async () => {
-        const records = await journalOf(ownerId);
-        const started = records.find((record) => record._tag === "SendStarted");
-        expect(started).toBeDefined();
-        return started?.eventId ?? "";
-      },
-      { timeout: 20_000 }
-    );
+    const eventId = await advanceUntil(async () => {
+      const records = await journalOf(ownerId);
+      const started = records.find((record) => record._tag === "SendStarted");
+      expect(started).toBeDefined();
+      return started?.eventId ?? "";
+    });
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
         Journal.pipe(
@@ -519,9 +515,7 @@ describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
     const entriesBefore = await changeEntriesOf(ownerId);
 
     await startRunToTheRefusalLimit(userId, noteId, [createPage]);
-    await vi.waitFor(() => expect(sentTexts()).toHaveLength(2), {
-      timeout: 20_000,
-    });
+    await advanceUntil(() => expect(sentTexts()).toHaveLength(2));
     await idleInbox(ownerId);
 
     const entries = await changeEntriesOf(ownerId);
@@ -548,15 +542,12 @@ describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
     const release = fakeTelegram.holdSends();
 
     await startRunToTheRefusalLimit(userId, noteId);
-    const eventId = await vi.waitFor(
-      async () => {
-        const records = await journalOf(ownerId);
-        const started = records.find((record) => record._tag === "SendStarted");
-        expect(started).toBeDefined();
-        return started?.eventId ?? "";
-      },
-      { timeout: 20_000 }
-    );
+    const eventId = await advanceUntil(async () => {
+      const records = await journalOf(ownerId);
+      const started = records.find((record) => record._tag === "SendStarted");
+      expect(started).toBeDefined();
+      return started?.eventId ?? "";
+    });
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
         Journal.pipe(
