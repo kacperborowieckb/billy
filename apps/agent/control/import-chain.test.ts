@@ -20,7 +20,7 @@ const explained = [
 ].join("\n");
 
 describe("import chain of a type error", () => {
-  it("follows the first importer up to a control file", () => {
+  it("follows the importers up to a control file", () => {
     expect(importChainOf("src/mcp/storage.ts", importersOf(explained))).toEqual(
       [
         "control/fake-a.ts",
@@ -28,6 +28,21 @@ describe("import chain of a type error", () => {
         "src/mcp/storage.ts",
       ]
     );
+  });
+
+  it("finds the control file when an import cycle lists another importer first", () => {
+    const cyclic = [
+      "src/a.ts",
+      `  Imported via "./b.ts" from file 'src/b.ts'`,
+      `  Imported via "../src/a.ts" from file 'control/main.ts'`,
+      "src/b.ts",
+      `  Imported via "./b.ts" from file 'src/a.ts'`,
+    ].join("\n");
+    expect(importChainOf("src/b.ts", importersOf(cyclic))).toEqual([
+      "control/main.ts",
+      "src/a.ts",
+      "src/b.ts",
+    ]);
   });
 
   it("reads the files with errors from the compiler output", () => {

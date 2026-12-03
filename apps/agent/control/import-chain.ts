@@ -3,8 +3,8 @@ const errorLine = /^(?<file>[^\s(][^(]*)\(\d+,\d+\): error /u;
 
 export const importersOf = (
   explainFilesOutput: string
-): ReadonlyMap<string, string> => {
-  const firstImporterOf = new Map<string, string>();
+): ReadonlyMap<string, readonly string[]> => {
+  const importersByFile = new Map<string, string[]>();
   let currentFile: string | undefined;
   for (const line of explainFilesOutput.split("\n")) {
     if (line.length > 0 && !line.startsWith(" ")) {
@@ -12,28 +12,37 @@ export const importersOf = (
       continue;
     }
     const importer = importedViaLine.exec(line)?.groups?.["importer"];
-    if (
-      currentFile !== undefined &&
-      importer !== undefined &&
-      !firstImporterOf.has(currentFile)
-    ) {
-      firstImporterOf.set(currentFile, importer);
+    if (currentFile !== undefined && importer !== undefined) {
+      importersByFile.set(currentFile, [
+        ...(importersByFile.get(currentFile) ?? []),
+        importer,
+      ]);
     }
   }
-  return firstImporterOf;
+  return importersByFile;
 };
+
+const isControlFile = (file: string) => file.startsWith("control/");
 
 export const importChainOf = (
   file: string,
-  firstImporterOf: ReadonlyMap<string, string>
+  importersByFile: ReadonlyMap<string, readonly string[]>
 ): readonly string[] => {
-  const chain = [file];
-  let next = firstImporterOf.get(file);
-  while (next !== undefined && !chain.includes(next)) {
-    chain.unshift(next);
-    next = firstImporterOf.get(next);
+  const chains: (readonly string[])[] = [[file]];
+  const visited = new Set([file]);
+  for (const chain of chains) {
+    const [head] = chain;
+    if (head !== undefined && isControlFile(head)) {
+      return chain;
+    }
+    for (const importer of importersByFile.get(head ?? "") ?? []) {
+      if (!visited.has(importer)) {
+        visited.add(importer);
+        chains.push([importer, ...chain]);
+      }
+    }
   }
-  return chain;
+  return [file];
 };
 
 export const errorFilesOf = (compilerOutput: string): readonly string[] => [
@@ -47,10 +56,10 @@ export const errorFilesOf = (compilerOutput: string): readonly string[] => [
 
 export const renderImportChains = (
   errorFiles: readonly string[],
-  firstImporterOf: ReadonlyMap<string, string>
+  importersByFile: ReadonlyMap<string, readonly string[]>
 ): string =>
   errorFiles
-    .map((file) => importChainOf(file, firstImporterOf))
+    .map((file) => importChainOf(file, importersByFile))
     .filter((chain) => chain.length > 1)
     .map(
       (chain) =>
