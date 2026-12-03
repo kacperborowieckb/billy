@@ -133,6 +133,11 @@ const askForBatch = async (
   return { ownerId, approvals };
 };
 
+const titles = () =>
+  fakeMcpServer.calls.map(
+    ({ arguments: args }) => (args as { title: string }).title
+  );
+
 const tap = (
   userId: number,
   answer: "approve" | "reject",
@@ -273,6 +278,36 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
       expect(body.text.length).toBeLessThanOrEqual(4096);
     }
     expect(await approvalsOf(ownerId)).toHaveLength(2);
+    expect(fakeMcpServer.calls).toEqual([]);
+
+    const batch = approvals.find(
+      ({ kind }) => kind === "batch"
+    ) as StoredApproval;
+    const single = approvals.find(
+      ({ kind }) => kind === "approval"
+    ) as StoredApproval;
+    scriptModel([
+      { say: "Ten pages are in." },
+      { say: "The last page is in." },
+    ]);
+
+    let sentBefore = fakeTelegram.sent.length;
+    await tap(8903, "approve", batch);
+    await waitForSentAfter(sentBefore);
+    expect(titles()).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Page ${index + 1}`)
+    );
+    await tap(8903, "approve", batch);
+    await vi.waitFor(() =>
+      expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(alreadyAnsweredNotice)
+    );
+    expect(fakeMcpServer.calls).toHaveLength(10);
+
+    sentBefore = fakeTelegram.sent.length;
+    await tap(8903, "approve", single);
+    await waitForSentAfter(sentBefore);
+    expect(titles().at(-1)).toBe("Page 11");
+    expect(fakeMcpServer.calls).toHaveLength(11);
   });
 
   it("sends every call with its full arguments on Details", async () => {

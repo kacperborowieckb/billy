@@ -19,7 +19,7 @@ import type {
 import {
   batchIdentitiesOf,
   proposalSummaryOf,
-  shownBatchLinesOf,
+  batchSummaryLinesOf,
   toolNamesOfOffer,
 } from "./proposal.ts";
 import type { ProposalRun } from "./proposal.ts";
@@ -223,7 +223,7 @@ const batchEntryOf = (
 ) =>
   trustLevel === "untrusted"
     ? `Batch ${pendingApprovalId} (${batchIdentitiesOf(pendingApprovalId, proposal, run)}): ${lowerFirst(statusWithoutReason(status))}`
-    : `Batch for ${shownBatchLinesOf(proposal, run).replaceAll("\n", "; ")}: ${lowerFirst(status)}`;
+    : `Batch for ${batchSummaryLinesOf(proposal, run).join("; ")}: ${lowerFirst(status)}`;
 
 export const conversationEntryOf = (
   approval: CallEntrySubject | ProposalEntrySubject | BatchEntrySubject,

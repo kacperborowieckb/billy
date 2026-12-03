@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { Console, Effect } from "effect";
+import { Console, Effect, Schema } from "effect";
 
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import {
@@ -194,8 +194,10 @@ export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
   );
 });
 
-const isNewEvent = (args: unknown) =>
-  typeof args === "object" &&
-  args !== null &&
-  "summary" in args &&
-  fakeCalendarBatchEvents.some(({ summary }) => summary === args.summary);
+const isNewEvent = Schema.is(
+  Schema.Struct({
+    summary: Schema.Literals(
+      fakeCalendarBatchEvents.map(({ summary }) => summary)
+    ),
+  })
+);

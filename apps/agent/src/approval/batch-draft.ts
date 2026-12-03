@@ -27,8 +27,10 @@ const batchCallOf = (draft: CallApproval): ProposedAction => ({
   quick: false,
 });
 
+const numberAndNewlineLength = "10. ".length + 1;
+
 const shownLengthOf = (draft: CallApproval) =>
-  shownSummaryOf(draft).summary.length + 1;
+  shownSummaryOf(draft).summary.length + numberAndNewlineLength;
 
 export const batchChunksOf = (
   drafts: readonly CallApproval[]

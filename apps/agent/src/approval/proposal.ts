@@ -125,6 +125,12 @@ export const shownBatchLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
     )
     .join("\n");
 
+export const batchSummaryLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
+  callsOfBatch(offer).map((call, callIndex) => {
+    const state = run?.actionStates[callIndex];
+    return `${callIndex + 1}. ${state === undefined ? "" : `${actionStateLabels[state]}: `}${call.summary}`;
+  });
+
 export const batchIdentitiesOf = (
   pendingApprovalId: string,
   offer: ProposalOffer,
