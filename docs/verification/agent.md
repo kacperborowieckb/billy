@@ -53,7 +53,7 @@
 9. The Schedules store keeps one Agents SDK alarm (callback `fireDueSchedules`) at the earliest due instant of its active Schedules, and arms it again after each change and after the due Events are stored and the Turn is queued (`describe("Schedules store alarm")` in `test/schedules.test.ts` checks set, change, cancel, a time zone change, and that the alarm stays until the hand-off is done).
    - When it runs, each due Schedule enters the Inbox as a `ScheduleFired` Event (one for each Schedule id and due instant), and a Turn is scheduled.
    - A `RunPrompt` Schedule is a Scheduled Task.
-   - Its Turn runs the Model Task `scheduled_task` with read tools only, as decision [0015](../decisions/archive/0015-scheduled-task-turn.md) says.
+   - Its Turn runs the Model Task `scheduled_task` with read tools and Proposals. It cannot change local data directly ([schedules and proactivity](../areas/schedules-and-proactivity.md), decision [0015](../decisions/archive/0015-scheduled-task-turn.md)).
    - For a `ScheduleFired` Event of a `SendText` Schedule the Turn makes no model call.
    - It sends the saved Reminder text to the Owner Channel Conversation through the same `ReplyPlanned`, `SendStarted`, and `ReplySent` or `ReplyFailed` steps, marks a one-time Schedule `done` only after a confirmed send (a repeating Schedule stays `active` and gets its next due instant, see the repeating Reminders entry), writes one Trace with the result `reminder_delivered` or `reminder_delivery_failed`, and writes one Operator metric of the kind `reminder`.
 
