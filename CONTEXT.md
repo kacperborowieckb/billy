@@ -9,7 +9,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 ## People
 
 - **Owner**: the person the agent serves. Each Owner has one Personal Agent and one set of data. Every domain operation runs for exactly one Owner.
-- **Operator**: the person who deploys and runs an instance. When you self-host, you are the Operator and the only Owner. In the hosted product, the Operator runs the platform and the customers are the Owners.
+- **Operator**: the person who deploys and runs an instance. When you run an Instance, you are its Operator and one of its Owners; the people you invite are the other Owners. In the hosted product, the Operator runs the platform and the customers are the Owners.
 - **Owner Id** (`OwnerId`): the stable identifier of an Owner. Storage, traces, usage, and jobs are keyed by it.
 
 ## Runtime
@@ -17,7 +17,7 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Instance**: one deployment of `apps/agent` on one Cloudflare account. An Instance has one or more Owners.
 - **Edge**: the Worker entry point. It receives Channel traffic, finds the Owner through the Directory, and forwards the Event to that Owner's Personal Agent. It stores no Owner data.
 - **Directory**: the store that maps Channel Identities to Owner Ids and records each Owner's status. It also says if Registration is open.
-- **Registration**: the way a new Owner is added. A self-host Instance has closed Registration; setup adds the one Owner. The hosted product opens it through `apps/platform`.
+- **Registration**: the way a new Owner is added. Registration is closed by default. The Operator can invite a person, and the invite adds that person as an Owner; Registration stays closed to everyone else. The hosted product opens it through `apps/platform`.
 - **Personal Agent** (`PersonalAgent`): the Durable Object for one Owner. It holds the Owner's memory, Journal, Inbox, Schedules, and preferences. It sleeps when idle and wakes on any Event.
 - **Turn**: one run of the agent loop, from the Events it takes in to the messages and Journal Entries it produces. An Owner message Turn answers one Burst: it takes every Event of the Burst as its input, in arrival order, and is keyed by the first Event of the Burst (the Turn Event), so its Delivery, Turn progress, Conversation, Trace, and metric keep the same key when the Burst grows.
 - **Burst**: the pending Owner message Events that one Turn answers, in arrival order. Before the model call, an `AnsweredByTurn` Journal Entry links each other Event of the Burst to the Turn Event, so recovery after a reset settles them from the Delivery of that Turn and does not answer them again. A pending Event that no Turn linked never joins a Turn whose Delivery has started; it waits for a new Burst. A Burst waits for the Quiet Gap after its newest message, and at most `burstMaxWaitMillis` after its first message, before its Turn starts. When an Owner message arrives while the Turn runs, before it sends, the Turn restarts (Restart). The model input labels each message of a Burst of several Events `[Message n of m]`, and a Note captured in that Turn names the message it keeps by that number.

@@ -6,32 +6,48 @@ Terms follow [CONTEXT.md](../../CONTEXT.md). The research source is [the Cloudfl
 
 ## One sentence
 
-A personal agent that you text like a colleague: it remembers everything you tell it, starts the conversation when it can help, and does the work for you, safely.
+A proactive personal agent that runs the small parts of your life for you: after a short setup, it writes first, keeps your reminders, plans, and habits on track, and does the work you give it, safely.
+
+## The goal
+
+After the first setup and a few days of use, the Owner can mostly forget about Billy. Billy does not wait for a question. Most conversations start with Billy: a plan for the day, a reminder at the right time, a check-in on a habit, a follow-up on something that stopped, or an offer to take a task off the Owner's hands. The Owner answers in one tap or one short message.
+
+Billy helps the Owner to:
+
+- **Simplify.** Billy keeps track of what the Owner said, promised, and planned, so the Owner does not have to.
+- **Outsource.** Billy does the work in the Owner's connected services, such as the calendar, email, and notes.
+- **Plan.** Billy plans the day and the week from the Owner's goals, calendar, and open items.
+- **Build habits.** Billy helps the Owner start new habits, asks at the right time, records the answers, and shows the progress with correct numbers.
+- **Improve.** Over time, Billy helps the Owner become the person they want to be, at the pace they choose.
 
 ## Problem
 
-- People keep their life in many places: notes apps, chats, reminders, email, and their own head. They lose things, and they forget to follow up.
-- Notes apps and reminder apps are passive. You must remember to look, to search, and to set every reminder.
-- Hosted AI assistants exist, but they keep your most private data on someone else's servers, and you cannot change how they behave.
+- People keep their life in many places: notes apps, chats, reminders, email, calendars, and their own head. They lose things, and they forget to follow up.
+- Notes apps, reminder apps, and habit apps are passive. The person must remember to open them, to search, and to set every reminder. Most people stop after a few weeks.
+- Chat assistants answer well, but they wait for a question. They do not come back on their own, and they do not do the work.
+- Hosted assistants keep the most private data on someone else's servers, and the person cannot change how they behave.
 
 ## Users
 
-1. **Self-hosters now.** Technical people who fork or clone the repository, deploy it to their own Cloudflare account, and bring their own model key. They own their data and can change the behavior.
-2. **Non-technical Owners later.** People who cannot deploy software. They will use a paid hosted product with a native mobile app. The MVP does not build this product, but no MVP decision may block it.
+1. **The repository owner now.** One Owner on the production Instance, in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
+2. **2 or 3 testers next.** Friends of the repository owner. They join the same Instance by invite. Each tester is a separate Owner with a separate Personal Agent and separate data. The Operator pays their model cost, limited by a cost Budget for each Owner. They use Telegram first.
+3. **Self-hosters later.** Technical people who deploy their own Instance for personal use. They need the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)) and a license. The license is not decided yet.
+4. **A hosted product later.** People who cannot deploy software. No decision now may block it.
 
 ## Value
 
 For the Owner:
 
-- **Nothing gets lost.** Capture is one message in a chat app you already use. Recall answers in plain language and names its source.
-- **The agent comes to you.** A daily Brief and follow-ups on open items, without a request, within quiet hours and a budget.
-- **Your data stays yours.** Each Owner has separate storage. Self-hosters run it on their own account. Forget really deletes.
+- **Billy comes to you.** A daily plan, reminders, habit check-ins, and follow-ups, without a request, within Quiet Hours and a Budget.
+- **Nothing gets lost.** Capture is one message. Recall answers in plain language and names its source.
+- **Work gets done.** Billy acts in connected services. It asks first for each change that the Owner cannot undo.
+- **One character you like.** Billy has one voice that the Owner picks, and it learns the Owner's style.
+- **Your data stays yours.** Each Owner has separate storage. Forget really deletes.
 - **It can be trusted.** It reports only what it can confirm. Safety rules live in code, not only in the prompt.
 
 For the Operator:
 
-- From `git clone` to the first Telegram reply in less than 10 minutes.
-- The Cloudflare Workers Paid plan ($5 per month) covers the infrastructure for one Owner. The other cost is the model, paid by the Operator. The MVP can run on the free plan, without a guarantee ([decision 0008](../decisions/0008-workers-paid-plan.md)).
+- One Instance serves the Operator and a few invited Owners, each with a cost Budget.
 - A fork can change behavior, add a Channel, or add a Skill without changes to the core.
 
 For the future hosted business:
@@ -41,33 +57,40 @@ For the future hosted business:
 
 ## Principles
 
-1. **Proactive by default.** The agent starts the conversation when it can help. Limits (quiet hours, budgets, merged messages, "less of this") keep it useful and not annoying. Each Proactive Message records its Outcome so the behavior can be tuned.
-2. **Behaves like a person in a chat.** It acknowledges at once, merges bursts of messages, sends short messages without markdown, and keeps the chat free during long work.
-3. **Honest results.** The agent never says "done" or "sent" when it cannot confirm it.
-4. **Guardrails in code.** Allowlists, approvals, and blocked actions are code. Untrusted Content is never an instruction.
-5. **Memory the Owner controls.** Memory is a small knowledge base that the agent builds and the Owner can read and delete.
-6. **Few general primitives, not many features.** Channel, Event, Schedule, Document, Skill, and Journal, plus one Behavior Config. Build as little as possible, because each new model makes some of the harness unnecessary.
-7. **Multi-owner by design, single-owner by configuration.** Every operation runs for one Owner. Self-hosting is the hosted product with one Owner and closed Registration.
-8. **Reliability from the first version.** Every Turn has a Trace. Every failure becomes an Eval.
-9. **The MVP limits scope, not quality.** The MVP builds fewer features. It does not take short paths. Each part it builds uses the design that the long-term product needs (many Owners, the hosted product, the mobile app). When the MVP choice and the long-term choice differ, use the long-term choice. A temporary solution is not permitted unless a decision record names it, gives the reason, and states when it is replaced.
+1. **Proactive by default.** Billy starts the conversation when it can help. The Owner should not have to remember to open Billy. Limits (Quiet Hours, Budgets, Merge, "less of this") keep it useful and not annoying. Each Proactive Message records its Outcome, so the behavior can be tuned.
+2. **Setup once, then it runs.** A short onboarding collects the Owner's goals and habits, daily rhythm, connected services, and Billy's voice. After that, Billy sets its own Schedules and keeps them current.
+3. **Autonomy grows with trust.** Today Billy makes undoable local changes freely and shows them in a Receipt, offers bigger changes as a Proposal with one button, and asks for Approval for each change that the Owner cannot undo. Later the Owner can give more autonomy for one kind of action. Code always enforces the limit.
+4. **Behaves like a person in a chat.** One character in every message. It acknowledges at once, merges bursts of messages, sends short messages without markdown, and keeps the chat free during long work.
+5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model.
+6. **Guardrails in code.** Risk Classes, Approvals, Auto-review, and blocked actions are code. Untrusted Content is never an instruction.
+7. **Memory the Owner controls.** Memory is a small knowledge base that Billy builds and the Owner can read, undo, and delete.
+8. **Few general primitives, not many features.** Channel, Event, Schedule, Note, Open Loop, Journal, MCP Connection, Pending Approval, and the Behavior Config. A new primitive (for example Document or Skill) comes only when a real use needs it. A habit tracker or a plan is built from primitives, not as its own feature. Build as little as possible, because each new model makes some of the harness unnecessary.
+9. **Multi-owner by design.** Every operation runs for one Owner. Invited testers, self-hosting, and the hosted product use the same code.
+10. **Reliability from the first version.** Every Turn has a Trace. Every failure becomes an Eval.
+11. **The MVP limits scope, not quality.** The MVP builds fewer features. It does not take short paths. Each part it builds uses the design that the long-term product needs. A temporary solution is not permitted unless a decision record names it, gives the reason, and states when it is replaced.
+
+## Channels
+
+- **Telegram** is the first Channel, because the testers already have it.
+- **The mobile app** (`apps/mobile`, [decision 0043](../decisions/0043-mobile-app-stack.md)) is the second Channel, soon after Telegram. Both Channels are full Channels: each one supports chat, Approvals, Proposals, and Proactive Messages. The app adds what a chat cannot show, such as widgets, Live Activities, and views of habits and plans.
 
 ## Direction (after the MVP)
 
-These directions are valid but need more definition before we build them. The order can change.
+These directions are wanted, but each one needs its own grilling session and decision record before we build it. The order can change. The ideas are collected in [#525](https://github.com/kacperborowieckb/billy/issues/525).
 
-- **More actions, and Auto-review:** the agent drafts and does work (messages, bookings, forms). The Owner approves irreversible actions. Approval itself is in [the MVP](mvp.md).
-- **More integrations:** Google Mail and Calendar, with pointer Notes and no copies. MCP Connections from the MCP Catalog are in the MVP.
-- **Inbox triage:** an email Channel, and the agent sorts mail and shows what matters.
-- **More capture:** voice memos, photos, and files.
-- **Helpers:** long work in durable workflows, so the chat stays free.
-- **Native mobile app:** the main screen is chat, plus settings. The Owner chooses Telegram or the app.
+- **More autonomy:** standing permission from the Owner for one kind of action, so fewer taps are needed.
+- **Helpers:** long work in durable workflows (overnight research, a long PDF), so the chat stays free. Other directions depend on it.
+- **Files and more capture:** voice memos, photos, and PDFs, stored for each Owner and treated as Untrusted Content.
+- **Code mode:** the model writes a script that runs in an isolate with no network and calls the allowed tools through the same gate ([#192](https://github.com/kacperborowieckb/billy/issues/192)).
+- **Browser as a Connection:** reads, watchers ("tell me when the price drops"), and actions with Approval.
+- **A computer for each Owner:** a Linux machine with a shell, only if code mode and the browser are not sufficient for a real use. Not soon.
+- **More integrations:** more MCP Catalog servers, and servers that the Owner adds ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
+- **Self-hosting:** the setup command and a license for personal use.
 - **Hosted paid product:** accounts, billing, and onboarding for non-technical Owners.
-- **Capability ladder:** conversation, then integration, then web search, then browser. Ask the Owner last.
 
 ## Non-goals
 
 - A web app for Owners. A web site exists only for marketing.
-- A full computer or sandbox per task. Containers and the Sandbox SDK are out of scope, and the design must not depend on them.
-- iMessage and WhatsApp as built-in Channels. They can come later as optional adapters.
-- Two-way sync with other services. The agent stores pointers to data that other services keep.
+- iMessage as a Channel. WhatsApp can come later as an optional adapter.
+- Two-way sync with other services. Billy stores pointers to data that other services keep.
 - A vector store as the main memory. Keyword search comes first, and similarity search is a second signal later.

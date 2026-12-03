@@ -26,7 +26,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Component | Responsibility | Stage |
 | --- | --- | --- |
 | Edge | Receives Channel webhooks, verifies them, resolves the Owner, forwards Events. Holds no Owner data. | MVP |
-| Directory | Maps Channel Identities to Owner Ids, Owner status, and Registration state. | MVP |
+| Directory | Maps Channel Identities to Owner Ids, Owner status, and Registration state. Registration by invite. | MVP |
 | Personal Agent | One Durable Object per Owner: Inbox, Turn loop, Notes, Profile, Journal, Schedules, Owner Preferences. | MVP |
 | Telegram Channel | Receive and send for Telegram. Acknowledge, texting style, and confirmed delivery status. | MVP |
 | Memory | Notes, links, keyword search, Profile, and Forget with Tombstones. | MVP |
@@ -40,8 +40,9 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Helpers | Durable workflows for long work. | Later |
 | Approval | Risk Class, Trust Level, the gate, Auto-review of `change` calls ([0039](../decisions/archive/0039-auto-review.md)), Pending Approvals, and Owner approval in the Channel. | MVP |
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
-| Workflows | Repeated personal work from general primitives. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). | MVP |
-| Mobile Channel | WebSocket protocol between `apps/mobile` and the Personal Agent. | Later |
+| Habits | Repeated personal work from general primitives. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). | MVP |
+| Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |
+| Mobile Channel | WebSocket protocol between `apps/mobile` and the Personal Agent. The same functions as Telegram. | Next |
 | Platform | Accounts, billing, open Registration, managed Model Credentials. | Later |
 
 ## Tenancy
@@ -74,7 +75,7 @@ A fork extends the agent through these interfaces, each one an Effect Layer:
 
 This is a direction, not a fixed plan. The rules, the stages, and the Turborepo setup are in [decision 0001](../decisions/0001-repository-foundation.md).
 
-- `apps/`: deployable units. `agent` in the MVP; `mobile` (a static shell so far), `site`, and `platform` later.
+- `apps/`: deployable units. `agent` in the MVP; `mobile` (a static shell so far) next; `site` and `platform` later.
 - `packages/`: code that at least two workspaces need. `create-billy` in the MVP; `contracts`, `plugin-sdk`, and `tsconfig` when a second consumer exists.
 - `plugins/`: Channels that a fork can add or remove. Telegram moves here when the second Channel arrives.
 
