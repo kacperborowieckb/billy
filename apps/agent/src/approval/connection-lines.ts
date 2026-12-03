@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 
 export interface CallOfConnection {
@@ -5,20 +7,15 @@ export interface CallOfConnection {
   readonly frozenInput: unknown;
 }
 
-export const connectionIdOf = ({
-  toolName,
-  frozenInput,
-}: CallOfConnection): string | undefined => {
-  if (
-    toolName !== callMcpToolToolName ||
-    typeof frozenInput !== "object" ||
-    frozenInput === null
-  ) {
-    return undefined;
-  }
-  const { connection } = frozenInput as { readonly connection?: unknown };
-  return typeof connection === "string" ? connection : undefined;
-};
+const CallToConnectionSchema = Schema.Struct({
+  toolName: Schema.Literal(callMcpToolToolName),
+  frozenInput: Schema.Struct({ connection: Schema.String }),
+});
+
+const isCallToConnection = Schema.is(CallToConnectionSchema);
+
+export const connectionIdOf = (call: CallOfConnection): string | undefined =>
+  isCallToConnection(call) ? call.frozenInput.connection : undefined;
 
 export const orderedByConnection = <Call extends CallOfConnection>(
   calls: readonly Call[]

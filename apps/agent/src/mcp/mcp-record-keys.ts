@@ -21,7 +21,13 @@ export const mcpRecordKeysOf = (
     return [];
   }
   const target = args?.[read.targetArgument];
-  return typeof target === "string"
-    ? [serviceRecordKey(connection, target)]
-    : [];
+  if (typeof target !== "string") {
+    return [];
+  }
+  const givenContext = Object.keys(read.optionalReadArgumentOf)
+    .toSorted()
+    .map(
+      (argument) => `${argument}=${JSON.stringify(args?.[argument] ?? null)}`
+    );
+  return [serviceRecordKey(connection, [target, ...givenContext].join("|"))];
 };

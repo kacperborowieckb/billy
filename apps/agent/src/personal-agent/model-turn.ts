@@ -76,6 +76,7 @@ export const runModelTurn = <Failure, Requirements>({
     const earlier = yield* progress.completedFor(eventId);
     const stepsLeft = behavior.maxToolSteps - stepsUsed;
     if (stepsLeft <= 0) {
+      yield* withdrawApprovalsSupersededBy(eventId, kind.tools, earlier);
       yield* showProposalsWithdrawnBy(eventId);
       return yield* failAtStepLimit({
         ownerId,

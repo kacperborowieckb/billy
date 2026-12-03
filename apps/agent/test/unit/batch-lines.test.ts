@@ -56,6 +56,31 @@ describe("the size of a Batch", () => {
 });
 
 describe("the message of a Batch", () => {
+  it("shows a call of a local tool with no header between headed groups", () => {
+    const connectionCall = (summary: string): ProposedAction => ({
+      ...callOf(summary),
+      toolName: "call_mcp_tool",
+      frozenInput: { connection: "notion" },
+    });
+    const [block] = approvalBlocksOf(
+      [
+        approvalRequestOf({
+          pendingApprovalId: "batch0000001",
+          batch: batchOfCalls([
+            connectionCall("Notion: create page A"),
+            connectionCall("Notion: create page B"),
+            callOf("Keep a note"),
+          ]),
+        }),
+      ],
+      telegramTextLimit
+    );
+
+    expect(block?.text).toBe(
+      "These wait for your Approval:\nNotion\n1. create page A\n2. create page B\n3. Keep a note"
+    );
+  });
+
   it("shows numbered lines and Approve all, Reject all, and Details", () => {
     const [block] = approvalBlocksOf(
       [batch(["one", "two"])],

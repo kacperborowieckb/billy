@@ -1618,7 +1618,7 @@ Decision [0063](../decisions/archive/0063-withdraw-a-proposal.md), issue #399. `
 
 `pnpm control request --message "todo: buy milk" --message "offer drop: milk" --message "withdraw offer" --contains "withdrawn"` shows the edit with no buttons on the local Worker.
 
-Known limits: the scripted model decides to withdraw. No real model run shows when a real model withdraws. Code withdraws only for a record that a tool names (an Open Loop, a Schedule, the target of a `Name` read of a Connection), and not in a Turn that ends at the step limit. A reset between the withdrawal and the edit of the message is tested only for a withdrawal on the last model step; a later tap also edits the message.
+Known limits: the scripted model decides to withdraw. No real model run shows when a real model withdraws. Code withdraws only for a record that a tool names (an Open Loop, a Schedule, the target of a `Name` read of a Connection), . A service record is the target of the call plus the optional read arguments that the call gives (for example the calendar), so the same event id in two calendars is two records. A reset between the withdrawal and the edit of the message is tested only for a withdrawal on the last model step; a later tap also edits the message.
 
 ### Proposals
 
