@@ -251,7 +251,9 @@ export const requestReply = ({
         timeout: replyTimeout,
       });
       if (compactionExpected && groupIndex > 0) {
-        yield* waitForCompaction(fakes.modelCalls, compactionCallsBefore);
+        lines.push(
+          ...(yield* waitForCompaction(fakes.modelCalls, compactionCallsBefore))
+        );
       }
       const selection = partitionByDelivery(
         yield* arrivedTelegramMessages(fakes.nextTelegramMessage),

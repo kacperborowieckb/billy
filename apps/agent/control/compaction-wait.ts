@@ -14,7 +14,7 @@ export const waitForCompaction = Effect.fnUntraced(function* waitForCompaction(
   callsBefore: number
 ) {
   const count = () => compactionCallsOf(modelCalls()).length;
-  yield* waitUntilCountExceeds({
+  const started = yield* waitUntilCountExceeds({
     count,
     above: callsBefore,
     limitMillis: startLimitMillis,
@@ -24,4 +24,9 @@ export const waitForCompaction = Effect.fnUntraced(function* waitForCompaction(
     quietMillis,
     limitMillis: startLimitMillis,
   });
+  return started
+    ? []
+    : [
+        `No Compaction call came within ${startLimitMillis / 1000} seconds after the Delivery.`,
+      ];
 });

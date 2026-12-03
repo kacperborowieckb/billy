@@ -2,6 +2,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { newestTracesLimit } from "../src/tracing/newest-traces-limit.ts";
 import { reviewSetCommand } from "./auto-review/review-set-command.ts";
 import {
   bundleTargets,
@@ -151,9 +152,15 @@ const trace = Command.make(
       Flag.atLeast(0)
     ),
     last: Flag.Int("last").pipe(
-      Flag.withSchema(Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))),
+      Flag.withSchema(
+        Schema.Int.pipe(
+          Schema.check(
+            Schema.isBetween({ minimum: 1, maximum: newestTracesLimit })
+          )
+        )
+      ),
       Flag.withDescription(
-        "Show the newest n Traces of the Owner (at most 50), newest last, in place of --trace."
+        "Show the newest n Traces of the Owner (1 to 50), newest last, in place of --trace."
       ),
       Flag.optional
     ),

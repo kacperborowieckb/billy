@@ -41,8 +41,9 @@ export const waitUntilCountExceeds = Effect.fnUntraced(
     while (count() <= above) {
       yield* Effect.sleep(pollMillis);
       if ((yield* Clock.currentTimeMillis) - startedAt >= limitMillis) {
-        return;
+        return false;
       }
     }
+    return true;
   }
 );

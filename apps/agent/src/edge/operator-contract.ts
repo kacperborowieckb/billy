@@ -5,6 +5,7 @@ import {
   failedTurnKinds,
   failureKinds,
 } from "../personal-agent/storage-values.ts";
+import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
@@ -67,7 +68,10 @@ export const ListNewestTracesRequestSchema = Schema.Struct({
   since: Schema.optionalKey(IsoTimeSchema),
   last: Schema.optionalKey(
     Schema.NumberFromString.pipe(
-      Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
+      Schema.check(
+        Schema.isInt(),
+        Schema.isBetween({ minimum: 1, maximum: newestTracesLimit })
+      )
     )
   ),
 });

@@ -8,6 +8,7 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
+import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";
 import type {
   KnownMcpConnection,
@@ -181,8 +182,6 @@ export const traceSkeletonFor = Effect.fnUntraced(function* traceSkeletonFor(
   );
 });
 
-export const newestTracesLimit = 50;
-
 export const newestTraceSkeletons = Effect.fnUntraced(
   function* newestTraceSkeletons({
     since,
@@ -192,7 +191,7 @@ export const newestTraceSkeletons = Effect.fnUntraced(
     readonly last: number | undefined;
   }) {
     const traces = yield* TurnTraces;
-    const limit = Math.min(last ?? newestTracesLimit, newestTracesLimit);
+    const limit = last ?? newestTracesLimit;
     const newest = yield* traces.readNewest({ since, limit: limit + 1 });
     const shown = newest.slice(-limit);
     const copies = yield* reviewedCopiesOf();

@@ -468,6 +468,14 @@ const expectRefusal = (callId: string, refused: true | undefined) => {
 
 const invalidInputText = "Invalid input for tool";
 
+const isInvalidInputResult = ({ output }: { readonly output: unknown }) =>
+  typeof output === "object" &&
+  output !== null &&
+  "type" in output &&
+  (output.type === "error-text" || output.type === "error-json") &&
+  "value" in output &&
+  JSON.stringify(output.value).includes(invalidInputText);
+
 const noteUndecodedToolCalls = (prompt: ModelPrompt) => {
   const last = prompt.at(-1);
   if (last?.role !== "tool") {
@@ -476,8 +484,8 @@ const noteUndecodedToolCalls = (prompt: ModelPrompt) => {
   for (const part of last.content) {
     if (
       part.type === "tool-result" &&
-      JSON.stringify(part.output).includes(invalidInputText) &&
-      !refusedInputCallIds.has(part.toolCallId)
+      isInvalidInputResult(part) &&
+      !refusedInputCallIds.delete(part.toolCallId)
     ) {
       undecodedToolCalls.push(part.toolName);
     }
