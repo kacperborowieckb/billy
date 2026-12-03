@@ -7,7 +7,7 @@
     "types": "wrangler types",
     "migrations:generate": "node control/main.ts migrations generate",
     "migrations:rebase": "node control/main.ts migrations rebase",
-    "typecheck": "wrangler types --check && tsc --project tsconfig.json && tsc --project control/tsconfig.json",
+    "typecheck": "wrangler types --check && tsc --project tsconfig.json && node control/typecheck-control.ts",
     "test": "vitest run",
     "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control mcp-flow && pnpm control bundle",
     "verify": "pnpm verify:static && pnpm test"

@@ -16,6 +16,10 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ["apps/agent/**/*.ts"],
+      rules: { "unicorn/no-array-method-this-argument": "off" },
+    },
+    {
       files: ["apps/**/src/**/*.ts", "apps/**/control/**/*.ts"],
       excludeFiles: ["**/*.test.ts"],
       rules: {

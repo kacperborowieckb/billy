@@ -308,7 +308,7 @@ The workspace `verify` script runs `pnpm verify:static` and then `pnpm test`. In
 
 | Command | What it proves |
 | --- | --- |
-| `pnpm typecheck` | `worker-configuration.d.ts` matches `wrangler.jsonc` (`wrangler types --check`). The Worker code, the tests, and the control CLI type-check. |
+| `pnpm typecheck` | `worker-configuration.d.ts` matches `wrangler.jsonc` (`wrangler types --check`). The Worker code, the tests, and the control CLI type-check. When the control CLI project fails, the output adds the import chain from the control file to each failing module. |
 | `pnpm control map --check` | The [Feature Map](agent-feature-map.md) matches the Edge route table in `src/edge/routes.ts`. |
 | `pnpm test` | The behavior tests pass (see below). |
 | `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). |
