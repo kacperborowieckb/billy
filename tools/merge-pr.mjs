@@ -78,23 +78,46 @@ const requireFinishedReview = (commit) => {
 const encodeBranchPath = (branch) =>
   branch.split("/").map(encodeURIComponent).join("/");
 
-const deleteRemoteBranch = (branch) => {
-  const deletion = spawnSync(
-    "gh",
-    [
-      "api",
-      "--method",
-      "DELETE",
-      `repos/{owner}/{repo}/git/refs/heads/${encodeBranchPath(branch)}`,
-    ],
-    { cwd: repository, encoding: "utf-8" }
+const readRemoteBranchCommit = (branch) =>
+  readGitHub([
+    "api",
+    `repos/{owner}/{repo}/git/ref/heads/${encodeBranchPath(branch)}`,
+    "--jq",
+    ".object.sha",
+  ]);
+
+const requireBranchSafeToDelete = (pr, branch, mergedHead) => {
+  assert.equal(
+    readPullRequest(pr, "state").state,
+    "MERGED",
+    `#${pr} is not merged yet`
   );
-  const failure = deletion.error?.message ?? deletion.stderr.trim();
-  process.stdout.write(
-    deletion.status === 0
-      ? `Deleted remote branch ${branch}\n`
-      : `Remote branch ${branch} was not deleted: ${failure}\n`
+  assert.equal(
+    readRemoteBranchCommit(branch),
+    mergedHead,
+    `${branch} no longer points to the merged head`
   );
+};
+
+const deleteRemoteBranch = (pr, branch, mergedHead) => {
+  try {
+    requireBranchSafeToDelete(pr, branch, mergedHead);
+    execFileSync(
+      "gh",
+      [
+        "api",
+        "--method",
+        "DELETE",
+        `repos/{owner}/{repo}/git/refs/heads/${encodeBranchPath(branch)}`,
+      ],
+      { cwd: repository, stdio: "ignore" }
+    );
+    process.stdout.write(`Deleted remote branch ${branch}\n`);
+  } catch (error) {
+    process.stdout.write(
+      `Remote branch ${branch} was not deleted: ${error.message.split("\n")[0]}\n`
+    );
+  }
 };
 
 const {
@@ -135,5 +158,5 @@ process.stdout.write(
   `Merge command finished for #${pr} at head ${headCommit}\n`
 );
 if (!isCrossRepository) {
-  deleteRemoteBranch(headBranch);
+  deleteRemoteBranch(pr, headBranch, headCommit);
 }
