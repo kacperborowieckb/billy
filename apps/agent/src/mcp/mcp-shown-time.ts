@@ -20,7 +20,7 @@ const months = [
 ] as const;
 
 const inputTimePattern =
-  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2})(?::\d{2}(?:\.\d+)?)?(?<offset>Z|[+-]\d{2}:\d{2})?)?$/u;
+  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?<offset>Z|[+-]\d{2}:\d{2})?)?$/u;
 
 const maxShownZoneLength = 40;
 
@@ -51,14 +51,23 @@ const dateTextOf = ({ year, month, day }: WallClock) => {
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
+const timeTextOf = (
+  hour: number | string | undefined,
+  minute: number | string,
+  second: number | string
+) => {
+  const base = `${twoDigits(Number(hour ?? 0))}:${twoDigits(Number(minute))}`;
+  return Number(second) === 0 ? base : `${base}:${twoDigits(Number(second))}`;
+};
+
 const wallClockInZone = (
   instant: DateTime.Utc,
   zone: DateTime.TimeZone
 ): WallClock => {
-  const { year, month, day, hour, minute } = DateTime.toParts(
+  const { year, month, day, hour, minute, second } = DateTime.toParts(
     DateTime.setZone(instant, zone)
   );
-  return { year, month, day, time: `${twoDigits(hour)}:${twoDigits(minute)}` };
+  return { year, month, day, time: timeTextOf(hour, minute, second) };
 };
 
 const clockOfInput = (groups: Record<string, string | undefined>) => ({
@@ -68,7 +77,11 @@ const clockOfInput = (groups: Record<string, string | undefined>) => ({
   time:
     groups["hour"] === undefined
       ? undefined
-      : `${groups["hour"]}:${groups["minute"]}`,
+      : timeTextOf(
+          groups["hour"],
+          groups["minute"] ?? "0",
+          groups["second"] ?? "0"
+        ),
 });
 
 const isRealDate = ({ year, month, day }: WallClock) =>
@@ -135,7 +148,7 @@ const shownOfInput = (
     };
   }
   const instant = DateTime.make(
-    `${groups["year"]}-${groups["month"]}-${groups["day"]}T${clock.time}:00${offset}`
+    `${groups["year"]}-${groups["month"]}-${groups["day"]}T${groups["hour"]}:${groups["minute"]}:${groups["second"] ?? "00"}${offset}`
   );
   if (Option.isNone(instant)) {
     return undefined;

@@ -37,5 +37,11 @@ An Owner reads the Approval line to decide a tap. `create event "Gym" from "2026
 ## Known limits
 
 - The time that a `Name` read shows (`Thu 3 Dec 10:00 +01:00`) is not converted to the time zone of the Owner. It is the wall clock of the event start with its offset, as [0079](archive/0079-live-test-fixes-499.md) set.
-- The Short line has no year.
+- The Short line has no year, and it keeps the seconds of a time only when they are not zero.
 - The header that names the Connection once is [#513](https://github.com/kacperborowieckb/billy/issues/513).
+
+## Revisit if
+
+- An Owner taps an Approval whose Short line hid a value that mattered. Compare the Short line with the summary of that call.
+- A second profile needs a time mark that this record does not cover, for example a time zone that is not in an argument of the call, or a recurring time.
+- The real Google Calendar server names its time zone argument differently, or the `get_event` read time is shown in the zone of the Owner ([#477](https://github.com/kacperborowieckb/billy/issues/477)).

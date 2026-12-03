@@ -247,6 +247,21 @@ describe("the local times of a Short line", () => {
     ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00 Europe/Warsaw');
   });
 
+  it("keeps the seconds of a time that has them", () => {
+    expect(
+      rangeOf({
+        startTime: "2026-12-03T08:00:45",
+        endTime: "2026-12-03T10:00:00",
+      })
+    ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00:45-10:00');
+    expect(
+      rangeOf({
+        startTime: "2026-12-03T07:00:45Z",
+        endTime: "2026-12-03T09:00:00Z",
+      })
+    ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00:45-10:00');
+  });
+
   it("shows ... for a time that the call does not give", () => {
     expect(shortLineOf("create_event", { summary: "Gym" })).toBe(
       'Google Calendar: create "Gym" ... - ...'
@@ -305,7 +320,16 @@ describe("the short forms of the catalog check", () => {
   it("refuses a short form that shows only one of two arguments in one placeholder", () => {
     expect(
       problemsOf({ summary: "make {a} and {b}", shortSummary: "make {a|b}" })
-    ).toEqual([expect.stringContaining("leaves out the argument b")]);
+    ).toEqual([
+      expect.stringContaining("leaves out the argument a"),
+      expect.stringContaining("leaves out the argument b"),
+    ]);
+  });
+
+  it("refuses a short form that puts another argument before the one that the long form shows", () => {
+    expect(
+      problemsOf({ summary: "make {a}", shortSummary: "make {b|a}" })
+    ).toEqual([expect.stringContaining("leaves out the argument a")]);
   });
 
   it("refuses a short form that shows one argument for two placeholders", () => {

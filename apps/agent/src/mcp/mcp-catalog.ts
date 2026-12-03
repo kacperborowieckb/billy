@@ -224,7 +224,9 @@ const leftOutPathsOf = (summary: string, shortSummary: string) => {
     const { paths } = parsed;
     const slot = slots.find(
       (candidate) =>
-        !candidate.used && paths.every((path) => candidate.paths.includes(path))
+        !candidate.used &&
+        candidate.paths.length === paths.length &&
+        paths.every((path) => candidate.paths.includes(path))
     );
     if (slot !== undefined) {
       slot.used = true;
