@@ -462,6 +462,8 @@ const scriptedCallId = (suffix: string) =>
 const expectRefusal = (callId: string, refused: true | undefined) => {
   if (refused === true) {
     refusedInputCallIds.add(callId);
+  } else {
+    refusedInputCallIds.delete(callId);
   }
   return callId;
 };
@@ -485,7 +487,7 @@ const noteUndecodedToolCalls = (prompt: ModelPrompt) => {
     if (
       part.type === "tool-result" &&
       isInvalidInputResult(part) &&
-      !refusedInputCallIds.delete(part.toolCallId)
+      !refusedInputCallIds.has(part.toolCallId)
     ) {
       undecodedToolCalls.push(part.toolName);
     }

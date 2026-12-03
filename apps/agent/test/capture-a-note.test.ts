@@ -570,4 +570,20 @@ describe("a scripted tool call whose input does not decode", () => {
 
     expect(takeUndecodedToolCalls()).toEqual([]);
   });
+
+  it("stays exempt when the model fails and the gateway retries the same call", async () => {
+    scriptModel([
+      {
+        callTool: captureNoteToolName,
+        input: { unknownField: "x" },
+        refusedInput: true,
+      },
+      { error: "The model provider is down" },
+      { say: "Done" },
+    ]);
+
+    await advanceWhile(sendAndWaitForReply(7804));
+
+    expect(takeUndecodedToolCalls()).toEqual([]);
+  });
 });
