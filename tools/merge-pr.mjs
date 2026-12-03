@@ -27,8 +27,8 @@ const requireGateFilesFromMain = () => {
   }
 };
 
-const readPullRequest = (pr, fields) =>
-  JSON.parse(readGitHub(["pr", "view", pr, "--json", fields]));
+const readHeadCommit = (pr) =>
+  readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
 
 const requireReadyToMerge = (pr, risk) => {
   const gate = spawnSync(
@@ -75,48 +75,6 @@ const requireFinishedReview = (commit) => {
   );
 };
 
-const requireMerged = (pr) => {
-  assert.equal(
-    readPullRequest(pr, "state").state,
-    "MERGED",
-    `#${pr} is not merged yet`
-  );
-};
-
-const requireOriginIsRepository = () => {
-  const repositoryName = readGitHub([
-    "repo",
-    "view",
-    "--json",
-    "nameWithOwner",
-    "--jq",
-    ".nameWithOwner",
-  ]);
-  const originUrl = readGit(["remote", "get-url", "origin"]);
-  assert.ok(
-    originUrl.replace(/\.git$/u, "").endsWith(repositoryName),
-    `origin is not ${repositoryName}`
-  );
-};
-
-const deleteRemoteBranchAtMergedHead = (pr, branch, mergedHead) => {
-  try {
-    requireMerged(pr);
-    requireOriginIsRepository();
-    readGit([
-      "push",
-      `--force-with-lease=refs/heads/${branch}:${mergedHead}`,
-      "origin",
-      `:refs/heads/${branch}`,
-    ]);
-    process.stdout.write(`Deleted remote branch ${branch}\n`);
-  } catch (error) {
-    process.stdout.write(
-      `Remote branch ${branch} was not deleted: ${error.message.split("\n")[0]}\n`
-    );
-  }
-};
-
 const {
   positionals: [pr, ...extraArguments],
   values: { risk },
@@ -130,11 +88,7 @@ assert.ok(
 );
 
 requireGateFilesFromMain();
-const {
-  headRefOid: headCommit,
-  headRefName: headBranch,
-  isCrossRepository,
-} = readPullRequest(pr, "headRefOid,headRefName,isCrossRepository");
+const headCommit = readHeadCommit(pr);
 const {
   command: [program, ...mergeArguments],
 } = requireReadyToMerge(pr, risk);
@@ -154,6 +108,3 @@ execFileSync(
 process.stdout.write(
   `Merge command finished for #${pr} at head ${headCommit}\n`
 );
-if (!isCrossRepository) {
-  deleteRemoteBranchAtMergedHead(pr, headBranch, headCommit);
-}
