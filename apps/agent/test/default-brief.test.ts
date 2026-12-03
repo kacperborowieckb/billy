@@ -279,7 +279,7 @@ describe("a Brief whose stored prompt is older than the Brief prompt", () => {
   });
 
   it("runs the current Brief prompt and marks its Write-back as the Brief", async () => {
-    const ownerId = await ownerWithOlderBrief(100_049);
+    const ownerId = await ownerWithOlderBrief(100_990);
     scriptModel([{ say: "Good morning." }]);
 
     await makeBriefDue(ownerId);

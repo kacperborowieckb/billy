@@ -180,7 +180,7 @@ describe("a Daily Scheduled Task", () => {
 
 describe("a Scheduled Task whose result send fails", () => {
   it("moves a Daily Schedule to its next occurrence when the send is refused", async () => {
-    const ownerId = await ownerInWarsaw(100_477);
+    const ownerId = await ownerInWarsaw(100_991);
     scriptModel([{ say: "Your tasks are done" }]);
     fakeTelegram.answerWith("refuse");
     const schedule = await seedScheduledTask(ownerId, {
@@ -199,7 +199,7 @@ describe("a Scheduled Task whose result send fails", () => {
   });
 
   it("marks a one-time Scheduled Task done when the send is refused", async () => {
-    const ownerId = await ownerInWarsaw(100_478);
+    const ownerId = await ownerInWarsaw(100_992);
     scriptModel([{ say: "Your tasks are done" }]);
     fakeTelegram.answerWith("refuse");
     await seedScheduledTask(ownerId);
