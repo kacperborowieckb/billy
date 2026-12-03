@@ -1197,7 +1197,15 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 - Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455.
 - `test/unit/mcp-bounded-arguments.test.ts` is a table over a pinned definition: each kind of Bounded value, each kind of value that is not bounded (a text, an array, an object, another format, a `$ref`, a combined schema, an argument that the schema does not declare, an id that code did not read), and a tool with no pin or with a changed definition.
 - `test/risk-class.test.ts` checks the gate: a bounded `read` call to a Connection that is not a source runs in each approval mode, and each other class is decided as before.
-- `test/mcp-bounded-read.test.ts` checks, through the Durable Objects, the fake calendar server, and the scripted model: the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names the Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls)); a changed definition is denied; an `untrusted` Owner message Turn runs the read with no Approval; a call that runs without the rule has no `bounded_read` point, only the `risk_class` point of [Approval taps](#approval-taps); a later Brief can fetch a page by an id that an earlier search gave and not by another id; no id is kept from a result that reports an error or from a call that runs as a change after its definition changed; a removal of the Connection forgets its ids; and a Connection keeps only its newest ids.
+- `test/mcp-bounded-read.test.ts` checks, through the Durable Objects, the fake calendar server, and the scripted model:
+  - the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names the Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
+  - a changed definition is denied
+  - an `untrusted` Owner message Turn runs the read with no Approval
+  - a call that runs without the rule has no `bounded_read` point, only the `risk_class` point of [Approval taps](#approval-taps)
+  - a later Brief can fetch a page by an id that an earlier search gave and not by another id
+  - no id is kept from a result that reports an error or from a call that runs as a change after its definition changed
+  - a removal of the Connection forgets its ids
+  - a Connection keeps only its newest ids.
 - The [control CLI](#control-cli) command with the prompt `read the changes` shows the rule on the local Worker.
 - Known limit: the real Google Calendar server declares its start and end times as plain strings, so no read of a time range of that server is bounded.
 - No real model and no real server ran a bounded read.
@@ -1237,7 +1245,9 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 ### MCP Connections: the check at the time of a call
 
 - Decision [0036](../decisions/archive/0036-mcp-connections.md), issue #265.
-- `test/mcp-pinned-definitions.test.ts` changes a tool of the fake MCP server after the copy was stored: a changed description (on a live connection and on the call that connects the hub), a changed input schema, changed annotations only, and a removed tool each make no call.
+- `test/mcp-pinned-definitions.test.ts` changes a tool of the fake MCP server after the copy was stored:
+  - a changed input schema, changed annotations only, and a removed tool each make no call.
+  - a changed description (on a live connection and on the call that connects the hub) makes no call when it is not a wording-only change. A wording-only change runs once after one re-pin (Issue #515 below).
 - After the refusal the Journal records the changed definition, and in the next Turn the call has the class of the new tool and waits for Approval.
 - `test/mcp-approval.test.ts` checks that a Pending Approval keeps the Call Fingerprint, that Approve runs nothing when the tool changed, with the old and with the new stored copy, and for a Pending Approval with no Call Fingerprint, and that a new request then runs after its own Approve.
 - `test/unit/mcp-server-connector.test.ts` checks a tool list that passes its deadline and a removal of the Connection during the tool list.
@@ -1247,7 +1257,16 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 ### MCP Connections: connect from the chat
 
 - Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #154.
-- `test/mcp-connect.test.ts` and `test/unit/telegram-channel.test.ts` check: a scripted `connect_mcp_server` call sends the reply and then a `login_url` button that code writes (the model writes no link); a login from the Owner reaches the consent page with the server name, the authorization server, and the client mode, and a GET starts nothing; a login from another Telegram account (unregistered, or another registered Owner whose routing id is not in the button URL), a bad signature, a signature from another bot token, and an old `auth_date` get an error page on a GET and on a POST and never reach a hub; the POST answers a page that goes on to the fake authorization server, with no redirect of the form and the policy `form-action 'self'` (a second POST with the same login is refused) with PKCE S256 (the stored verifier matches the challenge) and a `state` that is the hub routing id (the Durable Object id of the hub) and a single-use nonce, with no Owner Id and no Channel Identity; DCR runs when the server has no client metadata document support; a server with no S256 starts nothing; an unknown catalog id gives 404; the client metadata document exists on HTTPS only; and the Channel test asserts the `login_url` request shape.
+- `test/mcp-connect.test.ts` and `test/unit/telegram-channel.test.ts` check:
+  - a scripted `connect_mcp_server` call sends the reply and then a `login_url` button that code writes (the model writes no link)
+  - a login from the Owner reaches the consent page with the server name, the authorization server, and the client mode, and a GET starts nothing
+  - a login from another Telegram account (unregistered, or another registered Owner whose routing id is not in the button URL), a bad signature, a signature from another bot token, and an old `auth_date` get an error page on a GET and on a POST and never reach a hub
+  - the POST answers a page that goes on to the fake authorization server, with no redirect of the form and the policy `form-action 'self'` (a second POST with the same login is refused) with PKCE S256 (the stored verifier matches the challenge) and a `state` that is the hub routing id (the Durable Object id of the hub) and a single-use nonce, with no Owner Id and no Channel Identity
+  - DCR runs when the server has no client metadata document support
+  - a server with no S256 starts nothing
+  - an unknown catalog id gives 404
+  - the client metadata document exists on HTTPS only
+  - the Channel test asserts the `login_url` request shape.
 - Known limit: the tests cannot prove that BotFather accepts the Edge domain.
 - That needs the real bot and the manual `/setdomain` step.
 - The repository owner ran it on 2026-11-27 for the deployed `workers.dev` Edge domain, and BotFather accepted it.
@@ -1831,7 +1850,9 @@ A command that sends the Operator token (`owner add`, `failures`, `request --mcp
 
 ### Control request
 
-- Adds an Owner, sends each `--message` (the flag repeats; the default is one sample text) to the webhook in order, and waits for the fake `sendMessage` after each (each waits out the Quiet Gap of 2.5 seconds first), or with `--burst` sends them all at once and waits for the one outcome of the Burst on the newest message (example: `pnpm control request --burst --message "todo: buy milk" --message "ok"`); it exits with 1 when sending the Burst took as long as the Quiet Gap, because the agent may then have answered it in more than one Turn, and joins the parts of a reply that Telegram splits (all parts reply to the same message).
+- Adds an Owner, sends each `--message` (the flag repeats; the default is one sample text) to the webhook in order, and waits for the fake `sendMessage` after each (each waits out the Quiet Gap of 2.5 seconds first), or with `--burst` sends them all at once and waits for the one outcome of the Burst on the newest message (example: `pnpm control request --burst --message "todo: buy milk" --message "ok"`).
+- It exits with 1 when sending the Burst took as long as the Quiet Gap, because the agent may then have answered it in more than one Turn.
+- It joins the parts of a reply that Telegram splits (all parts reply to the same message).
 - Before each reply, or before the reaction or silence line, it prints the fake `sendChatAction` calls (the typing signal) the message got.
 - With `--forward <text>`, a forwarded message of a sender named Ana goes in one Burst with the last message, so that Turn is `untrusted`.
 - With `--reply-to-previous-reply`, the last message is sent as a reply to the first text message that the agent sent for the message before it, and the webhook line ends with `a reply to message <id>` (example: `pnpm control request --message "hello" --message "again" --reply-to-previous-reply --contains "You said: again"`); it fails with `NoReplyToReplyTo` when no earlier message got a text reply.
