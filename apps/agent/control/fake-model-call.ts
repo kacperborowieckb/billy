@@ -1,3 +1,15 @@
+export type FakeModelPurpose =
+  | "turn"
+  | "compaction"
+  | "review"
+  | "style-writer"
+  | "judge";
+
+export interface FakeModelMessage {
+  readonly role: string;
+  readonly text: string;
+}
+
 export interface FakeModelCall {
   readonly model: string;
   readonly gatewayId: string | undefined;
@@ -7,6 +19,14 @@ export interface FakeModelCall {
   readonly sessionAffinity: string | undefined;
   readonly lastUserMessage: string;
   readonly toolCalls: readonly string[];
+  readonly purpose: FakeModelPurpose;
+  readonly messages: readonly FakeModelMessage[];
+  readonly usage: FakeModelUsage;
+}
+
+export interface FakeModelUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
 }
 
 export const toolCallNamesOf = (message: object): readonly string[] =>

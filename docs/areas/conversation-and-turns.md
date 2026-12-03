@@ -148,6 +148,7 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 
 ### Trace skeleton
 
+- `pnpm control trace --last <n>` or `--since <time>` lists the newest Traces of one Owner (at most 50, newest last) through `GET /operator/traces/newest`, with the same skeleton for each Trace and no Owner text, input value, or result (#425).
 - `pnpm control trace` reads one Trace through `GET /operator/traces`. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, each step with its tool calls, and the `McpToolCalled` Journal Entries of the Event with their Risk Class and status.
 - Each value is a tool name that the Turn offered, a catalog id or MCP tool that the reviewed profile lists, an argument name of a reviewed tool copy, or a fixed code. A failure text maps to a failure code from a closed list, else `other`. Any other name shows as `unknown`.
 - The route never gives text of the Owner, an input value, a result, a text of a service, or a failure text.

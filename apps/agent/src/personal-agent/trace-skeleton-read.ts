@@ -8,6 +8,7 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
+import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";
 import type {
   KnownMcpConnection,
@@ -122,6 +123,8 @@ const journalFactsOf = Effect.fnUntraced(function* journalFactsOf(
   };
 });
 
+type ReviewedCopies = ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
+
 const reviewedCopiesOf = Effect.fnUntraced(function* reviewedCopiesOf() {
   const connections = yield* McpConnections;
   const copies = new Map<string, readonly FingerprintedMcpToolCopy[]>();
@@ -136,10 +139,10 @@ const reviewedCopiesOf = Effect.fnUntraced(function* reviewedCopiesOf() {
 });
 
 const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
-  stored: StoredTurnTrace
+  stored: StoredTurnTrace,
+  copies: ReviewedCopies
 ) {
   const { catalog } = yield* McpConnections;
-  const copies = yield* reviewedCopiesOf();
   const offeredTools = yield* offeredToolsOf(stored);
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
     const entry = mcpEntryOf(catalog, catalogId);
@@ -173,5 +176,34 @@ export const traceSkeletonFor = Effect.fnUntraced(function* traceSkeletonFor(
   if (stored === undefined) {
     return null;
   }
-  return traceSkeletonOf(stored, yield* skeletonContextOf(stored));
+  return traceSkeletonOf(
+    stored,
+    yield* skeletonContextOf(stored, yield* reviewedCopiesOf())
+  );
 });
+
+export const newestTraceSkeletons = Effect.fnUntraced(
+  function* newestTraceSkeletons({
+    since,
+    last,
+  }: {
+    readonly since: string | undefined;
+    readonly last: number | undefined;
+  }) {
+    const traces = yield* TurnTraces;
+    const limit = last ?? newestTracesLimit;
+    const newest = yield* traces.readNewest({ since, limit: limit + 1 });
+    const shown = newest.slice(-limit);
+    const copies = yield* reviewedCopiesOf();
+    const skeletons = [];
+    for (const stored of shown) {
+      skeletons.push(
+        traceSkeletonOf(stored, yield* skeletonContextOf(stored, copies))
+      );
+    }
+    return {
+      traces: skeletons,
+      truncated: last === undefined && newest.length > limit,
+    };
+  }
+);

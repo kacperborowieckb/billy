@@ -1,6 +1,9 @@
 import { Data, Effect, Schema } from "effect";
 
-import { TraceSkeletonSchema } from "../src/edge/operator-contract.ts";
+import {
+  ListNewestTracesResponseSchema,
+  TraceSkeletonSchema,
+} from "../src/edge/operator-contract.ts";
 import type { TraceSkeletonAnswer } from "../src/edge/operator-contract.ts";
 import { operatorGet } from "./operator-request.ts";
 
@@ -37,6 +40,38 @@ export const readTrace = Effect.fnUntraced(function* readTrace({
   return Schema.decodeUnknownSync(Schema.fromJsonString(TraceSkeletonSchema))(
     body
   );
+});
+
+export const readNewestTraces = Effect.fnUntraced(function* readNewestTraces({
+  workerUrl,
+  token,
+  ownerId,
+  since,
+  last,
+}: {
+  readonly workerUrl: string;
+  readonly token: string;
+  readonly ownerId: string;
+  readonly since: string | undefined;
+  readonly last: number | undefined;
+}) {
+  const response = yield* operatorGet({
+    workerUrl,
+    path: "/operator/traces/newest",
+    token,
+    query: {
+      ownerId,
+      ...(since === undefined ? {} : { since }),
+      ...(last === undefined ? {} : { last: String(last) }),
+    },
+  });
+  const body = yield* Effect.promise(() => response.text());
+  if (response.status !== 200) {
+    return yield* new TraceNotRead({ status: response.status, detail: body });
+  }
+  return Schema.decodeUnknownSync(
+    Schema.fromJsonString(ListNewestTracesResponseSchema)
+  )(body);
 });
 
 type ToolCallSkeleton = NonNullable<
@@ -81,4 +116,15 @@ export const renderTrace = (trace: TraceSkeletonAnswer) =>
       `  Step ${step}: ${toolCalls.length === 0 ? "no tool call" : `${toolCalls.length} tool call(s)`}`,
       ...toolCalls.map(renderToolCall),
     ]),
+  ].join("\n");
+
+export const renderNewestTraces = ({
+  traces,
+  truncated,
+}: typeof ListNewestTracesResponseSchema.Type) =>
+  [
+    ...(truncated
+      ? ["More Traces match than are shown. Use --last or a later --since."]
+      : []),
+    ...(traces.length === 0 ? ["No Trace matches."] : traces.map(renderTrace)),
   ].join("\n");

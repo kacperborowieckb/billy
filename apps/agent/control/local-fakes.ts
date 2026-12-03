@@ -14,6 +14,10 @@ import { fakeAssistantMessage } from "./fake-assistant-message.ts";
 import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
 import {
+  fakeCompactionMessage,
+  isFakeCompactionRequest,
+} from "./fake-compaction.ts";
+import {
   ChatCompletionBodySchema,
   lastOwnerText,
   instructionsAndContextOf,
@@ -23,7 +27,12 @@ import { readBody, sendJson } from "./fake-http.ts";
 import { fakeJudgeMessage, fakeJudgeModel } from "./fake-judge.ts";
 import type { FakeJudgeVerdict } from "./fake-judge.ts";
 import { toolCallNamesOf } from "./fake-model-call.ts";
-import type { FakeModelCall } from "./fake-model-call.ts";
+import type {
+  FakeModelCall,
+  FakeModelMessage,
+  FakeModelPurpose,
+  FakeModelUsage,
+} from "./fake-model-call.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { fakeReviewOf, isFakeReviewRequest } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
@@ -82,20 +91,54 @@ const sendUnavailable = (response: ServerResponse) =>
     error: { message: "The fake model is unavailable for this message" },
   });
 
-const isAgentModelRequest = ({ model, messages }: Completion) =>
-  model !== fakeJudgeModel &&
-  !isFakeReviewRequest(messages) &&
-  !isFakeStyleWriterRequest(messages);
-
 export interface LocalFakesOptions {
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
   readonly reviewAnswers?: readonly ReviewAnswer[];
+  readonly historyTokens?: number | undefined;
+  readonly summaryTokens?: number | undefined;
 }
 
-export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
-  judgeVerdicts = [],
-  reviewAnswers = [],
-}: LocalFakesOptions = {}) {
+const defaultUsage: FakeModelUsage = { inputTokens: 20, outputTokens: 5 };
+
+const usageOf = (
+  purpose: FakeModelPurpose,
+  { historyTokens, summaryTokens }: LocalFakesOptions
+): FakeModelUsage => ({
+  inputTokens:
+    purpose === "turn"
+      ? (historyTokens ?? defaultUsage.inputTokens)
+      : defaultUsage.inputTokens,
+  outputTokens:
+    purpose === "compaction"
+      ? (summaryTokens ?? defaultUsage.outputTokens)
+      : defaultUsage.outputTokens,
+});
+
+const textOfContent = (content: unknown) =>
+  typeof content === "string" ? content : JSON.stringify(content);
+
+const modelMessagesOf = (
+  messages: Completion["messages"]
+): readonly FakeModelMessage[] =>
+  messages.map(({ role, content }) => ({ role, text: textOfContent(content) }));
+
+const purposeOf = ({ model, messages }: Completion): FakeModelPurpose => {
+  if (isFakeReviewRequest(messages)) {
+    return "review";
+  }
+  if (isFakeStyleWriterRequest(messages)) {
+    return "style-writer";
+  }
+  if (model === fakeJudgeModel) {
+    return "judge";
+  }
+  return isFakeCompactionRequest(messages) ? "compaction" : "turn";
+};
+
+export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
+  options: LocalFakesOptions = {}
+) {
+  const { judgeVerdicts = [], reviewAnswers = [], summaryTokens } = options;
   const telegramMessages = yield* Queue.unbounded<FakeTelegramMessage>();
   const sentTelegramMessages: FakeTelegramMessage[] = [];
   const chatActions = fakeChatActions();
@@ -137,15 +180,19 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     return message;
   };
 
-  const answerOf = ({ model, messages }: Completion) => {
-    if (isFakeReviewRequest(messages)) {
+  const answerOf = (completion: Completion, purpose: FakeModelPurpose) => {
+    const { messages } = completion;
+    if (purpose === "review") {
       return answerReview(messages);
     }
-    if (isFakeStyleWriterRequest(messages)) {
+    if (purpose === "style-writer") {
       return fakeStyleWriterMessage(messages);
     }
-    if (model === fakeJudgeModel) {
+    if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");
+    }
+    if (purpose === "compaction") {
+      return fakeCompactionMessage(messages, summaryTokens);
     }
     return (
       fakeNotionFollowUp(messages) ??
@@ -162,7 +209,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     completion: Completion,
     modelRequest: ModelRequest
   ) => {
-    if (isAgentModelRequest(completion)) {
+    if (purposeOf(completion) === "turn") {
       newestAgentModelRequest = modelRequest;
     }
   };
@@ -178,7 +225,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     if (ownerText.startsWith(unavailableModelPrefix)) {
       return;
     }
-    const message = answerOf(completion);
+    const purpose = purposeOf(completion);
+    const message = answerOf(completion, purpose);
+    const usage = usageOf(purpose, options);
     modelCalls.push({
       model: completion.model,
       gatewayId: headerValue(request, "cf-aig-gateway-id"),
@@ -188,8 +237,11 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
       sessionAffinity: headerValue(request, "x-session-affinity"),
       lastUserMessage: ownerText,
       toolCalls: toolCallNamesOf(message),
+      purpose,
+      messages: modelMessagesOf(completion.messages),
+      usage,
     });
-    return message;
+    return { message, usage };
   };
 
   const answerChatCompletion = (
@@ -198,15 +250,16 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
-    const message = modelAnswerOf(
+    const answer = modelAnswerOf(
       request,
       completion,
       modelRequestOfChatCompletion(body)
     );
-    if (message === undefined) {
+    if (answer === undefined) {
       sendUnavailable(response);
       return;
     }
+    const { message, usage } = answer;
     sendJson(response, 200, {
       id: `fake-completion-${modelCalls.length}`,
       object: "chat.completion",
@@ -219,7 +272,11 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
           finish_reason: message.content === null ? "tool_calls" : "stop",
         },
       ],
-      usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
+      usage: {
+        prompt_tokens: usage.inputTokens,
+        completion_tokens: usage.outputTokens,
+        total_tokens: usage.inputTokens + usage.outputTokens,
+      },
     });
   };
 
@@ -231,12 +288,12 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
     const completion = chatCompletionOfMessages(
       Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body)
     );
-    const message = modelAnswerOf(
+    const answer = modelAnswerOf(
       request,
       completion,
       modelRequestOfAnthropic(body)
     );
-    if (message === undefined) {
+    if (answer === undefined) {
       sendUnavailable(response);
       return;
     }
@@ -246,7 +303,8 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes({
       anthropicMessageOf({
         id: `fake-message-${modelCalls.length}`,
         model: completion.model,
-        message,
+        message: answer.message,
+        usage: answer.usage,
       })
     );
   };

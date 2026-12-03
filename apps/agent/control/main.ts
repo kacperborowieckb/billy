@@ -2,6 +2,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { newestTracesLimit } from "../src/tracing/newest-traces-limit.ts";
 import { reviewSetCommand } from "./auto-review/review-set-command.ts";
 import {
   bundleTargets,
@@ -19,7 +20,6 @@ import {
 import { runEvalCommand } from "./eval/eval-command.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
 import { readFailures, renderFailures } from "./failures.ts";
-import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
 import {
   featureMapIsCurrent,
   featureMapPath,
@@ -37,8 +37,14 @@ import {
   operatorToken,
   renderAddedOwner,
 } from "./operator.ts";
-import { requestReply } from "./request.ts";
-import { readTrace, renderTrace } from "./trace.ts";
+import { request } from "./request-command.ts";
+import { checkTraceSelection } from "./trace-selection.ts";
+import {
+  readNewestTraces,
+  readTrace,
+  renderNewestTraces,
+  renderTrace,
+} from "./trace.ts";
 import { wranglerConfigPath } from "./workspace.ts";
 
 const doctor = Command.make("doctor", {}, () =>
@@ -143,16 +149,51 @@ const trace = Command.make(
       Flag.withDescription(
         "A Trace id, as the failures command prints it. Repeat the flag for more Traces."
       ),
-      Flag.atLeast(1)
+      Flag.atLeast(0)
+    ),
+    last: Flag.Int("last").pipe(
+      Flag.withSchema(
+        Schema.Int.pipe(
+          Schema.check(
+            Schema.isBetween({ minimum: 1, maximum: newestTracesLimit })
+          )
+        )
+      ),
+      Flag.withDescription(
+        "Show the newest n Traces of the Owner (1 to 50), newest last, in place of --trace."
+      ),
+      Flag.optional
+    ),
+    since: Flag.String("since").pipe(
+      Flag.withDescription(
+        "Show the Traces recorded after this ISO 8601 time, newest last (at most 50, the newest ones), in place of --trace. Use it with --last to take the newest n of them."
+      ),
+      Flag.optional
     ),
     url: Flag.String("url").pipe(
       Flag.withDescription("The Worker URL"),
       Flag.withDefault(localWorkerUrl)
     ),
   },
-  ({ owner: ownerId, trace: traceIds, url }) =>
+  ({ owner: ownerId, trace: traceIds, last, since, url }) =>
     Effect.gen(function* traceCommand() {
       const token = yield* operatorToken;
+      yield* checkTraceSelection({
+        traces: traceIds,
+        since: Option.getOrUndefined(since),
+        last: Option.getOrUndefined(last),
+      });
+      if (traceIds.length === 0) {
+        const newest = yield* readNewestTraces({
+          workerUrl: url,
+          token,
+          ownerId,
+          since: Option.getOrUndefined(since),
+          last: Option.getOrUndefined(last),
+        });
+        yield* Console.log(renderNewestTraces(newest));
+        return;
+      }
       for (const traceId of traceIds) {
         const answer = yield* readTrace({
           workerUrl: url,
@@ -165,125 +206,7 @@ const trace = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, it prints each step with its tool calls. A call shows its tool, connection, argument names, status, and a fixed failure code. MCP calls also show the Risk Class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
-  )
-);
-
-const request = Command.make(
-  "request",
-  {
-    contains: Flag.String("contains").pipe(
-      Flag.withDescription(
-        "Text that the reply must contain. Leave it out to only show what the agent sent, for example no send for small talk."
-      ),
-      Flag.optional
-    ),
-    message: Flag.String("message").pipe(
-      Flag.withDescription(
-        "The Owner's text message. Repeat the flag to send several messages in order."
-      ),
-      Flag.atLeast(0)
-    ),
-    waitForLaterMessage: Flag.Boolean("wait-for-later-message").pipe(
-      Flag.withDescription(
-        "When the last reply lacks the text, wait up to 100 seconds for a later message from the agent that contains it, for example a Reminder."
-      ),
-      Flag.withDefault(false)
-    ),
-    burst: Flag.Boolean("burst").pipe(
-      Flag.withDescription(
-        "Send every message at once, within the Quiet Gap, and wait for the one outcome of the Burst on the newest message."
-      ),
-      Flag.withDefault(false)
-    ),
-    forward: Flag.String("forward").pipe(
-      Flag.withDescription(
-        "Send this text as a forwarded message in one Burst with the last message, so that Turn is untrusted and the reviewer checks its changes."
-      ),
-      Flag.optional
-    ),
-    replyToPreviousReply: Flag.Boolean("reply-to-previous-reply").pipe(
-      Flag.withDescription(
-        "Send the last message as a reply to the first text message that the agent sent for the message before it, so the Telegram update has reply_to_message. It needs an earlier message that the agent answers with text, and no --burst."
-      ),
-      Flag.withDefault(false)
-    ),
-    review: Flag.Literals("review", scriptedReviewChoices).pipe(
-      Flag.withDescription(
-        "The answer of the fake reviewer to the next review. Repeat the flag, one for each review in order. After the last one, the fake reviewer uses its default answer."
-      ),
-      Flag.atLeast(0)
-    ),
-    failures: Flag.Boolean("failures").pipe(
-      Flag.withDescription(
-        "After the messages, print the failed Turns of the Owner through the Operator route, as the failures command does. A message that starts with 'model unavailable: ' makes the fake model answer HTTP 429."
-      ),
-      Flag.withDefault(false)
-    ),
-    modelRequest: Flag.Boolean("model-request").pipe(
-      Flag.withDescription(
-        "At the end, print the newest model request of the agent. It shows the model, the system text, and each row of the request. The rows are the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, and judge requests do not count."
-      ),
-      Flag.withDefault(false)
-    ),
-    mcp: Flag.Boolean("mcp").pipe(
-      Flag.withDescription(
-        "Start a fake MCP server, add the test-only MCP Connection for the Owner through the MCP Hub, and let the fake model find and read its tools. Use it with a message that starts with 'mcp: '."
-      ),
-      Flag.withDefault(false)
-    ),
-    mcpReworded: Flag.Boolean("mcp-reworded").pipe(
-      Flag.withDescription(
-        "After the Connections are added, the fake MCP server changes only the words of its tool descriptions. Use it with --mcp and a message that starts with 'mcp: ', to see the call run after one automatic re-pin."
-      ),
-      Flag.withDefault(false)
-    ),
-    approve: Flag.Boolean("approve").pipe(
-      Flag.withDescription(
-        "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
-      ),
-      Flag.withDefault(false)
-    ),
-    expireApprovals: Flag.Boolean("expire-approvals").pipe(
-      Flag.withDescription(
-        "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
-      ),
-      Flag.withDefault(false)
-    ),
-  },
-  ({
-    contains,
-    message,
-    waitForLaterMessage,
-    burst,
-    forward,
-    replyToPreviousReply,
-    mcp,
-    mcpReworded,
-    approve,
-    expireApprovals,
-    review,
-    failures: showFailures,
-    modelRequest,
-  }) =>
-    requestReply({
-      reviewAnswers: review.map(scriptedReviewOf),
-      approve,
-      expireApprovals,
-      failures: showFailures,
-      modelRequest,
-      forward: Option.getOrUndefined(forward),
-      replyToPreviousReply,
-      contains: Option.getOrUndefined(contains),
-      waitForLaterMessage,
-      burst,
-      mcp,
-      mcpReworded,
-      messages: message.length === 0 ? ["Hello agent"] : message,
-    }).pipe(Effect.flatMap(Console.log))
-).pipe(
-  Command.withDescription(
-    "Start the Worker locally with temporary storage, a fake Telegram API, and a fake model. Add an Owner, send a sample Telegram text message, and check that the last reply contains the text. No network."
+    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, or for the newest Traces of the Owner (--last, --since), it prints each step with its tool calls. A call shows its tool, connection, argument names, status, and a fixed failure code. MCP calls also show the Risk Class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 

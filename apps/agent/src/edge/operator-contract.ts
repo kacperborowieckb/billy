@@ -5,6 +5,7 @@ import {
   failedTurnKinds,
   failureKinds,
 } from "../personal-agent/storage-values.ts";
+import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
@@ -62,6 +63,19 @@ export const ReadTraceRequestSchema = Schema.Struct({
   ),
 });
 
+export const ListNewestTracesRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  since: Schema.optionalKey(IsoTimeSchema),
+  last: Schema.optionalKey(
+    Schema.NumberFromString.pipe(
+      Schema.check(
+        Schema.isInt(),
+        Schema.isBetween({ minimum: 1, maximum: newestTracesLimit })
+      )
+    )
+  ),
+});
+
 const TracedToolCallSkeletonSchema = Schema.Struct({
   name: Schema.String,
   failed: Schema.Boolean,
@@ -114,6 +128,14 @@ export const TraceSkeletonSchema = Schema.Struct({
 });
 
 export type TraceSkeletonAnswer = typeof TraceSkeletonSchema.Type;
+
+export const ListNewestTracesResponseSchema = Schema.Struct({
+  traces: Schema.Array(TraceSkeletonSchema),
+  truncated: Schema.Boolean,
+});
+
+export type ListNewestTracesResponse =
+  typeof ListNewestTracesResponseSchema.Type;
 
 export const DeliveryOfOwnerMessageRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),

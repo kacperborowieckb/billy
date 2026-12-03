@@ -1,0 +1,155 @@
+import { Console, Effect, Option } from "effect";
+import { Flag, Command } from "effect/cli";
+
+import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
+import { requestReply } from "./request.ts";
+
+export const request = Command.make(
+  "request",
+  {
+    contains: Flag.String("contains").pipe(
+      Flag.withDescription(
+        "Text that the reply must contain. Leave it out to only show what the agent sent, for example no send for small talk."
+      ),
+      Flag.optional
+    ),
+    message: Flag.String("message").pipe(
+      Flag.withDescription(
+        "The Owner's text message. Repeat the flag to send several messages in order."
+      ),
+      Flag.atLeast(0)
+    ),
+    waitForLaterMessage: Flag.Boolean("wait-for-later-message").pipe(
+      Flag.withDescription(
+        "When the last reply lacks the text, wait up to 100 seconds for a later message from the agent that contains it, for example a Reminder."
+      ),
+      Flag.withDefault(false)
+    ),
+    burst: Flag.Boolean("burst").pipe(
+      Flag.withDescription(
+        "Send every message at once, within the Quiet Gap, and wait for the one outcome of the Burst on the newest message."
+      ),
+      Flag.withDefault(false)
+    ),
+    forward: Flag.String("forward").pipe(
+      Flag.withDescription(
+        "Send this text as a forwarded message in one Burst with the last message, so that Turn is untrusted and the reviewer checks its changes."
+      ),
+      Flag.optional
+    ),
+    replyToPreviousReply: Flag.Boolean("reply-to-previous-reply").pipe(
+      Flag.withDescription(
+        "Send the last message as a reply to the first text message that the agent sent for the message before it, so the Telegram update has reply_to_message. It needs an earlier message that the agent answers with text, and no --burst."
+      ),
+      Flag.withDefault(false)
+    ),
+    review: Flag.Literals("review", scriptedReviewChoices).pipe(
+      Flag.withDescription(
+        "The answer of the fake reviewer to the next review. Repeat the flag, one for each review in order. After the last one, the fake reviewer uses its default answer."
+      ),
+      Flag.atLeast(0)
+    ),
+    failures: Flag.Boolean("failures").pipe(
+      Flag.withDescription(
+        "After the messages, print the failed Turns of the Owner through the Operator route, as the failures command does. A message that starts with 'model unavailable: ' makes the fake model answer HTTP 429."
+      ),
+      Flag.withDefault(false)
+    ),
+    traces: Flag.Boolean("traces").pipe(
+      Flag.withDescription(
+        "After the messages, print the newest 20 Traces of the Owner through the Operator route, as trace --last 20 does."
+      ),
+      Flag.withDefault(false)
+    ),
+    mcp: Flag.Boolean("mcp").pipe(
+      Flag.withDescription(
+        "Start a fake MCP server, add the test-only MCP Connection for the Owner through the MCP Hub, and let the fake model find and read its tools. Use it with a message that starts with 'mcp: '."
+      ),
+      Flag.withDefault(false)
+    ),
+    mcpReworded: Flag.Boolean("mcp-reworded").pipe(
+      Flag.withDescription(
+        "After the Connections are added, the fake MCP server changes only the words of its tool descriptions. Use it with --mcp and a message that starts with 'mcp: ', to see the call run after one automatic re-pin."
+      ),
+      Flag.withDefault(false)
+    ),
+    approve: Flag.Boolean("approve").pipe(
+      Flag.withDescription(
+        "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
+      ),
+      Flag.withDefault(false)
+    ),
+    historyTokens: Flag.Int("history-tokens").pipe(
+      Flag.withDescription(
+        "The input tokens that the fake model reports for each Turn call. Above compactionHistoryTokenLimit (30000), the Turn after the first starts a Compaction after its Delivery, and the command waits for the Compaction call and prints it. It needs at least two messages and no --burst."
+      ),
+      Flag.optional
+    ),
+    summaryTokens: Flag.Int("summary-tokens").pipe(
+      Flag.withDescription(
+        "The output tokens and the size of the Summary that the fake model answers to a Compaction call. Use a number above maxSummaryTokens to see the Summary refused. Use it with --history-tokens."
+      ),
+      Flag.optional
+    ),
+    modelRequest: Flag.Boolean("model-request").pipe(
+      Flag.withDescription(
+        "At the end, print the newest model request of the agent. It shows the model, the system text, and each row of the request. The rows are the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, judge, and Compaction requests do not count."
+      ),
+      Flag.withDefault(false)
+    ),
+    metrics: Flag.Boolean("metrics").pipe(
+      Flag.withDescription(
+        "After the messages, print the Operator metric data points that the local Worker wrote (the index, each blob, and each double). The local Worker sends them to the command in place of the Analytics Engine dataset."
+      ),
+      Flag.withDefault(false)
+    ),
+    expireApprovals: Flag.Boolean("expire-approvals").pipe(
+      Flag.withDescription(
+        "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
+      ),
+      Flag.withDefault(false)
+    ),
+  },
+  ({
+    contains,
+    message,
+    waitForLaterMessage,
+    burst,
+    forward,
+    replyToPreviousReply,
+    mcp,
+    mcpReworded,
+    approve,
+    expireApprovals,
+    historyTokens,
+    summaryTokens,
+    modelRequest,
+    metrics,
+    traces,
+    review,
+    failures: showFailures,
+  }) =>
+    requestReply({
+      historyTokens: Option.getOrUndefined(historyTokens),
+      summaryTokens: Option.getOrUndefined(summaryTokens),
+      modelRequest,
+      metrics,
+      traces,
+      reviewAnswers: review.map(scriptedReviewOf),
+      approve,
+      expireApprovals,
+      failures: showFailures,
+      forward: Option.getOrUndefined(forward),
+      replyToPreviousReply,
+      contains: Option.getOrUndefined(contains),
+      waitForLaterMessage,
+      burst,
+      mcp,
+      mcpReworded,
+      messages: message.length === 0 ? ["Hello agent"] : message,
+    }).pipe(Effect.flatMap(Console.log))
+).pipe(
+  Command.withDescription(
+    "Start the Worker locally with temporary storage, a fake Telegram API, and a fake model. Add an Owner, send a sample Telegram text message, and check that the last reply contains the text. No network."
+  )
+);

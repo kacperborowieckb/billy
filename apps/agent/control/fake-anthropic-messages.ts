@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+import type { FakeModelUsage } from "./fake-model-call.ts";
 
 const TextBlockSchema = Schema.Struct({
   type: Schema.Literal("text"),
@@ -103,10 +104,12 @@ export const anthropicMessageOf = ({
   id,
   model,
   message,
+  usage,
 }: {
   readonly id: string;
   readonly model: string;
   readonly message: unknown;
+  readonly usage: FakeModelUsage;
 }) => {
   const { content, tool_calls: toolCalls = [] } = Schema.decodeUnknownSync(
     FakeAssistantMessageSchema
@@ -127,6 +130,9 @@ export const anthropicMessageOf = ({
     ],
     stop_reason: toolCalls.length > 0 ? "tool_use" : "end_turn",
     stop_sequence: null,
-    usage: { input_tokens: 20, output_tokens: 5 },
+    usage: {
+      input_tokens: usage.inputTokens,
+      output_tokens: usage.outputTokens,
+    },
   };
 };

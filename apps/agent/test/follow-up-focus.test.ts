@@ -116,6 +116,10 @@ const focusText = "Ask if Anna answered";
 
 const followUpOf = (noteId: string, focus?: string) => ({
   callTool: setScheduleToolName,
+  ...(focus !== undefined &&
+  focus.length > defaultBehaviorConfig.followUpFocusMaxCharacters
+    ? { refusedInput: true as const }
+    : {}),
   input: {
     action: { _tag: "RunPrompt", prompt: "PROMPT-OF-THE-MODEL" },
     localDueTime: "2099-01-01T09:00",

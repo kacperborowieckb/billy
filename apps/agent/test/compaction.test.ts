@@ -18,10 +18,8 @@ import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { compactionBlockOf } from "../src/personal-agent/compaction-block.ts";
-import {
-  compactionInstructions,
-  summaryProseOf,
-} from "../src/personal-agent/compaction-prompt.ts";
+import { compactionInstructions } from "../src/personal-agent/compaction-instructions.ts";
+import { summaryProseOf } from "../src/personal-agent/compaction-prompt.ts";
 import {
   summaryEndLabel,
   summaryLabel,

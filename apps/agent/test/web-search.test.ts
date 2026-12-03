@@ -687,7 +687,6 @@ describe("the query and the results of a search", multiTurnTimeout, () => {
       telegramUserId: 9630,
       forwarded: true,
       steps: [
-        search(secretQuery, 50),
         search(secretQuery),
         { say: "One search waits for your Approval." },
       ],

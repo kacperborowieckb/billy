@@ -25,17 +25,47 @@ export const temporarySecrets = (): LocalWorkerSecrets => ({
 
 export interface LocalWorkerOptions {
   readonly main?: string;
+  readonly operatorMetricSinkUrl?: string;
   readonly vars: Readonly<Record<string, string | ModelRouteTable>>;
   readonly secrets: LocalWorkerSecrets;
 }
 
 const fakeAiWorkerName = "fake-ai";
+const fakeMetricsWorkerName = "fake-metrics";
 
-const workerInputsOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
+const workerInputsOf = ({
+  main,
+  operatorMetricSinkUrl,
+  vars,
+  secrets,
+}: LocalWorkerOptions) => {
   const { rawConfig } = experimental_readRawConfig({
     config: wranglerConfigPath,
   });
-  const { ai, ...localConfig } = rawConfig;
+  const { ai, analytics_engine_datasets: datasets, ...localConfig } = rawConfig;
+  const fakeMetricsServices =
+    operatorMetricSinkUrl === undefined
+      ? []
+      : (datasets ?? []).map(({ binding }: { readonly binding: string }) => ({
+          binding,
+          service: fakeMetricsWorkerName,
+          entrypoint: "FakeOperatorMetrics",
+        }));
+  const fakeMetricsWorkers =
+    operatorMetricSinkUrl === undefined
+      ? []
+      : [
+          {
+            config: {
+              name: fakeMetricsWorkerName,
+              main: "control/fake-metrics-worker.ts",
+              ...(rawConfig.compatibility_date === undefined
+                ? {}
+                : { compatibility_date: rawConfig.compatibility_date }),
+            },
+            vars: { METRICS_SINK_URL: operatorMetricSinkUrl },
+          },
+        ];
   const fakeAiServices =
     ai?.binding === undefined
       ? []
@@ -50,7 +80,7 @@ const workerInputsOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
     {
       config: {
         ...localConfig,
-        services: fakeAiServices,
+        services: [...fakeAiServices, ...fakeMetricsServices],
         ...(main === undefined ? {} : { main }),
       },
       vars: { ...rawConfig.vars, ...vars },
@@ -65,6 +95,7 @@ const workerInputsOf = ({ main, vars, secrets }: LocalWorkerOptions) => {
           : { compatibility_date: rawConfig.compatibility_date }),
       },
     },
+    ...fakeMetricsWorkers,
   ];
 };
 

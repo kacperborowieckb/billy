@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq, gt } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -253,6 +253,23 @@ const makeTurnTraces = (ownerId: OwnerId) =>
         .where(eq(turnTraces.sequence, sequence))
         .pipe(Effect.map((rows) => rows.map(toStoredTrace).at(0)));
 
+    const readNewest = ({
+      since,
+      limit,
+    }: {
+      readonly since: string | undefined;
+      readonly limit: number;
+    }) =>
+      database
+        .select()
+        .from(turnTraces)
+        .where(
+          since === undefined ? undefined : gt(turnTraces.recordedAt, since)
+        )
+        .orderBy(desc(turnTraces.sequence))
+        .limit(limit)
+        .pipe(Effect.map((rows) => rows.map(toStoredTrace).toReversed()));
+
     const sequencesForEvent = (eventId: string) =>
       database
         .select({ sequence: turnTraces.sequence })
@@ -275,6 +292,7 @@ const makeTurnTraces = (ownerId: OwnerId) =>
       read,
       readForEvent,
       readSequence,
+      readNewest,
       sequencesForEvent,
       readReplies,
     };
