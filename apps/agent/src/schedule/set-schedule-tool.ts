@@ -295,6 +295,7 @@ export const setScheduleTool = (
         ) {
           return yield* new ToolFailed({
             message: scheduleChangedSinceSetMessage,
+            reasonForOwner: "The Schedule changed after this was offered",
           });
         }
         if (!alreadySet) {

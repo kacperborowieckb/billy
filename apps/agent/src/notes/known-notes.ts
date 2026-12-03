@@ -9,6 +9,8 @@ export interface KnownNotesMessages {
   readonly readFailed: string;
 }
 
+export const noteDoesNotExistReasonForOwner = "The Note does not exist";
+
 export const knownNotesOf = Effect.fnUntraced(function* knownNotesOf(
   notes: Notes["Service"],
   noteIds: readonly string[],
@@ -25,6 +27,7 @@ export const knownNotesOf = Effect.fnUntraced(function* knownNotesOf(
   if (unknown.length > 0) {
     return yield* new ToolFailed({
       message: unknownNotesMessage(unknown, messages.consequence),
+      reasonForOwner: noteDoesNotExistReasonForOwner,
     });
   }
   return found;

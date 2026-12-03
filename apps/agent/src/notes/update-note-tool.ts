@@ -4,7 +4,7 @@ import { countOf, quoted } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { knownNotesOf } from "./known-notes.ts";
+import { knownNotesOf, noteDoesNotExistReasonForOwner } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteListText, noteText, openLoopText } from "./note-summary.ts";
 import {
@@ -99,6 +99,7 @@ const resolveUpdate = ({
     if (note === undefined) {
       return yield* new ToolFailed({
         message: unknownNotesMessage([noteId], "Nothing was changed."),
+        reasonForOwner: noteDoesNotExistReasonForOwner,
       });
     }
     return {

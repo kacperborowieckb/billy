@@ -8,6 +8,9 @@ export class ActiveScheduledTaskLimitReached extends Data.TaggedError(
   readonly limit: number;
 }> {}
 
+const scheduledTaskLimitReasonForOwner =
+  "There are already too many active Scheduled Tasks";
+
 const scheduledTaskLimitMessage = (limit: number) =>
   `The Owner already has ${limit} active Scheduled Tasks, which is the limit, so no Scheduled Task was set. Tell the Owner. Ask which Scheduled Task to cancel, then cancel it and set the new one.`;
 
@@ -20,7 +23,10 @@ export const refuseAtScheduledTaskLimit = <A, E, R>(
         error instanceof ActiveScheduledTaskLimitReached,
       ({ limit }) =>
         Effect.fail(
-          new ToolFailed({ message: scheduledTaskLimitMessage(limit) })
+          new ToolFailed({
+            message: scheduledTaskLimitMessage(limit),
+            reasonForOwner: scheduledTaskLimitReasonForOwner,
+          })
         )
     )
   );

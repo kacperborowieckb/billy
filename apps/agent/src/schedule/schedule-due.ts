@@ -6,6 +6,8 @@ import { nextOccurrence } from "../time/next-occurrence.ts";
 import type { RecurrenceRule } from "../time/recurrence-rule.ts";
 import type { Repeat } from "./schedule.ts";
 
+export const dueTimeHasPassedReasonForOwner = "The due time has already passed";
+
 export interface ScheduleDueRequest {
   readonly localDueTime?: string | undefined;
   readonly repeat?: RecurrenceRule | undefined;
@@ -48,6 +50,7 @@ export const resolveScheduleDue = Effect.fnUntraced(
     if (DateTime.isLessThanOrEqualTo(dueAt.value, now)) {
       return yield* new ToolFailed({
         message: messages.localDueTimeInThePast,
+        reasonForOwner: dueTimeHasPassedReasonForOwner,
       });
     }
     return Option.some<ScheduleDue>({

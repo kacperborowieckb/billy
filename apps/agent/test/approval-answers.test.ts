@@ -12,6 +12,7 @@ import {
   failedStatus,
   rejectedStatus,
 } from "../src/approval/approval-status.ts";
+import { genericFailureReasonForOwner } from "../src/model-gateway/tool-failed.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -469,21 +470,26 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForInboxDone(ownerId);
 
     const edited = fakeTelegram.edits[0]?.body.text ?? "";
-    expect(edited).toContain(failedStatus("The word list is full"));
+    expect(edited).toContain(failedStatus(genericFailureReasonForOwner));
+    expect(edited).not.toContain("The word list is full");
     expect(edited).not.toContain(doneStatus);
     expect(await firstApprovalOf(ownerId)).toMatchObject({
       state: "failed",
-      result: "The word list is full",
+      result: genericFailureReasonForOwner,
     });
     expect(await journalOf(ownerId, "ApprovalRun")).toEqual([
       expect.objectContaining({
         result: "failed",
-        reason: "The word list is full",
+        reason: genericFailureReasonForOwner,
       }),
     ]);
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      failedApprovedCallMessage("The word list is full")
+    const promptSentToModel = JSON.stringify(
+      fakeModel.doGenerateCalls.at(-1)?.prompt
     );
+    expect(promptSentToModel).toContain(
+      failedApprovedCallMessage(genericFailureReasonForOwner)
+    );
+    expect(promptSentToModel).toContain("The word list is full");
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
       "Keeping the word failed: the list is full."
     );

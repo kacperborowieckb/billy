@@ -81,7 +81,10 @@ const resolveClose = (notes: NoteToolServices["notes"], eventId: string) =>
       note === undefined ||
       (note.openLoop?._tag !== "Open" && !closedAlready)
     ) {
-      return yield* new ToolFailed({ message: noOpenLoopMessage(noteId) });
+      return yield* new ToolFailed({
+        message: noOpenLoopMessage(noteId),
+        reasonForOwner: "The Open Loop is already closed or does not exist",
+      });
     }
     return { note, reason };
   });

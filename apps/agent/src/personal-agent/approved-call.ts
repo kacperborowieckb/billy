@@ -17,6 +17,7 @@ import type {
   AnsweredServerQuestion,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
+import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
@@ -45,13 +46,11 @@ const failedOutcomeOf = (
   if (unconfirmed === true) {
     return { result: "unconfirmed" };
   }
-  return reasonForOwner === undefined
-    ? failedRun(redact(message))
-    : {
-        result: "failed",
-        reason: redact(reasonForOwner),
-        detailForModel: redact(message),
-      };
+  return {
+    result: "failed",
+    reason: redact(reasonForOwner ?? genericFailureReasonForOwner),
+    detailForModel: redact(message),
+  };
 };
 
 const mainConversationToolsWith = Effect.fnUntraced(
