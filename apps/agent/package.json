@@ -5,7 +5,8 @@
   "scripts": {
     "control": "node control/main.ts",
     "types": "wrangler types",
-    "migrations:generate": "drizzle-kit generate --config drizzle.directory.config.ts && drizzle-kit generate --config drizzle.personal-agent.config.ts",
+    "migrations:generate": "node control/main.ts migrations generate",
+    "migrations:rebase": "node control/main.ts migrations rebase",
     "typecheck": "wrangler types --check && tsc --project tsconfig.json && tsc --project control/tsconfig.json",
     "test": "vitest run",
     "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control mcp-flow && pnpm control bundle",
