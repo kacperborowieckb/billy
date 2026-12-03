@@ -1,3 +1,4 @@
+import type { DateTime, Option } from "effect";
 import { Effect } from "effect";
 
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
@@ -50,6 +51,7 @@ export interface McpToolServices {
   readonly draftServerQuestion: (
     request: CallDraftRequest
   ) => Effect.Effect<DraftApproval>;
+  readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone>>;
   readonly journal: Journal["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];

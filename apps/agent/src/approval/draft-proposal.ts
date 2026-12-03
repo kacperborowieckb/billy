@@ -197,18 +197,20 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   if (riskClass === "read" || riskClass === "blocked") {
     return yield* refusedWith(unchangingActionRefusal);
   }
-  const { summary, ownerSummary, expectedFingerprint } = yield* checkedCallOf({
-    tool,
-    summaryOf: tool.actionSummaryOf,
-    input,
-    trustLevel: drafting.trustLevel,
-    sourceConnections: drafting.sourceConnections,
-  }).pipe(Effect.mapError(({ reason }) => refusedWith(notMade(reason))));
+  const { summary, shortLine, ownerSummary, expectedFingerprint } =
+    yield* checkedCallOf({
+      tool,
+      summaryOf: tool.actionSummaryOf,
+      input,
+      trustLevel: drafting.trustLevel,
+      sourceConnections: drafting.sourceConnections,
+    }).pipe(Effect.mapError(({ reason }) => refusedWith(notMade(reason))));
   return {
     action: {
       toolName,
       frozenInput: input,
       summary,
+      ...(shortLine === undefined ? {} : { shortLine }),
       ...(ownerSummary === undefined ? {} : { ownerSummary }),
       ...(expectedFingerprint === undefined ? {} : { expectedFingerprint }),
       riskClass,

@@ -4,13 +4,14 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
+import { mcpToolServicesOf } from "./owner-message-tools.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
 
 export const sideSessionMcpTools = (
   eventId: string,
-  { mcp, journal, progress, redactor, behavior }: OwnerMessageToolServices
+  toolServices: OwnerMessageToolServices
 ) => {
-  const services = { ...mcp, journal, progress, redactor, behavior };
+  const services = mcpToolServicesOf(toolServices);
   return {
     [findMcpToolsToolName]: findMcpToolsTool(services, eventId),
     [callMcpToolToolName]: callMcpToolTool(services, eventId, "SideSession"),

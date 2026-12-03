@@ -142,8 +142,15 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
       Effect.map(Option.map((text) => redactor.redact(text))),
       Effect.map(Option.filter(fitsOneApprovalRow))
     );
+  const shortLine = yield* tool
+    .shortLineOf(input)
+    .pipe(
+      Effect.map(Option.map((text) => redactor.redact(text))),
+      Effect.map(Option.filter(fitsOneApprovalRow))
+    );
   return {
     summary: shownSummary,
+    shortLine: Option.getOrUndefined(shortLine),
     ownerSummary: Option.getOrUndefined(ownerSummary),
     expectedFingerprint: tool.expectedFingerprintOf(input),
   };

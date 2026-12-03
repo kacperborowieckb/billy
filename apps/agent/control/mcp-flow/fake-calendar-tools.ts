@@ -39,6 +39,24 @@ export const fakeCalendarTools: readonly FakeMcpTool[] = [
     annotations: { readOnlyHint: true, destructiveHint: false },
   },
   {
+    name: "create_event",
+    description: "Creates a calendar event.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: text,
+        summary: text,
+        startTime: text,
+        endTime: text,
+        timeZone: text,
+        attendeeEmails: texts,
+        notificationLevel: text,
+      },
+      required: ["summary", "startTime", "endTime"],
+    },
+    annotations: changing,
+  },
+  {
     name: "update_event",
     description: "Updates a calendar event.",
     inputSchema: eventSchema(

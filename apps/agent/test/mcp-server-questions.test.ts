@@ -649,7 +649,7 @@ describe(
 
       const header = fakeTelegram.sent.at(-1)?.body.text;
       expect(header).toBe(
-        `This waits for your answer:\nGoogle Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\nGoogle Calendar asks: "Delete the event Lunch with Ana?"`
+        `This waits for your answer:\nGoogle Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\nGoogle Calendar asks: "Delete the event Lunch with Ana?"`
       );
       expect(header).not.toContain(dentist);
     });

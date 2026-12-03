@@ -99,6 +99,7 @@ describe("the choice Proposal migration", () => {
         proposal: null,
         selected_choice: null,
         risk_class: null,
+        short_line: null,
       }))
     );
     expect(broken).toBe("refused");

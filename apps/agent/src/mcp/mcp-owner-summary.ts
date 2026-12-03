@@ -1,8 +1,9 @@
 import { Clock, Effect, Option, Schema } from "effect";
+import type { DateTime } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import type { McpApprovalRead } from "./mcp-approval-read.ts";
-import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
+import { mcpShownLineOf } from "./mcp-approval-summary.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpChangeSummaryOf, shownMcpChangesIn } from "./mcp-change-summary.ts";
@@ -30,6 +31,7 @@ const decodeText = Schema.decodeUnknownOption(Schema.NonEmptyString);
 
 interface SummarizedCall<Read extends McpApprovalRead> {
   readonly entry: McpCatalogEntry;
+  readonly ownerZone: Option.Option<DateTime.TimeZone>;
   readonly input: McpCallInput;
   readonly read: Read;
   readonly readOf: (
@@ -40,11 +42,20 @@ interface SummarizedCall<Read extends McpApprovalRead> {
 const codeSummaryOf = ({
   entry,
   input,
-}: Pick<SummarizedCall<McpApprovalRead>, "entry" | "input">) =>
-  mcpApprovalSummaryOf(entry, input.tool, input.arguments ?? {});
+  ownerZone,
+}: Pick<SummarizedCall<McpApprovalRead>, "entry" | "input" | "ownerZone">) =>
+  mcpShownLineOf({
+    entry,
+    toolName: input.tool,
+    args: input.arguments ?? {},
+    ownerZone,
+  });
 
 const unreadSummaryOf = (
-  call: Pick<SummarizedCall<McpApprovalRead>, "entry" | "input" | "read">
+  call: Pick<
+    SummarizedCall<McpApprovalRead>,
+    "entry" | "input" | "ownerZone" | "read"
+  >
 ) => {
   const { entry, read } = call;
   const summary = codeSummaryOf(call);
@@ -184,6 +195,7 @@ const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
         ? codeSummaryOf(call)
         : codeSummaryOf({
             entry,
+            ownerZone: call.ownerZone,
             input: {
               ...input,
               arguments: {
@@ -244,7 +256,8 @@ export const mcpOwnerSummaryOf = Effect.fnUntraced(function* mcpOwnerSummaryOf(
           arguments: args,
         })
       : Effect.succeed(Option.none<string>());
-  const call = { entry, input, read, readOf };
+  const ownerZone = yield* services.ownerTimeZone;
+  const call = { entry, ownerZone, input, read, readOf };
   return Option.some(
     yield* readSummaryOf(call).pipe(
       Effect.catchDefect((defect) =>

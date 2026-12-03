@@ -4,6 +4,7 @@ import { Console, Effect } from "effect";
 
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import {
+  fakeCalendarCreatePrefix,
   fakeCalendarDeletePrefix,
   fakeCalendarReadPrefix,
 } from "./fake-calendar-model.ts";
@@ -46,6 +47,25 @@ const rejectedDelete = Effect.fnUntraced(function* rejectedDelete(
   );
 });
 
+const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
+  run: FlowRun,
+  title: string,
+  line: string
+) {
+  const { owner } = run;
+  const approval = yield* approvalRequestOf(
+    run,
+    `${fakeCalendarCreatePrefix}${title}`,
+    line
+  );
+  yield* owner.press(approval, "Reject");
+  yield* expectText(
+    "Reject of the calendar create",
+    yield* owner.nextEdit("Reject of the calendar create"),
+    "Rejected"
+  );
+});
+
 const approvedCalendarRead = Effect.fnUntraced(function* approvedCalendarRead(
   run: FlowRun
 ) {
@@ -84,7 +104,7 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
   function* calendarLinesNameTheEvent(run: FlowRun) {
     const { displayName } = calendarCatalogEntry;
     const lineOf = (eventId: string) =>
-      `${displayName}: delete event "${eventId}" on calendar "${fakeCalendarTeamId}"`;
+      `${displayName}: delete "${eventId}" on "${fakeCalendarTeamId}"`;
     const unreadLineOf = (eventId: string) =>
       `${lineOf(eventId)} (code could not read the event name)`;
 
@@ -98,10 +118,18 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
     yield* rejectedDelete(
       run,
       planning,
-      `${displayName}: delete event "Team planning, Fri 4 Dec" on calendar "${fakeCalendarTeamId}" (name and time from ${displayName})`
+      `${displayName}: delete "Team planning, Fri 4 Dec" on "${fakeCalendarTeamId}" (name and time from ${displayName})`
     );
     yield* rejectedDelete(run, unknownEventId, unreadLineOf(unknownEventId));
     yield* expectCalendarCalls(run, [planning, planning, unknownEventId]);
+    yield* rejectedCreate(
+      run,
+      "Gym",
+      `${displayName}: create "Gym" Thu 3 Dec 08:00-10:00 on "${fakeCalendarTeamId}", guests "ana@example.com"`
+    );
+    yield* Console.log(
+      "A create shows its Short line: short words and the time as the input has it."
+    );
     yield* Console.log(
       "Code read each event on the calendar of the call, and the fake calendar server deleted nothing."
     );

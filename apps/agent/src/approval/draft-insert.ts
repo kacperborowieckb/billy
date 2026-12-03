@@ -36,6 +36,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly frozenInput: unknown;
   readonly summary: string;
   readonly riskClass: RiskClass;
+  readonly shortLine?: string | undefined;
   readonly ownerSummary?: string | undefined;
   readonly expectedFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
@@ -86,6 +87,7 @@ const kindColumnsOf = (request: DraftRequest) => {
     toolName: request.toolName,
     frozenInput: encodeFrozenInput(request.frozenInput),
     summary: request.summary,
+    shortLine: request.shortLine ?? null,
     ownerSummary: request.ownerSummary ?? null,
     expectedFingerprint: request.expectedFingerprint ?? null,
     riskClass: request.riskClass,

@@ -6,13 +6,13 @@ import { asUnknownOutcome } from "../approval/approval-answering.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import {
   approvalSummaryOf,
-  ownerSummaryOf,
+  shownLinesOf,
 } from "../approval/approval-summary.ts";
 import type {
   ApprovalSummaryOf,
   InputApprovalSummary,
-  InputOwnerSummary,
-  OwnerSummaryOf,
+  ShownLineDefinitions,
+  ShownLines,
 } from "../approval/approval-summary.ts";
 import { riskClassified } from "../approval/risk-class.ts";
 import type {
@@ -56,12 +56,11 @@ export interface RunObservers {
   readonly denied: DeniedRunObserver | undefined;
 }
 
-export interface AgentTool extends GatedTool, ChangeReport {
+export interface AgentTool extends GatedTool, ChangeReport, ShownLines {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
   readonly actionSummaryOf: ApprovalSummaryOf;
-  readonly ownerSummaryOf: OwnerSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
   readonly storedInputOf: (input: unknown) => Effect.Effect<JSONValue>;
@@ -189,7 +188,8 @@ export type {
 } from "./tool-call.ts";
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
-  Partial<ChangeReport> & {
+  Partial<ChangeReport> &
+  ShownLineDefinitions<Input> & {
     readonly description: string;
     readonly inputSchema: FlexibleSchema<Input>;
     readonly marksItsWorkUntrusted?: InputCheck<Input>;
@@ -200,7 +200,6 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
     readonly actionInput?: InputChoice<Input>;
-    readonly ownerSummary?: InputOwnerSummary<Input>;
     readonly codeWrittenInput?: (input: Input) => Input;
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
@@ -378,7 +377,7 @@ export const agentTool = <Input, Output>(
     actionSummaryOf: approvalSummaryOf(
       definition.actionSummary ?? definition.approvalSummary
     ),
-    ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
+    ...shownLinesOf(definition),
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),

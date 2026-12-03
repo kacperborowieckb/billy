@@ -22,6 +22,7 @@
     {
       "name": "create_event",
       "summary": "create event {summary} from {startTime} to {endTime}[ on calendar {calendarId}][, invites {attendees.email|attendeeEmails}][, notifications: {notificationLevel}]",
+      "shortSummary": "create {summary} {range:startTime-endTime@timeZone}[ on {calendarId}][, guests {attendees.email|attendeeEmails}][, notify {notificationLevel}]",
       "send": {
         "_tag": "WhenTextMatches",
         "rules": [
@@ -47,14 +48,19 @@
     {
       "name": "delete_event",
       "summary": "delete event {eventId}[ on calendar {calendarId}][, notifications: {notificationLevel}]",
+      "shortSummary": "delete {eventId}[ on {calendarId}][, notify {notificationLevel}]",
       "deletion": {
         "_tag": "Always"
       },
       "approvalRead": {
         "_tag": "Name",
         "readTool": "get_event",
-        "readArgumentOf": { "eventId": "eventId" },
-        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "readArgumentOf": {
+          "eventId": "eventId"
+        },
+        "optionalReadArgumentOf": {
+          "calendarId": "calendarId"
+        },
         "nameField": "summary",
         "whenField": "start",
         "targetArgument": "eventId",
@@ -93,14 +99,19 @@
     {
       "name": "respond_to_event",
       "summary": "respond {responseStatus} to event {eventId}[ on calendar {calendarId}][, comment {responseComment}][, notifications: {notificationLevel}]",
+      "shortSummary": "respond {responseStatus} to {eventId}[ on {calendarId}][, comment {responseComment}][, notify {notificationLevel}]",
       "send": {
         "_tag": "Always"
       },
       "approvalRead": {
         "_tag": "Name",
         "readTool": "get_event",
-        "readArgumentOf": { "eventId": "eventId" },
-        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "readArgumentOf": {
+          "eventId": "eventId"
+        },
+        "optionalReadArgumentOf": {
+          "calendarId": "calendarId"
+        },
         "nameField": "summary",
         "whenField": "start",
         "targetArgument": "eventId",
@@ -130,6 +141,7 @@
     {
       "name": "update_event",
       "summary": "update event {eventId}[ on calendar {calendarId}][, title {summary}][, start {startTime}][, end {endTime}][, invites {addedAttendees.email|addedAttendeeEmails}][, removes {removedAttendeeEmails}][, notifications: {notificationLevel}]",
+      "shortSummary": "update {eventId}[ on {calendarId}][, title {summary}][, start {time:startTime@timeZone}][, end {time:endTime@timeZone}][, add guests {addedAttendees.email|addedAttendeeEmails}][, remove guests {removedAttendeeEmails}][, notify {notificationLevel}]",
       "send": {
         "_tag": "WhenTextMatches",
         "rules": [
@@ -154,8 +166,12 @@
       "approvalRead": {
         "_tag": "Name",
         "readTool": "get_event",
-        "readArgumentOf": { "eventId": "eventId" },
-        "optionalReadArgumentOf": { "calendarId": "calendarId" },
+        "readArgumentOf": {
+          "eventId": "eventId"
+        },
+        "optionalReadArgumentOf": {
+          "calendarId": "calendarId"
+        },
         "nameField": "summary",
         "whenField": "start",
         "targetArgument": "eventId",

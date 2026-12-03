@@ -18,6 +18,7 @@ export const ProposedActionSchema = Schema.Struct({
   toolName: Schema.String,
   frozenInput: Schema.Unknown,
   summary: Schema.String,
+  shortLine: Schema.optionalKey(Schema.String),
   ownerSummary: Schema.optionalKey(Schema.String),
   expectedFingerprint: Schema.optionalKey(Schema.String),
   riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
