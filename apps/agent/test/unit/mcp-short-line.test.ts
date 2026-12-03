@@ -276,6 +276,18 @@ describe("the local times of a Short line", () => {
     );
   });
 
+  it("keeps the named zone beside a time that has a fraction of a second", () => {
+    expect(
+      rangeOf({
+        startTime: "2026-12-03T08:00:00.500Z",
+        endTime: "2026-12-03T10:00:00Z",
+        extra: { timeZone: "America/New_York" },
+      })
+    ).toBe(
+      'Google Calendar: create "Gym" "2026-12-03T08:00:00.500Z" America/New_York - Thu 3 Dec 05:00 America/New_York'
+    );
+  });
+
   it("shows an unknown zone beside a time with an offset", () => {
     expect(
       rangeOf({
@@ -322,6 +334,45 @@ describe("a time mark over a list", () => {
         })
       )
     ).toBe("Test server: plan Thu 3 Dec 08:00 and 1 more");
+  });
+});
+
+describe("a time range over two lists", () => {
+  it("counts the start list and the end list apart", () => {
+    const entry = mcpCatalogEntryOf({
+      catalogId: "test_server",
+      displayName: "Test server",
+      description: "A test server.",
+      serverUrl: "https://example.com/mcp",
+      tools: [
+        {
+          name: "plan",
+          riskClass: "needsApproval",
+          summary: "plan from {starts} to {ends}",
+          shortSummary: "plan {range:starts-ends}",
+        },
+      ],
+    });
+
+    expect(
+      Option.getOrUndefined(
+        mcpShortLineOf({
+          entry,
+          toolName: "plan",
+          args: {
+            starts: ["2026-12-03T08:00:00", "2026-12-04T08:00:00"],
+            ends: [
+              "2026-12-03T10:00:00",
+              "2026-12-04T10:00:00",
+              "2026-12-05T10:00:00",
+            ],
+          },
+          ownerZone: warsaw,
+        })
+      )
+    ).toBe(
+      "Test server: plan Thu 3 Dec 08:00-10:00 (starts and 1 more, ends and 2 more)"
+    );
   });
 });
 

@@ -173,21 +173,20 @@ const markedPlaceholderOf = (
     );
   }
   if (placeholder._tag === "Range") {
+    const text = shownTimeRangeText(
+      {
+        from: firstValueAt(args, placeholder.from),
+        to: firstValueAt(args, placeholder.to),
+      },
+      settings(placeholder.zoneField),
+      asInput
+    );
+    const startCount = countOf(valuesAt(args, placeholder.from.split(".")));
+    const endCount = countOf(valuesAt(args, placeholder.to.split(".")));
     return Option.some(
-      withOthers(
-        shownTimeRangeText(
-          {
-            from: firstValueAt(args, placeholder.from),
-            to: firstValueAt(args, placeholder.to),
-          },
-          settings(placeholder.zoneField),
-          asInput
-        ),
-        Math.max(
-          countOf(valuesAt(args, placeholder.from.split("."))),
-          countOf(valuesAt(args, placeholder.to.split(".")))
-        )
-      )
+      startCount === endCount
+        ? withOthers(text, startCount)
+        : `${text} (${withOthers("starts", startCount)}, ${withOthers("ends", endCount)})`
     );
   }
   return Option.none();

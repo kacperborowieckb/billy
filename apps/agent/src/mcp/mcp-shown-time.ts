@@ -189,13 +189,31 @@ const withLabel = (text: string, label: string | undefined) =>
 const fullTextOf = ({ date, time, label }: ShownTime) =>
   withLabel(time === undefined ? date : `${date} ${time}`, label);
 
+const zoneLabelOf = ({ ownerZone, zoneName }: TimeSettings) => {
+  const named = namedZoneOf(zoneName);
+  if (Option.isSome(named)) {
+    return sameZone(named.value, ownerZone)
+      ? undefined
+      : DateTime.zoneToString(named.value);
+  }
+  return shownZoneName(zoneName);
+};
+
+const unplacedTextOf = (
+  value: unknown,
+  settings: TimeSettings,
+  asInput: (value: unknown) => string
+) => withLabel(asInput(value), zoneLabelOf(settings));
+
 export const shownTimeText = (
   value: unknown,
   settings: TimeSettings,
   asInput: (value: unknown) => string
 ) => {
   const shown = shownTimeOf(value, settings);
-  return shown === undefined ? asInput(value) : fullTextOf(shown);
+  return shown === undefined
+    ? unplacedTextOf(value, settings, asInput)
+    : fullTextOf(shown);
 };
 
 export const shownTimeRangeText = (
@@ -214,6 +232,8 @@ export const shownTimeRangeText = (
     return withLabel(`${first.date} ${first.time}-${second.time}`, first.label);
   }
   const textOf = (shown: ShownTime | undefined, value: unknown) =>
-    shown === undefined ? asInput(value) : fullTextOf(shown);
+    shown === undefined
+      ? unplacedTextOf(value, settings, asInput)
+      : fullTextOf(shown);
   return `${textOf(first, from)} - ${textOf(second, to)}`;
 };
