@@ -1,4 +1,5 @@
-import { Data, Duration, Effect, Schema } from "effect";
+import type { Duration } from "effect";
+import { Data, Effect, Schema } from "effect";
 
 import { DeliveryOfOwnerMessageSchema } from "../src/edge/operator-contract.ts";
 import type { DeliveryOfOwnerMessage } from "../src/edge/operator-contract.ts";
@@ -45,7 +46,19 @@ const readDelivery = Effect.fnUntraced(function* readDelivery({
   )(body);
 });
 
-export const settledDelivery = Effect.fnUntraced(function* settledDelivery({
+const pollUntilSettled = Effect.fnUntraced(function* pollUntilSettled(
+  message: Parameters<typeof readDelivery>[0]
+) {
+  for (;;) {
+    const delivery: DeliveryOfOwnerMessage = yield* readDelivery(message);
+    if (delivery.outcome !== "pending") {
+      return delivery;
+    }
+    yield* Effect.sleep(pollInterval);
+  }
+});
+
+export const settledDelivery = ({
   timeout,
   ...message
 }: {
@@ -54,24 +67,19 @@ export const settledDelivery = Effect.fnUntraced(function* settledDelivery({
   readonly ownerId: string;
   readonly messageId: number;
   readonly timeout: Duration.Input;
-}) {
-  const deadline = Duration.toMillis(timeout);
-  let waitedMillis = 0;
-  for (;;) {
-    const delivery: DeliveryOfOwnerMessage = yield* readDelivery(message);
-    if (delivery.outcome !== "pending") {
-      return delivery;
-    }
-    if (waitedMillis >= deadline) {
-      return yield* new DeliveryNotSettled({
-        messageId: message.messageId,
-        waited: timeout,
-      });
-    }
-    yield* Effect.sleep(pollInterval);
-    waitedMillis += Duration.toMillis(pollInterval);
-  }
-});
+}) =>
+  pollUntilSettled(message).pipe(
+    Effect.timeoutOrElse({
+      duration: timeout,
+      orElse: () =>
+        Effect.fail(
+          new DeliveryNotSettled({
+            messageId: message.messageId,
+            waited: timeout,
+          })
+        ),
+    })
+  );
 
 export const partitionByDelivery = <Message extends { messageId?: number }>(
   arrived: readonly Message[],

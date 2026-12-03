@@ -84,7 +84,7 @@ const openLoopLinesOf = (systemText: string) => {
   const blankLineIndex = lines.indexOf("");
   const section =
     blankLineIndex === -1 ? lines : lines.slice(0, blankLineIndex);
-  return section.filter((line) => line.startsWith("- "));
+  return section.filter((line) => /^- \S+ \(/u.test(line));
 };
 
 const briefSummaryOf = (systemText: string, openLoopCount: number) => {
