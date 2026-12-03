@@ -4,6 +4,8 @@ import { Console, Effect } from "effect";
 
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import {
+  fakeCalendarBatchEvents,
+  fakeCalendarBatchMessage,
   fakeCalendarCreatePrefix,
   fakeCalendarDeletePrefix,
   fakeCalendarReadPrefix,
@@ -135,3 +137,65 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
     );
   }
 );
+
+export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
+  run: FlowRun
+) {
+  const { owner } = run;
+  yield* owner.say(fakeCalendarBatchMessage);
+  yield* owner.nextMessage("calendar reply");
+  const batch = yield* owner.nextMessage("calendar Batch");
+  yield* expectText("calendar Batch", batch, "These wait for your Approval:");
+  for (const [index, { summary }] of fakeCalendarBatchEvents.entries()) {
+    yield* expectText(
+      "calendar Batch",
+      batch,
+      `${index + 1}. ${calendarCatalogEntry.displayName}: create "${summary}"`
+    );
+  }
+  const labels = (batch.buttons ?? []).map(({ text }) => text);
+  yield* flowCheck(
+    "calendar Batch buttons",
+    isDeepStrictEqual(labels, ["Approve all", "Reject all", "Details"]),
+    `the buttons are ${JSON.stringify(labels)}`
+  );
+  const before = yield* callsOf(run, "create_event");
+  yield* flowCheck(
+    "calendar Batch before the tap",
+    before.every(({ arguments: args }) => !isNewEvent(args)),
+    "the server got a create call before the tap"
+  );
+
+  yield* owner.press(batch, "Approve all");
+  const edit = yield* owner.nextEdit("Approve all of the calendar Batch");
+  for (const [index, { summary }] of fakeCalendarBatchEvents.entries()) {
+    yield* expectText(
+      "calendar Batch states",
+      edit,
+      `${index + 1}. Done: ${calendarCatalogEntry.displayName}: create "${summary}"`
+    );
+  }
+  yield* owner.nextMessage("one reply after the calendar Batch");
+  const created = (yield* callsOf(run, "create_event")).filter(
+    ({ arguments: args }) => isNewEvent(args)
+  );
+  yield* flowCheck(
+    "calendar Batch calls",
+    isDeepStrictEqual(
+      created.map(
+        ({ arguments: args }) => (args as { summary?: string }).summary
+      ),
+      fakeCalendarBatchEvents.map(({ summary }) => summary)
+    ),
+    `the server got ${JSON.stringify(created)}`
+  );
+  yield* Console.log(
+    "One tap ran the five calls in order, each line shows its state, and Billy sent one reply."
+  );
+});
+
+const isNewEvent = (args: unknown) =>
+  typeof args === "object" &&
+  args !== null &&
+  "summary" in args &&
+  fakeCalendarBatchEvents.some(({ summary }) => summary === args.summary);

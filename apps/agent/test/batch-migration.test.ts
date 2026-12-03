@@ -1,0 +1,114 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { sql } from "drizzle-orm";
+import { Effect, Layer } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { pendingApprovals } from "../src/approval/pending-approvals-schema.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
+import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { addOwner } from "./telegram-requests.ts";
+
+const batchMigration = "20261203153244_batch_approvals";
+
+const migrationsBefore = Object.fromEntries(
+  Object.entries(personalAgentMigrations.migrations).filter(
+    ([name]) => name < batchMigration
+  )
+);
+
+const seededBefore = (storage: DurableObjectStorage) =>
+  Effect.runPromise(
+    Effect.gen(function* seedEffect() {
+      const { database } = yield* AgentStorage;
+      yield* database.run(
+        sql`INSERT INTO pending_approvals (pending_approval_id, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, channel_message_id, origin) VALUES ('approval', 1, 'turn', 'call-1', 'send_text', '{"a":1}', 'Send', 'owner', 'pending', '2026-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z', '7', '{"_tag":"OwnerMessageBurst"}')`
+      );
+      yield* database.run(
+        sql`INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, state, created_at, expires_at, proposal) VALUES ('proposal', 'choice_proposal', 2, 'turn', 'call-2', 'pending', '2026-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z', '{"choices":[]}')`
+      );
+    }).pipe(
+      Effect.provide(
+        AgentStorage.layer(storage, { migrations: migrationsBefore }).pipe(
+          Layer.orDie
+        )
+      )
+    )
+  );
+
+const insertAfterMigration = (
+  storage: DurableObjectStorage,
+  values: typeof pendingApprovals.$inferInsert
+) =>
+  Effect.runPromise(
+    AgentStorage.pipe(
+      Effect.flatMap(({ database }) =>
+        database.insert(pendingApprovals).values(values)
+      ),
+      Effect.provide(AgentStorage.layer(storage).pipe(Layer.orDie)),
+      Effect.match({
+        onFailure: () => "refused",
+        onSuccess: () => "stored",
+      })
+    )
+  );
+
+const batchRow = (pendingApprovalId: string, position: number) =>
+  ({
+    pendingApprovalId,
+    kind: "batch",
+    position,
+    turnEventId: "turn",
+    toolCallId: `call-${position}`,
+    state: "pending",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    expiresAt: "2100-01-01T00:00:00.000Z",
+    proposal: '{"choices":[{"name":"Batch","actions":[]}]}',
+  }) satisfies typeof pendingApprovals.$inferInsert;
+
+describe("the Batch migration", () => {
+  it("keeps every stored Pending Approval, stores a Batch, and refuses a Batch with no calls or with a tool", async () => {
+    const agent = await personalAgentFor(
+      env.PERSONAL_AGENT,
+      OwnerIdSchema.make(await addOwner(8891))
+    );
+
+    const result = await runInDurableObject(agent, async (_instance, state) => {
+      const rowsNow = () =>
+        state.storage.sql
+          .exec(
+            "SELECT pending_approval_id, kind, state, tool_name FROM pending_approvals ORDER BY position"
+          )
+          .toArray();
+      await seededBefore(state.storage);
+      const before = rowsNow();
+      const stored = await insertAfterMigration(
+        state.storage,
+        batchRow("batch", 3)
+      );
+      const withoutCalls = await insertAfterMigration(state.storage, {
+        ...batchRow("empty", 4),
+        proposal: null,
+      });
+      const withTool = await insertAfterMigration(state.storage, {
+        ...batchRow("tooled", 5),
+        toolName: "send_text",
+      });
+      return { before, stored, withoutCalls, withTool, after: rowsNow() };
+    });
+
+    expect(result.stored).toBe("stored");
+    expect(result.withoutCalls).toBe("refused");
+    expect(result.withTool).toBe("refused");
+    expect(result.after).toEqual([
+      ...result.before,
+      {
+        pending_approval_id: "batch",
+        kind: "batch",
+        state: "pending",
+        tool_name: null,
+      },
+    ]);
+  });
+});

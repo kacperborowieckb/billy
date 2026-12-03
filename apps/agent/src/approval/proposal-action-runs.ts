@@ -7,7 +7,7 @@ import type { ApprovalRunRecord } from "./approval-answering.ts";
 import { runRecordOf, outcomeResultText } from "./approval-run-record.ts";
 import {
   hasEndedRun,
-  isChoiceProposal,
+  holdsStoredActions,
   selectedChoiceOf,
 } from "./pending-approval.ts";
 import type { PendingApproval } from "./pending-approval.ts";
@@ -77,7 +77,7 @@ const makeProposalActionRuns = Effect.gen(
     const endedRunOf = Effect.fnUntraced(function* endedRunOf(
       approval: PendingApproval
     ) {
-      if (!isChoiceProposal(approval) || !hasEndedRun(approval)) {
+      if (!holdsStoredActions(approval) || !hasEndedRun(approval)) {
         return;
       }
       const { selectedChoice, pendingApprovalId } = approval;

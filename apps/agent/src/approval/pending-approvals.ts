@@ -15,12 +15,14 @@ import type {
   ApprovalRunRecord,
 } from "./approval-answering.ts";
 import { outcomeResultText, runRecordOf } from "./approval-run-record.ts";
+import { draftApprovalOf } from "./draft-approval-of.ts";
 import { insertDraft } from "./draft-insert.ts";
 import type {
   CallDraftRequest,
   DraftRequest,
   ProposalDraftRequest,
 } from "./draft-insert.ts";
+import { joinDraftsIn } from "./join-drafts.ts";
 import { proposalWithActionExists } from "./offered-actions.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
 import {
@@ -30,7 +32,7 @@ import {
 import {
   decodeOpenedApproval,
   decodePendingApproval,
-  isChoiceProposal,
+  holdsStoredActions,
 } from "./pending-approval.ts";
 import type { CallApproval, PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
@@ -47,6 +49,8 @@ const openedColumns = {
   proposal: pendingApprovals.proposal,
 };
 
+export { draftApprovalOf };
+
 export interface SentDrafts {
   readonly turnEventId: string;
   readonly approvalMessages: readonly ApprovalMessage[];
@@ -60,11 +64,19 @@ export type DraftApproval =
       readonly reviewerReason?: string | undefined;
       readonly serverQuestion?: ServerQuestion | undefined;
       readonly proposal?: undefined;
+      readonly batch?: undefined;
     }
   | {
       readonly pendingApprovalId: string;
       readonly proposal: ProposalOffer;
       readonly reviewerReason?: string | undefined;
+      readonly batch?: undefined;
+    }
+  | {
+      readonly pendingApprovalId: string;
+      readonly batch: ProposalOffer;
+      readonly reviewerReason?: undefined;
+      readonly proposal?: undefined;
     };
 
 export interface ApprovalAnswerRequest extends ApprovalAnswering {
@@ -73,27 +85,6 @@ export interface ApprovalAnswerRequest extends ApprovalAnswering {
   readonly selectedChoice?: number | undefined;
   readonly serverAnswer?: ServerAnswer | undefined;
 }
-
-export const draftApprovalOf = (row: PendingApproval): DraftApproval => {
-  const shared = {
-    pendingApprovalId: row.pendingApprovalId,
-    ...(row.reviewerReason === null
-      ? {}
-      : { reviewerReason: row.reviewerReason }),
-  };
-  if (isChoiceProposal(row)) {
-    return { ...shared, proposal: row.proposal };
-  }
-  return {
-    ...shared,
-    summary: row.summary,
-    ...(row.shortLine === null ? {} : { shortLine: row.shortLine }),
-    ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
-    ...(row.serverQuestion === null
-      ? {}
-      : { serverQuestion: row.serverQuestion }),
-  };
-};
 
 const draftsOfTurn = (turnEventId: string) =>
   and(
@@ -133,6 +124,9 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         reviewerReason: request.reviewerReason,
       }))
     );
+
+  const joinDrafts = (turnEventId: string, drafts: readonly DraftApproval[]) =>
+    joinDraftsIn({ database, insertNewDraft }, turnEventId, drafts);
 
   const forTurn = (turnEventId: string) =>
     database
@@ -267,7 +261,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       pendingApprovalId,
       answer,
       ...(selectedChoice === undefined ? {} : { choice: selectedChoice }),
-      ...(isChoiceProposal(row) ||
+      ...(holdsStoredActions(row) ||
       row.serverQuestion === null ||
       serverAnswer === undefined
         ? {}
@@ -344,7 +338,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       .orderBy(asc(pendingApprovals.position));
     const questions = rows
       .map((row) => decodePendingApproval(row))
-      .filter((approval) => !isChoiceProposal(approval));
+      .filter((approval) => !holdsStoredActions(approval));
     const madeByAnsweredRun = yield* answeredIdsAmong(
       questions.map(({ toolCallId }) => toolCallId)
     );
@@ -388,6 +382,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   return {
     draft,
     draftProposal,
+    joinDrafts,
     settleApproved,
     forTurn,
     hasProposalWithAction,

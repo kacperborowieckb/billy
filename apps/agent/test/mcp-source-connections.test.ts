@@ -208,7 +208,12 @@ describe(
         date: 1_794_000_000,
       });
 
-      await pendingApprovalsOnceReplied(ownerId, 2);
+      const [batch] = await pendingApprovalsOnceReplied(ownerId, 1);
+      const stored = batch as Record<string, unknown> | undefined;
+      expect(stored?.["kind"]).toBe("batch");
+      expect(
+        JSON.parse(String(stored?.["proposal"])).choices[0].actions
+      ).toHaveLength(2);
       expect(queriesThatReachedAServer()).toEqual([]);
     });
 

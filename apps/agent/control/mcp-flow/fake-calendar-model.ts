@@ -8,6 +8,27 @@ export const fakeCalendarDeletePrefix = "calendar delete ";
 
 export const fakeCalendarCreatePrefix = "calendar create ";
 
+export const fakeCalendarBatchMessage = "calendar create five events";
+
+export const fakeCalendarBatchEvents = [
+  { summary: "Gym", startTime: "08:00", endTime: "10:00" },
+  { summary: "Coffee", startTime: "10:00", endTime: "10:45" },
+  { summary: "Thesis block", startTime: "10:45", endTime: "12:45" },
+  { summary: "Lunch", startTime: "12:45", endTime: "13:30" },
+  { summary: "Deep work", startTime: "15:30", endTime: "17:00" },
+] as const;
+
+const batchEventArguments = ({
+  summary,
+  startTime,
+  endTime,
+}: (typeof fakeCalendarBatchEvents)[number]) => ({
+  summary,
+  startTime: `2026-12-03T${startTime}:00`,
+  endTime: `2026-12-03T${endTime}:00`,
+  calendarId: fakeCalendarTeamId,
+});
+
 const eventArguments = (eventId: string) => ({
   eventId,
   calendarId: fakeCalendarTeamId,
@@ -43,12 +64,32 @@ const commandOf = (ownerText: string) =>
   commands.find(({ prefix }) => ownerText.startsWith(prefix));
 
 export const isFakeCalendarMessage = (ownerText: string) =>
-  commandOf(ownerText) !== undefined;
+  ownerText === fakeCalendarBatchMessage || commandOf(ownerText) !== undefined;
+
+const batchMessage = {
+  role: "assistant",
+  content: null,
+  tool_calls: fakeCalendarBatchEvents.map((event, index) => ({
+    id: `calendar-batch-${index}`,
+    type: "function",
+    function: {
+      name: callMcpToolToolName,
+      arguments: JSON.stringify({
+        connection: calendarCatalogEntry.catalogId,
+        tool: "create_event",
+        arguments: batchEventArguments(event),
+      }),
+    },
+  })),
+};
 
 export const fakeCalendarMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
+  if (ownerText === fakeCalendarBatchMessage && toolResult === undefined) {
+    return batchMessage;
+  }
   const command = commandOf(ownerText);
   if (command === undefined || toolResult !== undefined) {
     return { role: "assistant", content: "I asked for your Approval." };

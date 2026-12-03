@@ -84,7 +84,7 @@ describe("Capabilities in the system prompt", () => {
 
     const prompt = systemPromptOfFirstCall();
     for (const sentence of [
-      "Approval: a call that waits for Approval gets Approve, Reject, and Details.",
+      "Approval: the calls of one run that wait for Approval share one set of buttons. One call gets Approve, Reject, and Details. Several calls get Approve all, Reject all, and Details.",
       "A scheduled or proactive run is a Scheduled Task, the Brief, or a follow-up. Such a run can send one change in a connected service as a Proposal. That Proposal has Approve, Reject, and Details. In your reply to the Owner, and in such a run, you can also offer Choices (make_proposal). One message has at most 3 Proposals.",
       "Choices: 1 to 5 buttons. Each Choice has the name that you give it and makes up to 10 changes. A change can be in your own data: Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes, and the Identity Preset. It can also be in a connected service (an action of call_mcp_tool), or the disconnect of a service.",
       'one of them can instead change nothing, as a "no" answer. A scheduled or proactive run cannot offer to keep a new Note.',

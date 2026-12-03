@@ -366,13 +366,6 @@ const conversationOf = async (ownerId: string) => {
   }));
 };
 
-const lastToolResultIdOf = (
-  prompt: (typeof fakeModel.doGenerateCalls)[number]["prompt"]
-) =>
-  prompt
-    .flatMap((message) => (message.role === "tool" ? message.content : []))
-    .findLast((part) => part.type === "tool-result")?.toolCallId;
-
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
 
@@ -597,7 +590,7 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     expect(fakeTelegram.reactions).toEqual([]);
   });
 
-  it("answers two approved calls with two ordered messages and no duplicate", async () => {
+  it("runs the two calls of a Batch in order with one tap and answers once", async () => {
     const ownerId = await ownerWithConnection(9976);
     scriptModel([
       {
@@ -615,35 +608,31 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
       { say: "These wait for your Approval." },
     ]);
     await say(9976, "create two pages", 0);
-    const [first, second] = await vi.waitFor(async () => {
+    const [batch] = await vi.waitFor(async () => {
       const rows = await approvalsOf(ownerId);
-      expect(rows.filter((row) => row.state === "pending")).toHaveLength(2);
+      expect(rows.filter((row) => row.state === "pending")).toHaveLength(1);
       return rows;
     });
-    scriptModel([
-      { say: "Page One is created." },
-      { say: "Page Two is created." },
-    ]);
+    scriptModel([{ say: "Both pages are created." }]);
 
     const sentBefore = fakeTelegram.sent.length;
-    await Promise.all([
-      pressApprove(9976, first as ApprovalRow),
-      pressApprove(9976, second as ApprovalRow),
-    ]);
-    await waitForSentAfter(sentBefore, 2);
+    const modelCallsBefore = fakeModel.doGenerateCalls.length;
+    await pressApprove(9976, batch as ApprovalRow);
+    await waitForSentAfter(sentBefore);
     await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["executed", "executed"])
+      expect(await statesOf(ownerId)).toEqual(["executed"])
     );
 
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "create_page", arguments: { title: "One" } },
+      { tool: "create_page", arguments: { title: "Two" } },
+    ]);
     expect(
       fakeTelegram.sent.slice(sentBefore).map((request) => request.body.text)
-    ).toEqual(["Page One is created.", "Page Two is created."]);
-    const answeredIds = fakeModel.doGenerateCalls
-      .slice(-2)
-      .map((call) => lastToolResultIdOf(call.prompt));
-    expect(answeredIds.toSorted()).toEqual(
-      [first?.pending_approval_id, second?.pending_approval_id].toSorted()
-    );
+    ).toEqual(["Both pages are created."]);
+    expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore + 1);
+    await pressApprove(9976, batch as ApprovalRow);
+    expect(fakeMcpServer.calls).toHaveLength(2);
   });
 
   it("sends the honest failure text when the model gives no text for the answer", async () => {

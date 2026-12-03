@@ -31,6 +31,7 @@ import {
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
+  kind: string;
   pending_approval_id: string;
   turn_event_id: string;
   tool_name: string;
@@ -41,8 +42,6 @@ interface PendingApprovalRow extends Record<string, SqlStorageValue> {
 }
 
 const longAgo = "2000-01-01T00:00:00.000Z";
-
-const dayMillis = 24 * 60 * 60 * 1000;
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -154,13 +153,14 @@ const lifetimeOf = (row: PendingApprovalRow | undefined) =>
 
 const askForApprovals = async (
   userId: number,
-  calls: readonly ScriptedToolCall[]
+  calls: readonly ScriptedToolCall[],
+  rows = calls.length
 ) => {
   const ownerId = await ownerInWarsaw(userId);
   scriptModel([{ callTools: calls }, { say: "This waits for your Approval." }]);
   await forward(userId);
   await waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-  await waitForPending(ownerId, calls.length);
+  await waitForPending(ownerId, rows);
   return { ownerId, approvals: await pendingApprovalsOf(ownerId) };
 };
 
@@ -266,50 +266,35 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits).toHaveLength(1);
   });
 
-  it("uses the tool's own expiry over the default and expires only the due row of a message", async () => {
-    const { ownerId, approvals } = await askForApprovals(7303, [
-      { tool: setScheduleToolName, input: scheduledTaskInput },
-      { tool: fakeTool.name, input: { word: "dinner" } },
-    ]);
-    const [reminder, word] = approvals;
-    expect(lifetimeOf(reminder)).toBe(dayMillis);
-    expect(lifetimeOf(word)).toBe(fakeToolApprovalExpiryMillis);
+  it("gives a Batch the shortest expiry of the tools of its calls and expires the whole Batch there", async () => {
+    const { ownerId, approvals } = await askForApprovals(
+      7303,
+      [
+        { tool: setScheduleToolName, input: scheduledTaskInput },
+        { tool: fakeTool.name, input: { word: "dinner" } },
+      ],
+      1
+    );
+    const [batch] = approvals;
+    expect(approvals).toHaveLength(1);
+    expect(batch?.kind).toBe("batch");
+    expect(lifetimeOf(batch)).toBe(fakeToolApprovalExpiryMillis);
     expect(await alarmsOf(ownerId)).toEqual([
-      epochSecondsOf(word?.expires_at ?? ""),
+      epochSecondsOf(batch?.expires_at ?? ""),
     ]);
 
-    await makeDue(ownerId, word?.pending_approval_id ?? "");
+    await makeDue(ownerId, batch?.pending_approval_id ?? "");
     await fireTheAlarm(ownerId);
 
     const rows = await pendingApprovalsOf(ownerId);
-    expect(rows.map((row) => row.state)).toEqual(["pending", "expired"]);
+    expect(rows.map((row) => row.state)).toEqual(["expired"]);
     expect(fakeTelegram.edits[0]?.body).toEqual({
       chat_id: 7303,
-      message_id: Number(reminder?.channel_message_id),
+      message_id: Number(batch?.channel_message_id),
       link_preview_options: { is_disabled: true },
-      text: `These wait for your Approval:\n1. ${scheduledTaskSummary}\n2. ${wordSummary}\n${expiredStatus}`,
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "Approve 1",
-              callback_data: `approve:${reminder?.pending_approval_id}`,
-            },
-            {
-              text: "Reject 1",
-              callback_data: `reject:${reminder?.pending_approval_id}`,
-            },
-            {
-              text: "Details 1",
-              callback_data: `details:${reminder?.pending_approval_id}`,
-            },
-          ],
-        ],
-      },
+      text: `1. ${scheduledTaskSummary}\n2. ${wordSummary}\n${expiredStatus}`,
+      reply_markup: { inline_keyboard: [] },
     });
     expect(fakeTool.kept).toEqual([]);
-    expect(await alarmsOf(ownerId)).toEqual([
-      epochSecondsOf(reminder?.expires_at ?? ""),
-    ]);
   });
 });

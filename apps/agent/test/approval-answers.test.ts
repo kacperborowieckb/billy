@@ -66,6 +66,62 @@ const pendingApprovalsOf = (ownerId: string) =>
     "SELECT * FROM pending_approvals ORDER BY position"
   );
 
+interface StoredBatchRow extends Record<string, SqlStorageValue> {
+  readonly pending_approval_id: string;
+  readonly turn_event_id: string;
+  readonly trust_level: string;
+  readonly created_at: string;
+  readonly expires_at: string;
+  readonly channel_message_id: string;
+  readonly origin: string;
+  readonly proposal: string;
+  readonly position: number;
+}
+
+const storedAsRowsFromBeforeTheBatch = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) => {
+    const [batch] = state.storage.sql
+      .exec<StoredBatchRow>(
+        "SELECT * FROM pending_approvals WHERE kind = 'batch'"
+      )
+      .toArray();
+    if (batch === undefined) {
+      throw new Error("No Batch is stored");
+    }
+    const { choices } = JSON.parse(batch.proposal) as {
+      choices: {
+        actions: {
+          toolName: string;
+          frozenInput: unknown;
+          summary: string;
+          riskClass?: string;
+        }[];
+      }[];
+    };
+    state.storage.sql.exec(
+      "DELETE FROM pending_approvals WHERE pending_approval_id = ?",
+      batch.pending_approval_id
+    );
+    for (const [index, action] of (choices[0]?.actions ?? []).entries()) {
+      state.storage.sql.exec(
+        "INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, channel_message_id, origin, risk_class) VALUES (?, 'approval', ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
+        `${batch.pending_approval_id.slice(0, 11)}${index}`,
+        batch.position + index,
+        batch.turn_event_id,
+        `call-${index}`,
+        action.toolName,
+        JSON.stringify(action.frozenInput),
+        action.summary,
+        batch.trust_level,
+        batch.created_at,
+        batch.expires_at,
+        batch.channel_message_id,
+        batch.origin,
+        action.riskClass ?? null
+      );
+    }
+  });
+
 const countOf = async (ownerId: string, table: string) => {
   const [row] = await rowsOf<{ count: number }>(
     ownerId,
@@ -535,7 +591,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(promptSentToModel).toContain(noActiveScheduleMessage(scheduleId));
   });
 
-  it("lets each row of two work on its own", async () => {
+  it("lets each row of a message from before the Batch work on its own", async () => {
     const ownerId = await addOwner(9207);
     await setTimeZone(9207);
     scriptModel([
@@ -549,7 +605,8 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     ]);
     await forward(9207);
     await waitForSends(3);
-    await waitForPending(ownerId, 2);
+    await waitForPending(ownerId, 1);
+    await storedAsRowsFromBeforeTheBatch(ownerId);
     const [reminder, word] = await pendingApprovalsOf(ownerId);
     const messageId = Number(reminder?.channel_message_id);
     const wordSummary = 'Keep the word "dinner"';

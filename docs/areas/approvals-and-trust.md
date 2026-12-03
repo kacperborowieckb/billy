@@ -249,7 +249,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 
 ### Draft
 
-- Each call of a step that needs Approval becomes its own draft.
+- Each call of a step that needs Approval becomes its own draft during the run. The model learns for each call that it waits. Before Delivery, code joins the drafts of an Owner message Turn into Batches (below).
 - **Frozen input.** It is the decoded input of the tool call, not the output of `recordedInput`. The run of an approved call reads only the frozen input.
 - **Operator secrets.** Before code writes a draft, it checks the input with the Redactor. When the Redactor would change it, code makes no Pending Approval and gives the model a refusal. So no stored input holds an Operator secret.
 - **One resolve function.** Each tool that can need Approval has one function that checks its input, reads the Notes, Schedules, or Profile entries that it targets, and returns the target or a refusal. The summary and the execution start from that target and the same checks. When it refuses, or when one of its reads fails, code makes no draft and the model gets the reason. The write still checks the same rules in its transaction, because state can change before the Approval.
@@ -262,10 +262,24 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - **Origin.** Each Pending Approval keeps its origin: the Owner message Burst that started the request, or a Side Session run. A Pending Approval that an approved call or its reply Turn makes has the origin of the answered one.
 - An Owner message Turn has no limit on the number of gate Approvals. `maxProposalsPerRun` counts only Proposals ([proposals.md](proposals.md)).
 
+### Batch
+
+A **Batch** is the ordered calls of one run that wait for one Approval of the gate. It is one Pending Approval with one answer, one expiry, and one origin. Decision [0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md) has the reasons.
+
+- **What joins.** Each draft of the gate that the Owner is asked about, in an Owner message Turn or the reply Turn after an answer: a `needsApproval` call, a call for which Auto-review answered `ask`, and a call that the source rule asks for. A call that Auto-review allowed runs at once and is not in the Batch. A refused call never joins. A Server Question and a Proposal of `make_proposal` keep their own message parts and answers. An MCP write that a Side Session proposes is not part of a Batch.
+- **When it forms.** After the run, before Delivery, code replaces the drafts of one run with Batches in the order of the run. A Batch stays a draft and becomes `pending` only when its Delivery is `Sent` or `Unconfirmed`. A Restart, a failed model call, or a failed send deletes it.
+- **Size.** A Batch holds at most 10 calls, and the lines of its calls together never pass 3,500 UTF-16 code units, so the message with the labels and the status line fits the Telegram text limit. The next calls form the next Batch with its own message and buttons. Code never hides or cuts a call. A group of one call stays one single Pending Approval with the buttons Approve, Reject, and Details, so a call alone is a Batch of one.
+- **Storage.** A Batch has the kind `batch`. It holds its calls in `proposal`, as one Choice with one action for each call, so its run and its states use the code of a Choice with several actions ([proposals.md](proposals.md)). The action also keeps the reason of Auto-review. Its Trust Level is `untrusted` when one of its calls was drafted `untrusted`. Its expiry is the earliest expiry of its calls.
+- **Buttons.** A Batch shows Approve all, Reject all, and Details. No call has buttons of its own. The data of a button holds only the id and the answer.
+- **Message.** The message has the header "These wait for your Approval:" and one numbered line for each call: its Owner Summary, else its Short line, else its summary. The reasons of Auto-review are not in the message. After the run, each line starts with its state: `Done`, `Failed`, `Not confirmed`, `The service asks`, or `Did not run`, the buttons close, and one status line follows.
+- **Run.** Approve all answers the Batch once and runs its calls in order, each one time, with no model call, with the stored inputs and the stored Trust Level. An MCP call keeps its Call Fingerprint check and its Confirmation Argument. The first call that fails, is not confirmed, or gets a Server Question stops the run, and no later call runs. After a reset, a call that started with no recorded result is `unconfirmed`, and code runs no later call and no call again. Reject all runs nothing, closes the Batch, and starts no Turn. A second tap and a tap after expiry run nothing.
+- **Details.** One Details answer holds every call of the Batch with its full input and the reason of Auto-review.
+- **Known limit.** A tap does not check that the data that a line names is unchanged ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
+
 ### Delivery of the drafts
 
 - A Turn with drafts sends one Delivery: the reply text of the model first, then the Approval messages.
-- The first Approval message has the header "This waits for your Approval:" ("These wait" for more than one draft). Then each message has, for each draft, its Owner Summary, else its Short line, else its summary and one row of Approve, Reject, and Details buttons. With more than one row, the rows and the button labels are numbered, and the numbers continue across messages. There is no "Approve all".
+- Each Batch is its own message ([Batch](#batch)), in the order of the run. A single Pending Approval that stays outside a Batch, for example the 11th call or a call of a Side Session run, is shown as before: the header "This waits for your Approval:" ("These wait" for more than one draft). Then each message has, for each Pending Approval, its Owner Summary, else its Short line, else its summary and one row of Approve, Reject, and Details buttons. With more than one row, the rows and the button labels are numbered, and the numbers continue across messages. A message from before the Batch can still hold several Pending Approvals, and each tap on it works as before.
 - One Approval message holds as many rows as fit in the Telegram text limit (4,096 UTF-16 code units), with room for the later status lines.
 - A Turn with drafts cannot end with `stay_silent` or with a reaction only. Code refuses them, and the model must write a short text.
 - Each Pending Approval stores the Channel message id of the message that shows its row.
@@ -275,7 +289,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 ### States and storage
 
 - The table `pending_approvals` in the Personal Agent SQLite holds each Pending Approval. Code reads it only through an Effect `Schema`.
-- Kinds: `approval` (the gate), `server_question` ([mcp-connections.md](mcp-connections.md)), and `choice_proposal` ([proposals.md](proposals.md)).
+- Kinds: `approval` (the gate), `server_question` ([mcp-connections.md](mcp-connections.md)), `choice_proposal` ([proposals.md](proposals.md)), and `batch` ([Batch](#batch)).
 - States: `draft`, then `pending`, then `approved`, `rejected`, `expired`, or `withdrawn`. An approved call then ends as `executed`, `failed`, `unconfirmed`, or `asked`.
 - Every change after `draft` is a Journal Entry.
 - **Expiry.** The alarm of the Schedules store expires a `pending` row at its instant, with no model call and no message. The Approval message shows "Expired". The Brief names expired gate Approvals ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
@@ -283,7 +297,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 ### Details
 
 - A Details press goes to the Personal Agent through an RPC, not through the Inbox, because it changes no state.
-- Code answers the press and sends the redacted frozen input as a `.txt` file, for each stored Pending Approval, in any state.
+- Code answers the press and sends the redacted frozen input as a `.txt` file, for each stored Pending Approval, in any state. For a Batch the file lists every call with its tool, its frozen input, and the reason of Auto-review.
 
 ## Answering
 
@@ -305,7 +319,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - An approved MCP call also sends the Confirmation Argument and checks the Call Fingerprint ([mcp-connections.md](mcp-connections.md)).
 - The result sets the state to `executed`, `failed` with the failure reason, `unconfirmed`, or `asked`. A `ToolFailed` has a message for the model and can have a reason for the Owner. The failure reason is the reason for the Owner, or "The change could not be made" when the tool gave none. The model message never reaches the status line. The reply Turn gets the failure reason and the full message. Tools give a reason for the Owner for the failures that can happen after a tap, for example "The Schedule is already done or cancelled" ([#410](https://github.com/kacperborowieckb/billy/issues/410)).
 - Code edits the Approval message: it keeps the summary, removes the buttons, and adds one status line, for example "Approved, done", "Approved, but it failed: <reason>" (the reason cut at 200 characters), "Approved, but it is not confirmed that it ran", or "Rejected".
-- Code adds a short Conversation entry, for example "Approval for <summary>: approved, done". The Journal Entry records the same answer and result.
+- Code adds a short Conversation entry, for example "Approval for <summary>: approved, done". The entry of an `untrusted` Pending Approval names only its id, its tool, and its status. A Batch has one entry, and the entry of an `untrusted` Batch names for each call only its id (`<Batch id>.<index>`), its tool, and its state. The Journal Entry records the same answer and result.
 
 ### Reply Turn after an approved call
 
@@ -316,6 +330,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
   - `failed`: an error that gives the reason. For the error text of a service, see [mcp-connections.md](mcp-connections.md).
   - `unconfirmed`: an error that says that code cannot confirm that the call ran.
 - The input of the Turn is a code message with the Pending Approval id, the tool, and the summary. The summary of an `untrusted` Pending Approval is inside the markers.
+- One answer to a Batch is one `ApprovalAnswered` Event, so it gives one reply Turn when the run settles. The Turn gets each call that ran and its outcome as completed steps, with `<Batch id>.<index>` as the call ids. The input names the calls that did not run, with their summaries.
 - The Turn starts with the Trust Level of the Pending Approval and follows its tool results, so the gate applies as in any Turn.
 - It is a reply Turn of the main Conversation, with the system text and the tool definitions of an Owner message Turn. Its tools are the tools of the origin. A Pending Approval that it makes keeps the origin of the answered one.
 - It must answer with text. Code refuses `stay_silent` and a reaction. A failed model call, and a reply with no text and no Approval buttons, send the honest failure text.
@@ -325,6 +340,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 
 - The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `risk_class`, `code_input`, `marked_untrusted`, `undoable_change`, `auto_review`, `bounded_read`, or `follow_up`. It holds the Owner Id, the Event id, the tool, and the Risk Class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
 - The Operator metric `denied_call` records each denial with its code.
+- The Operator metric `approval_answer` records one data point for each answer to a Pending Approval. For a Batch it is one data point, with the number of its calls as its first double, so `pnpm control doctor` counts one tap.
 
 ## Known limits
 

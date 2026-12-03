@@ -10,6 +10,13 @@ import type {
   ShownProposal,
   ShownServerQuestion,
 } from "../channel.ts";
+import {
+  approvalCallbackData,
+  choiceCallbackData,
+  declineCallbackData,
+  detailsCallbackData,
+} from "./approval-callback-data.ts";
+import { batchBlockOf, editedBatchBlockOf } from "./batch-keyboard.ts";
 
 export type InlineKeyboardButton =
   | { readonly text: string; readonly callback_data: string }
@@ -19,20 +26,6 @@ export type InlineKeyboardButton =
     };
 
 export type InlineKeyboard = readonly (readonly InlineKeyboardButton[])[];
-
-export const approvalCallbackData = (
-  answer: ApprovalAnswer,
-  pendingApprovalId: string
-) => `${answer}:${pendingApprovalId}`;
-
-export const detailsCallbackData = (pendingApprovalId: string) =>
-  `details:${pendingApprovalId}`;
-
-export const choiceCallbackData = (choice: number, pendingApprovalId: string) =>
-  `choose${choice}:${pendingApprovalId}`;
-
-export const declineCallbackData = (pendingApprovalId: string) =>
-  `decline:${pendingApprovalId}`;
 
 export const reviewerReasonLabel = "Why this asks: ";
 
@@ -219,20 +212,33 @@ const proposalBlockOf = (
   pendingApprovalIds: [approval.pendingApprovalId],
 });
 
-const isGateApproval = ({ proposal }: ApprovalRequest) =>
-  proposal === undefined;
+const isGateApproval = ({ proposal, isBatch }: ApprovalRequest) =>
+  proposal === undefined && isBatch === undefined;
+
+const firstPositionOf = (
+  { pendingApprovalIds: [first] }: ApprovalBlock,
+  approvals: readonly ApprovalRequest[]
+) =>
+  approvals.findIndex(({ pendingApprovalId }) => pendingApprovalId === first);
 
 export const approvalBlocksOf = (
   approvals: readonly ApprovalRequest[],
   textLimit: number
-): readonly ApprovalBlock[] => [
-  ...gateBlocksOf(approvals.filter(isGateApproval), textLimit),
-  ...approvals.flatMap((approval) =>
-    approval.proposal === undefined
-      ? []
-      : [proposalBlockOf(approval, approval.proposal)]
-  ),
-];
+): readonly ApprovalBlock[] =>
+  [
+    ...gateBlocksOf(approvals.filter(isGateApproval), textLimit),
+    ...approvals.flatMap((approval) =>
+      approval.isBatch === undefined ? [] : [batchBlockOf(approval)]
+    ),
+    ...approvals.flatMap((approval) =>
+      approval.proposal === undefined
+        ? []
+        : [proposalBlockOf(approval, approval.proposal)]
+    ),
+  ].toSorted(
+    (left, right) =>
+      firstPositionOf(left, approvals) - firstPositionOf(right, approvals)
+  );
 
 const callbackDataPattern =
   /^(?<answer>approve|reject|decline|choose(?<choice>\d)):(?<id>[A-Za-z0-9_-]{12})$/u;
@@ -393,16 +399,19 @@ export const editedApprovalBlockOf = (
   channelMessageId: string,
   textLimit: number
 ): ApprovalBlock => {
-  const proposalMessage = turnApprovals.find(
+  const ownMessage = turnApprovals.find(
     (approval) =>
       approval.channelMessageId === channelMessageId &&
-      approval.proposal !== undefined
+      !isGateApproval(approval)
   );
-  return proposalMessage?.proposal === undefined
+  if (ownMessage?.isBatch !== undefined) {
+    return editedBatchBlockOf(ownMessage);
+  }
+  return ownMessage?.proposal === undefined
     ? editedGateBlockOf(
         turnApprovals.filter(isGateApproval),
         channelMessageId,
         textLimit
       )
-    : editedProposalBlockOf(proposalMessage, proposalMessage.proposal);
+    : editedProposalBlockOf(ownMessage, ownMessage.proposal);
 };

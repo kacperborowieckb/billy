@@ -1,7 +1,8 @@
 import type { ServerQuestion } from "../mcp/mcp-server-question.ts";
-import { isChoiceProposal } from "./pending-approval.ts";
+import { isBatch, isChoiceProposal } from "./pending-approval.ts";
 import type { OpenedApproval } from "./pending-approval.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
+import { toolNamesOfOffer } from "./proposal.ts";
 
 export const journalFieldsOf = ({
   catalogId,
@@ -13,7 +14,15 @@ export const journalFieldsOf = ({
   field: form.field,
 });
 
+export const batchToolName = "batch";
+
 export const openedRecordFieldsOf = (opened: OpenedApproval) => {
+  if (isBatch(opened)) {
+    return {
+      toolName: batchToolName,
+      batch: { toolNames: toolNamesOfOffer(opened.proposal) },
+    };
+  }
   if (isChoiceProposal(opened)) {
     return {
       toolName: makeProposalToolName,

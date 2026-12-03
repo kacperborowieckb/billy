@@ -15,6 +15,7 @@ import {
 } from "./approval-origin.ts";
 import {
   actionCallIdOf,
+  batchSummaryOf,
   proposalSummaryOf,
   ProposalOfferSchema,
   toolNamesOfOffer,
@@ -60,9 +61,21 @@ export const ChoiceProposalSchema = Schema.Struct({
 
 export type ChoiceProposal = typeof ChoiceProposalSchema.Type;
 
+export const BatchSchema = Schema.Struct({
+  ...sharedFields,
+  kind: Schema.Literal("batch"),
+  proposal: Schema.fromJsonString(ProposalOfferSchema),
+  selectedChoice: Schema.NullOr(Schema.Int),
+});
+
+export type Batch = typeof BatchSchema.Type;
+
+export type StoredActionsApproval = ChoiceProposal | Batch;
+
 export const PendingApprovalSchema = Schema.Union([
   CallApprovalSchema,
   ChoiceProposalSchema,
+  BatchSchema,
 ]);
 
 export type PendingApproval = typeof PendingApprovalSchema.Type;
@@ -70,6 +83,22 @@ export type PendingApproval = typeof PendingApprovalSchema.Type;
 export const decodePendingApproval = Schema.decodeUnknownSync(
   PendingApprovalSchema
 );
+
+export const isBatch = <
+  Approval extends { readonly kind: PendingApproval["kind"] },
+>(
+  approval: Approval
+): approval is Extract<Approval, { readonly kind: "batch" }> =>
+  approval.kind === "batch";
+
+export const holdsStoredActions = <
+  Approval extends { readonly kind: PendingApproval["kind"] },
+>(
+  approval: Approval
+): approval is Extract<
+  Approval,
+  { readonly kind: "choice_proposal" | "batch" }
+> => approval.kind === "choice_proposal" || approval.kind === "batch";
 
 export const isChoiceProposal = <
   Approval extends { readonly kind: PendingApproval["kind"] },
@@ -96,18 +125,22 @@ export const isProposal = (approval: PendingApproval) =>
 export const selectedChoiceOf = ({
   proposal,
   selectedChoice,
-}: Pick<ChoiceProposal, "proposal" | "selectedChoice">) =>
+}: Pick<StoredActionsApproval, "proposal" | "selectedChoice">) =>
   selectedChoice === null ? undefined : proposal.choices[selectedChoice];
 
 export const toolNamesOf = (approval: PendingApproval) =>
-  isChoiceProposal(approval)
+  holdsStoredActions(approval)
     ? toolNamesOfOffer(approval.proposal)
     : [approval.toolName];
 
-export const approvalLineOf = (approval: PendingApproval) =>
-  isChoiceProposal(approval)
+export const approvalLineOf = (approval: PendingApproval) => {
+  if (isBatch(approval)) {
+    return batchSummaryOf(approval.proposal);
+  }
+  return isChoiceProposal(approval)
     ? proposalSummaryOf(approval.proposal)
     : approval.summary;
+};
 
 export interface ApprovedToolCall {
   readonly callId: string;
@@ -120,7 +153,7 @@ export interface ApprovedToolCall {
 export const approvedCallsOf = (
   approval: PendingApproval
 ): readonly ApprovedToolCall[] => {
-  if (!isChoiceProposal(approval)) {
+  if (!holdsStoredActions(approval)) {
     const { pendingApprovalId, toolName, frozenInput } = approval;
     return [
       {
@@ -150,6 +183,11 @@ const OpenedApprovalSchema = Schema.Union([
     serverQuestion: fields.serverQuestion,
   })),
   ChoiceProposalSchema.mapFields((fields) => ({
+    pendingApprovalId: fields.pendingApprovalId,
+    kind: fields.kind,
+    proposal: fields.proposal,
+  })),
+  BatchSchema.mapFields((fields) => ({
     pendingApprovalId: fields.pendingApprovalId,
     kind: fields.kind,
     proposal: fields.proposal,

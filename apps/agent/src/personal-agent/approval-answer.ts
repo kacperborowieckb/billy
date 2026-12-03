@@ -9,7 +9,7 @@ import {
 } from "../approval/approval-status.ts";
 import {
   approvedCallsOf,
-  isChoiceProposal,
+  holdsStoredActions,
   toolNamesOf,
 } from "../approval/pending-approval.ts";
 import type {
@@ -60,10 +60,17 @@ const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
   }
   const status = statusOfApproval(answered.value);
   if (status !== undefined) {
+    const actionRuns = yield* ProposalActionRuns;
     yield* conversation.append({
       eventId,
       recordedAs: `${eventId}:approval-status`,
-      rows: [approvalStatusRowOf(answered.value, status)],
+      rows: [
+        approvalStatusRowOf(
+          answered.value,
+          status,
+          yield* actionRuns.endedRunOf(answered.value)
+        ),
+      ],
     });
   }
 });
@@ -110,7 +117,7 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
     return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
   }
-  if (isChoiceProposal(approval)) {
+  if (holdsStoredActions(approval)) {
     const actionRuns = yield* ProposalActionRuns;
     yield* actionRuns.start(pendingApprovalId, 0);
   }
@@ -141,7 +148,7 @@ const recordButtonAnswerMetric = ({
   });
 
 const storedAnswerOf = (approval: PendingApproval) =>
-  isChoiceProposal(approval)
+  holdsStoredActions(approval)
     ? { selectedChoice: approval.selectedChoice ?? undefined }
     : { serverAnswer: approval.serverAnswer ?? undefined };
 
@@ -161,7 +168,7 @@ const recordCallOutcome = Effect.fnUntraced(function* recordCallOutcome(
   const { pendingApprovalId } = approval;
   const run = { eventId, pendingApprovalId, outcome };
   const call = calls[callIndex];
-  if (isChoiceProposal(approval)) {
+  if (holdsStoredActions(approval)) {
     yield* actionRuns.settle({ ...run, actionIndex: callIndex });
   }
   if (call !== undefined) {
@@ -172,7 +179,7 @@ const recordCallOutcome = Effect.fnUntraced(function* recordCallOutcome(
     yield* actionRuns.start(pendingApprovalId, nextIndex);
     return "next_call_started" as const;
   }
-  yield* isChoiceProposal(approval)
+  yield* holdsStoredActions(approval)
     ? pendingApprovals.settleApproved(run)
     : pendingApprovals.recordRun(run);
   yield* appendApprovalStatus(eventId, pendingApprovalId);
@@ -278,7 +285,7 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
 const lostCallIndexOf = Effect.fnUntraced(function* lostCallIndexOf(
   approval: PendingApproval
 ) {
-  if (!isChoiceProposal(approval)) {
+  if (!holdsStoredActions(approval)) {
     return 0;
   }
   const actionRuns = yield* ProposalActionRuns;

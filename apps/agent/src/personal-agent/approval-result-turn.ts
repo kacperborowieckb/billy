@@ -6,19 +6,25 @@ import { approvalPathLog } from "../approval/approval-log.ts";
 import {
   approvedCallsOf,
   hasEndedRun,
-  isChoiceProposal,
+  holdsStoredActions,
+  isBatch,
   selectedChoiceOf,
   toolNamesOf,
 } from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
   CallApproval,
-  ChoiceProposal,
   PendingApproval,
+  StoredActionsApproval,
 } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import { proposalSummaryOf, unrunActionsOf } from "../approval/proposal.ts";
+import {
+  batchSummaryOf,
+  callsOfBatch,
+  proposalSummaryOf,
+  unrunActionsOf,
+} from "../approval/proposal.ts";
 import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
@@ -141,7 +147,7 @@ type CallResultSubject = Pick<
 >;
 
 type ProposalResultSubject = Pick<
-  ChoiceProposal,
+  StoredActionsApproval,
   "pendingApprovalId" | "kind" | "proposal" | "selectedChoice" | "trustLevel"
 >;
 
@@ -180,10 +186,23 @@ const unrunActionLinesOf = (
       ];
 };
 
+const batchResultLinesOf = (
+  batch: ProposalResultSubject,
+  run: ProposalRun | undefined
+) => [
+  `The Owner approved your Batch ${batch.pendingApprovalId}, ${callsOfBatch(batch.proposal).length} calls that waited for Approval:`,
+  textForModel(batchSummaryOf(batch.proposal), batch.trustLevel),
+  "Code ran the calls in order, each at most once, and stopped at the first call that did not succeed. The calls that ran and their outcomes follow. Tell the Owner what happened, from those outcomes only.",
+  ...unrunActionLinesOf(batch, run),
+];
+
 const proposalResultLinesOf = (
   proposal: ProposalResultSubject,
   run: ProposalRun | undefined
 ) => {
+  if (isBatch(proposal)) {
+    return batchResultLinesOf(proposal, run);
+  }
   const choice = selectedChoiceOf(proposal);
   return [
     `The Owner tapped a button of your Proposal ${proposal.pendingApprovalId}:`,
@@ -201,7 +220,7 @@ export const approvalResultInput = (
   run?: ProposalRun
 ): ModelMessage => ({
   role: "user",
-  content: (isChoiceProposal(approval)
+  content: (holdsStoredActions(approval)
     ? proposalResultLinesOf(approval, run)
     : callResultLinesOf(approval)
   ).join("\n"),

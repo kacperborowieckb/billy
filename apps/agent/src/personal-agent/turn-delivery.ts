@@ -65,7 +65,7 @@ const sendWithDrafts = Effect.fnUntraced(function* sendWithDrafts(
   return delivery;
 });
 
-export const deliverTurnOutcome = (outcome: TurnOutcomeDelivery) => {
+const sendOrReact = (outcome: TurnOutcomeDelivery) => {
   const approvals = approvalRequestsOf(outcome.drafts);
   if (approvals !== undefined) {
     return sendWithDrafts(outcome, approvals);
@@ -75,3 +75,17 @@ export const deliverTurnOutcome = (outcome: TurnOutcomeDelivery) => {
     ? send(event, text, replyTo)
     : react(event, reaction.emoji, replyTo);
 };
+
+export const deliverTurnOutcome = Effect.fnUntraced(
+  function* deliverTurnOutcome(outcome: TurnOutcomeDelivery) {
+    const pendingApprovals = yield* PendingApprovals;
+    const drafts =
+      outcome.drafts.length > 1
+        ? yield* pendingApprovals.joinDrafts(
+            outcome.event.eventId,
+            outcome.drafts
+          )
+        : outcome.drafts;
+    return yield* sendOrReact({ ...outcome, drafts });
+  }
+);

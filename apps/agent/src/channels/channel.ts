@@ -27,6 +27,7 @@ export interface ApprovalRequest {
   readonly reviewerReason?: string;
   readonly serverQuestion?: ShownServerQuestion;
   readonly proposal?: ShownProposal;
+  readonly isBatch?: true;
 }
 
 export interface ApprovalMessage {

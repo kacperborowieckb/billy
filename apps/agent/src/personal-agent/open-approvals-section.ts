@@ -3,16 +3,21 @@ import { Effect } from "effect";
 import { openApprovals } from "../approval/open-approvals.ts";
 import {
   approvalLineOf,
+  isBatch,
   isChoiceProposal,
   isProposal,
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { withdrawProposalToolName } from "../approval/proposal-tool-names.ts";
+import { batchIdentitiesOf } from "../approval/proposal.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 
 const proposalSourceLabel = "your Proposal";
 
 const sourceOf = (approval: PendingApproval) => {
+  if (isBatch(approval)) {
+    return "a Batch of calls";
+  }
   if (isChoiceProposal(approval)) {
     return proposalSourceLabel;
   }
@@ -25,6 +30,9 @@ const sourceOf = (approval: PendingApproval) => {
 };
 
 const openApprovalLine = (approval: PendingApproval) => {
+  if (isBatch(approval) && approval.trustLevel === "untrusted") {
+    return `- ${approval.pendingApprovalId} (${sourceOf(approval)}): ${batchIdentitiesOf(approval.pendingApprovalId, approval.proposal)}`;
+  }
   const line = approvalLineOf(approval);
   return `- ${approval.pendingApprovalId} (${sourceOf(approval)}): ${approval.trustLevel === "untrusted" ? markUntrustedContent(line) : line}`;
 };

@@ -221,10 +221,11 @@ Three kinds of data points show how often the Owner taps, how often a call runs 
 | `blob1` | `approval_answer` (one answer to a Pending Approval), `untapped_call` (one call of a Turn that finished with no tap), or `denied_call` (see [Denied calls](#denied-calls)) |
 | `blob2` | The result: `approved`, `rejected`, or `expired` for an answer, `ran` for a call that ran with no tap, `denied` for a denied call. A Decline of a Server Question and a Choice with no action are `rejected`. |
 | `blob3` | The path. For an answer: `button` (a tap) or `expiry`. For a denied call: the deny code (see [Denied calls](#denied-calls)). For a call that ran with no tap, why it ran: `risk_class` (its Risk Class: a `read` call, or a `change` call of an `owner` Turn), `auto_review` (the reviewer allowed it), `code_input` (a Side Session ran it with an input that code wrote, in each Trust Level), `marked_untrusted` (a call that only stores its work as `untrusted`, such as a new Note with no link), `undoable_change` (an undoable local change of an `untrusted` run, decision [0075](../decisions/archive/0075-write-classes.md)), `bounded_read` (a `read` call of an `untrusted` run to a Connection that is not a source, which sends only Bounded values, decision [0073](../decisions/archive/0073-bounded-read.md)), or `follow_up` (a follow-up of an owner message Turn, which stores the fixed prompt and perhaps a Focus, decision [0077](../decisions/archive/0077-follow-up-focus.md)) |
-| `blob4` | The tool. For a call of a connected service, the name of the MCP tool. For a Proposal, each tool of the actions of the tapped Choice, joined with commas. For a rejection with no action, and for an expiry, each tool of each Choice. |
+| `blob4` | The tool. For a call of a connected service, the name of the MCP tool. For a Proposal, each tool of the actions of the tapped Choice, joined with commas. For a Batch, each tool of its calls, joined with commas. For a rejection with no action, and for an expiry, each tool of each Choice. |
 | `blob5` | The Event id of the Turn, or of the press for an answer by button. For an expiry, the Event id of the Turn that asked. |
 | `blob6` | The catalog id of the MCP Connection, or empty. A Proposal can name several, joined with commas. |
-| `blob7` | The Risk Class (the highest one of the actions of a Proposal). Empty for a Pending Approval from before this field. |
+| `blob7` | The Risk Class (the highest one of the actions of a Proposal or a Batch). Empty for a Pending Approval from before this field. |
+| `double1` | Only for the answer to a Batch: the number of its calls. One answer to a Batch is one point, so `doctor` counts one tap. |
 
 Code writes a point one time, after the answer, the expiry, or the call is stored. So readers sum `_sample_interval`, which is the count that Analytics Engine gives for sampled data, and do not count distinct values. A reset between that store and the write loses the point. A reset during an approved run does not: the recovery writes it.
 
@@ -1489,6 +1490,26 @@ Decision [0050](../decisions/archive/0050-server-questions.md), issue #341.
 - `pnpm control mcp-flow` runs the whole flow with the fake Notion server in the modern era, and step 10c shows one Server Question, a tap on Allow once, the retry that the fake server accepts only with the exact state and answer, the edit `Answered choice 1 of 2, done`, and the reply.
 - Known limits: no real Google request ran (#317), the era that Google negotiates is not proven, and Google's expiry of `requestState` is not tested.
 
+### Batches
+
+Decision [0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md), issue #511. The highest risk is that a tap runs a call that differs from its line, runs a call twice, or runs a call that the Owner could not see. These checks count the calls that the fake MCP server got, before and after each tap, and compare each stored input with what it got.
+
+- `test/batches.test.ts` checks, through the Edge, the Durable Objects, the scripted model, and the fake MCP server:
+  - five waiting calls give one message with numbered lines and one row, Approve all, Reject all, and Details, and one tap runs the five calls in order, with the stored inputs, and sends one reply (the Deliveries and the model calls of the tap are counted);
+  - one waiting call keeps Approve, Reject, and Details; eleven give a Batch of ten and a second message with its own buttons, and no call is hidden;
+  - Details lists every call with its full input and, for a run that Auto-review reviewed, its reason, which is not in the message;
+  - Reject all runs nothing, starts no reply Turn, and closes the buttons, and a later tap, a second tap after Approve all, and a tap after expiry run nothing;
+  - a Batch of three stops at a call that fails, whose live definition changed, that is not confirmed, or that gets a Server Question, and the later call does not run; the message shows each state and the reply names the call that did not run;
+  - a reset after the second call started sets it to not confirmed, and no later call and no call runs again, with one data point of the answer that holds 3 calls;
+  - one run with an allowed read, two calls that wait, a Server Question, and a Proposal gives a Batch of the two calls and leaves the others with their own parts;
+  - an `untrusted` run with Auto-review: an allowed call runs at once and is not in the Batch, and the model reads, in the next Turn and in the Conversation after the tap, only the id, tool, and status of each call.
+- `test/unit/batch-lines.test.ts`: the chunks (ten calls, the size limit of the lines) and the largest message with the longest state labels and status.
+- `test/batch-migration.test.ts`: the migration keeps each stored Pending Approval, stores a Batch, and refuses a Batch with no calls or with a tool. A single call from before stays an `approval` row, so the tests of the older single-call path check a stored call before the change.
+- `test/approval-answers.test.ts` ("a message from before the Batch") stores two single Pending Approvals in one message and checks that each tap and each edited text stay correct. `test/approval-expiry.test.ts` checks the earliest expiry of a Batch.
+- `pnpm control mcp-flow` step 15b sends `calendar create five events`: the fake model calls `create_event` five times in one step. On the local Worker the step shows the Batch message, its three buttons, one tap, the state of each line (`1. Done: ...`), and one reply, and it checks that the fake calendar server got the five creates in order and none before the tap.
+
+Known limits: the tests use a scripted model and a fake MCP server, so no run shows how a real model words its reply. A tap does not check that the data that a line names is unchanged ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
+
 ### Proposals with Choices
 
 Decisions [0058](../decisions/archive/0058-choice-proposals.md), [0059](../decisions/archive/0059-choice-menus.md), [0060](../decisions/archive/0060-choice-with-several-actions.md), and [0061](../decisions/archive/0061-auto-review-of-choices.md), issues #394, #396, #397, and #400. `test/choice-proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, and a scripted reviewer:
@@ -1564,7 +1585,7 @@ Decision [0066](../decisions/archive/0066-offer-rules-in-each-turn.md), issue #4
 - `test/request-layout.test.ts`: an Owner message Turn holds the offer rules of the main Conversation and not those of a Side Session. The text is the same for two Owners and two Turns.
 - `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the main Conversation.
 - `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts`: a Scheduled Task Turn and the Brief hold only the Side Session rules. The Brief tells the model to offer to close a stale Open Loop.
-- `test/capabilities.test.ts`: the capability list names the buttons, both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
+- `test/capabilities.test.ts`: the capability list names the buttons (also Approve all and Reject all for a Batch), both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
 - `test/risk-class.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change gets the reason of its review answer. `test/risk-class.test.ts` also checks the words: the reason after `ask` suggests an offer, and the reason of each refusal forbids it.
 
 On the local Worker, these commands show a "Drop all" Proposal and its tap, a menu and its tap, and a withdrawal after a text answer:
@@ -1574,6 +1595,8 @@ pnpm control request --approve --message "todo: buy milk" --message "todo: buy e
 pnpm control request --approve --message "todo: buy milk" --message "offer menu: milk" --contains "tap the button"
 pnpm control request --message "todo: buy milk" --message "offer menu: milk" --message "done: milk" --message "withdraw offer" --contains "withdrawn"
 ```
+
+Decision [0088](../decisions/0088-offer-a-set-of-changes-with-one-button.md), issue #512, widens the offer rule of the main Conversation: a clear set of offered changes comes with `make_proposal` in the same reply, as one Choice, and with no request for a typed yes. The tests above show the rule in an Owner message Turn (`test/request-layout.test.ts`) and in the reply Turn after an answer (`test/choice-proposals.test.ts`), and show that the rules of a Side Session do not change. The tests show only the text: the Eval Case `proposal-offer-in-chat` passed in 12 of 30 runs with the rule of [0069](../decisions/archive/0069-short-action-forms.md) (2026-12-01), and no real model run was made for this change (decision [0037](../decisions/0037-agent-merge-and-automations.md)).
 
 Known limits: the scripted model decides to offer. The text answer and the withdrawal are two scripted messages. No real model run shows when a real model offers, follows the rules, or withdraws after a text answer.
 

@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+
+import { approvalRequestOf } from "../../src/approval/approval-request.ts";
+import { maxSummaryLength } from "../../src/approval/approval-summary.ts";
+import { batchChunksOf } from "../../src/approval/batch-draft.ts";
+import type { CallApproval } from "../../src/approval/pending-approval.ts";
+import { batchOfCalls, maxCallsPerBatch } from "../../src/approval/proposal.ts";
+import type { ProposedAction } from "../../src/approval/proposal.ts";
+import {
+  approvalBlocksOf,
+  editedApprovalBlockOf,
+} from "../../src/channels/telegram/approval-keyboard.ts";
+import { telegramTextLimit } from "../../src/channels/telegram/telegram-send.ts";
+
+const draftOf = (summary: string) =>
+  ({ summary, shortLine: null, ownerSummary: null }) as CallApproval;
+
+const callOf = (summary: string): ProposedAction => ({
+  toolName: "create_page",
+  frozenInput: {},
+  summary,
+  quick: false,
+});
+
+describe("the chunks of a Batch", () => {
+  it("holds at most ten calls", () => {
+    const chunks = batchChunksOf(
+      Array.from({ length: 11 }, (_, index) => draftOf(`call ${index}`))
+    );
+
+    expect(chunks.map((chunk) => chunk.length)).toEqual([maxCallsPerBatch, 1]);
+  });
+
+  it("starts a new chunk when the lines would pass the size limit of one Approval line, and cuts no call", () => {
+    const long = "x".repeat(maxSummaryLength / 2);
+    const chunks = batchChunksOf([long, long, long].map(draftOf));
+
+    expect(chunks.map((chunk) => chunk.length)).toEqual([1, 1, 1]);
+  });
+});
+
+const batch = (summaries: readonly string[]) =>
+  approvalRequestOf({
+    pendingApprovalId: "batch0000001",
+    batch: batchOfCalls(summaries.map(callOf)),
+  });
+
+describe("the message of a Batch", () => {
+  it("shows numbered lines and Approve all, Reject all, and Details", () => {
+    const [block] = approvalBlocksOf(
+      [batch(["one", "two"])],
+      telegramTextLimit
+    );
+
+    expect(block?.text).toBe("These wait for your Approval:\n1. one\n2. two");
+    expect(block?.keyboard).toEqual([
+      [
+        { text: "Approve all", callback_data: "approve:batch0000001" },
+        { text: "Reject all", callback_data: "reject:batch0000001" },
+        { text: "Details", callback_data: "details:batch0000001" },
+      ],
+    ]);
+  });
+
+  it("fits the text limit with the longest state labels and status", () => {
+    const longest = "x".repeat(maxSummaryLength / maxCallsPerBatch - 1);
+    const request = {
+      ...approvalRequestOf({
+        pendingApprovalId: "batch0000001",
+        batch: batchOfCalls(
+          Array.from({ length: maxCallsPerBatch }, () => callOf(longest))
+        ),
+      }),
+      channelMessageId: "5",
+    };
+    const labelled = {
+      ...request,
+      summary: request.summary
+        .split("\n")
+        .map((line) =>
+          line.replace(/^(?<number>\d+\. )/u, "$<number>The service asks: ")
+        )
+        .join("\n"),
+      status: "Approved, but it failed: ".concat("y".repeat(200)),
+    };
+
+    const block = editedApprovalBlockOf([labelled], "5", telegramTextLimit);
+
+    expect(block.text.length).toBeLessThanOrEqual(telegramTextLimit);
+    expect(block.keyboard).toEqual([]);
+  });
+});

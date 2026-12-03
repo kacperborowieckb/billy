@@ -20,7 +20,7 @@ const waitingForApprovalOpening =
   "This call did not run. It waits for the Owner's Approval, id ";
 
 const approvalWaits =
-  "The Owner gets Approve and Reject buttons with your reply. Tell the Owner what waits for their Approval, and never say that it is done.";
+  "The Owner gets buttons with your reply, one set for all the calls of this run that wait. Tell the Owner what waits for their Approval, and never say that it is done.";
 
 const proposalWaits =
   "It is your Proposal: the Owner gets its button after your reply, and nothing runs before a tap. Tell the Owner what you offer, and never say that it is done.";

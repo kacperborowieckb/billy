@@ -25,3 +25,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0084: Usage records the cost of a model call, and background Budgets count cost](0084-model-call-cost-and-cost-budgets.md)
 - [0085: A Turn has a time limit, with its own failure kind](0085-turn-time-limit.md)
 - [0086: A call to a Connection has a Short line for the Owner](0086-short-lines.md)
+- [0087: A Batch is one Approval for the waiting calls of one run](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md)
+- [0088: A set of offered changes comes with one button](0088-offer-a-set-of-changes-with-one-button.md)
