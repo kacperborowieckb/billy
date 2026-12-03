@@ -732,6 +732,17 @@ const askUntrustedBatch = async (userId: number) => {
         },
         profileFactCall("Likes tea"),
         profileFactCall("Likes coffee"),
+        {
+          tool: makeProposalToolName,
+          input: {
+            choices: [
+              {
+                name: "Add milk",
+                actions: [profileFactCall("Likes milk")],
+              },
+            ],
+          },
+        },
       ],
     },
     { say: "Two of them wait for your Approval." },
@@ -740,6 +751,7 @@ const askUntrustedBatch = async (userId: number) => {
     { answer: "allow" },
     { answer: "ask", reason: "REASON-B the Owner did not name it" },
     { answer: "ask", reason: "REASON-C the Owner did not name it" },
+    { answer: "allow" },
   ]);
   await telegramWebhook(
     textUpdate({
@@ -760,7 +772,12 @@ const askUntrustedBatch = async (userId: number) => {
       timeout: 15_000,
     })
   );
-  const [batch] = await pendingBatches(ownerId, 1);
+  const rows = await pendingBatches(ownerId, 2);
+  const batch = rows.find(({ kind }) => kind === "batch");
+  expect(rows.map(({ kind }) => kind).toSorted()).toEqual([
+    "batch",
+    "choice_proposal",
+  ]);
   return { ownerId, batch: batch as StoredApproval };
 };
 

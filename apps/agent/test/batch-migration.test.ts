@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { decodePendingApproval } from "../src/approval/pending-approval.ts";
 import { pendingApprovals } from "../src/approval/pending-approvals-schema.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -81,6 +82,11 @@ describe("the Batch migration", () => {
             "SELECT pending_approval_id, kind, state, tool_name FROM pending_approvals ORDER BY position"
           )
           .toArray();
+      const decodedKinds = () =>
+        state.storage.sql
+          .exec("SELECT * FROM pending_approvals WHERE kind = 'approval'")
+          .toArray()
+          .map((row) => decodePendingApproval(row).kind);
       await seededBefore(state.storage);
       const before = rowsNow();
       const stored = await insertAfterMigration(
@@ -95,9 +101,17 @@ describe("the Batch migration", () => {
         ...batchRow("tooled", 5),
         toolName: "send_text",
       });
-      return { before, stored, withoutCalls, withTool, after: rowsNow() };
+      return {
+        before,
+        stored,
+        withoutCalls,
+        withTool,
+        after: rowsNow(),
+        decodedKinds: decodedKinds(),
+      };
     });
 
+    expect(result.decodedKinds).toEqual(["approval"]);
     expect(result.stored).toBe("stored");
     expect(result.withoutCalls).toBe("refused");
     expect(result.withTool).toBe("refused");
