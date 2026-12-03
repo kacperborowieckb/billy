@@ -6,7 +6,7 @@ Terms follow [CONTEXT.md](../../CONTEXT.md). The reasons are in [the vision](vis
 
 Capture, Recall, and a proactive Brief through Telegram, for one Owner on a self-hosted Instance. The repository owner's production Instance runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
 
-The agent can also change the Owner's data with Approval, show a Receipt line for each undoable local change that ran with no Auto-review allow, offer Proposals and Choices that wait for a tap, and read and change connected services through MCP Connections ([decision 0034](../decisions/archive/0034-architecture-review-changes.md)). Repeated personal workflows are planned ([#187](https://github.com/kacperborowieckb/billy/issues/187)).
+The agent can also change the Owner's data with Approval, show Receipt lines for undoable local changes that code cannot confirm the Owner asked for, offer Proposals and Choices that wait for a tap, and read and change connected services through MCP Connections ([decision 0034](../decisions/archive/0034-architecture-review-changes.md)). Repeated personal workflows are planned ([#187](https://github.com/kacperborowieckb/billy/issues/187)).
 
 The MVP proves one thing: an Owner uses the agent every day because it remembers for them and comes to them first.
 
