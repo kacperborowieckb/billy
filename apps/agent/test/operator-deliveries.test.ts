@@ -39,11 +39,11 @@ beforeEach(() => {
 
 describe("Operator reads the Delivery of an Owner message", () => {
   it("answers pending while the Turn runs, then names the Channel message that the Turn sent", async () => {
-    const ownerId = await addOwner(9501);
+    const ownerId = await addOwner(910001);
     const releaseModel = holdModel();
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9501, text: "hello agent", messageId: 41 })
+      textUpdate({ fromUserId: 910001, text: "hello agent", messageId: 41 })
     );
 
     expect(await deliveryOf(ownerId, 41)).toEqual({
@@ -64,13 +64,13 @@ describe("Operator reads the Delivery of an Owner message", () => {
   });
 
   it("names the reply of the Turn for each message of a Burst", async () => {
-    const ownerId = await addOwner(9502);
+    const ownerId = await addOwner(910002);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9502, text: "one", messageId: 51 })
+      textUpdate({ fromUserId: 910002, text: "one", messageId: 51 })
     );
     await telegramWebhook(
-      textUpdate({ fromUserId: 9502, text: "two", messageId: 52 })
+      textUpdate({ fromUserId: 910002, text: "two", messageId: 52 })
     );
 
     await vi.waitFor(async () => {
@@ -83,11 +83,11 @@ describe("Operator reads the Delivery of an Owner message", () => {
   });
 
   it("names every part of a reply that Telegram splits", async () => {
-    const ownerId = await addOwner(9504);
+    const ownerId = await addOwner(910004);
 
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9504,
+        fromUserId: 910004,
         text: "word ".repeat(2000),
         messageId: 61,
       })
@@ -105,7 +105,7 @@ describe("Operator reads the Delivery of an Owner message", () => {
   });
 
   it("refuses a wrong token, an unknown Owner, and a message that the Owner never sent", async () => {
-    const ownerId = await addOwner(9503);
+    const ownerId = await addOwner(910003);
 
     const wrongToken = await deliveryRequest(
       { ownerId, message: "1" },

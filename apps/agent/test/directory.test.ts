@@ -65,10 +65,10 @@ describe("Operator adds the Owner", () => {
   });
 
   it("makes the test helper fail at once and name the used Telegram user id", async () => {
-    await addOwner(8501);
+    await addOwner(910005);
 
-    await expect(addOwner(8501)).rejects.toThrow(
-      "Telegram user id 8501 already belongs to an Owner"
+    await expect(addOwner(910005)).rejects.toThrow(
+      "Telegram user id 910005 already belongs to an Owner"
     );
   });
 });
