@@ -37,7 +37,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
 - Schedules: Reminders, the Brief, and self-set proactive Schedules.
-- Proactivity: Quiet Hours, a daily message Budget, a token Budget for background work, merged messages, Outcome records, and "less of this" preferences.
+- Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and for Proactive Turns, merged messages, Outcome records, and "less of this" preferences.
 - Inbox behavior: Acknowledge within about 1 second, merged bursts, Owner messages first, and dropped duplicate webhook retries.
 - Behavior Config: typed defaults for each Instance, overridden by Owner Preferences.
 - Model Gateway: the providers behind one interface, through Cloudflare AI Gateway, with Unified Billing by default and BYOK as an option ([0005](../decisions/0005-model-transport-and-billing.md)).
@@ -48,6 +48,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Proposals and Choices: offers that wait for a tap ([Proposals and Choices](../areas/proposals.md)).
 - Production: the repository owner's Instance on Cloudflare, deployed from `main` after verification.
 - MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat with OAuth (also with a client that the Operator registered) or with an API key, with an MCP Hub, sealed tokens and keys, and Approval for each call that needs it by its Risk Class ([#150](https://github.com/kacperborowieckb/billy/issues/150), [0046](../decisions/archive/0046-annotation-risk-classes.md)).
+- Web Search ([Web Search](../areas/mcp-connections.md#web-search)).
 - Reviewed MCP servers: Notion and Google Calendar, then Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)). The Brief names the events of today from a connected calendar ([#317](https://github.com/kacperborowieckb/billy/issues/317)) and points out the events that overlap ([#378](https://github.com/kacperborowieckb/billy/issues/378)).
 - Workflows: repeated personal work such as a habit tracker or a gym log, built from general primitives and not as one feature for each workflow ([#187](https://github.com/kacperborowieckb/billy/issues/187), spec first).
 - Setup: `packages/create-billy`, one command that creates resources, writes config, and asks for secrets, plus a "Deploy to Cloudflare" button.
@@ -73,7 +74,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 - Voice memos, photos, files, R2, and Vectorize.
 - Helpers: durable Cloudflare Workflows for long work. The MVP has no long work. This is not the personal workflows of journey 14, which are in scope.
 - Skills beyond what the workflows spec needs ([#187](https://github.com/kacperborowieckb/billy/issues/187)).
-- Browser and web search.
+- Browser access.
 - Scheduled self-reflection. Traces are recorded so it can come later.
 
 ## Success criteria
@@ -86,7 +87,7 @@ The MVP is done when all of these are true:
 
 ## Open questions
 
-- The default values for Quiet Hours, the message Budget, and the token Budget.
+- The default values for Quiet Hours, the message Budget, and the cost Budgets.
 - The value of k for pass^k, and how many runs a release needs.
 - The format of the Brief.
 - The design of workflows ([#187](https://github.com/kacperborowieckb/billy/issues/187)).

@@ -846,7 +846,6 @@ What the tests prove now:
   - The Eval gives no reply for a Turn that ended with an accepted `react` or `stay_silent`.
   - Such a notice happens only after a reset or a step limit used by stored steps, and `request` cannot cause these cases.
   - When the CLI finds no reply, `ReplyMissing` lists the other messages.
-  - Issue #382 tracks an exact check.
   - The tests do not show what a real model picks from the reaction list.
   - That needs the Eval or a real chat.
 - Fired Schedule (`test/schedules.test.ts`, `test/scheduled-tasks.test.ts`, `test/repeating-schedules.test.ts`, `test/fired-schedule.test.ts`): `src/personal-agent/fired-schedule.ts` is the one entry point that the Turn loop calls for a `ScheduleFired` Event, and it reads the Schedule once.
@@ -1040,7 +1039,7 @@ What the tests prove now:
   - Usage has a row with the Model Task `compaction`.
   - The migration `20261125013821_compaction` adds `compacted_at` to `conversation_messages`, the row kind `summary`, and `event_id` to `model_usage`.
   - The Summary of a block with an `untrusted` row, and of an `untrusted` earlier Summary, is `untrusted`, and a Turn whose request holds only that `untrusted` row asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md))
-  - the Summary of `owner` rows is `owner`. The retention step that deletes compacted rows is not built yet.
+  - the Summary of `owner` rows is `owner`.
 - The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/risk-class.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
   - through the Durable Object with the scripted model and the fake Telegram API.
   - A Brief whose Run block holds an `untrusted` Open Loop calls `set_schedule` with a prompt that copies the instruction of that Note: code stores the fixed prompt that names only the Open Loop id.
@@ -1157,7 +1156,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md).
   - the Write-back of a run that read a Connection holds the sent text on an `untrusted` row and names the Connection
   - a Connection that needs sign-in does not stop the Turn, and the message is sent.
 - Known limit: these tests use no real MCP server and no OAuth.
-- Real proof with a Notion workspace comes with #158.
+- The real proof with a Notion workspace is #158 (closed).
 
 Tool use for a service with many tools ([#349](https://github.com/kacperborowieckb/billy/issues/349)). `test/mcp-read.test.ts` also checks:
 
@@ -1278,7 +1277,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #155. `tes
 - A sealing key list with a repeated key id, a key of the wrong length, or no key id is refused.
 - A token endpoint at a private or `http` address makes discovery fail and starts nothing.
 
-Known limits: the tests use no real authorization server. They cannot prove how Notion names the account in its token response or how its refresh tokens rotate over days (both come with #156 and #158).
+Known limits: the tests use no real authorization server. They cannot prove how Notion names the account in its token response or how its refresh tokens rotate over days (both belong to the real runs of #156 and #158, closed).
 
 ### MCP Connections: pre-registered clients and API keys
 
@@ -1326,7 +1325,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #156. `tes
 - A call that the server rejected with the old token while a reconnect was exchanging its code waits for the callback, then retries with the new token and succeeds. The state changes are `ready`, `needs_sign_in`, `ready`.
 - `tools/list_changed` from the fake server and an explicit refresh update the tool copy in the Personal Agent.
 
-Known limits: a refresh that is retried by Notion with a grace period, and the real expiry of a token after hours, are not covered (#158).
+Known limits: a refresh that is retried by Notion with a grace period, and the real expiry of a token after hours, are not covered by these tests.
 
 ### MCP disconnect
 
@@ -1389,7 +1388,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
 - It fails when a line differs, when code reads before the gate allows it or with other arguments, or when the server gets a delete.
 - It also fails when the authorization URL of Notion does not hold the scope of the resource metadata, when the URL of the pre-registered client entry does not hold its scopes and parameters, or when the fake authorization server refuses a request (#320).
 
-Known limits: the fake Notion server, model, and Telegram stand in for the real ones. The tests cannot prove the real argument names of Notion tools, the real token response, or real revocation. They stay unproven until the real run of #158, which is not done yet.
+Known limits: the fake Notion server, model, and Telegram stand in for the real ones. The tests cannot prove the real argument names of Notion tools, the real token response, or real revocation. The real run of #158 (closed) is the proof for them, not these tests.
 
 ### MCP Connections: calls that a person confirms and arguments that a command needs
 
