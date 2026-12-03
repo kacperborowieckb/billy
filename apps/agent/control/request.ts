@@ -407,15 +407,13 @@ export const requestReply = ({
     for (const call of fakes.modelCalls()) {
       lines.push(aiGatewayCallLine(call));
     }
-    lines.push(
-      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest)
-    );
     if (!replyPartsContain(replyParts, contains)) {
       return yield* new ReplyMissing({ contains, reply: replyParts.join("") });
     }
     lines.push(
       `Result: the reply contains "${contains}"`,
-      ...(yield* approvalLines)
+      ...(yield* approvalLines),
+      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest)
     );
     return lines.join("\n");
   }).pipe(Effect.scoped);

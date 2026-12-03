@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 
-import { AnthropicMessagesBodySchema } from "./fake-anthropic-messages.ts";
+import {
+  AnthropicMessagesBodySchema,
+  anthropicTextOf,
+} from "./fake-anthropic-messages.ts";
 
 export type ModelRequestPart =
   | { readonly kind: "text"; readonly text: string }
@@ -100,13 +103,6 @@ type AnthropicContent =
   (typeof AnthropicMessagesBodySchema.Type)["messages"][number]["content"];
 
 type AnthropicBlock = Exclude<AnthropicContent, string>[number];
-
-const anthropicTextOf = (content: AnthropicContent) =>
-  typeof content === "string"
-    ? content
-    : content
-        .flatMap((block) => ("text" in block ? [block.text] : []))
-        .join("");
 
 const anthropicPartOf = (block: AnthropicBlock): ModelRequestPart => {
   if ("text" in block) {

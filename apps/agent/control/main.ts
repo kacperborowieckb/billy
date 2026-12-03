@@ -222,7 +222,7 @@ const request = Command.make(
     ),
     modelRequest: Flag.Boolean("model-request").pipe(
       Flag.withDescription(
-        "After the messages, print the newest model request of the agent: the model, the system text, and each row that it sends, with the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, and judge requests do not count."
+        "At the end, print the newest model request of the agent. It shows the model, the system text, and each row of the request. The rows are the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, and judge requests do not count."
       ),
       Flag.withDefault(false)
     ),

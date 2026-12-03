@@ -51,7 +51,7 @@ const isText = (block: ContentBlock) => Schema.is(TextBlockSchema)(block);
 const isToolResult = (block: ContentBlock) =>
   Schema.is(ToolResultBlockSchema)(block);
 
-const textOf = (content: typeof ContentSchema.Type) =>
+export const anthropicTextOf = (content: typeof ContentSchema.Type) =>
   typeof content === "string"
     ? content
     : content
@@ -68,7 +68,7 @@ const chatMessagesOf = ({
   }
   const toolResults = content.filter(isToolResult).map((block) => ({
     role: "tool",
-    content: textOf(block.content),
+    content: anthropicTextOf(block.content),
   }));
   const texts = content.filter(isText).map((block) => ({
     role,
@@ -84,7 +84,7 @@ export const chatCompletionOfMessages = (
   messages: [
     ...(body.system === undefined
       ? []
-      : [{ role: "system", content: textOf(body.system) }]),
+      : [{ role: "system", content: anthropicTextOf(body.system) }]),
     ...body.messages.flatMap(chatMessagesOf),
   ],
 });
