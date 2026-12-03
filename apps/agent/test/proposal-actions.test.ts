@@ -48,6 +48,7 @@ import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
+import { noActiveScheduleReasonForOwner } from "../src/schedule/schedule-presentation.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -986,7 +987,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     expect(await dataOf(ownerId, ownerSchedules)).toEqual(before);
     expect(await proposalsOf(ownerId)).toMatchObject([{ state: "failed" }]);
     expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-      `Selected "Do it", but it failed: No active Schedule has the id ${input.scheduleId}.`
+      `Selected "Do it", but it failed: ${noActiveScheduleReasonForOwner}`
     );
   });
 
