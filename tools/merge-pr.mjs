@@ -27,8 +27,8 @@ const requireGateFilesFromMain = () => {
   }
 };
 
-const readHeadCommit = (pr) =>
-  readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
+const readPullRequest = (pr, fields) =>
+  JSON.parse(readGitHub(["pr", "view", pr, "--json", fields]));
 
 const requireReadyToMerge = (pr, risk) => {
   const gate = spawnSync(
@@ -41,9 +41,9 @@ const requireReadyToMerge = (pr, risk) => {
     }
   );
   assert.ifError(gate.error);
-  process.stdout.write(gate.stdout);
   assert.equal(gate.status, 0, `Not merged: the gate tool did not pass #${pr}`);
   const decision = JSON.parse(gate.stdout.trim().split("\n").at(-1));
+  process.stdout.write(`Gate decision for #${pr}: ${decision.step}\n`);
   assert.equal(
     decision.step,
     "ready-to-merge",
@@ -75,6 +75,27 @@ const requireFinishedReview = (commit) => {
   );
 };
 
+const keepBranchCheckedOut = (mergeArguments) =>
+  mergeArguments.filter((argument) => argument !== "--delete-branch");
+
+const deleteRemoteBranch = (branch) => {
+  const deletion = spawnSync(
+    "gh",
+    [
+      "api",
+      "--method",
+      "DELETE",
+      `repos/{owner}/{repo}/git/refs/heads/${branch}`,
+    ],
+    { cwd: repository, encoding: "utf-8" }
+  );
+  process.stdout.write(
+    deletion.status === 0
+      ? `Deleted remote branch ${branch}\n`
+      : `Remote branch ${branch} was not deleted: ${deletion.stderr.trim()}\n`
+  );
+};
+
 const {
   positionals: [pr, ...extraArguments],
   values: { risk },
@@ -88,14 +109,21 @@ assert.ok(
 );
 
 requireGateFilesFromMain();
-const headCommit = readHeadCommit(pr);
+const { headRefOid: headCommit, headRefName: headBranch } = readPullRequest(
+  pr,
+  "headRefOid,headRefName"
+);
 const {
   command: [program, ...mergeArguments],
 } = requireReadyToMerge(pr, risk);
 if (risk !== "low") {
   requireFinishedReview(headCommit);
 }
-execFileSync(program, [...mergeArguments, "--match-head-commit", headCommit], {
-  cwd: repository,
-  stdio: "inherit",
-});
+execFileSync(
+  program,
+  [...keepBranchCheckedOut(mergeArguments), "--match-head-commit", headCommit],
+  { cwd: repository, stdio: "inherit" }
+);
+const { mergeCommit } = readPullRequest(pr, "mergeCommit");
+process.stdout.write(`Merged #${pr} at ${mergeCommit.oid}\n`);
+deleteRemoteBranch(headBranch);
