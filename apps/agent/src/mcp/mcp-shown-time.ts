@@ -20,7 +20,7 @@ const months = [
 ] as const;
 
 const inputTimePattern =
-  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?<offset>Z|[+-]\d{2}:\d{2})?)?$/u;
+  /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.(?<fraction>\d+))?)?(?<offset>Z|[+-]\d{2}:\d{2})?)?$/u;
 
 const maxShownZoneLength = 40;
 
@@ -154,11 +154,13 @@ const shownOfInput = (
     return undefined;
   }
   const shownZone = Option.isSome(named) ? named : ownerZone;
-  if (Option.isNone(shownZone)) {
+  const zoneIsUnknown = asked !== undefined && Option.isNone(named);
+  if (zoneIsUnknown || Option.isNone(shownZone)) {
+    const shownOffset = offset === "Z" ? "+00:00" : offset;
     return {
       date: dateTextOf(clock),
       time: clock.time,
-      label: offset === "Z" ? "+00:00" : offset,
+      label: asked === undefined ? shownOffset : `${shownOffset} ${asked}`,
     };
   }
   return shownInZone(
@@ -176,7 +178,9 @@ export const shownTimeOf = (
     return undefined;
   }
   const groups = inputTimePattern.exec(value.trim())?.groups;
-  return groups === undefined ? undefined : shownOfInput(groups, settings);
+  return groups === undefined || /[1-9]/u.test(groups["fraction"] ?? "")
+    ? undefined
+    : shownOfInput(groups, settings);
 };
 
 const withLabel = (text: string, label: string | undefined) =>

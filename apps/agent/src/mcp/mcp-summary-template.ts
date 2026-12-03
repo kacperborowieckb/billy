@@ -147,10 +147,14 @@ const noContext: SummaryContext = { ownerZone: Option.none() };
 const asInput = (value: unknown) =>
   isScalar(value) ? shownScalar(value) : unknownValue;
 
+interface Fill extends SummaryContext {
+  readonly countOf: CountedValues;
+}
+
 const markedPlaceholderOf = (
   placeholder: SummaryPlaceholder,
   args: unknown,
-  { ownerZone }: SummaryContext
+  { ownerZone, countOf }: Fill
 ): Option.Option<string> => {
   const settings = (zoneField: string | undefined) => ({
     ownerZone,
@@ -158,22 +162,31 @@ const markedPlaceholderOf = (
   });
   if (placeholder._tag === "Time") {
     return Option.some(
-      shownTimeText(
-        firstValueAt(args, placeholder.field),
-        settings(placeholder.zoneField),
-        asInput
+      withOthers(
+        shownTimeText(
+          firstValueAt(args, placeholder.field),
+          settings(placeholder.zoneField),
+          asInput
+        ),
+        countOf(valuesAt(args, placeholder.field.split(".")))
       )
     );
   }
   if (placeholder._tag === "Range") {
     return Option.some(
-      shownTimeRangeText(
-        {
-          from: firstValueAt(args, placeholder.from),
-          to: firstValueAt(args, placeholder.to),
-        },
-        settings(placeholder.zoneField),
-        asInput
+      withOthers(
+        shownTimeRangeText(
+          {
+            from: firstValueAt(args, placeholder.from),
+            to: firstValueAt(args, placeholder.to),
+          },
+          settings(placeholder.zoneField),
+          asInput
+        ),
+        Math.max(
+          countOf(valuesAt(args, placeholder.from.split("."))),
+          countOf(valuesAt(args, placeholder.to.split(".")))
+        )
       )
     );
   }
@@ -187,20 +200,13 @@ const foundValuesOf = (placeholder: string, args: unknown) => {
   return paths.map((path) => valuesAt(args, path.split(".")));
 };
 
-interface Fill extends SummaryContext {
-  readonly countOf: CountedValues;
-}
-
-const filledPlaceholder = (
-  placeholder: string,
-  args: unknown,
-  { countOf, ownerZone }: Fill
-) => {
+const filledPlaceholder = (placeholder: string, args: unknown, fill: Fill) => {
+  const { countOf } = fill;
   const parsed = parsedSummaryPlaceholder(placeholder);
   const marked =
     parsed === undefined
       ? Option.none<string>()
-      : markedPlaceholderOf(parsed, args, { ownerZone });
+      : markedPlaceholderOf(parsed, args, fill);
   if (Option.isSome(marked)) {
     return marked.value;
   }

@@ -7,7 +7,10 @@ import {
   mcpApprovalSummaryOf,
   mcpShortLineOf,
 } from "../../src/mcp/mcp-approval-summary.ts";
-import { mcpCatalogProblems } from "../../src/mcp/mcp-catalog.ts";
+import {
+  mcpCatalogEntryOf,
+  mcpCatalogProblems,
+} from "../../src/mcp/mcp-catalog.ts";
 import { namedTimeZone } from "../../src/time/time-zone.ts";
 
 const warsaw: Option.Option<DateTime.TimeZone> = namedTimeZone("Europe/Warsaw");
@@ -262,10 +265,63 @@ describe("the local times of a Short line", () => {
     ).toBe('Google Calendar: create "Gym" Thu 3 Dec 08:00:45-10:00');
   });
 
+  it("shows a time that has a fraction of a second as the input has it", () => {
+    expect(
+      rangeOf({
+        startTime: "2026-12-03T08:00:00.500Z",
+        endTime: "2026-12-03T10:00:00.000Z",
+      })
+    ).toBe(
+      'Google Calendar: create "Gym" "2026-12-03T08:00:00.500Z" - Thu 3 Dec 11:00'
+    );
+  });
+
+  it("shows an unknown zone beside a time with an offset", () => {
+    expect(
+      rangeOf({
+        startTime: "2026-12-03T08:00:00Z",
+        endTime: "2026-12-03T10:00:00Z",
+        extra: { timeZone: "Mars/Olympus" },
+      })
+    ).toBe(
+      'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00 +00:00 "Mars/Olympus"'
+    );
+  });
+
   it("shows ... for a time that the call does not give", () => {
     expect(shortLineOf("create_event", { summary: "Gym" })).toBe(
       'Google Calendar: create "Gym" ... - ...'
     );
+  });
+});
+
+describe("a time mark over a list", () => {
+  it("counts the other items as the long line does", () => {
+    const entry = mcpCatalogEntryOf({
+      catalogId: "test_server",
+      displayName: "Test server",
+      description: "A test server.",
+      serverUrl: "https://example.com/mcp",
+      tools: [
+        {
+          name: "plan",
+          riskClass: "needsApproval",
+          summary: "plan {times}",
+          shortSummary: "plan {time:times}",
+        },
+      ],
+    });
+
+    expect(
+      Option.getOrUndefined(
+        mcpShortLineOf({
+          entry,
+          toolName: "plan",
+          args: { times: ["2026-12-03T08:00:00", "2026-12-04T08:00:00"] },
+          ownerZone: warsaw,
+        })
+      )
+    ).toBe("Test server: plan Thu 3 Dec 08:00 and 1 more");
   });
 });
 
