@@ -346,6 +346,7 @@ const lastOwnerText = (
 export interface ScriptedToolCall {
   readonly tool: string;
   readonly input: Record<string, unknown>;
+  readonly refusedInput?: true;
 }
 
 export interface ScriptedUsage {
@@ -364,6 +365,7 @@ export type ScriptedModelStep =
   | ({
       readonly callTool: string;
       readonly times?: number;
+      readonly refusedInput?: true;
       readonly input:
         | Record<string, unknown>
         | ((
@@ -451,10 +453,43 @@ export const scriptModel = (steps: readonly ScriptedModelStep[]) => {
   modelScript.splice(0, modelScript.length, ...steps);
 };
 
+const refusedInputCallIds = new Set<string>();
+const undecodedToolCalls: string[] = [];
+
+const scriptedCallId = (suffix: string) => `call-${modelScript.length}${suffix}`;
+
+const expectRefusal = (callId: string, refused: true | undefined) => {
+  if (refused === true) {
+    refusedInputCallIds.add(callId);
+  }
+  return callId;
+};
+
+const invalidInputText = "Invalid input for tool";
+
+const noteUndecodedToolCalls = (prompt: ModelPrompt) => {
+  const last = prompt.at(-1);
+  if (last?.role !== "tool") {
+    return;
+  }
+  for (const part of last.content) {
+    if (
+      part.type === "tool-result" &&
+      JSON.stringify(part.output).includes(invalidInputText) &&
+      !refusedInputCallIds.has(part.toolCallId)
+    ) {
+      undecodedToolCalls.push(part.toolName);
+    }
+  }
+};
+
+export const takeUndecodedToolCalls = () =>
+  undecodedToolCalls.splice(0, undecodedToolCalls.length);
+
 const scriptedToolCalls = (calls: readonly ScriptedToolCall[]) =>
   calls.map((call, index) => ({
     type: "tool-call" as const,
-    toolCallId: `call-${modelScript.length}-${index}`,
+    toolCallId: expectRefusal(scriptedCallId(`-${index}`), call.refusedInput),
     toolName: call.tool,
     input: JSON.stringify(call.input),
   }));
@@ -474,7 +509,10 @@ const scriptedContent = (
   }
   return Array.from({ length: step.times ?? 1 }, (_, index) => ({
     type: "tool-call" as const,
-    toolCallId: `call-${modelScript.length}${index === 0 ? "" : `-${index}`}`,
+    toolCallId: expectRefusal(
+      scriptedCallId(index === 0 ? "" : `-${index}`),
+      step.refusedInput
+    ),
     toolName: step.callTool,
     input: JSON.stringify(
       typeof step.input === "function"
@@ -572,6 +610,7 @@ export const fakeModel = new MockLanguageModelV4({
       await releaseModel;
     }
     options.abortSignal?.throwIfAborted();
+    noteUndecodedToolCalls(options.prompt);
     if (modelFailure.remaining > 0) {
       modelFailure.remaining -= 1;
       throw new Error(modelFailure.message);
@@ -805,6 +844,8 @@ export const resetFakes = () => {
   fakeBurstWait.maxWaitMillis = 0;
   fakeBurstWait.maxRestarts = defaultTestMaxRestarts;
   modelScript.length = 0;
+  refusedInputCallIds.clear();
+  undecodedToolCalls.length = 0;
   fakeTool.kept = [];
   fakeTool.description = defaultFakeToolDescription;
   fakeTool.failWith = undefined;
