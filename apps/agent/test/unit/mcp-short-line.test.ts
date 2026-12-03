@@ -454,6 +454,14 @@ describe("the short forms of the catalog check", () => {
     ).toEqual([expect.stringContaining("leaves out the argument a")]);
   });
 
+  it("refuses a display name that holds a colon and a space, which ends the Connection name in a line", () => {
+    expect(
+      mcpCatalogProblems([
+        { ...entry, displayName: "Calendar: work", tools: [] },
+      ])
+    ).toEqual([expect.stringContaining("display name")]);
+  });
+
   it("refuses a short form with no summary template", () => {
     expect(problemsOf({ shortSummary: "make {title}" })).toEqual([
       expect.stringContaining("which has no summary template"),

@@ -99,4 +99,39 @@ describe("the message of a Batch", () => {
     expect(block.text.length).toBeLessThanOrEqual(telegramTextLimit);
     expect(block.keyboard).toEqual([]);
   });
+
+  it("fits the text limit with ten calls to two Connections, their headers, and the longest labels", () => {
+    const name = "Google Calendar";
+    const body = "x".repeat(
+      maxSummaryLength / maxCallsPerBatch - name.length - 3
+    );
+    const calls = Array.from({ length: maxCallsPerBatch }, (_, index) => ({
+      ...callOf(`${index < 5 ? name : "Notion"}: ${body}`),
+      toolName: "call_mcp_tool",
+      frozenInput: { connection: index < 5 ? "cal" : "notion" },
+    }));
+    const request = {
+      ...approvalRequestOf({
+        pendingApprovalId: "batch0000001",
+        batch: batchOfCalls(calls),
+      }),
+      channelMessageId: "5",
+    };
+    const labelled = {
+      ...request,
+      summary: request.summary
+        .split("\n")
+        .map((line) =>
+          line.replace(/^(?<number>\d+\. )/u, "$<number>The service asks: ")
+        )
+        .join("\n"),
+      status: "Approved, but it failed: ".concat("y".repeat(200)),
+    };
+
+    const block = editedApprovalBlockOf([labelled], "5", telegramTextLimit);
+
+    expect(request.summary.split("\n")).toHaveLength(12);
+    expect(block.text.length).toBeLessThanOrEqual(telegramTextLimit);
+    expect(block.text).toContain(`${name}\n1. `);
+  });
 });

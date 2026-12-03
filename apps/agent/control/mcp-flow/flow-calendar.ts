@@ -146,11 +146,24 @@ export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
   yield* owner.nextMessage("calendar reply");
   const batch = yield* owner.nextMessage("calendar Batch");
   yield* expectText("calendar Batch", batch, "These wait for your Approval:");
-  for (const [index, { summary }] of fakeCalendarBatchEvents.entries()) {
+  yield* expectText(
+    "calendar Batch",
+    batch,
+    `\n${calendarCatalogEntry.displayName} · Thu 3 Dec\n1. `
+  );
+  yield* flowCheck(
+    "calendar Batch header",
+    batch.text.split(calendarCatalogEntry.displayName).length === 2,
+    "the Connection name shows more than once"
+  );
+  for (const [
+    index,
+    { summary, startTime, endTime },
+  ] of fakeCalendarBatchEvents.entries()) {
     yield* expectText(
       "calendar Batch",
       batch,
-      `${index + 1}. ${calendarCatalogEntry.displayName}: create "${summary}"`
+      `${index + 1}. create "${summary}" ${startTime}-${endTime}`
     );
   }
   const labels = (batch.buttons ?? []).map(({ text }) => text);
@@ -172,7 +185,7 @@ export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
     yield* expectText(
       "calendar Batch states",
       edit,
-      `${index + 1}. Done: ${calendarCatalogEntry.displayName}: create "${summary}"`
+      `${index + 1}. Done: create "${summary}"`
     );
   }
   yield* owner.nextMessage("one reply after the calendar Batch");
@@ -190,7 +203,7 @@ export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
     `the server got ${JSON.stringify(created)}`
   );
   yield* Console.log(
-    "One tap ran the five calls in order, each line shows its state, and Billy sent one reply."
+    "The five calls on one date stand under one header with the date once. One tap ran them in order, each line shows its state, the header stays, and Billy sent one reply."
   );
 });
 

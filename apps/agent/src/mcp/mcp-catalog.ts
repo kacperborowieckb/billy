@@ -319,7 +319,12 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       problems.push(`An MCP Catalog entry is invalid: ${decoded.failure}`);
       continue;
     }
-    const { catalogId, tools } = decoded.success;
+    const { catalogId, displayName, tools } = decoded.success;
+    if (displayName.includes(": ")) {
+      problems.push(
+        `${catalogId} has a display name that holds a colon and a space, which marks the end of the Connection name in an Approval line`
+      );
+    }
     if (seen.has(catalogId)) {
       problems.push(`The MCP Catalog lists ${catalogId} twice`);
     }

@@ -7,6 +7,7 @@ import {
   batchDraftRequestOf,
   isJoinableDraft,
 } from "./batch-draft.ts";
+import { orderedByConnection } from "./connection-lines.ts";
 import type { DraftRequest } from "./draft-insert.ts";
 import {
   decodePendingApproval,
@@ -61,7 +62,7 @@ export const joinDraftsIn = (
       const batchAt = new Map<string, DraftApproval>();
       const joined = new Set<string>();
       for (const [first, ...rest] of batchChunksOf(
-        joinableDraftsOf(rows, draftIds)
+        orderedByConnection(joinableDraftsOf(rows, draftIds))
       )) {
         if (first === undefined || rest.length === 0) {
           continue;

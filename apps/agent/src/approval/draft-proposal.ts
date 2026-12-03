@@ -13,6 +13,7 @@ import {
   SizedChoiceNameSchema,
   UnlikeCodeButtonNameSchema,
 } from "./choice-name-schemas.ts";
+import { orderedByConnection } from "./connection-lines.ts";
 import {
   CallRefused,
   checkedCallOf,
@@ -254,7 +255,10 @@ const checkedChoiceOf = Effect.fnUntraced(function* checkedChoiceOf(
     { concurrency: 1 }
   );
   return {
-    choice: { name, actions: checked.map(({ action }) => action) },
+    choice: {
+      name,
+      actions: orderedByConnection(checked.map(({ action }) => action)),
+    },
     expiriesMillis: checked.map(({ expiryMillis }) => expiryMillis),
   };
 });
