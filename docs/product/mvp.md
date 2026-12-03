@@ -68,7 +68,7 @@ The MVP limits scope, not quality (vision principle 9). Each part in scope is bu
 ## Out of scope
 
 - Web chat and any web app for Owners.
-- The mobile app, the marketing site, and `apps/platform` (accounts, billing, open Registration).
+- The mobile app beyond its static shell (`apps/mobile`, no Mobile Channel), the marketing site, and `apps/platform` (accounts, billing, open Registration).
 - The email Channel. Gmail as a connected service is in scope.
 - MCP servers that the Owner adds by URL. Only the MCP Catalog entries are supported.
 - Voice memos, photos, files, R2, and Vectorize.

@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Billy",
+    "slug": "billy",
+    "scheme": "billy",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Billy to use the microphone for voice memos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Billy to read your photos so you can share them.",
+          "cameraPermission": "Allow Billy to use the camera so you can share a photo."
+        }
+      ]
+    ]
+  }
+}

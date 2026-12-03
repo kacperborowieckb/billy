@@ -74,7 +74,7 @@ A fork extends the agent through these interfaces, each one an Effect Layer:
 
 This is a direction, not a fixed plan. The rules, the stages, and the Turborepo setup are in [decision 0001](../decisions/0001-repository-foundation.md).
 
-- `apps/`: deployable units. `agent` in the MVP; `mobile`, `site`, and `platform` later.
+- `apps/`: deployable units. `agent` in the MVP; `mobile` (a static shell so far), `site`, and `platform` later.
 - `packages/`: code that at least two workspaces need. `create-billy` in the MVP; `contracts`, `plugin-sdk`, and `tsconfig` when a second consumer exists.
 - `plugins/`: Channels that a fork can add or remove. Telegram moves here when the second Channel arrives.
 
