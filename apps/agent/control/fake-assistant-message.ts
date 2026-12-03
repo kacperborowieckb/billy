@@ -127,7 +127,7 @@ const fakeScheduleOrFollowUpMessage = (
 
 const isFakeCancelOrUndo = (ownerText: string) =>
   ownerText.startsWith(fakeCancelReminderPrefix) ||
-  isFakeUndoRequest(withoutBurstLabel(ownerText));
+  isFakeUndoRequest(ownerText);
 
 const fakeCancelOrUndoMessage = (
   ownerText: string,
@@ -149,54 +149,54 @@ export const fakeAssistantMessage = (
   if (systemText.includes(scheduledTaskMarker)) {
     return fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
   }
-  if (isFakeNotionMessage(ownerText)) {
-    return fakeNotionMessage(ownerText, toolResult);
+  const request = withoutBurstLabel(ownerText);
+  if (isFakeNotionMessage(request)) {
+    return fakeNotionMessage(request, toolResult);
   }
-  if (isFakeNotionAnswer(ownerText)) {
+  if (isFakeNotionAnswer(request)) {
     return fakeNotionAnswerMessage(toolResult);
   }
-  if (isFakeCalendarMessage(ownerText)) {
-    return fakeCalendarMessage(ownerText, toolResult);
+  if (isFakeCalendarMessage(request)) {
+    return fakeCalendarMessage(request, toolResult);
   }
-  if (isFakeConnectMessage(ownerText)) {
-    return fakeConnectMessage(ownerText, toolResult);
+  if (isFakeConnectMessage(request)) {
+    return fakeConnectMessage(request, toolResult);
   }
-  if (isFakeMcpMessage(ownerText)) {
-    return fakeMcpMessage(ownerText, toolResult);
+  if (isFakeMcpMessage(request)) {
+    return fakeMcpMessage(request, toolResult);
   }
-  if (isFakeSmallTalk(ownerText)) {
+  if (isFakeSmallTalk(request)) {
     return fakeSmallTalkMessage(toolResult);
   }
-  if (isFakeReaction(ownerText)) {
-    return fakeReactionMessage(ownerText, toolResult);
+  if (isFakeReaction(request)) {
+    return fakeReactionMessage(request, toolResult);
   }
-  if (isFakeBriefMove(ownerText)) {
+  if (isFakeBriefMove(request)) {
     return fakeBriefMoveMessage(toolResult, systemText);
   }
-  const request = withoutBurstLabel(ownerText);
   if (isFakePreferenceMessage(request)) {
     return fakePreferenceMessage(request, toolResult, systemText);
   }
   if (isFakeScheduleOrFollowUpRequest(request)) {
     return fakeScheduleOrFollowUpMessage(request, toolResult, systemText);
   }
-  if (isFakeCancelOrUndo(ownerText)) {
-    return fakeCancelOrUndoMessage(ownerText, toolResult, systemText);
+  if (isFakeCancelOrUndo(request)) {
+    return fakeCancelOrUndoMessage(request, toolResult, systemText);
   }
   if (request.startsWith(fakeWebSearchPrefix)) {
     return fakeWebSearchMessage(request, toolResult);
   }
-  if (ownerText.startsWith(fakeRecallPrefix)) {
-    return fakeRecallMessage(ownerText, toolResult);
+  if (request.startsWith(fakeRecallPrefix)) {
+    return fakeRecallMessage(request, toolResult);
   }
-  if (isFakeNoteEdit(ownerText)) {
-    return fakeNoteEditMessage(ownerText, toolResult);
+  if (isFakeNoteEdit(request)) {
+    return fakeNoteEditMessage(request, toolResult);
   }
-  if (isFakeOpenLoopMessage(ownerText)) {
-    return fakeOpenLoopMessage(ownerText, toolResult);
+  if (isFakeOpenLoopMessage(request)) {
+    return fakeOpenLoopMessage(request, toolResult);
   }
-  if (isFakeOffer(ownerText)) {
-    return fakeOfferMessage(ownerText, toolResult, systemText);
+  if (isFakeOffer(request)) {
+    return fakeOfferMessage(request, toolResult, systemText);
   }
   return isFakeKeepMessage(request)
     ? fakeKeepMessage(request, toolResult)

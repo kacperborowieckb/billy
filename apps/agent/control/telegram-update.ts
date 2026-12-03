@@ -9,10 +9,18 @@ export interface TelegramTextUpdate {
   readonly userId: number;
   readonly text: string;
   readonly forwardedFrom?: string | undefined;
+  readonly repliesToMessageId?: number | undefined;
 }
 
 const telegramUpdateBody = (
-  { updateId, messageId, userId, text, forwardedFrom }: TelegramTextUpdate,
+  {
+    updateId,
+    messageId,
+    userId,
+    text,
+    forwardedFrom,
+    repliesToMessageId,
+  }: TelegramTextUpdate,
   sentAt: DateTime.Utc
 ) => ({
   update_id: updateId,
@@ -22,6 +30,9 @@ const telegramUpdateBody = (
     chat: { id: userId, type: "private" },
     from: { id: userId, is_bot: false, first_name: "Owner" },
     text,
+    ...(repliesToMessageId === undefined
+      ? {}
+      : { reply_to_message: { message_id: repliesToMessageId } }),
     ...(forwardedFrom === undefined
       ? {}
       : {

@@ -8,6 +8,7 @@ import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import {
   AddMcpConnectionRequestSchema,
   AddOwnerRequestSchema,
+  DeliveryOfOwnerMessageRequestSchema,
   ListFailedTurnsRequestSchema,
   ReadTraceRequestSchema,
 } from "./operator-contract.ts";
@@ -209,3 +210,39 @@ export const handleReadTrace = Effect.fnUntraced(function* handleReadTrace(
     ? json(404, { error: "The Owner has no Trace with this id." })
     : json(200, answer.value);
 });
+
+export const handleReadDelivery = Effect.fnUntraced(
+  function* handleReadDelivery(request: Request, env: Env) {
+    if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
+      return new Response(null, { status: 401 });
+    }
+    const query = yield* Schema.decodeUnknownEffect(
+      DeliveryOfOwnerMessageRequestSchema
+    )(Object.fromEntries(new URL(request.url).searchParams)).pipe(
+      Effect.option
+    );
+    if (query._tag === "None") {
+      return json(400, {
+        error: "Send the query ownerId and message (a Channel message id).",
+      });
+    }
+    const ownerId = OwnerIdSchema.make(query.value.ownerId);
+    const directory = yield* Directory;
+    if (!(yield* directory.hasOwner(ownerId))) {
+      return json(404, { error: "The Directory has no such Owner." });
+    }
+    const answer = yield* Effect.tryPromise(async () => {
+      const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
+      return await agent.deliveryOfOwnerMessage(query.value.message);
+    }).pipe(
+      Effect.tapError(() => Effect.logError("The Delivery was not read")),
+      Effect.option
+    );
+    if (answer._tag === "None") {
+      return json(502, { error: "The Personal Agent did not answer." });
+    }
+    return answer.value === null
+      ? json(404, { error: "The Owner has no message with this id." })
+      : json(200, answer.value);
+  }
+);
