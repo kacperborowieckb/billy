@@ -225,7 +225,7 @@ Three kinds of data points show how often the Owner taps, how often a call runs 
 | `blob5` | The Event id of the Turn, or of the press for an answer by button. For an expiry, the Event id of the Turn that asked. |
 | `blob6` | The catalog id of the MCP Connection, or empty. A Proposal can name several, joined with commas. |
 | `blob7` | The Risk Class (the highest one of the actions of a Proposal or a Batch). Empty for a Pending Approval from before this field. |
-| `double1` | Only for the answer to a Batch: the number of its calls. One answer to a Batch is one point, so `doctor` counts one tap. |
+| `double1` | Only for the answer to a gate Approval or a Batch: the number of its calls (1 for a single call). One answer is one point, so `doctor` counts one tap. |
 
 Code writes a point one time, after the answer, the expiry, or the call is stored. So readers sum `_sample_interval`, which is the count that Analytics Engine gives for sampled data, and do not count distinct values. A reset between that store and the write loses the point. A reset during an approved run does not: the recovery writes it.
 

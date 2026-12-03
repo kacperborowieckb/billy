@@ -144,9 +144,7 @@ export const batchIdentitiesOf = (
     .join(", ");
 
 export const batchSummaryOf = (offer: ProposalOffer) =>
-  callsOfBatch(offer)
-    .map(({ summary }, callIndex) => `${callIndex + 1}. ${summary}`)
-    .join("; ");
+  batchSummaryLinesOf(offer).join("; ");
 
 export const unrunActionsOf = (
   { choices }: ProposalOffer,

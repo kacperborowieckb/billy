@@ -78,11 +78,14 @@ export const meteredCallOfApproval = (
   selectedChoice?: number
 ): MeteredCall => {
   if (!holdsStoredActions(approval)) {
-    return meteredCallOf({
-      toolName: approval.toolName,
-      input: approval.frozenInput,
-      riskClass: approval.riskClass ?? undefined,
-    });
+    return {
+      ...meteredCallOf({
+        toolName: approval.toolName,
+        input: approval.frozenInput,
+        riskClass: approval.riskClass ?? undefined,
+      }),
+      ...(approval.kind === "approval" ? { callCount: 1 } : {}),
+    };
   }
   const calls = decidedActionsOf(approval, selectedChoice).map(
     ({ toolName, frozenInput, riskClass }) =>
