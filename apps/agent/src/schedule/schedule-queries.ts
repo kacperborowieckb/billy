@@ -105,25 +105,6 @@ export const makeScheduleQueries = Effect.fnUntraced(
           Effect.map((rows) => firstOf(rows))
         );
 
-    const agentPromptScheduleId = (prompt: string) =>
-      database
-        .select({ scheduleId: schedules.scheduleId })
-        .from(schedules)
-        .where(
-          and(
-            eq(schedules.ownerId, ownerId),
-            eq(schedules.setBy, "agent"),
-            eq(schedules.action, actionColumnOfTag("RunPrompt")),
-            eq(schedules.text, prompt)
-          )
-        )
-        .limit(1)
-        .pipe(
-          Effect.map((rows) =>
-            firstOf(rows).pipe(Option.map(({ scheduleId }) => scheduleId))
-          )
-        );
-
     const activeRowById = (scheduleId: string) =>
       database
         .select()
@@ -265,7 +246,6 @@ export const makeScheduleQueries = Effect.fnUntraced(
       ...links,
       requireRoomForScheduledTask,
       byId,
-      agentPromptScheduleId,
       activeRowById,
       cancelledRowById,
       dueRowById,

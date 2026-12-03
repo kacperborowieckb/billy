@@ -49,7 +49,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 - The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. The message goes to the Channel conversation of the Owner with no message to reply to.
 - A Reminder is not a Proactive Message. Quiet Hours and the Budgets do not apply to it, and it records no Outcome.
-- **At most once.** Code completes the Schedule after the send ends, also after a failed send (`ReplyFailed`) or an unconfirmed send (a reset after `SendStarted`). Code never sends a second time for the same due instant. A reset after `SendStarted` and before the confirmation fails the Event, and the Owner can get no message.
+- **At most once.** Code completes the Schedule after the send ends, also after a failed send (`ReplyFailed`) or an unconfirmed send (a reset after `SendStarted`), for a Reminder, a Scheduled Task, and a Proactive Message. A repeating Schedule then fires at its next time. Code never sends a second time for the same due instant. A reset after `SendStarted` and before the confirmation fails the Event, and the Owner can get no message.
 - A Turn that finds a recorded failure with no completed Schedule completes it.
 - A Reminder has a Trace with no model call and an Operator metric of the kind `reminder`.
 - A Reminder, a Scheduled Task, a Proactive Message, a skip notice, and a failure notice each append a Write-back to the Conversation ([conversation-and-turns.md](conversation-and-turns.md)).
@@ -148,8 +148,8 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 
 ## The Brief
 
-- The Brief is a Daily `RunPrompt` Schedule with `setBy: agent`, at the end of the Quiet Hours that apply to the Owner, in the time zone of the Owner. Its prompt is the fixed Brief prompt, so its origin is `code`.
-- `set_time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry. When the entry is missing, code finds an agent Schedule with the Brief prompt, in any state, and appends the entry for it.
+- The Brief is a Daily `RunPrompt` Schedule with `setBy: agent`, at the end of the Quiet Hours that apply to the Owner, in the time zone of the Owner. Its prompt is the Brief prompt of the code version that created it, so its origin is `code`. A run of the Brief always uses the current Brief prompt, and not the stored text, so a change to the Brief prompt needs no data migration.
+- `set_time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
@@ -210,7 +210,6 @@ The outcome tools `stay_silent` and `react`, their refusals, and the silence tra
 
 ## Known limits
 
-- A failed or unconfirmed send of the result of an Owner-set Scheduled Task does not complete the Schedule. The Inbox already has the Event of that due instant, so the Schedule stays `active` and does not fire again. A model failure and a skip do complete it.
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
 - Only `set_time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
 - An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.

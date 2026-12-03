@@ -40,23 +40,6 @@ const hasEndedSending = (state: DeliveryState) =>
   state._tag === "FailedNoticeRefused" ||
   state._tag === "FailedNoticeUnconfirmed";
 
-const completesScheduleAfter = (schedule: Schedule, state: DeliveryState) => {
-  const { action } = schedule;
-  switch (action._tag) {
-    case "SendText": {
-      return hasEndedSending(state);
-    }
-    case "RunPrompt": {
-      return schedule.setBy === "agent"
-        ? hasEndedSending(state)
-        : state._tag === "Sent" || state._tag === "FailedNoticePending";
-    }
-    default: {
-      return action satisfies never;
-    }
-  }
-};
-
 const isStillDue = (schedule: Schedule, event: ScheduleFiredEvent) =>
   schedule.state === "active" &&
   DateTime.formatIso(schedule.nextDueAt) === event.dueAt;
@@ -88,7 +71,7 @@ const recover = Effect.fnUntraced(function* recover({
     );
     yield* recordProactiveMessageSent(ownerId, event.eventId, 0);
   }
-  if (completesScheduleAfter(schedule.value, state)) {
+  if (hasEndedSending(state)) {
     if (schedule.value.setBy === "agent") {
       yield* completeMergedSchedules(event.eventId);
     }

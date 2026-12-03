@@ -177,6 +177,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       break;
     }
     case "SendFailed": {
+      yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
       yield* fail(event, "scheduled_task", result.failure);
       break;
     }

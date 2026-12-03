@@ -18,14 +18,13 @@ interface BriefRequest {
 }
 
 export const briefScheduleIdOf = Effect.fnUntraced(function* briefScheduleIdOf(
-  services: BriefServices
+  services: Pick<BriefServices, "journal">
 ) {
-  const { schedules, journal } = services;
-  const [created] = yield* journal.readOfKind("BriefCreated");
+  const [created] = yield* services.journal.readOfKind("BriefCreated");
   if (created?.record._tag === "BriefCreated") {
     return Option.some(created.record.scheduleId);
   }
-  return yield* schedules.agentPromptScheduleId(briefPrompt);
+  return Option.none<string>();
 });
 
 interface BriefMove {
@@ -73,15 +72,6 @@ export const ensureBrief = Effect.fnUntraced(function* ensureBrief(
 ) {
   const { schedules, journal } = services;
   if (yield* journal.hasEntryOfKind("BriefCreated")) {
-    return;
-  }
-  const orphaned = yield* schedules.agentPromptScheduleId(briefPrompt);
-  if (Option.isSome(orphaned)) {
-    yield* journal.append({
-      _tag: "BriefCreated",
-      eventId,
-      scheduleId: orphaned.value,
-    });
     return;
   }
   const rule: RecurrenceRule = { _tag: "Daily", time: localTime };
