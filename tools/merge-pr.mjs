@@ -83,9 +83,26 @@ const requireMerged = (pr) => {
   );
 };
 
+const requireOriginIsRepository = () => {
+  const repositoryName = readGitHub([
+    "repo",
+    "view",
+    "--json",
+    "nameWithOwner",
+    "--jq",
+    ".nameWithOwner",
+  ]);
+  const originUrl = readGit(["remote", "get-url", "origin"]);
+  assert.ok(
+    originUrl.replace(/\.git$/u, "").endsWith(repositoryName),
+    `origin is not ${repositoryName}`
+  );
+};
+
 const deleteRemoteBranchAtMergedHead = (pr, branch, mergedHead) => {
   try {
     requireMerged(pr);
+    requireOriginIsRepository();
     readGit([
       "push",
       `--force-with-lease=refs/heads/${branch}:${mergedHead}`,
