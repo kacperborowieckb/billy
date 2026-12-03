@@ -220,6 +220,12 @@ const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    modelRequest: Flag.Boolean("model-request").pipe(
+      Flag.withDescription(
+        "At the end, print the newest model request of the agent. It shows the model, the system text, and each row of the request. The rows are the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, and judge requests do not count."
+      ),
+      Flag.withDefault(false)
+    ),
     mcp: Flag.Boolean("mcp").pipe(
       Flag.withDescription(
         "Start a fake MCP server, add the test-only MCP Connection for the Owner through the MCP Hub, and let the fake model find and read its tools. Use it with a message that starts with 'mcp: '."
@@ -258,12 +264,14 @@ const request = Command.make(
     expireApprovals,
     review,
     failures: showFailures,
+    modelRequest,
   }) =>
     requestReply({
       reviewAnswers: review.map(scriptedReviewOf),
       approve,
       expireApprovals,
       failures: showFailures,
+      modelRequest,
       forward: Option.getOrUndefined(forward),
       replyToPreviousReply,
       contains: Option.getOrUndefined(contains),

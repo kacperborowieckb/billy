@@ -23,6 +23,8 @@ import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
 import type { NumberedMessage } from "./message-groups.ts";
+import { renderModelRequest } from "./model-request.ts";
+import type { ModelRequest } from "./model-request.ts";
 import { NoReplyToReplyTo } from "./no-reply-to-reply-to.ts";
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { sendTelegramUpdate } from "./telegram-update.ts";
@@ -194,6 +196,11 @@ const failedTurnLines = Effect.fnUntraced(function* failedTurnLines({
     : [];
 });
 
+const modelRequestLines = (
+  shown: boolean,
+  newestAgentModelRequest: () => ModelRequest | undefined
+) => (shown ? renderModelRequest(newestAgentModelRequest()) : []);
+
 const approvalLinesOf = ({
   approve,
   ...request
@@ -221,6 +228,7 @@ export const requestReply = ({
   approve = false,
   expireApprovals,
   failures = false,
+  modelRequest = false,
   forward,
   replyToPreviousReply = false,
   reviewAnswers = [],
@@ -234,6 +242,7 @@ export const requestReply = ({
   readonly approve?: boolean;
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
+  readonly modelRequest?: boolean;
   readonly forward?: string | undefined;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
@@ -369,6 +378,7 @@ export const requestReply = ({
         lines.push(aiGatewayCallLine(call));
       }
       lines.push(
+        ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
         `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`
       );
@@ -402,7 +412,8 @@ export const requestReply = ({
     }
     lines.push(
       `Result: the reply contains "${contains}"`,
-      ...(yield* approvalLines)
+      ...(yield* approvalLines),
+      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest)
     );
     return lines.join("\n");
   }).pipe(Effect.scoped);
