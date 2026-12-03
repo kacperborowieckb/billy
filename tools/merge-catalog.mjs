@@ -33,13 +33,23 @@ const insertAfterItsPredecessor = (merged, { item, theirs }) => {
   return [...merged.slice(0, position), item, ...merged.slice(position)];
 };
 
-const mergeList = ({ base, ours, theirs }) => {
-  const theirItems = new Set(theirs);
-  const removedByTheirs = new Set(base.filter((item) => !theirItems.has(item)));
-  let merged = ours.filter((item) => !removedByTheirs.has(item));
-  const addedByTheirs = theirs.filter(
-    (item) => !base.includes(item) && !ours.includes(item)
-  );
+const mergeList = (versions, where) => {
+  const { base, ours, theirs } = versions;
+  if (
+    sameJson(ours, theirs) ||
+    sameJson(theirs, base) ||
+    sameJson(ours, base)
+  ) {
+    return mergeValue(versions, where);
+  }
+  const removesAnItem = (side) => base.some((item) => !side.includes(item));
+  if (removesAnItem(ours) || removesAnItem(theirs)) {
+    throw new MergeConflictError(
+      `Both sides changed ${where}, and one side removed or edited an item`
+    );
+  }
+  let merged = ours;
+  const addedByTheirs = theirs.filter((item) => !ours.includes(item));
   for (const item of addedByTheirs) {
     merged = insertAfterItsPredecessor(merged, { item, theirs });
   }
@@ -51,7 +61,7 @@ const isStringList = (value) =>
 
 const mergeField = (versions, where) =>
   Object.values(versions).every(isStringList)
-    ? mergeList(versions)
+    ? mergeList(versions, where)
     : mergeValue(versions, where);
 
 const mergePrimitive = (id, { base, ours, theirs }) => {
