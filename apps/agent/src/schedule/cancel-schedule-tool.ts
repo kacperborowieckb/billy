@@ -1,15 +1,16 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { DoneItem } from "../receipt/tool-change.ts";
 import { shortLocalTimeOf } from "../time/local-time.ts";
-import { activeScheduleOf } from "./active-schedule.ts";
+import {
+  activeScheduleOf,
+  noActiveScheduleFailure,
+} from "./active-schedule.ts";
 import {
   isNoActiveScheduleMessage,
-  noActiveScheduleMessage,
   storedActionOf,
 } from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
@@ -94,9 +95,7 @@ export const cancelScheduleTool = (
       ) {
         const result = yield* schedules.cancel({ scheduleId, eventId });
         if (result._tag === "None") {
-          return yield* new ToolFailed({
-            message: noActiveScheduleMessage(scheduleId),
-          });
+          return yield* noActiveScheduleFailure(scheduleId);
         }
         const cancelled = result.value;
         yield* undos

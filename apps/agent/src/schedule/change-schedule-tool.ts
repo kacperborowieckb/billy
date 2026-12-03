@@ -9,15 +9,14 @@ import {
   LocalDueTimeSchema,
 } from "../time/local-due-time.ts";
 import { RecurrenceRuleSchema } from "../time/recurrence-rule.ts";
-import { activeScheduleOf } from "./active-schedule.ts";
+import {
+  activeScheduleOf,
+  noActiveScheduleFailure,
+} from "./active-schedule.ts";
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
-import {
-  listedScheduleOf,
-  noActiveScheduleMessage,
-  scheduleOf,
-} from "./schedule-presentation.ts";
+import { listedScheduleOf, scheduleOf } from "./schedule-presentation.ts";
 import { requireRoomForScheduledTask } from "./schedule-room.ts";
 import {
   scheduleActionText,
@@ -176,9 +175,7 @@ export const changeScheduleTool = (
           })
           .pipe(refuseAtScheduledTaskLimit);
         if (result._tag === "None") {
-          return yield* new ToolFailed({
-            message: noActiveScheduleMessage(schedule.scheduleId),
-          });
+          return yield* noActiveScheduleFailure(schedule.scheduleId);
         }
         return {
           ...(action === undefined ? listedScheduleOf : scheduleOf)(

@@ -15,6 +15,7 @@ import {
 import type {
   AgentTools,
   AnsweredServerQuestion,
+  ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
@@ -36,6 +37,22 @@ const failedRun = (reason: string): ApprovalRunOutcome => ({
   result: "failed",
   reason,
 });
+
+const failedOutcomeOf = (
+  { message, reasonForOwner, unconfirmed }: ToolFailed,
+  redact: (text: string) => string
+): ApprovalRunOutcome => {
+  if (unconfirmed === true) {
+    return { result: "unconfirmed" };
+  }
+  return reasonForOwner === undefined
+    ? failedRun(redact(message))
+    : {
+        result: "failed",
+        reason: redact(reasonForOwner),
+        detailForModel: redact(message),
+      };
+};
 
 const mainConversationToolsWith = Effect.fnUntraced(
   function* mainConversationToolsWith(
@@ -135,11 +152,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
           }
       ),
       Effect.catchTag("ToolFailed", (failure) =>
-        Effect.succeed(
-          failure.unconfirmed === true
-            ? ({ result: "unconfirmed" } as const)
-            : failedRun(redactor.redact(failure.message))
-        )
+        Effect.succeed(failedOutcomeOf(failure, redactor.redact))
       ),
       Effect.catchCause((cause) =>
         approvalPathLog({

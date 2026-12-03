@@ -16,6 +16,11 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
+import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
+import {
+  noActiveScheduleMessage,
+  noActiveScheduleReasonForOwner,
+} from "../src/schedule/schedule-presentation.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -27,7 +32,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { ownerInWarsaw } from "./owner-with-data.ts";
+import { ownerInWarsaw, seedScheduledTasks } from "./owner-with-data.ts";
 import {
   addOwner,
   pressUpdate,
@@ -482,6 +487,46 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
       "Keeping the word failed: the list is full."
     );
+  });
+
+  it("shows the Owner a reason with no tool name or model instruction when the Schedule was cancelled before the tap, and gives the reply Turn the full message", async () => {
+    const ownerId = await ownerInWarsaw(9232);
+    const [seeded] = await seedScheduledTasks(ownerId, 1);
+    const scheduleId = seeded?.schedule.scheduleId ?? "";
+    scriptModel([
+      {
+        callTool: changeScheduleToolName,
+        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+      },
+      { say: "This waits for your Approval." },
+    ]);
+    await forward(9232);
+    await waitForSends(2);
+    await waitForPending(ownerId, 1);
+    const [approval] = await pendingApprovalsOf(ownerId);
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec("UPDATE schedules SET state = 'cancelled'");
+    });
+    scriptModel([{ say: "That Schedule is already cancelled." }]);
+
+    await press(9232, `approve:${approval?.pending_approval_id}`, {
+      messageId: Number(approval?.channel_message_id),
+    });
+    await waitForEdits(1);
+    await waitForInboxDone(ownerId);
+
+    const edited = fakeTelegram.edits[0]?.body.text ?? "";
+    expect(edited).toContain(failedStatus(noActiveScheduleReasonForOwner));
+    expect(edited).not.toContain(changeScheduleToolName);
+    expect(edited).not.toContain("Tell the Owner");
+    expect(edited).not.toContain(scheduleId);
+    const promptSentToModel = JSON.stringify(
+      fakeModel.doGenerateCalls.at(-1)?.prompt
+    );
+    expect(promptSentToModel).toContain(
+      failedApprovedCallMessage(noActiveScheduleReasonForOwner)
+    );
+    expect(promptSentToModel).toContain(noActiveScheduleMessage(scheduleId));
   });
 
   it("lets each row of two work on its own", async () => {

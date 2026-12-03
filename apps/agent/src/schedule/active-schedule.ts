@@ -1,8 +1,17 @@
 import { Effect, Option } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { noActiveScheduleMessage } from "./schedule-presentation.ts";
+import {
+  noActiveScheduleMessage,
+  noActiveScheduleReasonForOwner,
+} from "./schedule-presentation.ts";
 import type { Schedules } from "./schedules.ts";
+
+export const noActiveScheduleFailure = (scheduleId: string) =>
+  new ToolFailed({
+    message: noActiveScheduleMessage(scheduleId),
+    reasonForOwner: noActiveScheduleReasonForOwner,
+  });
 
 export const activeScheduleOf = (
   schedules: Schedules["Service"],
@@ -14,8 +23,6 @@ export const activeScheduleOf = (
     Effect.flatMap((stored) =>
       Option.isSome(stored) && stored.value.state === "active"
         ? Effect.succeed(stored.value)
-        : Effect.fail(
-            new ToolFailed({ message: noActiveScheduleMessage(scheduleId) })
-          )
+        : Effect.fail(noActiveScheduleFailure(scheduleId))
     )
   );
