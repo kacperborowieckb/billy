@@ -421,15 +421,24 @@ describe("the newest Traces route", () => {
     expect(JSON.stringify(all)).not.toContain("garden");
   });
 
-  it("gives the Traces recorded at the time or later", async () => {
+  it("gives the Traces recorded after the time, not the Trace at that time", async () => {
     const ownerId = await ownerWithTurns(910_202, 2);
 
     const since = await newestOf({ ownerId, since: "2000-01-01" });
     const later = await newestOf({ ownerId, since: "2999-01-01" });
 
+    const [first, second] = since.traces;
+    const afterFirst = await newestOf({
+      ownerId,
+      since: first?.recordedAt ?? "",
+    });
+
     expect(since.traces).toHaveLength(2);
     expect(since.truncated).toBe(false);
     expect(later.traces).toEqual([]);
+    expect(afterFirst.traces.map(({ sequence }) => sequence)).toEqual(
+      second === undefined ? [] : [second.sequence]
+    );
   });
 
   it("answers 401 without the Operator token, 400 for a bad query, and 404 for an unknown Owner", async () => {

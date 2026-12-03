@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte } from "drizzle-orm";
+import { asc, desc, eq, gt } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -264,7 +264,7 @@ const makeTurnTraces = (ownerId: OwnerId) =>
         .select()
         .from(turnTraces)
         .where(
-          since === undefined ? undefined : gte(turnTraces.recordedAt, since)
+          since === undefined ? undefined : gt(turnTraces.recordedAt, since)
         )
         .orderBy(desc(turnTraces.sequence))
         .limit(limit)

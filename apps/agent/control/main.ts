@@ -166,7 +166,7 @@ const trace = Command.make(
     ),
     since: Flag.String("since").pipe(
       Flag.withDescription(
-        "Show the Traces recorded at this ISO 8601 time or later, newest last (at most 50, the newest ones), in place of --trace. Use it with --last to take the newest n of them."
+        "Show the Traces recorded after this ISO 8601 time, newest last (at most 50, the newest ones), in place of --trace. Use it with --last to take the newest n of them."
       ),
       Flag.optional
     ),

@@ -1837,7 +1837,7 @@ A command that sends the Operator token (`owner add`, `failures`, `request --mcp
 
 - The `--trace` flag repeats.
 - Take the Trace ids from `failures`.
-- Or list the newest Traces of the Owner with `--last <n>` (the newest n, 1 to 50) or `--since <ISO 8601 time>` (the Traces recorded at that time or later, as `failures --since` does), alone or together.
+- Or list the newest Traces of the Owner with `--last <n>` (the newest n, 1 to 50) or `--since <ISO 8601 time>` (the Traces recorded after that time), alone or together.
 - Both call `GET /operator/traces/newest`, show at most 50 Traces, newest last, and print one skeleton for each.
 - A `--since` list with more than 50 Traces shows the newest 50 and says so.
 - `--trace` does not mix with the other two.
