@@ -17,6 +17,7 @@ import {
   actionCallIdOf,
   batchSummaryOf,
   proposalSummaryOf,
+  ProposalChoiceSchema,
   ProposalOfferSchema,
   toolNamesOfOffer,
 } from "./proposal.ts";
@@ -61,10 +62,16 @@ export const ChoiceProposalSchema = Schema.Struct({
 
 export type ChoiceProposal = typeof ChoiceProposalSchema.Type;
 
+const BatchOfferSchema = Schema.Struct({
+  choices: Schema.Array(ProposalChoiceSchema).check(
+    Schema.isBetweenLength(1, 1)
+  ),
+});
+
 export const BatchSchema = Schema.Struct({
   ...sharedFields,
   kind: Schema.Literal("batch"),
-  proposal: Schema.fromJsonString(ProposalOfferSchema),
+  proposal: Schema.fromJsonString(BatchOfferSchema),
   selectedChoice: Schema.NullOr(Schema.Int),
 });
 

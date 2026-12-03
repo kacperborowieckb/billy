@@ -50,7 +50,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 ### Pending Approvals keep their trust
 
 - Each Pending Approval stores the Trust Level of its drafting Turn at the draft in the column `trust_level`. The column default is `untrusted`. Code reads this column, never marker text in the summary.
-- The open Pending Approvals section of the Turn Context Block lists each `pending`, unexpired Pending Approval. It wraps the summary of an `untrusted` one in the marker.
+- The open Pending Approvals section of the Turn Context Block lists each `pending`, unexpired Pending Approval. It wraps the summary of an `untrusted` one in the marker. The exception is an `untrusted` Batch: its line names for each call only its id (`<Batch id>.<index>`) and its tool, with no summary.
 - The listing is status. It gives no authority to run a call. A typed yes or no answers nothing.
 - The Conversation line of a Pending Approval is in [conversation-and-turns.md](conversation-and-turns.md).
 
