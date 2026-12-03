@@ -16,8 +16,8 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 ## User journeys
 
-1. **Invite.** Not built yet. The Operator invites a tester. The tester opens a link in Telegram and becomes a new Owner with a separate Personal Agent. Registration stays closed to everyone else.
-2. **Onboarding.** Partly built (the Identity Preset offer). In the first conversation, Billy asks short questions: the Owner's goals and the habits to start or stop, the daily rhythm (wake time, work hours, Quiet Hours, the time of the Brief), the services to connect, and Billy's voice. Billy saves the answers in the Profile and in Owner Preferences and sets its first Schedules. After onboarding, Billy runs on its own.
+1. **Invite.** Not built yet ([#560](https://github.com/kacperborowieckb/billy/issues/560)). The Operator invites a tester. The tester opens a link in Telegram and becomes a new Owner with a separate Personal Agent. Registration stays closed to everyone else.
+2. **Onboarding.** Partly built: the Identity Preset offer exists ([#562](https://github.com/kacperborowieckb/billy/issues/562)). In the first conversation, Billy asks short questions: the Owner's goals and the habits to start or stop, the daily rhythm (wake time, work hours, Quiet Hours, the time of the Brief), the services to connect, and Billy's voice. Billy saves the answers in the Profile and in Owner Preferences and sets its first Schedules. After onboarding, Billy runs on its own.
 3. **Capture.** The Owner sends "buy a gift for Ana before Friday" or a link. Billy acknowledges at once, files Notes, links them, and creates a Reminder when the message asks for one.
 4. **Burst.** The Owner sends three messages in five seconds. Billy answers them as one Turn. A later value replaces an earlier one.
 5. **Recall.** The Owner asks "what was the name of the restaurant Tom liked?" Billy answers from its Notes and names the source and date, or says that it does not know.
@@ -25,7 +25,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 7. **Brief.** Each morning, outside Quiet Hours, Billy sends a short plan for the day: the events of the day from a connected calendar and the events that overlap, due items, open items, habits for today, and what it suggests next.
 8. **Proactive follow-up.** Billy sets its own Schedules. It follows up on an item that stopped about a day later and merges small items into one message. It keeps to the Budget.
 9. **Habit.** The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). The Owner says "I want to read every evening" or "log my gym sessions", or Billy offers a habit from the Owner's goals. Billy asks at the right time, records each answer, and tells the Owner the streak and the trend with numbers that code computes. A new kind of habit needs no code change.
-10. **Plan.** No spec yet. The Owner asks "plan my week", or Billy offers it on its own. Billy uses the goals, the calendar, open items, and habits, and offers the plan as a Proposal. Nothing changes before a tap.
+10. **Plan.** No spec yet ([#563](https://github.com/kacperborowieckb/billy/issues/563)). The Owner asks "plan my week", or Billy offers it on its own. Billy uses the goals, the calendar, open items, and habits, and offers the plan as a Proposal. Nothing changes before a tap.
 11. **Less of this.** The Owner replies "less of this" to a Proactive Message. Billy saves a Mute and records the Outcome.
 12. **Approval.** The Owner forwards a message from another person and asks for a change that the Owner cannot undo, for example to send an answer through a connected service. Billy shows what it will do, with Approve and Reject buttons, and runs the exact call only after the Owner approves. The rules are in [approvals and trust](../areas/approvals-and-trust.md).
 13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its Risk Class waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
@@ -37,7 +37,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 - `apps/agent`: one Cloudflare Worker with the Edge, the Directory, the Personal Agent Durable Object, the MCP Hub, and the Telegram Channel.
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
-- A cost limit for each Owner that covers all Turns, not only background work, so that the Operator can pay for testers safely.
+- A cost limit for each Owner that covers all Turns, not only background work, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561)).
 - Onboarding: goals and habits, daily rhythm, connected services, and the Identity Preset.
 - Capture of text and links only.
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
@@ -104,8 +104,8 @@ The MVP is done when all of these are true:
 
 1. Measure: the production Instance with daily use, and Eval Cases for the built journeys. Done.
 2. Extend: MCP Connections, Proposals, Receipts and write classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
-3. Run on its own: onboarding and habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)), so that Billy can write first without a request.
-4. Testers: invites, the cost limit for each Owner, and Forget ([#138](https://github.com/kacperborowieckb/billy/issues/138)), so that friends can use Billy safely.
+3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)), so that Billy can write first without a request.
+4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)), the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), and Forget ([#138](https://github.com/kacperborowieckb/billy/issues/138)), so that friends can use Billy safely.
 5. Next phase: the Mobile Channel.
 
 The open issues in GitHub hold the current order. No document keeps a second copy of it.
