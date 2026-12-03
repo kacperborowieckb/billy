@@ -75,8 +75,8 @@ const requireFinishedReview = (commit) => {
   );
 };
 
-const keepBranchCheckedOut = (mergeArguments) =>
-  mergeArguments.filter((argument) => argument !== "--delete-branch");
+const encodeBranchPath = (branch) =>
+  branch.split("/").map(encodeURIComponent).join("/");
 
 const deleteRemoteBranch = (branch) => {
   const deletion = spawnSync(
@@ -85,14 +85,15 @@ const deleteRemoteBranch = (branch) => {
       "api",
       "--method",
       "DELETE",
-      `repos/{owner}/{repo}/git/refs/heads/${branch}`,
+      `repos/{owner}/{repo}/git/refs/heads/${encodeBranchPath(branch)}`,
     ],
     { cwd: repository, encoding: "utf-8" }
   );
+  const failure = deletion.error?.message ?? deletion.stderr.trim();
   process.stdout.write(
     deletion.status === 0
       ? `Deleted remote branch ${branch}\n`
-      : `Remote branch ${branch} was not deleted: ${deletion.stderr.trim()}\n`
+      : `Remote branch ${branch} was not deleted: ${failure}\n`
   );
 };
 
@@ -109,10 +110,11 @@ assert.ok(
 );
 
 requireGateFilesFromMain();
-const { headRefOid: headCommit, headRefName: headBranch } = readPullRequest(
-  pr,
-  "headRefOid,headRefName"
-);
+const {
+  headRefOid: headCommit,
+  headRefName: headBranch,
+  isCrossRepository,
+} = readPullRequest(pr, "headRefOid,headRefName,isCrossRepository");
 const {
   command: [program, ...mergeArguments],
 } = requireReadyToMerge(pr, risk);
@@ -121,9 +123,17 @@ if (risk !== "low") {
 }
 execFileSync(
   program,
-  [...keepBranchCheckedOut(mergeArguments), "--match-head-commit", headCommit],
+  [
+    ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
+    "--delete-branch=false",
+    "--match-head-commit",
+    headCommit,
+  ],
   { cwd: repository, stdio: "inherit" }
 );
-const { mergeCommit } = readPullRequest(pr, "mergeCommit");
-process.stdout.write(`Merged #${pr} at ${mergeCommit.oid}\n`);
-deleteRemoteBranch(headBranch);
+process.stdout.write(
+  `Merge command finished for #${pr} at head ${headCommit}\n`
+);
+if (!isCrossRepository) {
+  deleteRemoteBranch(headBranch);
+}
