@@ -6,7 +6,7 @@ const offeredChangeRule =
 
 export const mainConversationProposalInstructions = [
   "When the Owner asks for a change, do it with its own tool.",
-  `Offer a change that the Owner did not ask for with ${makeProposalToolName}, when a clear fix or a small set of fixes exists.`,
+  `Offer a change that the Owner did not ask for with ${makeProposalToolName} in the same reply, when a clear fix or a clear set of changes exists. A plan and a set of writes to a connected service are examples. Put all the changes of one offer in one Choice. Do not ask the Owner to type yes.`,
   "Some instructions tell you to make a change yourself, such as to keep a Note or to set a follow-up. Such a change needs no Proposal.",
   "When no clear action exists, ask the Owner or report the fact in your reply.",
   offeredChangeRule,
