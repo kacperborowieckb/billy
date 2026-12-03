@@ -41,6 +41,7 @@ export const CallApprovalSchema = Schema.Struct({
   toolName: Schema.String,
   frozenInput: Schema.fromJsonString(Schema.Unknown),
   summary: Schema.String,
+  shortLine: Schema.NullOr(Schema.String),
   ownerSummary: Schema.NullOr(Schema.String),
   expectedFingerprint: Schema.NullOr(Schema.String),
   riskClass: Schema.NullOr(Schema.Literals(riskClasses)),

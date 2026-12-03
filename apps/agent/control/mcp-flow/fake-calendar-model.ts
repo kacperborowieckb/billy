@@ -6,9 +6,37 @@ export const fakeCalendarReadPrefix = "calendar read ";
 
 export const fakeCalendarDeletePrefix = "calendar delete ";
 
+export const fakeCalendarCreatePrefix = "calendar create ";
+
+const eventArguments = (eventId: string) => ({
+  eventId,
+  calendarId: fakeCalendarTeamId,
+});
+
+const newEventArguments = (summary: string) => ({
+  summary,
+  startTime: "2026-12-03T08:00:00",
+  endTime: "2026-12-03T10:00:00",
+  calendarId: fakeCalendarTeamId,
+  attendeeEmails: ["ana@example.com"],
+});
+
 const commands = [
-  { prefix: fakeCalendarReadPrefix, tool: "get_event" },
-  { prefix: fakeCalendarDeletePrefix, tool: "delete_event" },
+  {
+    prefix: fakeCalendarReadPrefix,
+    tool: "get_event",
+    argumentsOf: eventArguments,
+  },
+  {
+    prefix: fakeCalendarDeletePrefix,
+    tool: "delete_event",
+    argumentsOf: eventArguments,
+  },
+  {
+    prefix: fakeCalendarCreatePrefix,
+    tool: "create_event",
+    argumentsOf: newEventArguments,
+  },
 ] as const;
 
 const commandOf = (ownerText: string) =>
@@ -37,10 +65,9 @@ export const fakeCalendarMessage = (
           arguments: JSON.stringify({
             connection: calendarCatalogEntry.catalogId,
             tool: command.tool,
-            arguments: {
-              eventId: ownerText.slice(command.prefix.length),
-              calendarId: fakeCalendarTeamId,
-            },
+            arguments: command.argumentsOf(
+              ownerText.slice(command.prefix.length)
+            ),
           }),
         },
       },

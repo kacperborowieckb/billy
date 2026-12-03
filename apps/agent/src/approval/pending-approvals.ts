@@ -55,6 +55,7 @@ export type DraftApproval =
   | {
       readonly pendingApprovalId: string;
       readonly summary: string;
+      readonly shortLine?: string | undefined;
       readonly ownerSummary?: string | undefined;
       readonly reviewerReason?: string | undefined;
       readonly serverQuestion?: ServerQuestion | undefined;
@@ -86,6 +87,7 @@ export const draftApprovalOf = (row: PendingApproval): DraftApproval => {
   return {
     ...shared,
     summary: row.summary,
+    ...(row.shortLine === null ? {} : { shortLine: row.shortLine }),
     ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
     ...(row.serverQuestion === null
       ? {}
@@ -116,6 +118,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       Effect.map((pendingApprovalId): DraftApproval => ({
         pendingApprovalId,
         summary: request.summary,
+        shortLine: request.shortLine,
         ownerSummary: request.ownerSummary,
         reviewerReason: request.reviewerReason,
         serverQuestion: request.serverQuestion,

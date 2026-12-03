@@ -30,6 +30,7 @@ import {
   unsupportedInputReason,
 } from "./mcp-server-question-call.ts";
 import { inputResponseOf } from "./mcp-server-question.ts";
+import { mcpShortLineOfInput } from "./mcp-short-line.ts";
 import { callMcpToolToolName } from "./mcp-tool-names.ts";
 import {
   callRefusalOf,
@@ -284,6 +285,7 @@ export const callMcpToolTool = (
       actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
       approvalSummary: (call) => approvalSummaryOf(services, call),
+      shortLineOf: (input) => mcpShortLineOfInput(services, input),
       ownerSummaryOf: (input, summaryAccess) =>
         Result.match(chosenMcpCallOf(services, input), {
           onFailure: () => Effect.succeedNone,

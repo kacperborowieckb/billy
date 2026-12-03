@@ -1,3 +1,6 @@
+import { Option } from "effect";
+import type { DateTime } from "effect";
+
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpCatalogToolOf } from "./mcp-catalog.ts";
 import {
@@ -46,3 +49,29 @@ export const mcpApprovalSummaryOf = (
     ? genericLineOf(entry, toolName, args)
     : `${entry.displayName}: ${filledSummaryTemplate(template, args)}`;
 };
+
+interface ShownLineCall {
+  readonly entry: McpCatalogEntry;
+  readonly toolName: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly ownerZone: Option.Option<DateTime.TimeZone>;
+}
+
+export const mcpShortLineOf = ({
+  entry,
+  toolName,
+  args,
+  ownerZone,
+}: ShownLineCall) => {
+  const template = mcpCatalogToolOf(entry, toolName)?.shortSummary;
+  return template === undefined
+    ? Option.none<string>()
+    : Option.some(
+        `${entry.displayName}: ${filledSummaryTemplate(template, args, { ownerZone })}`
+      );
+};
+
+export const mcpShownLineOf = (call: ShownLineCall) =>
+  Option.getOrElse(mcpShortLineOf(call), () =>
+    mcpApprovalSummaryOf(call.entry, call.toolName, call.args)
+  );

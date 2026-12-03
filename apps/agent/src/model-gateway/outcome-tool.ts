@@ -44,6 +44,7 @@ export const outcomeTool = <Input>(
   actionInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   ownerSummaryOf: () => Effect.succeedNone,
+  shortLineOf: () => Effect.succeedNone,
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   toAiSdkTool: () =>

@@ -44,16 +44,37 @@ export const ownerSummaryOf =
       ? summary.of(input, access)
       : Effect.succeedNone;
 
+export interface InputShortLine<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => Effect.Effect<Option.Option<string>>;
+}
+
+export type ShortLineOf = (
+  input: unknown
+) => Effect.Effect<Option.Option<string>>;
+
+export const shortLineOf =
+  <Input>(shortLine: InputShortLine<Input> | undefined): ShortLineOf =>
+  (input) =>
+    shortLine !== undefined && shortLine.isInput(input)
+      ? shortLine.of(input)
+      : Effect.succeedNone;
+
 export const shownSummaryOf = ({
   summary,
+  shortLine,
   ownerSummary,
 }: {
   readonly summary: string;
+  readonly shortLine?: string | null | undefined;
   readonly ownerSummary?: string | null | undefined;
-}) =>
-  ownerSummary === undefined || ownerSummary === null
-    ? { summary }
-    : { summary: ownerSummary, codeSummary: summary };
+}) => {
+  const codeSummary = shortLine ?? undefined;
+  if (ownerSummary !== undefined && ownerSummary !== null) {
+    return { summary: ownerSummary, codeSummary: codeSummary ?? summary };
+  }
+  return codeSummary === undefined ? { summary } : { summary: codeSummary };
+};
 
 export const maxSummaryLength = 3500;
 
@@ -74,3 +95,20 @@ export const fitsOneApprovalRow = (summary: string) =>
 
 export const countOf = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
+
+export interface ShownLines {
+  readonly ownerSummaryOf: OwnerSummaryOf;
+  readonly shortLineOf: ShortLineOf;
+}
+
+export interface ShownLineDefinitions<Input> {
+  readonly ownerSummary?: InputOwnerSummary<Input>;
+  readonly shortLine?: InputShortLine<Input>;
+}
+
+export const shownLinesOf = <Input>(
+  definition: ShownLineDefinitions<Input>
+): ShownLines => ({
+  ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
+  shortLineOf: shortLineOf(definition.shortLine),
+});

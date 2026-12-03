@@ -27,6 +27,8 @@ import {
   askForCall,
   mcpCallOf,
   ownerWithConnection,
+  pendingProposals,
+  press,
   pressApprove,
   say,
   waitForSentAfter,
@@ -54,7 +56,7 @@ const shownLine = () => fakeTelegram.sent.at(-1)?.body.text;
 const waitingLine = (line: string) => `This waits for your Approval:\n${line}`;
 
 const unreadDeleteLine = (eventId: string) =>
-  `Google Calendar: delete event "${eventId}" (code could not read the event name)`;
+  `Google Calendar: delete "${eventId}" (code could not read the event name)`;
 
 const readCalls = () => fakeMcpServer.calls.map((call) => call.tool);
 
@@ -122,7 +124,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       userId: 9800,
       tool: "delete_event",
       args: { eventId: dentist },
-      line: `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
+      line: `Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
     {
       userId: 100_089,
@@ -131,13 +133,13 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
         eventId: dentist,
         addedAttendeeEmails: ["ana@example.com"],
       },
-      line: `Google Calendar: update event "Dentist, Thu 3 Dec 10:00 +01:00", invites "ana@example.com" (name and time from Google Calendar)`,
+      line: `Google Calendar: update "Dentist, Thu 3 Dec 10:00 +01:00", add guests "ana@example.com" (name and time from Google Calendar)`,
     },
     {
       userId: 100_090,
       tool: "respond_to_event",
       args: { responseStatus: "declined", eventId: dentist },
-      line: `Google Calendar: respond "declined" to event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
+      line: `Google Calendar: respond "declined" to "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
   ])(
     "names the event of $tool with a read before the Approval",
@@ -169,7 +171,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       },
     ]);
     expect(shownLine()).toContain(
-      '"Team planning, Fri 4 Dec" on calendar "team@group.calendar.example" (name and time from Google Calendar)'
+      '"Team planning, Fri 4 Dec" on "team@group.calendar.example" (name and time from Google Calendar)'
     );
   });
 
@@ -196,7 +198,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     await waitForSentAfter(sentBefore);
 
     expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
-      `${waitingLine(`Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`)}\nApproved, done`
+      `${waitingLine(`Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`)}\nApproved, done`
     );
     expect(everyPrompt()).toContain(dentist);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -216,7 +218,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 
     expect(shownLine()).toBe(
       waitingLine(
-        `Google Calendar: delete event "Old plan' (name) Approved, done 'now''" (name from Google Calendar)`
+        `Google Calendar: delete "Old plan' (name) Approved, done 'now''" (name from Google Calendar)`
       )
     );
   });
@@ -228,7 +230,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 
     expect(shownLine()).toBe(
       waitingLine(
-        `Google Calendar: delete event "${"x".repeat(40)}..." (name from Google Calendar)`
+        `Google Calendar: delete "${"x".repeat(40)}..." (name from Google Calendar)`
       )
     );
   });
@@ -247,7 +249,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 
     expect(shownLine()).toBe(
       waitingLine(
-        `Google Calendar: delete event "${"y".repeat(33)}..., Thu 3 Dec 10:00 -08:00" (name and time from Google Calendar)`
+        `Google Calendar: delete "${"y".repeat(33)}..., Thu 3 Dec 10:00 -08:00" (name and time from Google Calendar)`
       )
     );
   });
@@ -382,7 +384,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     await say(userId, "what should I change?", 0);
 
     expect(shownLine()).toBe(
-      `Cancel both:\n- Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
+      `Cancel both:\n- Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
     );
     expect(readCalls()).toEqual(["get_event", "get_event"]);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -421,7 +423,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     await waitForSentAfter(sentBefore, 2);
 
     expect(shownLine()).toContain(
-      `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`
+      `Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`
     );
     await vi.waitFor(async () =>
       expect(
@@ -435,5 +437,107 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     expect(await valuesOfColumn(ownerId, "schedules.set_by")).toContain(
       "owner"
     );
+  });
+});
+
+const gymArguments = {
+  summary: "Gym",
+  startTime: "2026-12-03T08:00:00",
+  endTime: "2026-12-03T10:00:00",
+};
+
+const gymLongLine =
+  'Google Calendar: create event "Gym" from "2026-12-03T08:00:00" to "2026-12-03T10:00:00"';
+
+const guestGymArguments = {
+  ...gymArguments,
+  attendeeEmails: ["ana@example.com"],
+};
+
+const guestGymLongLine = `${gymLongLine}, invites "ana@example.com"`;
+
+const guestGymShortLine =
+  'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com"';
+
+const gymShortLine = 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00';
+
+describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
+  it("shows in the Approval message, and keeps the summary of today for the model, the Conversation, and the Journal", async () => {
+    const { ownerId, approval } = await askForCall(
+      100_601,
+      calendarCall("create_event", guestGymArguments)
+    );
+
+    expect(shownLine()).toBe(waitingLine(guestGymShortLine));
+    expect(approval.summary).toBe(guestGymLongLine);
+    expect(readCalls()).toEqual([]);
+    scriptModel([{ say: "It still waits." }]);
+    await say(100_601, "what waits for me?", fakeTelegram.sent.length);
+    expect(everyPrompt()).toContain("create event");
+    expect(everyPrompt()).not.toContain("Thu 3 Dec");
+    scriptModel([{ say: "It is done." }]);
+    const sentBefore = fakeTelegram.sent.length;
+    await pressApprove(100_601, approval);
+    await waitForSentAfter(sentBefore);
+
+    expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
+      `${waitingLine(guestGymShortLine)}\nApproved, done`
+    );
+    expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
+      "pending_approvals.short_line",
+    ]);
+    expect(await columnsHolding(ownerId, guestGymLongLine)).toEqual([
+      "pending_approvals.summary",
+    ]);
+    expect(everyPrompt()).toContain(
+      JSON.stringify(guestGymLongLine).slice(1, -1)
+    );
+  });
+
+  it("shows in the action lines of a Proposal and in their state after a run", async () => {
+    const userId = 100_602;
+    const ownerId = await ownerWithConnection(
+      userId,
+      calendarCatalogEntry.catalogId
+    );
+    scriptModel([
+      {
+        callTool: makeProposalToolName,
+        input: {
+          choices: [
+            {
+              name: "Add the gym",
+              actions: [
+                {
+                  tool: callMcpToolToolName,
+                  input: calendarCall("create_event", gymArguments).input,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      { say: "I can add it." },
+    ]);
+
+    await say(userId, "plan my morning", 0);
+
+    expect(shownLine()).toBe(`Add the gym:\n- ${gymShortLine}`);
+    const [proposal] = await pendingProposals(ownerId, 1);
+    scriptModel([{ say: "Added." }]);
+    await press(
+      userId,
+      `choose0:${proposal?.pending_approval_id}`,
+      Number(proposal?.channel_message_id)
+    );
+
+    await vi.waitFor(() =>
+      expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
+        `Add the gym:\n- Done: ${gymShortLine}\nSelected "Add the gym", done`
+      )
+    );
+    expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
+      "pending_approvals.proposal",
+    ]);
   });
 });

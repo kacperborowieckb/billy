@@ -64,6 +64,7 @@ import m0062 from "./20261201190531_mcp_read_ids/migration.sql";
 import m0063 from "./20261201193032_unallowed_changes/migration.sql";
 import m0064 from "./20261201205206_turn_stored_inputs/migration.sql";
 import m0065 from "./20261201211426_receipt_undos/migration.sql";
+import m0066 from "./20261203140847_approval_short_line/migration.sql";
 
 export default {
   migrations: {
@@ -133,5 +134,6 @@ export default {
     "20261201193032_unallowed_changes": m0063,
     "20261201205206_turn_stored_inputs": m0064,
     "20261201211426_receipt_undos": m0065,
+    "20261203140847_approval_short_line": m0066,
   },
 };

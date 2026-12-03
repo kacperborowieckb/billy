@@ -64,7 +64,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - All checks of code come first, for all Choices. One refusal of a check of code refuses the whole call, stores nothing, and gives the model the reason.
 - Code decodes each action with its tool. It refuses an input with a field that the form does not have. The reason names the tool and the wrong, missing, or unknown field, and repeats the form. Code redacts Operator secrets and cuts the field text at 500 characters.
 - A tool can check and complete the input before code stores it. `call_mcp_tool` stores the Connection that code chose when the input names none. A call that cannot run now (unknown tool, wrong arguments, a Connection that is not ready) is refused with the reason of a direct call. A Connection that is not ready also gets the Reconnect button.
-- Each action gets the checks of a Pending Approval: the check against stored data, the Operator secret rule, the Call Fingerprint, and the line size. A service action also gets its Owner Summary rules ([0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md), [0081](../decisions/archive/0081-live-test-fixes-507.md)).
+- Each action gets the checks of a Pending Approval: the check against stored data, the Operator secret rule, the Call Fingerprint, and the line size. A service action also gets its Short line, stored as `shortLine` of the action, and its Owner Summary rules ([0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md), [0081](../decisions/archive/0081-live-test-fixes-507.md)).
 
 ### Lines and buttons
 

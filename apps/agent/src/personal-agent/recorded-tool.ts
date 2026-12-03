@@ -2,7 +2,11 @@ import type { JSONValue } from "ai";
 import { Cause, Effect, Option, Schema } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
-import type { InputOwnerSummary } from "../approval/approval-summary.ts";
+import type {
+  InputOwnerSummary,
+  InputShortLine,
+  ShownLineDefinitions,
+} from "../approval/approval-summary.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
 import {
   agentTool,
@@ -83,6 +87,7 @@ export type RecordedToolDefinition<
   readonly chosenInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
+  readonly shortLineOf?: InputShortLine<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly followUp?: InputFollowUp<Input>;
   readonly hasExternalEffect?: true;
@@ -195,6 +200,25 @@ const workOf = <
     : definition
         .resolve(input)
         .pipe(Effect.flatMap((target) => definition.work(target, call)));
+
+const shownLineDefinitionsOf = <Input extends JSONValue>({
+  inputSchema,
+  ownerSummaryOf,
+  shortLineOf,
+}: {
+  readonly inputSchema: Schema.Codec<Input, unknown>;
+  readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"] | undefined;
+  readonly shortLineOf?: InputShortLine<Input>["of"] | undefined;
+}): ShownLineDefinitions<Input> => ({
+  ...(ownerSummaryOf === undefined
+    ? {}
+    : {
+        ownerSummary: { isInput: Schema.is(inputSchema), of: ownerSummaryOf },
+      }),
+  ...(shortLineOf === undefined
+    ? {}
+    : { shortLine: { isInput: Schema.is(inputSchema), of: shortLineOf } }),
+});
 
 export const recordedTool = <
   Input extends JSONValue,
@@ -314,14 +338,7 @@ export const recordedTool = <
             of: definition.actionInputOf,
           },
         }),
-    ...(definition.ownerSummaryOf === undefined
-      ? {}
-      : {
-          ownerSummary: {
-            isInput: Schema.is(definition.inputSchema),
-            of: definition.ownerSummaryOf,
-          },
-        }),
+    ...shownLineDefinitionsOf(definition),
     inputSchema: effectInputSchema(definition.inputSchema),
     execute: Effect.fnUntraced(
       function* recordedToolEffect(

@@ -255,6 +255,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - **One resolve function.** Each tool that can need Approval has one function that checks its input, reads the Notes, Schedules, or Profile entries that it targets, and returns the target or a refusal. The summary and the execution start from that target and the same checks. When it refuses, or when one of its reads fails, code makes no draft and the model gets the reason. The write still checks the same rules in its transaction, because state can change before the Approval.
 - **Summary.** Each tool gives a code function that writes its frozen input in plain words. The model's text is never the summary. It names Notes and Schedules by their stored text when code can read them, and by id when it cannot. The summary of `capture_note` shows the text that the call keeps: for a forward, the forwarded text. Code quotes each text in a summary as a JSON string, so a quote or a line break in it cannot end its quote. A tool with no summary for the input cannot get a draft.
 - **Size.** Code never cuts a summary. A call whose redacted summary is longer than 3,500 UTF-16 code units gets no draft, and the model gets a refusal.
+- **Short line.** A tool can also give a short line that code builds for the Owner, with no server text ([mcp-connections.md](mcp-connections.md)). It is stored in `short_line`. The model keeps the summary.
 - **Owner Summary.** A tool can also give a line with facts that code read from a service ([mcp-connections.md](mcp-connections.md)). Only the Owner sees it.
 - An MCP call also stores its Call Fingerprint and its Risk Class.
 - **Expiry.** Each tool can set its own. The default is `pendingApprovalExpiryMillis` of the Behavior Config (24 hours).
@@ -264,7 +265,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 ### Delivery of the drafts
 
 - A Turn with drafts sends one Delivery: the reply text of the model first, then the Approval messages.
-- The first Approval message has the header "This waits for your Approval:" ("These wait" for more than one draft). Then each message has, for each draft, its summary (or its Owner Summary) and one row of Approve, Reject, and Details buttons. With more than one row, the rows and the button labels are numbered, and the numbers continue across messages. There is no "Approve all".
+- The first Approval message has the header "This waits for your Approval:" ("These wait" for more than one draft). Then each message has, for each draft, its Owner Summary, else its Short line, else its summary and one row of Approve, Reject, and Details buttons. With more than one row, the rows and the button labels are numbered, and the numbers continue across messages. There is no "Approve all".
 - One Approval message holds as many rows as fit in the Telegram text limit (4,096 UTF-16 code units), with room for the later status lines.
 - A Turn with drafts cannot end with `stay_silent` or with a reaction only. Code refuses them, and the model must write a short text.
 - Each Pending Approval stores the Channel message id of the message that shows its row.

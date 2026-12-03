@@ -12,9 +12,9 @@ import {
 import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
-  summaryFieldPattern,
+  parsedSummaryPlaceholder,
+  shownPathsOf,
   summaryOptionalPartPattern,
-  summaryPathsOf,
   summaryPlaceholderPattern,
 } from "./mcp-summary-template.ts";
 
@@ -114,6 +114,14 @@ const McpCatalogToolSchema = Schema.Struct({
       )
     )
   ),
+  shortSummary: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(maxSummaryTemplateLength)
+      )
+    )
+  ),
   approvalRead: Schema.optionalKey(McpApprovalReadSchema),
   resultIds: Schema.optionalKey(
     Schema.Struct({
@@ -155,22 +163,113 @@ export const mcpCatalogEntryOf = Schema.decodeUnknownSync(
   refusingUnknownKeys
 );
 
-const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {
-  const template = tool.summary ?? "";
-  const problems = [...template.matchAll(summaryPlaceholderPattern)]
-    .map(([, placeholder]) => placeholder ?? "")
-    .filter((placeholder) =>
-      summaryPathsOf(placeholder).some(
-        (path) => !summaryFieldPattern.test(path)
-      )
-    )
+const placeholdersOf = (template: string) =>
+  [...template.matchAll(summaryPlaceholderPattern)].map(
+    ([, placeholder]) => placeholder ?? ""
+  );
+
+const templateProblemsOf = ({
+  catalogId,
+  toolName,
+  template,
+  kind,
+  marksAllowed,
+}: {
+  readonly catalogId: string;
+  readonly toolName: string;
+  readonly template: string;
+  readonly kind: "summary template" | "short summary template";
+  readonly marksAllowed: boolean;
+}) => {
+  const problems = placeholdersOf(template)
+    .filter((placeholder) => {
+      const parsed = parsedSummaryPlaceholder(placeholder);
+      return (
+        parsed === undefined || (!marksAllowed && parsed._tag !== "Values")
+      );
+    })
     .map(
       (placeholder) =>
-        `${catalogId} has a summary template for ${tool.name} with the invalid placeholder {${placeholder}}`
+        `${catalogId} has a ${kind} for ${toolName} with the invalid placeholder {${placeholder}}`
     );
   if (/[[\]]/u.test(template.replaceAll(summaryOptionalPartPattern, ""))) {
     problems.push(
-      `${catalogId} has a summary template for ${tool.name} with an unmatched bracket`
+      `${catalogId} has a ${kind} for ${toolName} with an unmatched bracket`
+    );
+  }
+  return problems;
+};
+
+const shownSlotsOf = (template: string) =>
+  placeholdersOf(template).flatMap((placeholder) => {
+    const parsed = parsedSummaryPlaceholder(placeholder);
+    if (parsed === undefined) {
+      return [];
+    }
+    return parsed._tag === "Range"
+      ? [[parsed.from], [parsed.to]]
+      : [shownPathsOf(parsed)];
+  });
+
+const leftOutPathsOf = (summary: string, shortSummary: string) => {
+  const slots = shownSlotsOf(shortSummary).map((paths) => ({
+    paths,
+    used: false,
+  }));
+  return placeholdersOf(summary).flatMap((placeholder) => {
+    const parsed = parsedSummaryPlaceholder(placeholder);
+    if (parsed?._tag !== "Values") {
+      return [];
+    }
+    const { paths } = parsed;
+    const slot = slots.find(
+      (candidate) =>
+        !candidate.used &&
+        candidate.paths.length === paths.length &&
+        paths.every((path, index) => candidate.paths[index] === path)
+    );
+    if (slot !== undefined) {
+      slot.used = true;
+      return [];
+    }
+    const missing = paths.filter(
+      (path) => !slots.some((candidate) => candidate.paths.includes(path))
+    );
+    return missing.length === 0 ? [paths.join("|")] : missing;
+  });
+};
+
+const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {
+  const problems = templateProblemsOf({
+    catalogId,
+    toolName: tool.name,
+    template: tool.summary ?? "",
+    kind: "summary template",
+    marksAllowed: false,
+  });
+  const { shortSummary } = tool;
+  if (shortSummary === undefined) {
+    return problems;
+  }
+  problems.push(
+    ...templateProblemsOf({
+      catalogId,
+      toolName: tool.name,
+      template: shortSummary,
+      kind: "short summary template",
+      marksAllowed: true,
+    })
+  );
+  if (tool.summary === undefined) {
+    problems.push(
+      `${catalogId} has a short summary template for ${tool.name}, which has no summary template`
+    );
+  } else {
+    problems.push(
+      ...leftOutPathsOf(tool.summary, shortSummary).map(
+        (path) =>
+          `${catalogId} has a short summary template for ${tool.name} that leaves out the argument ${path}, which the summary template shows`
+      )
     );
   }
   return problems;

@@ -101,7 +101,7 @@ export interface OwnerMessageToolServices extends Omit<
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly mcp: Omit<
     McpToolServices,
-    "behavior" | "journal" | "progress" | "redactor"
+    "behavior" | "journal" | "ownerTimeZone" | "progress" | "redactor"
   >;
 }
 
@@ -139,6 +139,28 @@ export const scheduleToolServicesOf = (
   maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
   maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,
   turnOrigin,
+});
+
+export const mcpToolServicesOf = ({
+  mcp,
+  journal,
+  progress,
+  redactor,
+  behavior,
+  preferences,
+}: Pick<
+  OwnerMessageToolServices,
+  "behavior" | "journal" | "mcp" | "preferences" | "progress" | "redactor"
+>): McpToolServices => ({
+  ...mcp,
+  ownerTimeZone: ownerTimeZone(behavior).pipe(
+    Effect.provideService(OwnerPreferences, preferences),
+    Effect.orDie
+  ),
+  journal,
+  progress,
+  redactor,
+  behavior,
 });
 
 interface ToolScope {
@@ -179,13 +201,14 @@ const callToolsOf = (
     },
     "owner-message"
   );
-  const mcpServices: McpToolServices = {
-    ...mcp,
+  const mcpServices = mcpToolServicesOf({
+    mcp,
     journal,
     progress,
     redactor,
     behavior,
-  };
+    preferences,
+  });
   const noteTools = noteToolsFor(
     { ...noteServices, ownerTimeZone: scheduleServices.ownerTimeZone },
     burst,

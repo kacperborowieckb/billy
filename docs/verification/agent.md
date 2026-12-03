@@ -1438,7 +1438,7 @@ Known limits: no test and no run used the real Notion server, so the shapes of t
 
 ### MCP Connections: the Owner Summary of a calendar change
 
-Decision [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md), issue #395. The fake Calendar server (`control/mcp-flow/fake-calendar.ts`) has the four calendar tools that the check needs, with short input schemas. The test Worker pins its definition of `get_event`. `test/mcp-calendar-approval-lines.test.ts` checks through the Edge, the Durable Objects, the scripted model, and the fake server:
+Decision [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md), issue #395. The fake Calendar server (`control/mcp-flow/fake-calendar.ts`) has the five calendar tools that the check needs, with short input schemas. The test Worker pins its definition of `get_event`. `test/mcp-calendar-approval-lines.test.ts` checks through the Edge, the Durable Objects, the scripted model, and the fake server:
 
 - The Approval message of an update, a delete, and a response shows the code summary and the event name in quotes with the mark "from Google Calendar". The read runs before the Approve press. It passes the calendar id of the call when the call has one.
 - The name is in no model request and in no stored value but `pending_approvals.owner_summary`, after a later Turn, the Approve press, and the edit of the message. The read leaves an `owner` Turn `owner` and adds no Source Connection.
@@ -1448,9 +1448,20 @@ Decision [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event
 - An `untrusted` Turn that read from the calendar gets the name.
 - The Proposal of a Scheduled Task Turn names the event, and the model and the Write-back get no name.
 
-`pnpm control mcp-flow` step 15 connects the Google Calendar entry to the fake server and shows the same lines on the local Worker.
+`pnpm control mcp-flow` step 15 connects the Google Calendar entry to the fake server and shows the same lines on the local Worker. The words of these lines are the short forms of [0086](../decisions/0086-short-lines.md).
 
 Known limits: no test and no run used the real Calendar server, so the shape of the reply of `get_event` is not proven.
+
+### MCP Connections: the Short line of a calendar change
+
+Decision [0086](../decisions/0086-short-lines.md), issue #510. The fake Calendar server has a `create_event` tool with a `timeZone` argument for these checks.
+
+- `test/unit/mcp-short-line.test.ts` is a table test of the Short line of the shipped Google Calendar profile: short words with each value kept, the optional parts (guests, another calendar, a notification level), and the time forms (no zone, an offset in the zone of the Owner, an offset that moves the day, the zone of the Owner named in the call, another named zone, a zone that code does not know, a day with no time, a text that is no time, and an Owner with no known zone).
+- The same file checks the catalog rules: a short form that keeps each argument, a short form that drops an argument (also one path of a placeholder with options), a short form with no summary template, a malformed short form, and a time mark in a summary template.
+- `test/mcp-calendar-approval-lines.test.ts` checks through the Edge, the Durable Objects, the scripted model, and the fake server: the Approval message of a `create_event` with a guest shows the Short line and its state after the tap; the stored summary, the model requests, and every stored value but `pending_approvals.short_line` keep the long line; a Proposal shows the Short line in its action line and in `Done: ...` after the tap, and only `pending_approvals.proposal` holds it. The delete, update, and response lines of the older checks use the short forms.
+- `pnpm control mcp-flow` step 15 shows on the local Worker the Approval request of one `create_event` with its Short line, and the delete lines with the name that code read.
+
+Known limits: the `timeZone` argument is from the documentation of the tool, and no run used the real Calendar server. The time of a name line is not converted to the time zone of the Owner.
 
 ### MCP Connections: Server Questions (MCP form elicitation)
 
