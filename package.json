@@ -4,7 +4,7 @@
   "scripts": {
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && (git config merge.catalog.driver 'node tools/merge-catalog.mjs %O %A %B' || true)",
     "verify": "pnpm check && pnpm verify:foundation && pnpm verify:workspaces",
     "verify:foundation": "node tools/verify-foundation.mjs",
     "verify:workspaces": "turbo run verify --affected"

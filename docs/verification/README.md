@@ -28,4 +28,4 @@ The structural check proves that required records exist and link to current file
 
 ## Required check
 
-`main` requires a pull request and a passing `Verify` check. Run local verification and include its evidence in the PR. If GitHub Actions minutes run out, merges block until the repository owner restores them. Do not bypass or remove the rule to merge.
+`main` requires a pull request and a passing `Verify` check. Run local verification and include its evidence in the PR. If GitHub Actions minutes run out, merges block until the repository owner restores them. Do not bypass or remove the rule to merge. The ruleset does not require an up-to-date branch, so `tools/merge-pr.mjs` refuses a PR that is behind `main` ([merge policy](../agents/merge-policy.md)).

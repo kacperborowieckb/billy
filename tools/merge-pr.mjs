@@ -30,6 +30,22 @@ const requireGateFilesFromMain = () => {
 const readHeadCommit = (pr) =>
   readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
 
+const requireHeadContainsMain = (pr, commit) => {
+  const commitsBehind = Number(
+    readGitHub([
+      "api",
+      `repos/{owner}/{repo}/compare/main...${commit}`,
+      "--jq",
+      ".behind_by",
+    ])
+  );
+  assert.equal(
+    commitsBehind,
+    0,
+    `Not merged: #${pr} is ${commitsBehind} commits behind main, so Verify did not test the merge result. Rebase the branch onto main, push, and wait for Verify.`
+  );
+};
+
 const requireReadyToMerge = (pr, risk) => {
   const gate = spawnSync(
     "npx",
@@ -95,6 +111,7 @@ const {
 if (risk !== "low") {
   requireFinishedReview(headCommit);
 }
+requireHeadContainsMain(pr, headCommit);
 execFileSync(
   program,
   [
