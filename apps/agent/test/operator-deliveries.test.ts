@@ -82,6 +82,28 @@ describe("Operator reads the Delivery of an Owner message", () => {
     expect(first).toEqual(newest);
   });
 
+  it("names every part of a reply that Telegram splits", async () => {
+    const ownerId = await addOwner(9504);
+
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: 9504,
+        text: "word ".repeat(2000),
+        messageId: 61,
+      })
+    );
+
+    await vi.waitFor(async () => {
+      const settled = await deliveryOf(ownerId, 61);
+      expect(settled.outcome).toBe("replied");
+    });
+    const delivery = await deliveryOf(ownerId, 61);
+    expect(fakeTelegram.sent.length).toBeGreaterThan(1);
+    expect(delivery.channelMessageIds).toEqual(
+      fakeTelegram.sent.map((_, index) => String(9001 + index))
+    );
+  });
+
   it("refuses a wrong token, an unknown Owner, and a message that the Owner never sent", async () => {
     const ownerId = await addOwner(9503);
 

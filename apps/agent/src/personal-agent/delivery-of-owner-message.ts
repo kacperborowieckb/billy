@@ -23,7 +23,10 @@ const sentChannelMessagesOf = (
       planIsReaction = record.reaction !== undefined;
     }
     if (record._tag === "ReplySent") {
-      (planIsReaction ? reactions : messages).push(record.channelMessageId);
+      (planIsReaction ? reactions : messages).push(
+        ...(record.earlierChannelMessageIds ?? []),
+        record.channelMessageId
+      );
     }
   }
   return { messages, reactions };

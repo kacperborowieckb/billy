@@ -144,7 +144,11 @@ describe("Telegram send", () => {
     const delivery = await sendWith(api, "x ".repeat(telegramTextLimit));
 
     expect(api.texts).toHaveLength(2);
-    expect(delivery).toEqual({ _tag: "Confirmed", channelMessageId: "2" });
+    expect(delivery).toEqual({
+      _tag: "Confirmed",
+      channelMessageId: "2",
+      earlierChannelMessageIds: ["1"],
+    });
   });
 
   it("reports a failed part as a failed delivery", async () => {

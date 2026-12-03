@@ -65,6 +65,9 @@ export const recordSend = Effect.fnUntraced(function* recordSend<
       _tag: "ReplySent",
       eventId: event.eventId,
       channelMessageId,
+      ...(delivery.earlierChannelMessageIds === undefined
+        ? {}
+        : { earlierChannelMessageIds: delivery.earlierChannelMessageIds }),
     })
   );
   return {

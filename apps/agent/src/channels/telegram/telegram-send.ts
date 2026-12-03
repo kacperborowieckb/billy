@@ -150,11 +150,13 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     return failed("The reply has no text");
   }
   let delivery = yield* sendPart(config, first);
+  const earlierChannelMessageIds: string[] = [];
   let sentParts = 1;
   for (const part of rest) {
     if (delivery._tag === "Failed") {
       break;
     }
+    earlierChannelMessageIds.push(delivery.channelMessageId);
     delivery = yield* sendPart(config, part);
     sentParts += 1;
   }
@@ -167,7 +169,9 @@ const sendParts = Effect.fnUntraced(function* sendParts(
       sentParts > 1 || delivery.mayBeInChat === true
     );
   }
-  return delivery;
+  return delivery._tag === "Confirmed" && earlierChannelMessageIds.length > 0
+    ? { ...delivery, earlierChannelMessageIds }
+    : delivery;
 });
 
 const textPartsOf = (message: OutgoingMessage): TelegramPart[] =>
@@ -235,11 +239,16 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     message: OutgoingApprovalMessage
   ) {
     const textParts = textPartsOf(message);
+    const sentTextMessageIds: string[] = [];
     if (textParts.length > 0) {
       const sentText = yield* sendParts(config, textParts);
       if (sentText._tag === "Failed") {
         return sentText;
       }
+      sentTextMessageIds.push(
+        ...(sentText.earlierChannelMessageIds ?? []),
+        sentText.channelMessageId
+      );
     }
     const blocks = approvalBlocksOf(message.approvals, approvalTextLimit);
     const approvalMessages: ApprovalMessage[] = [];
@@ -284,9 +293,16 @@ export const sendWithApprovals = (config: TelegramConfig) =>
         }))
       );
     }
+    const earlierChannelMessageIds = [
+      ...sentTextMessageIds,
+      ...sentMessages.slice(0, -1).map((sent) => sent.channelMessageId),
+    ];
     return {
       _tag: "Confirmed",
       channelMessageId,
+      ...(earlierChannelMessageIds.length === 0
+        ? {}
+        : { earlierChannelMessageIds }),
       approvalMessages,
     } satisfies ApprovalDelivery;
   });

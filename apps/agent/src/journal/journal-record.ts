@@ -92,7 +92,11 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     ),
   },
   SendStarted: { eventId: Schema.String },
-  ReplySent: { eventId: Schema.String, channelMessageId: Schema.String },
+  ReplySent: {
+    eventId: Schema.String,
+    channelMessageId: Schema.String,
+    earlierChannelMessageIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  },
   ReplyFailed: {
     eventId: Schema.String,
     reason: Schema.String,

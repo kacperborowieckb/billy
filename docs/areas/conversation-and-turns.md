@@ -144,7 +144,7 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 - **Metric.** The data point of the failure has the failure kind in `blob7`. It is a Turn data point, or the reminder data point for a Reminder.
 - **Order.** Code writes the log line and the metric before the Journal Entry. A reset can repeat them, but does not lose them.
 - **`pnpm control failures`** reads the Operator route `/operator/failures` behind `OPERATOR_TOKEN`. It gives a reason that code writes for the failure kind, the Event id, and the Trace ids. It never gives the stored reason.
-- **`pnpm control request`** finds the reply to an Owner message through the Operator route `GET /operator/deliveries` (query `ownerId` and `message`, a Channel message id) behind `OPERATOR_TOKEN`. It answers `pending` while the Turn runs. After that it gives the outcome (`replied`, `reacted`, `silent`, or `none`) and the Channel message ids that the Journal of the Turn records as sent. It never gives text. `--reply-to-previous-reply` sends the last message as a reply to an earlier text reply of the agent.
+- **`pnpm control request`** finds the reply to an Owner message through the Operator route `GET /operator/deliveries` (query `ownerId` and `message`, a Channel message id) behind `OPERATOR_TOKEN`. It answers `pending` while the Turn runs. After that it gives the outcome (`replied`, `reacted`, `silent`, or `none`) and the Channel message ids that the Journal of the Turn records as sent, with every part of a reply that Telegram splits (`ReplySent` keeps the ids of the earlier parts in `earlierChannelMessageIds`). It never gives text. `--reply-to-previous-reply` sends the last message as a reply to an earlier text reply of the agent.
 
 ### Trace skeleton
 

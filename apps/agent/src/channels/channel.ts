@@ -45,6 +45,7 @@ export type ApprovalDelivery =
   | {
       readonly _tag: "Confirmed";
       readonly channelMessageId: string;
+      readonly earlierChannelMessageIds?: readonly string[];
       readonly approvalMessages: readonly ApprovalMessage[];
     }
   | FailedDelivery;
@@ -92,7 +93,11 @@ export interface OutgoingReaction {
 }
 
 export type Delivery =
-  | { readonly _tag: "Confirmed"; readonly channelMessageId: string }
+  | {
+      readonly _tag: "Confirmed";
+      readonly channelMessageId: string;
+      readonly earlierChannelMessageIds?: readonly string[];
+    }
   | FailedDelivery;
 
 export type ReactionDelivery =
