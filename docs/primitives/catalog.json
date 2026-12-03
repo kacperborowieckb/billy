@@ -933,6 +933,15 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/receipts-and-undo.md"
       ]
+    },
+    {
+      "id": "mobile-app",
+      "purpose": [
+        "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
+        "It is a static shell today: one chat screen with Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, showing a fixed conversation, with no Mobile Channel."
+      ],
+      "roots": ["apps/mobile"],
+      "docs": ["docs/decisions/0043-mobile-app-stack.md"]
     }
   ]
 }
