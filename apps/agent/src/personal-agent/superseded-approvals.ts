@@ -10,18 +10,22 @@ import {
   withdrawProposalToolName,
 } from "../approval/proposal-tool-names.ts";
 import { isWithdrawable } from "../approval/proposal-withdrawal.ts";
-import { pendingApprovalIdOfCallId } from "../approval/proposal.ts";
-import { actionsOfOffer } from "../approval/proposal.ts";
+import {
+  actionsOfOffer,
+  pendingApprovalIdOfCallId,
+} from "../approval/proposal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import { assistantPartsOf, isToolCall, toolOutputsOf } from "./tool-steps.ts";
 
-const actionsOf = (approval: PendingApproval) =>
-  holdsStoredActions(approval)
-    ? actionsOfOffer(approval.proposal)
-    : approval.kind === "approval"
-      ? [{ toolName: approval.toolName, frozenInput: approval.frozenInput }]
-      : [];
+const actionsOf = (approval: PendingApproval) => {
+  if (holdsStoredActions(approval)) {
+    return actionsOfOffer(approval.proposal);
+  }
+  return approval.kind === "approval"
+    ? [{ toolName: approval.toolName, frozenInput: approval.frozenInput }]
+    : [];
+};
 
 const toolOfAction = (tools: AgentTools, toolName: string) =>
   toolNamed(tools, toolName) ??

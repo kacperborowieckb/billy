@@ -219,14 +219,14 @@ describe("the order of the calls", () => {
   });
 });
 
-describe("the lines of a Batch", () => {
-  const action = (summary: string, connection?: string): ProposedAction => ({
-    toolName: connection === undefined ? "update_profile" : "call_mcp_tool",
-    frozenInput: connection === undefined ? {} : { connection },
-    summary,
-    quick: false,
-  });
+const action = (summary: string, connection?: string): ProposedAction => ({
+  toolName: connection === undefined ? "update_profile" : "call_mcp_tool",
+  frozenInput: connection === undefined ? {} : { connection },
+  summary,
+  quick: false,
+});
 
+describe("the lines of a Batch", () => {
   it("numbers the lines across headers and starts each line with its state after a run", () => {
     const offer = batchOfCalls([
       action("Calendar: create A Thu 3 Dec 08:00-09:00", "cal"),

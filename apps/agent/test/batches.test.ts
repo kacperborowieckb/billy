@@ -936,15 +936,15 @@ describe("withdrawal of a Batch", { timeout: 30_000 }, () => {
   });
 });
 
+const pageOn = (connection: string, title: string) => ({
+  tool: callMcpToolToolName,
+  input: { connection, tool: "create_page", arguments: { title } },
+});
+
 describe(
   "the order and the headers of a Batch of two Connections",
   { timeout: 30_000 },
   () => {
-    const pageOn = (connection: string, title: string) => ({
-      tool: callMcpToolToolName,
-      input: { connection, tool: "create_page", arguments: { title } },
-    });
-
     it("puts the calls of one Connection together, in the order of the first call to each, stores and runs that order, and shows one header for each", async () => {
       const userId = 8950;
       const ownerId = await ownerWithConnection(userId);

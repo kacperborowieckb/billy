@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-03
 
-Issue [#510](https://github.com/kacperborowieckb/billy/issues/510), part of [#504](https://github.com/kacperborowieckb/billy/issues/504). The number 0083 is taken by an archived record, so this record takes the next free number.
+Issue [#510](https://github.com/kacperborowieckb/billy/issues/510), part of [#504](https://github.com/kacperborowieckb/billy/issues/504). The number 0083 is taken by an archived record, so this record takes the next free number. The header rules of [#513](https://github.com/kacperborowieckb/billy/issues/513) are in the section "One header for each Connection" below.
 
 ## Decision
 
@@ -18,6 +18,20 @@ Issue [#510](https://github.com/kacperborowieckb/billy/issues/510), part of [#50
 - **Where it shows.** The Approval message of the gate, the action lines of a Proposal, and their state after a run show the Short line (or the Owner Summary, when the call has one). The Channel shortens the Short line of an answered Approval when it must.
 - **Where it does not show.** The model, the Turn Context Block, the Conversation, the Summary, the Write-back, the Journal, and the Details file keep the summary of today. The Server Question header keeps the line of today.
 - **The Google Calendar profile.** `create_event`, `update_event`, `delete_event`, and `respond_to_event` have short forms. The time zone argument `timeZone` is from the documentation of the tool and is not checked against the real server.
+
+## One header for each Connection
+
+Issue [#513](https://github.com/kacperborowieckb/billy/issues/513), part of #504. The issue names this record as 0083. Its number is 0086.
+
+- **Where.** In a Batch ([0087](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md)) and in the action lines of each Choice of a Proposal, code puts the calls to one Connection together under one header: the display name of the Connection from the MCP Catalog. Two Connections give two headers. A line under a header does not start with the name of the Connection. Each line keeps its number, and the numbers run across headers.
+- **One call.** A Connection with one call in the message part keeps one line that starts with its name, and has no header. A call of a local tool keeps its line of today, with no header.
+- **Order.** Code orders the calls so that the calls to one Connection stand together, in the order of the first call to each Connection. The order of the model stays inside one Connection, and a call of a local tool keeps its place between the groups. The order is the stored order, so the numbers, the run, and the answers have it. Code orders the drafts of the gate before it cuts them into Batches of at most 10 calls, and it orders the actions of each Choice before it stores them. A Batch or a Proposal from before this record keeps its stored order, and code shows a header only for calls of one Connection that stand next to each other.
+- **One date.** When every line with a time under a header has the same local date, the header shows the date once (`Google Calendar · Thu 3 Dec`) and the lines show only the times. Otherwise each line shows its date, and the header shows the name only. Code reads the dates from the times that it wrote itself, and never from a text in quotes, which is text from a service. A line with a date and no time, a time with a zone label, and a time range over two days stop the date from moving to the header.
+- **Owner Summary.** Under a header that names the Connection, a line with a name from an Owner Summary does not repeat the words `(name from Google Calendar)` or `(name and time from Google Calendar)`. A line with no header keeps them. The name from the service stays in quotes.
+- **After a run.** Each line under a header starts with its state, and the header stays.
+- **Size.** The largest message, with 10 calls to two Connections, fits the text limit of the Channel. A header replaces the name that each line of its group lost, and the count of 3,500 code units for the lines is that of the lines with the name, so the count stays safe. Code never hides or cuts a call.
+- **What stays.** The stored Short line, the Owner Summary, and the summary have the same text as before. The model, the Conversation, the Summary, and the Journal get the summary of today. The Details file is unchanged.
+- **The Connection name.** Code reads the name of the Connection from the start of the line of a call to a Connection (the text before the first colon and space), which code wrote from the catalog. The catalog check refuses a display name with a colon and a space, so that this mark of the end of the name is safe.
 
 ## Supersedes
 
@@ -38,7 +52,7 @@ An Owner reads the Approval line to decide a tap. `create event "Gym" from "2026
 
 - The time that a `Name` read shows (`Thu 3 Dec 10:00 +01:00`) is not converted to the time zone of the Owner. It is the wall clock of the event start with its offset, as [0079](archive/0079-live-test-fixes-499.md) set.
 - The Short line has no year, and it keeps the seconds of a time only when they are not zero.
-- The header that names the Connection once is [#513](https://github.com/kacperborowieckb/billy/issues/513).
+- The header and its date use the text that code wrote. A time that a call shows inside a text from a service is never read as a date.
 
 ## Revisit if
 

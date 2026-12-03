@@ -121,9 +121,10 @@ const expectStoppedAtSecond = async (
     )
   ).toEqual([{ state }]);
   const lines = (fakeTelegram.edits.at(-1)?.body.text ?? "").split("\n");
-  expect(lines[1]).toMatch(/^- Done: .*First page/u);
-  expect(lines[2]).toMatch(new RegExp(`^- ${label}: `, "u"));
-  expect(lines[3]).toMatch(/^- Did not run: .*Third page/u);
+  expect(lines[1]).toBe("Test server");
+  expect(lines[2]).toMatch(/^- Done: .*First page/u);
+  expect(lines[3]).toMatch(new RegExp(`^- ${label}: `, "u"));
+  expect(lines[4]).toMatch(/^- Did not run: .*Third page/u);
   const reply = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
   expect(reply).toContain(`${pendingApprovalId}.1`);
   expect(reply).not.toContain(`${pendingApprovalId}.2`);
