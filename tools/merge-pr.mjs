@@ -41,9 +41,9 @@ const requireReadyToMerge = (pr, risk) => {
     }
   );
   assert.ifError(gate.error);
-  process.stdout.write(gate.stdout);
   assert.equal(gate.status, 0, `Not merged: the gate tool did not pass #${pr}`);
   const decision = JSON.parse(gate.stdout.trim().split("\n").at(-1));
+  process.stdout.write(`Gate decision for #${pr}: ${decision.step}\n`);
   assert.equal(
     decision.step,
     "ready-to-merge",
@@ -95,7 +95,16 @@ const {
 if (risk !== "low") {
   requireFinishedReview(headCommit);
 }
-execFileSync(program, [...mergeArguments, "--match-head-commit", headCommit], {
-  cwd: repository,
-  stdio: "inherit",
-});
+execFileSync(
+  program,
+  [
+    ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
+    "--delete-branch=false",
+    "--match-head-commit",
+    headCommit,
+  ],
+  { cwd: repository, stdio: "inherit" }
+);
+process.stdout.write(
+  `Merge command finished for #${pr} at head ${headCommit}\n`
+);

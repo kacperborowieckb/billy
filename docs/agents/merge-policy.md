@@ -22,6 +22,8 @@ node tools/merge-pr.mjs <pr> --risk <low|medium|high>
 
 Agents merge only with this script. It runs the pinned gate tool, which reads [`.github/ship-pr.json`](../../.github/ship-pr.json). It merges only when the tool prints `ready-to-merge`, and only the commit that was the PR head before the tool ran. The pinned version is in [the script](../../tools/merge-pr.mjs). Upgrade it only in its own PR, which is high tier.
 
+The script prints the gate decision step and, after the merge command, `Merge command finished for #<pr> at head <sha>`. It passes `--delete-branch=false`, because with `--delete-branch` `gh` 2.99 and later removes a clean linked worktree that has the merged branch checked out, with its ignored files. The script deletes no branch, so the local branch and its worktree stay. Delete the remote branch of a merged PR with the repository's automatic head-branch deletion, or by hand.
+
 A branch can change the script or the config file and remove a gate. Run the script only from a checkout in which both files are the same as on `main`. The script stops when one of them differs. Then use a checkout of the current `main`, for example `git worktree add --detach <folder> origin/main`.
 
 CodeRabbit has two names in the config file. `coderabbit` is its check, which the medium and high tiers require, because a review with no findings submits no review object. `coderabbitai` is its login, listed under `notHuman` so that its approval never counts as the human approval of a high PR. No tier uses `notHuman`: the pinned tool treats every name under `reviewers` as a bot. Check this again when you upgrade the tool.
