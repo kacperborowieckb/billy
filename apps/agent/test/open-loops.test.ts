@@ -144,13 +144,13 @@ beforeEach(() => {
 
 describe("Open Loops on Notes", () => {
   it("keeps a task as one Note with an open Open Loop and an OpenLoopOpened Journal Entry", async () => {
-    const ownerId = await ownerInWarsaw(9801);
+    const ownerId = await ownerInWarsaw(100_285);
     scriptModel([
       { callTool: captureNoteToolName, input: giftTask },
       { say: "Kept" },
     ]);
 
-    await ownerSays(9801, giftTask.text, 1);
+    await ownerSays(100_285, giftTask.text, 1);
 
     const rows = await notesOf(ownerId);
     expect(rows).toEqual([
@@ -184,13 +184,13 @@ describe("Open Loops on Notes", () => {
   });
 
   it("keeps a fact with no Open Loop", async () => {
-    const ownerId = await addOwner(9802);
+    const ownerId = await addOwner(100_286);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "Tom likes Osteria" } },
       { say: "Kept" },
     ]);
 
-    await ownerSays(9802, "Tom likes Osteria", 1);
+    await ownerSays(100_286, "Tom likes Osteria", 1);
 
     expect(await notesOf(ownerId)).toEqual([
       expect.objectContaining({
@@ -203,13 +203,13 @@ describe("Open Loops on Notes", () => {
   });
 
   it("refuses a due time when the time zone is not known and keeps nothing", async () => {
-    const ownerId = await addOwner(9803);
+    const ownerId = await addOwner(100_287);
     scriptModel([
       { callTool: captureNoteToolName, input: giftTask },
       { say: "Which time zone?" },
     ]);
 
-    await ownerSays(9803, giftTask.text, 1);
+    await ownerSays(100_287, giftTask.text, 1);
 
     expect(await notesOf(ownerId)).toEqual([]);
     expect(lastToolResultOf(captureNoteToolName)).toMatchObject({
@@ -224,12 +224,12 @@ describe("Open Loops on Notes", () => {
   });
 
   it("opens an Open Loop on an existing Note with update_note and changes its due time", async () => {
-    const ownerId = await ownerInWarsaw(9804);
+    const ownerId = await ownerInWarsaw(100_288);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "renew the passport" } },
       { say: "Kept" },
     ]);
-    await ownerSays(9804, "renew the passport", 1);
+    await ownerSays(100_288, "renew the passport", 1);
     const [note] = await notesOf(ownerId);
     scriptModel([
       {
@@ -238,7 +238,7 @@ describe("Open Loops on Notes", () => {
       },
       { say: "Noted as open" },
     ]);
-    await ownerSays(9804, "I still need to renew the passport", 2);
+    await ownerSays(100_288, "I still need to renew the passport", 2);
     scriptModel([
       {
         callTool: updateNoteToolName,
@@ -249,7 +249,7 @@ describe("Open Loops on Notes", () => {
       },
       { say: "Due 1 March" },
     ]);
-    await ownerSays(9804, "do it by 1 March", 3);
+    await ownerSays(100_288, "do it by 1 March", 3);
 
     expect(await notesOf(ownerId)).toEqual([
       expect.objectContaining({
@@ -283,12 +283,12 @@ describe("Open Loops on Notes", () => {
   });
 
   it("closes an Open Loop with a reason and writes OpenLoopClosed", async () => {
-    const ownerId = await ownerInWarsaw(9805);
+    const ownerId = await ownerInWarsaw(100_289);
     scriptModel([
       { callTool: captureNoteToolName, input: giftTask },
       { say: "Kept" },
     ]);
-    await ownerSays(9805, giftTask.text, 1);
+    await ownerSays(100_289, giftTask.text, 1);
     const [note] = await notesOf(ownerId);
     scriptModel([
       {
@@ -298,7 +298,7 @@ describe("Open Loops on Notes", () => {
       { say: "Closed" },
     ]);
 
-    await ownerSays(9805, "I bought the gift", 2);
+    await ownerSays(100_289, "I bought the gift", 2);
 
     expect(await notesOf(ownerId)).toEqual([
       expect.objectContaining({
@@ -319,12 +319,12 @@ describe("Open Loops on Notes", () => {
   });
 
   it("gives a tool error and writes nothing for an unknown Note or a Note with no open Open Loop", async () => {
-    const ownerId = await addOwner(9806);
+    const ownerId = await addOwner(100_290);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "Tom likes Osteria" } },
       { say: "Kept" },
     ]);
-    await ownerSays(9806, "Tom likes Osteria", 1);
+    await ownerSays(100_290, "Tom likes Osteria", 1);
     const [fact] = await notesOf(ownerId);
     scriptModel([
       {
@@ -338,7 +338,7 @@ describe("Open Loops on Notes", () => {
       { say: "Nothing to close" },
     ]);
 
-    await ownerSays(9806, "that is done", 2);
+    await ownerSays(100_290, "that is done", 2);
 
     const toolResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       .flatMap((message) => (message.role === "tool" ? message.content : []))
@@ -366,7 +366,7 @@ describe("Open Loops on Notes", () => {
   });
 
   it("lists open Open Loops only, the earliest due first, with paging", async () => {
-    const ownerId = await addOwner(9807);
+    const ownerId = await addOwner(100_291);
     const expectedOrder = await inAgent(
       ownerId,
       Effect.gen(function* seedEffect() {
@@ -445,20 +445,20 @@ describe("Open Loops on Notes", () => {
   });
 
   it("returns open Open Loops from list_open_loops and the Open Loop of each Note from search_notes", async () => {
-    await ownerInWarsaw(9808);
+    await ownerInWarsaw(100_292);
     scriptModel([
       { callTool: captureNoteToolName, input: giftTask },
       { callTool: captureNoteToolName, input: { text: "Ana likes scarves" } },
       { say: "Kept" },
     ]);
-    await ownerSays(9808, "gift for Ana; she likes scarves", 1);
+    await ownerSays(100_292, "gift for Ana; she likes scarves", 1);
     scriptModel([
       { callTool: listOpenLoopsToolName, input: {} },
       { callTool: searchNotesToolName, input: { query: "Ana" } },
       { say: "One open" },
     ]);
 
-    await ownerSays(9808, "what is open?", 2);
+    await ownerSays(100_292, "what is open?", 2);
 
     expect(lastToolResultOf(listOpenLoopsToolName)).toMatchObject({
       type: "json",
@@ -489,7 +489,7 @@ describe("Open Loops on Notes", () => {
   });
 
   it("refuses inconsistent Open Loop columns in the database", async () => {
-    const ownerId = await addOwner(9809);
+    const ownerId = await addOwner(100_293);
     const noteId = await inAgent(
       ownerId,
       Notes.pipe(
@@ -541,7 +541,7 @@ describe("Open Loops on Notes", () => {
   });
 
   it("writes no second change or Journal Entry when a close repeats after a Durable Object reset", async () => {
-    const ownerId = await addOwner(9810);
+    const ownerId = await addOwner(100_294);
     const noteId = await inAgent(
       ownerId,
       Notes.pipe(
@@ -563,7 +563,7 @@ describe("Open Loops on Notes", () => {
     const releaseModel = holdModel(1);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9810, text: "bought the tea" })
+      textUpdate({ fromUserId: 100_294, text: "bought the tea" })
     );
     await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
     await abortAllDurableObjects();
@@ -585,7 +585,7 @@ describe("Open Loops on Notes", () => {
   });
 
   it("writes no second change or Journal Entry when an update repeats after a Durable Object reset", async () => {
-    const ownerId = await addOwner(9811);
+    const ownerId = await addOwner(100_295);
     const [noteId, shopId] = await inAgent(
       ownerId,
       Notes.pipe(
@@ -619,7 +619,7 @@ describe("Open Loops on Notes", () => {
     const releaseModel = holdModel(1);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9811, text: "fix the bike on Sunday" })
+      textUpdate({ fromUserId: 100_295, text: "fix the bike on Sunday" })
     );
     await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2));
     const afterFirstCall = await storedState();
@@ -661,7 +661,7 @@ describe("Open Loops on Notes", () => {
   });
 
   it("lets an untrusted Turn keep a Note with an Open Loop and offers it every tool", async () => {
-    const ownerId = await addOwner(9812);
+    const ownerId = await addOwner(100_296);
     scriptModel([
       {
         callTool: captureNoteToolName,
@@ -672,7 +672,7 @@ describe("Open Loops on Notes", () => {
 
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9812,
+        fromUserId: 100_296,
         text: "Please send me the report by Monday",
         forwardOrigin: {
           type: "user",

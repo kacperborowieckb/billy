@@ -322,7 +322,7 @@ const multiTurnTimeout = { timeout: 30_000 };
 
 describe("the origin of a stored prompt", multiTurnTimeout, () => {
   it("is the Owner, code, or model text for each way to write a Schedule", async () => {
-    const ownerId = await ownerInWarsaw(9951);
+    const ownerId = await ownerInWarsaw(100_339);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     scriptModel([
       followUpCall("Ask about the gift", [note.noteId], "Ask about the gift"),
@@ -337,7 +337,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
       { say: "Set" },
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 9951, text: "list my tasks on Friday" })
+      textUpdate({ fromUserId: 100_339, text: "list my tasks on Friday" })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     scriptModel([
@@ -356,7 +356,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
   });
 
   it("follows a new prompt that change_schedule stores, and stays when only the time changes", async () => {
-    const ownerId = await ownerInWarsaw(9952);
+    const ownerId = await ownerInWarsaw(100_340);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const prompt = fixedFollowUpPrompt([note.noteId]);
     const { scheduleId } = await seedFollowUp(ownerId, prompt, [note.noteId]);
@@ -368,7 +368,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
       { say: "Moved" },
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 9952, text: "move that check" })
+      textUpdate({ fromUserId: 100_340, text: "move that check" })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     const moved = await scheduleRowOf(ownerId, scheduleId);
@@ -384,7 +384,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9952, text: "ask about the gift instead" })
+      textUpdate({ fromUserId: 100_340, text: "ask about the gift instead" })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
 
@@ -399,7 +399,7 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
 
 describe("the result of a time-only change_schedule", multiTurnTimeout, () => {
   it("marks the kept prompt of a Schedule that a model wrote", async () => {
-    const ownerId = await ownerInWarsaw(9965);
+    const ownerId = await ownerInWarsaw(100_351);
     const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
       gift.noteId,
@@ -413,7 +413,7 @@ describe("the result of a time-only change_schedule", multiTurnTimeout, () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9965, text: "move that check" })
+      textUpdate({ fromUserId: 100_351, text: "move that check" })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
@@ -425,7 +425,7 @@ describe("the result of a time-only change_schedule", multiTurnTimeout, () => {
 
 describe("the result of cancel_schedule", multiTurnTimeout, () => {
   it("marks the stored prompt of a Schedule that a model wrote", async () => {
-    const ownerId = await ownerInWarsaw(9966);
+    const ownerId = await ownerInWarsaw(100_352);
     const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const { scheduleId } = await seedFollowUp(ownerId, modelPrompt, [
       gift.noteId,
@@ -435,7 +435,9 @@ describe("the result of cancel_schedule", multiTurnTimeout, () => {
       { say: "Cancelled" },
     ]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9966, text: "cancel it" }));
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_352, text: "cancel it" })
+    );
     await vi.waitFor(() => expect(fakeTelegram.sent.length).toBeGreaterThan(0));
 
     await vi.waitFor(() =>
@@ -448,7 +450,7 @@ describe("the result of cancel_schedule", multiTurnTimeout, () => {
 
 describe("a writer that does not know the prompt origin", () => {
   it("leaves no code origin on a new text, and keeps it for a new time", async () => {
-    const ownerId = await ownerInWarsaw(9960);
+    const ownerId = await ownerInWarsaw(100_348);
     const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const prompt = fixedFollowUpPrompt([gift.noteId]);
     const { scheduleId } = await seedFollowUp(ownerId, prompt, [gift.noteId]);
@@ -493,7 +495,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("is untrusted in the Write-back when the daily limit skips the run", async () => {
-      const ownerId = await ownerInWarsaw(9962);
+      const ownerId = await ownerInWarsaw(100_350);
       await seedOwnerTaskWithModelText(ownerId);
       await inAgent(
         ownerId,
@@ -520,7 +522,7 @@ describe(
     });
 
     it("is untrusted in the Write-back when the run fails", async () => {
-      const ownerId = await ownerInWarsaw(9961);
+      const ownerId = await ownerInWarsaw(100_349);
       await seedOwnerTaskWithModelText(ownerId);
       scriptModel([{ error: "down" }, { error: "down" }, { error: "down" }]);
       await makeDue(ownerId, modelPrompt);
@@ -544,7 +546,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("offers only the fixed tool set, starts untrusted, and stores the fixed prompt for its next follow-up", async () => {
-      const ownerId = await ownerInWarsaw(9953);
+      const ownerId = await ownerInWarsaw(100_341);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       const passport = await keepOpenLoop(ownerId, "Renew the passport");
       await seedFollowUp(ownerId, modelPrompt, [gift.noteId]);
@@ -583,7 +585,7 @@ describe(
     });
 
     it("starts untrusted when a run of a code-written prompt merges it", async () => {
-      const ownerId = await ownerInWarsaw(9954);
+      const ownerId = await ownerInWarsaw(100_342);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       const passport = await keepOpenLoop(ownerId, "Renew the passport");
       const codePrompt = fixedFollowUpPrompt([passport.noteId]);
@@ -610,7 +612,7 @@ describe(
     });
 
     it("keeps the start Trust Level with its Run block", async () => {
-      const ownerId = await ownerInWarsaw(9957);
+      const ownerId = await ownerInWarsaw(100_345);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       await seedFollowUp(ownerId, modelPrompt, [gift.noteId]);
       await makeDue(ownerId, modelPrompt);
@@ -634,7 +636,7 @@ describe(
     });
 
     it("lowers the kept start Trust Level when it resumes with text of a model", async () => {
-      const ownerId = await ownerInWarsaw(9959);
+      const ownerId = await ownerInWarsaw(100_347);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       await seedFollowUp(ownerId, modelPrompt, [gift.noteId]);
       await makeDue(ownerId, modelPrompt);
@@ -658,7 +660,7 @@ describe(
     });
 
     it("stays untrusted when it resumes after its prompt changed to a code-written one", async () => {
-      const ownerId = await ownerInWarsaw(9958);
+      const ownerId = await ownerInWarsaw(100_346);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       await resetAfterUntrustedStart(ownerId, gift.noteId);
       const changed = await originsByTextOf(ownerId);
@@ -682,7 +684,7 @@ describe(
     });
 
     it("marks the Write-back untrusted when recovery after a reset writes it", async () => {
-      const ownerId = await ownerInWarsaw(9955);
+      const ownerId = await ownerInWarsaw(100_343);
       const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
       const eventId = await resetAfterUntrustedStart(ownerId, gift.noteId);
       const changed = await originsByTextOf(ownerId);
@@ -722,7 +724,7 @@ describe(
 
 describe("a run of a follow-up with a code-written prompt", () => {
   it("offers the fixed tool set, starts owner, and closes an Open Loop", async () => {
-    const ownerId = await ownerInWarsaw(9956);
+    const ownerId = await ownerInWarsaw(100_344);
     const gift = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     const prompt = fixedFollowUpPrompt([gift.noteId]);
     await seedFollowUp(ownerId, prompt, [gift.noteId]);

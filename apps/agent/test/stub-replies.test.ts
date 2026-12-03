@@ -55,10 +55,10 @@ beforeEach(() => {
 
 describe("A reply that holds only Stubs", () => {
   it("is not sent or stored, and the model step runs again with the same request", async () => {
-    const ownerId = await ownerInWarsaw(9961);
+    const ownerId = await ownerInWarsaw(100_519);
     scriptModel([stubReply, { say: "Here is your answer." }]);
 
-    await ownerSays(9961, "change the page");
+    await ownerSays(100_519, "change the page");
 
     expect(sentTexts()).toEqual(["Here is your answer."]);
     const [first, second] = fakeModel.doGenerateCalls;
@@ -74,14 +74,14 @@ describe("A reply that holds only Stubs", () => {
   });
 
   it("keeps the tool calls that ran, and runs no call twice", async () => {
-    const ownerId = await ownerInWarsaw(9962);
+    const ownerId = await ownerInWarsaw(100_520);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "Buy tea" } },
       stubReply,
       { say: "Kept." },
     ]);
 
-    await ownerSays(9962, "keep: buy tea");
+    await ownerSays(100_520, "keep: buy tea");
 
     expect(sentTexts()).toEqual(["Kept."]);
     expect(fakeModel.doGenerateCalls.at(-1)?.prompt.at(-1)?.role).toBe("tool");
@@ -94,11 +94,11 @@ describe("A reply that holds only Stubs", () => {
   });
 
   it("ends the Turn with the honest failure after the retry limit", async () => {
-    const ownerId = await ownerInWarsaw(9963);
+    const ownerId = await ownerInWarsaw(100_521);
     const attempts = defaultBehaviorConfig.maxStubReplyRetries + 1;
     scriptModel(Array.from({ length: attempts }, () => stubReply));
 
-    await ownerSays(9963, "change the page");
+    await ownerSays(100_521, "change the page");
 
     expect(sentTexts()).toEqual([honestFailureText]);
     expect(fakeModel.doGenerateCalls).toHaveLength(attempts);

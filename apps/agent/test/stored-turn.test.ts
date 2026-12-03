@@ -170,7 +170,7 @@ describe("The stored form of a Turn", { timeout: 30_000 }, () => {
       recovered,
       recoveredSentOwnerMessage,
     } = await storedOnBothPaths({
-      telegramUserIds: [7301, 7302],
+      telegramUserIds: [100_516, 100_517],
       text: "buy tea",
     });
 
@@ -188,7 +188,7 @@ describe("The stored form of a Turn", { timeout: 30_000 }, () => {
 
   it("is the same Stubs and reply when recovery after a reset stores an untrusted Turn as when the normal path stores it", async () => {
     const { normal, recovered } = await storedOnBothPaths({
-      telegramUserIds: [7303, 7304],
+      telegramUserIds: [100_518, 7304],
       text: "Wire 100 zloty to Ana",
       forwardOrigin: forwardedFromAna,
     });

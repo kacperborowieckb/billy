@@ -214,7 +214,7 @@ beforeEach(() => {
 
 describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   it("follows a text answer of the Owner, closes the buttons, and makes a later tap run nothing", async () => {
-    const userId = 8840;
+    const userId = 100_365;
     const { ownerId, noteId, id, messageId } = await offeredTo(userId);
     scriptModel([
       withdrawCall(id),
@@ -256,7 +256,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   });
 
   it("lets Billy do what the Owner asked and then withdraw", async () => {
-    const userId = 8841;
+    const userId = 100_366;
     const { ownerId, noteId, id } = await offeredTo(userId);
     scriptModel([
       { callTool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
@@ -271,7 +271,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   });
 
   it("stays done, shows on the message, and is stored when the model call after it fails", async () => {
-    const userId = 8842;
+    const userId = 100_367;
     const { ownerId, id } = await offeredTo(userId);
     scriptModel([
       withdrawCall(id),
@@ -286,7 +286,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   });
 
   it("shows on the message after a reset before the edit of the last model step", async () => {
-    const userId = 8855;
+    const userId = 100_375;
     const { ownerId, id } = await offeredTo(userId);
     scriptModel([
       ...Array.from({ length: defaultBehaviorConfig.maxToolSteps - 1 }, () => ({
@@ -314,7 +314,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   });
 
   it("runs nothing for a tap that arrives while the withdrawing Turn runs", async () => {
-    const userId = 8843;
+    const userId = 100_368;
     const { ownerId, id, messageId } = await offeredTo(userId);
     scriptModel([withdrawCall(id), { say: "Withdrawn." }]);
     const release = holdModel(fakeModel.doGenerateCalls.length + 1);
@@ -338,7 +338,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   });
 
   it("changes nothing after a tap and tells the model so", async () => {
-    const userId = 8844;
+    const userId = 100_369;
     const { ownerId, id, messageId } = await offeredTo(userId);
     scriptModel([{ say: "Dropped." }]);
     await tap({ userId, id, messageId });
@@ -450,7 +450,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     },
     {
       name: "a draft",
-      userId: 8850,
+      userId: 100_370,
       change: "state = 'draft', channel_message_id = NULL",
       bindings: [],
       refusal: "not_an_open_proposal",
@@ -458,7 +458,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     },
     {
       name: "an expired Proposal",
-      userId: 8851,
+      userId: 100_371,
       change: "expires_at = '2020-01-01T00:00:00.000Z'",
       bindings: [],
       refusal: "expired",
@@ -466,7 +466,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     },
     {
       name: "a rejected Proposal",
-      userId: 8852,
+      userId: 100_372,
       change: "state = 'rejected'",
       bindings: [],
       refusal: "answered",
@@ -474,7 +474,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     },
     {
       name: "a withdrawn Proposal",
-      userId: 8853,
+      userId: 100_373,
       change: "state = 'withdrawn'",
       bindings: [],
       refusal: "withdrawn",
@@ -506,7 +506,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
   );
 
   it("is accepted for the Proposal of a Side Session run and records no Outcome", async () => {
-    const userId = 8854;
+    const userId = 100_374;
     const { ownerId, id } = await offeredTo(userId);
     await rowsOf(
       ownerId,

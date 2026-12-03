@@ -381,10 +381,10 @@ describe("Failure visibility: each failure kind", () => {
   });
 
   it("shows gateway_error with the HTTP status", async () => {
-    const ownerId = await addOwner(9702);
+    const ownerId = await addOwner(160_005);
     failEveryModelCall(apiError(429));
 
-    await advanceWhile(ownerSays(ownerId, 9702));
+    await advanceWhile(ownerSays(ownerId, 160_005));
 
     await expectFailureSeen(ownerId, {
       failureKind: "gateway_error",
@@ -395,10 +395,10 @@ describe("Failure visibility: each failure kind", () => {
   });
 
   it("shows invalid_output for an answer of the gateway that code cannot read", async () => {
-    const ownerId = await addOwner(9703);
+    const ownerId = await addOwner(160_006);
     failEveryModelCall(apiError(200));
 
-    await advanceWhile(ownerSays(ownerId, 9703));
+    await advanceWhile(ownerSays(ownerId, 160_006));
 
     await expectFailureSeen(ownerId, {
       failureKind: "invalid_output",
@@ -409,7 +409,7 @@ describe("Failure visibility: each failure kind", () => {
   });
 
   it("shows invalid_output for replies that hold only Stubs", async () => {
-    const ownerId = await addOwner(9704);
+    const ownerId = await addOwner(160_007);
     scriptModel(
       Array.from(
         { length: defaultBehaviorConfig.maxStubReplyRetries + 1 },
@@ -419,7 +419,7 @@ describe("Failure visibility: each failure kind", () => {
       )
     );
 
-    await ownerSays(ownerId, 9704);
+    await ownerSays(ownerId, 160_007);
 
     await expectFailureSeen(ownerId, {
       failureKind: "invalid_output",

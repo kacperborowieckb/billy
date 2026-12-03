@@ -45,10 +45,10 @@ describe("Private metrics", () => {
   });
 
   it("records a Turn whose model failed with its result and no tokens", async () => {
-    const ownerId = await addOwner(9002);
+    const ownerId = await addOwner(170_001);
     failModel(3);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9002, text: "Hello" }));
+    await telegramWebhook(textUpdate({ fromUserId: 170_001, text: "Hello" }));
     await advanceWhile(waitForDataPoints(1));
 
     const [point] = fakeMetrics.dataPoints;

@@ -34,7 +34,7 @@ import {
 
 const issuer = "https://mcp.test.example";
 
-let nextTelegramUserId = 9800;
+let nextTelegramUserId = 130_000;
 
 const newTelegramUserId = () => {
   nextTelegramUserId += 1;
@@ -180,8 +180,8 @@ afterEach(() => {
 describe("a good callback", () => {
   it("connects with CIMD, tells the Owner, and writes the Journal Entry", async () => {
     fakeMcpServer.oauth.requireToken(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9971);
-    const { location, state } = await startedConsent(9971, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_008);
+    const { location, state } = await startedConsent(170_008, ownerId);
 
     const response = await goodCallback(state);
 
@@ -193,7 +193,7 @@ describe("a good callback", () => {
     ]);
     expect(await toolNamesOf(ownerId)).toContain("search");
     expect(fakeTelegram.sent.at(-1)?.body).toEqual({
-      chat_id: 9971,
+      chat_id: 170_008,
       text: "Connected Test server (account Pat Reader)",
     });
     expect(await journalTagsOf(ownerId)).toContain("McpConnectionAdded");
@@ -225,8 +225,8 @@ describe("a good callback", () => {
 
   it("uses DCR when the server has no client metadata documents", async () => {
     fakeMcpServer.oauth.supportClientIdMetadata(false);
-    const ownerId = await ownerWhoWroteToTheAgent(9972);
-    const { state } = await startedConsent(9972, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_009);
+    const { state } = await startedConsent(170_009, ownerId);
 
     const response = await goodCallback(state);
 
@@ -238,8 +238,8 @@ describe("a good callback", () => {
 
   it("names no account when the server gives none", async () => {
     fakeMcpServer.oauth.sendAccountName(false);
-    const ownerId = await ownerWhoWroteToTheAgent(9973);
-    const { state } = await startedConsent(9973, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_010);
+    const { state } = await startedConsent(170_010, ownerId);
 
     await goodCallback(state);
 
@@ -248,8 +248,8 @@ describe("a good callback", () => {
 
   it("accepts a callback with no iss when the server does not promise one", async () => {
     fakeMcpServer.oauth.sendIssuer(false);
-    const ownerId = await ownerWhoWroteToTheAgent(9974);
-    const { state } = await startedConsent(9974, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_011);
+    const { state } = await startedConsent(170_011, ownerId);
 
     const response = await callbackWith({
       code: fakeOAuthSecrets.authorizationCode,
@@ -396,8 +396,8 @@ describe("a callback that must change nothing", () => {
   });
 
   it("refuses a wrong iss and keeps the request for the good callback", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9976);
-    const { state } = await startedConsent(9976, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_025);
+    const { state } = await startedConsent(160_025, ownerId);
 
     const wrong = await callbackWith({
       code: fakeOAuthSecrets.authorizationCode,
@@ -411,8 +411,8 @@ describe("a callback that must change nothing", () => {
   });
 
   it("refuses a missing iss when the server promised one", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9977);
-    const { state } = await startedConsent(9977, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_012);
+    const { state } = await startedConsent(170_012, ownerId);
 
     const response = await callbackWith({
       code: fakeOAuthSecrets.authorizationCode,
@@ -439,8 +439,8 @@ describe("a callback that must change nothing", () => {
   );
 
   it("refuses a callback with no code and no error", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9978);
-    const { state } = await startedConsent(9978, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_013);
+    const { state } = await startedConsent(170_013, ownerId);
 
     const response = await callbackWith({ state, iss: issuer });
 
@@ -451,8 +451,8 @@ describe("a callback that must change nothing", () => {
 
 describe("a callback that fails after the nonce is used", () => {
   it("marks the Connection failed when the Owner refuses at the provider", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9979);
-    const { state } = await startedConsent(9979, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_014);
+    const { state } = await startedConsent(170_014, ownerId);
 
     const response = await callbackWith({
       error: "access_denied",
@@ -496,8 +496,8 @@ describe("a callback that fails after the nonce is used", () => {
 
   it("marks the Connection failed when the token endpoint refuses the code", async () => {
     fakeMcpServer.oauth.refuseCodes(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9980);
-    const { state } = await startedConsent(9980, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_027);
+    const { state } = await startedConsent(160_027, ownerId);
 
     const response = await goodCallback(state);
 
@@ -513,8 +513,8 @@ describe("a callback that fails after the nonce is used", () => {
 
 describe("a replay of a good callback", () => {
   it("settles with the first tokens and makes no second Connection", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9981);
-    const { state } = await startedConsent(9981, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_028);
+    const { state } = await startedConsent(160_028, ownerId);
 
     const first = await goodCallback(state);
     const second = await goodCallback(state);
@@ -531,8 +531,8 @@ describe("a replay of a good callback", () => {
   });
 
   it("finishes with the saved tokens when the first connect failed", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9990);
-    const { state } = await startedConsent(9990, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_016);
+    const { state } = await startedConsent(170_016, ownerId);
     fakeMcpServer.beUnavailable(true);
 
     const first = await goodCallback(state);
@@ -561,7 +561,7 @@ describe("a replay of a good callback", () => {
   });
 
   it("sends one message, writes one Journal Entry, and sets ready when the Personal Agent hears the same completion twice", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9991);
+    const ownerId = await ownerWhoWroteToTheAgent(170_017);
     const agent = await agentOf(ownerId);
     const completion = {
       catalogId: testMcpCatalogId,
@@ -634,9 +634,9 @@ describe("a replay of a good callback", () => {
   it("connects a second authorization with its own tokens after the completion failed once", async () => {
     fakeMcpServer.oauth.issueFreshTokens(true);
     fakeMcpServer.oauth.requireToken(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9967);
-    const { state: first } = await startedConsent(9967, ownerId);
-    const second = await secondConsent(9967, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_024);
+    const { state: first } = await startedConsent(160_024, ownerId);
+    const second = await secondConsent(160_024, ownerId);
     fakeCompletion.failures = 1;
 
     const failed = await goodCallback(first);
@@ -654,8 +654,8 @@ describe("a replay of a good callback", () => {
   });
 
   it("ends ready when the completion committed and its result was lost", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9966);
-    const { state } = await startedConsent(9966, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_007);
+    const { state } = await startedConsent(170_007, ownerId);
     fakeCompletion.failuresAfterCommit = 1;
 
     const lost = await goodCallback(state);
@@ -674,12 +674,12 @@ describe("a replay of a good callback", () => {
   });
 
   it("does not let a second start overwrite ready after the first callback completed", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9965);
-    const { state: first } = await startedConsent(9965, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_006);
+    const { state: first } = await startedConsent(170_006, ownerId);
     const releaseDiscovery = fakeMcpServer.oauth.holdMetadataRequests();
 
     const secondStart = postConsent(
-      await loginOf(9965, ownerId, { authDate: nowSeconds() - 5 })
+      await loginOf(170_006, ownerId, { authDate: nowSeconds() - 5 })
     );
     await vi.waitFor(() =>
       expect(fakeMcpServer.oauth.heldMetadataRequests).toBeGreaterThan(0)
@@ -715,7 +715,7 @@ describe("a replay of a good callback", () => {
   });
 
   it("makes one Journal Entry for two completions that arrive together", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9999);
+    const ownerId = await ownerWhoWroteToTheAgent(170_019);
     const agent = await agentOf(ownerId);
     const completion = {
       catalogId: testMcpCatalogId,
@@ -764,8 +764,8 @@ describe("a replay of a good callback", () => {
   });
 
   it("does not share a running callback with one that has a wrong iss", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9992);
-    const { state } = await startedConsent(9992, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_034);
+    const { state } = await startedConsent(160_034, ownerId);
 
     const [good, wrong] = await Promise.all([
       goodCallback(state),
@@ -783,8 +783,8 @@ describe("a replay of a good callback", () => {
 
   it("shares one run between a callback with iss and one without when the server promised none", async () => {
     fakeMcpServer.oauth.sendIssuer(false);
-    const ownerId = await ownerWhoWroteToTheAgent(9993);
-    const { state } = await startedConsent(9993, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_018);
+    const { state } = await startedConsent(170_018, ownerId);
 
     const answers = await Promise.all([
       goodCallback(state),
@@ -796,8 +796,8 @@ describe("a replay of a good callback", () => {
   });
 
   it("makes one token request for two callbacks at the same time", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9982);
-    const { state } = await startedConsent(9982, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_029);
+    const { state } = await startedConsent(160_029, ownerId);
 
     const answers = await Promise.all([
       goodCallback(state),
@@ -814,8 +814,8 @@ describe("the sealed token store", () => {
   it("keeps no token, client secret, code, or verifier in plain text after a full connect", async () => {
     fakeMcpServer.oauth.supportClientIdMetadata(false);
     fakeMcpServer.oauth.requireToken(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9983);
-    const { state } = await startedConsent(9983, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(170_015);
+    const { state } = await startedConsent(170_015, ownerId);
     await goodCallback(state);
     const verifier = fakeMcpServer.oauth.tokenRequests[0]?.["code_verifier"];
     expect(verifier).toBeDefined();
@@ -831,8 +831,8 @@ describe("the sealed token store", () => {
   });
 
   it("opens a sealed record only for its own Owner and Connection", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9984);
-    const { state } = await startedConsent(9984, ownerId);
+    const ownerId = await ownerWhoWroteToTheAgent(160_030);
+    const { state } = await startedConsent(160_030, ownerId);
     await goodCallback(state);
     const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
 

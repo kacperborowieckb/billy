@@ -31,7 +31,7 @@ beforeEach(() => {
 
 describe("the Open Loop migration", () => {
   it("keeps every existing Note with no Open Loop and keeps its links and search", async () => {
-    const ownerId = await addOwner(9901);
+    const ownerId = await addOwner(100_284);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
       OwnerIdSchema.make(ownerId)
@@ -47,7 +47,7 @@ describe("the Open Loop migration", () => {
             ["fact", "Ana likes scarves"],
           ] as const) {
             yield* database.run(
-              sql`INSERT INTO notes (note_id, owner_id, text, source_event_id, source_channel, source_conversation_id, source_channel_message_id, trust_level, text_hash, captured_at, last_checked_at) VALUES (${noteId}, ${ownerId}, ${text}, ${`seed-${noteId}`}, 'telegram', '9901', ${noteId}, 'owner', ${`hash-${noteId}`}, ${now}, ${now})`
+              sql`INSERT INTO notes (note_id, owner_id, text, source_event_id, source_channel, source_conversation_id, source_channel_message_id, trust_level, text_hash, captured_at, last_checked_at) VALUES (${noteId}, ${ownerId}, ${text}, ${`seed-${noteId}`}, 'telegram', '100284', ${noteId}, 'owner', ${`hash-${noteId}`}, ${now}, ${now})`
             );
           }
           yield* database.run(

@@ -220,7 +220,7 @@ beforeEach(() => {
 
 describe("a follow-up over the send Budget", () => {
   it("makes no model call, folds into the next Brief, and writes the Journal Entry and the Trace", async () => {
-    const ownerId = await ownerWithBrief(9801);
+    const ownerId = await ownerWithBrief(100_481);
     await seedSentMessages(ownerId, 3);
     await addFollowUp(ownerId, "follow-up-1");
     const callsBefore = modelCalls();
@@ -246,7 +246,7 @@ describe("a follow-up over the send Budget", () => {
   });
 
   it("gives the folded follow-up to the next Brief Turn, and the Brief runs at the Budget", async () => {
-    const ownerId = await ownerWithBrief(9802);
+    const ownerId = await ownerWithBrief(100_482);
     await seedSentMessages(ownerId, 3);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await addFollowUp(ownerId, "follow-up-2", [note.noteId]);
@@ -276,7 +276,7 @@ describe("a follow-up over the send Budget", () => {
   });
 
   it("is skipped and recorded when the Brief was cancelled", async () => {
-    const ownerId = await ownerWithBrief(9803);
+    const ownerId = await ownerWithBrief(100_483);
     await sqlIn(
       ownerId,
       "UPDATE schedules SET state = 'cancelled' WHERE set_by = 'agent'"
@@ -301,7 +301,7 @@ describe("a follow-up over the send Budget", () => {
   });
 
   it("is sent when the Budget is not used up", async () => {
-    const ownerId = await ownerWithBrief(9804);
+    const ownerId = await ownerWithBrief(100_484);
     await seedSentMessages(ownerId, 2);
     await addFollowUp(ownerId, "follow-up-4");
     scriptModel([{ say: "How is the gift for Ana?" }]);
@@ -315,7 +315,7 @@ describe("a follow-up over the send Budget", () => {
 
 describe("a follow-up that names Open Loops", () => {
   it("folds with the Open Loop ids of its Schedule", async () => {
-    const ownerId = await ownerWithBrief(9811);
+    const ownerId = await ownerWithBrief(100_491);
     await seedSentMessages(ownerId, 3);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await addFollowUp(ownerId, "follow-up-linked", [note.noteId]);
@@ -333,7 +333,7 @@ describe("a follow-up that names Open Loops", () => {
 
 describe("a muted follow-up", () => {
   it("is skipped and recorded with the reason muted when no Brief is active", async () => {
-    const ownerId = await ownerWithBrief(9814);
+    const ownerId = await ownerWithBrief(100_492);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await inAgent(
       ownerId,
@@ -368,7 +368,7 @@ describe("a muted follow-up", () => {
 
 describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
   it("folds with no model call and leaves the Scheduled Task Budget alone", async () => {
-    const ownerId = await ownerWithBrief(9805);
+    const ownerId = await ownerWithBrief(100_485);
     await seedProactiveCost(ownerId, 1);
     await addFollowUp(ownerId, "follow-up-5");
     const callsBefore = modelCalls();
@@ -460,7 +460,7 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
   });
 
   it("still runs the Brief", async () => {
-    const ownerId = await ownerWithBrief(9806);
+    const ownerId = await ownerWithBrief(100_486);
     await seedProactiveCost(ownerId, 1.5);
     scriptModel([{ say: "Good morning" }]);
     await sqlIn(
@@ -482,7 +482,7 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
 
 describe("a second alarm run after a fold", () => {
   it("adds no second fold, Trace, or Journal Entry", async () => {
-    const ownerId = await ownerWithBrief(9807);
+    const ownerId = await ownerWithBrief(100_487);
     await seedSentMessages(ownerId, 3);
     await addFollowUp(ownerId, "follow-up-6");
     await fireFollowUp(ownerId);
@@ -503,14 +503,17 @@ describe("a second alarm run after a fold", () => {
 
 describe("the Budget as an Owner Preference", () => {
   it("is changed in the chat and stored with the source owner", async () => {
-    const ownerId = await ownerWithBrief(9808);
+    const ownerId = await ownerWithBrief(100_488);
     scriptModel([
       { callTool: proactiveMessageBudgetToolName, input: { sends: 2 } },
       { say: "Two a day at most" },
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9808, text: "Message me twice a day at most" })
+      textUpdate({
+        fromUserId: 100_488,
+        text: "Message me twice a day at most",
+      })
     );
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
@@ -524,7 +527,7 @@ describe("the Budget as an Owner Preference", () => {
   });
 
   it("folds a follow-up at the new Budget", async () => {
-    const ownerId = await ownerWithBrief(9809);
+    const ownerId = await ownerWithBrief(100_489);
     await sqlIn(
       ownerId,
       "INSERT INTO owner_preferences (key, value, source, source_event_id, changed_at) VALUES ('proactive_message_budget', '1', 'owner', 'seed', ?)",
@@ -545,7 +548,7 @@ describe("the Budget as an Owner Preference", () => {
 
 describe("a Brief that fails", () => {
   it("leaves the folded Open Loop for a later Brief", async () => {
-    const ownerId = await ownerWithBrief(9810);
+    const ownerId = await ownerWithBrief(100_490);
     await seedSentMessages(ownerId, 3);
     const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
     await addFollowUp(ownerId, "follow-up-8", [note.noteId]);

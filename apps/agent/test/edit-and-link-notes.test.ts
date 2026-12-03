@@ -152,7 +152,7 @@ beforeEach(() => {
 
 describe("Edit and link Notes", () => {
   it("changes the same Note for a follow-up and creates no new Note", async () => {
-    const ownerId = await addOwner(7201);
+    const ownerId = await addOwner(100_035);
     scriptModel([
       {
         callTool: captureNoteToolName,
@@ -160,7 +160,7 @@ describe("Edit and link Notes", () => {
       },
       { say: "Kept" },
     ]);
-    await ownerSays(7201, "buy a gift for Ana", 1);
+    await ownerSays(100_035, "buy a gift for Ana", 1);
     const [original] = await notesOf(ownerId);
     scriptModel([
       {
@@ -173,7 +173,7 @@ describe("Edit and link Notes", () => {
       { say: "Changed" },
     ]);
 
-    await ownerSays(7201, "make it a red scarf", 2);
+    await ownerSays(100_035, "make it a red scarf", 2);
 
     const rows = await notesOf(ownerId);
     expect(rows).toHaveLength(1);
@@ -186,12 +186,12 @@ describe("Edit and link Notes", () => {
   });
 
   it("finds the updated text and not the old text", async () => {
-    const ownerId = await addOwner(7202);
+    const ownerId = await addOwner(100_036);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "buy a gift for Ana" } },
       { say: "Kept" },
     ]);
-    await ownerSays(7202, "buy a gift for Ana", 1);
+    await ownerSays(100_036, "buy a gift for Ana", 1);
     const [original] = await notesOf(ownerId);
     scriptModel([
       {
@@ -200,7 +200,7 @@ describe("Edit and link Notes", () => {
       },
       { say: "Changed" },
     ]);
-    await ownerSays(7202, "make it a red scarf", 2);
+    await ownerSays(100_036, "make it a red scarf", 2);
 
     expect(await searchOf(ownerId, "gift")).toEqual([]);
     const found = await searchOf(ownerId, "scarf");

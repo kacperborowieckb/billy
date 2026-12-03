@@ -53,14 +53,14 @@ beforeEach(() => {
 
 describe("Owner isolation", () => {
   it("keeps the messages, Journal, Traces, and Usage of each Owner apart", async () => {
-    const first = await addOwner(9101);
-    const second = await addOwner(9102);
+    const first = await addOwner(100_297);
+    const second = await addOwner(100_298);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9101, text: "alpha-only-message" })
+      textUpdate({ fromUserId: 100_297, text: "alpha-only-message" })
     );
     await telegramWebhook(
-      textUpdate({ fromUserId: 9102, text: "bravo-only-message" })
+      textUpdate({ fromUserId: 100_298, text: "bravo-only-message" })
     );
     await vi.waitFor(
       async () => {
@@ -93,12 +93,12 @@ describe("Owner isolation", () => {
   });
 
   it("never returns the Notes of one Owner in the search of another Owner", async () => {
-    const first = await addOwner(9103);
-    const second = await addOwner(9104);
+    const first = await addOwner(100_299);
+    const second = await addOwner(100_300);
     const source = {
       eventId: "isolation-event",
       channel: "telegram",
-      conversationId: "9103",
+      conversationId: "100299",
       channelMessageId: "1",
       trustLevel: "owner",
     } as const;
@@ -122,8 +122,8 @@ describe("Owner isolation", () => {
   });
 
   it("never shows the Profile of one Owner to another Owner", async () => {
-    const first = await addOwner(9105);
-    const second = await addOwner(9106);
+    const first = await addOwner(100_301);
+    const second = await addOwner(100_302);
     await runInDurableObject(
       await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(first)),
       (instance) =>
@@ -148,7 +148,7 @@ describe("Owner isolation", () => {
     ]);
     expect(profileOfSecond).toEqual([]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9106, text: "hello" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_302, text: "hello" }));
     await vi.waitFor(
       async () => {
         const secondNow = await readEverything(second);

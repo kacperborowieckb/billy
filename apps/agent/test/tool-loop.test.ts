@@ -76,10 +76,12 @@ beforeEach(() => {
 
 describe("Tool loop", () => {
   it("runs the tool, shows its result to the model, and sends one reply", async () => {
-    const ownerId = await addOwner(9001);
+    const ownerId = await addOwner(100_530);
     scriptModel([keepWord("red"), { say: "Kept red" }]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9001, text: "keep red" }));
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_530, text: "keep red" })
+    );
     await waitForReplies(1);
 
     expect(fakeTool.kept).toEqual(["red"]);
@@ -104,15 +106,15 @@ describe("Tool loop", () => {
   });
 
   it("puts the tool call and the tool result in the prompt of the next Turn", async () => {
-    await addOwner(9002);
+    await addOwner(100_531);
     scriptModel([keepWord("red"), { say: "Kept red" }]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 9002, text: "keep red", messageId: 1 })
+      textUpdate({ fromUserId: 100_531, text: "keep red", messageId: 1 })
     );
     await waitForReplies(1);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9002, text: "and blue", messageId: 2 })
+      textUpdate({ fromUserId: 100_531, text: "and blue", messageId: 2 })
     );
     await waitForReplies(2);
 
@@ -122,14 +124,16 @@ describe("Tool loop", () => {
   });
 
   it("does not run a tool again when the model call after it is retried", async () => {
-    await addOwner(9007);
+    await addOwner(100_536);
     scriptModel([
       keepWord("red"),
       { error: "The model provider is down" },
       { say: "Kept red" },
     ]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9007, text: "keep red" }));
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_536, text: "keep red" })
+    );
     await advanceWhile(waitForReplies(1));
 
     expect(fakeTool.kept).toEqual(["red"]);
@@ -137,20 +141,20 @@ describe("Tool loop", () => {
   });
 
   it("remembers in the next Turn a tool that ran in a Turn that failed", async () => {
-    const ownerId = await addOwner(9008);
+    const ownerId = await addOwner(160_003);
     scriptModel(
       Array.from({ length: defaultBehaviorConfig.maxToolSteps + 4 }, () =>
         keepWord("loop")
       )
     );
     await telegramWebhook(
-      textUpdate({ fromUserId: 9008, text: "keep", messageId: 1 })
+      textUpdate({ fromUserId: 160_003, text: "keep", messageId: 1 })
     );
     await waitForReplies(1);
     resetFakes();
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9008, text: "again", messageId: 2 })
+      textUpdate({ fromUserId: 160_003, text: "again", messageId: 2 })
     );
     await waitForReplies(1);
 
@@ -164,17 +168,17 @@ describe("Tool loop", () => {
   });
 
   it("remembers in the next Turn a tool that ran in a Turn whose send failed", async () => {
-    await addOwner(9009);
+    await addOwner(100_537);
     scriptModel([keepWord("red"), { say: "Kept red" }]);
     fakeTelegram.answerWith("refuse");
     await telegramWebhook(
-      textUpdate({ fromUserId: 9009, text: "keep red", messageId: 1 })
+      textUpdate({ fromUserId: 100_537, text: "keep red", messageId: 1 })
     );
     await waitForReplies(1);
     resetFakes();
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9009, text: "again", messageId: 2 })
+      textUpdate({ fromUserId: 100_537, text: "again", messageId: 2 })
     );
     await waitForReplies(1);
 
@@ -184,11 +188,13 @@ describe("Tool loop", () => {
   });
 
   it("gives a tool error to the model as a result and finishes the Turn", async () => {
-    const ownerId = await addOwner(9003);
+    const ownerId = await addOwner(100_532);
     fakeTool.failWith = "The Note store is full";
     scriptModel([keepWord("red"), { say: "I could not keep it" }]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9003, text: "keep red" }));
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_532, text: "keep red" })
+    );
     await waitForReplies(1);
 
     expect(fakeTelegram.sent[0]?.body.text).toBe("I could not keep it");
@@ -204,14 +210,14 @@ describe("Tool loop", () => {
   });
 
   it("sends the honest failure and records a failed Turn at the step limit", async () => {
-    const ownerId = await addOwner(9004);
+    const ownerId = await addOwner(100_533);
     scriptModel(
       Array.from({ length: defaultBehaviorConfig.maxToolSteps + 4 }, () =>
         keepWord("loop")
       )
     );
 
-    await telegramWebhook(textUpdate({ fromUserId: 9004, text: "keep" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_533, text: "keep" }));
     await waitForReplies(1);
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
@@ -249,7 +255,7 @@ describe("Tool loop", () => {
   });
 
   it("sends the honest failure without a model call when the steps of the Event are already used", async () => {
-    const ownerId = await addOwner(9010);
+    const ownerId = await addOwner(100_538);
     scriptModel([{ say: "never sent" }]);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
@@ -264,7 +270,7 @@ describe("Tool loop", () => {
             _tag: "OwnerMessage",
             channel: "telegram",
             channelUpdateId: "used-steps-1",
-            conversationId: "9010",
+            conversationId: "100538",
             channelMessageId: "71",
             text: "keep",
             sentAt: new Date().toISOString(),
@@ -294,11 +300,11 @@ describe("Tool loop", () => {
   });
 
   it("saves no secret from the Owner message in the stored history", async () => {
-    const ownerId = await addOwner(9012);
+    const ownerId = await addOwner(100_539);
     scriptModel([{ say: "Kept" }]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9012, text: `keep ${env.AI_GATEWAY_TOKEN}` })
+      textUpdate({ fromUserId: 100_539, text: `keep ${env.AI_GATEWAY_TOKEN}` })
     );
     await waitForReplies(1);
 
@@ -311,10 +317,10 @@ describe("Tool loop", () => {
   });
 
   it("redacts secrets in the Trace steps and in the stored history", async () => {
-    const ownerId = await addOwner(9005);
+    const ownerId = await addOwner(100_534);
     scriptModel([keepWord(env.AI_GATEWAY_TOKEN), { say: "Kept" }]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9005, text: "keep it" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_534, text: "keep it" }));
     await waitForReplies(1);
 
     const [stored] = await tracesOf(ownerId);
@@ -330,10 +336,10 @@ describe("Tool loop", () => {
   });
 
   it("counts steps and tool calls in the Operator metrics without content", async () => {
-    await addOwner(9006);
+    await addOwner(100_535);
     scriptModel([keepWord("secret-word"), { say: "Kept" }]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 9006, text: "keep it" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_535, text: "keep it" }));
     await waitForReplies(1);
 
     const point = fakeMetrics.dataPoints.find((candidate) =>

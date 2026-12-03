@@ -33,8 +33,21 @@ const sqlModuleOf = (sql: string) => ({
   map: null,
 });
 
+const expectedLogMessages = [
+  "MCP failure",
+  "MCP tool definition changed",
+  "MCP tool catalog",
+  "MCP call",
+  "Approval path",
+];
+
+const isExpectedLogRecord = (log: string) =>
+  /\bfiberId:/u.test(log) &&
+  expectedLogMessages.some((message) => log.includes(`'${message}'`));
+
 export default defineConfig({
   test: {
+    onConsoleLog: (log) => (isExpectedLogRecord(log) ? false : undefined),
     projects: [
       {
         plugins: [
@@ -50,6 +63,7 @@ export default defineConfig({
         ],
         test: {
           name: "worker",
+          isolate: false,
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
           setupFiles: ["./test/apply-migrations.ts"],

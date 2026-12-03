@@ -152,8 +152,8 @@ describe("Owner Channel Conversation", () => {
   });
 
   it("sends a Turn of a ScheduleFired Event to the Owner without a message to reply to", async () => {
-    const ownerId = await addOwner(8003);
-    await telegramWebhook(textUpdate({ fromUserId: 8003, text: "hello" }));
+    const ownerId = await addOwner(100_447);
+    await telegramWebhook(textUpdate({ fromUserId: 100_447, text: "hello" }));
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
     const agent = await personalAgentFor(
@@ -168,7 +168,7 @@ describe("Owner Channel Conversation", () => {
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(fakeTelegram.sent[1]?.body.text).toBe("buy the gift");
-    expect(fakeTelegram.sent[1]?.body.chat_id).toBe(8003);
+    expect(fakeTelegram.sent[1]?.body.chat_id).toBe(100_447);
     expect(fakeTelegram.sent[1]?.body.reply_parameters).toBeUndefined();
   });
 

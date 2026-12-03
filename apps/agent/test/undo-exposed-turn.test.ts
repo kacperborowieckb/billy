@@ -174,7 +174,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("puts nothing back and says so when the reviewer refuses the undo", async () => {
-      const userId = 9801;
+      const userId = 100_540;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([
         { callTools: [undoOf("u1")] },
@@ -193,7 +193,7 @@ describe(
     });
 
     it("waits for the Owner to approve the undo when the reviewer is not sure", async () => {
-      const userId = 9802;
+      const userId = 100_541;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
       scriptReviewer([asked]);
@@ -207,7 +207,7 @@ describe(
     });
 
     it("puts nothing back and says so when the review fails", async () => {
-      const userId = 9803;
+      const userId = 100_542;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Could not." }]);
       scriptReviewer([{ error: "The reviewer is down" }]);
@@ -221,7 +221,7 @@ describe(
     });
 
     it("runs the undo with its Undone line when the reviewer says that the Owner asked", async () => {
-      const userId = 9804;
+      const userId = 100_543;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
       scriptReviewer([allowed]);
@@ -235,7 +235,7 @@ describe(
     });
 
     it("counts toward the limit of changes that the Owner did not ask for", async () => {
-      const userId = 9805;
+      const userId = 100_544;
       const { ownerId, noteId, others } = await ownerClosesOneTask(userId);
       scriptModel([
         { callTools: others.map(closeOf) },
@@ -250,7 +250,7 @@ describe(
     });
 
     it("counts a refused undo in the limit, so a later change is stopped", async () => {
-      const userId = 9807;
+      const userId = 100_546;
       const { ownerId, others } = await ownerClosesOneTask(userId);
       const [first = "", second = ""] = others;
       scriptModel([
@@ -268,7 +268,7 @@ describe(
     });
 
     it("runs with no review in a Turn with no text from outside", async () => {
-      const userId = 9806;
+      const userId = 100_545;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
       await say(userId, ownerId, "undo that");
@@ -325,7 +325,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("holds a description that code wrote from the stored change, with the Owner message of its Turn", async () => {
-      const userId = 9810;
+      const userId = 100_547;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
       scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
@@ -347,7 +347,7 @@ describe(
     });
 
     it("runs the undo that the Owner asks for right after the change, with no Pending Approval", async () => {
-      const userId = 9811;
+      const userId = 100_548;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
       scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
@@ -363,7 +363,7 @@ describe(
     });
 
     it("gives no allow to an undo that only a forwarded message asks for", async () => {
-      const userId = 9812;
+      const userId = 100_549;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
       scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
@@ -382,7 +382,7 @@ describe(
     });
 
     it("holds no description for an item that was already undone, so no earlier Owner text is read", async () => {
-      const userId = 9814;
+      const userId = 100_551;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
       await say(userId, ownerId, "undo that");
@@ -396,7 +396,7 @@ describe(
     });
 
     it("gives no tap-free undo when only a forwarded message is current, also after an allow", async () => {
-      const userId = 9815;
+      const userId = 100_552;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
       scriptReviewer([allowed]);
@@ -412,7 +412,7 @@ describe(
     });
 
     it("holds no outside text in the description of an undo of a closed Open Loop", async () => {
-      const userId = 9813;
+      const userId = 100_550;
       const { ownerId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
       scriptReviewer([allowed]);

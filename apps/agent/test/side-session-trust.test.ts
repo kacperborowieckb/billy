@@ -195,7 +195,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("stores the fixed prompt in place of the prompt that the model wrote", async () => {
-      const ownerId = await ownerInWarsaw(9801);
+      const ownerId = await ownerInWarsaw(100_499);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
         trustLevel: "untrusted",
@@ -217,7 +217,7 @@ describe(
     });
 
     it("closes the Open Loop with no review and no Pending Approval, and adds a Receipt item", async () => {
-      const ownerId = await ownerInWarsaw(9802);
+      const ownerId = await ownerInWarsaw(100_500);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
         trustLevel: "untrusted",
@@ -236,7 +236,7 @@ describe(
     });
 
     it("runs no more changes than the limit, with no review, and names what ran and what did not", async () => {
-      const ownerId = await ownerInWarsaw(9812);
+      const ownerId = await ownerInWarsaw(100_506);
       const notes = await Promise.all(
         ["First", "Second", "Third", "Fourth"].map((text) =>
           keepNote(ownerId, {
@@ -277,7 +277,7 @@ describe(
     });
 
     it("fires the follow-up with the fixed prompt and loads its Open Loops again", async () => {
-      const ownerId = await ownerInWarsaw(9803);
+      const ownerId = await ownerInWarsaw(100_501);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
         trustLevel: "untrusted",
@@ -323,7 +323,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("stores the fixed prompt, closes an Open Loop with a Receipt item, and records the Trust Level change in its Trace", async () => {
-      const ownerId = await ownerInWarsaw(9804);
+      const ownerId = await ownerInWarsaw(100_502);
       const gift = await keepNote(ownerId, {
         text: "Buy a gift for Ana",
         trustLevel: "owner",
@@ -367,7 +367,7 @@ describe(
 
 describe("a Brief with only owner Open Loops", multiTurnTimeout, () => {
   it("stores the fixed prompt in place of the prompt that the model wrote, and closes an Open Loop", async () => {
-    const ownerId = await ownerInWarsaw(9805);
+    const ownerId = await ownerInWarsaw(100_503);
     const gift = await keepNote(ownerId, {
       text: "Buy a gift for Ana",
       trustLevel: "owner",
@@ -398,7 +398,7 @@ describe("a Brief with only owner Open Loops", multiTurnTimeout, () => {
 
 describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
   it("reuses the Run block that it recorded, so an untrusted start stays untrusted after the Open Loop closed, and marks the Write-back untrusted", async () => {
-    const ownerId = await ownerInWarsaw(9806);
+    const ownerId = await ownerInWarsaw(100_504);
     const gift = await keepNote(ownerId, {
       text: "Buy a gift for Ana",
       trustLevel: "owner",
@@ -478,7 +478,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("quotes that reply in the marker, writes the follow-up prompt by code, adds a Receipt item for the close, and marks its Write-back untrusted", async () => {
-      const ownerId = await ownerInWarsaw(9807);
+      const ownerId = await ownerInWarsaw(100_505);
       const gift = await keepNote(ownerId, {
         text: "Buy a gift for Ana",
         trustLevel: "owner",
@@ -488,7 +488,7 @@ describe(
       scriptModel([{ say: reply }]);
       await telegramWebhook(
         textUpdate({
-          fromUserId: 9807,
+          fromUserId: 100_505,
           text: forwardedInstruction,
           forwardOrigin: {
             type: "hidden_user",

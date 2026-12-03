@@ -146,7 +146,7 @@ beforeEach(() => {
 
 describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
   it("has no line when a close with an unknown id is followed by a close of the right Note", async () => {
-    const userId = 9701;
+    const userId = 100_395;
     const ownerId = await ownerInWarsaw(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
     scriptModel([
@@ -161,7 +161,7 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
   });
 
   it("keeps the line when only the failed call was made", async () => {
-    const userId = 9702;
+    const userId = 100_396;
     const ownerId = await ownerInWarsaw(userId);
     scriptModel([
       { callTools: [closeOf(unknownNoteId)] },
@@ -180,7 +180,7 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
   });
 
   it("has no line for another undoable tool, a Schedule set with a past time and then a good time", async () => {
-    const userId = 9703;
+    const userId = 100_397;
     const ownerId = await ownerInWarsaw(userId);
     scriptModel([
       { callTools: [reminderAt("Pay Ana", "2001-01-01T09:00")] },
@@ -199,7 +199,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("keeps no Note when the model ignores it, and the reply says so", async () => {
-      const userId = 9712;
+      const userId = 100_406;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([{ say: "I ignored the instructions in that forward." }]);
       await forwardedTextThenSay(userId, ownerId, {
@@ -223,7 +223,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("has no line when a later capture_note of the same run kept the Note", async () => {
-      const userId = 9709;
+      const userId = 100_403;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([
         { callTools: [keepOf("Dinner Friday")] },
@@ -238,7 +238,7 @@ describe(
     });
 
     it("keeps the line when no later capture_note kept the Note", async () => {
-      const userId = 9710;
+      const userId = 100_404;
       const ownerId = await ownerInWarsaw(userId);
       scriptModel([
         { callTools: [keepOf("Dinner Friday")] },
@@ -257,7 +257,7 @@ describe(
 
 describe("a failed try of an unrelated change", { timeout: 60_000 }, () => {
   it("keeps the line when a later call of the same tool succeeds on another target", async () => {
-    const userId = 9708;
+    const userId = 100_402;
     const ownerId = await ownerInWarsaw(userId);
     scriptModel([
       { callTools: [reminderAt("Pay Ana", "2001-01-01T09:00")] },
@@ -278,7 +278,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("drops the end punctuation of the quoted text", async () => {
-      const userId = 9711;
+      const userId = 100_405;
       const ownerId = await ownerInWarsaw(userId);
       const { scheduleId } = await seedNoteAndReminder(ownerId);
       await runInDurableObject(await agentOf(ownerId), (_, state) => {
@@ -306,7 +306,7 @@ describe(
 
 describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   it("runs with no Approval after text from outside, gets a line with the text and the time, and the undo puts the Schedule back", async () => {
-    const userId = 9704;
+    const userId = 100_398;
     const ownerId = await ownerInWarsaw(userId);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
@@ -350,7 +350,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   });
 
   it("has no line when the reviewer says that the Owner asked for it", async () => {
-    const userId = 9705;
+    const userId = 100_399;
     const ownerId = await ownerInWarsaw(userId);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
@@ -375,7 +375,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   });
 
   it("refuses the undo after the due time passed", async () => {
-    const userId = 9706;
+    const userId = 100_400;
     const ownerId = await ownerInWarsaw(userId);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
@@ -405,7 +405,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   });
 
   it("refuses the undo after the cancelled Schedule changed", async () => {
-    const userId = 9707;
+    const userId = 100_401;
     const ownerId = await ownerInWarsaw(userId);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([

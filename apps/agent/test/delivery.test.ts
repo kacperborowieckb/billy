@@ -538,7 +538,7 @@ describe("a Scheduled Task Event after a reset", () => {
       ownerId,
       agent,
       eventId: firedEventId,
-    } = await seedFiredScheduledTask(9801);
+    } = await seedFiredScheduledTask(100_032);
     await runInDurableObject(agent, (instance) =>
       instance.runtime.runPromise(
         Effect.gen(function* seedEffect() {
@@ -583,7 +583,7 @@ describe("a Scheduled Task Event after a reset", () => {
       ownerId,
       agent,
       eventId: firedEventId,
-    } = await seedFiredScheduledTask(9803);
+    } = await seedFiredScheduledTask(100_034);
     await runInDurableObject(agent, (instance) =>
       instance.runtime.runPromise(
         Effect.gen(function* seedEffect() {
@@ -618,7 +618,7 @@ describe("a Scheduled Task Event after a reset", () => {
       ownerId,
       agent,
       eventId: firedEventId,
-    } = await seedFiredScheduledTask(9802);
+    } = await seedFiredScheduledTask(100_033);
     await runInDurableObject(agent, (instance) =>
       instance.runtime.runPromise(
         Journal.pipe(

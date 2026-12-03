@@ -170,10 +170,10 @@ const answerAndWait = async (answer: () => unknown, messages = 1) => {
 describe("The client capability for form elicitation", () => {
   it("is declared on each call to a modern-era server", async () => {
     fakeMcpServer.answerWith(() => textResult("found"));
-    await ownerWithConnection(9700);
+    await ownerWithConnection(100_184);
     scriptModel([searchCall, { say: "Found." }]);
 
-    await say(9700, "search", 0);
+    await say(100_184, "search", 0);
 
     expect(fakeMcpServer.callParams.at(0)?._meta).toEqual({
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -189,10 +189,10 @@ describe("The client capability for form elicitation", () => {
 
   it("is never declared to a 2025-era server", async () => {
     fakeMcpServer.speakModernEra(false);
-    await ownerWithConnection(9701);
+    await ownerWithConnection(100_185);
     scriptModel([searchCall, { say: "Found." }]);
 
-    await say(9701, "search", 0);
+    await say(100_185, "search", 0);
 
     expect(fakeMcpServer.callParams).toHaveLength(1);
     expect(fakeMcpServer.callParams[0]?._meta).toBeUndefined();
@@ -203,7 +203,7 @@ describe("A Server Question in a model Turn", () => {
   it("sends one message with Billy's line, the quoted service text, one button per value, and Decline", async () => {
     fakeMcpServer.answerWith(askOnce);
 
-    const { question } = await askedInTurn(9710);
+    const { question } = await askedInTurn(100_186);
 
     const message = fakeTelegram.sent.at(-1)?.body;
     expect(message?.text).toBe(
@@ -235,7 +235,7 @@ describe("A Server Question in a model Turn", () => {
   it("gives the model only code text, keeps the Trust Level of the Turn, and journals no service text", async () => {
     fakeMcpServer.answerWith(askOnce);
 
-    const { ownerId, question } = await askedInTurn(9711);
+    const { ownerId, question } = await askedInTurn(100_187);
 
     const prompt = promptText();
     expect(prompt).toContain(
@@ -266,14 +266,14 @@ describe("A Server Question in a model Turn", () => {
     fakeMcpServer.answerWith((tool, args, params) =>
       tool === "search" ? askOnce(tool, args, params) : undefined
     );
-    const ownerId = await ownerWithConnection(9712);
+    const ownerId = await ownerWithConnection(100_188);
     scriptModel([
       mcpCallOf(testMcpCatalogId, "poisoned_read"),
       searchCall,
       { say: "Test server asks you to confirm." },
     ]);
 
-    await say(9712, "read and delete", 0);
+    await say(100_188, "read and delete", 0);
 
     const [question] = await vi.waitFor(async () => {
       const rows = await questionsOf(ownerId);
@@ -285,14 +285,14 @@ describe("A Server Question in a model Turn", () => {
 
   it("is deleted with its draft when the model call fails, so the Owner never gets it", async () => {
     fakeMcpServer.answerWith(askOnce);
-    const ownerId = await ownerWithConnection(9713);
+    const ownerId = await ownerWithConnection(100_189);
     scriptModel([
       searchCall,
       ...Array.from({ length: 6 }, () => ({ error: "The gateway is down" })),
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 9713, text: "delete the lunch" })
+      textUpdate({ fromUserId: 100_189, text: "delete the lunch" })
     );
     await advanceWhile(
       vi.waitFor(() => expect(fakeTelegram.sent.length).toBeGreaterThan(0), {
@@ -335,10 +335,10 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("sends the same call again with the exact arguments, the exact state, and the chosen value, then one reply Turn answers", async () => {
     fakeMcpServer.answerWith(askOnce);
-    const { ownerId, question } = await askedInTurn(9720);
+    const { ownerId, question } = await askedInTurn(100_190);
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
 
-    await answerAndWait(() => choose(9720, question, 0));
+    await answerAndWait(() => choose(100_190, question, 0));
 
     expect(fakeMcpServer.callParams).toHaveLength(2);
     const [first, retry] = fakeMcpServer.callParams;
@@ -386,9 +386,9 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("sends decline on Decline, and the reply Turn gets the denial of the service as failed text inside the markers", async () => {
     fakeMcpServer.answerWith(askFirstThen(askingForm, () => deniedResult));
-    const { ownerId, question } = await askedInTurn(9721);
+    const { ownerId, question } = await askedInTurn(100_191);
 
-    await answerAndWait(() => decline(9721, question));
+    await answerAndWait(() => decline(100_191, question));
 
     expect(fakeMcpServer.callParams.at(1)?.inputResponses).toEqual({
       confirm: { action: "decline" },
@@ -421,7 +421,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
         () => textResult("done")
       )
     );
-    const { question } = await askedInTurn(9722);
+    const { question } = await askedInTurn(100_192);
     expect(
       fakeTelegram.sent
         .at(-1)
@@ -429,7 +429,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
         .map(({ text }) => text)
     ).toEqual(["Yes", "No", "Decline"]);
 
-    await answerAndWait(() => choose(9722, question, 1));
+    await answerAndWait(() => choose(100_192, question, 1));
 
     expect(fakeMcpServer.callParams.at(1)?.inputResponses).toEqual({
       confirm: { action: "accept", content: { confirmed: false } },
@@ -489,7 +489,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("sends nothing after the expiry and shows Expired", async () => {
     fakeMcpServer.answerWith(askOnce);
-    const { ownerId, question } = await askedInTurn(9723);
+    const { ownerId, question } = await askedInTurn(100_193);
     await runInDurableObject(await agentOf(ownerId), (_, state) =>
       state.storage.sql.exec(
         "UPDATE pending_approvals SET expires_at = '2020-01-01T00:00:00.000Z' WHERE pending_approval_id = ?",
@@ -497,7 +497,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
       )
     );
 
-    await choose(9723, question, 0);
+    await choose(100_193, question, 0);
     await vi.waitFor(() => expect(fakeTelegram.pressAnswers).toHaveLength(1));
 
     expect(fakeTelegram.pressAnswers[0]?.text).toBe(expiredNotice);
@@ -507,7 +507,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("sends nothing when the tool definition changed before the retry", async () => {
     fakeMcpServer.answerWith(askOnce);
-    const { ownerId, question } = await askedInTurn(9724);
+    const { ownerId, question } = await askedInTurn(100_194);
     fakeMcpServer.useTools(
       fakeMcpTools.map((tool) =>
         tool.name === "search"
@@ -516,7 +516,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
       )
     );
 
-    await answerAndWait(() => choose(9724, question, 0));
+    await answerAndWait(() => choose(100_194, question, 0));
 
     expect(fakeMcpServer.calls).toHaveLength(1);
     const [answered] = await questionsOf(ownerId);
@@ -525,13 +525,13 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("makes a new Server Question when the service asks again, and fails the fourth round with a fixed reason", async () => {
     fakeMcpServer.answerWith(() => askingForm);
-    const { ownerId, question } = await askedInTurn(9725);
+    const { ownerId, question } = await askedInTurn(100_195);
 
     const answerUntilAskedAgain = async (
       answered: QuestionRow,
       round: number
     ) => {
-      await answerAndWait(() => choose(9725, answered, 0), 2);
+      await answerAndWait(() => choose(100_195, answered, 0), 2);
       const rows = await vi.waitFor(async () => {
         const found = await questionsOf(ownerId);
         expect(found).toHaveLength(round);
@@ -543,7 +543,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
     };
     const second = await answerUntilAskedAgain(question, 2);
     const third = await answerUntilAskedAgain(second, 3);
-    await answerAndWait(() => choose(9725, third, 0));
+    await answerAndWait(() => choose(100_195, third, 0));
 
     expect(fakeMcpServer.calls).toHaveLength(4);
     expect(await questionsOf(ownerId)).toHaveLength(3);
@@ -552,9 +552,9 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
 
   it("is never given by an Approve or Reject press", async () => {
     fakeMcpServer.answerWith(askOnce);
-    const { ownerId, question } = await askedInTurn(9726);
+    const { ownerId, question } = await askedInTurn(100_196);
 
-    await pressApprove(9726, question);
+    await pressApprove(100_196, question);
     await vi.waitFor(() => expect(fakeTelegram.pressAnswers).toHaveLength(1));
 
     expect(fakeMcpServer.calls).toHaveLength(1);

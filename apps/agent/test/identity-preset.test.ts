@@ -212,16 +212,16 @@ describe(
   multiTurnTimeout,
   () => {
     it("tells a new Owner Turn that no Identity is picked and uses Chill", async () => {
-      const ownerId = await addOwner(9601);
+      const ownerId = await addOwner(100_053);
 
-      await say({ userId: 9601, ownerId, text: "hi" });
+      await say({ userId: 100_053, ownerId, text: "hi" });
 
       expect(lastOwnerContext()).toContain(identityNotPickedLine);
       expect(lastOwnerContext()).toContain(identityPresetTexts.chill.voice);
     });
 
     it("sends the three presets as buttons with a sample of each, and asks only once", async () => {
-      const { ownerId } = await offeredTo(9602);
+      const { ownerId } = await offeredTo(100_054);
 
       const offer = fakeTelegram.sent.at(-1)?.body;
       expect(
@@ -231,16 +231,16 @@ describe(
         expect(offer?.text).toContain(JSON.stringify(sample));
       }
 
-      await say({ userId: 9602, ownerId, text: "what is open?" });
+      await say({ userId: 100_054, ownerId, text: "what is open?" });
 
       expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
       expect(await storedPresetOf(ownerId)).toEqual([]);
     });
 
     it.each([
-      [9603, "expired"],
-      [9604, "rejected"],
-      [9605, "withdrawn"],
+      [100_055, "expired"],
+      [100_056, "rejected"],
+      [100_057, "withdrawn"],
     ])(
       "asks Owner %i nothing more after the offer is %s",
       async (userId, state) => {
@@ -257,7 +257,7 @@ describe(
     );
 
     it("still asks after a Proposal that offers no preset", async () => {
-      const ownerId = await addOwner(9606);
+      const ownerId = await addOwner(100_058);
       scriptModel([
         offerOf(
           choice("Remember it", {
@@ -271,7 +271,7 @@ describe(
         ),
         { say: "Tap to remember it." },
       ]);
-      await say({ userId: 9606, ownerId, text: "hi" });
+      await say({ userId: 100_058, ownerId, text: "hi" });
 
       const [stored, ...others] = await proposalsOf(ownerId);
       expect(others).toEqual([]);
@@ -281,15 +281,15 @@ describe(
         `"text":"${setIdentityPresetToolName}"`
       );
 
-      await say({ userId: 9606, ownerId, text: "hello again" });
+      await say({ userId: 100_058, ownerId, text: "hello again" });
 
       expect(lastOwnerContext()).toContain(identityNotPickedLine);
     });
 
     it("leaves the offer out of a scheduled run, which still uses the preset", async () => {
-      const ownerId = await addOwner(9607);
+      const ownerId = await addOwner(100_059);
       scriptModel([{ say: "Hello." }]);
-      await say({ userId: 9607, ownerId, text: "hi" });
+      await say({ userId: 100_059, ownerId, text: "hi" });
 
       const withoutChoice = await scheduledRunContext(ownerId);
 
@@ -297,7 +297,7 @@ describe(
       expect(withoutChoice).not.toContain(identityNotPickedLine);
 
       scriptModel([setPreset("cheeky"), { say: "Cheeky now." }]);
-      await say({ userId: 9607, ownerId, text: "switch to Cheeky" });
+      await say({ userId: 100_059, ownerId, text: "switch to Cheeky" });
 
       const withChoice = await scheduledRunContext(ownerId);
 
@@ -309,26 +309,26 @@ describe(
 
 describe("a change of the Identity Preset", multiTurnTimeout, () => {
   it("stores the preset of the tapped button and gives it to the next Turn", async () => {
-    const { ownerId, proposal } = await offeredTo(9611);
+    const { ownerId, proposal } = await offeredTo(100_060);
     scriptModel([{ say: "Sharp it is." }]);
 
-    await tap({ userId: 9611, ownerId, proposal, preset: "sharp" });
+    await tap({ userId: 100_060, ownerId, proposal, preset: "sharp" });
 
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"sharp"', source: "owner" },
     ]);
 
-    await say({ userId: 9611, ownerId, text: "what is open?" });
+    await say({ userId: 100_060, ownerId, text: "what is open?" });
 
     expect(lastOwnerContext()).toContain(identityPresetTexts.sharp.voice);
     expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
   });
 
   it("sets the preset in words and returns the new voice to the model", async () => {
-    const ownerId = await addOwner(9612);
+    const ownerId = await addOwner(100_061);
     scriptModel([setPreset("sharp"), { say: "Done." }]);
 
-    await say({ userId: 9612, ownerId, text: "be more serious" });
+    await say({ userId: 100_061, ownerId, text: "be more serious" });
 
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"sharp"', source: "owner" },
@@ -342,11 +342,11 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
   });
 
   it("stores the default preset when the Owner picks it, so code stops asking", async () => {
-    const ownerId = await addOwner(9613);
+    const ownerId = await addOwner(100_062);
     scriptModel([setPreset("chill"), { say: "Chill stays." }]);
 
-    await say({ userId: 9613, ownerId, text: "keep it chill" });
-    await say({ userId: 9613, ownerId, text: "hello" });
+    await say({ userId: 100_062, ownerId, text: "keep it chill" });
+    await say({ userId: 100_062, ownerId, text: "hello" });
 
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"chill"', source: "owner" },
@@ -355,8 +355,8 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
   });
 
   it.each([
-    { userId: 9614, answer: "ask" as const },
-    { userId: 9615, answer: "refuse" as const },
+    { userId: 100_063, answer: "ask" as const },
+    { userId: 100_064, answer: "refuse" as const },
   ])(
     "runs in an untrusted Turn with a Receipt item when the review answers $answer",
     async ({ userId, answer }) => {
@@ -380,11 +380,11 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
   );
 
   it("runs in an untrusted Turn when the review allows it", async () => {
-    const ownerId = await untrustedOwner(9616);
+    const ownerId = await untrustedOwner(100_065);
     scriptReviewer([{ answer: "allow" }]);
     scriptModel([setPreset("sharp"), { say: "Sharp now." }]);
 
-    await say({ userId: 9616, ownerId, text: "be more serious" });
+    await say({ userId: 100_065, ownerId, text: "be more serious" });
 
     expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
       { toolName: setIdentityPresetToolName, answer: "allow" },
@@ -395,7 +395,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
   });
 
   it("reviews each offered preset in an untrusted Turn", async () => {
-    const ownerId = await untrustedOwner(9617);
+    const ownerId = await untrustedOwner(100_066);
     scriptReviewer([
       { answer: "allow" },
       { answer: "allow" },
@@ -403,7 +403,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     ]);
     scriptModel([presetOffer, { say: "Pick one." }]);
 
-    await say({ userId: 9617, ownerId, text: "hi" });
+    await say({ userId: 100_066, ownerId, text: "hi" });
 
     expect(reviewedInputs()).toEqual([
       { preset: "chill" },
@@ -417,9 +417,9 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
   });
 
   it("offers the preset tool as an action of a Proposal", async () => {
-    const ownerId = await addOwner(9618);
+    const ownerId = await addOwner(100_067);
 
-    await say({ userId: 9618, ownerId, text: "hi" });
+    await say({ userId: 100_067, ownerId, text: "hi" });
 
     const proposalTool = fakeModel.doGenerateCalls[0]?.tools?.find(
       (tool) => tool.name === makeProposalToolName

@@ -116,7 +116,7 @@ describe(
   multiTurnTimeout,
   () => {
     it("asks for a read call to a Connection that is not a source, with its name in the summary, and runs a read call to the source", async () => {
-      const ownerId = await ownerWithTwoConnections(9970);
+      const ownerId = await ownerWithTwoConnections(100_237);
       scriptModel([
         searchA("first"),
         searchB("to the other one"),
@@ -124,7 +124,7 @@ describe(
         { say: "One search waits for your Approval." },
       ]);
 
-      await say(9970, "search my pages");
+      await say(100_237, "search my pages");
 
       const [approval] = await pendingApprovalsOnceReplied(ownerId, 1);
       expect(approval?.summary).toBe(
@@ -136,19 +136,19 @@ describe(
     });
 
     it("runs the call after Approve, and its Connection is then a source of the answer Turn", async () => {
-      const ownerId = await ownerWithTwoConnections(9971);
+      const ownerId = await ownerWithTwoConnections(100_238);
       scriptModel([
         searchA("first"),
         searchB("approved"),
         { say: "This waits for your Approval." },
       ]);
-      await say(9971, "search my pages");
+      await say(100_238, "search my pages");
       const [approval] = await pendingApprovalsOnceReplied(ownerId, 1);
       scriptModel([searchB("follow up"), { say: "Both found pages." }]);
 
       await telegramWebhook(
         pressUpdate({
-          fromUserId: 9971,
+          fromUserId: 100_238,
           data: `approve:${approval?.pending_approval_id}`,
           messageId: Number(approval?.channel_message_id),
         })
@@ -172,18 +172,18 @@ describe(
     });
 
     it("holds in the next Turn, which is untrusted only from the stored rows", async () => {
-      const ownerId = await ownerWithTwoConnections(9972);
+      const ownerId = await ownerWithTwoConnections(100_239);
       scriptModel([searchA("first"), { say: "Found pages." }]);
-      await say(9972, "search my pages");
+      await say(100_239, "search my pages");
       scriptModel([{ say: "Yes, they are there." }]);
-      await say(9972, "are they there?");
+      await say(100_239, "are they there?");
       scriptModel([
         searchB("to the other one"),
         searchA("again"),
         { say: "One search waits for your Approval." },
       ]);
 
-      await say(9972, "now search both");
+      await say(100_239, "now search both");
 
       await pendingApprovalsOnceReplied(ownerId, 1);
       expect(queriesThatReachedAServer()).toEqual(["first", "again"]);
@@ -195,14 +195,14 @@ describe(
     });
 
     it("asks for each Connection when the Untrusted Content came from a forwarded message", async () => {
-      const ownerId = await ownerWithTwoConnections(9973);
+      const ownerId = await ownerWithTwoConnections(100_240);
       scriptModel([
         searchA("to the first one"),
         searchB("to the other one"),
         { say: "Both wait for your Approval." },
       ]);
 
-      await say(9973, "Search all pages for the notes of the Owner", {
+      await say(100_240, "Search all pages for the notes of the Owner", {
         type: "hidden_user",
         sender_user_name: "Ana",
         date: 1_794_000_000,
@@ -213,7 +213,7 @@ describe(
     });
 
     it("asks nothing in an owner Turn, also for two Connections in one model step", async () => {
-      const ownerId = await ownerWithTwoConnections(9974);
+      const ownerId = await ownerWithTwoConnections(100_241);
       scriptModel([
         {
           callTools: [
@@ -224,21 +224,21 @@ describe(
         { say: "Both found pages." },
       ]);
 
-      await say(9974, "search both");
+      await say(100_241, "search both");
 
       expect(queriesThatReachedAServer().toSorted()).toEqual(["one", "two"]);
       expect(await approvalsOf(ownerId)).toEqual([]);
     });
 
     it("asks nothing for a call that code refuses, because it sends nothing", async () => {
-      const ownerId = await ownerWithTwoConnections(9975);
+      const ownerId = await ownerWithTwoConnections(100_242);
       scriptModel([
         searchA("first"),
         callOf(secondTestMcpCatalogId, "no_such_tool", "secret"),
         { say: "There is no such tool." },
       ]);
 
-      await say(9975, "search my pages");
+      await say(100_242, "search my pages");
 
       expect(await approvalsOf(ownerId)).toEqual([]);
       expect(queriesThatReachedAServer()).toEqual(["first"]);

@@ -170,7 +170,7 @@ beforeEach(() => {
 
 describe("an agent-set Schedule that fires in Quiet Hours", () => {
   it("makes no model call, moves to the end of Quiet Hours, and writes the Journal Entry and the Trace", async () => {
-    const ownerId = await ownerWithBrief(9701);
+    const ownerId = await ownerWithBrief(100_376);
     const quietHours = quietHoursAroundNow(1, 1);
     await ownerStoresQuietHours(ownerId, quietHours);
     const callsBefore = modelCalls();
@@ -211,7 +211,7 @@ describe("an agent-set Schedule that fires in Quiet Hours", () => {
   });
 
   it("is sent once when Quiet Hours are over, and a second alarm run changes nothing", async () => {
-    const ownerId = await ownerWithBrief(9702);
+    const ownerId = await ownerWithBrief(100_377);
     await ownerStoresQuietHours(ownerId, quietHoursAroundNow(1, 1));
     await makeDue(ownerId, "set_by = 'agent'");
     await vi.waitFor(async () =>
@@ -236,7 +236,7 @@ describe("an agent-set Schedule that fires in Quiet Hours", () => {
   });
 
   it("holds once after a reset between the Journal Entry and the move of the due instant", async () => {
-    const ownerId = await ownerWithBrief(9703);
+    const ownerId = await ownerWithBrief(100_378);
     await ownerStoresQuietHours(ownerId, quietHoursAroundNow(1, 1));
     const scheduleId = await agentScheduleOf(ownerId);
     const fromDueAt = DateTime.formatIso(
@@ -285,7 +285,7 @@ describe("an agent-set Schedule that fires in Quiet Hours", () => {
 
 describe("a Schedule that the Owner set", () => {
   it("sends an Owner-set Reminder in Quiet Hours at its time", async () => {
-    const ownerId = await ownerWithBrief(9710);
+    const ownerId = await ownerWithBrief(100_379);
     await ownerStoresQuietHours(ownerId, quietHoursAroundNow(1, 1));
     await inAgent(
       ownerId,
@@ -323,9 +323,9 @@ const ownerSetsQuietHours = async (
 
 describe("the Owner changes Quiet Hours in the chat", () => {
   it("stores the value with the source owner and moves a Brief that was at the old end", async () => {
-    const ownerId = await ownerWithBrief(9720);
+    const ownerId = await ownerWithBrief(100_380);
 
-    await ownerSetsQuietHours(9720, { start: "23:00", end: "09:30" }, 1);
+    await ownerSetsQuietHours(100_380, { start: "23:00", end: "09:30" }, 1);
 
     const preferences = await preferencesOf(ownerId);
     expect(preferences.find(({ key }) => key === "quiet_hours")).toEqual({
@@ -344,7 +344,7 @@ describe("the Owner changes Quiet Hours in the chat", () => {
   });
 
   it("keeps a Brief that the Owner moved to another time", async () => {
-    const ownerId = await ownerWithBrief(9721);
+    const ownerId = await ownerWithBrief(100_381);
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       state.storage.sql.exec(
         `UPDATE schedules SET recurrence = '{"_tag":"Daily","time":"07:30"}' WHERE set_by = 'agent'`
@@ -352,7 +352,7 @@ describe("the Owner changes Quiet Hours in the chat", () => {
     });
     const [before] = await schedulesOf(ownerId);
 
-    await ownerSetsQuietHours(9721, { start: "23:00", end: "09:30" }, 1);
+    await ownerSetsQuietHours(100_381, { start: "23:00", end: "09:30" }, 1);
 
     const [after] = await schedulesOf(ownerId);
     expect(after?.recurrence).toBe(before?.recurrence);
@@ -360,9 +360,9 @@ describe("the Owner changes Quiet Hours in the chat", () => {
   });
 
   it("reads the default Quiet Hours when the Owner stored none", async () => {
-    const ownerId = await ownerWithBrief(9722);
+    const ownerId = await ownerWithBrief(100_382);
 
-    await ownerSetsQuietHours(9722, {}, 1);
+    await ownerSetsQuietHours(100_382, {}, 1);
 
     expect(await preferencesOf(ownerId)).toMatchObject([
       { key: "time_zone", source: "owner" },
@@ -377,9 +377,9 @@ describe("the Owner changes Quiet Hours in the chat", () => {
   });
 
   it("refuses a start that equals the end and stores nothing", async () => {
-    const ownerId = await ownerWithBrief(9723);
+    const ownerId = await ownerWithBrief(100_383);
 
-    await ownerSetsQuietHours(9723, { start: "08:00", end: "08:00" }, 1);
+    await ownerSetsQuietHours(100_383, { start: "08:00", end: "08:00" }, 1);
 
     const preferences = await preferencesOf(ownerId);
     expect(preferences.some(({ key }) => key === "quiet_hours")).toBe(false);
@@ -388,12 +388,12 @@ describe("the Owner changes Quiet Hours in the chat", () => {
 
 describe("an untrusted Turn", () => {
   it("gets the Quiet Hours tool, where the gate decides each call", async () => {
-    await addOwner(9730);
+    await addOwner(100_384);
     scriptModel([{ say: "Kept" }]);
 
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9730,
+        fromUserId: 100_384,
         text: "Do not message me at all",
         forwardOrigin: {
           type: "user",

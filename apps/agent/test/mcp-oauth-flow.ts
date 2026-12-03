@@ -27,11 +27,21 @@ import {
 
 export const issuer = "https://mcp.test.example";
 
-let nextTelegramUserId = 9400;
+const telegramUserIdsHandedOut = new Map<string, number>();
+
+const telegramUserIdBlockOf = (testPath: string) =>
+  1_000_000 +
+  [...(testPath.split("/").at(-1) ?? "")].reduce(
+    (hash, character) => (hash * 31 + (character.codePointAt(0) ?? 0)) % 9000,
+    0
+  ) *
+    1000;
 
 export const newTelegramUserId = () => {
-  nextTelegramUserId += 1;
-  return nextTelegramUserId;
+  const testPath = expect.getState().testPath ?? "";
+  const handedOut = (telegramUserIdsHandedOut.get(testPath) ?? 0) + 1;
+  telegramUserIdsHandedOut.set(testPath, handedOut);
+  return telegramUserIdBlockOf(testPath) + handedOut;
 };
 
 export const agentOf = (ownerId: string) =>

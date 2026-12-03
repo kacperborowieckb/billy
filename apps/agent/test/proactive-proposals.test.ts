@@ -245,31 +245,31 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
   it.each([
     {
       name: "the Brief, a change call",
-      userId: 9420,
+      userId: 100_324,
       call: renamePage,
       fire: fireBrief,
     },
     {
       name: "the Brief, a needsApproval call",
-      userId: 9421,
+      userId: 100_325,
       call: createPage("Plan"),
       fire: fireBrief,
     },
     {
       name: "the Brief, a destructive call",
-      userId: 9422,
+      userId: 100_326,
       call: archivePage,
       fire: fireBrief,
     },
     {
       name: "a Follow-up, a change call",
-      userId: 9423,
+      userId: 100_327,
       call: renamePage,
       fire: fireFollowUp,
     },
     {
       name: "a Follow-up, a needsApproval call",
-      userId: 9424,
+      userId: 100_328,
       call: createPage("Plan"),
       fire: fireFollowUp,
     },
@@ -305,14 +305,14 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
   it.each([
     {
       name: "drafts it as untrusted when the reviewer allows it",
-      userId: 9427,
+      userId: 100_329,
       review: { answer: "allow" } as const,
       drafts: ["untrusted"],
       deniedPaths: [],
     },
     {
       name: "drafts nothing when the reviewer refuses it",
-      userId: 9428,
+      userId: 100_330,
       review: { answer: "refuse", reason: "Not from the Owner." } as const,
       drafts: [],
       deniedPaths: ["review_refused"],
@@ -458,9 +458,9 @@ describe("a Brief that Quiet Hours held", multiTurnTimeout, () => {
 describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   it("is acted for Approve, with one Journal Entry and one metric", async () => {
     fakeMcpServer.answerWith(() => textResult("Page created"));
-    const { ownerId, proposals } = await briefWithProposals(9430);
+    const { ownerId, proposals } = await briefWithProposals(100_331);
 
-    await tapApprove(9430, proposals[0]);
+    await tapApprove(100_331, proposals[0]);
     await handledPresses(ownerId, 1);
 
     expect(await outcomeOf(ownerId)).toBe("acted");
@@ -469,9 +469,9 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   });
 
   it("is replied for Reject", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9431);
+    const { ownerId, proposals } = await briefWithProposals(100_332);
 
-    await tapReject(9431, proposals[0]);
+    await tapReject(100_332, proposals[0]);
     await handledPresses(ownerId, 1);
 
     expect(await outcomeOf(ownerId)).toBe("replied");
@@ -481,14 +481,14 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   });
 
   it("changes replied of a connected Owner message to acted for Approve", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9432);
+    const { ownerId, proposals } = await briefWithProposals(100_333);
     scriptModel([{ say: "Because it is a plan." }]);
-    await say(9432, "why?", fakeTelegram.sent.length);
+    await say(100_333, "why?", fakeTelegram.sent.length);
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
     );
 
-    await tapApprove(9432, proposals[0]);
+    await tapApprove(100_333, proposals[0]);
     await handledPresses(ownerId, 1);
 
     expect(await outcomeOf(ownerId)).toBe("acted");
@@ -496,14 +496,14 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   });
 
   it("stays acted when the Owner rejects another Proposal of the message after an Approve", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9433, [
+    const { ownerId, proposals } = await briefWithProposals(100_334, [
       "One",
       "Two",
     ]);
 
-    await tapApprove(9433, proposals[0]);
+    await tapApprove(100_334, proposals[0]);
     await handledPresses(ownerId, 1);
-    await tapReject(9433, proposals[1]);
+    await tapReject(100_334, proposals[1]);
     await handledPresses(ownerId, 2);
 
     expect(await statesOf(ownerId)).toEqual(["executed", "rejected"]);
@@ -511,27 +511,27 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   });
 
   it("changes replied of a Reject to acted for an Approve of another Proposal", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9434, [
+    const { ownerId, proposals } = await briefWithProposals(100_335, [
       "One",
       "Two",
     ]);
 
-    await tapReject(9434, proposals[0]);
+    await tapReject(100_335, proposals[0]);
     await handledPresses(ownerId, 1);
-    await tapApprove(9434, proposals[1]);
+    await tapApprove(100_335, proposals[1]);
     await handledPresses(ownerId, 2);
 
     expect(await outcomesJournaled(ownerId)).toEqual(["replied", "acted"]);
   });
 
   it("is recorded when a reset left the confirmed send without the sent time", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9435);
+    const { ownerId, proposals } = await briefWithProposals(100_336);
     await sqlIn(
       ownerId,
       "UPDATE proactive_messages SET sent_message_id = NULL, sent_at = NULL, window_ends_at = NULL"
     );
 
-    await tapReject(9435, proposals[0]);
+    await tapReject(100_336, proposals[0]);
     await handledPresses(ownerId, 1);
 
     expect(await outcomeOf(ownerId)).toBe("replied");
@@ -564,14 +564,14 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   );
 
   it("is not recorded for a tap on an expired Proposal", async () => {
-    const { ownerId, proposals } = await briefWithProposals(9436);
+    const { ownerId, proposals } = await briefWithProposals(100_337);
     await sqlIn(
       ownerId,
       "UPDATE pending_approvals SET expires_at = ?",
       secondsAgo(1)
     );
 
-    await tapApprove(9436, proposals[0]);
+    await tapApprove(100_337, proposals[0]);
     await handledPresses(ownerId, 1);
 
     expect(await outcomeOf(ownerId)).toBeNull();
@@ -580,7 +580,7 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
   });
 
   it("is not recorded for a Proposal of an owner Scheduled Task", async () => {
-    const ownerId = await ownerWithBrief(9437);
+    const ownerId = await ownerWithBrief(100_338);
     scriptModel(proposingRun(["Plan"]));
     const sentBefore = fakeTelegram.sent.length;
     await inAgent(
@@ -600,7 +600,7 @@ describe("the Outcome of a tap on a Proposal", multiTurnTimeout, () => {
     await waitForSentAfter(sentBefore, 2);
     const [proposal] = await pendingProposals(ownerId, 1);
 
-    await tapApprove(9437, proposal);
+    await tapApprove(100_338, proposal);
     await handledPresses(ownerId, 1);
 
     expect(await statesOf(ownerId)).toEqual(["executed"]);

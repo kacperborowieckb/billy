@@ -51,13 +51,13 @@ describe(
         line: 'Notion: move to Trash: "page-1"',
       },
       {
-        userId: 9601,
+        userId: 100_142,
         tool: "notion-delete-databases",
         args: { database_ids: ["database-1"], user_confirmed: false },
         line: 'Notion: move databases to Trash: "database-1"',
       },
       {
-        userId: 9602,
+        userId: 100_143,
         tool: "notion-restore-version",
         args: { page: "page-1", time: "2026-11-01T10:00:00Z" },
         line: 'Notion: restore "page-1" to its version of "2026-11-01T10:00:00Z"',
@@ -81,7 +81,7 @@ describe(
     );
 
     it("is explained to the model in code text, with the change list that a restore needs first", async () => {
-      await ownerWithConnection(9603, notionCatalogEntry.catalogId);
+      await ownerWithConnection(100_144, notionCatalogEntry.catalogId);
       scriptModel([
         {
           callTool: findMcpToolsToolName,
@@ -93,7 +93,7 @@ describe(
         { say: "Found it." },
       ]);
 
-      await say(9603, "how do I restore a page?", 0);
+      await say(100_144, "how do I restore a page?", 0);
 
       const prompt = promptText();
       const notes = prompt.slice(prompt.indexOf('"notes"'));
@@ -106,12 +106,12 @@ describe(
 
 describe("A Notion page update", { timeout: 40_000 }, () => {
   it.each([
-    { userId: 9610, command: "replace_content", needs: "new_str" },
-    { userId: 9611, command: "insert_content", needs: "content" },
-    { userId: 9612, command: "update_content", needs: "content_updates" },
-    { userId: 9613, command: "apply_template", needs: "template_id" },
+    { userId: 100_145, command: "replace_content", needs: "new_str" },
+    { userId: 100_146, command: "insert_content", needs: "content" },
+    { userId: 100_147, command: "update_content", needs: "content_updates" },
+    { userId: 100_148, command: "apply_template", needs: "template_id" },
     {
-      userId: 9614,
+      userId: 100_149,
       command: "update_verification",
       needs: "verification_status",
     },
@@ -151,7 +151,7 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
 
   it("that may delete content shows the inserted text in the Approval line", async () => {
     const { approval } = await askForCall(
-      9620,
+      100_150,
       notionCallOf("notion-update-page", {
         ...insertion,
         allow_deleting_content: true,
@@ -166,7 +166,7 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
 
   it("that only inserts text runs with no Approval and no review in an owner Turn", async () => {
     const ownerId = await ownerWithConnection(
-      9621,
+      100_151,
       notionCatalogEntry.catalogId
     );
     scriptModel([
@@ -174,7 +174,7 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
       { say: "I added it." },
     ]);
 
-    await say(9621, "add milk to my list", 0);
+    await say(100_151, "add milk to my list", 0);
 
     await vi.waitFor(() =>
       expect(fakeMcpServer.calls).toEqual([

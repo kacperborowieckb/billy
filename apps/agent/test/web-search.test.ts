@@ -225,10 +225,10 @@ const multiTurnTimeout = { timeout: 30_000 };
 
 describe("search_web in an owner Turn", multiTurnTimeout, () => {
   it("runs with no Approval, gives at most the default number of marked results, and makes the Turn untrusted", async () => {
-    const ownerId = await addOwner(9600);
+    const ownerId = await addOwner(100_567);
 
     await say({
-      telegramUserId: 9600,
+      telegramUserId: 100_567,
       steps: [search("ferry to Hel"), { say: "It leaves at 9." }],
     });
 
@@ -268,9 +268,9 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
   });
 
   it("gives at most the limit of the call, and a later Turn sees a Stub", async () => {
-    await addOwner(9601);
+    await addOwner(100_568);
     await say({
-      telegramUserId: 9601,
+      telegramUserId: 100_568,
       steps: [search("ferry to Hel", 2), { say: "It leaves at 9." }],
     });
     expect(fakeWebSearch.queries.map(({ limit }) => limit)).toEqual([2]);
@@ -278,7 +278,7 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
     expect(lastPrompt()).not.toContain("Found page 3");
 
     await say({
-      telegramUserId: 9601,
+      telegramUserId: 100_568,
       text: "thanks, and the way back?",
       steps: [{ say: "I can look." }],
     });
@@ -288,11 +288,11 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
   });
 
   it("does not search again after a reset that follows the recorded step", async () => {
-    const ownerId = await addOwner(9603);
+    const ownerId = await addOwner(100_570);
     scriptModel([search("ferry"), { say: "It leaves at 9." }]);
     const release = holdModel(1);
     await telegramWebhook(
-      textUpdate({ fromUserId: 9603, text: "when is the ferry?" })
+      textUpdate({ fromUserId: 100_570, text: "when is the ferry?" })
     );
     await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(2), {
       timeout: 10_000,
@@ -317,9 +317,9 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   const summary = 'Web search with exa: "ferry \\"to\\" Hel"';
 
   it("sends no query for a forwarded message, and runs it once after Approve", async () => {
-    const ownerId = await addOwner(9610);
+    const ownerId = await addOwner(100_574);
     await say({
-      telegramUserId: 9610,
+      telegramUserId: 100_574,
       forwarded: true,
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
@@ -330,7 +330,7 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     expect(await searchEntriesOf(ownerId)).toEqual([]);
 
     scriptModel([{ say: "It leaves at 9." }]);
-    await press(9610, ownerId, "approve");
+    await press(100_574, ownerId, "approve");
     await waitForReply("It leaves at 9.");
 
     expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([query]);
@@ -340,18 +340,18 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("makes Web Search a source of the answer Turn and of a later Turn after Approve", async () => {
-    const ownerId = await addOwner(9615);
+    const ownerId = await addOwner(100_579);
     await say({
-      telegramUserId: 9615,
+      telegramUserId: 100_579,
       forwarded: true,
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
 
     scriptModel([search("more"), { say: "Both searches found pages." }]);
-    await press(9615, ownerId, "approve");
+    await press(100_579, ownerId, "approve");
     await waitForReply("Both searches found pages.");
     await say({
-      telegramUserId: 9615,
+      telegramUserId: 100_579,
       forwarded: true,
       steps: [search("later"), { say: "It still leaves at 9." }],
     });
@@ -372,14 +372,14 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("does not send an approved search again after a reset during the send", async () => {
-    const ownerId = await addOwner(9616);
+    const ownerId = await addOwner(100_580);
     await say({
-      telegramUserId: 9616,
+      telegramUserId: 100_580,
       forwarded: true,
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
     const release = fakeWebSearch.holdAnswers();
-    await press(9616, ownerId, "approve");
+    await press(100_580, ownerId, "approve");
     await vi.waitFor(() => expect(fakeWebSearch.queries).toHaveLength(1), {
       timeout: 10_000,
     });
@@ -399,14 +399,14 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("sends nothing after Reject", async () => {
-    const ownerId = await addOwner(9611);
+    const ownerId = await addOwner(100_575);
     await say({
-      telegramUserId: 9611,
+      telegramUserId: 100_575,
       forwarded: true,
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
 
-    await press(9611, ownerId, "reject");
+    await press(100_575, ownerId, "reject");
 
     await vi.waitFor(async () =>
       expect(await approvalsOf(ownerId)).toMatchObject([{ state: "rejected" }])
@@ -416,16 +416,16 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("records an approved search that fails, and tells the model that it failed", async () => {
-    const ownerId = await addOwner(9612);
+    const ownerId = await addOwner(100_576);
     await say({
-      telegramUserId: 9612,
+      telegramUserId: 100_576,
       forwarded: true,
       steps: [search(query), { say: "The search waits for your Approval." }],
     });
     fakeWebSearch.failWith("http_error");
 
     scriptModel([{ say: "The search failed." }]);
-    await press(9612, ownerId, "approve");
+    await press(100_576, ownerId, "approve");
     await waitForReply("The search failed.");
 
     expect(fakeWebSearch.queries).toHaveLength(1);
@@ -437,7 +437,7 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("asks after an untrusted Note", async () => {
-    const ownerId = await addOwner(9613);
+    const ownerId = await addOwner(100_577);
     await inAgent(
       ownerId,
       Notes.pipe(
@@ -457,7 +457,7 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     );
 
     await say({
-      telegramUserId: 9613,
+      telegramUserId: 100_577,
       steps: [
         { callTool: searchNotesToolName, input: { query: "Ana" } },
         search(query),
@@ -470,11 +470,11 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
   });
 
   it("asks after an MCP result", async () => {
-    const ownerId = await addOwner(9614);
+    const ownerId = await addOwner(100_578);
     await addMcpConnection(ownerId);
 
     await say({
-      telegramUserId: 9614,
+      telegramUserId: 100_578,
       steps: [
         callMcpSearch,
         search(query),
@@ -489,16 +489,16 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
 
 describe("Web Search as a source", multiTurnTimeout, () => {
   it("runs a second search of the Turn and a search of a later Turn with no Approval", async () => {
-    const ownerId = await addOwner(9602);
+    const ownerId = await addOwner(100_569);
     await say({
-      telegramUserId: 9602,
+      telegramUserId: 100_569,
       steps: [search("first"), search("second"), { say: "It leaves at 9." }],
     });
 
     scriptModel([search("third"), { say: "It returns at 17." }]);
     const release = fakeTelegram.holdSends();
     await telegramWebhook(
-      textUpdate({ fromUserId: 9602, text: "and the way back?" })
+      textUpdate({ fromUserId: 100_569, text: "and the way back?" })
     );
     await vi.waitFor(() => expect(fakeWebSearch.queries).toHaveLength(3), {
       timeout: 10_000,
@@ -519,11 +519,11 @@ describe("Web Search as a source", multiTurnTimeout, () => {
   });
 
   it("asks for a call to an MCP Connection that is not a source", async () => {
-    const ownerId = await addOwner(9604);
+    const ownerId = await addOwner(100_571);
     await addMcpConnection(ownerId);
 
     await say({
-      telegramUserId: 9604,
+      telegramUserId: 100_571,
       steps: [
         search("ferry"),
         callMcpSearch,
@@ -538,11 +538,11 @@ describe("Web Search as a source", multiTurnTimeout, () => {
   });
 
   it("is stored when recovery after a reset writes the reply row", async () => {
-    const ownerId = await addOwner(9605);
+    const ownerId = await addOwner(100_572);
     scriptModel([search("ferry"), { say: "It leaves at 9." }]);
     const release = fakeTelegram.holdSends();
     await telegramWebhook(
-      textUpdate({ fromUserId: 9605, text: "when is the ferry?" })
+      textUpdate({ fromUserId: 100_572, text: "when is the ferry?" })
     );
     const eventId = await vi.waitFor(
       async () => {
@@ -581,7 +581,7 @@ describe("Web Search as a source", multiTurnTimeout, () => {
   });
 
   it("stays in the Summary of a Compaction, so a later search needs no Approval", async () => {
-    const ownerId = await addOwner(9606);
+    const ownerId = await addOwner(100_573);
     scriptModel([
       search("ferry"),
       { say: "First answer", inputTokens: 2000 },
@@ -590,10 +590,10 @@ describe("Web Search as a source", multiTurnTimeout, () => {
       { say: "Fourth answer", inputTokens: 31_000 },
       { say: "They talked about the ferry.", outputTokens: 300 },
     ]);
-    await askForAnswer(9606, "First");
-    await askForAnswer(9606, "Second");
-    await askForAnswer(9606, "Third");
-    await askForAnswer(9606, "Fourth");
+    await askForAnswer(100_573, "First");
+    await askForAnswer(100_573, "Second");
+    await askForAnswer(100_573, "Third");
+    await askForAnswer(100_573, "Fourth");
     await vi.waitFor(
       async () =>
         expect(await summarySourcesOf(ownerId)).toEqual([
@@ -607,7 +607,7 @@ describe("Web Search as a source", multiTurnTimeout, () => {
     );
 
     await say({
-      telegramUserId: 9606,
+      telegramUserId: 100_573,
       forwarded: true,
       steps: [search("later"), { say: "It still leaves at 9." }],
     });
@@ -622,9 +622,9 @@ describe("Web Search as a source", multiTurnTimeout, () => {
 
 describe("a search that fails or finds nothing", multiTurnTimeout, () => {
   it.each([
-    ["timed_out", 9620],
-    ["request_failed", 9621],
-    ["binding_unavailable", 9622],
+    ["timed_out", 100_581],
+    ["request_failed", 100_582],
+    ["binding_unavailable", 100_583],
   ] as const)(
     "gives the model the failure message and records %s, with no retry",
     async (reason, telegramUserId) => {

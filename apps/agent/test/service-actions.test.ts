@@ -131,7 +131,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
     },
     {
       riskClass: "needsApproval",
-      userId: 9901,
+      userId: 100_493,
       tool: "create_page",
       args: { title: "Plan" },
     },
@@ -165,7 +165,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
   );
 
   it("stores the one ready Connection of an action that names none", async () => {
-    const userId = 9902;
+    const userId = 100_494;
     const ownerId = await ownerWithConnection(userId);
 
     const proposal = await offered(
@@ -188,7 +188,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
   });
 
   it("refuses a call that reads, is blocked, or cannot run, and stores nothing", async () => {
-    const userId = 9903;
+    const userId = 100_495;
     const ownerId = await ownerWithConnection(userId);
     const refused = [
       {
@@ -226,7 +226,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
   });
 
   it("sends a Reconnect button when a reply Turn offers a call of a service that needs a new sign-in", async () => {
-    const userId = 9904;
+    const userId = 100_496;
     const ownerId = await ownerWithConnection(userId);
     const proposal = await offered(
       userId,
@@ -266,7 +266,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
   });
 
   it("sends the confirmation argument of the tool after the tap", async () => {
-    const userId = 9905;
+    const userId = 100_497;
     fakeMcpServer.useTools(fakeNotionTools);
     const tool = "notion-delete-databases";
     const args = { database_ids: ["database-1"], user_confirmed: false };
@@ -298,7 +298,7 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
   });
 
   it("removes the Choice with an action that the reviewer refuses in an untrusted Turn", async () => {
-    const userId = 9906;
+    const userId = 100_498;
     const ownerId = await ownerWithConnection(userId);
     scriptReviewer([
       { answer: "allow" },

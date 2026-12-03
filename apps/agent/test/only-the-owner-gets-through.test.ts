@@ -27,10 +27,12 @@ const storedInOwnersAgent = async (ownerId: string) =>
       )
   );
 
-const countRows = async (table: "owners" | "channel_identities") => {
+const identityRowsOf = async (telegramUserId: number) => {
   const row = await env.DIRECTORY.prepare(
-    `SELECT COUNT(*) AS total FROM ${table}`
-  ).first<{ total: number }>();
+    "SELECT COUNT(*) AS total FROM channel_identities WHERE channel_identity = ?"
+  )
+    .bind(`telegram:${telegramUserId}`)
+    .first<{ total: number }>();
   return row?.total;
 };
 
@@ -54,9 +56,13 @@ beforeEach(() => {
 
 describe("Only the Owner gets through", () => {
   it.each([
-    ["no secret token", 7001, null],
-    ["a wrong secret token of the same length", 7002, sameLengthWrongSecret()],
-    ["a secret token of another length", 7003, "x"],
+    ["no secret token", 100_277, null],
+    [
+      "a wrong secret token of the same length",
+      100_278,
+      sameLengthWrongSecret(),
+    ],
+    ["a secret token of another length", 100_279, "x"],
   ])(
     "answers 401 and stores nothing for %s",
     async (_, telegramUserId, secret) => {
@@ -78,9 +84,6 @@ describe("Only the Owner gets through", () => {
   );
 
   it("answers 200 with no reply and no kept content for an unknown sender", async () => {
-    const ownersBefore = await countRows("owners");
-    const identitiesBefore = await countRows("channel_identities");
-
     const response = await telegramWebhook(
       textUpdate({ fromUserId: 7022, text: "who are you" })
     );
@@ -88,8 +91,7 @@ describe("Only the Owner gets through", () => {
     expect(response.status).toBe(200);
     await settle();
     expect(fakeTelegram.sent).toEqual([]);
-    expect(await countRows("owners")).toBe(ownersBefore);
-    expect(await countRows("channel_identities")).toBe(identitiesBefore);
+    expect(await identityRowsOf(7022)).toBe(0);
   });
 
   it("answers 200 with no reply and no kept content for an Owner who is not active", async () => {
@@ -112,7 +114,7 @@ describe("Only the Owner gets through", () => {
   it.each([
     [
       "a sticker",
-      7011,
+      100_280,
       (fromUserId: number) => ({
         update_id: 99_000,
         message: {
@@ -126,7 +128,7 @@ describe("Only the Owner gets through", () => {
     ],
     [
       "an edited message",
-      7012,
+      100_281,
       (fromUserId: number) => ({
         update_id: 99_001,
         edited_message: textUpdate({ fromUserId, text: "edit" }).message,
@@ -134,7 +136,7 @@ describe("Only the Owner gets through", () => {
     ],
     [
       "a text in a group chat",
-      7013,
+      100_282,
       (fromUserId: number) => {
         const update = textUpdate({ fromUserId, text: "group" });
         return {
@@ -157,7 +159,7 @@ describe("Only the Owner gets through", () => {
         };
       },
     ],
-    ["a body that is not an update", 7014, () => ({ hello: "world" })],
+    ["a body that is not an update", 100_283, () => ({ hello: "world" })],
   ])(
     "answers 200 and ignores %s from the Owner",
     async (_, telegramUserId, makeUpdate) => {

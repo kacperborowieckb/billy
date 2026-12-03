@@ -61,14 +61,14 @@ describe(
   { timeout: 60_000 },
   () => {
     it("has no Not done line when a call with an argument that the tool lacks is followed by a good call", async () => {
-      await ownerWithConnection(9960);
+      await ownerWithConnection(100_407);
       scriptModel([
         { callTools: [rename(wrongArguments)] },
         { callTools: [rename(rightArguments)] },
         { say: "Renamed." },
       ]);
 
-      const text = await askAndWaitForReply(9960, "Renamed.");
+      const text = await askAndWaitForReply(100_407, "Renamed.");
 
       expect(text).toBe("Renamed.");
       expect(fakeMcpServer.calls).toEqual([
@@ -77,13 +77,13 @@ describe(
     });
 
     it("keeps the line when only the failed call was made", async () => {
-      await ownerWithConnection(9961);
+      await ownerWithConnection(100_408);
       scriptModel([
         { callTools: [rename(wrongArguments)] },
         { say: "Could not rename it." },
       ]);
 
-      const text = await askAndWaitForReply(9961, "Could not rename it.");
+      const text = await askAndWaitForReply(100_408, "Could not rename it.");
 
       expect(text).toBe(
         [
@@ -96,14 +96,14 @@ describe(
     });
 
     it("keeps the line when a call of another tool ran after the failed call", async () => {
-      await ownerWithConnection(9962);
+      await ownerWithConnection(100_409);
       scriptModel([
         { callTools: [rename(wrongArguments)] },
         { callTools: [search] },
         { say: "Searched." },
       ]);
 
-      const text = await askAndWaitForReply(9962, "Searched.");
+      const text = await askAndWaitForReply(100_409, "Searched.");
 
       expect(text).toBe(
         [

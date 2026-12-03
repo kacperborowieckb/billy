@@ -46,7 +46,7 @@ const migrateFully = (storage: DurableObjectStorage) =>
 
 describe("the Pending Approval position migration", () => {
   it("gives existing Pending Approvals positions in their insertion order", async () => {
-    const ownerId = await addOwner(9701);
+    const ownerId = await addOwner(100_307);
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
       OwnerIdSchema.make(ownerId)

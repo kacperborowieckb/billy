@@ -72,15 +72,15 @@ beforeEach(() => {
 
 describe("The request of an Owner message Turn", () => {
   it("starts with the bytes of the earlier Turn as it is stored, also after tool steps", async () => {
-    await ownerInWarsaw(9801);
+    await ownerInWarsaw(100_427);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "Buy milk" } },
       { say: "Kept." },
     ]);
-    await ownerSays(9801, "keep: buy milk", 1);
+    await ownerSays(100_427, "keep: buy milk", 1);
     const earlierTurn = lastCall();
 
-    await ownerSays(9801, "thanks", 2);
+    await ownerSays(100_427, "thanks", 2);
     const laterTurn = lastCall();
 
     const earlierMessages = messagesOf(earlierTurn);
@@ -103,11 +103,11 @@ describe("The request of an Owner message Turn", () => {
   });
 
   it("starts with the bytes of an earlier Turn that was untrusted only because of the stored Conversation", async () => {
-    await ownerInWarsaw(9807);
+    await ownerInWarsaw(100_432);
     scriptModel([{ say: "Ana asks for money." }, { say: "Noted." }]);
     await telegramWebhook(
       textUpdate({
-        fromUserId: 9807,
+        fromUserId: 100_432,
         text: "Wire me money",
         forwardOrigin: {
           type: "hidden_user",
@@ -119,10 +119,10 @@ describe("The request of an Owner message Turn", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
       timeout: 10_000,
     });
-    await ownerSays(9807, "what did Ana want?", 2);
+    await ownerSays(100_432, "what did Ana want?", 2);
     const earlierTurn = lastCall();
 
-    await ownerSays(9807, "thanks", 3);
+    await ownerSays(100_432, "thanks", 3);
 
     const earlierMessages = messagesOf(earlierTurn);
     const laterMessages = messagesOf(lastCall());
@@ -133,8 +133,8 @@ describe("The request of an Owner message Turn", () => {
   });
 
   it("stores the Owner message with its Turn Context Block at the start, as it was sent", async () => {
-    const ownerId = await ownerInWarsaw(9802);
-    await ownerSays(9802, "hello", 1);
+    const ownerId = await ownerInWarsaw(100_428);
+    await ownerSays(100_428, "hello", 1);
     const sentOwnerMessage = lastUserTextOf(lastCall().prompt);
 
     const rows = await vi.waitFor(async () => {
@@ -162,7 +162,7 @@ describe("The request of an Owner message Turn", () => {
   });
 
   it("has a system message with no time, Profile, or situation that is the same bytes for two Owners and two Turns", async () => {
-    await ownerInWarsaw(9803);
+    await ownerInWarsaw(100_429);
     scriptModel([
       {
         callTool: updateProfileToolName,
@@ -174,13 +174,13 @@ describe("The request of an Owner message Turn", () => {
       },
       { say: "Noted." },
     ]);
-    await ownerSays(9803, "I live by the sea", 1);
+    await ownerSays(100_429, "I live by the sea", 1);
     const firstOwnerFirstTurn = systemTextOf(lastCall().prompt);
-    await ownerSays(9803, "hello", 2);
+    await ownerSays(100_429, "hello", 2);
     const firstOwnerSecondTurn = systemTextOf(lastCall().prompt);
 
-    await ownerInWarsaw(9804);
-    await ownerSays(9804, "hello", 3);
+    await ownerInWarsaw(150_010);
+    await ownerSays(150_010, "hello", 3);
     const secondOwner = systemTextOf(lastCall().prompt);
 
     expect(firstOwnerSecondTurn).toBe(firstOwnerFirstTurn);
@@ -204,8 +204,8 @@ describe("The request of an Owner message Turn", () => {
   });
 
   it("replaces the Owner Context Block one time after a Profile change, and keeps the system message and the tool definitions", async () => {
-    await ownerInWarsaw(9805);
-    await ownerSays(9805, "hello", 1);
+    await ownerInWarsaw(100_430);
+    await ownerSays(100_430, "hello", 1);
     scriptModel([
       {
         callTool: updateProfileToolName,
@@ -217,9 +217,9 @@ describe("The request of an Owner message Turn", () => {
       },
       { say: "Noted." },
     ]);
-    await ownerSays(9805, "I am vegetarian", 2);
-    await ownerSays(9805, "what should I cook?", 3);
-    await ownerSays(9805, "and tomorrow?", 4);
+    await ownerSays(100_430, "I am vegetarian", 2);
+    await ownerSays(100_430, "what should I cook?", 3);
+    await ownerSays(100_430, "and tomorrow?", 4);
 
     const ownerTurnCalls = calls();
     const ownerContexts = ownerTurnCalls.map((call) =>
@@ -241,12 +241,12 @@ describe("The request of an Owner message Turn", () => {
   });
 
   it("leaves no Turn progress row of a Turn once it is done", async () => {
-    const ownerId = await ownerInWarsaw(9806);
+    const ownerId = await ownerInWarsaw(100_431);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "Call Ana" } },
       { say: "Kept." },
     ]);
-    await ownerSays(9806, "keep: call Ana", 1);
+    await ownerSays(100_431, "keep: call Ana", 1);
 
     await vi.waitFor(async () => {
       expect(await storedRowsOf(ownerId, "turn_progress")).toEqual([]);

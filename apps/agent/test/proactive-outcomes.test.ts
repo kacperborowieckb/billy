@@ -158,7 +158,7 @@ beforeEach(() => {
 
 describe("the Outcome of a Proactive Message in a connected Turn", () => {
   it("records acted when the connected Turn closes an Open Loop of the message, and shows the message to the Turn", async () => {
-    const ownerId = await ownerWithBrief(9801);
+    const ownerId = await ownerWithBrief(100_314);
     const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
     await sendBrief(ownerId, 1);
     scriptModel([
@@ -169,7 +169,7 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
       { say: "Closed" },
     ]);
 
-    await ownerWrites(9801, "I bought the gift");
+    await ownerWrites(100_314, "I bought the gift");
 
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("acted")
@@ -196,12 +196,12 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
   });
 
   it("records replied when the connected Turn changes no Open Loop", async () => {
-    const ownerId = await ownerWithBrief(9802);
+    const ownerId = await ownerWithBrief(100_315);
     await keepOpenLoop(ownerId, "Call the bank");
     await sendBrief(ownerId, 1);
     scriptModel([{ say: "Sure" }]);
 
-    await ownerWrites(9802, "Thanks, I will look at it later");
+    await ownerWrites(100_315, "Thanks, I will look at it later");
 
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
@@ -210,12 +210,12 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
   });
 
   it("records replied when the connected Turn stays silent", async () => {
-    const ownerId = await ownerWithBrief(9809);
+    const ownerId = await ownerWithBrief(100_320);
     await keepOpenLoop(ownerId, "Call the bank");
     await sendBrief(ownerId, 1);
     scriptModel([{ callTool: staySilentToolName, input: {} }]);
 
-    await ownerWrites(9809, "ok");
+    await ownerWrites(100_320, "ok");
 
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
@@ -225,18 +225,18 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
   });
 
   it("connects only the next Owner message, so the first Outcome stays", async () => {
-    const ownerId = await ownerWithBrief(9803);
+    const ownerId = await ownerWithBrief(100_316);
     await keepOpenLoop(ownerId, "Pay the rent");
     await sendBrief(ownerId, 1);
     scriptModel([{ say: "Sure" }]);
-    await ownerWrites(9803, "ok");
+    await ownerWrites(100_316, "ok");
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
 
     scriptModel([{ say: "Fine" }]);
-    await ownerWrites(9803, "and another thing");
+    await ownerWrites(100_316, "and another thing");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(4));
 
     expect(instructionsAndContextOfLastModelCall()).not.toContain(
@@ -246,10 +246,10 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
   });
 
   it("records the Outcome once when the recording runs again", async () => {
-    const ownerId = await ownerWithBrief(9804);
+    const ownerId = await ownerWithBrief(100_317);
     await sendBrief(ownerId, 1);
     scriptModel([{ say: "Sure" }]);
-    await ownerWrites(9804, "ok");
+    await ownerWrites(100_317, "ok");
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
     );
@@ -272,7 +272,7 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
 
 describe("a reset after the reply to a connected message", () => {
   it("records the Outcome when the Turn recovers, with no second reply", async () => {
-    const ownerId = await ownerWithBrief(9805);
+    const ownerId = await ownerWithBrief(100_318);
     await sendBrief(ownerId, 1);
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
 
@@ -318,7 +318,7 @@ describe("a reset after the reply to a connected message", () => {
 
 describe("a reset after the connected Turn left the Inbox", () => {
   it("records the Outcome at the next alarm, once", async () => {
-    const ownerId = await ownerWithBrief(9806);
+    const ownerId = await ownerWithBrief(100_319);
     await sendBrief(ownerId, 1);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
@@ -353,7 +353,7 @@ describe("a reset after the connected Turn left the Inbox", () => {
 
 describe("the ignored Outcome", () => {
   it("records ignored at the end of the window with no model call, once, even when the alarm runs twice", async () => {
-    const ownerId = await ownerWithBrief(9810);
+    const ownerId = await ownerWithBrief(100_321);
     await sendBrief(ownerId, 1);
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
@@ -382,10 +382,10 @@ describe("the ignored Outcome", () => {
   });
 
   it("does not record ignored for a message that was connected", async () => {
-    const ownerId = await ownerWithBrief(9811);
+    const ownerId = await ownerWithBrief(100_322);
     await sendBrief(ownerId, 1);
     scriptModel([{ say: "Sure" }]);
-    await ownerWrites(9811, "ok");
+    await ownerWrites(100_322, "ok");
     await vi.waitFor(async () =>
       expect(await outcomeOf(ownerId)).toBe("replied")
     );
@@ -404,7 +404,7 @@ describe("the ignored Outcome", () => {
   });
 
   it("shows the recent Outcomes of an Open Loop to the next proactive Turn", async () => {
-    const ownerId = await ownerWithBrief(9812);
+    const ownerId = await ownerWithBrief(100_323);
     await keepOpenLoop(ownerId, "Renew the passport");
     await sendBrief(ownerId, 1);
     await runInDurableObject(

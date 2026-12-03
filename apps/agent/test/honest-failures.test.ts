@@ -90,10 +90,10 @@ beforeEach(() => {
 
 describe("Honest failures", () => {
   it("sends one honest message and records the failed Turn with its reason after the model fails 3 times", async () => {
-    const ownerId = await addOwner(7001);
+    const ownerId = await addOwner(100_046);
     failModel(3);
 
-    await telegramWebhook(textUpdate({ fromUserId: 7001, text: "hello" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_046, text: "hello" }));
     await advanceUntil(async () =>
       expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
     );
@@ -116,10 +116,10 @@ describe("Honest failures", () => {
   });
 
   it("answers normally when the model fails fewer than 3 times", async () => {
-    const ownerId = await addOwner(7002);
+    const ownerId = await addOwner(100_047);
     failModel(2);
 
-    await telegramWebhook(textUpdate({ fromUserId: 7002, text: "retry" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_047, text: "retry" }));
     await advanceUntil(async () =>
       expect(await stateOfOnlyEvent(ownerId)).toBe("done")
     );
@@ -130,11 +130,11 @@ describe("Honest failures", () => {
   });
 
   it("sends the honest message once and never records it as sent when Telegram does not confirm it", async () => {
-    const ownerId = await addOwner(7003);
+    const ownerId = await addOwner(100_048);
     failModel(3);
     fakeTelegram.answerWith("refuse");
 
-    await telegramWebhook(textUpdate({ fromUserId: 7003, text: "refused" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_048, text: "refused" }));
     await advanceUntil(async () =>
       expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
     );
@@ -151,9 +151,9 @@ describe("Honest failures", () => {
   });
 
   it("keeps the Event failed when the Turn stopped after the honest message was confirmed", async () => {
-    const ownerId = await addOwner(7005);
+    const ownerId = await addOwner(100_050);
 
-    await interruptedWith(ownerId, 7005, (eventId) => [
+    await interruptedWith(ownerId, 100_050, (eventId) => [
       {
         _tag: "TurnFailed",
         eventId,
@@ -169,9 +169,9 @@ describe("Honest failures", () => {
   });
 
   it("records an unconfirmed honest message and does not send it again when the Turn stopped after the send started", async () => {
-    const ownerId = await addOwner(7007);
+    const ownerId = await addOwner(100_052);
 
-    await interruptedWith(ownerId, 7007, (eventId) => [
+    await interruptedWith(ownerId, 100_052, (eventId) => [
       {
         _tag: "TurnFailed",
         eventId,
@@ -191,9 +191,9 @@ describe("Honest failures", () => {
   });
 
   it("sends the honest message once when the Turn stopped after recording the failure", async () => {
-    const ownerId = await addOwner(7004);
+    const ownerId = await addOwner(100_049);
 
-    await interruptedWith(ownerId, 7004, (eventId) => [
+    await interruptedWith(ownerId, 100_049, (eventId) => [
       {
         _tag: "TurnFailed",
         eventId,
@@ -209,10 +209,10 @@ describe("Honest failures", () => {
   });
 
   it("records a failed Turn with the reason when Telegram refuses a normal reply", async () => {
-    const ownerId = await addOwner(7006);
+    const ownerId = await addOwner(100_051);
     fakeTelegram.answerWith("refuse");
 
-    await telegramWebhook(textUpdate({ fromUserId: 7006, text: "refused" }));
+    await telegramWebhook(textUpdate({ fromUserId: 100_051, text: "refused" }));
     await vi.waitFor(async () =>
       expect(await stateOfOnlyEvent(ownerId)).toBe("failed")
     );

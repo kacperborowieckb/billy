@@ -269,7 +269,7 @@ The workspace `verify` script runs `pnpm verify:static` and then `pnpm test`. In
 | `pnpm control map --check` | The [Feature Map](agent-feature-map.md) matches the Edge route table in `src/edge/routes.ts`. |
 | `pnpm test` | The behavior tests pass (see below). |
 | `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). |
-| `pnpm control bundle` | The Worker builds with a dry run and is below the Workers size limit. |
+| `pnpm control bundle` | The Worker builds with a dry run and is below the Workers size limit. It removes its work directory in the temp directory, also when a wrangler step fails. |
 
 After a change to a table schema, run `pnpm --filter @repo/agent migrations:generate` and commit the new migration files.
 
@@ -281,12 +281,12 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 
 Vitest runs three projects.
 
-- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. Each test file gets isolated storage.
+- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance, so they share Durable Object storage, D1 rows, and Owners.
 - `unit`: tests in `test/unit/` run in Node.
 - They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper.
 - A `.sql` import loads as its text, as in the Worker.
 - Put a new test here when it can run in Node.
-- Each `worker` test file starts its own Miniflare.
+- Each Vitest worker of the `worker` project starts one Miniflare, and the test files that it runs share it.
 - It also loads the whole Worker module graph, which uses about 2.5 seconds of CPU.
 - A `unit` test file uses almost no time.
 - The start cost of the `worker` files is most of the time of the `Verify` job.
@@ -301,7 +301,9 @@ Which project a test belongs to:
 - A new `worker` file is for a new area only.
 - Two files that cover one area and share their helpers are one file.
 - Keep a file below about 1500 lines, so that the four CI shards stay balanced.
-- A test creates its own Owner and asserts only on the data of that Owner, never on global counts of rows. Then the files do not depend on each other, which is the condition for `isolate: false` (it would cut the cost of a file to about 1 second, and it fails today because of shared state).
+- A test creates its own Owner and asserts only on the data of that Owner, never on global counts of rows. The `worker` project runs with `isolate: false`, which saves about 2.4 seconds of CPU for each file after the first in a Vitest worker (measured in #523: 8 files in one worker, 37.8 s of CPU and 41.5 s wall with isolation, 18.4 s and 23.8 s without).
+- Each Telegram user id is used by one test of one file. A second `addOwner` with the same id throws an error that names the id. Give a new test a new id, and take ids for tests that run in a table (`it.each`) from the table row. Use `newTelegramUserId()` of `test/mcp-oauth-flow.ts` when the number does not matter: it gives each test file its own block.
+- The test log hides the Effect log records of the expected MCP messages (`expectedLogMessages` in `vitest.config.mts`). It still shows the other records, for example `Failed Turn`. A test that asserts a log line spies on `console.log` itself, as `test/mcp-oauth-callback.test.ts` does. The fake OAuth endpoints read a form body with `formOf` (`control/request-form.ts`), because `request.text()` on a form body makes workerd print a warning for each request.
 - A test that waits for a Quiet Gap, a retry delay, or a timeout uses the fake clock (`test/fake-clock.ts`) or a configured short value, never a real wait.
 - A check must still fail when its behavior is broken. Before you delete or move a test, name the test that still covers the behavior.
 
