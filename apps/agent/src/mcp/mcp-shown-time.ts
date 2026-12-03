@@ -43,43 +43,22 @@ export interface TimeSettings {
 }
 
 const dateTextOf = ({ year, month, day }: WallClock) => {
-  const weekday =
-    weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  return `${weekday ?? ""} ${day} ${months[month - 1] ?? ""}`;
+  const { weekDay } = DateTime.toPartsUtc(
+    DateTime.makeUnsafe({ year, month, day })
+  );
+  return `${weekdays[weekDay] ?? ""} ${day} ${months[month - 1] ?? ""}`;
 };
 
-const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-const zoneFormatOf = (zoneId: string) => {
-  const known = zoneFormats.get(zoneId);
-  if (known !== undefined) {
-    return known;
-  }
-  const format = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zoneId,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  zoneFormats.set(zoneId, format);
-  return format;
-};
-
-const wallClockInZone = (epochMillis: number, zoneId: string): WallClock => {
-  const parts = zoneFormatOf(zoneId).formatToParts(epochMillis);
-  const numberOf = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value);
-  const text = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return {
-    year: numberOf("year"),
-    month: numberOf("month"),
-    day: numberOf("day"),
-    time: `${text("hour")}:${text("minute")}`,
-  };
+const wallClockInZone = (
+  instant: DateTime.Utc,
+  zone: DateTime.TimeZone
+): WallClock => {
+  const { year, month, day, hour, minute } = DateTime.toParts(
+    DateTime.setZone(instant, zone)
+  );
+  return { year, month, day, time: `${twoDigits(hour)}:${twoDigits(minute)}` };
 };
 
 const clockOfInput = (groups: Record<string, string | undefined>) => ({
@@ -92,14 +71,11 @@ const clockOfInput = (groups: Record<string, string | undefined>) => ({
       : `${groups["hour"]}:${groups["minute"]}`,
 });
 
-const isRealDate = ({ year, month, day }: WallClock) => {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-};
+const isRealDate = ({ year, month, day }: WallClock) =>
+  Option.exists(DateTime.make({ year, month, day }), (date) => {
+    const parts = DateTime.toPartsUtc(date);
+    return parts.year === year && parts.month === month && parts.day === day;
+  });
 
 const shownZoneName = (zoneName: unknown) => {
   const text = typeof zoneName === "string" ? zoneName.trim() : "";
@@ -158,10 +134,10 @@ const shownOfInput = (
       label: asked,
     };
   }
-  const epochMillis = Date.parse(
+  const instant = DateTime.make(
     `${groups["year"]}-${groups["month"]}-${groups["day"]}T${clock.time}:00${offset}`
   );
-  if (Number.isNaN(epochMillis)) {
+  if (Option.isNone(instant)) {
     return undefined;
   }
   const shownZone = Option.isSome(named) ? named : ownerZone;
@@ -173,7 +149,7 @@ const shownOfInput = (
     };
   }
   return shownInZone(
-    wallClockInZone(epochMillis, DateTime.zoneToString(shownZone.value)),
+    wallClockInZone(instant.value, shownZone.value),
     shownZone.value,
     ownerZone
   );

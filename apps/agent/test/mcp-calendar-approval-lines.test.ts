@@ -464,7 +464,7 @@ const gymShortLine = 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00';
 describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
   it("shows in the Approval message, and keeps the summary of today for the model, the Conversation, and the Journal", async () => {
     const { ownerId, approval } = await askForCall(
-      100_101,
+      100_601,
       calendarCall("create_event", guestGymArguments)
     );
 
@@ -472,12 +472,12 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
     expect(approval.summary).toBe(guestGymLongLine);
     expect(readCalls()).toEqual([]);
     scriptModel([{ say: "It still waits." }]);
-    await say(100_101, "what waits for me?", fakeTelegram.sent.length);
+    await say(100_601, "what waits for me?", fakeTelegram.sent.length);
     expect(everyPrompt()).toContain("create event");
     expect(everyPrompt()).not.toContain("Thu 3 Dec");
     scriptModel([{ say: "It is done." }]);
     const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(100_101, approval);
+    await pressApprove(100_601, approval);
     await waitForSentAfter(sentBefore);
 
     expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
@@ -486,13 +486,16 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
     expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
       "pending_approvals.short_line",
     ]);
-    expect(await columnsHolding(ownerId, guestGymLongLine)).toContain(
-      "pending_approvals.summary"
+    expect(await columnsHolding(ownerId, guestGymLongLine)).toEqual([
+      "pending_approvals.summary",
+    ]);
+    expect(everyPrompt()).toContain(
+      JSON.stringify(guestGymLongLine).slice(1, -1)
     );
   });
 
   it("shows in the action lines of a Proposal and in their state after a run", async () => {
-    const userId = 100_102;
+    const userId = 100_602;
     const ownerId = await ownerWithConnection(
       userId,
       calendarCatalogEntry.catalogId

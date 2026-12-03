@@ -200,24 +200,41 @@ const templateProblemsOf = ({
   return problems;
 };
 
-const shownPathsOfTemplate = (template: string) =>
-  new Set(
-    placeholdersOf(template).flatMap((placeholder) => {
-      const parsed = parsedSummaryPlaceholder(placeholder);
-      return parsed === undefined ? [] : shownPathsOf(parsed);
-    })
-  );
+const shownSlotsOf = (template: string) =>
+  placeholdersOf(template).flatMap((placeholder) => {
+    const parsed = parsedSummaryPlaceholder(placeholder);
+    if (parsed === undefined) {
+      return [];
+    }
+    return parsed._tag === "Range"
+      ? [[parsed.from], [parsed.to]]
+      : [shownPathsOf(parsed)];
+  });
 
 const leftOutPathsOf = (summary: string, shortSummary: string) => {
-  const shortPaths = shownPathsOfTemplate(shortSummary);
-  return [
-    ...new Set(
-      placeholdersOf(summary).flatMap((placeholder) => {
-        const parsed = parsedSummaryPlaceholder(placeholder);
-        return parsed?._tag === "Values" ? parsed.paths : [];
-      })
-    ),
-  ].filter((path) => !shortPaths.has(path));
+  const slots = shownSlotsOf(shortSummary).map((paths) => ({
+    paths,
+    used: false,
+  }));
+  return placeholdersOf(summary).flatMap((placeholder) => {
+    const parsed = parsedSummaryPlaceholder(placeholder);
+    if (parsed?._tag !== "Values") {
+      return [];
+    }
+    const { paths } = parsed;
+    const slot = slots.find(
+      (candidate) =>
+        !candidate.used && paths.every((path) => candidate.paths.includes(path))
+    );
+    if (slot !== undefined) {
+      slot.used = true;
+      return [];
+    }
+    const missing = paths.filter(
+      (path) => !slots.some((candidate) => candidate.paths.includes(path))
+    );
+    return missing.length === 0 ? [paths.join("|")] : missing;
+  });
 };
 
 const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {

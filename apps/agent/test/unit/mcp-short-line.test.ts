@@ -302,6 +302,21 @@ describe("the short forms of the catalog check", () => {
     ]);
   });
 
+  it("refuses a short form that shows only one of two arguments in one placeholder", () => {
+    expect(
+      problemsOf({ summary: "make {a} and {b}", shortSummary: "make {a|b}" })
+    ).toEqual([expect.stringContaining("leaves out the argument b")]);
+  });
+
+  it("refuses a short form that shows one argument for two placeholders", () => {
+    expect(
+      problemsOf({
+        summary: "make {a} twice {a}",
+        shortSummary: "make {a}",
+      })
+    ).toEqual([expect.stringContaining("leaves out the argument a")]);
+  });
+
   it("refuses a short form with no summary template", () => {
     expect(problemsOf({ shortSummary: "make {title}" })).toEqual([
       expect.stringContaining("which has no summary template"),
