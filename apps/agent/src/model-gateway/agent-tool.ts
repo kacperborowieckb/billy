@@ -1,6 +1,6 @@
 import { asSchema, jsonSchema, tool } from "ai";
 import type { FlexibleSchema, JSONSchema7, JSONValue, Tool } from "ai";
-import { Data, Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
@@ -36,15 +36,9 @@ import type { InputFollowUp } from "./input-follow-up.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
+import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
-
-export class ToolFailed extends Data.TaggedError("ToolFailed")<{
-  readonly message: string;
-  readonly unconfirmed?: true;
-}> {}
-
-export const unexpectedToolFailureMessage = "The tool failed unexpectedly";
 
 export type RunToolEffect = <Output>(
   effect: Effect.Effect<Output, ToolFailed>
@@ -183,6 +177,8 @@ const replacedInputOf =
     choice !== undefined && choice.isInput(input)
       ? choice.of(input)
       : Effect.succeed(input);
+
+export { ToolFailed, unexpectedToolFailureMessage };
 
 export type {
   AnsweredServerQuestion,

@@ -251,7 +251,10 @@ export const undoReceiptItemTool = (
           )
         );
         if (!done) {
-          return yield* new ToolFailed({ message: changedSinceMessage });
+          return yield* new ToolFailed({
+            message: changedSinceMessage,
+            reasonForOwner: "The change was changed again after it was made",
+          });
         }
         yield* services.undos
           .markUndone(recorded.value.itemSequence)

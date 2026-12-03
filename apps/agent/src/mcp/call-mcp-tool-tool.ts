@@ -91,11 +91,14 @@ const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
 const refusal = (message: string) => Effect.fail(new ToolFailed({ message }));
 
 const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
-  refusal(
-    ownerApproval === undefined
-      ? definitionChangedNotice
-      : approvedToolUnconfirmedReason
-  );
+  ownerApproval === undefined
+    ? refusal(definitionChangedNotice)
+    : Effect.fail(
+        new ToolFailed({
+          message: approvedToolUnconfirmedReason,
+          reasonForOwner: approvedToolUnconfirmedReason,
+        })
+      );
 
 const statusOf = (outcome: McpCallOutcome): McpCallStatus => {
   switch (outcome._tag) {

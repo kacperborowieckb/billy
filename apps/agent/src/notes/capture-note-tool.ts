@@ -214,6 +214,7 @@ export const captureNoteTool = (
         ) {
           return yield* new ToolFailed({
             message: noteChangedSinceKeptMessage,
+            reasonForOwner: "The Note changed after this was offered",
           });
         }
         return {
