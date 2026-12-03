@@ -806,6 +806,7 @@
         "A message that starts with 'follow up: ' makes the fake model set a follow-up with a prompt of the model for the next minute, whose run tries to close the Open Loop, and an Open Loop with the text 'next check: <words>' makes the Brief set a follow-up and answer with the stored prompt (fake-follow-up).",
         "A message that starts with 'learn: ', 'rule: ', or 'forget rule: ' makes the fake model call learn_style, and the fake style writer then saves a habit, saves a rule of the Owner, or removes the style rule with that text, and 'rules?' answers with each style rule and its source.",
         "failures prints the failed Turns of an Owner through an Operator route, with no Owner text.",
+        "request pairs a reply with its input by the Delivery of the Owner message that an Operator route reads from the Journal, not by a quote or a guess; request --reply-to-previous-reply sends the last message as a reply to the agent's earlier text reply.",
         "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
         "migrations generate runs Drizzle Kit and formats the generated files.",
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",

@@ -9,6 +9,7 @@ import {
   handleAddMcpConnection,
   handleAddOwner,
   handleListFailedTurns,
+  handleReadDelivery,
   handleReadTrace,
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
@@ -25,6 +26,7 @@ const handlers: Record<
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
   "GET /operator/failures": handleListFailedTurns,
+  "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "POST /operator/mcp-connections": handleAddMcpConnection,
   "POST /operator/mcp-connections/refresh": handleRefreshMcpConnection,

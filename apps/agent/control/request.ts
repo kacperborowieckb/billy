@@ -1,20 +1,20 @@
 import { Clock, Data, Effect, Option } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
+import type { DeliveryOfOwnerMessage } from "../src/edge/operator-contract.ts";
 import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
 import {
-  answeredWithoutText,
   renderAnswerWithoutText,
   renderChatActions,
 } from "./answer-without-text.ts";
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
+import { partitionByDelivery, settledDelivery } from "./delivery.ts";
 import { readFailures, renderFailures } from "./failures.ts";
-import { withoutBurstLabel } from "./fake-completion.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
@@ -23,8 +23,8 @@ import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
 import type { NumberedMessage } from "./message-groups.ts";
+import { NoReplyToReplyTo } from "./no-reply-to-reply-to.ts";
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
-import { selectReplyTo } from "./reply-selection.ts";
 import { sendTelegramUpdate } from "./telegram-update.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
@@ -37,7 +37,7 @@ const workerMainOf = (expireApprovals: boolean | undefined) =>
     ? { main: "control/short-approval-expiry-worker.ts" }
     : {};
 const replyTimeout = "30 seconds";
-const nextPartTimeout = "1 second";
+const arrivedMessageTimeout = "50 millis";
 const laterMessageTimeout = "100 seconds";
 
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
@@ -52,6 +52,53 @@ const laterMcpCallLines = (
         `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
       ]
     : [];
+
+const arrivedTelegramMessages = Effect.fnUntraced(
+  function* arrivedTelegramMessages(take: Effect.Effect<FakeTelegramMessage>) {
+    const arrived: FakeTelegramMessage[] = [];
+    for (;;) {
+      const next = yield* take.pipe(
+        Effect.timeoutOption(arrivedMessageTimeout)
+      );
+      if (Option.isNone(next)) {
+        return arrived;
+      }
+      arrived.push(next.value);
+    }
+  }
+);
+
+const previousReplyOrFail = (messageId: number | undefined) =>
+  messageId === undefined
+    ? Effect.fail(
+        new NoReplyToReplyTo({
+          message:
+            "--reply-to-previous-reply needs a text reply to an earlier message. Send an earlier message with --message, without --burst, and let the agent answer it with text.",
+        })
+      )
+    : Effect.succeed(messageId);
+
+const groupToSend = Effect.fnUntraced(function* groupToSend({
+  group,
+  repliesToPreviousReply,
+  previousReplyMessageId,
+}: {
+  readonly group: readonly NumberedMessage[];
+  readonly repliesToPreviousReply: boolean;
+  readonly previousReplyMessageId: number | undefined;
+}) {
+  return repliesToPreviousReply
+    ? withReplyTo(group, yield* previousReplyOrFail(previousReplyMessageId))
+    : group;
+});
+
+const withReplyTo = (
+  group: readonly NumberedMessage[],
+  repliesToMessageId: number
+) =>
+  group.map((sent, index) =>
+    index === group.length - 1 ? { ...sent, repliesToMessageId } : sent
+  );
 
 const collapseWhitespace = (text: string) => text.replaceAll(/\s+/gu, " ");
 
@@ -79,6 +126,25 @@ export class ReplyMissing extends Data.TaggedError("ReplyMissing")<{
   }
 }
 
+const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
+  delivery,
+  contains,
+  notTakenAsReply,
+  ...answer
+}: Omit<Parameters<typeof renderAnswerWithoutText>[0], "outcome"> & {
+  readonly delivery: DeliveryOfOwnerMessage;
+  readonly contains: string | undefined;
+  readonly notTakenAsReply: readonly string[];
+}) {
+  const lines = renderAnswerWithoutText({
+    ...answer,
+    outcome: delivery.outcome,
+  });
+  return lines === undefined
+    ? yield* new ReplyMissing({ contains, reply: "", notTakenAsReply })
+    : lines;
+});
+
 const sendMessages = Effect.fnUntraced(function* sendMessages(
   workerUrl: URL,
   webhookSecret: string,
@@ -96,10 +162,15 @@ const sendMessages = Effect.fnUntraced(function* sendMessages(
         userId: sampleTelegramUserId,
         text: sent.text,
         forwardedFrom: sent.forwardedFrom,
+        repliesToMessageId: sent.repliesToMessageId,
       },
     });
     lines.push(
-      `Webhook answered ${webhook.status} for the message "${sent.text}"`
+      `Webhook answered ${webhook.status} for the message "${sent.text}"${
+        sent.repliesToMessageId === undefined
+          ? ""
+          : `, a reply to message ${sent.repliesToMessageId}`
+      }`
     );
   }
   yield* checkBurstSend({
@@ -151,6 +222,7 @@ export const requestReply = ({
   expireApprovals,
   failures = false,
   forward,
+  replyToPreviousReply = false,
   reviewAnswers = [],
 }: {
   readonly messages: readonly string[];
@@ -163,6 +235,7 @@ export const requestReply = ({
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
   readonly forward?: string | undefined;
+  readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
 }) =>
   Effect.gen(function* requestReplyEffect() {
@@ -204,11 +277,16 @@ export const requestReply = ({
     rewordToolsWhen(mcpReworded, fakeMcp);
 
     let replyParts: readonly string[] = [];
+    let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
-    for (const group of messageGroups({ messages, burst, forward })) {
-      const callsBefore = fakes.modelCalls().length;
-      const callsForMessage = () => fakes.modelCalls().slice(callsBefore);
-      const requestsBefore = fakes.modelRequestOwnerTexts().length;
+    const groups = messageGroups({ messages, burst, forward });
+    for (const [groupIndex, unrepliedGroup] of groups.entries()) {
+      const group = yield* groupToSend({
+        group: unrepliedGroup,
+        repliesToPreviousReply:
+          replyToPreviousReply && groupIndex === groups.length - 1,
+        previousReplyMessageId,
+      });
       const chatActionsBefore = fakes.chatActions().length;
       const editsBefore = fakes.edits().length;
       lines.push(
@@ -219,53 +297,35 @@ export const requestReply = ({
         continue;
       }
       const message = newest.text;
-      const selection = yield* selectReplyTo({
-        inputMessageId: newest.messageId,
-        take: (timeout) =>
-          fakes.nextTelegramMessage.pipe(Effect.timeoutOption(timeout)),
-        firstReplyTimeout: replyTimeout,
-        nextPartTimeout,
-        replyTurnCalledModel: Effect.sync(() =>
-          fakes
-            .modelRequestOwnerTexts()
-            .slice(requestsBefore)
-            .some(
-              (ownerText) =>
-                ownerText === message ||
-                withoutBurstLabel(ownerText) === message
-            )
-        ),
-        answeredWithoutText: Effect.sync(() =>
-          answeredWithoutText({
-            calls: callsForMessage(),
-            message,
-            reactions: fakes.reactions(),
-            messageId: newest.messageId,
-          })
-        ),
+      const delivery = yield* settledDelivery({
+        workerUrl: url.origin,
+        token: secrets.OPERATOR_TOKEN,
+        ownerId: owner.ownerId,
+        messageId: newest.messageId,
+        timeout: replyTimeout,
       });
+      const selection = partitionByDelivery(
+        yield* arrivedTelegramMessages(fakes.nextTelegramMessage),
+        delivery.channelMessageIds
+      );
       unprompted.push(...selection.unprompted);
-      const [sent] = selection.replyParts;
+      const [sent] = selection.delivered;
       if (sent === undefined) {
-        const withoutText = renderAnswerWithoutText({
-          calls: callsForMessage(),
+        const withoutText = yield* linesWithoutText({
+          delivery,
           message,
-          reactions: fakes.reactions(),
           messageId: newest.messageId,
+          reactions: fakes.reactions(),
           chatActions: fakes.chatActions().slice(chatActionsBefore),
+          contains,
+          notTakenAsReply: selection.unprompted.map((part) => part.text),
         });
-        if (withoutText === undefined) {
-          return yield* new ReplyMissing({
-            contains,
-            reply: "",
-            notTakenAsReply: selection.unprompted.map((part) => part.text),
-          });
-        }
         replyParts = [];
         lines.push(...withoutText);
         continue;
       }
-      replyParts = selection.replyParts.map((part) => part.text);
+      previousReplyMessageId = sent.messageId;
+      replyParts = selection.delivered.map((part) => part.text);
       lines.push(
         renderChatActions(
           fakes.chatActions().slice(chatActionsBefore, sent.chatActionsBefore)

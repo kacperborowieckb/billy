@@ -38,6 +38,7 @@ import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { burstWaitOf } from "./burst-wait.ts";
+import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
@@ -190,6 +191,12 @@ export class PersonalAgent extends Agent<Env> {
 
   async traceSkeleton(sequence: number) {
     return await this.runtime.runPromise(traceSkeletonFor(sequence));
+  }
+
+  async deliveryOfOwnerMessage(channelMessageId: string) {
+    return await this.runtime.runPromise(
+      deliveryOfOwnerMessage(channelMessageId)
+    );
   }
 
   async failedTurns(since: string | undefined) {

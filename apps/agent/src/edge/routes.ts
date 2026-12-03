@@ -22,6 +22,13 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/operator/deliveries",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads the Delivery of one Owner message (query ownerId and message, a Channel message id) from the Journal of its Turn. It answers pending while the Turn runs. After that it gives the outcome (replied, reacted, silent, or none) and the Channel message ids of the replies that the Turn sent. It holds no text of the Owner and no text of a reply.",
+  },
+  {
+    method: "GET",
     path: "/operator/traces",
     access: "Operator token as Authorization: Bearer",
     purpose:

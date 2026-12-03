@@ -5,6 +5,7 @@ export interface NumberedMessage {
   readonly updateId: number;
   readonly messageId: number;
   readonly forwardedFrom?: string;
+  readonly repliesToMessageId?: number | undefined;
 }
 
 interface SentTexts {

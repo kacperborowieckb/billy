@@ -114,3 +114,15 @@ export const TraceSkeletonSchema = Schema.Struct({
 });
 
 export type TraceSkeletonAnswer = typeof TraceSkeletonSchema.Type;
+
+export const DeliveryOfOwnerMessageRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  message: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+export const DeliveryOfOwnerMessageSchema = Schema.Struct({
+  outcome: Schema.Literals(["pending", "replied", "reacted", "silent", "none"]),
+  channelMessageIds: Schema.Array(Schema.String),
+});
+
+export type DeliveryOfOwnerMessage = typeof DeliveryOfOwnerMessageSchema.Type;

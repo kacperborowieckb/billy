@@ -202,6 +202,12 @@ const request = Command.make(
       ),
       Flag.optional
     ),
+    replyToPreviousReply: Flag.Boolean("reply-to-previous-reply").pipe(
+      Flag.withDescription(
+        "Send the last message as a reply to the first text message that the agent sent for the message before it, so the Telegram update has reply_to_message. It needs an earlier message that the agent answers with text, and no --burst."
+      ),
+      Flag.withDefault(false)
+    ),
     review: Flag.Literals("review", scriptedReviewChoices).pipe(
       Flag.withDescription(
         "The answer of the fake reviewer to the next review. Repeat the flag, one for each review in order. After the last one, the fake reviewer uses its default answer."
@@ -245,6 +251,7 @@ const request = Command.make(
     waitForLaterMessage,
     burst,
     forward,
+    replyToPreviousReply,
     mcp,
     mcpReworded,
     approve,
@@ -258,6 +265,7 @@ const request = Command.make(
       expireApprovals,
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
+      replyToPreviousReply,
       contains: Option.getOrUndefined(contains),
       waitForLaterMessage,
       burst,

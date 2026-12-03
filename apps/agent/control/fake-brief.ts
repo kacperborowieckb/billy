@@ -73,6 +73,20 @@ export const fakeBriefMoveMessage = (
 
 const expiredApprovalLine = /^- \S+: (?<tool>.+), expired /u;
 
+const openLoopsHeading = "The Open Loops in reach (";
+
+const openLoopLinesOf = (systemText: string) => {
+  const headingIndex = systemText.indexOf(openLoopsHeading);
+  if (headingIndex === -1) {
+    return [];
+  }
+  const [, ...lines] = systemText.slice(headingIndex).split("\n");
+  const blankLineIndex = lines.indexOf("");
+  const section =
+    blankLineIndex === -1 ? lines : lines.slice(0, blankLineIndex);
+  return section.filter((line) => line.startsWith("- "));
+};
+
 const briefSummaryOf = (systemText: string, openLoopCount: number) => {
   const expiredTools = systemText
     .split("\n")
@@ -89,9 +103,7 @@ export const fakeBriefMessage = (
   systemText: string,
   toolResult: string | undefined
 ) => {
-  const openLoops = systemText
-    .split("\n")
-    .filter((line) => /^- \S+ \(/u.test(line));
+  const openLoops = openLoopLinesOf(systemText);
   const offering = openLoops.find((line) => line.includes(fakeOfferPrefix));
   if (offering !== undefined) {
     return fakeOfferMessage(
