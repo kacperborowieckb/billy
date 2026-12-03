@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -29,6 +31,41 @@ const requireGateFilesFromMain = () => {
 
 const readHeadCommit = (pr) =>
   readGitHub(["pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid"]);
+
+const requireHeadContainsMain = (pr, commit) => {
+  const commitsBehind = Number(
+    readGitHub([
+      "api",
+      `repos/{owner}/{repo}/compare/main...${commit}`,
+      "--jq",
+      ".behind_by",
+    ])
+  );
+  assert.equal(
+    commitsBehind,
+    0,
+    `Not merged: #${pr} is ${commitsBehind} commits behind main, so Verify did not test the merge result. Rebase the branch onto main, push, and wait for Verify.`
+  );
+};
+
+const takeMergeLock = () => {
+  const lock = nodePath.resolve(
+    repository,
+    readGit(["rev-parse", "--git-common-dir"]),
+    "merge-pr.lock"
+  );
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    assert.notEqual(
+      error.code,
+      "EEXIST",
+      `Not merged: another run of this script holds ${lock}. Run the script again when it finishes. Remove the folder only when no run is active.`
+    );
+    throw error;
+  }
+  return () => rmSync(lock, { recursive: true });
+};
 
 const requireReadyToMerge = (pr, risk) => {
   const gate = spawnSync(
@@ -95,16 +132,22 @@ const {
 if (risk !== "low") {
   requireFinishedReview(headCommit);
 }
-execFileSync(
-  program,
-  [
-    ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
-    "--delete-branch=false",
-    "--match-head-commit",
-    headCommit,
-  ],
-  { cwd: repository, stdio: "inherit" }
-);
+const releaseMergeLock = takeMergeLock();
+try {
+  requireHeadContainsMain(pr, headCommit);
+  execFileSync(
+    program,
+    [
+      ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
+      "--delete-branch=false",
+      "--match-head-commit",
+      headCommit,
+    ],
+    { cwd: repository, stdio: "inherit" }
+  );
+} finally {
+  releaseMergeLock();
+}
 process.stdout.write(
   `Merge command finished for #${pr} at head ${headCommit}\n`
 );

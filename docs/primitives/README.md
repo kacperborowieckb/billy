@@ -6,6 +6,8 @@ For each primitive, record `id`, `purpose`, `roots`, and `docs`. Use a unique st
 
 Write `purpose` as a list of strings, with one sentence in each string. Then two changes to different rules of one primitive do not edit the same line.
 
+A Git merge driver (`tools/merge-catalog.mjs`, set by `pnpm install`) merges `catalog.json` by primitive and by list item, so two changes that add different sentences, roots, or docs to one primitive merge with no conflict. It stops with a conflict when both sides change one list and either side removes or edits an item, and when one side removes a primitive that the other side changed. Run `pnpm install` once in a clone to set the driver.
+
 Every workspace with a `package.json` must be covered by at least one primitive's roots. A root can name the workspace itself or an implementation path within it. Split entries when the code has distinct interfaces worth finding separately. Do not create a package for each entry.
 
 The agent that adds or reshapes a primitive updates the catalog in the same change. When it adds an area doc, or adds or supersedes a decision record, it updates affected `docs` lists. Remove entries when their implementation is removed.
