@@ -226,7 +226,7 @@ const leftOutPathsOf = (summary: string, shortSummary: string) => {
       (candidate) =>
         !candidate.used &&
         candidate.paths.length === paths.length &&
-        paths.every((path) => candidate.paths.includes(path))
+        paths.every((path, index) => candidate.paths[index] === path)
     );
     if (slot !== undefined) {
       slot.used = true;

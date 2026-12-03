@@ -332,6 +332,12 @@ describe("the short forms of the catalog check", () => {
     ).toEqual([expect.stringContaining("leaves out the argument a")]);
   });
 
+  it("refuses a short form that takes the options of a placeholder in another order", () => {
+    expect(
+      problemsOf({ summary: "make {a|b}", shortSummary: "make {b|a}" })
+    ).toEqual([expect.stringContaining("leaves out the argument a|b")]);
+  });
+
   it("refuses a short form that shows one argument for two placeholders", () => {
     expect(
       problemsOf({
