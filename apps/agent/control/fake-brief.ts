@@ -1,6 +1,5 @@
 import { Option, Schema } from "effect";
 
-import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fakeNextCheck, fakeNextCheckPrefix } from "./fake-follow-up.ts";
 import { fakeOfferMessage, fakeOfferPrefix } from "./fake-offer.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
@@ -15,6 +14,8 @@ const ListedSchedulesSchema = Schema.fromJsonString(
     schedules: Schema.Array(
       Schema.Struct({
         scheduleId: Schema.String,
+        setBy: Schema.String,
+        openLoopIds: Schema.Array(Schema.String),
         action: Schema.Struct({ prompt: Schema.optionalKey(Schema.String) }),
       })
     ),
@@ -52,7 +53,10 @@ export const fakeBriefMoveMessage = (
   }
   const brief = decodeListed(toolResult).pipe(
     Option.flatMapNullishOr(({ schedules }) =>
-      schedules.find(({ action }) => action.prompt === briefPrompt)
+      schedules.find(
+        ({ setBy, openLoopIds }) =>
+          setBy === "agent" && openLoopIds.length === 0
+      )
     )
   );
   if (Option.isSome(brief)) {
