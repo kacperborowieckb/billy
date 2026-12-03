@@ -1,6 +1,7 @@
-import { Clock, Data, Effect, Option } from "effect";
+import { Clock, Effect } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { DeliveryOfOwnerMessage } from "../src/edge/operator-contract.ts";
 import {
   secondTestMcpCatalogId,
@@ -13,18 +14,26 @@ import {
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
+import { compactionCallsOf, waitForCompaction } from "./compaction-wait.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
-import { readFailures, renderFailures } from "./failures.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
+import { groupToSend, arrivedTelegramMessages } from "./group-to-send.ts";
+import { historyLines } from "./history-lines.ts";
+import { waitForLaterReply } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
 import type { NumberedMessage } from "./message-groups.ts";
-import { NoReplyToReplyTo } from "./no-reply-to-reply-to.ts";
+import {
+  startOperatorMetricSink,
+  renderDataPoints,
+} from "./operator-metric-points.ts";
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
+import { ownerReportLines } from "./owner-report-lines.ts";
+import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 import { sendTelegramUpdate } from "./telegram-update.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
@@ -37,8 +46,6 @@ const workerMainOf = (expireApprovals: boolean | undefined) =>
     ? { main: "control/short-approval-expiry-worker.ts" }
     : {};
 const replyTimeout = "30 seconds";
-const arrivedMessageTimeout = "50 millis";
-const laterMessageTimeout = "100 seconds";
 
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
   `Telegram editMessageText of message ${messageId} with ${buttons.length} buttons: "${text}"`;
@@ -52,79 +59,6 @@ const laterMcpCallLines = (
         `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
       ]
     : [];
-
-const arrivedTelegramMessages = Effect.fnUntraced(
-  function* arrivedTelegramMessages(take: Effect.Effect<FakeTelegramMessage>) {
-    const arrived: FakeTelegramMessage[] = [];
-    for (;;) {
-      const next = yield* take.pipe(
-        Effect.timeoutOption(arrivedMessageTimeout)
-      );
-      if (Option.isNone(next)) {
-        return arrived;
-      }
-      arrived.push(next.value);
-    }
-  }
-);
-
-const previousReplyOrFail = (messageId: number | undefined) =>
-  messageId === undefined
-    ? Effect.fail(
-        new NoReplyToReplyTo({
-          message:
-            "--reply-to-previous-reply needs a text reply to an earlier message. Send an earlier message with --message, without --burst, and let the agent answer it with text.",
-        })
-      )
-    : Effect.succeed(messageId);
-
-const groupToSend = Effect.fnUntraced(function* groupToSend({
-  group,
-  repliesToPreviousReply,
-  previousReplyMessageId,
-}: {
-  readonly group: readonly NumberedMessage[];
-  readonly repliesToPreviousReply: boolean;
-  readonly previousReplyMessageId: number | undefined;
-}) {
-  return repliesToPreviousReply
-    ? withReplyTo(group, yield* previousReplyOrFail(previousReplyMessageId))
-    : group;
-});
-
-const withReplyTo = (
-  group: readonly NumberedMessage[],
-  repliesToMessageId: number
-) =>
-  group.map((sent, index) =>
-    index === group.length - 1 ? { ...sent, repliesToMessageId } : sent
-  );
-
-const collapseWhitespace = (text: string) => text.replaceAll(/\s+/gu, " ");
-
-const replyPartsContain = (parts: readonly string[], contains: string) => {
-  const wanted = collapseWhitespace(contains);
-  return [" ", ""].some((separator) =>
-    collapseWhitespace(parts.join(separator)).includes(wanted)
-  );
-};
-
-export class ReplyMissing extends Data.TaggedError("ReplyMissing")<{
-  readonly contains: string | undefined;
-  readonly reply: string;
-  readonly notTakenAsReply?: readonly string[];
-}> {
-  override get message() {
-    const problem =
-      this.contains === undefined
-        ? `The agent sent no reply. Reply: "${this.reply}"`
-        : `The reply does not contain "${this.contains}". Reply: "${this.reply}"`;
-    return this.notTakenAsReply === undefined ||
-      this.notTakenAsReply.length === 0
-      ? problem
-      : `${problem}. Other messages that the tool did not take as the reply: ${this.notTakenAsReply.map((text) => `"${text}"`).join(", ")}`;
-  }
-}
 
 const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
   delivery,
@@ -180,20 +114,6 @@ const sendMessages = Effect.fnUntraced(function* sendMessages(
   return lines;
 });
 
-const failedTurnLines = Effect.fnUntraced(function* failedTurnLines({
-  shown,
-  ...owner
-}: {
-  readonly shown: boolean;
-  readonly workerUrl: string;
-  readonly token: string;
-  readonly ownerId: string;
-}) {
-  return shown
-    ? [renderFailures(yield* readFailures({ ...owner, since: undefined }))]
-    : [];
-});
-
 const approvalLinesOf = ({
   approve,
   ...request
@@ -221,9 +141,14 @@ export const requestReply = ({
   approve = false,
   expireApprovals,
   failures = false,
+  traces = false,
   forward,
   replyToPreviousReply = false,
   reviewAnswers = [],
+  historyTokens,
+  summaryTokens,
+  modelRequest = false,
+  metrics = false,
 }: {
   readonly messages: readonly string[];
   readonly contains: string | undefined;
@@ -234,16 +159,29 @@ export const requestReply = ({
   readonly approve?: boolean;
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
+  readonly traces?: boolean;
   readonly forward?: string | undefined;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
+  readonly historyTokens?: number | undefined;
+  readonly summaryTokens?: number | undefined;
+  readonly modelRequest?: boolean;
+  readonly metrics?: boolean;
 }) =>
   Effect.gen(function* requestReplyEffect() {
-    const fakes = yield* startLocalFakes({ reviewAnswers });
+    const fakes = yield* startLocalFakes({
+      reviewAnswers,
+      historyTokens,
+      summaryTokens,
+    });
+    const metricSink = metrics ? yield* startOperatorMetricSink() : undefined;
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
       ...workerMainOf(expireApprovals),
+      ...(metricSink === undefined
+        ? {}
+        : { operatorMetricSinkUrl: metricSink.url }),
       vars: {
         TELEGRAM_API_URL: fakes.telegramApiUrl,
         AI_GATEWAY_URL: fakes.aiGatewayUrl,
@@ -280,6 +218,10 @@ export const requestReply = ({
     let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
     const groups = messageGroups({ messages, burst, forward });
+    const compactionExpected =
+      historyTokens !== undefined &&
+      historyTokens > defaultBehaviorConfig.compactionHistoryTokenLimit;
+    let modelCallsBeforeNewestGroup = 0;
     for (const [groupIndex, unrepliedGroup] of groups.entries()) {
       const group = yield* groupToSend({
         group: unrepliedGroup,
@@ -287,6 +229,10 @@ export const requestReply = ({
           replyToPreviousReply && groupIndex === groups.length - 1,
         previousReplyMessageId,
       });
+      modelCallsBeforeNewestGroup = fakes.modelCalls().length;
+      const compactionCallsBefore = compactionCallsOf(
+        fakes.modelCalls()
+      ).length;
       const chatActionsBefore = fakes.chatActions().length;
       const editsBefore = fakes.edits().length;
       lines.push(
@@ -304,6 +250,9 @@ export const requestReply = ({
         messageId: newest.messageId,
         timeout: replyTimeout,
       });
+      if (compactionExpected && groupIndex > 0) {
+        yield* waitForCompaction(fakes.modelCalls, compactionCallsBefore);
+      }
       const selection = partitionByDelivery(
         yield* arrivedTelegramMessages(fakes.nextTelegramMessage),
         delivery.channelMessageIds
@@ -344,8 +293,15 @@ export const requestReply = ({
       );
     }
     lines.push(
-      ...(yield* failedTurnLines({
-        shown: failures,
+      ...historyLines({
+        calls: fakes.modelCalls(),
+        compaction: historyTokens !== undefined,
+        modelRequest,
+        callsBeforeNewestGroup: modelCallsBeforeNewestGroup,
+      }),
+      ...(yield* ownerReportLines({
+        failures,
+        traces,
         workerUrl: url.origin,
         token: secrets.OPERATOR_TOKEN,
         ownerId: owner.ownerId,
@@ -363,46 +319,42 @@ export const requestReply = ({
       mcpCalls: () => fakeMcp?.calls() ?? [],
       edits: fakes.edits,
     });
+    const metricLines = Effect.gen(function* metricLinesEffect() {
+      return metricSink === undefined
+        ? []
+        : renderDataPoints(yield* metricSink.writtenPoints());
+    });
     if (contains === undefined) {
-      lines.push(...(yield* approvalLines));
-      for (const call of fakes.modelCalls()) {
-        lines.push(aiGatewayCallLine(call));
-      }
       lines.push(
+        ...(yield* approvalLines),
+        ...fakes.modelCalls().map(aiGatewayCallLine),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
-        `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`
+        `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`,
+        ...(yield* metricLines)
       );
       return lines.join("\n");
     }
-    let waiting =
-      waitForLaterMessage && !replyPartsContain(replyParts, contains);
-    while (waiting) {
-      const queued = Option.fromNullishOr(unprompted.shift());
-      const later = Option.isSome(queued)
-        ? queued
-        : yield* fakes.nextTelegramMessage.pipe(
-            Effect.timeoutOption(laterMessageTimeout)
-          );
-      if (Option.isNone(later)) {
-        waiting = false;
-      } else {
-        replyParts = [later.value.text];
-        lines.push(
-          `Telegram sendMessage to chat ${later.value.chatId}, no message to reply to: "${later.value.text}"`
-        );
-        waiting = !replyPartsContain(replyParts, contains);
-      }
+    if (waitForLaterMessage) {
+      const later = yield* waitForLaterReply({
+        nextMessage: fakes.nextTelegramMessage,
+        unprompted,
+        replyParts,
+        contains,
+      });
+      ({ replyParts } = later);
+      lines.push(...later.lines);
     }
-    lines.push(...laterMcpCallLines(waitForLaterMessage, fakeMcp));
-    for (const call of fakes.modelCalls()) {
-      lines.push(aiGatewayCallLine(call));
-    }
+    lines.push(
+      ...laterMcpCallLines(waitForLaterMessage, fakeMcp),
+      ...fakes.modelCalls().map(aiGatewayCallLine)
+    );
     if (!replyPartsContain(replyParts, contains)) {
       return yield* new ReplyMissing({ contains, reply: replyParts.join("") });
     }
     lines.push(
       `Result: the reply contains "${contains}"`,
-      ...(yield* approvalLines)
+      ...(yield* approvalLines),
+      ...(yield* metricLines)
     );
     return lines.join("\n");
   }).pipe(Effect.scoped);

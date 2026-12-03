@@ -456,7 +456,8 @@ export const scriptModel = (steps: readonly ScriptedModelStep[]) => {
 const refusedInputCallIds = new Set<string>();
 const undecodedToolCalls: string[] = [];
 
-const scriptedCallId = (suffix: string) => `call-${modelScript.length}${suffix}`;
+const scriptedCallId = (suffix: string) =>
+  `call-${modelScript.length}${suffix}`;
 
 const expectRefusal = (callId: string, refused: true | undefined) => {
   if (refused === true) {
@@ -483,8 +484,7 @@ const noteUndecodedToolCalls = (prompt: ModelPrompt) => {
   }
 };
 
-export const takeUndecodedToolCalls = () =>
-  undecodedToolCalls.splice(0, undecodedToolCalls.length);
+export const takeUndecodedToolCalls = () => undecodedToolCalls.splice(0);
 
 const scriptedToolCalls = (calls: readonly ScriptedToolCall[]) =>
   calls.map((call, index) => ({

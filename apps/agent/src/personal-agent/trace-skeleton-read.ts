@@ -122,6 +122,8 @@ const journalFactsOf = Effect.fnUntraced(function* journalFactsOf(
   };
 });
 
+type ReviewedCopies = ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
+
 const reviewedCopiesOf = Effect.fnUntraced(function* reviewedCopiesOf() {
   const connections = yield* McpConnections;
   const copies = new Map<string, readonly FingerprintedMcpToolCopy[]>();
@@ -136,10 +138,10 @@ const reviewedCopiesOf = Effect.fnUntraced(function* reviewedCopiesOf() {
 });
 
 const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
-  stored: StoredTurnTrace
+  stored: StoredTurnTrace,
+  copies: ReviewedCopies
 ) {
   const { catalog } = yield* McpConnections;
-  const copies = yield* reviewedCopiesOf();
   const offeredTools = yield* offeredToolsOf(stored);
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
     const entry = mcpEntryOf(catalog, catalogId);
@@ -173,5 +175,36 @@ export const traceSkeletonFor = Effect.fnUntraced(function* traceSkeletonFor(
   if (stored === undefined) {
     return null;
   }
-  return traceSkeletonOf(stored, yield* skeletonContextOf(stored));
+  return traceSkeletonOf(
+    stored,
+    yield* skeletonContextOf(stored, yield* reviewedCopiesOf())
+  );
 });
+
+export const newestTracesLimit = 50;
+
+export const newestTraceSkeletons = Effect.fnUntraced(
+  function* newestTraceSkeletons({
+    since,
+    last,
+  }: {
+    readonly since: string | undefined;
+    readonly last: number | undefined;
+  }) {
+    const traces = yield* TurnTraces;
+    const limit = Math.min(last ?? newestTracesLimit, newestTracesLimit);
+    const newest = yield* traces.readNewest({ since, limit: limit + 1 });
+    const shown = newest.slice(-limit);
+    const copies = yield* reviewedCopiesOf();
+    const skeletons = [];
+    for (const stored of shown) {
+      skeletons.push(
+        traceSkeletonOf(stored, yield* skeletonContextOf(stored, copies))
+      );
+    }
+    return {
+      traces: skeletons,
+      truncated: last === undefined && newest.length > limit,
+    };
+  }
+);

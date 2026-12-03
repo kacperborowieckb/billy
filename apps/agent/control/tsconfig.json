@@ -17,5 +17,9 @@
     "noEmit": true
   },
   "include": ["."],
-  "exclude": ["fake-ai-worker.ts", "short-approval-expiry-worker.ts"]
+  "exclude": [
+    "fake-ai-worker.ts",
+    "fake-metrics-worker.ts",
+    "short-approval-expiry-worker.ts"
+  ]
 }

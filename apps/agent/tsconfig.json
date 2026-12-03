@@ -22,6 +22,7 @@
     "eval",
     "mcp-flow",
     "control/fake-ai-worker.ts",
+    "control/fake-metrics-worker.ts",
     "control/short-approval-expiry-worker.ts",
     "worker-configuration.d.ts"
   ]

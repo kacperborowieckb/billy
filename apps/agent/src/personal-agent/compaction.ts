@@ -12,11 +12,8 @@ import {
   historyTokensOverLimit,
 } from "./compaction-block.ts";
 import type { CompactionBlock } from "./compaction-block.ts";
-import {
-  compactionInput,
-  compactionInstructions,
-  summaryMessage,
-} from "./compaction-prompt.ts";
+import { compactionInstructions } from "./compaction-instructions.ts";
+import { compactionInput, summaryMessage } from "./compaction-prompt.ts";
 import { Conversation } from "./conversation.ts";
 import { Inbox } from "./inbox.ts";
 import { recordCompactionSteps } from "./model-step-metrics.ts";

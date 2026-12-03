@@ -35,6 +35,13 @@ export const edgeRoutes = [
       "Reads one Turn Trace of one Owner as a Trace skeleton (query ownerId and trace). It gives the Turn kind, the result, the model id, the failure kind, and each step with its tool calls. Each value is a name that the Turn offered, a name of a reviewed profile, or a fixed code. It also lists the MCP calls of the Journal with their Risk Class. It holds no text of the Owner, no input value, no result, and no text of a service.",
   },
   {
+    method: "GET",
+    path: "/operator/traces/newest",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Lists the newest Turn Traces of one Owner as Trace skeletons, oldest first (query ownerId, and since as an ISO 8601 time, last as a count, or both; at most 50). It gives each Trace what the route for one Trace gives, and the flag truncated when more Traces match since than it shows. It holds no text of the Owner, no input value, no result, and no text of a service.",
+  },
+  {
     method: "POST",
     path: "/operator/mcp-connections",
     access: "Operator token as Authorization: Bearer",
