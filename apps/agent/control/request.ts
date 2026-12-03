@@ -27,6 +27,8 @@ import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
 import type { NumberedMessage } from "./message-groups.ts";
+import { renderModelRequest } from "./model-request.ts";
+import type { ModelRequest } from "./model-request.ts";
 import {
   startOperatorMetricSink,
   renderDataPoints,
@@ -114,6 +116,11 @@ const sendMessages = Effect.fnUntraced(function* sendMessages(
   return lines;
 });
 
+const modelRequestLines = (
+  shown: boolean,
+  newestAgentModelRequest: () => ModelRequest | undefined
+) => (shown ? renderModelRequest(newestAgentModelRequest()) : []);
+
 const approvalLinesOf = ({
   approve,
   ...request
@@ -142,12 +149,12 @@ export const requestReply = ({
   expireApprovals,
   failures = false,
   traces = false,
+  modelRequest = false,
   forward,
   replyToPreviousReply = false,
   reviewAnswers = [],
   historyTokens,
   summaryTokens,
-  modelRequest = false,
   metrics = false,
 }: {
   readonly messages: readonly string[];
@@ -160,12 +167,12 @@ export const requestReply = ({
   readonly expireApprovals?: boolean;
   readonly failures?: boolean;
   readonly traces?: boolean;
+  readonly modelRequest?: boolean;
   readonly forward?: string | undefined;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
   readonly historyTokens?: number | undefined;
   readonly summaryTokens?: number | undefined;
-  readonly modelRequest?: boolean;
   readonly metrics?: boolean;
 }) =>
   Effect.gen(function* requestReplyEffect() {
@@ -221,7 +228,6 @@ export const requestReply = ({
     const compactionExpected =
       historyTokens !== undefined &&
       historyTokens > defaultBehaviorConfig.compactionHistoryTokenLimit;
-    let modelCallsBeforeNewestGroup = 0;
     for (const [groupIndex, unrepliedGroup] of groups.entries()) {
       const group = yield* groupToSend({
         group: unrepliedGroup,
@@ -229,7 +235,6 @@ export const requestReply = ({
           replyToPreviousReply && groupIndex === groups.length - 1,
         previousReplyMessageId,
       });
-      modelCallsBeforeNewestGroup = fakes.modelCalls().length;
       const compactionCallsBefore = compactionCallsOf(
         fakes.modelCalls()
       ).length;
@@ -298,8 +303,6 @@ export const requestReply = ({
       ...historyLines({
         calls: fakes.modelCalls(),
         compaction: historyTokens !== undefined,
-        modelRequest,
-        callsBeforeNewestGroup: modelCallsBeforeNewestGroup,
       }),
       ...(yield* ownerReportLines({
         failures,
@@ -330,6 +333,7 @@ export const requestReply = ({
       lines.push(
         ...(yield* approvalLines),
         ...fakes.modelCalls().map(aiGatewayCallLine),
+        ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
         `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`,
         ...(yield* metricLines)
@@ -356,6 +360,7 @@ export const requestReply = ({
     lines.push(
       `Result: the reply contains "${contains}"`,
       ...(yield* approvalLines),
+      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
       ...(yield* metricLines)
     );
     return lines.join("\n");

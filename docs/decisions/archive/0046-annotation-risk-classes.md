@@ -84,4 +84,4 @@ The allow rule only covered a `needsApproval` tool that was not destructive. Und
 
 ## Rollback
 
-A revert of the code does not restore the dropped table and column, so a rollback needs a new migration that adds them. No production Instance exists ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
+A revert of the code does not restore the dropped table and column, so a rollback needs a new migration that adds them. A production Instance exists ([#190](https://github.com/kacperborowieckb/billy/issues/190)), so the rollback migration must run on it.

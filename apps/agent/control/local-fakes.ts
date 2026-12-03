@@ -46,6 +46,11 @@ import {
 } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramButton } from "./fake-telegram-buttons.ts";
 import { fakeNotionFollowUp } from "./mcp-flow/fake-notion-model.ts";
+import {
+  modelRequestOfAnthropic,
+  modelRequestOfChatCompletion,
+} from "./model-request.ts";
+import type { ModelRequest } from "./model-request.ts";
 
 export type { FakeModelCall } from "./fake-model-call.ts";
 
@@ -140,6 +145,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   const reactions = fakeReactions();
   const modelCalls: FakeModelCall[] = [];
   const modelRequestOwnerTexts: string[] = [];
+  let newestAgentModelRequest: ModelRequest | undefined;
   const pendingJudgeVerdicts = [...judgeVerdicts];
   const pendingReviewAnswers = [...reviewAnswers];
   const reviews: FakeReview[] = [];
@@ -199,7 +205,21 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     );
   };
 
-  const modelAnswerOf = (request: IncomingMessage, completion: Completion) => {
+  const recordAgentModelRequest = (
+    completion: Completion,
+    modelRequest: ModelRequest
+  ) => {
+    if (purposeOf(completion) === "turn") {
+      newestAgentModelRequest = modelRequest;
+    }
+  };
+
+  const modelAnswerOf = (
+    request: IncomingMessage,
+    completion: Completion,
+    modelRequest: ModelRequest
+  ) => {
+    recordAgentModelRequest(completion, modelRequest);
     const ownerText = lastOwnerText(completion.messages);
     modelRequestOwnerTexts.push(ownerText);
     if (ownerText.startsWith(unavailableModelPrefix)) {
@@ -230,7 +250,11 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
-    const answer = modelAnswerOf(request, completion);
+    const answer = modelAnswerOf(
+      request,
+      completion,
+      modelRequestOfChatCompletion(body)
+    );
     if (answer === undefined) {
       sendUnavailable(response);
       return;
@@ -264,7 +288,11 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     const completion = chatCompletionOfMessages(
       Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body)
     );
-    const answer = modelAnswerOf(request, completion);
+    const answer = modelAnswerOf(
+      request,
+      completion,
+      modelRequestOfAnthropic(body)
+    );
     if (answer === undefined) {
       sendUnavailable(response);
       return;
@@ -343,6 +371,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     reactions: reactions.list,
     modelCalls: () => [...modelCalls],
     modelRequestOwnerTexts: () => [...modelRequestOwnerTexts],
+    newestAgentModelRequest: () => newestAgentModelRequest,
     reviews: () => [...reviews],
   };
 });

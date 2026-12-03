@@ -14,7 +14,7 @@ Partly superseded: [0077](0077-follow-up-focus.md) changes "Revisit if": the Foc
 
 Date: 2026-11-24
 
-The repository owner decided these rules on 2026-11-24, in a review of the agent design, the open issues, and the roadmap ([#183](https://github.com/kacperborowieckb/billy/issues/183)). The review used the code at `80dfa8a`, the decision records, and the season 2 lessons of the MEGA course on agent design (agent loop, context and memory, tools, guardrails, observability, evals).
+The repository owner decided these rules on 2026-11-24, in a review of the agent design, the open issues, and the roadmap. The review used the code at `80dfa8a`, the decision records, and the season 2 lessons of the MEGA course on agent design (agent loop, context and memory, tools, guardrails, observability, evals).
 
 It supersedes these rules. All other rules of the named records stay in force.
 
@@ -107,7 +107,7 @@ Reason: [0003](../0003-runtime-and-model-stack.md) plans "a main model and a che
 
 - Approval is built. MCP Connections ([#150](https://github.com/kacperborowieckb/billy/issues/150)) and workflows ([#187](https://github.com/kacperborowieckb/billy/issues/187)) are inside the MVP. [The MVP](../../product/mvp.md) says so.
 - Workflows have no design yet. #187 holds the goal and the open questions. This record decides no rule for them.
-- The order is in #183: #182, then the repository owner's own Instance and the 14 days of daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)), then Eval Cases for the built journeys ([#188](https://github.com/kacperborowieckb/billy/issues/188)), then MCP Connections, then workflows, then Forget and the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)).
+- The order at that time was: #182, then the repository owner's own Instance and the 14 days of daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)), then Eval Cases for the built journeys ([#188](https://github.com/kacperborowieckb/billy/issues/188)), then MCP Connections, then workflows, then Forget and the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)).
 - [#50](https://github.com/kacperborowieckb/billy/issues/50) and [#51](https://github.com/kacperborowieckb/billy/issues/51) have no stage. The repository owner investigates them later.
 
 Reason: MCP Connections and workflows change the request, the tools, and the stored data. Eval Cases and real Traces from daily use must exist first, so that a change that makes the agent worse is seen. Forget and the setup command come last, so that Forget covers the data of MCP Connections and workflows, and the setup covers the OAuth callback.

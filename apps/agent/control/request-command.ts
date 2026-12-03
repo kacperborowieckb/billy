@@ -93,7 +93,7 @@ export const request = Command.make(
     ),
     modelRequest: Flag.Boolean("model-request").pipe(
       Flag.withDescription(
-        "After the messages, print the system text and the history rows (role and text) of the first model call of the Turn of the newest message, as the fake model got them."
+        "At the end, print the newest model request of the agent. It shows the model, the system text, and each row of the request. The rows are the Conversation history, the context blocks, the new input, and the steps of the Turn. Each text, tool call, and tool result is one line. Reviewer, style writer, judge, and Compaction requests do not count."
       ),
       Flag.withDefault(false)
     ),

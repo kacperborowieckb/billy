@@ -20,6 +20,6 @@
 
 This repository uses the Effect TypeScript library.
 
-Before you write Effect code, read all of `node_modules/effect/AGENTS.md`. Follow its links when required.
+Before you write Effect code, read all of `apps/agent/node_modules/effect/AGENTS.md`. Follow its links when required.
 
-If the guide does not cover an Effect API or concept, search the source code in `node_modules/effect/src`.
+If the guide does not cover an Effect API or concept, search the source code in `apps/agent/node_modules/effect/src`.
