@@ -583,15 +583,11 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
   it("stops at the first action that fails and says what ran, what failed, and what did not run", async () => {
     const texts = ["task a", "task b", "task c", "task d"];
     const { ownerId, proposal, noteIds } = await offeredAllTo(8831, texts);
-    scriptModel([
-      {
-        callTool: closeOpenLoopToolName,
-        input: { noteId: noteIds[1], reason: "done" },
-      },
-      { say: "Closed b." },
-      { say: "I dropped a, then I stopped." },
-    ]);
-    await say(8831, ownerId, "I did task b");
+    await rowsOf(
+      ownerId,
+      `UPDATE notes SET open_loop_state = 'closed', open_loop_closed_reason = 'done', open_loop_due_at = NULL WHERE note_id = '${noteIds[1]}'`
+    );
+    scriptModel([{ say: "I dropped a, then I stopped." }]);
 
     await tap({ userId: 8831, ownerId, proposal });
 

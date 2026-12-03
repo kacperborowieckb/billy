@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import type { ProposalActionState } from "../personal-agent/storage-values.ts";
 import { quoted, shownSummaryOf } from "./approval-summary.ts";
+import { connectionGroupsOf, connectionIdOf } from "./connection-lines.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
@@ -76,23 +77,32 @@ const actionStateLabels: Readonly<Record<ShownActionState, string>> = {
   not_run: "Did not run",
 };
 
-const labelledActionLineOf = (
-  action: ProposedAction,
-  state: ShownActionState | undefined
-) => {
-  const line = shownSummaryOf(action).summary;
-  return state === undefined ? line : `${actionStateLabels[state]}: ${line}`;
-};
+const labelledLineOf = (line: string, state: ShownActionState | undefined) =>
+  state === undefined ? line : `${actionStateLabels[state]}: ${line}`;
+
+const shownCallsOf = (actions: readonly ProposedAction[]) =>
+  actions.map((action) => ({
+    connectionId: connectionIdOf(action),
+    line: shownSummaryOf(action).summary,
+  }));
 
 const shownActionLinesOf = (
   actions: readonly ProposedAction[],
-  states: readonly ShownActionState[]
-) =>
-  actions.length === 0
-    ? [noActionLine]
-    : actions.map((action, actionIndex) =>
-        labelledActionLineOf(action, states[actionIndex])
-      );
+  states: readonly ShownActionState[],
+  lineOf: (labelled: string, actionIndex: number) => string
+) => {
+  let actionIndex = 0;
+  return connectionGroupsOf(shownCallsOf(actions)).flatMap(
+    ({ header, lines }) => [
+      ...(header === undefined ? [] : [header]),
+      ...lines.map((line) => {
+        const index = actionIndex;
+        actionIndex += 1;
+        return lineOf(labelledLineOf(line, states[index]), index);
+      }),
+    ]
+  );
+};
 
 export const shownProposalLinesOf = (
   { choices }: ProposalOffer,
@@ -101,10 +111,13 @@ export const shownProposalLinesOf = (
   choices
     .flatMap(({ name, actions }, choiceIndex) => [
       `${name}:`,
-      ...shownActionLinesOf(
-        actions,
-        run?.choiceIndex === choiceIndex ? run.actionStates : []
-      ).map((line) => `- ${line}`),
+      ...(actions.length === 0
+        ? [`- ${noActionLine}`]
+        : shownActionLinesOf(
+            actions,
+            run?.choiceIndex === choiceIndex ? run.actionStates : [],
+            (line) => `- ${line}`
+          )),
     ])
     .join("\n");
 
@@ -118,12 +131,11 @@ export const callsOfBatch = ({ choices }: ProposalOffer) =>
   choices[0]?.actions ?? [];
 
 export const shownBatchLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
-  callsOfBatch(offer)
-    .map(
-      (call, callIndex) =>
-        `${callIndex + 1}. ${labelledActionLineOf(call, run?.actionStates[callIndex])}`
-    )
-    .join("\n");
+  shownActionLinesOf(
+    callsOfBatch(offer),
+    run?.actionStates ?? [],
+    (line, callIndex) => `${callIndex + 1}. ${line}`
+  ).join("\n");
 
 export const batchSummaryLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
   callsOfBatch(offer).map((call, callIndex) => {

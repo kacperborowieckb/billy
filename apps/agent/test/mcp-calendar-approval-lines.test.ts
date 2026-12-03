@@ -384,7 +384,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
     await say(userId, "what should I change?", 0);
 
     expect(shownLine()).toBe(
-      `Cancel both:\n- Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)\n- ${unreadDeleteLine("unknown-event")}`
+      'Cancel both:\nGoogle Calendar\n- delete "Dentist, Thu 3 Dec 10:00 +01:00"\n- delete "unknown-event" (code could not read the event name)'
     );
     expect(readCalls()).toEqual(["get_event", "get_event"]);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -539,5 +539,78 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
     expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
       "pending_approvals.proposal",
     ]);
+  });
+});
+
+const eventOn = (
+  summary: string,
+  day: string,
+  [from, to]: readonly [string, string]
+) =>
+  calendarCall("create_event", {
+    summary,
+    startTime: `${day}T${from}:00`,
+    endTime: `${day}T${to}:00`,
+    attendeeEmails: ["ana@example.com"],
+  });
+
+const askForCalendarBatch = async (
+  userId: number,
+  calls: readonly ReturnType<typeof calendarCall>[]
+) => {
+  await ownerWithConnection(userId, calendarCatalogEntry.catalogId);
+  scriptModel([
+    {
+      callTools: calls.map(({ callTool, input }) => ({
+        tool: callTool,
+        input,
+      })),
+    },
+    { say: "Here you go." },
+  ]);
+  await say(userId, "plan my days", 0);
+  await vi.waitFor(() =>
+    expect(shownLine()).toMatch(/^These wait for your Approval:/u)
+  );
+  return shownLine();
+};
+
+describe("The header of a Connection in a Batch", { timeout: 40_000 }, () => {
+  it("shows five calls on one date under one header with the date once and the times only", async () => {
+    const text = await askForCalendarBatch(100_610, [
+      eventOn("Gym", "2026-12-03", ["08:00", "10:00"]),
+      eventOn("Coffee and second breakfast", "2026-12-03", ["10:00", "10:45"]),
+      eventOn("Thesis block", "2026-12-03", ["10:45", "12:45"]),
+      eventOn("Lunch", "2026-12-03", ["13:00", "14:00"]),
+      eventOn("Walk", "2026-12-03", ["17:00", "18:00"]),
+    ]);
+
+    expect(text).toBe(
+      [
+        "These wait for your Approval:",
+        "Google Calendar · Thu 3 Dec",
+        '1. create "Gym" 08:00-10:00, guests "ana@example.com"',
+        '2. create "Coffee and second breakfast" 10:00-10:45, guests "ana@example.com"',
+        '3. create "Thesis block" 10:45-12:45, guests "ana@example.com"',
+        '4. create "Lunch" 13:00-14:00, guests "ana@example.com"',
+        '5. create "Walk" 17:00-18:00, guests "ana@example.com"',
+      ].join("\n")
+    );
+  });
+
+  it("shows the date on each line when the dates differ", async () => {
+    const text = await askForCalendarBatch(100_611, [
+      eventOn("Gym", "2026-12-03", ["08:00", "10:00"]),
+      eventOn("Run", "2026-12-04", ["07:00", "08:00"]),
+    ]);
+
+    expect(text).toBe(
+      [
+        "These wait for your Approval:",
+        "Google Calendar",
+        '1. create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com"',
+        '2. create "Run" Fri 4 Dec 07:00-08:00, guests "ana@example.com"',
+      ].join("\n")
+    );
   });
 });

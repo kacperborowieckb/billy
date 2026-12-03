@@ -2,7 +2,10 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { expiredNotice } from "../src/approval/approval-status.ts";
+import {
+  expiredNotice,
+  withdrawnNotice,
+} from "../src/approval/approval-status.ts";
 import {
   draftChoiceProposal,
   notAnActionRefusal,
@@ -48,7 +51,6 @@ import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
-import { noActiveScheduleReasonForOwner } from "../src/schedule/schedule-presentation.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -965,7 +967,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     ).toEqual([["buy oat milk", "untrusted"]]);
   });
 
-  it("fails with the reason and changes nothing when the state changed before the tap", async () => {
+  it("withdraws the Proposal when the Turn cancelled the same Schedule, so the tap changes nothing", async () => {
     const userId = 9153;
     const ownerId = await ownerWith(userId, [warsaw, reminder("Call Ana")]);
     const { scheduleId } = await seededOf(ownerId);
@@ -980,15 +982,12 @@ describe("each local change as an action", multiTurnTimeout, () => {
     ]);
     await say(userId, ownerId, "cancel it");
     const before = await dataOf(ownerId, ownerSchedules);
-    scriptModel([{ say: "It failed." }]);
 
     await press({ userId, ownerId }, "choose0", proposal);
 
     expect(await dataOf(ownerId, ownerSchedules)).toEqual(before);
-    expect(await proposalsOf(ownerId)).toMatchObject([{ state: "failed" }]);
-    expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-      `Selected "Do it", but it failed: ${noActiveScheduleReasonForOwner}`
-    );
+    expect(await proposalsOf(ownerId)).toMatchObject([{ state: "withdrawn" }]);
+    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(withdrawnNotice);
   });
 
   it("closes an open Proposal to disconnect a service that the Owner disconnected", async () => {

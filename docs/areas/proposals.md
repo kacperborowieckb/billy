@@ -71,6 +71,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - Code writes one line for each action and never cuts or hides one. All lines of a Proposal together have the limit of one Approval line (3,500 characters), or code refuses the Proposal.
 - A tool can give a second code line for an action when its Approval line does not show each value. `update_note` names the Notes that it links and unlinks. `set_schedule` names its Note and Open Loops and says when it sets a follow-up. A mute with no kind takes the kind of the Open Loops at the tap, and its line says so. The code line of `set_identity_preset` holds the sample of the preset ([0068](../decisions/archive/0068-billy-identity.md)).
 - A Choice with no action gets the code line "Nothing runs".
+- Code orders the actions of each Choice so that the calls to one Connection stand together, in the order of the first call to each Connection, before it stores them. The lines of two or more calls to one Connection stand under one header with the display name of the Connection, and with the date once when every timed line has the same local date ([0086](../decisions/0086-short-lines.md)).
 - **Undoable calls:** close an Open Loop, set a new Schedule, cancel a Schedule, mute or unmute proactive messages, change the Quiet Hours or the Budget, and set the Identity Preset. The gate reads the same declaration ([0075](../decisions/archive/0075-write-classes.md)).
 - An action is **quick** when its call is undoable and sends nothing outside. A service action is never quick.
 - When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: the offer of the three Identity Presets. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
@@ -139,12 +140,13 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Withdraw
 
-- `withdraw_proposal` takes the id of one `pending`, unexpired Proposal of either form. It cannot withdraw a gate Approval or a Server Question.
+- `withdraw_proposal` takes the id of one `pending`, unexpired Proposal of either form, or of one `pending` Batch of the gate that the main Conversation drafted ([approvals-and-trust.md](approvals-and-trust.md#batch)). It cannot withdraw a Server Question or the single Approval of one call.
 - Its Risk Class is `read`: no tap and no review, also in an `untrusted` Turn.
 - A tap and a withdrawal both move the row only from `pending`. One wins. The loser changes nothing, and the model gets the reason.
 - Code writes the Journal Entry `ApprovalWithdrawn` in the transaction of the state change. The Conversation gets the Approval line after the stored form of that Turn, so the request prefix stays append-only. A withdrawal records no Outcome.
 - After the model run and before Delivery, code edits the message to `Withdrawn` with no buttons. A Turn that resumes after a reset with no model step left edits it too. A later tap gets `This was withdrawn`, and code edits the message again.
-- The open Approvals section of the Turn Context Block marks each Proposal. It tells the model to do what the Owner asked in words with its own tool, also after a yes, and then to withdraw the Proposal. A bare yes gets the request to tap.
+- The open Approvals section of the Turn Context Block marks each Proposal and each Batch, with its id. It tells the model to do what the Owner asked in words with its own tools, also for a part of it and also after a yes, and then to withdraw it. A bare yes gets the request to tap. The line of an `untrusted` Batch names for each call only its id, its tool, and its status.
+- **Code withdraws on a change of the same record** ([0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md), option b of #427). After the model run and before Delivery, code withdraws each open Proposal or Batch that has an action on the same record as a direct change of the Turn. A direct change is a call that ran at once and that is not the run of an Approval. A tool names its records: the Open Loop of a Note (`close_open_loop`, `update_note` with an Open Loop), a Schedule (`change_schedule`, `cancel_schedule`), and for a call to a Connection the target of its `approvalRead` of the kind `Name`, for example the event. The withdrawal is the same as one by the model. A Turn that only reads, or that changes another record, withdraws nothing. This runs only in a Turn that has `withdraw_proposal`.
 
 ## Outcomes
 

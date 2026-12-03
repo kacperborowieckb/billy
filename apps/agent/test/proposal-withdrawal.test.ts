@@ -537,3 +537,75 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     expect(kindsAfter.slice(kindsBefore.length)).toEqual(["ApprovalWithdrawn"]);
   });
 });
+
+describe(
+  "code withdraws what a direct change of the same record made stale",
+  multiTurnTimeout,
+  () => {
+    it("withdraws the Proposal when the Turn closes the same Open Loop and the model does not withdraw", async () => {
+      const userId = 100_380;
+      const { ownerId, noteId, id, messageId } = await offeredTo(userId);
+      scriptModel([
+        { callTool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
+        { say: "Closed it as done." },
+      ]);
+
+      await say(userId, ownerId, "I bought it, close it as done");
+      await tap({ userId, id, messageId });
+      await idleInbox(ownerId);
+
+      expect(await approvalsOf(ownerId)).toMatchObject([
+        { state: "withdrawn" },
+      ]);
+      expect(fakeTelegram.edits.at(0)?.body).toMatchObject(shownWithdrawn);
+      expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(withdrawnNotice);
+      expect(await journalKindsOf(ownerId)).toContain("ApprovalWithdrawn");
+      expect(
+        await rowsOf(ownerId, "SELECT * FROM proposal_action_runs")
+      ).toEqual([]);
+    });
+
+    it("keeps the Proposal open when the Turn changes another record", async () => {
+      const userId = 100_381;
+      const { ownerId, id } = await offeredTo(userId);
+      scriptModel([
+        {
+          callTool: captureNoteToolName,
+          input: { text: "call Ana", openLoop: { kind: "task" } },
+        },
+        { say: "Kept." },
+      ]);
+      await say(userId, ownerId, "keep: call Ana");
+      const otherId = await noteIdOf(ownerId, "call Ana");
+      scriptModel([
+        {
+          callTool: closeOpenLoopToolName,
+          input: { noteId: otherId, reason: "done" },
+        },
+        { say: "Closed the other one." },
+      ]);
+
+      await say(userId, ownerId, "I called Ana");
+
+      expect(await approvalsOf(ownerId)).toMatchObject([
+        { pending_approval_id: id, state: "pending" },
+      ]);
+      expect(await journalKindsOf(ownerId)).not.toContain("ApprovalWithdrawn");
+    });
+
+    it("keeps the Proposal open when the same record is only read", async () => {
+      const userId = 100_382;
+      const { ownerId, id } = await offeredTo(userId);
+      scriptModel([
+        { callTool: listOpenLoopsToolName, input: {} },
+        { say: "One task is open." },
+      ]);
+
+      await say(userId, ownerId, "what is open?");
+
+      expect(await approvalsOf(ownerId)).toMatchObject([
+        { pending_approval_id: id, state: "pending" },
+      ]);
+    });
+  }
+);

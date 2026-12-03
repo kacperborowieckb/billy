@@ -56,6 +56,31 @@ describe("the size of a Batch", () => {
 });
 
 describe("the message of a Batch", () => {
+  it("shows a call of a local tool with no header between headed groups", () => {
+    const connectionCall = (summary: string): ProposedAction => ({
+      ...callOf(summary),
+      toolName: "call_mcp_tool",
+      frozenInput: { connection: "notion" },
+    });
+    const [block] = approvalBlocksOf(
+      [
+        approvalRequestOf({
+          pendingApprovalId: "batch0000001",
+          batch: batchOfCalls([
+            connectionCall("Notion: create page A"),
+            connectionCall("Notion: create page B"),
+            callOf("Keep a note"),
+          ]),
+        }),
+      ],
+      telegramTextLimit
+    );
+
+    expect(block?.text).toBe(
+      "These wait for your Approval:\nNotion\n1. create page A\n2. create page B\n3. Keep a note"
+    );
+  });
+
   it("shows numbered lines and Approve all, Reject all, and Details", () => {
     const [block] = approvalBlocksOf(
       [batch(["one", "two"])],
@@ -98,5 +123,40 @@ describe("the message of a Batch", () => {
 
     expect(block.text.length).toBeLessThanOrEqual(telegramTextLimit);
     expect(block.keyboard).toEqual([]);
+  });
+
+  it("fits the text limit with ten calls to two Connections, their headers, and the longest labels", () => {
+    const name = "Google Calendar";
+    const body = "x".repeat(
+      maxSummaryLength / maxCallsPerBatch - name.length - 3
+    );
+    const calls = Array.from({ length: maxCallsPerBatch }, (_, index) => ({
+      ...callOf(`${index < 5 ? name : "Notion"}: ${body}`),
+      toolName: "call_mcp_tool",
+      frozenInput: { connection: index < 5 ? "cal" : "notion" },
+    }));
+    const request = {
+      ...approvalRequestOf({
+        pendingApprovalId: "batch0000001",
+        batch: batchOfCalls(calls),
+      }),
+      channelMessageId: "5",
+    };
+    const labelled = {
+      ...request,
+      summary: request.summary
+        .split("\n")
+        .map((line) =>
+          line.replace(/^(?<number>\d+\. )/u, "$<number>The service asks: ")
+        )
+        .join("\n"),
+      status: "Approved, but it failed: ".concat("y".repeat(200)),
+    };
+
+    const block = editedApprovalBlockOf([labelled], "5", telegramTextLimit);
+
+    expect(request.summary.split("\n")).toHaveLength(12);
+    expect(block.text.length).toBeLessThanOrEqual(telegramTextLimit);
+    expect(block.text).toContain(`${name}\n1. `);
   });
 });

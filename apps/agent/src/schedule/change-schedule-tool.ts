@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
@@ -139,6 +140,7 @@ export const changeScheduleTool = (
       name: changeScheduleToolName,
       change: changing("change to a Schedule"),
       riskClass: "change",
+      recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
       storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
       resolve: resolveChange(services),
       approvalSummary: ({ schedule, action, dueText }) => {

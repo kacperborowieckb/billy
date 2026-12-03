@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changing } from "../receipt/tool-change.ts";
@@ -79,6 +80,7 @@ export const cancelScheduleTool = (
         activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
       change: changing("change to a Schedule"),
       undoable: () => true,
+      recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
       fixTarget: {
         keyOf: ({ scheduleId }) => scheduleId,
         isMiss: isNoActiveScheduleMessage,
