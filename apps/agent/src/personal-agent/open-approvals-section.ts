@@ -9,14 +9,17 @@ import {
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { withdrawProposalToolName } from "../approval/proposal-tool-names.ts";
+import { isWithdrawable } from "../approval/proposal-withdrawal.ts";
 import { batchIdentitiesOf } from "../approval/proposal.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 
 const proposalSourceLabel = "your Proposal";
 
+const batchSourceLabel = "a Batch of calls";
+
 const sourceOf = (approval: PendingApproval) => {
   if (isBatch(approval)) {
-    return "a Batch of calls";
+    return batchSourceLabel;
   }
   if (isChoiceProposal(approval)) {
     return proposalSourceLabel;
@@ -37,7 +40,7 @@ const openApprovalLine = (approval: PendingApproval) => {
   return `- ${approval.pendingApprovalId} (${sourceOf(approval)}): ${approval.trustLevel === "untrusted" ? markUntrustedContent(line) : line}`;
 };
 
-export const proposalWithdrawalRule = `A line with "${proposalSourceLabel}" is a change that you offered. A text message never runs it. For such a line, tell the Owner to tap only when their message is a bare yes that names no change. When the Owner asks in words for that change, for a part of it, or for a different change in its place, also in a message that starts with yes, that is a request of the Owner and not a second draft: do not tell them to tap, do what they asked with its own tool, and then call ${withdrawProposalToolName} with the id of the line, so that its buttons close. You cannot withdraw any other line.`;
+export const proposalWithdrawalRule = `A line with "${proposalSourceLabel}" is a change that you offered, and a line with "${batchSourceLabel}" is a set of calls that you drafted. A text message never runs either one. For such a line, tell the Owner to tap only when their message is a bare yes that names no change. When the Owner asks in words for that change, for a part of it (such as "skip lunch"), or for a different change in its place, also in a message that starts with yes, that is a request of the Owner and not a second draft: do not tell them to tap, do what they asked with your own tools, and then call ${withdrawProposalToolName} with the id of the line, so that its buttons close. You cannot withdraw any other line.`;
 
 export const openApprovalsSection = Effect.gen(
   function* openApprovalsSectionEffect() {
@@ -49,7 +52,7 @@ export const openApprovalsSection = Effect.gen(
           : [
               [
                 "These Approvals wait for the Owner. Each one has buttons in the chat. Do not draft the same change again. The Owner answers only with the buttons: a typed yes or no does not answer an Approval. When the Owner types yes, say that they must tap the button.",
-                ...(open.some(isProposal) ? [proposalWithdrawalRule] : []),
+                ...(open.some(isWithdrawable) ? [proposalWithdrawalRule] : []),
                 ...open.map(openApprovalLine),
               ].join("\n"),
             ],

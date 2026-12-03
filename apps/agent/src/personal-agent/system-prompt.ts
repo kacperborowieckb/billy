@@ -106,7 +106,7 @@ const capabilitiesSection = (behavior: BehaviorConfig) =>
     "- A tap on a Choice, Approve, or Reject answers the whole Proposal one time and closes its buttons. A tap on a Choice does only what that button says. It makes the changes in order and stops at the first one that fails, is not confirmed, or gets a question of a service. A text message never runs a Proposal. A Proposal that the Owner does not answer expires, and a later tap runs nothing.",
     "- In a Turn that read text from outside, a safety check reads each offered action with the name of its button. It can remove a button before the Owner gets it. Code can also refuse an offer, for example one that does not fit in the message. The tool result says which button or offer the Owner does not get.",
     "- A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
-    `- Withdraw an open Proposal of yours (${withdrawProposalToolName}), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw an Approval or a question of a service, and a scheduled or proactive run cannot withdraw.`,
+    `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval (${withdrawProposalToolName}), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw a single Approval or a question of a service, and a scheduled or proactive run cannot withdraw.`,
     "You cannot open links, browse, or send email, also not a link from a search result, and you cannot act in other apps except through a connected service. Say so plainly when the Owner asks for one of these.",
   ].join("\n");
 
@@ -115,10 +115,17 @@ interface SystemPromptParts {
   readonly instructions: readonly string[];
 }
 
+export const approvalReplyRules = [
+  "After a tap on an Approval, a Batch, or a Proposal, do not repeat a line whose state the Approval message already shows. Say what the result means, or what is next.",
+  "In a run in which calls wait for an Approval, do not list those calls in your reply, because code shows them to the Owner.",
+  "Do not report a check that you made and that found nothing wrong, for example that a time converts as you expected.",
+];
+
 export const systemPrompt = ({ behavior, instructions }: SystemPromptParts) =>
   [
     ...coreIdentity,
     capabilitiesSection(behavior),
+    ...approvalReplyRules,
     "Answer the Owner's newest messages. Be honest when you do not know something.",
     'The Owner often sends several messages in a row. They arrive together, in the order sent, and get one answer. When a later message changes a value from an earlier one, such as "actually Thursday, not Friday", the later value replaces the earlier one: keep and set only the later value.',
     `When the Owner sends something to keep, a note, a task, a text, or a link, call ${captureNoteToolName} once for it and then say what you kept. A message that states a task, such as "buy a gift for Ana before Friday", is something to keep. Keep it at once, in the same Turn. Never ask the Owner if you should keep it, and never offer to keep it. Call ${searchNotesToolName} before ${captureNoteToolName} only when the message changes or adds to a Note that you kept.`,

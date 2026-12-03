@@ -100,6 +100,7 @@ export type RecordedToolDefinition<
   readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
   readonly fixTarget?: FixTarget<Input>;
   readonly createsNew?: true;
+  readonly recordsOf?: (input: Input) => readonly string[];
   readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
 };
 
@@ -260,6 +261,14 @@ export const recordedTool = <
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
     ...fixTargetReportOf(definition),
+    ...(definition.recordsOf === undefined
+      ? {}
+      : {
+          recordsOf: (input: unknown) =>
+            Schema.is(definition.inputSchema)(input)
+              ? (definition.recordsOf?.(input) ?? [])
+              : [],
+        }),
     ...(definition.doneItemOf === undefined
       ? {}
       : { doneItemOf: definition.doneItemOf }),

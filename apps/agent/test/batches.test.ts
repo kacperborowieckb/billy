@@ -11,12 +11,17 @@ import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import {
   alreadyAnsweredNotice,
   expiredNotice,
+  withdrawnNotice,
 } from "../src/approval/approval-status.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
-import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import {
+  makeProposalToolName,
+  withdrawProposalToolName,
+} from "../src/approval/proposal-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
+import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -858,5 +863,68 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
     );
     expect(entry).not.toContain("Likes tea");
     expect(entry).not.toContain("Likes coffee");
+  });
+});
+
+describe("withdrawal of a Batch", { timeout: 30_000 }, () => {
+  it("withdraws a pending Batch after a text answer, runs nothing, and a later tap runs nothing", async () => {
+    const userId = 8940;
+    const { ownerId, approvals } = await askForBatch(userId, pageCalls(3));
+    const [batch] = approvals;
+    const id = batch?.pending_approval_id ?? "";
+    scriptModel([
+      {
+        callTool: withdrawProposalToolName,
+        input: { pendingApprovalId: id },
+      },
+      { say: "Okay, nothing is made." },
+    ]);
+    const sentBefore = fakeTelegram.sent.length;
+    const callsBefore = fakeModel.doGenerateCalls.length;
+
+    await say(userId, "skip all of them", 0);
+    await advanceWhile(waitForSentAfter(sentBefore));
+
+    const prompt = JSON.stringify(
+      fakeModel.doGenerateCalls.at(callsBefore)?.prompt
+    );
+    expect(prompt).toContain(
+      JSON.stringify(proposalWithdrawalRule).slice(1, -1)
+    );
+    expect(prompt).toContain(`- ${id} (a Batch of calls)`);
+    expect(calledTools()).toEqual([]);
+    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "withdrawn" }]);
+    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+      text: expect.stringContaining("Withdrawn"),
+      reply_markup: { inline_keyboard: [] },
+    });
+
+    await tap(userId, "approve", batch as StoredApproval);
+    await vi.waitFor(() =>
+      expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(withdrawnNotice)
+    );
+    expect(calledTools()).toEqual([]);
+  });
+
+  it("still refuses to withdraw the single Approval of a call", async () => {
+    const userId = 8941;
+    const { approvals } = await askForBatch(userId, pageCalls(1));
+    const [single] = approvals;
+    scriptModel([
+      {
+        callTool: withdrawProposalToolName,
+        input: { pendingApprovalId: single?.pending_approval_id },
+      },
+      { say: "It still waits for your tap." },
+    ]);
+    const sentBefore = fakeTelegram.sent.length;
+
+    await say(userId, "never mind", 0);
+    await advanceWhile(waitForSentAfter(sentBefore));
+
+    expect(single?.state).toBe("pending");
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      "Nothing was withdrawn"
+    );
   });
 });

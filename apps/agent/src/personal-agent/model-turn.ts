@@ -36,6 +36,7 @@ import { failAtStepLimit } from "./step-limit-failure.ts";
 import type { FailureKind, OutcomeKind } from "./storage-values.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
+import { withdrawApprovalsSupersededBy } from "./superseded-approvals.ts";
 import { turnCommitOf } from "./turn-commit.ts";
 import { approvalAskingOf, deliverTurnOutcome } from "./turn-delivery.ts";
 import {
@@ -137,6 +138,10 @@ export const runModelTurn = <Failure, Requirements>({
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
     });
+    yield* withdrawApprovalsSupersededBy(eventId, kind.tools, [
+      ...earlier,
+      ...responseMessagesOf(decided.outcome),
+    ]);
     yield* showProposalsWithdrawnBy(eventId);
     const unallowedChanges = yield* callReview.unallowedChanges;
     const receiptOfSteps = (steps: readonly ModelMessage[]) =>

@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { identityNotPickedLine } from "../../src/personal-agent/context-labels.ts";
+import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
+import { proactiveInstructions } from "../../src/personal-agent/proactive-section.ts";
+import { scheduledTaskInstructions } from "../../src/personal-agent/scheduled-task-section.ts";
 import {
+  approvalReplyRules,
   ownerContextBlock,
   systemPrompt,
 } from "../../src/personal-agent/system-prompt.ts";
@@ -45,6 +49,36 @@ describe("Core Identity in the system prompt", () => {
       expect(prompt).toContain(rule);
     }
   });
+});
+
+describe("the reply rules for Approvals in the system prompt", () => {
+  const turnKinds = {
+    "an Owner message Turn and a reply Turn after a tap":
+      mainConversationInstructions([]),
+    "a Scheduled Task run": [scheduledTaskInstructions],
+    "a proactive run": [proactiveInstructions],
+  };
+
+  it.each(Object.entries(turnKinds))(
+    "holds the three rules in %s",
+    (_, instructions) => {
+      const text = systemPrompt({
+        behavior: defaultBehaviorConfig,
+        instructions,
+      });
+      expect(approvalReplyRules).toHaveLength(3);
+      for (const rule of approvalReplyRules) {
+        expect(text).toContain(rule);
+      }
+      expect(text).toContain(
+        "do not repeat a line whose state the Approval message already shows"
+      );
+      expect(text).toContain("do not list those calls in your reply");
+      expect(text).toContain(
+        "Do not report a check that you made and that found nothing wrong"
+      );
+    }
+  );
 });
 
 const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>

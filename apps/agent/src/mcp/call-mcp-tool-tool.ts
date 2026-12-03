@@ -22,6 +22,7 @@ import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
+import { mcpRecordKeysOf } from "./mcp-record-keys.ts";
 import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
 import { resultIdsOutput } from "./mcp-result-ids.ts";
 import {
@@ -271,6 +272,9 @@ export const callMcpToolTool = (
         mcpCallChangeOf(services, call)
       ),
       ...mcpReceiptReport,
+      recordsOf: ofChosenCall(services, [], (call) =>
+        mcpRecordKeysOf(services.catalog, call)
+      ),
       outsideDestinationsOf: ofChosenCall(services, [], (call) =>
         callRefusalOf(services, call) === undefined ? [call.connection] : []
       ),

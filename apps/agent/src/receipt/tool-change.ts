@@ -77,6 +77,7 @@ export interface ChangeReport {
   readonly createsNew: boolean;
   readonly fixesEveryTry: boolean;
   readonly fixTargetOf: (input: unknown) => string | undefined;
+  readonly recordsOf: (input: unknown) => readonly string[];
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly namesOnlyDeniedCalls: boolean;
@@ -95,6 +96,7 @@ export const changeReportOf = ({
   savedItemsOf = () => [],
   doneItemOf = namingNoItem,
   fixTargetOf = () => "",
+  recordsOf = () => [],
   isMissingTarget = () => false,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
@@ -106,6 +108,7 @@ export const changeReportOf = ({
   savedItemsOf,
   doneItemOf,
   fixTargetOf,
+  recordsOf,
   isMissingTarget,
   undoneItemsOf,
 });

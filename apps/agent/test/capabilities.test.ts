@@ -92,7 +92,7 @@ describe("Capabilities in the system prompt", () => {
       "It makes the changes in order and stops at the first one that fails, is not confirmed, or gets a question of a service. A text message never runs a Proposal. A Proposal that the Owner does not answer expires, and a later tap runs nothing.",
       "In a Turn that read text from outside, a safety check reads each offered action with the name of its button. It can remove a button before the Owner gets it.",
       "A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
-      "Withdraw an open Proposal of yours (withdraw_proposal), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw an Approval or a question of a service, and a scheduled or proactive run cannot withdraw.",
+      "Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval (withdraw_proposal), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw a single Approval or a question of a service, and a scheduled or proactive run cannot withdraw.",
     ]) {
       expect(prompt).toContain(sentence);
     }

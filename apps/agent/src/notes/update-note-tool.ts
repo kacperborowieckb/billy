@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { countOf, quoted } from "../approval/approval-summary.ts";
+import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
@@ -123,6 +124,8 @@ export const updateNoteTool = (
       name: updateNoteToolName,
       change: changing("change to a Note"),
       riskClass: "change",
+      recordsOf: ({ noteId, openLoop }) =>
+        openLoop === undefined ? [] : [openLoopRecordKey(noteId)],
       resolve: resolveUpdate({ notes, ownerTimeZone }),
       approvalSummary: ({
         note,

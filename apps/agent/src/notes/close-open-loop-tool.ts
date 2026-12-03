@@ -1,5 +1,6 @@
 import { Cause, DateTime, Effect, Option, Schema } from "effect";
 
+import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
@@ -100,6 +101,7 @@ export const closeOpenLoopTool = (
       change: changing("change to an Open Loop"),
       riskClass: "change",
       undoable: () => true,
+      recordsOf: ({ noteId }) => [openLoopRecordKey(noteId)],
       fixTarget: {
         keyOf: ({ noteId }) => noteId,
         isMiss: (message) =>
