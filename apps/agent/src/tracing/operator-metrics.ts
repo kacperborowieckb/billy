@@ -72,6 +72,7 @@ export interface ApprovalAnswerMetric extends FrictionFields {
   readonly kind: "approval_answer";
   readonly result: ApprovalAnswerResult;
   readonly path: ApprovalAnswerPath;
+  readonly callCount?: number;
 }
 
 export interface UntappedCallMetric extends FrictionFields {
@@ -215,6 +216,7 @@ interface TrustPoint extends FrictionFields {
   readonly kind: string;
   readonly result: string;
   readonly path: string;
+  readonly callCount?: number;
 }
 
 const trustDataPointOf = (point: TrustPoint): AnalyticsEngineDataPoint => ({
@@ -228,6 +230,7 @@ const trustDataPointOf = (point: TrustPoint): AnalyticsEngineDataPoint => ({
     point.connection,
     point.riskClass ?? "",
   ],
+  ...(point.callCount === undefined ? {} : { doubles: [point.callCount] }),
 });
 
 type TurnLevelMetric = Exclude<

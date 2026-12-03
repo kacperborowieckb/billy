@@ -82,11 +82,11 @@ export const pendingApprovals = sqliteTable(
     ),
     check(
       "pending_approvals_call_check",
-      sql`(${table.kind} = 'choice_proposal') = (${table.toolName} IS NULL) AND (${table.toolName} IS NULL) = (${table.frozenInput} IS NULL) AND (${table.toolName} IS NULL) = (${table.summary} IS NULL)`
+      sql`(${table.kind} IN ('choice_proposal', 'batch')) = (${table.toolName} IS NULL) AND (${table.toolName} IS NULL) = (${table.frozenInput} IS NULL) AND (${table.toolName} IS NULL) = (${table.summary} IS NULL)`
     ),
     check(
       "pending_approvals_proposal_check",
-      sql`(${table.kind} = 'choice_proposal') = (${table.proposal} IS NOT NULL) AND (${table.kind} = 'choice_proposal' OR ${table.selectedChoice} IS NULL)`
+      sql`(${table.kind} IN ('choice_proposal', 'batch')) = (${table.proposal} IS NOT NULL) AND (${table.kind} IN ('choice_proposal', 'batch') OR ${table.selectedChoice} IS NULL)`
     ),
   ]
 );

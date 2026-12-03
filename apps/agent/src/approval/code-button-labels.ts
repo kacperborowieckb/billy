@@ -7,6 +7,11 @@ export const codeButtonLabels = {
   decline: declineLabel,
 } as const;
 
+export const batchButtonLabels = {
+  approveAll: "Approve all",
+  rejectAll: "Reject all",
+} as const;
+
 const charactersThatDoNotChangeTheLook = /[^\p{L}]/gu;
 
 const lookOf = (label: string) =>

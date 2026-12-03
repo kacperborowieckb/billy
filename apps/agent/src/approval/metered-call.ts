@@ -2,8 +2,15 @@ import { Option, Schema } from "effect";
 
 import { loggedToolNameOf } from "../mcp/mcp-logged-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
-import { isChoiceProposal, selectedChoiceOf } from "./pending-approval.ts";
-import type { ChoiceProposal, PendingApproval } from "./pending-approval.ts";
+import {
+  holdsStoredActions,
+  isBatch,
+  selectedChoiceOf,
+} from "./pending-approval.ts";
+import type {
+  PendingApproval,
+  StoredActionsApproval,
+} from "./pending-approval.ts";
 import { actionsOfOffer } from "./proposal.ts";
 import { riskClasses } from "./risk-class.ts";
 import type { RiskClass } from "./risk-class.ts";
@@ -12,6 +19,7 @@ export interface MeteredCall {
   readonly tool: string;
   readonly connection: string;
   readonly riskClass: RiskClass | undefined;
+  readonly callCount?: number;
 }
 
 interface Call {
@@ -54,7 +62,7 @@ const highestRiskClassOf = (calls: readonly MeteredCall[]) =>
   );
 
 const decidedActionsOf = (
-  { proposal }: ChoiceProposal,
+  { proposal }: StoredActionsApproval,
   selectedChoice: number | undefined
 ) => {
   const selected =
@@ -69,12 +77,15 @@ export const meteredCallOfApproval = (
   approval: PendingApproval,
   selectedChoice?: number
 ): MeteredCall => {
-  if (!isChoiceProposal(approval)) {
-    return meteredCallOf({
-      toolName: approval.toolName,
-      input: approval.frozenInput,
-      riskClass: approval.riskClass ?? undefined,
-    });
+  if (!holdsStoredActions(approval)) {
+    return {
+      ...meteredCallOf({
+        toolName: approval.toolName,
+        input: approval.frozenInput,
+        riskClass: approval.riskClass ?? undefined,
+      }),
+      ...(approval.kind === "approval" ? { callCount: 1 } : {}),
+    };
   }
   const calls = decidedActionsOf(approval, selectedChoice).map(
     ({ toolName, frozenInput, riskClass }) =>
@@ -84,5 +95,6 @@ export const meteredCallOfApproval = (
     tool: joinedNamesOf(calls.map(({ tool }) => tool)),
     connection: joinedNamesOf(calls.map(({ connection }) => connection)),
     riskClass: highestRiskClassOf(calls),
+    ...(isBatch(approval) ? { callCount: calls.length } : {}),
   };
 };

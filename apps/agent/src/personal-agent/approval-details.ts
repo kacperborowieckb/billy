@@ -1,9 +1,10 @@
 import { Effect, Option } from "effect";
 
 import { alreadyAnsweredNotice } from "../approval/approval-status.ts";
-import { isChoiceProposal } from "../approval/pending-approval.ts";
+import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { callsOfBatch } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { channelAnswerTimeoutMillis } from "./approval-message-edit.ts";
@@ -20,8 +21,19 @@ export const detailsNotSentText =
 export const detailsFilenameOf = (pendingApprovalId: string) =>
   `approval-${pendingApprovalId}.txt`;
 
-const detailsOf = (approval: PendingApproval) =>
-  isChoiceProposal(approval)
+const detailsOf = (approval: PendingApproval) => {
+  if (isBatch(approval)) {
+    return callsOfBatch(approval.proposal).map(
+      ({ toolName, frozenInput, reviewerReason }) => ({
+        tool: toolName,
+        input: frozenInput,
+        ...(reviewerReason === undefined
+          ? {}
+          : { whyThisAsks: reviewerReason }),
+      })
+    );
+  }
+  return isChoiceProposal(approval)
     ? approval.proposal.choices.map(({ name, actions }) => ({
         name,
         actions: actions.map(({ toolName, frozenInput }) => ({
@@ -30,6 +42,7 @@ const detailsOf = (approval: PendingApproval) =>
         })),
       }))
     : approval.frozenInput;
+};
 
 export const showApprovalDetails = Effect.fnUntraced(
   function* showApprovalDetails(press: ApprovalDetailsPress) {

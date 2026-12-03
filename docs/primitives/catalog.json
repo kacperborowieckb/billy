@@ -212,7 +212,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
-        "docs/decisions/0085-turn-time-limit.md"
+        "docs/decisions/0085-turn-time-limit.md",
+        "docs/decisions/0088-offer-a-set-of-changes-with-one-button.md"
       ]
     },
     {
@@ -512,6 +513,8 @@
         "The drafts that the sent Approval messages show become pending, each with an ApprovalPending Journal Entry and the Channel message id of its own Approval message, when the Delivery is Sent.",
         "The Turn deletes its drafts when a Restart drops its answer, when the model call fails, or when the send fails; when a later Approval message fails, Telegram edits the Approval messages that it already sent to remove their buttons and add a status line; each Approval message keeps room for that line within the 4,096 limit.",
         "The ReplySent Journal Entry and the opening of the shown drafts are one transaction.",
+        "Before Delivery, code joins the drafts of the gate of an Owner message Turn into Batches (decision 0087, joinDrafts in pending-approvals): a Batch is one Pending Approval of the kind batch that holds its ordered calls in the column proposal as one Choice, with one answer, one expiry (the earliest of its calls), and one origin; a group of one call stays a single Pending Approval.",
+        "A Batch holds at most ten calls and at most 3,500 characters of lines, shows Approve all, Reject all, and Details, runs its calls in order with the run of a Choice (it stops at the first call that fails, is not confirmed, or gets a Server Question, and a reset never runs a call again), and starts one reply Turn for its one answer; it is one approval_answer data point with the number of its calls.",
         "Recovery after a reset settles the drafts from the Delivery state of their Turn: Unconfirmed makes them pending, with no Channel message id; every other state deletes them.",
         "Every Model Turn follows its Trust Level.",
         "An Owner message Turn starts untrusted when its Burst has a forwarded message, a Side Session starts untrusted when its stored prompt holds text of a model (Prompt Origin model_text, decision 0072) or holds Untrusted Content, or when its Run block (an untrusted Open Loop in reach) holds Untrusted Content, and an Owner message Turn starts untrusted when its Burst or its Turn Context Block (the Open Loops of a connected Proactive Message) holds Untrusted Content, when its request sends an untrusted Conversation row (decision 0038), or when an open Pending Approval that an untrusted Turn drafted is listed in its Turn Context Block (each Pending Approval keeps the Trust Level of its drafting Turn in the column trust_level, and code reads that column, not marker text), and it becomes untrusted for the rest of the Turn when a tool result returns Untrusted Content: a string with the opening Untrusted Content marker, which code adds only from the stored Trust Level of the data.",
@@ -572,6 +575,7 @@
       ],
       "roots": ["apps/agent/src/approval"],
       "docs": [
+        "docs/decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/mcp-connections.md",

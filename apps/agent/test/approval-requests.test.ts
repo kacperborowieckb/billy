@@ -61,6 +61,8 @@ interface PendingApprovalRow extends Record<string, SqlStorageValue> {
   summary: string;
   state: string;
   channel_message_id: string | null;
+  kind: string;
+  proposal: string | null;
 }
 
 const agentOf = (ownerId: string) =>
@@ -79,6 +81,13 @@ const pendingApprovalsOf = (ownerId: string) =>
     ownerId,
     "SELECT * FROM pending_approvals ORDER BY position"
   );
+
+const batchCallsOf = (row: { readonly proposal?: unknown }) => {
+  const offer = JSON.parse(String(row.proposal)) as {
+    choices: { actions: { toolName: string; summary: string }[] }[];
+  };
+  return offer.choices[0]?.actions ?? [];
+};
 
 const countOf = async (ownerId: string, table: string) => {
   const [row] = await rowsOf<{ count: number }>(
@@ -297,7 +306,7 @@ describe("Approval for a forwarded message", () => {
     );
   });
 
-  it("changes no Owner data when the model calls every change tool that the Owner cannot undo or that stores a Standing Instruction, and drafts one Pending Approval for each call", async () => {
+  it("changes no Owner data when the model calls every change tool that the Owner cannot undo or that stores a Standing Instruction, and joins the calls in one Batch", async () => {
     const ownerId = await ownerInWarsaw(9102);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,
@@ -326,16 +335,36 @@ describe("Approval for a forwarded message", () => {
 
     await forward(9102);
     await waitForSends(2);
-    await waitForPendingApprovals(ownerId, Object.keys(gatedInputs).length);
+    await waitForPendingApprovals(ownerId, 1);
 
     expect(await ownerDataCounts(ownerId)).toEqual(before);
+    const approvals = await pendingApprovalsOf(ownerId);
+    expect(approvals.map((row) => row.kind)).toEqual(["batch"]);
+    expect(
+      approvals
+        .flatMap(batchCallsOf)
+        .map((call) => call.toolName)
+        .toSorted()
+    ).toEqual(Object.keys(gatedInputs).toSorted());
+    const [row] = approvals;
     expect(
       fakeTelegram.sent.at(-1)?.body.reply_markup?.inline_keyboard
-    ).toHaveLength(Object.keys(gatedInputs).length);
-    const approvals = await pendingApprovalsOf(ownerId);
-    expect(approvals.map((row) => row.tool_name).toSorted()).toEqual(
-      Object.keys(gatedInputs).toSorted()
-    );
+    ).toEqual([
+      [
+        {
+          text: "Approve all",
+          callback_data: `approve:${row?.pending_approval_id}`,
+        },
+        {
+          text: "Reject all",
+          callback_data: `reject:${row?.pending_approval_id}`,
+        },
+        {
+          text: "Details",
+          callback_data: `details:${row?.pending_approval_id}`,
+        },
+      ],
+    ]);
   });
 
   it("keeps a new Note from a forwarded message with no Approval", async () => {
@@ -423,7 +452,7 @@ describe("Approval for a forwarded message", () => {
     });
   });
 
-  it("gives two gated calls of one Turn two rows of buttons in one message", async () => {
+  it("gives three gated calls of one Turn one Batch with one row of buttons", async () => {
     const ownerId = await ownerInWarsaw(9105);
     const { scheduleId } = await seedNoteAndReminder(ownerId);
     scriptModel([
@@ -437,9 +466,9 @@ describe("Approval for a forwarded message", () => {
 
     await forward(9105);
     await waitForSends(2);
-    await waitForPendingApprovals(ownerId, 3);
+    await waitForPendingApprovals(ownerId, 1);
 
-    const approvals = await pendingApprovalsOf(ownerId);
+    const [batch] = await pendingApprovalsOf(ownerId);
     const request = fakeTelegram.sent.at(-1);
     expect(request?.body.text).toBe(
       [
@@ -449,26 +478,27 @@ describe("Approval for a forwarded message", () => {
         `3. Change Reminder "${seededReminderText}" due Fri 27 Nov 2099, 10:00`,
       ].join("\n")
     );
-    expect(request?.body.reply_markup?.inline_keyboard).toEqual(
-      approvals.map((approval, index) => [
+    expect(request?.body.reply_markup?.inline_keyboard).toEqual([
+      [
         {
-          text: `Approve ${index + 1}`,
-          callback_data: `approve:${approval.pending_approval_id}`,
+          text: "Approve all",
+          callback_data: `approve:${batch?.pending_approval_id}`,
         },
         {
-          text: `Reject ${index + 1}`,
-          callback_data: `reject:${approval.pending_approval_id}`,
+          text: "Reject all",
+          callback_data: `reject:${batch?.pending_approval_id}`,
         },
         {
-          text: `Details ${index + 1}`,
-          callback_data: `details:${approval.pending_approval_id}`,
+          text: "Details",
+          callback_data: `details:${batch?.pending_approval_id}`,
         },
-      ])
-    );
-    expect(approvals.map((row) => row.channel_message_id)).toEqual([
-      "9002",
-      "9002",
-      "9002",
+      ],
+    ]);
+    expect(batch).toMatchObject({ kind: "batch", channel_message_id: "9002" });
+    expect(batchCallsOf(batch ?? {}).map((call) => call.toolName)).toEqual([
+      setScheduleToolName,
+      setScheduleToolName,
+      changeScheduleToolName,
     ]);
   });
 
@@ -571,7 +601,7 @@ describe("An Owner message Turn with Trust Level owner", () => {
 });
 
 describe("Approval messages", () => {
-  it("splits long Approval rows over several messages, each Pending Approval with the id of its own message", async () => {
+  it("splits many long calls over several Batches, each with its own message that fits the limit", async () => {
     const ownerId = await ownerInWarsaw(9109);
     const longScheduledTask = {
       ...scheduledTaskInput,
@@ -583,22 +613,31 @@ describe("Approval messages", () => {
     ]);
 
     await forward(9109);
-    await waitForSends(4);
-    await waitForPendingApprovals(ownerId, 13);
+    await vi.waitFor(
+      () => expect(fakeTelegram.sent.length).toBeGreaterThan(2),
+      {
+        timeout: 10_000,
+      }
+    );
+    const approvals = await pendingApprovalsOf(ownerId);
+    await waitForPendingApprovals(ownerId, approvals.length);
 
-    const [, ...approvalMessages] = fakeTelegram.sent;
+    const approvalMessages = fakeTelegram.sent.slice(1);
     const rowsOfMessages = approvalMessages.map(
       (message) => message.body.reply_markup?.inline_keyboard ?? []
     );
-    expect(rowsOfMessages.flat()).toHaveLength(13);
+    expect(approvals.every((row) => row.kind === "batch")).toBe(true);
+    expect(approvals.flatMap(batchCallsOf)).toHaveLength(13);
+    expect(approvals.length).toBeGreaterThan(1);
+    expect(rowsOfMessages.every((rows) => rows.length === 1)).toBe(true);
     for (const message of approvalMessages) {
       expect(message.body.text.length).toBeLessThanOrEqual(4096);
     }
-    const approvals = await pendingApprovalsOf(ownerId);
+    for (const row of approvals) {
+      expect(batchCallsOf(row).length).toBeLessThanOrEqual(10);
+    }
     expect(approvals.map((row) => row.channel_message_id)).toEqual(
-      rowsOfMessages.flatMap((rows, index) =>
-        rows.map(() => String(9002 + index))
-      )
+      approvalMessages.map((_, index) => String(9002 + index))
     );
   });
   it("opens only the drafts that the sent message shows", async () => {

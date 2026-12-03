@@ -46,7 +46,14 @@ export interface ProposalDraftRequest extends SharedDraftRequest {
   readonly proposal: ProposalOffer;
 }
 
-export type DraftRequest = CallDraftRequest | ProposalDraftRequest;
+export interface BatchDraftRequest extends SharedDraftRequest {
+  readonly batch: ProposalOffer;
+}
+
+export type DraftRequest =
+  | CallDraftRequest
+  | ProposalDraftRequest
+  | BatchDraftRequest;
 
 const nextPosition = (database: Database) =>
   database
@@ -71,6 +78,12 @@ const originOfDraftIn = (database: Database, turnEventId: string) =>
     );
 
 const kindColumnsOf = (request: DraftRequest) => {
+  if ("batch" in request) {
+    return {
+      kind: "batch",
+      proposal: encodeProposalOffer(request.batch),
+    } as const;
+  }
   if ("proposal" in request) {
     return {
       kind: "choice_proposal",

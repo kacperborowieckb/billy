@@ -16,6 +16,7 @@ export const callApprovalKinds = ["approval", "server_question"] as const;
 export const pendingApprovalKinds = [
   ...callApprovalKinds,
   "choice_proposal",
+  "batch",
 ] as const;
 
 export const retiredAllowRuleEndReasons = [

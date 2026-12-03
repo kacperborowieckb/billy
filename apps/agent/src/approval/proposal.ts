@@ -14,6 +14,10 @@ export const maxActionsPerChoice = 10;
 
 export const maxChoiceNameCharacters = 32;
 
+export const maxCallsPerBatch = 10;
+
+export const batchChoiceName = "Batch";
+
 export const ProposedActionSchema = Schema.Struct({
   toolName: Schema.String,
   frozenInput: Schema.Unknown,
@@ -22,6 +26,7 @@ export const ProposedActionSchema = Schema.Struct({
   ownerSummary: Schema.optionalKey(Schema.String),
   expectedFingerprint: Schema.optionalKey(Schema.String),
   riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
+  reviewerReason: Schema.optionalKey(Schema.String),
   quick: Schema.Boolean,
 });
 
@@ -102,6 +107,44 @@ export const shownProposalLinesOf = (
       ).map((line) => `- ${line}`),
     ])
     .join("\n");
+
+export const batchOfCalls = (
+  calls: readonly ProposedAction[]
+): ProposalOffer => ({
+  choices: [{ name: batchChoiceName, actions: calls }],
+});
+
+export const callsOfBatch = ({ choices }: ProposalOffer) =>
+  choices[0]?.actions ?? [];
+
+export const shownBatchLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
+  callsOfBatch(offer)
+    .map(
+      (call, callIndex) =>
+        `${callIndex + 1}. ${labelledActionLineOf(call, run?.actionStates[callIndex])}`
+    )
+    .join("\n");
+
+export const batchSummaryLinesOf = (offer: ProposalOffer, run?: ProposalRun) =>
+  callsOfBatch(offer).map((call, callIndex) => {
+    const state = run?.actionStates[callIndex];
+    return `${callIndex + 1}. ${state === undefined ? "" : `${actionStateLabels[state]}: `}${call.summary}`;
+  });
+
+export const batchIdentitiesOf = (
+  pendingApprovalId: string,
+  offer: ProposalOffer,
+  run?: ProposalRun
+) =>
+  callsOfBatch(offer)
+    .map((call, callIndex) => {
+      const state = run?.actionStates[callIndex];
+      return `${actionCallIdOf(pendingApprovalId, callIndex)} (${call.toolName})${state === undefined ? "" : ` ${actionStateLabels[state].toLowerCase()}`}`;
+    })
+    .join(", ");
+
+export const batchSummaryOf = (offer: ProposalOffer) =>
+  batchSummaryLinesOf(offer).join("; ");
 
 export const unrunActionsOf = (
   { choices }: ProposalOffer,

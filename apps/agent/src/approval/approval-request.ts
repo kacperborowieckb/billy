@@ -2,7 +2,11 @@ import type { ApprovalRequest, ShownProposal } from "../channels/channel.ts";
 import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import { shownSummaryOf } from "./approval-summary.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
-import { isQuickOffer, shownProposalLinesOf } from "./proposal.ts";
+import {
+  isQuickOffer,
+  shownBatchLinesOf,
+  shownProposalLinesOf,
+} from "./proposal.ts";
 import type { ProposalOffer, ProposalRun } from "./proposal.ts";
 
 const shownProposalOf = (offer: ProposalOffer): ShownProposal => {
@@ -18,6 +22,13 @@ export const approvalRequestOf = (
   draft: DraftApproval,
   run?: ProposalRun
 ): ApprovalRequest => {
+  if (draft.batch !== undefined) {
+    return {
+      pendingApprovalId: draft.pendingApprovalId,
+      summary: shownBatchLinesOf(draft.batch, run),
+      isBatch: true,
+    };
+  }
   const { pendingApprovalId, reviewerReason } = draft;
   const shared = {
     pendingApprovalId,

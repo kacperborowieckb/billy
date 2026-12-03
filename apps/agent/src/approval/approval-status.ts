@@ -5,13 +5,24 @@ import {
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
 import { quoted, shortenedTo } from "./approval-summary.ts";
-import { isChoiceProposal, selectedChoiceOf } from "./pending-approval.ts";
+import {
+  isBatch,
+  isChoiceProposal,
+  selectedChoiceOf,
+} from "./pending-approval.ts";
 import type {
+  Batch,
   CallApproval,
   ChoiceProposal,
   PendingApproval,
 } from "./pending-approval.ts";
-import { proposalSummaryOf, toolNamesOfOffer } from "./proposal.ts";
+import {
+  batchIdentitiesOf,
+  proposalSummaryOf,
+  batchSummaryLinesOf,
+  toolNamesOfOffer,
+} from "./proposal.ts";
+import type { ProposalRun } from "./proposal.ts";
 
 export const expiredNotice = "This expired";
 
@@ -200,10 +211,28 @@ const proposalEntryOf = (proposal: ProposalEntrySubject, status: string) => {
     : `Proposal ${pendingApprovalId} with ${proposalSummaryOf(proposal.proposal)}: ${lowerFirst(status)}`;
 };
 
+type BatchEntrySubject = Pick<
+  Batch,
+  "pendingApprovalId" | "kind" | "proposal" | "trustLevel"
+>;
+
+const batchEntryOf = (
+  { pendingApprovalId, proposal, trustLevel }: BatchEntrySubject,
+  status: string,
+  run: ProposalRun | undefined
+) =>
+  trustLevel === "untrusted"
+    ? `Batch ${pendingApprovalId} (${batchIdentitiesOf(pendingApprovalId, proposal, run)}): ${lowerFirst(statusWithoutReason(status))}`
+    : `Batch for ${batchSummaryLinesOf(proposal, run).join("; ")}: ${lowerFirst(status)}`;
+
 export const conversationEntryOf = (
-  approval: CallEntrySubject | ProposalEntrySubject,
-  status: string
+  approval: CallEntrySubject | ProposalEntrySubject | BatchEntrySubject,
+  status: string,
+  run?: ProposalRun
 ) => {
+  if (isBatch(approval)) {
+    return batchEntryOf(approval, status, run);
+  }
   if (isChoiceProposal(approval)) {
     return proposalEntryOf(approval, status);
   }

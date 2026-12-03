@@ -162,7 +162,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 ## Prompt rules
 
 - The main Conversation and a Side Session each get their own rule set after the shared system text. Compaction and the reviewer get neither.
-- **Main Conversation.** When the Owner asks for a change, the model does it with its own tool. It offers a change that the Owner did not ask for with `make_proposal` when a clear fix or a small set of fixes exists. A change that another instruction tells it to make itself needs no Proposal. With no clear action, it asks or reports in text.
+- **Main Conversation.** When the Owner asks for a change, the model does it with its own tool. It offers a change that the Owner did not ask for with `make_proposal` in the same reply, when a clear fix or a clear set of changes exists, for example a plan or a set of writes to a connected service. It puts all the changes of one offer in one Choice and does not ask for a typed yes ([0088](../decisions/0088-offer-a-set-of-changes-with-one-button.md)). A change that another instruction tells it to make itself needs no Proposal. With no clear action, it asks or reports in text.
 - **Side Session.** The model proposes when it read a concrete problem or the stored prompt asks for a change, it cannot make the change itself, and a clear fix exists. Otherwise it reports the facts. A change that it can make itself follows the other rules. It can also ask, when the work does not need the reply.
 - A Proactive Turn offers to close a stale Open Loop.
 - The model uses a button for each yes or no decision, and says that an offered change waits for a tap.

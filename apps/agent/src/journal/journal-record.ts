@@ -222,6 +222,9 @@ export const JournalRecordSchema = Schema.TaggedUnion({
         ),
       })
     ),
+    batch: Schema.optionalKey(
+      Schema.Struct({ toolNames: Schema.Array(Schema.String) })
+    ),
   },
   ApprovalAnswered: {
     eventId: Schema.String,

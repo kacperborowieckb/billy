@@ -1,7 +1,11 @@
 import { DateTime, Effect, Option } from "effect";
 
 import { openApprovals } from "../approval/open-approvals.ts";
-import { isChoiceProposal, toolNamesOf } from "../approval/pending-approval.ts";
+import {
+  isBatch,
+  isChoiceProposal,
+  toolNamesOf,
+} from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
@@ -76,6 +80,9 @@ const scheduleLine = (schedule: Schedule, timeZone: OwnerTimeZone) =>
 
 const pendingCallText = (approval: PendingApproval) => {
   const toolNames = toolNamesOf(approval).join(", ");
+  if (isBatch(approval)) {
+    return `a Batch with ${toolNames}`;
+  }
   return isChoiceProposal(approval)
     ? `your Proposal with ${toolNames}`
     : toolNames;

@@ -1,4 +1,4 @@
-import { isChoiceProposal } from "../approval/pending-approval.ts";
+import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type {
   CallApproval,
   ChoiceProposal,
@@ -62,10 +62,24 @@ const proposalPressMatchOf = (
     : { ...matched(event, choice.actions.length > 0), selectedChoice };
 };
 
+const batchSelection = 0;
+
+const batchPressMatchOf = (event: ApprovalAnsweredEvent): PressMatch => {
+  if (event.answer === "reject") {
+    return matched(event, false);
+  }
+  return event.answer === "approve"
+    ? { ...matched(event, true), selectedChoice: batchSelection }
+    : otherKind;
+};
+
 export const pressMatchOf = (
   event: ApprovalAnsweredEvent,
   approval: PendingApproval
 ): PressMatch => {
+  if (isBatch(approval)) {
+    return batchPressMatchOf(event);
+  }
   if (isChoiceProposal(approval)) {
     return proposalPressMatchOf(event, approval);
   }

@@ -288,7 +288,10 @@ describe(
       await forwardThenSay(userId, "read this");
       await advanceWhile(waitForSends(2));
 
-      expect(await countOf(ownerId, "pending_approvals")).toBe(2);
+      expect(
+        await countOf(ownerId, "pending_approvals WHERE kind = 'batch'")
+      ).toBe(1);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
     });

@@ -46,7 +46,7 @@ export const unansweredGateApprovalsExpiredIn = (
     .from(pendingApprovals)
     .where(
       and(
-        eq(pendingApprovals.kind, "approval"),
+        inArray(pendingApprovals.kind, ["approval", "batch"]),
         inArray(pendingApprovals.state, ["pending", "expired"]),
         lte(pendingApprovals.expiresAt, DateTime.formatIso(upTo)),
         after.pipe(
