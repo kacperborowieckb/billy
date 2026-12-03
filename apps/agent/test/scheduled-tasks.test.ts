@@ -178,6 +178,42 @@ describe("a Daily Scheduled Task", () => {
   });
 });
 
+describe("a Scheduled Task whose result send fails", () => {
+  it("moves a Daily Schedule to its next occurrence when the send is refused", async () => {
+    const ownerId = await ownerInWarsaw(100_991);
+    scriptModel([{ say: "Your tasks are done" }]);
+    fakeTelegram.answerWith("refuse");
+    const schedule = await seedScheduledTask(ownerId, {
+      rule: { _tag: "Daily", time: "08:00" },
+      timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
+    });
+
+    await fireTheAlarm(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await journalTagsOf(ownerId)).toContain("TurnFailed")
+    );
+    const [row] = await schedulesOf(ownerId);
+    expect(row?.state).toBe("active");
+    expect(row?.next_due_at).not.toBe(DateTime.formatIso(schedule.nextDueAt));
+  });
+
+  it("marks a one-time Scheduled Task done when the send is refused", async () => {
+    const ownerId = await ownerInWarsaw(100_992);
+    scriptModel([{ say: "Your tasks are done" }]);
+    fakeTelegram.answerWith("refuse");
+    await seedScheduledTask(ownerId);
+
+    await fireTheAlarm(ownerId);
+
+    await vi.waitFor(async () =>
+      expect(await journalTagsOf(ownerId)).toContain("TurnFailed")
+    );
+    const [row] = await schedulesOf(ownerId);
+    expect(row?.state).toBe("done");
+  });
+});
+
 describe("the tools of a Scheduled Task Turn", () => {
   it("gives the model exactly the four note and schedule read tools, search_web, the two MCP tools, and make_proposal", async () => {
     const ownerId = await ownerInWarsaw(100_450);

@@ -6,7 +6,6 @@ import { Journal } from "../journal/journal.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import type { Period } from "../time/period.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { deliveryStateOf, mayHaveReachedOwner } from "./delivery.ts";
@@ -45,10 +44,7 @@ export const expiredApprovalsSection = Effect.fnUntraced(
     event: ScheduleFiredEvent,
     timeZone: OwnerTimeZone
   ) {
-    const briefId = yield* briefScheduleIdOf({
-      schedules: yield* Schedules,
-      journal: yield* Journal,
-    });
+    const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
     if (!Option.contains(briefId, event.scheduleId)) {
       return [];
     }

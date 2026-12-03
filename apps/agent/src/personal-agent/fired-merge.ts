@@ -33,10 +33,7 @@ const candidatesFor = Effect.fnUntraced(function* candidatesFor(
   behavior: Pick<BehaviorConfig, "proactiveMergeWindowMillis">,
   lead: Schedule
 ) {
-  const briefId = yield* briefScheduleIdOf({
-    schedules: yield* Schedules,
-    journal: yield* Journal,
-  });
+  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
   const due = yield* agentSchedulesDueWithinMergeWindow(behavior);
   const others = due.filter(
     ({ scheduleId }) =>

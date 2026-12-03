@@ -2,6 +2,7 @@ import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { Journal } from "../journal/journal.ts";
 import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
 import { untrustedFoundConnectionsOf } from "../mcp/mcp-found-connections.ts";
 import {
@@ -15,7 +16,7 @@ import { holdsUntrustedContent } from "../notes/note.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
 import { receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
-import { briefPrompt } from "../schedule/brief-prompt.ts";
+import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
@@ -39,7 +40,8 @@ export interface WriteBackMarker {
 }
 
 export const writeBackKindOf = (
-  schedule: Option.Option<Schedule>
+  schedule: Option.Option<Schedule>,
+  briefId: Option.Option<string>
 ): WriteBackKind => {
   if (Option.isNone(schedule)) {
     return "Schedule";
@@ -51,7 +53,9 @@ export const writeBackKindOf = (
   if (setBy === "owner") {
     return "Scheduled Task";
   }
-  return action.prompt === briefPrompt ? "Brief" : "Follow-up";
+  return Option.contains(briefId, schedule.value.scheduleId)
+    ? "Brief"
+    : "Follow-up";
 };
 
 export const writeBackMarkerOf = Effect.fnUntraced(function* writeBackMarkerOf(
@@ -61,8 +65,9 @@ export const writeBackMarkerOf = Effect.fnUntraced(function* writeBackMarkerOf(
 ) {
   const dueAt = DateTime.makeUnsafe(event.dueAt);
   const timeZone = yield* ownerTimeZone(behavior);
+  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
   return {
-    kind: writeBackKindOf(schedule),
+    kind: writeBackKindOf(schedule, briefId),
     localTime: Option.isSome(timeZone)
       ? localTimeOf(dueAt, timeZone.value)
       : `${DateTime.formatIso(dueAt)} UTC`,

@@ -324,7 +324,6 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     listActive: queries.listActive,
     byId: queries.byId,
     activeAgentDueBy: queries.activeAgentDueBy,
-    agentPromptScheduleId: queries.agentPromptScheduleId,
     requireRoomForScheduledTask,
     requireRoomForAgentSchedule: queries.requireRoomForAgentSchedule,
     isAlreadySet,

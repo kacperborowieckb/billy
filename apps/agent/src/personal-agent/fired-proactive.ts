@@ -3,6 +3,8 @@ import { Clock, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { briefPrompt } from "../schedule/brief-prompt.ts";
+import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { lateProactiveMessageText } from "../schedule/lateness.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { RunPrompt } from "../schedule/schedule-action.ts";
@@ -193,6 +195,10 @@ export const runProactiveMessage = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const startedAt = yield* Clock.currentTimeMillis;
     const merged = yield* mergedSchedulesFor(behavior, event, schedule);
+    const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
+    const leadPrompt = Option.contains(briefId, schedule.scheduleId)
+      ? briefPrompt
+      : action.prompt;
     const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
 
     const result = yield* runModelTurn({
@@ -202,9 +208,7 @@ export const runProactiveMessage = Effect.fnUntraced(
       kind: {
         task: "proactive",
         event,
-        inputs: [
-          scheduledTaskInputMessage(mergedPromptOf(action.prompt, merged)),
-        ],
+        inputs: [scheduledTaskInputMessage(mergedPromptOf(leadPrompt, merged))],
         instructions: [proactiveInstructions],
         tools: proactiveTools(event.eventId, { ...toolServices, behavior }),
         trustLevel: trustLevelOfPrompts([

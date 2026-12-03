@@ -19,7 +19,7 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
+import type { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -254,28 +254,49 @@ describe("an edited Brief", () => {
   });
 });
 
-describe("an orphaned Brief Schedule", () => {
-  it("creates no second Brief when the Schedule exists without its Journal Entry", async () => {
-    const ownerId = await addOwner(100_024);
-    await inAgent(
-      ownerId,
-      Schedules.pipe(
-        Effect.flatMap((schedules) =>
-          schedules.set({
-            action: { _tag: "RunPrompt", prompt: briefPrompt },
-            setBy: "agent",
-            dueAt: DateTime.add(DateTime.nowUnsafe(), { days: 1 }),
-            sourceEventId: "orphaned-brief",
-          })
-        )
-      )
-    );
+describe("a Brief whose stored prompt is older than the Brief prompt", () => {
+  const olderPrompt = "Write the Brief, in an older wording.";
 
-    await ownerSetsTimeZone(100_024, "Europe/Warsaw", 0);
+  const ownerWithOlderBrief = async (telegramUserId: number) => {
+    const ownerId = await ownerWithBrief(telegramUserId);
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec(
+        "UPDATE schedules SET text = ? WHERE set_by = 'agent'",
+        olderPrompt
+      );
+    });
+    return ownerId;
+  };
+
+  it("creates no second Brief when the time zone changes", async () => {
+    const ownerId = await ownerWithOlderBrief(100_024);
+
+    await ownerSetsTimeZone(100_024, "America/New_York", 1);
 
     expect(await schedulesOf(ownerId)).toHaveLength(1);
     const tags = await journalTagsOf(ownerId);
     expect(tags.filter((tag) => tag === "BriefCreated")).toHaveLength(1);
+  });
+
+  it("runs the current Brief prompt and marks its Write-back as the Brief", async () => {
+    const ownerId = await ownerWithOlderBrief(100_990);
+    scriptModel([{ say: "Good morning." }]);
+
+    await makeBriefDue(ownerId);
+
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+    const modelInput = JSON.stringify(lastModelCall().prompt);
+    expect(modelInput).toContain(briefPrompt);
+    expect(modelInput).not.toContain(olderPrompt);
+    const saved = await runInDurableObject(await agentOf(ownerId), (_, state) =>
+      state.storage.sql
+        .exec<{ message: string }>("SELECT message FROM conversation_messages")
+        .toArray()
+        .map((row) => row.message)
+        .join(" ")
+    );
+    expect(saved).toContain("[Brief, ");
+    expect(saved).not.toContain("[Follow-up, ");
   });
 });
 

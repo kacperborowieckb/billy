@@ -11,7 +11,6 @@ import type {
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { endOfQuietHours } from "../time/quiet-hours.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
@@ -177,10 +176,7 @@ export const decideProactiveMessage = Effect.fnUntraced(
         } satisfies ProactiveGateDecision;
       }
     }
-    const briefId = yield* briefScheduleIdOf({
-      schedules: yield* Schedules,
-      journal: yield* Journal,
-    });
+    const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
     if (Option.contains(briefId, schedule.scheduleId)) {
       return { _tag: "Send" } satisfies ProactiveGateDecision;
     }
