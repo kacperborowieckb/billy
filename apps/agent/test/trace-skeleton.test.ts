@@ -18,7 +18,7 @@ import { traceFailureCodeOf } from "../src/tracing/trace-failure-code.ts";
 import { traceSkeletonOf } from "../src/tracing/trace-skeleton.ts";
 import type { StoredTurnTrace } from "../src/tracing/turn-trace.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { fakeTelegram, fakeTool, resetFakes, scriptModel } from "./fakes.ts";
+import { fakeTool, resetFakes, scriptModel } from "./fakes.ts";
 import {
   addOwner,
   sendToEdge,
@@ -372,30 +372,35 @@ const newestOf = async (query: Record<string, string>) => {
   );
 };
 
-const oneTurn = async (telegramUserId: number, turn: number) => {
+const oneTurn = async (
+  owner: { readonly ownerId: string; readonly telegramUserId: number },
+  turn: number
+) => {
   await telegramWebhook(
-    textUpdate({ fromUserId: telegramUserId, text: ownerText })
+    textUpdate({ fromUserId: owner.telegramUserId, text: ownerText })
   );
-  await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(turn), {
-    timeout: 10_000,
-  });
+  await vi.waitFor(
+    async () =>
+      expect(await traceSequencesOf(owner.ownerId)).toHaveLength(turn),
+    { timeout: 10_000 }
+  );
 };
 
 const sendTurns = async (
-  telegramUserId: number,
+  owner: { readonly ownerId: string; readonly telegramUserId: number },
   turn: number,
   turns: number
 ) => {
   if (turn > turns) {
     return;
   }
-  await oneTurn(telegramUserId, turn);
-  await sendTurns(telegramUserId, turn + 1, turns);
+  await oneTurn(owner, turn);
+  await sendTurns(owner, turn + 1, turns);
 };
 
 const ownerWithTurns = async (telegramUserId: number, turns: number) => {
   const ownerId = await addOwner(telegramUserId);
-  await sendTurns(telegramUserId, 1, turns);
+  await sendTurns({ ownerId, telegramUserId }, 1, turns);
   return ownerId;
 };
 

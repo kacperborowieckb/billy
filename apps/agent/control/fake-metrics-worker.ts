@@ -6,10 +6,12 @@ interface SinkEnv {
 
 export class FakeOperatorMetrics extends WorkerEntrypoint<SinkEnv> {
   async writeDataPoint(point: AnalyticsEngineDataPoint) {
-    await fetch(this.env.METRICS_SINK_URL, {
+    const accepted = fetch(this.env.METRICS_SINK_URL, {
       method: "POST",
       body: JSON.stringify(point),
     });
+    this.ctx.waitUntil(accepted);
+    await accepted;
   }
 }
 

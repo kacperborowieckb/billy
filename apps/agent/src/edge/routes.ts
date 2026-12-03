@@ -39,7 +39,7 @@ export const edgeRoutes = [
     path: "/operator/traces/newest",
     access: "Operator token as Authorization: Bearer",
     purpose:
-      "Lists the newest Turn Traces of one Owner as Trace skeletons, oldest first (query ownerId, and since as an ISO 8601 time, last as a count, or both; at most 50). It gives each Trace what the route for one Trace gives, and the flag truncated when more Traces match since than it shows. It holds no text of the Owner, no input value, no result, and no text of a service.",
+      "Lists the newest Turn Traces of one Owner as Trace skeletons, oldest first (query ownerId, and since as an ISO 8601 time, last as a count, or both; at most 50). It gives each Trace what the route for one Trace gives, and the flag truncated when more Traces match since than it shows (only when last is absent). It holds no text of the Owner, no input value, no result, and no text of a service.",
   },
   {
     method: "POST",

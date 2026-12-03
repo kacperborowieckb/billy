@@ -306,7 +306,7 @@ export const requestReply = ({
       }),
       ...(yield* ownerReportLines({
         failures,
-        traces,
+        traces: false,
         workerUrl: url.origin,
         token: secrets.OPERATOR_TOKEN,
         ownerId: owner.ownerId,
@@ -324,10 +324,19 @@ export const requestReply = ({
       mcpCalls: () => fakeMcp?.calls() ?? [],
       edits: fakes.edits,
     });
-    const metricLines = Effect.gen(function* metricLinesEffect() {
-      return metricSink === undefined
-        ? []
-        : renderDataPoints(yield* metricSink.writtenPoints());
+    const closingLines = Effect.gen(function* closingLinesEffect() {
+      return [
+        ...(yield* ownerReportLines({
+          failures: false,
+          traces,
+          workerUrl: url.origin,
+          token: secrets.OPERATOR_TOKEN,
+          ownerId: owner.ownerId,
+        })),
+        ...(metricSink === undefined
+          ? []
+          : renderDataPoints(yield* metricSink.writtenPoints())),
+      ];
     });
     if (contains === undefined) {
       lines.push(
@@ -336,7 +345,7 @@ export const requestReply = ({
         ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
         `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`,
-        ...(yield* metricLines)
+        ...(yield* closingLines)
       );
       return lines.join("\n");
     }
@@ -361,7 +370,7 @@ export const requestReply = ({
       `Result: the reply contains "${contains}"`,
       ...(yield* approvalLines),
       ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
-      ...(yield* metricLines)
+      ...(yield* closingLines)
     );
     return lines.join("\n");
   }).pipe(Effect.scoped);
