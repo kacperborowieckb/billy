@@ -1,13 +1,28 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { sql } from "drizzle-orm";
 import { Effect, Layer } from "effect";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 
 import { pendingApprovals } from "../src/approval/pending-approvals-schema.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  fakeMcpServer,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import {
+  agentOf,
+  approvalsOf,
+  askForCall,
+  mcpCallOf,
+  pressApprove,
+  waitForSentAfter,
+} from "./mcp-approval-flow.ts";
 import { addOwner } from "./telegram-requests.ts";
 
 const batchMigration = "20261203153244_batch_approvals";
@@ -109,6 +124,47 @@ describe("the Batch migration", () => {
         state: "pending",
         tool_name: null,
       },
+    ]);
+  });
+});
+
+describe("a Pending Approval of one call that the Batch migration rebuilt", () => {
+  it("runs its stored input once, on one tap and not on a second", async () => {
+    resetFakes();
+    const { ownerId, approval } = await askForCall(
+      8892,
+      mcpCallOf("test_server", "create_page", { title: "Before" })
+    );
+    const statements = String(
+      personalAgentMigrations.migrations[batchMigration]
+    )
+      .split("--> statement-breakpoint")
+      .filter((statement) => !statement.includes("PRAGMA"));
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      for (const statement of statements) {
+        state.storage.sql.exec(statement);
+      }
+    });
+    scriptModel([{ say: "The page is created." }]);
+
+    const sentBefore = fakeTelegram.sent.length;
+    const modelCallsBefore = fakeModel.doGenerateCalls.length;
+    await pressApprove(8892, approval);
+    await waitForSentAfter(sentBefore);
+    await pressApprove(8892, approval);
+    await vi.waitFor(() =>
+      expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(
+        "This was already answered"
+      )
+    );
+
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "create_page", arguments: { title: "Before" } },
+    ]);
+    expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore + 1);
+    const rows = await approvalsOf(ownerId);
+    expect(rows.map((row) => [row["kind"], row.state])).toEqual([
+      ["approval", "executed"],
     ]);
   });
 });
