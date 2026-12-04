@@ -1,12 +1,11 @@
-import { D1Client } from "@effect/sql-d1";
 import { eq } from "drizzle-orm";
-import { makeWithDefaults } from "drizzle-orm/effect-d1";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ChannelIdentityTaken } from "./channel-identity-taken.ts";
 import type { ChannelIdentity } from "./channel-identity.ts";
+import { deviceDirectory } from "./device-directory.ts";
 import {
   channelIdentities,
   ownerStatuses,
@@ -14,6 +13,7 @@ import {
   registration,
   registrationStates,
 } from "./directory-schema.ts";
+import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
 import { DirectoryUnavailable } from "./directory-unavailable.ts";
 
 export const OwnerStatusSchema = Schema.Literals(ownerStatuses);
@@ -36,17 +36,6 @@ const isTakenIdentity = (cause: unknown): boolean =>
   cause instanceof Error &&
   (cause.message.includes(takenIdentityMessage) ||
     isTakenIdentity(cause.cause));
-
-const unavailable = (cause: unknown) => new DirectoryUnavailable({ cause });
-
-const sessionClient = (session: D1DatabaseSession) =>
-  D1Client.layer({ db: session as unknown as D1Database });
-
-const openDatabase = (session: D1DatabaseSession) =>
-  makeWithDefaults({}).pipe(
-    Effect.provide(sessionClient(session)),
-    Effect.mapError(unavailable)
-  );
 
 const findOwnerIn = (
   session: D1DatabaseSession,
@@ -102,20 +91,13 @@ const makeDirectory = (database: D1Database) => {
       const insertIdentity = db
         .insert(channelIdentities)
         .values({ channelIdentity, ownerId });
-      const client = db.$client;
-      const statements = [insertOwner, insertIdentity].map((query) => {
-        const { sql, params } = query.toSQL();
-        return client.unsafe(sql, params);
-      });
-      yield* client
-        .batch(statements)
-        .pipe(
-          Effect.mapError((cause) =>
-            isTakenIdentity(cause)
-              ? new ChannelIdentityTaken({ channelIdentity })
-              : unavailable(cause)
-          )
-        );
+      yield* runBatch(db, [insertOwner, insertIdentity]).pipe(
+        Effect.mapError((cause) =>
+          isTakenIdentity(cause)
+            ? new ChannelIdentityTaken({ channelIdentity })
+            : unavailable(cause)
+        )
+      );
       return ownerId;
     });
 
@@ -135,7 +117,13 @@ const makeDirectory = (database: D1Database) => {
     return row.state;
   });
 
-  return { findOwner, hasOwner, addOwner, registrationState };
+  return {
+    findOwner,
+    hasOwner,
+    addOwner,
+    registrationState,
+    ...deviceDirectory(database),
+  };
 };
 
 export class Directory extends Context.Service<

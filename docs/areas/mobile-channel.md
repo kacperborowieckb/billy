@@ -1,0 +1,56 @@
+# Mobile Channel
+
+The current rules for the Mobile Channel: Pairing, Devices, and the device socket. The design is in [decision 0092](../decisions/0092-mobile-channel.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The tickets under [#578](https://github.com/kacperborowieckb/billy/issues/578) build the Mobile Channel in steps. This doc holds only the rules that are built. The app adapter of the agent still fails each send until the text chat ticket builds it.
+
+## The contract
+
+- **One package.** `packages/contracts` (`@repo/contracts`) holds the protocol between the app and the agent in Effect Schema: the pairing link, the pair request and its answer, the device authorization, and the socket frames. The agent and the app import it. There is no other schema library for the protocol.
+- **The pairing link.** `billy://pair?instance=<Instance URL>&code=<code>`. The QR code holds the same link.
+- **The Instance URL scheme.** The Instance URL is an origin with no path. It uses `https`. It can use `http` only for this machine, a private network address (10/8, 172.16/12, 192.168/16), or a `.local` name. Then a code or a device secret never goes in clear text over the internet.
+- **The Instance URL form.** The host is lowercase. The port has no leading zero and is not the default port of the scheme. So the Instance URL is the same text as its origin.
+- **Refused links.** The contract refuses a pairing link when one of these conditions is true:
+  - The port is above 65535.
+  - The IPv4 address is not four numbers from 0 to 255.
+  - The last label of the host name does not start with a letter.
+  - The link has a bad percent escape.
+- **The pairing code.** 20 characters of the lowercase Crockford base32 alphabet (100 bits).
+- **The device credential.** A Device id of 16 random bytes and a device secret of 32 random bytes (256 bits), both in base64url. The app sends both as `Authorization: Bearer <deviceId>.<secret>`.
+- **The socket frames.** The server sends `Connected` (with the Device id) when the socket opens and `Pong` for each `Ping`. A frame that does not decode closes the socket with code 1008.
+
+## Pairing
+
+- **The code.** The Operator CLI runs `pnpm control device pair --owner <ownerId>`. It calls the Operator route `POST /operator/pairing-codes`, which makes a one-time code that is valid for 10 minutes. The Directory stores only the SHA-256 hash of the code (`pairing_codes`). A new code also deletes the expired codes. The CLI prints the link, the code, and a QR code of the link. `--instance-url` sets the Instance URL in the link; the default is the Worker URL.
+- **The pair.** The app sends the code and its device name to `POST /app/pair`. In one D1 batch, the Edge adds the Device (`devices`) and its Channel Identity `app:<deviceId>` for the Owner of the code, only when the code is stored and not expired, and deletes the code. The answer is the Device id and the device secret. The app sends the pair request with no redirect and refuses an answer from another URL, so the code goes only to the Instance of the link. The scanner reads a QR code once. After a failed pair, the screen shows the message and a button that tries the scanned code again.
+- **Refusals.** A wrong, expired, or used code pairs nothing and answers 401 `code_refused`. A body that does not decode answers 400 `invalid_request`.
+- **The device secret.** The Edge makes it. The Directory stores only its SHA-256 hash (`devices.secret_hash`). The secret has 256 random bits, so a fast hash is enough. The app keeps the Instance URL, the Device id, and the secret in the iOS Keychain (`expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`).
+- **The Instance URL in the app.** The app takes it from the link. The app config `extra.hostedInstanceUrl` is the default for a bare code. It is empty until the hosted product exists, so the app accepts only a whole link now.
+
+## The device socket
+
+- **The route.** The app opens a WebSocket to `GET /app/socket` with the device authorization. The Edge reads the Device from the primary Directory database (never a read replica, so a deleted Device or a suspended Owner cannot connect from a stale copy), compares the hash of the presented secret with the stored hash in constant time, and forwards the upgrade to the Personal Agent of the Owner of that Device. A missing, wrong, or unknown credential, or the secret of another Device, answers 401. A request with no upgrade answers 426. A Device of a suspended Owner answers 403.
+- **One Owner.** The Edge takes the Owner Id only from the Device row. An `app:` Channel Identity resolves only to the Owner of its Device.
+- **The Personal Agent.** `PersonalAgent` uses the hibernating WebSockets of the `agents` SDK. The Edge sets the header `X-Billy-Device-Id` and removes the authorization; only Worker code can reach the Durable Object. The socket gets the tag `device:<deviceId>`, so a later revoke can close the sockets of one Device. The SDK sends no protocol message (identity, state, MCP list) on this socket, and the socket is read-only for the SDK state.
+- **The app.** A line under the native navigation bar of the chat shows "Connecting…", "Connected" (after the `Connected` frame), or "Offline, trying again". The app opens the socket again after 2 seconds, and doubles the wait up to 30 seconds.
+
+## Abuse limits
+
+- **Two Rate Limiting bindings.** `PAIRING_RATE_LIMIT` (10 attempts in 60 seconds) and `DEVICE_SOCKET_RATE_LIMIT` (30 connects in 60 seconds).
+- **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address before the secret check, and for its Device id only after the secret check passes. A connect carries no code, so the Device id is its second key. Wrong secrets for a Device id therefore count only against their IP addresses and cannot lock out the real Device. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
+- **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `bad_device_secret`, or `owner_not_active`.
+- The Cloudflare limits count for each location, not globally. They stop guessing, not a distributed attack.
+
+## Forget
+
+- The tables `devices` and `pairing_codes` are in the storage manifest with the treatment `delete` by `owner_id`. A Forget of picked items has no id in these rows and does not touch them.
+- `Directory.forgetDevices` deletes the Devices of an Owner, their `app:` Channel Identities, and the open pairing codes. Forget-me for the account calls it. Forget-me itself is not built yet ([decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md)).
+- The rate limit bindings are manifest entries with the treatment `keep`: their counters end after 60 seconds.
+
+## Deploy
+
+The Directory migration `20261204180757_devices` adds the two tables. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change.
+
+## Why
+
+- A device secret needs no password and no Telegram login, and it works in Expo Go ([0092](../decisions/0092-mobile-channel.md)).
+- The Edge keeps no Owner data. The socket lives on the Personal Agent, which already has hibernating WebSockets ([0092](../decisions/0092-mobile-channel.md)).
+- Only hashes of codes and secrets are stored, so a copy of the Directory cannot pair or connect a Device.

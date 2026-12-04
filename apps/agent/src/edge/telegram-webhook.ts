@@ -10,10 +10,8 @@ import {
 import type { TelegramDetailsPress } from "../channels/telegram/update.ts";
 import { Directory } from "../directory/directory.ts";
 import type { Event } from "../event.ts";
-import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
-import { OperatorMetrics } from "../tracing/operator-metrics.ts";
-import type { OperatorMetric } from "../tracing/operator-metrics.ts";
+import { recordRefusal } from "./refusal-metric.ts";
 import { matchesSecret } from "./secret.ts";
 
 const telegramSecretHeader = "X-Telegram-Bot-Api-Secret-Token";
@@ -55,22 +53,6 @@ const telegramEventFrom = (body: unknown): Option.Option<TelegramEvent> =>
 
 const readJson = (request: Request) =>
   Effect.tryPromise(() => request.json<unknown>()).pipe(Effect.option);
-
-const recordRefusal = (
-  result: Extract<OperatorMetric, { kind: "refused" }>["result"],
-  ownerId: OwnerId | undefined,
-  startedAt: number
-) =>
-  Effect.gen(function* recordRefusalEffect() {
-    const metrics = yield* OperatorMetrics;
-    const now = yield* Clock.currentTimeMillis;
-    yield* metrics.record({
-      kind: "refused",
-      ownerId,
-      result,
-      latencyMillis: now - startedAt,
-    });
-  });
 
 export const handleTelegramUpdate = (request: Request, env: Env) =>
   Effect.gen(function* handleTelegramUpdateEffect() {

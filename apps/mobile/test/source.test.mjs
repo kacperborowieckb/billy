@@ -35,3 +35,33 @@ test("the app uses Expo Router with a root layout and a home screen", () => {
   assert.ok(existsSync(nodePath.join(root, "app/_layout.tsx")));
   assert.ok(existsSync(nodePath.join(root, "app/index.tsx")));
 });
+
+test("the pairing is kept in the Keychain for this device only", () => {
+  const storePath = nodePath.join(root, "src/pairing/pairing-store.ts");
+  const store = readFileSync(storePath, "utf-8");
+  assert.match(
+    store,
+    /keychainAccessible: SecureStore\.WHEN_UNLOCKED_THIS_DEVICE_ONLY/u
+  );
+  assert.match(
+    store,
+    /SecureStore\.setItemAsync\([\s\S]*?thisDeviceOnly\s*\)/u
+  );
+  assert.match(store, /SecureStore\.getItemAsync\([^)]*thisDeviceOnly\)/u);
+  assert.match(store, /SecureStore\.setItemAsync\(\s*pairingKey,/u);
+  assert.match(store, /SecureStore\.getItemAsync\(pairingKey,/u);
+  const provider = readFileSync(
+    nodePath.join(root, "src/pairing/pairing-provider.tsx"),
+    "utf-8"
+  );
+  assert.match(provider, /from "\.\/pairing-store"/u);
+  assert.match(provider, /await savePairing\(pairing\)/u);
+  for (const file of sourceFiles.filter((path) => path !== storePath)) {
+    const text = readFileSync(file, "utf-8");
+    assert.doesNotMatch(
+      text,
+      /expo-secure-store|AsyncStorage|localStorage|expo-sqlite|expo-file-system/u,
+      `${nodePath.relative(root, file)} stores data outside the pairing store`
+    );
+  }
+});

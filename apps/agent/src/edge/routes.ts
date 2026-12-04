@@ -14,6 +14,29 @@ export const edgeRoutes = [
       "Adds an Owner with a Telegram Channel Identity through the Directory. Registration stays closed.",
   },
   {
+    method: "POST",
+    path: "/operator/pairing-codes",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Makes a one-time pairing code for one Owner (JSON body ownerId) that is valid for 10 minutes. The Directory stores only the hash of the code. The Operator CLI puts the code and the Instance URL in a pairing link and a QR code.",
+  },
+  {
+    method: "POST",
+    path: "/app/pair",
+    access:
+      "Public, with rate limits for each IP address and each code. The pairing code in the JSON body is the proof",
+    purpose:
+      "Pairs a Device: it uses the one-time pairing code, adds the Device and its Channel Identity app:<deviceId> to the Owner in the Directory, and answers with the Device id and a random 256-bit device secret. The Directory stores only the hash of the secret. A wrong, expired, or used code pairs nothing.",
+  },
+  {
+    method: "GET",
+    path: "/app/socket",
+    access:
+      "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
+    purpose:
+      "Checks the device secret against its hash in the Directory and forwards the WebSocket upgrade to the hibernating socket of the Personal Agent of the Device's Owner. The Personal Agent answers with the Connected frame of the contract.",
+  },
+  {
     method: "GET",
     path: "/operator/failures",
     access: "Operator token as Authorization: Bearer",

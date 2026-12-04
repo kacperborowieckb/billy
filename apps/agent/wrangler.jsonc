@@ -23,6 +23,18 @@
     },
   ],
   "ai": { "binding": "AI" },
+  "ratelimits": [
+    {
+      "name": "PAIRING_RATE_LIMIT",
+      "namespace_id": "5821",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    {
+      "name": "DEVICE_SOCKET_RATE_LIMIT",
+      "namespace_id": "5822",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "analytics_engine_datasets": [
     { "binding": "OPERATOR_METRICS", "dataset": "assistant_operator_metrics" },
   ],

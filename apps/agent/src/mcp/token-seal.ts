@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { base64UrlOf, bytesOfBase64 } from "./base64-url.ts";
+import { base64UrlOf, bytesOfBase64 } from "../base64-url.ts";
 
 const nonceBytes = 12;
 const sealedVersion = "v1";

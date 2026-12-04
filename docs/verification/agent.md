@@ -67,7 +67,28 @@
 - `test/forget-executor.test.ts` proves the Forget executor through the Edge, the Durable Object, the scripted model, and the fake Telegram API: after a tap no table that the test reads holds a forgotten id or the text of a forgotten item (it keeps a Note that was not picked and skips the Tombstone), the search tool finds nothing and the index files hold no token "falcon", the Tombstone and the reply exist, the guard and the plan are gone, a new preview replaces the tap when the scope grew, an open Approval is cancelled and redacted, a Journal Entry keeps its kind, ids, and times, and a step outside the Personal Agent stays open, is retried when the alarm handler runs, and ends with `ForgetStepDone`.
 - `test/unit/forget-treatments.test.ts` fails for a table of the Personal Agent that has a treatment and columns to search in the manifest and no code in the executor.
 - `pnpm control request --message "keep: Project Falcon budget is 40k" --message "forget: Falcon" --approve` shows the path on the local Worker: the preview with its buttons, the press, the edit of the message, and the reply that code writes, with the counts and the lines of what stays.
-- A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)).
+- A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)). The binding list also reads the names of the `ratelimits` entries.
+
+## Mobile Channel: Pairing and the device socket
+
+- `test/device-pairing.test.ts` proves Pairing and the device socket through the real Edge, D1, the rate limit bindings, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md)):
+  - The Operator route makes a code that is valid for 10 minutes and stores only its hash. It refuses a missing or wrong Operator token and an unknown Owner.
+  - A Device pairs with a code, and the Directory maps `app:<deviceId>` to its Owner. The `devices` row holds the SHA-256 hash of the device secret, never the secret.
+  - A wrong, expired, or used code pairs nothing (401 `code_refused`). A body that does not decode answers 400.
+  - The 11th pair attempt from one IP address answers 429, also with the right code, and pairs nothing. The 11th attempt with one code from many IP addresses answers 429.
+  - A paired Device opens the socket and gets the `Connected` frame with its Device id, and a `Ping` gets a `Pong`.
+  - A socket with no credential, a malformed credential, the Device id of one Owner with the secret of another, or an unknown Device answers 401 with no WebSocket. A request with no upgrade answers 426, and a Device of a suspended Owner answers 403.
+  - Each `app:` Channel Identity resolves only to its own Owner Id.
+  - 40 connects with a wrong secret for a Device id, from many IP addresses, answer 401, and the real Device still connects. The 31st connect of one Device with its right secret answers 429.
+  - `Directory.forgetDevices` deletes the Devices, their `app:` identities, and the open codes of one Owner, the Device can no longer connect, and the Telegram identity and the Devices of another Owner stay.
+- `control/device-pairing.test.ts` checks that the CLI output holds the pairing link, the code, and a QR code (with a quiet zone of 4 modules), and that `--instance-url` accepts only an origin.
+- Manual check on an iPhone:
+  1. Run `pnpm control dev --lan`.
+  2. Add an Owner with `pnpm control owner add --telegram-user <id>`.
+  3. Run `pnpm control device pair --owner <ownerId> --instance-url http://<this machine's LAN address>:8787`.
+  4. Start the app in Expo Go with `pnpm --filter @repo/mobile start`.
+  5. Scan the QR code on the Connect to Billy screen.
+  6. Expected result: the line under the navigation bar of the chat shows "Connected".
 
 ## Traces and Operator metrics
 
@@ -1873,13 +1894,14 @@ Run the commands from `apps/agent` with `pnpm control <command>`, or from the ro
 
 `request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. The local Worker binds `AI` to the fake Worker `control/fake-ai-worker.ts` in place of Workers AI, so these commands need no Cloudflare login. The eval Worker has a fake `WebSearch` service with fixed results (`eval/eval-web-search.ts`). `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
 
-A command that sends the Operator token (`owner add`, `failures`, `request --mcp`, `mcp-fingerprints`) refuses a Worker URL that is not `https`, except an `http` URL of a Worker on this machine (`localhost`, `127.0.0.1`, `[::1]`), and it follows no redirect (`control/operator-request.test.ts`).
+A command that sends the Operator token (`owner add`, `device pair`, `failures`, `request --mcp`, `mcp-fingerprints`) refuses a Worker URL that is not `https`, except an `http` URL of a Worker on this machine (`localhost`, `127.0.0.1`, `[::1]`), and it follows no redirect (`control/operator-request.test.ts`).
 
 | Command | What it does | Network |
 | --- | --- | --- |
 | `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the value of `WEB_SEARCH_PROVIDER`. See [doctor](#control-doctor). | The Cloudflare API, only with the two values set |
-| `dev` | Applies the Directory migrations to local D1, starts a fake Telegram API and a fake AI Gateway on `127.0.0.1`, and runs `wrangler dev --local` with local Durable Objects and D1 in `.wrangler/state`. It sets `TELEGRAM_API_URL` and `AI_GATEWAY_URL` to the fakes and prints each fake `sendMessage`. The fake AI Gateway answers both `/chat/completions` and `/messages`: it reads an Anthropic request as the same chat messages (one message for each text block, one `tool` message for each tool result) and gives the scripted answer back as Anthropic content blocks (`control/fake-anthropic-messages.ts`). | None |
+| `dev` | Applies the Directory migrations to local D1, starts a fake Telegram API and a fake AI Gateway on `127.0.0.1`, and runs `wrangler dev --local` with local Durable Objects and D1 in `.wrangler/state`. It sets `TELEGRAM_API_URL` and `AI_GATEWAY_URL` to the fakes and prints each fake `sendMessage`. With `--lan` it listens on all network interfaces, so that a phone on the same network can reach it. The fake AI Gateway answers both `/chat/completions` and `/messages`: it reads an Anthropic request as the same chat messages (one message for each text block, one `tool` message for each tool result) and gives the scripted answer back as Anthropic content blocks (`control/fake-anthropic-messages.ts`). | None |
 | `owner add --telegram-user <id> [--url <Worker URL>]` | Adds the Owner and the Channel Identity through the Operator route, which writes through the Directory. The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`. | The Worker at `--url` |
+| `device pair --owner <Owner Id> [--url <Worker URL>] [--instance-url <origin>]` | Calls the Operator route `POST /operator/pairing-codes` and prints the pairing link (`billy://pair?instance=…&code=…`), the code, its expiry, and a QR code of the link for the Connect to Billy screen of the app. The code is valid for 10 minutes and works once. `--instance-url` sets the Instance URL in the link; the default is `--url`. It reads `OPERATOR_TOKEN` like `owner add`. | The Worker at `--url` |
 | `failures --owner <Owner Id> [--since <time>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/failures` and prints the failed Turns of the Owner, newest first (see [Find why a Turn failed](#find-why-a-turn-failed)). The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |

@@ -18,6 +18,7 @@ import {
   windowOfFlag,
 } from "./cost-limit.ts";
 import { runLocalWorker } from "./dev.ts";
+import { device } from "./device-command.ts";
 import {
   diagnose,
   isHealthy,
@@ -78,7 +79,18 @@ const doctor = Command.make("doctor", {}, () =>
   )
 );
 
-const dev = Command.make("dev", {}, () => runLocalWorker).pipe(
+const dev = Command.make(
+  "dev",
+  {
+    lan: Flag.Boolean("lan").pipe(
+      Flag.withDescription(
+        "Listen on all network interfaces, so that a phone on the same network can reach the Worker, for example to pair the app."
+      ),
+      Flag.withDefault(false)
+    ),
+  },
+  runLocalWorker
+).pipe(
   Command.withDescription(
     "Apply the Directory migrations to local D1, then run the Worker locally with local Durable Objects, a fake Telegram API, and a fake model. No remote resources."
   )
@@ -345,6 +357,7 @@ const control = Command.make("control").pipe(
     doctor,
     dev,
     owner,
+    device,
     failures,
     costLimit,
     trace,

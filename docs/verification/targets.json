@@ -13,6 +13,10 @@
       "guide": "docs/verification/site.md"
     },
     {
+      "workspace": "packages/contracts",
+      "guide": "docs/verification/contracts.md"
+    },
+    {
       "workspace": "packages/mascot",
       "guide": "docs/verification/mascot.md"
     },

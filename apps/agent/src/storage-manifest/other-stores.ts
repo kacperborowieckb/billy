@@ -33,6 +33,22 @@ export const bindingEntries: readonly StorageEntry[] = [
     forget: keepBecause("Its tables have their own entries"),
     export: exportNone("Its tables have their own entries"),
   }),
+  bindingEntry("PAIRING_RATE_LIMIT", {
+    scope: globalBecause("One rate limit for all pairing attempts"),
+    content: noOwnerContent(
+      "Counters for an IP address or a code hash that Cloudflare keeps for 60 seconds"
+    ),
+    forget: keepBecause("A counter ends after 60 seconds"),
+    export: exportNone("Cloudflare has no read path for the counters"),
+  }),
+  bindingEntry("DEVICE_SOCKET_RATE_LIMIT", {
+    scope: globalBecause("One rate limit for all Device socket connects"),
+    content: noOwnerContent(
+      "Counters for an IP address or a Device id that Cloudflare keeps for 60 seconds"
+    ),
+    forget: keepBecause("A counter ends after 60 seconds"),
+    export: exportNone("Cloudflare has no read path for the counters"),
+  }),
   bindingEntry("AI", {
     scope: globalBecause("A service call that keeps no data of Billy"),
     content: noOwnerContent(
