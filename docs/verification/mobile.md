@@ -1,6 +1,6 @@
 # Mobile verification
 
-Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `expo export --platform ios` (Metro must bundle the app, with the tokens and the mascot portrait), and the tests in `apps/mobile/test`. The tests check:
+Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (the [Feature Map](mobile-feature-map.md), built from the route list that Expo Router makes for iOS from `apps/mobile/app`, must be up to date; run `pnpm --filter @repo/mobile map` after a route change), `expo export --platform ios` (Metro must bundle the app, with the tokens and the mascot portrait), and the tests in `apps/mobile/test`. The tests check:
 
 - No color is written by hand in `apps/mobile/app` or `apps/mobile/src`: colors come from `@repo/tokens`.
 - The Expo config names the app "Billy" and its icon file exists.
@@ -16,6 +16,7 @@ With no pairing, the app opens the Connect to Billy screen. To pair with a local
 - The camera permission text shows.
 - A scan of the QR code pairs, and a paste of the link pairs.
 - A used or a wrong code shows its message, and "Try the scanned code again" shows after a failed scan.
+- In a development build, an "Open in Billy" link from the Connect your phone page opens the app and pairs. A used link shows its message and "Try the link again". A paired app opens the chat and ignores the link. Expo Go does not open `billy://` links.
 - The line under the navigation bar of the chat shows "Connected".
 - When the Worker stops, the line shows "Offline, trying again". When the Worker runs again, it shows "Connected".
 - After the app restarts, it opens the chat with no new pairing.

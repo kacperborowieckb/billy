@@ -17,6 +17,7 @@ export default defineConfig({
     "./src/mcp/mcp-schema.ts",
     "./src/tracing/trace-storage-schema.ts",
     "./src/personal-agent/forget-schema.ts",
+    "./src/pairing/pairing-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

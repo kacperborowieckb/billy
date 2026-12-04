@@ -1,8 +1,8 @@
 import { Option } from "effect";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeScanningResult } from "expo-camera";
-import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { NativeButton } from "../src/blocks/native-button";
@@ -81,14 +81,27 @@ const Scanner = ({
   );
 };
 
+type PairingSource = "scan" | "paste" | "link";
+
+type RetrySource = Exclude<PairingSource, "paste">;
+
+const retryLabels: Record<RetrySource, string> = {
+  scan: "Try the scanned code again",
+  link: "Try the link again",
+};
+
 export default function ConnectScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { link } = useLocalSearchParams<{ link?: string }>();
   const { keepPairing } = usePairing();
   const [pasted, setPasted] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failedScan, setFailedScan] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{
+    readonly text: string;
+    readonly source: RetrySource;
+  } | null>(null);
   const busyRef = useRef(false);
   const lastScan = useRef<string | null>(null);
 
@@ -105,7 +118,7 @@ export default function ConnectScreen() {
     connect(data, "scan");
   };
 
-  const connect = async (text: string, source: "scan" | "paste") => {
+  const connect = async (text: string, source: PairingSource) => {
     if (busyRef.current) {
       return;
     }
@@ -116,7 +129,7 @@ export default function ConnectScreen() {
     }
     setBusyState(true);
     setProblem(null);
-    setFailedScan(null);
+    setFailed(null);
     const result = await pairDevice(target.value);
     const problemAfterPair =
       result.kind === "paired"
@@ -129,9 +142,22 @@ export default function ConnectScreen() {
       return;
     }
     setProblem(problemAfterPair);
-    setFailedScan(source === "scan" ? text : null);
+    setFailed(source === "paste" ? null : { text, source });
     setBusyState(false);
   };
+
+  const openedLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      typeof link !== "string" ||
+      openedLink.current === link ||
+      busyRef.current
+    ) {
+      return;
+    }
+    openedLink.current = link;
+    connect(link, "link");
+  });
 
   return (
     <ScrollView
@@ -181,10 +207,10 @@ export default function ConnectScreen() {
           {problem}
         </Text>
       )}
-      {failedScan === null || busy ? null : (
+      {failed === null || busy ? null : (
         <NativeButton
-          label="Try the scanned code again"
-          onPress={() => connect(failedScan, "scan")}
+          label={retryLabels[failed.source]}
+          onPress={() => connect(failed.text, failed.source)}
         />
       )}
     </ScrollView>

@@ -35,7 +35,8 @@
         "It stores no Owner data.",
         "The Edge also serves the Operator route that lists the failed Turns of one Owner.",
         "It also serves the route that reads one Trace as a Trace skeleton, with no Owner text (decision 0045).",
-        "It also serves the Mobile Channel routes of Pairing (decision 0092): the Operator route that makes a one-time pairing code, the public pair route that gives a Device its device secret, and the device socket route that checks the secret against its hash and forwards the WebSocket upgrade to the Personal Agent of the Owner, with Rate Limiting bindings for each IP address, code, and Device."
+        "It also serves the Mobile Channel routes of Pairing (decision 0092): the Operator route that makes a one-time pairing code, the public pair route that gives a Device its device secret, and the device socket route that checks the secret against its hash and forwards the WebSocket upgrade to the Personal Agent of the Owner, with Rate Limiting bindings for each IP address, code, and Device.",
+        "It also serves the Connect your phone page (/app/connect): it checks the Telegram login of an Owner proof link, and its POST makes one pairing code for each login and shows the pairing link as a QR code and an Open in Billy link, with rate limits for each IP address and each Owner."
       ],
       "roots": [
         "apps/agent/src/index.ts",
@@ -64,7 +65,10 @@
         "Its interface finds the Owner for a Channel Identity, adds an Owner with a Channel Identity, and reads the Registration state.",
         "No other module runs SQL against the Directory.",
         "It also says if an Owner Id exists.",
-        "It also holds the Devices (with the hash of each device secret) and the hashed one-time pairing codes: it adds a code, pairs a Device and its Channel Identity app:<deviceId> in one batch only for a stored code that has not expired, finds a Device with the status of its Owner, and deletes the Devices, their identities, and the codes of an Owner for Forget-me."
+        "It also holds the Devices (with the hash of each device secret) and the hashed one-time pairing codes: it adds a code, pairs a Device and its Channel Identity app:<deviceId> in one batch only for a stored code that has not expired, finds a Device with the status of its Owner, and deletes the Devices, their identities, and the codes of an Owner for Forget-me.",
+        "For an Owner proof, one batch adds a pairing code only for an active Owner whose Telegram login proof hash is not in used_owner_proofs, and records that hash, so one login gives at most one code.",
+        "It pairs a Device only with a stored, unexpired code of an active Owner.",
+        "It finds the Owner of a Channel Identity in the primary database for the Owner proof check."
       ],
       "roots": ["apps/agent/src/directory"],
       "docs": [
@@ -86,6 +90,7 @@
         "The Owner Channel Conversation has one record for each Channel, keyed by the Channel.",
         "A Burst holds the Owner messages of one Channel; code counts the Quiet Gap for each Channel, and only a message of the Channel of the Burst causes a Restart.",
         "A Pending Approval keeps the Channel that showed it; a press or a Details press from another Channel runs nothing, and an Approval edit goes to the Channel that showed it.",
+        "connect_phone (read, Owner message Turns, never offered in a Proposal) records a request for the Turn, and after a confirmed reply or reaction code sends a Connect your phone button through the Channel capability Owner proof link to /app/connect of the Edge (pairing).",
         "Each object builds one Effect runtime over its SQLite storage.",
         "It stores each Event in the Inbox (Owner messages and ApprovalAnswered Events go first in a Turn; a duplicate ApprovalAnswered Event with the same callback query id is dropped; the row of an Owner message keeps the id of the replied-to message when the Event has one, and no model input, Delivery, or stored form reads it), keeps the Owner Channel Conversation from the Owner's messages, schedules the Turn with a durable alarm, and runs the Turn: model reply, Journal Entries, and the Channel send.",
         "For an Owner message the Turn shows the Acknowledge typing signal (acknowledge) at once and every typingRepeatMillis until the reply or the honest failure notice starts to send, or until a silent Turn ends; a failed typing signal is logged and never fails or delays the Turn, and Reminders, Scheduled Tasks, and Proactive Messages show none.",
@@ -209,7 +214,11 @@
         "Turn progress keeps the ids of the undoable local changes with no allow and of the refused calls (table turn_unallowed_changes), and the Model Turn waits for their reviews before it computes the Receipt, as refusalOfOutcomeTool does before it allows react or stay_silent (decision 0075).",
         "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract."
       ],
-      "roots": ["apps/agent/src/personal-agent", "apps/agent/src/proactive"],
+      "roots": [
+        "apps/agent/src/personal-agent",
+        "apps/agent/src/proactive",
+        "apps/agent/src/pairing"
+      ],
       "docs": [
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0004-owners-and-channels.md",
@@ -897,7 +906,8 @@
         "migrations generate runs Drizzle Kit and formats the generated files.",
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",
         "migrations rebase puts the Personal Agent migrations of a branch after the ones of the base, after a git rebase (decision 0007).",
-        "device pair makes a one-time pairing code for an Owner through the Operator route and prints the pairing link, the code, and a QR code of the link (decision 0092), and dev --lan listens on all network interfaces so that a phone can pair with the local Worker."
+        "device pair makes a one-time pairing code for an Owner through the Operator route and prints the pairing link, the code, and a QR code of the link (decision 0092), and dev --lan listens on all network interfaces so that a phone can pair with the local Worker.",
+        "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
@@ -1029,7 +1039,9 @@
       "purpose": [
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
         "Its chat screen shows Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, with a fixed conversation.",
-        "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket."
+        "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
+        "The pair route takes a billy://pair link: with no pairing it opens Connect to Billy, which pairs with the link at once; a paired app ignores the link.",
+        "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check."
       ],
       "roots": ["apps/mobile"],
       "docs": [

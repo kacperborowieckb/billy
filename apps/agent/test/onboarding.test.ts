@@ -99,6 +99,18 @@ const ownerWhoSkippedRhythm = async (userId: number) => {
 
 useFakeClock();
 
+const warsawMorningToday = () =>
+  DateTime.setPartsUtc(DateTime.nowUnsafe(), {
+    hour: 10,
+    minute: 0,
+    second: 0,
+    millisecond: 0,
+  });
+
+beforeEach(() => {
+  vi.setSystemTime(DateTime.toEpochMillis(warsawMorningToday()));
+});
+
 beforeEach(() => {
   resetFakes();
   briefFiresSoFar = 0;

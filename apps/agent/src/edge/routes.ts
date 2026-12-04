@@ -38,6 +38,22 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/app/connect",
+    access:
+      "Telegram login data from the login_url button that the connect_phone tool asks for, signed with the bot token, fresh, and from the Channel Identity of an active Owner",
+    purpose:
+      "Shows the Connect your phone page with a button that asks for a pairing code. It makes no code.",
+  },
+  {
+    method: "POST",
+    path: "/app/connect",
+    access:
+      "The same Telegram login data, in the form that the page sends, with rate limits for each IP address and each Owner. One login gives at most one code",
+    purpose:
+      "Makes a one-time pairing code for the Owner of the login, valid for 10 minutes, and answers with a page that shows the pairing link as a QR code and as an Open in Billy link. The Directory stores only the hashes of the code and of the used login.",
+  },
+  {
+    method: "GET",
     path: "/operator/failures",
     access: "Operator token as Authorization: Bearer",
     purpose:

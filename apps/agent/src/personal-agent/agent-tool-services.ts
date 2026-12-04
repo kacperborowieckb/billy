@@ -12,6 +12,7 @@ import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
 import { Notes } from "../notes/notes.ts";
+import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
@@ -91,6 +92,7 @@ export const agentToolServices = Effect.gen(
       styleLearning: yield* styleLearning,
       webSearch: yield* WebSearch,
       withdrawProposal: (yield* PendingApprovals).withdraw,
+      pairingButtons: yield* PairingButtons,
     };
   }
 );

@@ -21,7 +21,11 @@ import {
   page,
   unknownServicePage,
 } from "./pages.ts";
-import { loginFieldsOf, verifyTelegramLogin } from "./telegram-login.ts";
+import {
+  loginFieldsOf,
+  loginParamsOf,
+  verifyTelegramLogin,
+} from "./telegram-login.ts";
 
 const apiKeyField = "api_key";
 
@@ -38,23 +42,8 @@ const oauthRequestOf = (request: Request, catalogId: string) => {
   };
 };
 
-const paramsOf = (request: Request) =>
-  request.method === "POST"
-    ? Effect.tryPromise(() => request.formData()).pipe(
-        Effect.map(
-          (form) =>
-            new URLSearchParams(
-              [...form.entries()].flatMap(([name, value]) =>
-                typeof value === "string" ? [[name, value]] : []
-              )
-            )
-        ),
-        Effect.orElseSucceed(() => new URLSearchParams())
-      )
-    : Effect.succeed(new URLSearchParams(new URL(request.url).search));
-
 const submissionOf = (request: Request) =>
-  paramsOf(request).pipe(
+  loginParamsOf(request).pipe(
     Effect.map((params) => {
       if (request.method !== "POST") {
         return { params, apiKey: undefined };

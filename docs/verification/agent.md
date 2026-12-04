@@ -81,6 +81,15 @@
   - Each `app:` Channel Identity resolves only to its own Owner Id.
   - 40 connects with a wrong secret for a Device id, from many IP addresses, answer 401, and the real Device still connects. The 31st connect of one Device with its right secret answers 429.
   - `Directory.forgetDevices` deletes the Devices, their `app:` identities, and the open codes of one Owner, the Device can no longer connect, and the Telegram identity and the Devices of another Owner stay.
+- `test/phone-pairing.test.ts` proves Pairing from Telegram through the real Edge, D1, the rate limit binding, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md#pairing-from-telegram)):
+  - A call of `connect_phone` gives a Telegram `login_url` button "Connect your phone" to `/app/connect` after the reply. With no call, no button comes.
+  - A GET with a good login shows the page and makes no code.
+  - A POST shows a QR code and an Open in Billy link whose Instance URL is the origin of the request. Its code is valid for 10 minutes, is stored only as a hash, and pairs a Device to the Owner of the login. The code works once, and a code after its expiry pairs nothing.
+  - One login gives one code: a second POST with the same login, also with the `hash` in uppercase, answers 403.
+  - The login of a Telegram account that is not an Owner gets 403 and no code for the Owner of the button. The login of another Owner gets a code that pairs only to that Owner. A wrong signature, a login older than 10 minutes, and a suspended Owner get 403.
+  - The 11th POST from one IP address, and the 11th POST for one Owner from many IP addresses, answer 429 and make no code. After 10 code requests from one IP address, a pair from that address still works.
+  - A suspended Owner gets no code from the Directory, also when the suspension comes after the login check, and a code made before the suspension pairs nothing.
+  - `Directory.forgetDevices` also deletes the used login proofs of the Owner.
 - `control/device-pairing.test.ts` checks that the CLI output holds the pairing link, the code, and a QR code (with a quiet zone of 4 modules), and that `--instance-url` accepts only an origin.
 - Manual check on an iPhone:
   1. Run `pnpm control dev --lan`.
@@ -89,6 +98,14 @@
   4. Start the app in Expo Go with `pnpm --filter @repo/mobile start`.
   5. Scan the QR code on the Connect to Billy screen.
   6. Expected result: the line under the navigation bar of the chat shows "Connected".
+- Manual check of Pairing from Telegram on an iPhone. It needs a deployed Instance with an HTTPS Edge, `EDGE_PUBLIC_URL`, and the BotFather `/setdomain` for the Edge domain:
+  1. In Telegram, ask Billy to connect your phone.
+  2. Expected result: a "Connect your phone" button comes after the reply.
+  3. On a computer with Telegram, tap the button, then tap "Show the pairing code".
+  4. Scan the QR code on the Connect to Billy screen of the app.
+  5. Expected result: the line under the navigation bar of the chat shows "Connected".
+  6. In a development build of the app with no pairing, repeat steps 1 to 3 on the iPhone, and tap "Open in Billy".
+  7. Expected result: the app opens, pairs, and shows "Connected".
 
 ## Traces and Operator metrics
 
@@ -1905,7 +1922,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `failures`,
 | `failures --owner <Owner Id> [--since <time>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/failures` and prints the failed Turns of the Owner, newest first (see [Find why a Turn failed](#find-why-a-turn-failed)). The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
-| `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--expire-approvals] [--failures] [--traces] [--history-tokens <n>] [--summary-tokens <n>] [--metrics] [--model-request]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None |
+| `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--failures] [--traces] [--history-tokens <n>] [--summary-tokens <n>] [--metrics] [--model-request]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None |
 | `mcp-fingerprints --owner <Owner Id> --connection <catalog id> [--url <Worker URL>] [--write-profile]` | Calls the Operator route `POST /operator/mcp-connections/refresh`, which fetches the tool list of the MCP Connection again, and prints each tool definition of the stored copy with its fingerprint as JSON, with hidden characters escaped. See [mcp-fingerprints](#control-mcp-fingerprints). | The Worker at the URL, and the Worker asks the MCP server |
 | `mcp-flow` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
@@ -1976,6 +1993,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `failures`,
 - With `--metrics`, `OPERATOR_METRICS` of the local Worker is a fake service in place of the Analytics Engine dataset (`control/fake-metrics-worker.ts`), and the command prints each data point that the Worker wrote: its index, blobs, and doubles by position (see [Traces and Operator metrics](#traces-and-operator-metrics) for each position).
 - It waits until no data point comes for 0.5 seconds. The Worker calls the fake service without waiting for the answer, as it calls the real dataset. So a point that the Worker writes as the very last act of an invocation can be lost, because Cloudflare cancels such a call with its caller (a test with a producer that returned at once received none of 25 points). The data points are best effort, as the real ones are. In three runs of 5 `keep: ` messages, all 20 expected points arrived each time. The local Worker of `dev` still drops its data points.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --metrics`.
+- With `--pair-phone`, the Worker gets an `EDGE_PUBLIC_URL`, and after the messages the command follows the Connect your phone button through the real Edge (`control/pair-phone.ts`): it finds the `login_url` button, signs a Telegram login of the Owner with the temporary bot token, opens `GET /app/connect`, posts the form of that page, and posts it again with the same login. Then it pairs a Device with the code of the page and sends the same code again. The command fails when a step does not give the expected answer: no button, a GET that is not 200, a POST that is not 200 or has no QR code or pairing link, a second POST that is not 403, a pair that is not 201, or a second pair that is not 401. `--pair-phone-page <file>` writes the HTML of the code page to the file. Example: `pnpm control request --message "connect phone" --pair-phone --contains "Connect your phone button"`.
 - With `--model-request`, the command prints the newest model request of the agent at the end, also after `--approve` and `--wait-for-later-message` (`control/model-request.ts`). It prints the model, the system text, and one line for each text, tool call, and tool result of each row, numbered by row. So the Conversation history that a later Turn sends shows (a Write-back, a Stub, a status line). Reviewer, style writer, judge, and Compaction requests do not count.
 - Example: `pnpm control request --message "keep: buy a gift for Ana before Friday" --message "recall: gift for Ana" --contains "Recalled" --model-request` shows the `capture_note` call and its result of the first Turn as rows of the second request.
 - With `--wait-for-later-message`, a last reply without the text does not fail at once: the command waits up to 100 seconds for a later message that contains it, which a Reminder needs.
@@ -2022,6 +2040,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `failures`,
 - To show a withdrawal after a text answer, send the answer first: `pnpm control request --message "todo: buy milk" --message "offer menu: milk" --message "done: milk" --message "withdraw offer" --contains "withdrawn"`.
 - When it starts with `done: <words>`, it calls `list_open_loops`, then `close_open_loop` with reason `done` for the first Open Loop whose text contains the words, and answers `Closed (closed): <text>` (or `Nothing open matches: <words>`).
 - When it starts with `connect: <catalog id>`, it calls `connect_mcp_server` with the catalog id and answers `Connect result: <tool result>`.
+- The message `connect phone` makes it call `connect_phone` and answer `Connect phone result: <tool result>`.
 - Example: `pnpm control request --message "connect: google_calendar" --contains "Google Calendar is not set up on this Instance"` shows the line for an entry that the Instance has not set up.
 - With `--expire-approvals`, the local Worker runs `control/short-approval-expiry-worker.ts`, so a Pending Approval expires 2 seconds after its draft, before the next message.
 - With `--mcp`, a message that starts with `mcp-archive: <id>` makes the fake model call `archive_page` of the test-only Connection, which waits for Approval, and answer `I can archive the page, tap Approve.`.

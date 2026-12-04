@@ -50,6 +50,18 @@ export const directoryTables: readonly StorageEntry[] = [
     },
     export: exportNone("A one-time code that is valid for 10 minutes"),
   }),
+  tableEntry("directory", "used_owner_proofs", {
+    scope: ownerColumn("owner_id"),
+    content: noOwnerContent(
+      "The hash of a used Telegram login proof, an Owner id, and an expiry time"
+    ),
+    forget: {
+      ...deleteRows("owner_id"),
+      reason:
+        "Forget-me for the account deletes the used login proofs of the Owner (Directory forgetDevices)",
+    },
+    export: exportNone("A used login proof that ends after 11 minutes"),
+  }),
   tableEntry("directory", "registration", {
     scope: globalBecause("One row that says if registration is open"),
     content: noOwnerContent("A singleton key and a state code"),

@@ -85,3 +85,19 @@ export const pairingCodes = sqliteTable(
     index("pairing_codes_expiry").on(table.expiresAt),
   ]
 );
+
+export const usedOwnerProofs = sqliteTable(
+  "used_owner_proofs",
+  {
+    proofHash: text("proof_hash").primaryKey().notNull(),
+    ownerId: text("owner_id")
+      .$type<OwnerId>()
+      .notNull()
+      .references(() => owners.ownerId),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (table) => [
+    index("used_owner_proofs_owner").on(table.ownerId),
+    index("used_owner_proofs_expiry").on(table.expiresAt),
+  ]
+);
