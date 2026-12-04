@@ -67,6 +67,8 @@ import m0065 from "./20261201211426_receipt_undos/migration.sql";
 import m0066 from "./20261203140847_approval_short_line/migration.sql";
 import m0067 from "./20261203153244_batch_approvals/migration.sql";
 import m0068 from "./20261204100237_owner_cost_limits/migration.sql";
+import m0069 from "./20261204110946_forget_stores/migration.sql";
+import m0070 from "./20261204110953_forget_guard_triggers/migration.sql";
 
 export default {
   migrations: {
@@ -139,5 +141,7 @@ export default {
     "20261203140847_approval_short_line": m0066,
     "20261203153244_batch_approvals": m0067,
     "20261204100237_owner_cost_limits": m0068,
+    "20261204110946_forget_stores": m0069,
+    "20261204110953_forget_guard_triggers": m0070,
   },
 };

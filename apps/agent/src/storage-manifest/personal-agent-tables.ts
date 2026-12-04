@@ -256,9 +256,25 @@ const applicationTables: readonly StorageEntry[] = [
     content: noOwnerContent(
       "A catalog id and an id that a Connection returned"
     ),
-    forget: deleteRows(),
+    forget: deleteRows("event_id"),
     export: exportNone("Working state that remembers which ids a Turn read"),
   }),
+  personalAgentTable("owner_cost_limits", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A window name, a limit in dollars, and times that code writes"
+    ),
+    forget: keepBecause("Limits and times only, with no Owner content"),
+    export: exportRows,
+  }),
+  bookkeeping(
+    "forget_guard",
+    "One row with a Forget id and a Pending Approval id, while a Forget runs"
+  ),
+  bookkeeping(
+    "forget_runs",
+    "Forget ids, step names, and times of the steps that a Forget has not finished"
+  ),
 ];
 
 const agentsLibraryTableNames = [

@@ -167,14 +167,14 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     ownerCostLimitWindow: Schema.optionalKey(Schema.Literals(costLimitWindows)),
   },
   OwnerCostLimitReached: {
-    eventId: Schema.String,
+    eventId: IdText,
     window: Schema.Literals(costLimitWindows),
     limitUsd: Schema.Number,
     spentUsd: Schema.Number,
     turnKind: Schema.Literals(turnModelTasks),
   },
   OwnerCostLimitWarned: {
-    eventId: Schema.String,
+    eventId: IdText,
     window: Schema.Literals(costLimitWindows),
     limitUsd: Schema.Number,
     spentUsd: Schema.Number,

@@ -52,6 +52,7 @@ export const mcpReadIds = sqliteTable(
     sequence: integer("sequence").primaryKey({ autoIncrement: true }),
     catalogId: text("catalog_id").notNull(),
     resultId: text("result_id").notNull(),
+    eventId: text("event_id"),
   },
   (table) => [
     uniqueIndex("mcp_read_ids_of_connection").on(
