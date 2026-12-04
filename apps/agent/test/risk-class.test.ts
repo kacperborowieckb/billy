@@ -57,6 +57,7 @@ const readTools = new Set([
   "search_web",
   "withdraw_proposal",
   "end_onboarding_topic",
+  "forget_preview",
 ]);
 
 const expectedRiskClassOf = (toolName: string): RiskClass => {
@@ -138,6 +139,22 @@ describe("Risk Class", () => {
         expect(riskClasses, where).toContain(tool.riskClass);
         expect(tool.riskClass, where).toBe(expectedRiskClassOf(toolName));
       }
+    }
+  });
+
+  it("offers forget_preview in the tool sets of the main Conversation, and in no Side Session tool set", async () => {
+    const toolSets = await everyToolSet();
+
+    for (const toolSetName of ["ownerMessage", "forwardedMessage"]) {
+      expect(Object.keys(toolSets[toolSetName] ?? {}), toolSetName).toContain(
+        "forget_preview"
+      );
+    }
+    for (const toolSetName of ["proactive", "scheduledTask"]) {
+      expect(
+        Object.keys(toolSets[toolSetName] ?? {}),
+        toolSetName
+      ).not.toContain("forget_preview");
     }
   });
 

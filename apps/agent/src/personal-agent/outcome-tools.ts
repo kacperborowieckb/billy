@@ -105,7 +105,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       }
       drafts.push(
         ...(yield* pendingApprovals
-          .adoptServerQuestions(
+          .adoptToolDrafts(
             eventId,
             request.trust.current(),
             drafts.map(({ pendingApprovalId }) => pendingApprovalId)

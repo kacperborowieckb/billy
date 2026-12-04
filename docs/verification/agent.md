@@ -63,6 +63,7 @@
 - `test/unit/storage-manifest-problems.test.ts` proves each rule on small manifests: no entry, no store, Owner content with no treatment, `content: none` with no reason, a `keep` with no reason, a `cancel` with no row ending, an external store that is not kept, and a duplicate entry.
 - `control/hub-key-prefixes.test.ts` fails for a literal key prefix in `src/mcp` (also one that a helper builds) instead of a prefix of `hubKeyPrefixes`, and for a prefix of `hubKeyPrefixes` that no code in `src/mcp` uses.
 - `test/unit/journal-field-marks.test.ts` fails for a string field of a Journal record that is not marked as an id, a code, a time, or content.
+- `test/forget-plan.test.ts` proves the Forget Plan: the expansion and the reference scan with the records of the preview Turn skipped, the caps of 50 Notes and 200 Turns, the Pending Approval of the kind `forget_plan` with its frozen hash and expiry of 10 minutes, the replacement of an open plan with the same Forget id, the tool in an Owner message Turn, its refusal in a forwarded message, its absence from a Scheduled Task and a Proactive Turn, the same tool set in the Turn after a tap, and the rules of the gate for the write class `forget_plan`.
 - A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)).
 
 ## Traces and Operator metrics
@@ -179,7 +180,7 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `index1` | The Owner Id |
 | `blob1` | `denied_call` |
 | `blob2` | `denied` |
-| `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), or `operator_secret` (the input holds a secret of the Operator) |
+| `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `owner_turn_only` (a tool that works only in an Owner message Turn is called in another Turn), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), or `operator_secret` (the input holds a secret of the Operator) |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the catalog entry of the Connection lists that tool, else `call_mcp_tool` |
 | `blob5` | The Event id of the Turn |
 | `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
@@ -1922,6 +1923,7 @@ A command that sends the Operator token (`owner add`, `failures`, `request --mcp
 - Without `--contains`, it checks no text and prints the AI Gateway calls and the number of `sendMessage` and `setMessageReaction` calls.
 - When the message is `ok`, the fake model calls `stay_silent`, the agent sends nothing, and the command prints `No Telegram send for the message "ok"` after a short wait instead of failing.
 - Example: `pnpm control request --message "keep: buy milk" --message "ok"`.
+- Forget Plan: a message that starts with `forget: ` makes the fake model search the Notes and call `forget_preview` with the ids found. Example: `pnpm control request --message "keep: Project Falcon budget is 40k" --message "forget: Falcon" --contains "Preview ready"` shows the preview with Approve and Reject, the counts, and the lines that say what stays.
 - When the message starts with `react: <emoji>`, the fake model calls `react` with the emoji, the fake Telegram API records `setMessageReaction`, and the command prints `Telegram setMessageReaction on message <id> in chat <id>: "<emoji>"` with the emoji that the agent used.
 - Example: `pnpm control request --message "react: ✍️" --message "react: 🦖"` prints ✍ and the default 👍.
 - The fake model answers `You said: <message>`.

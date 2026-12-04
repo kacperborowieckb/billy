@@ -27,3 +27,11 @@ export const forgetRuns = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.forgetId, table.step] })]
 );
+
+export const forgetPlans = sqliteTable("forget_plans", {
+  forgetId: text("forget_id").primaryKey(),
+  pendingApprovalId: text("pending_approval_id").notNull(),
+  planHash: text("plan_hash").notNull(),
+  plan: text("plan").notNull(),
+  createdAt: text("created_at").notNull(),
+});

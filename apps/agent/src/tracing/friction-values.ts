@@ -26,6 +26,7 @@ export const denyCodes = [
   "review_refused",
   "review_asked_without_owner",
   "other_connection",
+  "owner_turn_only",
 ] as const;
 
 export type DenyCode = (typeof denyCodes)[number];

@@ -14,6 +14,8 @@ export interface GatedTool extends RiskClassified {
   readonly isUndoable: (input: unknown) => boolean;
   readonly storesStandingInstruction: (input: unknown) => boolean;
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
+  readonly ownerTurnOnly?: true;
+  readonly writesForgetPlan?: true;
 }
 
 export interface FollowUpCall {
@@ -29,10 +31,14 @@ export type FocusOutcome =
 export type WriteClass =
   | "undoable_local"
   | "standing_instruction"
+  | "forget_plan"
   | "other_local"
   | "outbound";
 
 export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
+  if (tool.writesForgetPlan === true) {
+    return "forget_plan";
+  }
   if (tool.outsideDestinationsOf(input).length > 0) {
     return "outbound";
   }
@@ -122,6 +128,9 @@ export const operatorSecretChangeReason =
 export const reviewRefusedChangeWithoutOwnerReason =
   "A safety check refused this change, so it did not run. Do not try it again, and do not offer it. Tell the Owner in your message what you would change.";
 
+export const ownerTurnOnlyReason =
+  "This tool works only in a reply to a message that the Owner wrote in this chat. It did not run. Do not call it again in this run.";
+
 export const untrustedCallToAnotherConnectionReason =
   "This run read text from outside, and this call sends data to an outside destination that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
 
@@ -183,6 +192,12 @@ const reviewRefusedChangeWithoutOwner: SettledGateDecision = {
   code: "review_refused",
 };
 
+const notInOwnerTurn: SettledGateDecision = {
+  _tag: "Deny",
+  reason: ownerTurnOnlyReason,
+  code: "owner_turn_only",
+};
+
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedCallToAnotherConnectionReason,
@@ -206,6 +221,9 @@ const changeDecision = ({
   trustLevel,
   approvalMode,
 }: GatedCall): GateDecision => {
+  if (writeClassOf(tool, input) === "forget_plan") {
+    return askOwner;
+  }
   if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {
     return runCodeWrittenInput;
   }
@@ -258,7 +276,14 @@ const untrustedDataElsewhereDecision = (
     : callToAnotherConnectionWithoutOwner;
 };
 
+const outsideOwnerTurn = ({ tool, trustLevel, approvalMode }: GatedCall) =>
+  tool.ownerTurnOnly === true &&
+  (trustLevel !== "owner" || approvalMode !== "AskOwner");
+
 export const gateDecisionOf = (call: GatedCall): GateDecision => {
+  if (outsideOwnerTurn(call)) {
+    return notInOwnerTurn;
+  }
   const riskClass = call.tool.riskClassOf(call.input);
   if (call.approvalMode !== "AskOwner" && writesOutside(call, riskClass)) {
     return unattendedOutsideWriteDecision(call);

@@ -13,6 +13,10 @@ import {
   fakeFollowUpRequestPrefix,
   fakeFollowUpRun,
 } from "./fake-follow-up.ts";
+import {
+  fakeRecallOrForgetMessage,
+  isFakeRecallOrForget,
+} from "./fake-forget.ts";
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
@@ -28,7 +32,6 @@ import {
 } from "./fake-open-loops.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
-import { fakeRecallMessage, fakeRecallPrefix } from "./fake-recall.ts";
 import {
   fakeCancelReminderMessage,
   fakeCancelReminderPrefix,
@@ -197,8 +200,8 @@ export const fakeAssistantMessage = (
   if (request.startsWith(fakeWebSearchPrefix)) {
     return fakeWebSearchMessage(request, toolResult);
   }
-  if (request.startsWith(fakeRecallPrefix)) {
-    return fakeRecallMessage(request, toolResult);
+  if (isFakeRecallOrForget(request)) {
+    return fakeRecallOrForgetMessage(request, toolResult);
   }
   if (isFakeNoteEdit(request)) {
     return fakeNoteEditMessage(request, toolResult);
