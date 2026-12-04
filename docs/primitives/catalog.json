@@ -250,6 +250,7 @@
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
+        "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",

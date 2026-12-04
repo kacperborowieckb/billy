@@ -309,11 +309,11 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 
 ### Forget
 
-Forget is not built. When it is built, these rules hold:
+Forget is not built. Its contract is [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). When it is built, these rules hold for the Conversation and the Traces:
 
 - Forget deletes the Summary row and redacts the Conversation rows of the forgotten Turns in place to a Stub, also compacted rows. A Summary is never edited. The next Compaction writes a new Summary from what is left.
-- Forget removes the forgotten content from each Trace whose tail holds it, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it.
-- Forget removes forgotten Profile content from each stored version of the Owner Context Block.
+- Forget deletes each Trace whose rows hold a forgotten id, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it. It uses the guard of decision 0089, because the trigger of `turn_traces` aborts a DELETE of a row newer than the floor.
+- Forget deletes each stored version of the Owner Context Block that holds forgotten Profile content. A Trace that points to it replays with the part reported as removed by Forget.
 
 ## Known limits
 
