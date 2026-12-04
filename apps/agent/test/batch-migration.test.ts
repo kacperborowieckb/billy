@@ -86,7 +86,7 @@ describe("the Batch migration", () => {
   it("keeps every stored Pending Approval, stores a Batch, and refuses a Batch with no calls or with a tool", async () => {
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
-      OwnerIdSchema.make(await addOwner(8891))
+      OwnerIdSchema.make(await addOwner(100_701))
     );
 
     const result = await runInDurableObject(agent, async (_instance, state) => {
@@ -132,7 +132,7 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
   it("runs its stored input once, on one tap and not on a second", async () => {
     resetFakes();
     const { ownerId, approval } = await askForCall(
-      8892,
+      100_702,
       mcpCallOf("test_server", "create_page", { title: "Before" })
     );
     const statements = String(
@@ -149,9 +149,9 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
 
     const sentBefore = fakeTelegram.sent.length;
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
-    await pressApprove(8892, approval);
+    await pressApprove(100_702, approval);
     await waitForSentAfter(sentBefore);
-    await pressApprove(8892, approval);
+    await pressApprove(100_702, approval);
     await vi.waitFor(() =>
       expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(
         "This was already answered"
