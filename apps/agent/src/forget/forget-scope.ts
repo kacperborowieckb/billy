@@ -67,13 +67,15 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf(
 });
 
 const schedulesOf = Effect.fnUntraced(function* schedulesOf(
-  noteIds: readonly string[]
+  noteIds: readonly string[],
+  namedIds: readonly string[]
 ) {
   const { database } = yield* AgentStorage;
   const rows = yield* database.all<{ id: string; state: string }>(
     sql`SELECT schedule_id AS id, state FROM schedules
       WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)}))
-        OR schedule_id IN (SELECT schedule_id FROM schedule_open_loops WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})))`
+        OR schedule_id IN (SELECT schedule_id FROM schedule_open_loops WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})))
+        OR EXISTS (SELECT 1 FROM json_each(${idList(namedIds)}) AS named WHERE instr(schedules.text, named.value) > 0)`
   );
   return {
     scheduleIds: idsOf(rows, "id"),
@@ -171,7 +173,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   if (noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
-  const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(noteIds);
+  const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(noteIds, [
+    ...noteIds,
+    ...profileEntryIds,
+  ]);
   const copies = yield* scanForIds({
     ids: [...noteIds, ...profileEntryIds, ...scheduleIds],
     previewEventIds,

@@ -116,6 +116,7 @@ const seedFalcon = async (userId: number) => {
     "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) SELECT sequence, 'system', 'reply', 'h-use' FROM turn_traces WHERE event_id = 'turn-read'",
     "INSERT INTO profile_entries (entry_id, owner_id, kind, text, source, source_event_id, added_at) VALUES ('entry-1', 'owner', 'fact', 'Allergic to peanuts', 'owner', 'turn-profile', '2026-12-01T10:00:00.000Z')",
     `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-1', 'owner', 'send_text', 'owner', 'Falcon check', 'code', '${falcon}', '2099-12-10T09:00:00.000Z', 'active', 'turn-capture', 'k1', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
+    `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-text', 'owner', 'send_text', 'owner', 'Ask about ${falcon}', 'code', NULL, '2099-12-11T09:00:00.000Z', 'active', 'turn-milk', 'k2', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
     "INSERT INTO mcp_read_ids (catalog_id, result_id, event_id) VALUES ('notion', 'old-page', NULL), ('notion', 'new-page', 'turn-read')",
     "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'oc1', 'Profile: Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
   ]);
@@ -238,7 +239,7 @@ describe("the Forget executor", () => {
     const tombstone = JSON.parse(first?.record ?? "{}");
     expect(tombstone.noteIds).toEqual([falcon]);
     expect(tombstone.profileEntryIds).toEqual(["entry-1"]);
-    expect(tombstone.scheduleIds).toEqual(["schedule-1"]);
+    expect(tombstone.scheduleIds).toEqual(["schedule-1", "schedule-text"]);
     expect(tombstone.openSteps).toEqual([]);
     const counted = (store: string) =>
       tombstone.storeCounts
