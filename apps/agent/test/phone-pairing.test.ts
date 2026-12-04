@@ -171,7 +171,7 @@ describe("the Connect your phone page", () => {
 
   it("shows a QR code and a link whose code pairs a Device to the Owner of the login", async () => {
     const ownerId = await addOwner(585_011);
-    const before = Date.now();
+    const before = DateTime.nowUnsafe();
 
     const target = await targetOfPage(await postPage(await loginOf(585_011)));
 
@@ -180,7 +180,9 @@ describe("the Connect your phone page", () => {
     expect(row?.code_hash).toBe(
       await Effect.runPromise(sha256Hex(target.code))
     );
-    const lifetime = Date.parse(row?.expires_at ?? "") - before;
+    const lifetime =
+      DateTime.toEpochMillis(DateTime.makeUnsafe(row?.expires_at ?? "")) -
+      DateTime.toEpochMillis(before);
     expect(lifetime).toBeGreaterThan(9 * 60_000);
     expect(lifetime).toBeLessThanOrEqual(10 * 60_000 + 1000);
     expect(await ownerOfPairedDevice(await pairRequest(target.code))).toEqual(

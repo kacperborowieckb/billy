@@ -116,6 +116,22 @@ const signedLoginNow = Effect.fnUntraced(function* signedLoginNow(
   );
 });
 
+const formPostOf = (body: string, workerUrl: URL) => {
+  const action = formActionPattern.exec(body)?.groups?.["action"];
+  return action === pairingEdgePath
+    ? Effect.succeed(
+        HttpClientRequest.post(new URL(action, workerUrl)).pipe(
+          HttpClientRequest.bodyUrlParams(formFieldsOf(body))
+        )
+      )
+    : Effect.fail(
+        new PairPhoneFailed({
+          step: `GET ${pairingEdgePath}`,
+          detail: `the form posts to ${action ?? "nothing"}, not ${pairingEdgePath}`,
+        })
+      );
+};
+
 interface PairPhoneOptions {
   readonly workerUrl: URL;
   readonly botToken: string;
@@ -150,16 +166,7 @@ const pairPhoneLines = Effect.fnUntraced(function* pairPhoneLines({
   );
   yield* expectStatus(`GET ${pairingEdgePath}`, shown, 200);
   lines.push(`GET ${pairingEdgePath}: ${shown.status} "${shown.title}"`);
-  const action = formActionPattern.exec(shown.body)?.groups?.["action"];
-  if (action !== pairingEdgePath) {
-    return yield* new PairPhoneFailed({
-      step: `GET ${pairingEdgePath}`,
-      detail: `the form posts to ${action ?? "nothing"}, not ${pairingEdgePath}`,
-    });
-  }
-  const postForm = HttpClientRequest.post(new URL(action, workerUrl)).pipe(
-    HttpClientRequest.bodyUrlParams(formFieldsOf(shown.body))
-  );
+  const postForm = yield* formPostOf(shown.body, workerUrl);
   const made = yield* answerOf(postForm);
   yield* expectStatus(`POST ${pairingEdgePath}`, made, 200);
   const link = unescapeHtml(
