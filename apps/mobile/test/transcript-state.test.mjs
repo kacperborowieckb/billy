@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { clientMessageIdOf } from "@repo/contracts/transcript";
+
+import {
+  idleSync,
+  syncDone,
+  syncWanted,
+  answersTyping,
+  chatEntriesOf,
+  emptyTranscript,
+  followUpRead,
+  olderRead,
+  separatorText,
+  syncRead,
+  withConnectionOpened,
+  withOlderRead,
+  withPage,
+  withPendingText,
+} from "../src/chat/transcript-state.ts";
+
+const at = (minutes) =>
+  new Date(Date.UTC(2026, 11, 4, 9, minutes)).toISOString();
+
+const ownerText = (
+  cursor,
+  text,
+  { channelMessageId = `m${cursor}`, channel = "app" } = {}
+) => ({
+  _tag: "OwnerText",
+  itemId: `i${cursor}`,
+  cursor,
+  channel,
+  recordedAt: at(cursor),
+  channelMessageId,
+  text,
+});
+
+const billyText = (cursor, text, channel = "app") => ({
+  _tag: "BillyText",
+  itemId: `i${cursor}`,
+  cursor,
+  channel,
+  recordedAt: at(cursor),
+  channelMessageId: `i${cursor}`,
+  text,
+});
+
+const page = (read, items, hasMore) => ({ _tag: "Page", read, items, hasMore });
+
+const messagesOf = (state) =>
+  chatEntriesOf(state, new Date(at(0)))
+    .filter((entry) => entry.kind === "message")
+    .map(({ sender, text, isPending }) => ({
+      sender,
+      text,
+      ...(isPending ? { isPending } : {}),
+    }));
+
+test("the first sync reads the newest page, and later syncs read after the newest item", () => {
+  assert.deepEqual(syncRead(emptyTranscript), { _tag: "ReadNewest" });
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [ownerText(4, "hi"), billyText(5, "hello")],
+      true
+    )
+  );
+  assert.deepEqual(syncRead(state), { _tag: "ReadAfter", cursor: 5 });
+  assert.equal(state.hasOlder, true);
+  assert.deepEqual(olderRead(state), { _tag: "ReadBefore", cursor: 4 });
+});
+
+test("an older page that reaches the start ends older reads", () => {
+  const newest = withPage(
+    emptyTranscript,
+    page({ _tag: "ReadNewest" }, [billyText(3, "c")], true)
+  );
+  const all = withPage(
+    newest,
+    page(
+      { _tag: "ReadBefore", cursor: 3 },
+      [ownerText(1, "a"), billyText(2, "b")],
+      false
+    )
+  );
+  assert.equal(all.hasOlder, false);
+  assert.equal(olderRead(all), undefined);
+  assert.deepEqual(
+    all.items.map(({ cursor }) => cursor),
+    [1, 2, 3]
+  );
+});
+
+test("a page after the newest item that has more asks for the next one", () => {
+  const next = followUpRead(
+    page(
+      { _tag: "ReadAfter", cursor: 2 },
+      [billyText(3, "c"), billyText(4, "d")],
+      true
+    )
+  );
+  assert.deepEqual(next, { _tag: "ReadAfter", cursor: 4 });
+  assert.equal(
+    followUpRead(page({ _tag: "ReadNewest" }, [billyText(3, "c")], true)),
+    undefined
+  );
+});
+
+test("an item that arrives twice shows once", () => {
+  const once = withPage(
+    emptyTranscript,
+    page({ _tag: "ReadNewest" }, [ownerText(1, "hi")], false)
+  );
+  const twice = withPage(
+    once,
+    page(
+      { _tag: "ReadAfter", cursor: 0 },
+      [ownerText(1, "hi"), billyText(2, "hello")],
+      false
+    )
+  );
+  assert.deepEqual(messagesOf(twice), [
+    { sender: "you", text: "hi" },
+    { sender: "billy", text: "hello" },
+  ]);
+});
+
+test("a pending text shows until its stored item arrives", () => {
+  const clientMessageId = clientMessageIdOf(1, new Uint8Array(10));
+  const sent = withPendingText(
+    withPage(emptyTranscript, page({ _tag: "ReadNewest" }, [], false)),
+    clientMessageId,
+    "buy milk"
+  );
+  assert.deepEqual(messagesOf(sent), [
+    { sender: "you", text: "buy milk", isPending: true },
+  ]);
+  const stored = withPage(
+    sent,
+    page(
+      { _tag: "ReadNewest" },
+      [ownerText(7, "buy milk", { channelMessageId: clientMessageId })],
+      false
+    )
+  );
+  assert.deepEqual(stored.pending, []);
+  assert.deepEqual(messagesOf(stored), [{ sender: "you", text: "buy milk" }]);
+});
+
+test("the messages of both Channels show in order, and a reaction item adds no message", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        ownerText(1, "hi from Telegram", {
+          channelMessageId: "77",
+          channel: "telegram",
+        }),
+        billyText(2, "hello", "telegram"),
+        ownerText(3, "thanks", { channelMessageId: "abc" }),
+        {
+          _tag: "BillyReaction",
+          itemId: "i4",
+          cursor: 4,
+          channel: "app",
+          recordedAt: at(4),
+          reactsToChannelMessageId: "abc",
+          emoji: "👍",
+        },
+      ],
+      false
+    )
+  );
+  assert.deepEqual(messagesOf(state), [
+    { sender: "you", text: "hi from Telegram" },
+    { sender: "billy", text: "hello" },
+    { sender: "you", text: "thanks" },
+  ]);
+});
+
+test("a time separator starts the chat and each gap of 30 minutes", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [ownerText(1, "a"), billyText(2, "b"), ownerText(45, "c")],
+      false
+    )
+  );
+  const kinds = chatEntriesOf(state, new Date(at(0))).map(({ kind }) => kind);
+  assert.deepEqual(kinds, ["time", "message", "message", "time", "message"]);
+});
+
+test("a separator names today, yesterday, or the date", () => {
+  const now = new Date(2026, 11, 4, 12, 0);
+  assert.equal(separatorText(new Date(2026, 11, 4, 8, 5), now), "Today 8:05");
+  assert.equal(
+    separatorText(new Date(2026, 11, 3, 18, 40), now),
+    "Yesterday 18:40"
+  );
+  assert.equal(
+    separatorText(new Date(2026, 10, 30, 9, 0), now),
+    "30.11.2026 9:00"
+  );
+});
+
+test("an older read that a closed socket never answered is free again after the next connect", () => {
+  const newest = withPage(
+    emptyTranscript,
+    page({ _tag: "ReadNewest" }, [billyText(3, "c")], true)
+  );
+  const waiting = withOlderRead(newest);
+  assert.equal(olderRead(waiting), undefined);
+  assert.deepEqual(olderRead(withConnectionOpened(waiting)), {
+    _tag: "ReadBefore",
+    cursor: 3,
+  });
+});
+
+test("typing ends only for an app text from Billy after the cursor of the Typing frame", () => {
+  const readAfter = { _tag: "ReadAfter", cursor: 1 };
+  assert.equal(
+    answersTyping(page(readAfter, [billyText(4, "earlier answer")], false), 4),
+    false
+  );
+  assert.equal(
+    answersTyping(page(readAfter, [billyText(5, "hi", "telegram")], false), 4),
+    false
+  );
+  assert.equal(
+    answersTyping(page(readAfter, [billyText(5, "the answer")], false), 4),
+    true
+  );
+  assert.equal(
+    answersTyping(
+      page(readAfter, [billyText(1, "the first answer")], false),
+      undefined
+    ),
+    true
+  );
+});
+
+test("a sync wanted while one runs waits and runs once after it, so two newest pages never overlap", () => {
+  const first = syncWanted(idleSync);
+  assert.equal(first.sends, true);
+  const during = syncWanted(first.gate);
+  assert.equal(during.sends, false);
+  const again = syncWanted(during.gate);
+  assert.equal(again.sends, false);
+  const done = syncDone(again.gate);
+  assert.equal(done.sendsAgain, true);
+  const finished = syncDone(done.gate);
+  assert.equal(finished.sendsAgain, false);
+  assert.deepEqual(finished.gate, idleSync);
+});

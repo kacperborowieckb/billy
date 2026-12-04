@@ -72,6 +72,7 @@ import m0070 from "./20261204110953_forget_guard_triggers/migration.sql";
 import m0071 from "./20261204121955_forget_plans/migration.sql";
 import m0072 from "./20261204154334_channel_seam/migration.sql";
 import m0073 from "./20261204204219_pairing_button_requests/migration.sql";
+import m0074 from "./20261204212850_display_transcript/migration.sql";
 
 export default {
   migrations: {
@@ -149,5 +150,6 @@ export default {
     "20261204121955_forget_plans": m0071,
     "20261204154334_channel_seam": m0072,
     "20261204204219_pairing_button_requests": m0073,
+    "20261204212850_display_transcript": m0074,
   },
 };

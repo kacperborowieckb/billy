@@ -5,6 +5,7 @@ import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { Channels } from "../channels/channels.ts";
 import type {
   CostLimitWindow,
@@ -12,6 +13,8 @@ import type {
 } from "../cost-limit/cost-limit-setting.ts";
 import { ownerCostLimitStatus } from "../cost-limit/cost-limit-status.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
+import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
+import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
 import { runOpenForgetSteps } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
@@ -50,8 +53,10 @@ import { burstWaitOf } from "./burst-wait.ts";
 import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
 import {
-  answerDeviceFrame,
+  answerOrClose,
+  deviceFrameOf,
   deviceTagsOfRequest,
+  notifyConnections,
   openDeviceSocket,
 } from "./device-socket.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
@@ -79,7 +84,7 @@ export type TurnServices = Layer.Layer<
   | Reviewer
   | WebSearch,
   unknown,
-  UsageLedger
+  UsageLedger | DisplayTranscript | DeviceSockets
 >;
 
 export type StoreConfirmation = "stored";
@@ -125,6 +130,7 @@ export class PersonalAgent extends Agent<Env> {
         forgetSteps: () => this.forgetSteps,
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
+        notifyDevices: notifyConnections(() => this.getConnections()),
       })
     )
   );
@@ -175,13 +181,21 @@ export class PersonalAgent extends Agent<Env> {
     openDeviceSocket(connection, context.request);
   }
 
-  // oxlint-disable-next-line class-methods-use-this
-  override onMessage(connection: Connection, message: WSMessage) {
-    answerDeviceFrame(connection, message);
+  override async onMessage(connection: Connection, message: WSMessage) {
+    const frame = deviceFrameOf(connection, message);
+    if (Option.isNone(frame)) {
+      return;
+    }
+    await answerOrClose(connection, frame.value, {
+      receive: (event) => this.receive(event),
+      run: (effect) => this.runtime.runPromise(effect),
+    });
   }
 
   async receive(event: Event): Promise<StoreConfirmation> {
-    await this.runtime.runPromise(receiveEvent(event));
+    const isNewOwnerMessage = await this.runtime.runPromise(
+      receiveEvent(event)
+    );
     if (event._tag === "ApprovalAnswered" && this.turnsRunning > 0) {
       this.ctx.waitUntil(this.acknowledgePress(event));
     }
@@ -193,6 +207,7 @@ export class PersonalAgent extends Agent<Env> {
     const { dueBurstChannels } = await this.queueTurnWhenDue();
     if (
       event._tag === "OwnerMessage" &&
+      (isNewOwnerMessage || event.channel !== appChannelName) &&
       !dueBurstChannels.includes(event.channel)
     ) {
       this.ctx.waitUntil(

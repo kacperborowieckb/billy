@@ -4,6 +4,8 @@ import { TestClock } from "effect/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { DeviceSockets } from "../src/display-transcript/device-sockets.ts";
+import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
@@ -446,6 +448,8 @@ const withStore = async <A, E>(
     | Schedules
     | Inbox
     | OwnerChannelConversation
+    | DisplayTranscript
+    | DeviceSockets
   >
 ) => {
   const agent = await agentOf(agentName);
@@ -457,6 +461,8 @@ const withStore = async <A, E>(
       Schedules.layer(ownerId, alarmClock).pipe(Layer.provide(journal)),
       Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
       OwnerChannelConversation.layer,
+      DisplayTranscript.layer,
+      DeviceSockets.layer(() => Effect.void),
       journal
     ).pipe(
       Layer.provideMerge(AgentStorage.layer(state.storage)),

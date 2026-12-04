@@ -1,61 +1,102 @@
 import type { Pairing } from "@repo/contracts/device-socket";
 import { Redirect } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { ComponentRef } from "react";
-import { ScrollView, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Bubble } from "../src/chat/bubble";
 import { Composer } from "../src/chat/composer";
-import { sampleConversation } from "../src/chat/messages";
-import type { Attachment, ChatEntry } from "../src/chat/messages";
+import { screenEdgeInset } from "../src/chat/metrics";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
+import { chatEntriesOf } from "../src/chat/transcript-state";
+import { useTranscriptChat } from "../src/chat/use-transcript-chat";
 import { ConnectionStatus } from "../src/pairing/connection-status";
 import { usePairing } from "../src/pairing/pairing-provider";
-import { useDeviceSocket } from "../src/pairing/use-device-socket";
-import { tokens } from "../src/theme/theme";
+import { tokens, useColors } from "../src/theme/theme";
 
 const composerGap = tokens.space["space-2"];
 const composerOverlap = tokens.size["size-touch"] + tokens.space["space-3"];
 
-const youMessage = (id: string, text: string): ChatEntry => ({
-  kind: "message",
-  id,
-  sender: "you",
-  text,
-});
+const nearStartOffset = 80;
 
-const ChatScreen = () => {
-  const [entries, setEntries] =
-    useState<readonly ChatEntry[]>(sampleConversation);
+const nearEndDistance = 120;
+
+type TranscriptChat = ReturnType<typeof useTranscriptChat>;
+
+const TranscriptStart = ({
+  transcript,
+}: Pick<TranscriptChat, "transcript">) => {
+  const colors = useColors();
+  if (transcript.hasOlder === undefined || transcript.hasOlder) {
+    return transcript.readingOlder ? (
+      <ActivityIndicator style={{ paddingTop: tokens.space["space-3"] }} />
+    ) : null;
+  }
+  return (
+    <Text
+      style={{
+        textAlign: "center",
+        color: colors["ink-muted"],
+        fontSize: tokens.text.caption.size,
+        lineHeight: tokens.text.caption.lineHeight,
+        paddingTop: tokens.space["space-3"],
+      }}
+    >
+      Earlier messages are in Telegram
+    </Text>
+  );
+};
+
+const TypingLine = () => {
+  const colors = useColors();
+  return (
+    <Text
+      accessibilityLiveRegion="polite"
+      style={{
+        color: colors["ink-muted"],
+        fontSize: tokens.text.caption.size,
+        lineHeight: tokens.text.caption.lineHeight,
+        paddingTop: tokens.space["space-2"],
+        paddingHorizontal: screenEdgeInset,
+      }}
+    >
+      Billy is typing…
+    </Text>
+  );
+};
+
+const ChatScreen = ({ chat }: { chat: TranscriptChat }) => {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const insets = useSafeAreaInsets();
-  const sticksToEnd = useRef(false);
+  const isNearEnd = useRef(true);
   const restingBottom = Math.max(insets.bottom, composerGap);
+  const entries = chatEntriesOf(chat.transcript, new Date());
 
   const followNewMessage = () => {
-    if (sticksToEnd.current) {
-      sticksToEnd.current = false;
+    if (isNearEnd.current) {
       scrollRef.current?.scrollToEnd({ animated: true });
     }
   };
 
-  const send = (text: string) => {
-    sticksToEnd.current = true;
-    setEntries((current) => [
-      ...current,
-      youMessage(`you-${current.length}`, text),
-    ]);
+  const trackPosition = ({
+    nativeEvent,
+  }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    isNearEnd.current =
+      contentSize.height - contentOffset.y - layoutMeasurement.height <
+      nearEndDistance;
+    if (contentOffset.y < nearStartOffset) {
+      chat.readOlder();
+    }
   };
 
-  const attach = (attachment: Attachment) => {
-    sticksToEnd.current = true;
-    setEntries((current) => [
-      ...current,
-      { ...youMessage(`you-${current.length}`, ""), attachment },
-    ]);
+  const send = (text: string) => {
+    isNearEnd.current = true;
+    chat.sendText(text);
   };
 
   return (
@@ -64,11 +105,15 @@ const ChatScreen = () => {
         ref={scrollRef}
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="interactive"
+        maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
         onContentSizeChange={followNewMessage}
+        onScroll={trackPosition}
+        scrollEventThrottle={100}
         contentContainerStyle={{
           paddingBottom: composerOverlap + restingBottom,
         }}
       >
+        <TranscriptStart transcript={chat.transcript} />
         {buildTimeline(entries).map((item) =>
           item.kind === "time" ? (
             <TimeSeparatorRow
@@ -79,22 +124,29 @@ const ChatScreen = () => {
             <Bubble key={item.positioned.message.id} {...item.positioned} />
           )
         )}
+        {chat.isTyping ? <TypingLine /> : null}
       </ScrollView>
       <KeyboardStickyView
         offset={{ closed: 0, opened: restingBottom - composerGap }}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
       >
         <View style={{ paddingBottom: restingBottom }}>
-          <Composer onSend={send} onAttach={attach} />
+          <Composer onSend={send} isOffline={chat.status !== "connected"} />
         </View>
       </KeyboardStickyView>
     </View>
   );
 };
 
-const ConnectionLine = ({ pairing }: { pairing: Pairing }) => (
-  <ConnectionStatus status={useDeviceSocket(pairing)} />
-);
+const LiveChat = ({ pairing }: { pairing: Pairing }) => {
+  const chat = useTranscriptChat(pairing);
+  return (
+    <View style={{ flex: 1 }}>
+      <ConnectionStatus status={chat.status} />
+      <ChatScreen chat={chat} />
+    </View>
+  );
+};
 
 export default function HomeScreen() {
   const { state } = usePairing();
@@ -104,10 +156,5 @@ export default function HomeScreen() {
   if (state.status === "unpaired") {
     return <Redirect href="/connect" />;
   }
-  return (
-    <View style={{ flex: 1 }}>
-      <ConnectionLine pairing={state.pairing} />
-      <ChatScreen />
-    </View>
-  );
+  return <LiveChat pairing={state.pairing} />;
 }

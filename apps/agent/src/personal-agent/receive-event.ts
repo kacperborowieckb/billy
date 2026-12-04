@@ -1,5 +1,8 @@
 import { Effect, Option } from "effect";
 
+import { DeviceSockets } from "../display-transcript/device-sockets.ts";
+import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
+import { transcriptChanged } from "../display-transcript/transcript-sinks.ts";
 import type { Event } from "../event.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -13,14 +16,23 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   const inbox = yield* Inbox;
   const ownerConversation = yield* OwnerChannelConversation;
   const proactiveMessages = yield* ProactiveMessages;
+  const transcript = yield* DisplayTranscript;
+  const sockets = yield* DeviceSockets;
 
-  yield* database.transaction(() =>
+  const storedOwnerMessage = yield* database.transaction(() =>
     Effect.gen(function* storeAndConnect() {
       const eventId = yield* inbox.storeEvent(event);
-      if (event._tag === "OwnerMessage" && Option.isSome(eventId)) {
-        yield* ownerConversation.remember(event);
-        yield* proactiveMessages.connect(eventId.value);
+      if (event._tag !== "OwnerMessage" || Option.isNone(eventId)) {
+        return false;
       }
+      yield* ownerConversation.remember(event);
+      yield* proactiveMessages.connect(eventId.value);
+      yield* transcript.appendOwnerText(event, eventId.value);
+      return true;
     })
   );
+  if (storedOwnerMessage) {
+    yield* transcriptChanged(sockets);
+  }
+  return storedOwnerMessage;
 });

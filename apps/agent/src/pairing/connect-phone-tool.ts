@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import { NoToolInput } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { connectPhoneToolName } from "./connect-phone-tool-name.ts";
@@ -35,3 +36,23 @@ export const connectPhoneTool = (
         ),
     }
   );
+
+export const withoutConnectPhoneUnlessShown = (
+  tools: AgentTools,
+  showsOwnerProofLinks: boolean
+): AgentTools => {
+  if (showsOwnerProofLinks) {
+    return tools;
+  }
+  const { [connectPhoneToolName]: _connectPhone, ...shownTools } = tools;
+  return shownTools;
+};
+
+export const connectPhoneInstructionsFor = (
+  showsOwnerProofLinks: boolean
+): readonly string[] =>
+  showsOwnerProofLinks
+    ? []
+    : [
+        `This chat cannot show the Connect your phone button yet, so ${connectPhoneToolName} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram or that the Operator can make a pairing code.`,
+      ];

@@ -5,6 +5,17 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
 - No color is written by hand in `apps/mobile/app` or `apps/mobile/src`: colors come from `@repo/tokens`.
 - The Expo config names the app "Billy" and its icon file exists.
 - The app has a root layout and a home screen.
+- `test/transcript-state.test.mjs` checks the chat state of the live chat:
+  - The first sync reads the newest page, and later syncs read after the newest item.
+  - An older page that reaches the start ends older reads.
+  - A page after the newest item that has more asks for the next one.
+  - An item that arrives twice shows once.
+  - A sent text shows faded until its stored item arrives.
+  - Both Channels show in order, and a reaction item adds no message.
+  - A time separator starts the chat and each gap of 30 minutes, with today, yesterday, or the date.
+  - An older read that a closed socket never answered is free again after the next connect.
+  - Typing ends only for an app text from Billy after the cursor of the `Typing` frame.
+  - A sync wanted while one runs waits and runs once after it.
 - The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`).
 
 The tests use only the checked-in files and need no credentials or network access.
@@ -21,6 +32,17 @@ With no pairing, the app opens the Connect to Billy screen. To pair with a local
 - When the Worker stops, the line shows "Offline, trying again". When the Worker runs again, it shows "Connected".
 - After the app restarts, it opens the chat with no new pairing.
 
-Run `pnpm --filter @repo/mobile start`, scan the QR code with Expo Go on an iPhone, and check the chat in light and dark appearance: Billy's bubbles on the left with the avatar on the last bubble of a group, the person's bubble on the right, small corners where bubbles of one sender meet, time separators, the confirmation footers (status left, Undo right) and the buttons under a message that asks something (they fade out on a tap and the footer shows the outcome), and text that scales with Dynamic Type. Tap the paperclip for the native menu (Photo Library, Take Photo, Choose File) and check that a pick shows as your bubble. Tap the mic, record, and send or discard it, then play the memo from its bubble. Type in the field: the plus button becomes a forest send button, the keyboard lifts the Composer, and Send adds your bubble. Scroll the chat to the Receipt and the Daily Brief and try each row: open an event, answer the lunch proposal, close, snooze or ask Billy about an Open Loop. The sparkles button opens all prototypes on one screen, and the waveform button opens the voice sheet. The simulator needs a Mac with Xcode and is not required.
+Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)) with the same local Worker (fake model):
+
+- A text in the app shows faded until the next sync brings its stored item, then normal. "Billy is typing…" shows while the Turn runs, and Billy's answer then shows in the app.
+- A text from Telegram to the same Owner gets its answer in Telegram, and the app shows both Turns in order, the Telegram Turn under the app Turn.
+- The top of the chat shows "Earlier messages are in Telegram" when the whole transcript is loaded. With more than 30 items, a scroll to the top loads the older page.
+- While the line shows "Offline, trying again", the Composer shows no Send button.
+
+### Live check on a real Instance
+
+The same text chat checks with a real Instance need its Worker URL, an Owner on it, and `OPERATOR_TOKEN` for `pnpm control device pair --url <Worker URL> --owner <Owner Id>`. Each text makes a real model call, which costs money, and a pairing on a deployed Instance is a protected action: get the approval of the repository owner first ([decision 0037](../decisions/0037-agent-merge-and-automations.md)).
+
+Run `pnpm --filter @repo/mobile start`, scan the QR code with Expo Go on an iPhone, and check the chat in light and dark appearance: Billy's bubbles on the left with the avatar on the last bubble of a group, the person's bubble on the right, small corners where bubbles of one sender meet, time separators, and text that scales with Dynamic Type. Type in the field: the send button shows, the keyboard lifts the Composer, and Send adds your bubble. The live chat has no attach menu and no voice memo button. The sparkles button opens all prototypes on one screen (the Receipt, the Daily Brief, and the other future cards), and the waveform button opens the voice sheet. The simulator needs a Mac with Xcode and is not required.
 
 Verification never builds with EAS, never signs, and never submits to the App Store.

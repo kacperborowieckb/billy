@@ -99,6 +99,12 @@ const applicationTables: readonly StorageEntry[] = [
     ),
     export: exportRows,
   }),
+  personalAgentTable("display_transcript_items", {
+    scope: perOwnerObject,
+    content: ownerContent("text"),
+    forget: deleteRows("event_id", "text"),
+    export: exportRows,
+  }),
   personalAgentTable("owner_channel_conversations", {
     scope: perOwnerObject,
     content: noOwnerContent("The channel, the chat id, and message ids"),

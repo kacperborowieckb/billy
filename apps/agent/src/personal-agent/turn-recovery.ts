@@ -1,8 +1,9 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { CostLimitWindow } from "../cost-limit/cost-limit-setting.ts";
+import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalEntry } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -210,6 +211,34 @@ const settleDrafts = Effect.fnUntraced(function* settleDrafts(
     : pendingApprovals.dropDrafts(event.eventId, keptToolCallIds);
 });
 
+const sendMayBeStored: ReadonlySet<DeliveryState["_tag"]> = new Set([
+  "Unconfirmed",
+  "FailedNoticeUnconfirmed",
+]);
+
+const deliveryWithStoredAppText = Effect.fnUntraced(
+  function* deliveryWithStoredAppText(event: InboxEvent) {
+    const journal = yield* Journal;
+    const entries = yield* journal.readForEvent(event.eventId);
+    const state = deliveryStateOfEntries(entries);
+    if (!sendMayBeStored.has(state._tag)) {
+      return { entries, state };
+    }
+    const transcript = yield* DisplayTranscript;
+    const stored = yield* transcript.appTextOfTurn(event.eventId);
+    if (Option.isNone(stored)) {
+      return { entries, state };
+    }
+    yield* journal.append({
+      _tag: "ReplySent",
+      eventId: event.eventId,
+      channelMessageId: stored.value.itemId,
+    });
+    const settled = yield* journal.readForEvent(event.eventId);
+    return { entries: settled, state: deliveryStateOfEntries(settled) };
+  }
+);
+
 export const settleFromJournal = Effect.fnUntraced(function* settleFromJournal<
   UnsentRequirements,
   NoticeRequirements,
@@ -217,9 +246,7 @@ export const settleFromJournal = Effect.fnUntraced(function* settleFromJournal<
   event: InboxEvent,
   recovery: Recovery<UnsentRequirements, NoticeRequirements>
 ) {
-  const journal = yield* Journal;
-  const entries = yield* journal.readForEvent(event.eventId);
-  const state = deliveryStateOfEntries(entries);
+  const { entries, state } = yield* deliveryWithStoredAppText(event);
 
   yield* settleDrafts(event, state, recovery.keepsDraftsOfToolCalls);
   if (state._tag !== "Unsent") {

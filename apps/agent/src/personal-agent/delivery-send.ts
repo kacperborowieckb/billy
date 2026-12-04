@@ -10,6 +10,7 @@ import type {
   OutgoingMessage,
   ReactionDelivery,
 } from "../channels/channel.ts";
+import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
@@ -42,7 +43,9 @@ export const recordSend = Effect.fnUntraced(function* recordSend<
   const redactor = yield* Redactor;
 
   yield* journal.append({ _tag: "SendStarted", eventId: event.eventId });
-  const delivery: ReactionDelivery = yield* attempt;
+  const delivery: ReactionDelivery = yield* attempt.pipe(
+    inTranscriptTurn(event.eventId)
+  );
 
   if (delivery._tag === "Unconfirmed") {
     return delivery as Extract<Attempted, { readonly _tag: "Unconfirmed" }>;

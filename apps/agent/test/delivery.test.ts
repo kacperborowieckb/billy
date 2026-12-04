@@ -248,6 +248,7 @@ const testChannel = Layer.succeed(Channel, {
     ),
   sendOwnerProofLink: () =>
     Effect.succeed({ _tag: "Failed", reason: "unused" }),
+  showsOwnerProofLinks: true,
   answerPress: () => Effect.void,
   react: () =>
     answer.next === "never" ? Effect.never : Effect.succeed(answer.next),

@@ -6,6 +6,16 @@ import {
   PairedDeviceSchema,
 } from "./pairing.ts";
 import type { InstanceUrl } from "./pairing.ts";
+import {
+  PageFrameSchema,
+  ReadAfterFrameSchema,
+  ReadBeforeFrameSchema,
+  ReadNewestFrameSchema,
+  SendTextFrameSchema,
+  TextStoredFrameSchema,
+  TranscriptChangedFrameSchema,
+  TypingFrameSchema,
+} from "./transcript.ts";
 
 export const socketPath = "/app/socket";
 
@@ -63,13 +73,23 @@ export const PongFrameSchema = Schema.TaggedStruct("Pong", {});
 export const ServerFrameSchema = Schema.Union([
   ConnectedFrameSchema,
   PongFrameSchema,
+  TextStoredFrameSchema,
+  TranscriptChangedFrameSchema,
+  TypingFrameSchema,
+  PageFrameSchema,
 ]);
 
 export type ServerFrame = typeof ServerFrameSchema.Type;
 
 export const PingFrameSchema = Schema.TaggedStruct("Ping", {});
 
-export const ClientFrameSchema = Schema.Union([PingFrameSchema]);
+export const ClientFrameSchema = Schema.Union([
+  PingFrameSchema,
+  SendTextFrameSchema,
+  ReadNewestFrameSchema,
+  ReadBeforeFrameSchema,
+  ReadAfterFrameSchema,
+]);
 
 export type ClientFrame = typeof ClientFrameSchema.Type;
 
