@@ -32,7 +32,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 
 - **The stores.** The table `forget_guard` has one row while a Forget runs and no row at any other time. The row has the Forget id and the Pending Approval id of the plan. The table `forget_runs` has one row for each step of a Forget that is not done (`forget_id`, `step`, `recorded_at`). The column `mcp_read_ids.event_id` holds the Turn Event that read the result id, and it is empty for a row from before the migration.
 - **The exceptions.** With a guard row, `journal_entries` accepts an UPDATE that changes `record` only, and `turn_traces` accepts a DELETE of a row newer than the floor of 7 days. Without a guard row, every UPDATE and DELETE that aborted before still aborts, and the retention step still deletes a Trace older than the floor. Every DELETE of a Journal Entry and every UPDATE of a Trace abort in both cases.
-- **One writer.** Only `src/forget/forget-guard.ts` opens and closes the guard row. `control/forget-guard-writer.test.ts` fails for any other module that names the guard table.
+- **One writer.** Only `src/forget/forget-guard.ts` opens and closes the guard row. `control/forget-guard-writer.test.ts` fails for any other module that names the guard table, and for any module but the Forget executor (`src/forget/forget-executor.ts`, a later ticket) that imports or calls the writer.
 - **Tests.** `test/forget-guard.test.ts` covers each case with and without a guard row.
 
 ## Rules for new stores
