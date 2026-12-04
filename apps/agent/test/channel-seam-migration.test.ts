@@ -51,7 +51,7 @@ describe("the Channel seam migration", () => {
   it("reads each stored Pending Approval as shown in Telegram and keeps the Owner Channel Conversation as the Telegram record", async () => {
     const agent = await personalAgentFor(
       env.PERSONAL_AGENT,
-      OwnerIdSchema.make(await addOwner(100_801))
+      OwnerIdSchema.make(await addOwner(581_011))
     );
 
     const result = await runInDurableObject(agent, async (_instance, state) => {

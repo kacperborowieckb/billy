@@ -195,7 +195,7 @@ beforeEach(() => {
 
 describe("one Owner on two Channels", { timeout: 40_000 }, () => {
   it("answers each Owner message Turn in the Channel of its Event", async () => {
-    await ownerOnBothChannels(100_901);
+    await ownerOnBothChannels(581_001);
 
     expect(telegramTexts()).toEqual(["You said: hi"]);
     expect(appTexts()).toEqual(["You said: hello from the app"]);
@@ -203,7 +203,7 @@ describe("one Owner on two Channels", { timeout: 40_000 }, () => {
   });
 
   it("sends the reply Turn after an Approval in the Channel of its Event and runs the call once", async () => {
-    const ownerId = await ownerOnBothChannels(100_902);
+    const ownerId = await ownerOnBothChannels(581_002);
     const { id, messageId } = await askForApprovalInApp(ownerId);
     const [approval] = await approvalsOf(ownerId);
     expect(approval?.channel).toBe("app");
@@ -228,13 +228,13 @@ describe("one Owner on two Channels", { timeout: 40_000 }, () => {
   });
 
   it("runs nothing for an Approval press from a Channel that did not show the Approval", async () => {
-    const ownerId = await ownerOnBothChannels(100_903);
+    const ownerId = await ownerOnBothChannels(581_003);
     const { id, messageId } = await askForApprovalInApp(ownerId);
     const modelCalls = fakeModel.doGenerateCalls.length;
 
     await pressIn("telegram", ownerId, {
       pressId: "telegram-press-1",
-      conversationId: "100903",
+      conversationId: "581003",
       channelMessageId: messageId,
       pendingApprovalId: id,
       answer: "approve",
@@ -251,11 +251,11 @@ describe("one Owner on two Channels", { timeout: 40_000 }, () => {
   });
 
   it("does not restart a running Turn for a message from the other Channel and answers it in its own Turn and Channel", async () => {
-    const ownerId = await ownerInWarsaw(100_904);
+    const ownerId = await ownerInWarsaw(581_004);
     fakeBurstWait.maxWaitMillis = 60_000;
     const releaseModel = holdModel();
     await telegramWebhook(
-      textUpdate({ fromUserId: 100_904, text: "first in Telegram" })
+      textUpdate({ fromUserId: 581_004, text: "first in Telegram" })
     );
     await waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
 
@@ -281,17 +281,17 @@ describe(
   { timeout: 40_000 },
   () => {
     it("make one Burst for each Channel, and each Turn answers in its own Channel", async () => {
-      const ownerId = await ownerInWarsaw(100_906);
+      const ownerId = await ownerInWarsaw(581_006);
       fakeBurstWait.quietMillis = 1000;
       fakeBurstWait.maxWaitMillis = 60_000;
 
       await telegramWebhook(
-        textUpdate({ fromUserId: 100_906, text: "one in Telegram" })
+        textUpdate({ fromUserId: 581_006, text: "one in Telegram" })
       );
       await sendInApp(ownerId, appMessage("one in the app"));
       await telegramWebhook(
         textUpdate({
-          fromUserId: 100_906,
+          fromUserId: 581_006,
           text: "two in Telegram",
           messageId: 2,
         })
@@ -318,12 +318,12 @@ describe(
 
 describe("typing for a waiting Owner message", { timeout: 40_000 }, () => {
   it("shows in the app while a due Telegram Burst runs its Turn", async () => {
-    const ownerId = await ownerInWarsaw(100_907);
+    const ownerId = await ownerInWarsaw(581_007);
     fakeBurstWait.quietMillis = 1000;
     fakeBurstWait.maxWaitMillis = 60_000;
     const releaseModel = holdModel();
     await telegramWebhook(
-      textUpdate({ fromUserId: 100_907, text: "first in Telegram" })
+      textUpdate({ fromUserId: 581_007, text: "first in Telegram" })
     );
     await advanceWhile(
       waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1))
@@ -332,12 +332,19 @@ describe("typing for a waiting Owner message", { timeout: 40_000 }, () => {
     await sendInApp(ownerId, appMessage("meanwhile in the app"));
     await waitFor(() => expect(fakeApp.typing).toEqual([appConversationId]));
     releaseModel();
+    await advanceWhile(
+      waitFor(() => {
+        expect(fakeTelegram.sent).toHaveLength(1);
+        expect(fakeApp.sent).toHaveLength(1);
+      })
+    );
+    await waitForInboxDone(ownerId);
   });
 });
 
 describe("a Side Session run", { timeout: 40_000 }, () => {
   it("sends to the Primary Channel: Telegram by default, and the app when the Owner Preference names it", async () => {
-    const ownerId = await ownerOnBothChannels(100_905);
+    const ownerId = await ownerOnBothChannels(581_005);
 
     await seedScheduledTask(ownerId, "Check the plants");
     await fireTheAlarm(ownerId);
@@ -354,5 +361,6 @@ describe("a Side Session run", { timeout: 40_000 }, () => {
     expect(appTexts().at(-1)).toBe("You said: Water the plants");
     expect(fakeApp.sent[1]?.conversationId).toBe(appConversationId);
     expect(fakeTelegram.sent).toHaveLength(2);
+    await waitForInboxDone(ownerId);
   });
 });
