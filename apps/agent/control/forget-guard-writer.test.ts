@@ -40,6 +40,9 @@ const sourcesBy = (matches: (source: string) => boolean) =>
 describe("The detectors of the Forget guard test", () => {
   it("catch a module that names the table, imports the writer, or calls it", () => {
     expect(namesTheGuardTable("db.insert(forgetGuard).values(row)")).toBe(true);
+    expect(namesTheGuardTable("INSERT INTO FORGET_GUARD VALUES (0)")).toBe(
+      true
+    );
     expect(namesTheGuardTable("INSERT INTO forget_guard VALUES (0)")).toBe(
       true
     );
