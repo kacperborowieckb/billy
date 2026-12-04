@@ -1,3 +1,4 @@
+import type { PressApprovalFrame } from "@repo/contracts/approval";
 import {
   clientFrameOfText,
   serverFrameText,
@@ -15,7 +16,8 @@ import {
 } from "../channels/app/mobile-channel.ts";
 import { hasTelegramConversation } from "../channels/telegram/telegram-conversation.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
-import type { OwnerMessage } from "../event.ts";
+import type { ApprovalAnswered, Event, OwnerMessage } from "../event.ts";
+import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 export const deviceIdHeader = "X-Billy-Device-Id";
@@ -93,6 +95,19 @@ export const appOwnerMessageOf = (frame: SendTextFrame) =>
     sentAt: DateTime.formatIso(now),
   }));
 
+export const appApprovalAnsweredOf = (
+  frame: PressApprovalFrame
+): ApprovalAnswered => ({
+  _tag: "ApprovalAnswered",
+  channel: appChannelName,
+  pressId: frame.pressId,
+  conversationId: appConversationId,
+  channelMessageId: frame.itemId,
+  pendingApprovalId: frame.pendingApprovalId,
+  answer: frame.answer,
+  ...(frame.choice === undefined ? {} : { choice: frame.choice }),
+});
+
 const transcriptPageFor = (read: PageRead) =>
   DisplayTranscript.use((transcript) => transcript.page(read)).pipe(
     Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
@@ -109,7 +124,8 @@ const documentFor = (itemId: string) =>
   );
 
 export interface DeviceFrameHost {
-  readonly receive: (event: OwnerMessage) => Promise<unknown>;
+  readonly receive: (event: Event) => Promise<unknown>;
+  readonly showApprovalDetails: (press: ApprovalDetailsPress) => Promise<void>;
   readonly run: <A, E>(
     effect: Effect.Effect<A, E, DisplayTranscript>
   ) => Promise<A>;
@@ -118,7 +134,7 @@ export interface DeviceFrameHost {
 export const answerDeviceFrame = async (
   frame: ClientFrame,
   host: DeviceFrameHost
-): Promise<ServerFrame> => {
+): Promise<ServerFrame | undefined> => {
   switch (frame._tag) {
     case "Ping": {
       return { _tag: "Pong" };
@@ -134,6 +150,19 @@ export const answerDeviceFrame = async (
     }
     case "ReadDocument": {
       return await host.run(documentFor(frame.itemId));
+    }
+    case "PressApproval": {
+      await host.receive(appApprovalAnsweredOf(frame));
+      return { _tag: "PressStored", pressId: frame.pressId };
+    }
+    case "ShowApprovalDetails": {
+      await host.showApprovalDetails({
+        channel: appChannelName,
+        pressId: frame.pressId,
+        conversationId: appConversationId,
+        pendingApprovalId: frame.pendingApprovalId,
+      });
+      return undefined;
     }
     default: {
       return frame satisfies never;
@@ -160,7 +189,10 @@ export const answerOrClose = async (
   host: DeviceFrameHost
 ) => {
   try {
-    sendFrame(connection, await answerDeviceFrame(frame, host));
+    const answer = await answerDeviceFrame(frame, host);
+    if (answer !== undefined) {
+      sendFrame(connection, answer);
+    }
   } catch {
     connection.close(internalError, "The frame was not answered");
   }

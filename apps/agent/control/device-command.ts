@@ -75,8 +75,14 @@ const deviceChat = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    approve: Flag.Boolean("approve").pipe(
+      Flag.withDescription(
+        "After the last text, press the first Approve or first Choice button of the newest Approval message in the app, as the app does, and wait for the edit of that message. With --send-twice, the press goes twice with one press id."
+      ),
+      Flag.withDefault(false)
+    ),
   },
-  ({ message, contains, sendTwice, url, owner }) =>
+  ({ message, contains, sendTwice, approve, url, owner }) =>
     Effect.gen(function* deviceChatCommand() {
       if (Option.isSome(url) !== Option.isSome(owner)) {
         return yield* new ChatTargetIncomplete({
@@ -88,6 +94,7 @@ const deviceChat = Command.make(
         messages: message,
         contains: Option.getOrUndefined(contains),
         sendTwice,
+        approve,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,
@@ -97,7 +104,7 @@ const deviceChat = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Pair a Device with a one-time code, send each text over the device socket as the app does, and print Billy's answer from the Display transcript. With no --url, it starts a local Worker with temporary storage, a fake Telegram API, and a fake model. With --url and --owner, it uses that running Instance."
+    "Pair a Device with a one-time code, send each text over the device socket as the app does, and print Billy's answer from the Display transcript. With --approve, it then presses the newest Approval message. With no --url, it starts a local Worker with temporary storage, a fake Telegram API, and a fake model. With --url and --owner, it uses that running Instance."
   )
 );
 

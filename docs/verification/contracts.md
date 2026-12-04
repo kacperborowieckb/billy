@@ -16,6 +16,7 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
   - A `Page` frame carries items of each kind (with a reply quote, a reply with no quote, and a document) and refuses an unknown Channel.
   - A `ReadDocument` frame names an item id, and the server answers `Document` with the file name and the text, or `NoDocument`.
   - A `Typing` frame carries an optional cursor of 1 or more.
+  - The Approval items (`BillyApprovals`, `ApprovalsEdited`) and the press frames (`PressApproval`, `ShowApprovalDetails`, `PressStored`, `PressAnswered`) read back; a press needs a UUID v7 press id and a known answer, and a Choice of 0 or more.
 
 - `test/owner-proof.test.ts` checks the Owner proof contract:
   - An edge path is a path on the Instance origin: a path that starts with `//`, a full URL, a relative path, a fragment, a backslash, or a space is refused.

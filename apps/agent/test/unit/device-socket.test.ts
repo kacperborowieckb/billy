@@ -22,6 +22,7 @@ const recordingConnection = () => {
 const failingHost = {
   receive: () => Promise.reject(new Error("The store failed")),
   run: () => Promise.reject(new Error("The transcript read failed")),
+  showApprovalDetails: () => Promise.reject(new Error("The details failed")),
 };
 
 describe("a frame that the Personal Agent cannot answer", () => {

@@ -1,3 +1,5 @@
+import { approvalButtonLabels } from "@repo/contracts/approval";
+
 import type { ShownServerQuestion } from "../channels/channel.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
 import { listedLabelOf } from "./mcp-server-form.ts";
@@ -45,7 +47,7 @@ export const serverChoiceLabelOf = (label: string) =>
 
 const isCut = (label: string) => [...label].length > maxButtonLabelCharacters;
 
-export const declineLabel = "Decline";
+export const declineLabel = approvalButtonLabels.decline;
 
 const looksAlike = (labels: readonly string[]) => {
   const keys = labels.map((label) => label.toLowerCase());

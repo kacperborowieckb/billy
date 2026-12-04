@@ -1,0 +1,175 @@
+import type { ShownApproval } from "@repo/contracts/transcript";
+import { Text, View } from "react-native";
+
+import { NativeButton } from "../blocks/native-button";
+import { tokens, useColors } from "../theme/theme";
+import {
+  approvalCardHeader,
+  buttonKeyOf,
+  buttonsOf,
+  reviewerReasonLabel,
+  shownStateOf,
+} from "./approval-state";
+import type {
+  ApprovalPresses,
+  ApprovalShownState,
+  PressAction,
+} from "./approval-state";
+import type { ApprovalCardEntry } from "./messages";
+import { screenEdgeInset, singleLineBubbleHeight } from "./metrics";
+
+const avatarSlotWidth = singleLineBubbleHeight + tokens.space["space-1"];
+
+export interface ApprovalPressHandlers {
+  readonly onAnswer: (
+    itemId: string,
+    pendingApprovalId: string,
+    action: PressAction
+  ) => void;
+  readonly onDetails: (pendingApprovalId: string) => void;
+}
+
+const CardText = ({
+  text,
+  tone,
+}: {
+  text: string;
+  tone: "ink" | "muted" | "status";
+}) => {
+  const colors = useColors();
+  const style = tone === "ink" ? tokens.text.body : tokens.text.caption;
+  const color = {
+    ink: colors.ink,
+    muted: colors["ink-muted"],
+    status: colors["forest-ink"],
+  }[tone];
+  return (
+    <Text
+      style={{
+        color,
+        fontSize: style.size,
+        lineHeight: style.lineHeight,
+        fontWeight: tone === "status" ? "600" : "400",
+      }}
+    >
+      {text}
+    </Text>
+  );
+};
+
+const summaryLineOf = (approval: ShownApproval, index: number, count: number) =>
+  count > 1 ? `${index + 1}. ${approval.summary}` : approval.summary;
+
+const StateLine = ({ state }: { state: ApprovalShownState }) => {
+  if (state._tag === "Answered") {
+    return <CardText text={state.status} tone="status" />;
+  }
+  return state._tag === "Open" || state.notice === undefined ? null : (
+    <CardText text={state.notice} tone="muted" />
+  );
+};
+
+const ApprovalRow = ({
+  itemId,
+  approval,
+  index,
+  count,
+  presses,
+  handlers,
+}: {
+  itemId: string;
+  approval: ShownApproval;
+  index: number;
+  count: number;
+  presses: ApprovalPresses;
+  handlers: ApprovalPressHandlers;
+}) => {
+  const state = shownStateOf(approval, presses);
+  return (
+    <View style={{ gap: tokens.space["space-1"] }}>
+      <CardText text={summaryLineOf(approval, index, count)} tone="ink" />
+      {approval.serverQuestion ? (
+        <CardText text={approval.serverQuestion.line} tone="ink" />
+      ) : null}
+      {approval.reviewerReason && state._tag !== "Answered" ? (
+        <CardText
+          text={`${reviewerReasonLabel}${approval.reviewerReason}`}
+          tone="muted"
+        />
+      ) : null}
+      <StateLine state={state} />
+      {state._tag === "Answered" ? null : (
+        <View
+          style={{
+            gap: tokens.space["space-2"],
+            paddingTop: tokens.space["space-1"],
+          }}
+        >
+          {buttonsOf(approval).map((button) => (
+            <NativeButton
+              key={buttonKeyOf(button)}
+              label={button.label}
+              prominent={button._tag === "Answer" && button.prominent}
+              disabled={state._tag === "Pressed"}
+              onPress={() =>
+                button._tag === "Answer"
+                  ? handlers.onAnswer(
+                      itemId,
+                      approval.pendingApprovalId,
+                      button.action
+                    )
+                  : handlers.onDetails(approval.pendingApprovalId)
+              }
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+};
+
+export const ApprovalCard = ({
+  card,
+  presses,
+  handlers,
+}: {
+  card: ApprovalCardEntry;
+  presses: ApprovalPresses;
+  handlers: ApprovalPressHandlers;
+}) => {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        paddingLeft: screenEdgeInset + avatarSlotWidth,
+        paddingRight: screenEdgeInset,
+        paddingTop: tokens.space["space-2"],
+      }}
+    >
+      <View
+        style={{
+          maxWidth: "82%",
+          gap: tokens.space["space-3"],
+          padding: tokens.space["space-3"],
+          borderRadius: tokens.radius["radius-lg"],
+          borderWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: colors["surface-raised"],
+        }}
+      >
+        <CardText text={approvalCardHeader(card.approvals)} tone="muted" />
+        {card.approvals.map((approval, index) => (
+          <ApprovalRow
+            key={approval.pendingApprovalId}
+            itemId={card.id}
+            approval={approval}
+            index={index}
+            count={card.approvals.length}
+            presses={presses}
+            handlers={handlers}
+          />
+        ))}
+      </View>
+    </View>
+  );
+};

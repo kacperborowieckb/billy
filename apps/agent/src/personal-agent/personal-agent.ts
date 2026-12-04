@@ -189,6 +189,7 @@ export class PersonalAgent extends Agent<Env> {
     }
     await answerOrClose(connection, frame.value, {
       receive: (event) => this.receive(event),
+      showApprovalDetails: (press) => this.showApprovalDetails(press),
       run: (effect) => this.runtime.runPromise(effect),
     });
   }

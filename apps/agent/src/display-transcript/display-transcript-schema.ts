@@ -16,6 +16,8 @@ export const transcriptItemKinds = [
   "BillyReaction",
   "BillyOwnerProofLink",
   "BillyDocument",
+  "BillyApprovals",
+  "ApprovalsEdited",
 ] as const;
 
 export const displayTranscriptItems = sqliteTable(

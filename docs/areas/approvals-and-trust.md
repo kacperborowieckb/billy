@@ -309,9 +309,10 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 
 - The Owner answers a Pending Approval only with its buttons. A text message never answers it.
 - The Edge accepts a Telegram `callback_query` only from the Owner's Channel Identity in the Directory, with data that holds only the answer and the Pending Approval id. It forwards an `ApprovalAnswered` Event.
-- The Inbox gives the Event Owner priority and drops a duplicate by the callback query id. The Event does not join a Burst and does not cause a Restart.
+- In the app, a press is a `PressApproval` frame on the device socket of a paired Device. The Personal Agent makes the `ApprovalAnswered` Event with the Channel `app` ([Mobile Channel](mobile-channel.md#approvals-in-the-app)).
+- The Inbox gives the Event Owner priority and drops a duplicate by its Channel and press id (the callback query id in Telegram, the client message id in the app). The Event does not join a Burst and does not cause a Restart.
 - **Only the Channel that showed it.** A press is valid only in the Channel that showed the Approval message ([0092](../decisions/0092-mobile-channel.md)). A press, a Details press, or an early answer from another Channel runs nothing, edits nothing, and gets "This was already answered". The edit of an Approval message always goes to the Channel that showed it.
-- **Answer to the press.** While a Turn runs, the Personal Agent answers the press as soon as it stores the Event: with the notice of a closed Approval, else "Got it, working on it". After Telegram accepts that answer, the Personal Agent remembers the press id in memory, and the later handling does not answer it again. When the answer fails, or no Turn runs, the handling of the Event answers the press. The Approval still runs after the current Turn.
+- **Answer to the press.** While a Turn runs, the Personal Agent answers the press as soon as it stores the Event: with the notice of a closed Approval, else "Got it, working on it". After the Channel accepts that answer, the Personal Agent remembers the press id in memory, and the later handling does not answer it again. When the answer fails, or no Turn runs, the handling of the Event answers the press. The Approval still runs after the current Turn.
 - Code records the answer with no model call.
 - An answer to a Pending Approval that is not `pending` changes nothing. A late press gets "This expired", "This was already answered", or "This was withdrawn".
 - A Reject, an expiry, and a late press get no new message and no model call.

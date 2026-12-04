@@ -1,4 +1,5 @@
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
+import type { ShownApproval } from "@repo/contracts/transcript";
 
 import type { ServiceName } from "./service-icons";
 
@@ -81,4 +82,14 @@ export interface UnreadLine {
   id: string;
 }
 
-export type ChatEntry = ChatMessage | TimeSeparator | UnreadLine;
+export interface ApprovalCardEntry {
+  kind: "approvals";
+  id: string;
+  approvals: readonly ShownApproval[];
+}
+
+export type ChatEntry =
+  | ChatMessage
+  | TimeSeparator
+  | UnreadLine
+  | ApprovalCardEntry;

@@ -147,9 +147,23 @@
 - `test/storage-manifest.test.ts` fails for the table until its manifest entry exists.
 - Control CLI proof: `pnpm control device chat --message "hello from the app" --contains "You said: hello from the app" --send-twice` adds an Owner with no Telegram to a local Worker, pairs a Device, sends the text twice with one client message id over the device socket, and prints the frames, the newest page of the Display transcript, the model call count, and the Telegram send count.
 
+## Mobile Channel: Approvals in the app
+
+- `test/app-approvals.test.ts` proves Approvals in the app through the real Edge, the device socket, the Personal Agent, the fake model, the fake Telegram API, and the real app adapter ([Mobile Channel](../areas/mobile-channel.md#approvals-in-the-app)):
+  - An Approval in an app Turn is a `BillyApprovals` item after the text item, with the same summary that Telegram shows for the same request. A press over the socket answers `PressStored` and `PressAnswered`, runs the call once, and the item and a new `ApprovalsEdited` item show "Approved, done", before the reply text.
+  - One press sent twice makes one Inbox Event, and a second press with a new id answers "This was already answered"; the call runs once.
+  - A press after expiry runs nothing, answers "This expired", and the item shows "Expired".
+  - A Telegram press on an Approval that the app showed, and an app press on an Approval that Telegram showed, run nothing and edit nothing.
+  - A Proposal with Choices shows its Choice labels, and a press on a Choice runs its action once and shows the selection.
+  - A Details press answers the press; for an unknown Pending Approval it answers "This was already answered".
+  - Recovery from a seeded state that a reset leaves (the Approval message is stored, and the Journal has `SendStarted` with no `ReplySent`) opens the Pending Approval with the item id and makes no model call.
+  - The adapter stores a Batch and a Server Question with all their fields and edits only the Approvals of the edited item; an edit of an item that is not an Approval message fails.
+- `test/app-mcp-approvals.test.ts` proves service Approvals in an app Turn with the fake MCP server: a Batch shows as one Approval with the Batch flag, one press sent twice runs each call once, and the item shows its status; a Server Question shows its two Choices, a press on a Choice answers the service once, and the item shows its status. Telegram gets no message in either test.
+- Control CLI proof: `pnpm control device chat --message "todo: buy milk" --message "offer drop: milk" --approve --send-twice` pairs a Device with a local Worker, presses the first Choice of the newest Approval message twice with one press id, and prints the `PressStored` answers, the edit with its status, and the newest page.
+
 ### Live check on a real Instance
 
-`pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "<text>" --contains "<words>"` pairs a new Device for that Owner on a running Instance and sends real texts. It needs `OPERATOR_TOKEN` in the environment or `.dev.vars`. Each text makes a real model call, which costs money, and a run against a deployed Instance is a protected action: get the approval of the repository owner first ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). The new Device stays paired until device management can revoke it ([#586](https://github.com/kacperborowieckb/billy/issues/586)). In this mode the command prints no model call count and no Telegram send count. The command takes the first app text from Billy after its own text as the answer, so do not use another Device of the Owner during the run.
+`pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "<text>" --contains "<words>"` pairs a new Device for that Owner on a running Instance and sends real texts. It needs `OPERATOR_TOKEN` in the environment or `.dev.vars`. Each text makes a real model call, which costs money, and a run against a deployed Instance is a protected action: get the approval of the repository owner first ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). The new Device stays paired until device management can revoke it ([#586](https://github.com/kacperborowieckb/billy/issues/586)). In this mode the command prints no model call count and no Telegram send count. The command takes the first app text from Billy after its own text as the answer, so do not use another Device of the Owner during the run. With `--approve`, it presses the newest Approval message of the Owner and runs the approved call on the real Instance.
 
 ## Mobile Channel: an Owner with only the app
 

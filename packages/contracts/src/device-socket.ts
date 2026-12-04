@@ -1,6 +1,12 @@
 import { Schema, SchemaTransformation } from "effect";
 
 import {
+  PressAnsweredFrameSchema,
+  PressApprovalFrameSchema,
+  PressStoredFrameSchema,
+  ShowApprovalDetailsFrameSchema,
+} from "./approval.ts";
+import {
   DeviceIdSchema,
   InstanceUrlSchema,
   PairedDeviceSchema,
@@ -85,6 +91,8 @@ export const ServerFrameSchema = Schema.Union([
   PageFrameSchema,
   DocumentFrameSchema,
   NoDocumentFrameSchema,
+  PressStoredFrameSchema,
+  PressAnsweredFrameSchema,
 ]);
 
 export type ServerFrame = typeof ServerFrameSchema.Type;
@@ -98,6 +106,8 @@ export const ClientFrameSchema = Schema.Union([
   ReadBeforeFrameSchema,
   ReadAfterFrameSchema,
   ReadDocumentFrameSchema,
+  PressApprovalFrameSchema,
+  ShowApprovalDetailsFrameSchema,
 ]);
 
 export type ClientFrame = typeof ClientFrameSchema.Type;

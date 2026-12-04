@@ -23,6 +23,7 @@ export const isUnreadItem = (
   unreadAfter !== undefined &&
   item.cursor > unreadAfter &&
   item._tag !== "BillyReaction" &&
+  item._tag !== "ApprovalsEdited" &&
   !isOwnAppText(item);
 
 export const withChatOpened = (marker: ReadMarker): ReadMarker => ({

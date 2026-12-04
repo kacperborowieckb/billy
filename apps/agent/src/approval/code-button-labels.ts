@@ -1,15 +1,15 @@
-import { declineLabel } from "../mcp/mcp-server-question-text.ts";
+import { approvalButtonLabels } from "@repo/contracts/approval";
 
 export const codeButtonLabels = {
-  approve: "Approve",
-  reject: "Reject",
-  details: "Details",
-  decline: declineLabel,
+  approve: approvalButtonLabels.approve,
+  reject: approvalButtonLabels.reject,
+  details: approvalButtonLabels.details,
+  decline: approvalButtonLabels.decline,
 } as const;
 
 export const batchButtonLabels = {
-  approveAll: "Approve all",
-  rejectAll: "Reject all",
+  approveAll: approvalButtonLabels.approveAll,
+  rejectAll: approvalButtonLabels.rejectAll,
 } as const;
 
 const charactersThatDoNotChangeTheLook = /[^\p{L}]/gu;

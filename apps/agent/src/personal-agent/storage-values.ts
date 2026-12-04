@@ -4,12 +4,7 @@ export const eventKinds = [
   "ApprovalAnswered",
 ] as const;
 
-export const approvalAnswers = [
-  "approve",
-  "reject",
-  "choose",
-  "decline",
-] as const;
+export { approvalAnswers } from "@repo/contracts/approval";
 
 export const callApprovalKinds = [
   "approval",
