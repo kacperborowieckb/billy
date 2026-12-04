@@ -2,15 +2,25 @@ import {
   clientFrameOfText,
   serverFrameText,
 } from "@repo/contracts/device-socket";
-import type { ServerFrame } from "@repo/contracts/device-socket";
+import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
 import { DeviceIdSchema } from "@repo/contracts/pairing";
 import type { DeviceId } from "@repo/contracts/pairing";
+import type { PageRead, SendTextFrame } from "@repo/contracts/transcript";
 import type { Connection } from "agents";
-import { Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
+
+import {
+  appChannelName,
+  appConversationId,
+} from "../channels/app/mobile-channel.ts";
+import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
+import type { OwnerMessage } from "../event.ts";
 
 export const deviceIdHeader = "X-Billy-Device-Id";
 
 export const policyViolation = 1008;
+
+export const internalError = 1011;
 
 const deviceTagPrefix = "device:";
 
@@ -28,27 +38,93 @@ export const deviceTagsOfRequest = (request: Request) =>
     onSome: (deviceId) => [deviceTagOf(deviceId)],
   });
 
-const send = (connection: Connection, frame: ServerFrame) =>
+type FrameConnection = Pick<Connection, "send" | "close">;
+
+export const sendFrame = (connection: FrameConnection, frame: ServerFrame) =>
   connection.send(serverFrameText(frame));
 
 export const openDeviceSocket = (connection: Connection, request: Request) =>
   Option.match(deviceIdOfRequest(request), {
     onNone: () => connection.close(policyViolation, "No Device"),
-    onSome: (deviceId) => send(connection, { _tag: "Connected", deviceId }),
+    onSome: (deviceId) =>
+      sendFrame(connection, { _tag: "Connected", deviceId }),
   });
 
-export const answerDeviceFrame = (connection: Connection, message: unknown) =>
-  Option.match(clientFrameOfText(message), {
-    onNone: () => connection.close(policyViolation, "Unknown frame"),
-    onSome: (frame) => {
-      switch (frame._tag) {
-        case "Ping": {
-          send(connection, { _tag: "Pong" });
-          return;
-        }
-        default: {
-          return frame._tag satisfies never;
-        }
-      }
-    },
-  });
+export const deviceFrameOf = (connection: Connection, message: unknown) => {
+  const frame = clientFrameOfText(message);
+  if (Option.isNone(frame)) {
+    connection.close(policyViolation, "Unknown frame");
+  }
+  return frame;
+};
+
+export const appOwnerMessageOf = (frame: SendTextFrame) =>
+  Effect.map(DateTime.now, (now): OwnerMessage => ({
+    _tag: "OwnerMessage",
+    channel: appChannelName,
+    channelUpdateId: frame.clientMessageId,
+    conversationId: appConversationId,
+    channelMessageId: frame.clientMessageId,
+    text: frame.text,
+    sentAt: DateTime.formatIso(now),
+  }));
+
+const transcriptPageFor = (read: PageRead) =>
+  DisplayTranscript.use((transcript) => transcript.page(read)).pipe(
+    Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
+  );
+
+export interface DeviceFrameHost {
+  readonly receive: (event: OwnerMessage) => Promise<unknown>;
+  readonly run: <A, E>(
+    effect: Effect.Effect<A, E, DisplayTranscript>
+  ) => Promise<A>;
+}
+
+export const answerDeviceFrame = async (
+  frame: ClientFrame,
+  host: DeviceFrameHost
+): Promise<ServerFrame> => {
+  switch (frame._tag) {
+    case "Ping": {
+      return { _tag: "Pong" };
+    }
+    case "SendText": {
+      await host.receive(await host.run(appOwnerMessageOf(frame)));
+      return { _tag: "TextStored", clientMessageId: frame.clientMessageId };
+    }
+    case "ReadNewest":
+    case "ReadBefore":
+    case "ReadAfter": {
+      return await host.run(transcriptPageFor(frame));
+    }
+    default: {
+      return frame satisfies never;
+    }
+  }
+};
+
+export const notifyConnections =
+  (connections: () => Iterable<Connection>) => (frame: ServerFrame) =>
+    Effect.forEach(
+      [...connections()],
+      (connection) =>
+        Effect.try(() => sendFrame(connection, frame)).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("A frame did not reach a device socket", cause)
+          )
+        ),
+      { discard: true }
+    );
+
+export const answerOrClose = async (
+  connection: FrameConnection,
+  frame: ClientFrame,
+  host: DeviceFrameHost
+) => {
+  try {
+    sendFrame(connection, await answerDeviceFrame(frame, host));
+  } catch {
+    connection.close(internalError, "The frame was not answered");
+  }
+};

@@ -9,5 +9,11 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
 - Each Instance URL that the schema accepts is the same text as the origin that the URL parser of Node gives. The test tries uppercase hosts, a leading zero in the port, default ports, and a port above 65535; the schema refuses each of them.
 - The socket URL uses `wss` for an `https` Instance and `ws` for an `http` one.
 - Socket frames go to text and back, and a text that is not a known frame reads as nothing.
+- `test/transcript.test.ts` checks the transcript contract:
+  - A client message id is a UUID v7 that starts with its time, and an id of another version is refused.
+  - A `SendText` frame needs a text of 1 to 4096 characters that is not only white space.
+  - A read frame needs a whole cursor of 1 or more.
+  - A `Page` frame carries items of each kind and refuses an unknown Channel.
+  - A `Typing` frame carries an optional cursor of 1 or more.
 
-The tests need no network and no credentials. The agent tests (`test/device-pairing.test.ts`) prove the same contract through the real Edge.
+The tests need no network and no credentials. The agent tests (`test/device-pairing.test.ts` and `test/display-transcript.test.ts`) prove the same contract through the real Edge.

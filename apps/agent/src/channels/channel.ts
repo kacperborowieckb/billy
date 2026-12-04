@@ -36,11 +36,17 @@ export interface ApprovalMessage {
   readonly channelMessageId: string;
 }
 
+export interface ConfirmedPart {
+  readonly channelMessageId: string;
+  readonly text: string;
+}
+
 export interface FailedDelivery {
   readonly _tag: "Failed";
   readonly reason: string;
   readonly httpStatus?: number | undefined;
   readonly mayBeInChat?: true | undefined;
+  readonly confirmedPart?: ConfirmedPart | undefined;
 }
 
 export type ApprovalDelivery =

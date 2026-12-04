@@ -20,6 +20,7 @@ interface FakeAppState {
   ownerProofLinks: OutgoingOwnerProofLink[];
   reactions: OutgoingReaction[];
   typing: string[];
+  usesMobileChannel: boolean;
 }
 
 const freshState = (): FakeAppState => ({
@@ -31,6 +32,7 @@ const freshState = (): FakeAppState => ({
   ownerProofLinks: [],
   reactions: [],
   typing: [],
+  usesMobileChannel: false,
 });
 
 const state = freshState();
@@ -53,6 +55,12 @@ export const fakeApp = {
   },
   get typing(): readonly string[] {
     return state.typing;
+  },
+  get usesMobileChannel(): boolean {
+    return state.usesMobileChannel;
+  },
+  useMobileChannel: () => {
+    state.usesMobileChannel = true;
   },
   reset: () => {
     Object.assign(state, freshState());

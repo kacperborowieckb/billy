@@ -4,6 +4,7 @@ import type {
   ApprovalDelivery,
   ApprovalMessage,
   Delivery,
+  ConfirmedPart,
   FailedDelivery,
   OutgoingApprovalMessage,
   OutgoingMessage,
@@ -141,8 +142,38 @@ const sendPart = (config: TelegramConfig, message: TelegramPart) =>
     })
   );
 
+const shownPrefixOf = (fullText: string, shownParts: readonly string[]) => {
+  let end = 0;
+  for (const part of shownParts) {
+    const at = fullText.indexOf(part, end);
+    end = at === -1 ? end : at + part.length;
+  }
+  return fullText.slice(0, end);
+};
+
+const withShownStart = (
+  failure: FailedDelivery,
+  fullText: string,
+  confirmed: readonly ConfirmedPart[]
+): FailedDelivery => {
+  const last = confirmed.at(-1);
+  return last === undefined
+    ? failure
+    : {
+        ...failure,
+        confirmedPart: {
+          channelMessageId: last.channelMessageId,
+          text: shownPrefixOf(
+            fullText,
+            confirmed.map(({ text }) => text)
+          ),
+        },
+      };
+};
+
 const sendParts = Effect.fnUntraced(function* sendParts(
   config: TelegramConfig,
+  fullText: string,
   parts: readonly TelegramPart[]
 ) {
   const [first, ...rest] = parts;
@@ -150,27 +181,36 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     return failed("The reply has no text");
   }
   let delivery = yield* sendPart(config, first);
-  const earlierChannelMessageIds: string[] = [];
-  let sentParts = 1;
+  let sentPart = first;
+  const confirmed: ConfirmedPart[] = [];
   for (const part of rest) {
     if (delivery._tag === "Failed") {
       break;
     }
-    earlierChannelMessageIds.push(delivery.channelMessageId);
+    confirmed.push({
+      channelMessageId: delivery.channelMessageId,
+      text: sentPart.text,
+    });
     delivery = yield* sendPart(config, part);
-    sentParts += 1;
+    sentPart = part;
   }
   if (delivery._tag === "Failed" && parts.length > 1) {
-    return withPossibleMessage(
+    const failure = withPossibleMessage(
       failed(
-        `Part ${sentParts} of ${parts.length}: ${delivery.reason}`,
+        `Part ${confirmed.length + 1} of ${parts.length}: ${delivery.reason}`,
         delivery.httpStatus
       ),
-      sentParts > 1 || delivery.mayBeInChat === true
+      confirmed.length > 0 || delivery.mayBeInChat === true
     );
+    return withShownStart(failure, fullText, confirmed);
   }
-  return delivery._tag === "Confirmed" && earlierChannelMessageIds.length > 0
-    ? { ...delivery, earlierChannelMessageIds }
+  return delivery._tag === "Confirmed" && confirmed.length > 0
+    ? {
+        ...delivery,
+        earlierChannelMessageIds: confirmed.map(
+          ({ channelMessageId }) => channelMessageId
+        ),
+      }
     : delivery;
 });
 
@@ -178,7 +218,7 @@ const textPartsOf = (message: OutgoingMessage): TelegramPart[] =>
   telegramParts(message.text).map((text) => ({ ...message, text }));
 
 export const send = (config: TelegramConfig) => (message: OutgoingMessage) =>
-  sendParts(config, textPartsOf(message));
+  sendParts(config, message.text, textPartsOf(message));
 
 export const sendOwnerProofLink =
   (config: TelegramConfig) => (link: OutgoingOwnerProofLink) =>
@@ -241,7 +281,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     const textParts = textPartsOf(message);
     const sentTextMessageIds: string[] = [];
     if (textParts.length > 0) {
-      const sentText = yield* sendParts(config, textParts);
+      const sentText = yield* sendParts(config, message.text, textParts);
       if (sentText._tag === "Failed") {
         return sentText;
       }
@@ -270,7 +310,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
           (sentMessage) => cancelApprovalMessage(config, sentMessage),
           { discard: true }
         );
-        return withPossibleMessage(
+        const failure = withPossibleMessage(
           failed(
             `Approval message ${index + 1} of ${blocks.length}: ${sent.reason}`,
             sent.httpStatus
@@ -279,6 +319,16 @@ export const sendWithApprovals = (config: TelegramConfig) =>
             sentMessages.length > 0 ||
             sent.mayBeInChat === true
         );
+        const lastTextId = sentTextMessageIds.at(-1);
+        return lastTextId === undefined
+          ? failure
+          : {
+              ...failure,
+              confirmedPart: {
+                channelMessageId: lastTextId,
+                text: message.text,
+              },
+            };
       }
       ({ channelMessageId } = sent);
       sentMessages.push({

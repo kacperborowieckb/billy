@@ -1,6 +1,8 @@
 import { Console, Effect, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { ChatTargetIncomplete } from "./chat-target-incomplete.ts";
+import { chatThroughDevice } from "./device-chat.ts";
 import {
   instanceUrlOf,
   makePairingCode,
@@ -42,7 +44,64 @@ const devicePair = Command.make(
   )
 );
 
+const deviceChat = Command.make(
+  "chat",
+  {
+    message: Flag.String("message").pipe(
+      Flag.withDescription(
+        "The Owner's text in the app. Repeat the flag to send several texts in order; each waits for Billy's answer."
+      ),
+      Flag.atLeast(1)
+    ),
+    contains: Flag.String("contains").pipe(
+      Flag.withDescription(
+        "Text that the last answer in the app must contain."
+      ),
+      Flag.optional
+    ),
+    url: Flag.String("url").pipe(
+      Flag.withDescription(
+        "The Worker URL of a running Instance. With it, the command pairs a new Device for --owner on that Instance, with the Operator token from the environment or .dev.vars, and sends real texts. Without it, the command starts a local Worker with fakes."
+      ),
+      Flag.optional
+    ),
+    owner: Flag.String("owner").pipe(
+      Flag.withDescription("The Owner Id on the Instance at --url"),
+      Flag.optional
+    ),
+    sendTwice: Flag.Boolean("send-twice").pipe(
+      Flag.withDescription(
+        "Send each text twice with one client message id, as the app does after a lost answer, to see one Event and one Turn."
+      ),
+      Flag.withDefault(false)
+    ),
+  },
+  ({ message, contains, sendTwice, url, owner }) =>
+    Effect.gen(function* deviceChatCommand() {
+      if (Option.isSome(url) !== Option.isSome(owner)) {
+        return yield* new ChatTargetIncomplete({
+          message:
+            "Give --url and --owner together, or neither for a local Worker.",
+        });
+      }
+      const report = yield* chatThroughDevice({
+        messages: message,
+        contains: Option.getOrUndefined(contains),
+        sendTwice,
+        target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
+          workerUrl,
+          ownerId,
+        })),
+      });
+      yield* Console.log(report);
+    })
+).pipe(
+  Command.withDescription(
+    "Pair a Device with a one-time code, send each text over the device socket as the app does, and print Billy's answer from the Display transcript. With no --url, it starts a local Worker with temporary storage, a fake Telegram API, and a fake model. With --url and --owner, it uses that running Instance."
+  )
+);
+
 export const device = Command.make("device").pipe(
   Command.withDescription("Manage the Devices of the Owners of an Instance"),
-  Command.withSubcommands([devicePair])
+  Command.withSubcommands([devicePair, deviceChat])
 );

@@ -1,3 +1,4 @@
+import { ownerTextMaxLength } from "@repo/contracts/transcript";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import type { SFSymbol } from "expo-symbols";
@@ -138,15 +139,17 @@ const RecordingPill = ({
 export const Composer = ({
   onSend,
   onAttach,
+  isOffline = false,
 }: {
   onSend: (text: string) => void;
-  onAttach: (attachment: Attachment) => void;
+  onAttach?: (attachment: Attachment) => void;
+  isOffline?: boolean;
 }) => {
   const colors = useColors();
   const voice = useVoiceRecorder();
   const [draft, setDraft] = useState("");
   const [sentCount, setSentCount] = useState(0);
-  const canSend = draft.trim().length > 0;
+  const canSend = !isOffline && draft.trim().length > 0;
 
   const send = () => {
     onSend(draft.trim());
@@ -158,7 +161,7 @@ export const Composer = ({
     const memo = await voice.finish();
     if (memo) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onAttach(memo);
+      onAttach?.(memo);
     }
   };
 
@@ -177,9 +180,10 @@ export const Composer = ({
           symbol="trash"
           onPress={voice.cancel}
         />
-      ) : (
+      ) : null}
+      {!voice.isRecording && onAttach ? (
         <AttachMenu onAttach={onAttach} />
-      )}
+      ) : null}
       {voice.isRecording ? (
         <RecordingPill
           seconds={voice.durationSeconds}
@@ -203,6 +207,7 @@ export const Composer = ({
             value={draft}
             onChangeText={setDraft}
             multiline
+            maxLength={ownerTextMaxLength}
             style={{
               maxHeight: maxInputHeight,
               minHeight: touch,
@@ -218,7 +223,7 @@ export const Composer = ({
         <SendButton onPress={sendVoiceMemo} label="Send voice memo" />
       ) : null}
       {voice.isRecording || !canSend ? null : <SendButton onPress={send} />}
-      {voice.isRecording || canSend ? null : (
+      {voice.isRecording || canSend || !onAttach ? null : (
         <GlassButton
           label="Record a voice memo"
           symbol="mic"

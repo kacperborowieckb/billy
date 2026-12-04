@@ -17,6 +17,7 @@ import { useSetItemOutcome } from "./use-set-item-outcome";
 const bodyText = tokens.text.body;
 const large = tokens.radius["radius-lg"];
 const tail = tokens.radius["radius-tail"];
+const pendingOpacity = 0.6;
 
 const cornersOf = (
   isBilly: boolean,
@@ -128,6 +129,7 @@ export const Bubble = ({ message, position }: PositionedMessage) => {
               backgroundColor: isBilly
                 ? colors["bubble-billy"]
                 : colors["bubble-you"],
+              opacity: message.isPending ? pendingOpacity : 1,
               ...cornersOf(isBilly, position),
             }}
           >

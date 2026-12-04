@@ -18,6 +18,7 @@ export default defineConfig({
     "./src/tracing/trace-storage-schema.ts",
     "./src/personal-agent/forget-schema.ts",
     "./src/pairing/pairing-schema.ts",
+    "./src/display-transcript/display-transcript-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

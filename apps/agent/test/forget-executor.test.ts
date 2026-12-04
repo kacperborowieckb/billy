@@ -119,6 +119,7 @@ const seedFalcon = async (userId: number) => {
     `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-1', 'owner', 'send_text', 'owner', 'Falcon check', 'code', '${falcon}', '2099-12-10T09:00:00.000Z', 'active', 'turn-capture', 'k1', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
     `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-text', 'owner', 'send_text', 'owner', 'Ask about ${falcon}', 'code', NULL, '2099-12-11T09:00:00.000Z', 'active', 'turn-milk', 'k2', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
     "INSERT INTO mcp_read_ids (catalog_id, result_id, event_id) VALUES ('notion', 'old-page', NULL), ('notion', 'new-page', 'turn-read')",
+    `INSERT INTO display_transcript_items (item_id, kind, channel, channel_message_id, text, event_id, recorded_at) VALUES ('item-falcon-id', 'BillyText', 'app', 'item-falcon-id', 'Saved as ${falcon}', NULL, '2026-12-01T10:00:00.000Z')`,
     "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'oc1', 'Profile: Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
   ]);
   return { ownerId, falcon };

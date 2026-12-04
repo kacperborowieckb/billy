@@ -1,11 +1,22 @@
 import {
+  clientFrameText,
   deviceAuthorizationOf,
   serverFrameOfText,
   socketUrlOf,
 } from "@repo/contracts/device-socket";
-import type { Pairing } from "@repo/contracts/device-socket";
+import type {
+  ClientFrame,
+  Pairing,
+  ServerFrame,
+} from "@repo/contracts/device-socket";
 import { Option } from "effect";
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 export type SocketStatus = "connecting" | "connected" | "offline";
 
@@ -15,9 +26,6 @@ const longestRetryMilliseconds = 30_000;
 
 const retryDelayOf = (failures: number) =>
   Math.min(firstRetryMilliseconds * 2 ** failures, longestRetryMilliseconds);
-
-const isConnectedFrame = (data: unknown) =>
-  Option.exists(serverFrameOfText(data), (frame) => frame._tag === "Connected");
 
 type WebSocketWithHeaders = new (
   url: string,
@@ -32,8 +40,22 @@ const openSocket = (pairing: Pairing) =>
     headers: { Authorization: deviceAuthorizationOf(pairing) },
   });
 
-export const useDeviceSocket = (pairing: Pairing) => {
+export const useDeviceSocket = (
+  pairing: Pairing,
+  onFrame: (frame: ServerFrame) => void
+) => {
   const [status, setStatus] = useState<SocketStatus>("connecting");
+  const openSocketRef = useRef<WebSocket | undefined>(undefined);
+  const handleFrame = useEffectEvent(onFrame);
+
+  const send = useCallback((frame: ClientFrame) => {
+    const socket = openSocketRef.current;
+    if (socket?.readyState !== WebSocket.OPEN) {
+      return false;
+    }
+    socket.send(clientFrameText(frame));
+    return true;
+  }, []);
 
   useEffect(() => {
     let socket: WebSocket | undefined;
@@ -43,14 +65,22 @@ export const useDeviceSocket = (pairing: Pairing) => {
 
     const connect = () => {
       setStatus("connecting");
-      socket = openSocket(pairing);
-      socket.addEventListener("message", ({ data }) => {
-        if (isConnectedFrame(data)) {
-          failures = 0;
-          setStatus("connected");
-        }
+      const opened = openSocket(pairing);
+      socket = opened;
+      opened.addEventListener("message", ({ data }) => {
+        Option.map(serverFrameOfText(data), (frame) => {
+          if (frame._tag === "Connected") {
+            failures = 0;
+            openSocketRef.current = opened;
+            setStatus("connected");
+          }
+          handleFrame(frame);
+        });
       });
-      socket.addEventListener("close", () => {
+      opened.addEventListener("close", () => {
+        if (openSocketRef.current === opened) {
+          openSocketRef.current = undefined;
+        }
         if (stopped) {
           return;
         }
@@ -68,5 +98,5 @@ export const useDeviceSocket = (pairing: Pairing) => {
     };
   }, [pairing]);
 
-  return status;
+  return { status, send };
 };

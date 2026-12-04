@@ -1,0 +1,145 @@
+import { Schema } from "effect";
+
+export const transcriptPageSize = 30;
+
+export const ownerTextMaxLength = 4096;
+
+const uuidV7Pattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+export const ClientMessageIdSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(uuidV7Pattern)),
+  Schema.brand("ClientMessageId")
+);
+
+export type ClientMessageId = typeof ClientMessageIdSchema.Type;
+
+const uuidV7RandomBytes = 10;
+
+const hexOf = (bytes: readonly number[]) =>
+  bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+const millisBytesOf = (unixMillis: number) =>
+  Array.from(
+    { length: 6 },
+    (_, index) => Math.floor(unixMillis / 2 ** (8 * (5 - index))) % 256
+  );
+
+export const clientMessageIdOf = (
+  unixMillis: number,
+  random: Uint8Array
+): ClientMessageId => {
+  if (random.length < uuidV7RandomBytes) {
+    throw new RangeError(`A UUID v7 needs ${uuidV7RandomBytes} random bytes`);
+  }
+  const [r0 = 0, r1 = 0, r2 = 0, ...rest] = random;
+  const bytes = [
+    ...millisBytesOf(unixMillis),
+    0x70 + (r0 % 16),
+    r1,
+    0x80 + (r2 % 64),
+    ...rest.slice(0, 7),
+  ];
+  const hex = hexOf(bytes);
+  return ClientMessageIdSchema.make(
+    `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  );
+};
+
+export const TranscriptCursorSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThanOrEqualTo(1)),
+  Schema.brand("TranscriptCursor")
+);
+
+export type TranscriptCursor = typeof TranscriptCursorSchema.Type;
+
+export const TranscriptChannelSchema = Schema.Literals(["telegram", "app"]);
+
+export type TranscriptChannel = typeof TranscriptChannelSchema.Type;
+
+const OwnerTextSchema = Schema.String.pipe(
+  Schema.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(ownerTextMaxLength),
+    Schema.isPattern(/\S/u)
+  )
+);
+
+const itemFields = {
+  itemId: Schema.String,
+  cursor: TranscriptCursorSchema,
+  channel: TranscriptChannelSchema,
+  recordedAt: Schema.String,
+};
+
+export const OwnerTextItemSchema = Schema.TaggedStruct("OwnerText", {
+  ...itemFields,
+  channelMessageId: Schema.String,
+  text: Schema.String,
+});
+
+export const BillyTextItemSchema = Schema.TaggedStruct("BillyText", {
+  ...itemFields,
+  channelMessageId: Schema.String,
+  text: Schema.String,
+});
+
+export const BillyReactionItemSchema = Schema.TaggedStruct("BillyReaction", {
+  ...itemFields,
+  reactsToChannelMessageId: Schema.String,
+  emoji: Schema.String,
+});
+
+export const TranscriptItemSchema = Schema.Union([
+  OwnerTextItemSchema,
+  BillyTextItemSchema,
+  BillyReactionItemSchema,
+]);
+
+export type TranscriptItem = typeof TranscriptItemSchema.Type;
+
+export const SendTextFrameSchema = Schema.TaggedStruct("SendText", {
+  clientMessageId: ClientMessageIdSchema,
+  text: OwnerTextSchema,
+});
+
+export type SendTextFrame = typeof SendTextFrameSchema.Type;
+
+export const ReadNewestFrameSchema = Schema.TaggedStruct("ReadNewest", {});
+
+export const ReadBeforeFrameSchema = Schema.TaggedStruct("ReadBefore", {
+  cursor: TranscriptCursorSchema,
+});
+
+export const ReadAfterFrameSchema = Schema.TaggedStruct("ReadAfter", {
+  cursor: TranscriptCursorSchema,
+});
+
+export const PageReadSchema = Schema.Union([
+  ReadNewestFrameSchema,
+  ReadBeforeFrameSchema,
+  ReadAfterFrameSchema,
+]);
+
+export type PageRead = typeof PageReadSchema.Type;
+
+export const TextStoredFrameSchema = Schema.TaggedStruct("TextStored", {
+  clientMessageId: ClientMessageIdSchema,
+});
+
+export const TranscriptChangedFrameSchema = Schema.TaggedStruct(
+  "TranscriptChanged",
+  {}
+);
+
+export const TypingFrameSchema = Schema.TaggedStruct("Typing", {
+  afterCursor: Schema.optionalKey(TranscriptCursorSchema),
+});
+
+export const PageFrameSchema = Schema.TaggedStruct("Page", {
+  read: PageReadSchema,
+  items: Schema.Array(TranscriptItemSchema),
+  hasMore: Schema.Boolean,
+});
+
+export type PageFrame = typeof PageFrameSchema.Type;

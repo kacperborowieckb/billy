@@ -3,6 +3,8 @@ import { Layer } from "effect";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
+import { DeviceSockets } from "../display-transcript/device-sockets.ts";
+import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { ForgetSteps } from "../forget/forget-steps.ts";
@@ -41,6 +43,7 @@ export interface AgentSettings {
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
+  readonly notifyDevices: DeviceSockets["Service"]["notify"];
 }
 
 export const personalAgentLayer = (
@@ -54,6 +57,7 @@ export const personalAgentLayer = (
     mcpCatalog,
     operatorClients,
     forgetSteps,
+    notifyDevices,
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
@@ -94,6 +98,8 @@ export const personalAgentLayer = (
     ChangeUndos.layer,
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),
-    TurnTraces.layer(ownerId)
+    TurnTraces.layer(ownerId),
+    DisplayTranscript.layer,
+    DeviceSockets.layer(notifyDevices)
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));
 };

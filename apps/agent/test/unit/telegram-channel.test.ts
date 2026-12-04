@@ -151,7 +151,7 @@ describe("Telegram send", () => {
     });
   });
 
-  it("reports a failed part as a failed delivery", async () => {
+  it("reports a failed part as a failed delivery, with the part that Telegram confirmed", async () => {
     const api = fakeTelegramApi(2);
 
     const delivery = await sendWith(api, "x ".repeat(telegramTextLimit));
@@ -162,7 +162,29 @@ describe("Telegram send", () => {
         "Part 2 of 2: Telegram refused the message (400): Bad Request: message is too long",
       httpStatus: 400,
       mayBeInChat: true,
+      confirmedPart: { channelMessageId: "1", text: api.texts[0] },
     });
+  });
+});
+
+describe("a failed part of a long reply", () => {
+  it("reports the confirmed parts as the start of the text, with the spaces between them", async () => {
+    const api = fakeTelegramApi(3);
+    const text = "x ".repeat(telegramTextLimit * 1.5);
+
+    const delivery = await sendWith(api, text);
+
+    expect(delivery._tag).toBe("Failed");
+    const shown =
+      delivery._tag === "Failed" ? delivery.confirmedPart : undefined;
+    expect(shown?.channelMessageId).toBe("2");
+    expect(text.startsWith(shown?.text ?? "-")).toBe(true);
+    expect(shown?.text).toBe(
+      text.slice(
+        0,
+        (api.texts[0]?.length ?? 0) + 1 + (api.texts[1]?.length ?? 0)
+      )
+    );
   });
 });
 

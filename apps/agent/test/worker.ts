@@ -6,8 +6,10 @@ import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
 import { Channels } from "../src/channels/channels.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
+import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
@@ -24,7 +26,7 @@ import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/person
 import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
-import { fakeAppChannel } from "./fake-app-channel.ts";
+import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import {
   fakeBurstWait,
   fakeCompletion,
@@ -68,13 +70,16 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       env.OPERATOR_TOKEN,
     ]),
     Channels.layer({
-      telegram: telegramChannelOf({
-        apiUrl: fakeTelegramApiUrl,
-        botToken: env.TELEGRAM_BOT_TOKEN,
-        edgeUrl: env.EDGE_PUBLIC_URL,
-        fetch: fakeTelegram.fetch,
-      }),
-      app: fakeAppChannel,
+      telegram: recordedInTranscript(
+        telegramChannelOf({
+          apiUrl: fakeTelegramApiUrl,
+          botToken: env.TELEGRAM_BOT_TOKEN,
+          edgeUrl: env.EDGE_PUBLIC_URL,
+          fetch: fakeTelegram.fetch,
+        })
+      ),
+      app: (sinks) =>
+        fakeApp.usesMobileChannel ? mobileChannelOf(sinks) : fakeAppChannel,
     }),
     modelReviewerLayer.pipe(
       Layer.provideMerge(ModelGateway.layer),
