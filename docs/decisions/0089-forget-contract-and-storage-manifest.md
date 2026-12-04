@@ -37,7 +37,7 @@ This record has no code. It fixes the design, so that the first Tracker table is
 ### 3. Four treatments
 
 | Treatment | Meaning | Used for |
-|---|---|---|
+| --- | --- | --- |
 | `delete` | The row or value is removed for good. | Content that has no meaning without the content: Notes, Profile entries, links, Schedules tied to a forgotten Note, Turn progress, stored inputs, Receipt text, undo records, Traces, Summary |
 | `redact` | The row stays. Its content fields change to a Stub that names no content. | A row that other rows point to, or that keeps ids and times: Conversation rows, Events of the inbox, Journal Entries, Pending Approvals |
 | `cancel` | Work stops, then the row gets `delete` or `redact`. | An open Pending Approval, a pending Event, a Schedule that is due |
