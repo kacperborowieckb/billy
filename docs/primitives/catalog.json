@@ -859,7 +859,8 @@
         "The typing action (showTyping) sends Telegram sendChatAction with typing and fails with TypingNotShown when Telegram refuses it or cannot be reached; it is not a Delivery.",
         "A Proposal with Choices (decision 0058) is its own Approval message with no header: the code lines grouped under each Choice name, and one button for each Choice with the data choose<n>:<id>.",
         "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details.",
-        "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind."
+        "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind.",
+        "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass."
       ],
       "roots": ["apps/agent/src/channels"],
       "docs": [

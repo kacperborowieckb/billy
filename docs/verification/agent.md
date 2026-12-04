@@ -179,6 +179,12 @@
 
 `pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "<text>" --contains "<words>"` pairs a new Device for that Owner on a running Instance and sends real texts. It needs `OPERATOR_TOKEN` in the environment or `.dev.vars`. Each text makes a real model call, which costs money, and a run against a deployed Instance is a protected action: get the approval of the repository owner first ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). The new Device stays paired: revoke it after the run with `pnpm control device revoke --url <Worker URL> --owner <Owner Id> --device <Device id>` (`device list` shows the id). In this mode the command prints no model call count and no Telegram send count. The command takes the first app text from Billy after its own text as the answer, so do not use another Device of the Owner during the run. With `--approve`, it presses the newest Approval message of the Owner and runs the approved call on the real Instance.
 
+A local Instance of `pnpm control dev` is a running Instance with the fake model and the fake Telegram API, so the same path costs nothing and needs no approval:
+
+1. Run `pnpm control dev` with `OPERATOR_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `AI_GATEWAY_TOKEN`, `MCP_SEALING_KEYS`, and `OWNER_PROOF_TOKEN_KEY` in `.dev.vars` or the environment (throwaway values).
+2. Run `pnpm control owner add --telegram-user <id>` with the same `OPERATOR_TOKEN`, and copy the Owner Id.
+3. Run `pnpm control device chat --url http://localhost:8787 --owner <Owner Id> --message "hello from the app" --contains "You said: hello from the app"`. It pairs a Device on that Instance, sends the text over the device socket, and prints the newest page of the Display transcript with the `BillyText (app)` answer.
+
 ## Mobile Channel: an Owner with only the app
 
 - `test/app-only-owner.test.ts` proves the Owner with only the app through the real Edge, the Operator route, pairing, the device socket, the Personal Agent, the fake model, and the fake Telegram API ([Mobile Channel](../areas/mobile-channel.md#an-owner-with-only-the-app)):
@@ -188,6 +194,17 @@
 - `test/unit/primary-channel-default.test.ts`: with no stored Primary Channel, the default is Telegram with a Telegram conversation, the app with only an app conversation, and Telegram with no conversation.
 - `apps/mobile/test/transcript-state.test.mjs`: the Telegram start line shows unless `Connected` says `earlierMessagesInTelegram: false`.
 - Control CLI proof: `pnpm control device chat --message "hello from the app" --contains "You said: hello from the app"` adds an Owner with no Telegram to a local Worker (the output says "with no Channel Identity"), pairs a Device, gets the answer in the app, and prints `Telegram sendMessage calls in total: 0`.
+
+## Mobile Channel: Channel parity
+
+- `test/channel-contract.test.ts` runs the Channel contract suite on the Telegram adapter (with the transcript recording and the fake Telegram API) and on the app adapter (with the real Display transcript of a Personal Agent and a recording of the device socket frames) ([Mobile Channel](../areas/mobile-channel.md#channel-parity)):
+  - `send` (with a reply id), `sendWithApprovals`, `editApprovalMessage`, `sendDocument`, `sendOwnerProofLink`, `react`, `answerPress`, and `showTyping` are confirmed and show to the Owner in that Channel.
+  - Each send is in the Display transcript with its Channel.
+  - A send with a plain Approval, a Batch, a Server Question, and a Proposal with Choices gives the Owner the same answers in both Channels, Details included.
+  - `showsOwnerProofLinks` is true. `allowedReaction` and `reactionChoices` are the same on both adapters.
+  - Each adapter has exactly the functions of the contract, and every Channel name has a subject.
+- The contract table is typed by the keys of the `Channel` interface, so a new function with no contract fails `pnpm typecheck`.
+- `test/channel-contract-subjects.ts` reads what the Owner sees: the Telegram requests of the fake API, or the items and frames of the app.
 
 ## Traces and Operator metrics
 

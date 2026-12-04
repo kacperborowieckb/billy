@@ -31,6 +31,8 @@ export const fakeTelegramApiUrl = "https://telegram.fake";
 
 export const testTypingRepeatMillis = 100;
 
+export const fakeTelegramMessageIdAt = (sentIndex: number) => 9001 + sentIndex;
+
 export interface SentTelegramMessage {
   readonly url: string;
   readonly body: {
@@ -42,6 +44,7 @@ export interface SentTelegramMessage {
       readonly inline_keyboard: readonly (readonly {
         readonly text: string;
         readonly callback_data: string;
+        readonly login_url?: { readonly url: string };
       }[])[];
     };
   };
@@ -292,7 +295,9 @@ export const fakeTelegram = {
     }
     return Response.json({
       ok: true,
-      result: { message_id: 9000 + fakeTelegramState.sent.length },
+      result: {
+        message_id: fakeTelegramMessageIdAt(fakeTelegramState.sent.length - 1),
+      },
     });
   },
 };
