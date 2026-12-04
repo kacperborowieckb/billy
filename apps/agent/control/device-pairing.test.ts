@@ -2,11 +2,9 @@ import { InstanceUrlSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 
-import {
-  instanceUrlOf,
-  qrQuietZoneModules,
-  renderPairingCode,
-} from "./device-pairing.ts";
+import { instanceUrlOf, renderPairingCode } from "./device-pairing.ts";
+
+const qrQuietZoneModules = 4;
 
 const lightBackground = "47";
 

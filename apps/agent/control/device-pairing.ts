@@ -49,7 +49,7 @@ export const makePairingCode = Effect.fnUntraced(function* makePairingCode({
   )(body);
 });
 
-export const qrQuietZoneModules = 4;
+const qrQuietZoneModules = 4;
 
 export const renderPairingCode = (
   instanceUrl: InstanceUrl,
