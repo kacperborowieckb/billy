@@ -1,0 +1,307 @@
+import type { DeviceId } from "@repo/contracts/pairing";
+import {
+  ClientMessageIdSchema,
+  TranscriptCursorSchema,
+  TranscriptItemSchema,
+} from "@repo/contracts/transcript";
+import type {
+  TranscriptCursor,
+  TranscriptItem,
+} from "@repo/contracts/transcript";
+import { Option, Schema } from "effect";
+
+import type { CachedTranscript, PendingText } from "./transcript-state";
+
+export const cacheWindowMillis = 90 * 24 * 60 * 60 * 1000;
+
+const createTables = `
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS transcript_items (
+  cursor INTEGER PRIMARY KEY NOT NULL,
+  recorded_at_millis INTEGER NOT NULL,
+  item TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS outbox (
+  client_message_id TEXT PRIMARY KEY NOT NULL,
+  position INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  stored INTEGER NOT NULL,
+  reply_target TEXT
+);
+CREATE TABLE IF NOT EXISTS cache_facts (
+  name TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+`;
+
+type BindValue = string | number | null;
+
+export interface CacheDatabase {
+  readonly execAsync: (source: string) => Promise<void>;
+  readonly runAsync: (
+    source: string,
+    ...params: BindValue[]
+  ) => Promise<unknown>;
+  readonly getAllAsync: <Row>(source: string) => Promise<Row[]>;
+  readonly withExclusiveTransactionAsync: (
+    task: (transaction: CacheDatabase) => Promise<void>
+  ) => Promise<void>;
+}
+
+type FactName =
+  | "deviceId"
+  | "startCursor"
+  | "readCursor"
+  | "earlierMessagesInTelegram";
+
+interface ItemRow {
+  readonly item: string;
+}
+
+interface OutboxRow {
+  readonly client_message_id: string;
+  readonly text: string;
+  readonly stored: number;
+  readonly reply_target: string | null;
+}
+
+interface FactRow {
+  readonly name: FactName;
+  readonly value: string;
+}
+
+const ItemJsonSchema = Schema.fromJsonString(TranscriptItemSchema);
+
+const itemOfRow = ({ item }: ItemRow) =>
+  Schema.decodeUnknownOption(ItemJsonSchema)(item);
+
+const ReplyTargetJsonSchema = Schema.fromJsonString(
+  Schema.Struct({
+    channelMessageId: Schema.String,
+    quote: Schema.Struct({
+      sender: Schema.Literals(["billy", "you"]),
+      text: Schema.String,
+    }),
+  })
+);
+
+const replyTargetOfRow = ({ reply_target }: OutboxRow) =>
+  reply_target === null
+    ? {}
+    : Option.match(
+        Schema.decodeUnknownOption(ReplyTargetJsonSchema)(reply_target),
+        {
+          onNone: () => ({}),
+          onSome: (replyTarget) => ({ replyTarget }),
+        }
+      );
+
+const replyTargetText = ({ replyTarget }: PendingText) =>
+  replyTarget === undefined
+    ? null
+    : Schema.encodeSync(ReplyTargetJsonSchema)(replyTarget);
+
+const pendingOfRow = (row: OutboxRow): Option.Option<PendingText> =>
+  Option.map(
+    Schema.decodeUnknownOption(ClientMessageIdSchema)(row.client_message_id),
+    (clientMessageId) => ({
+      clientMessageId,
+      text: row.text,
+      stored: row.stored === 1,
+      ...replyTargetOfRow(row),
+    })
+  );
+
+const cursorOfFact = (value: string | undefined) =>
+  value === undefined
+    ? undefined
+    : Option.getOrUndefined(
+        Schema.decodeUnknownOption(TranscriptCursorSchema)(Number(value))
+      );
+
+export interface OpenedCache {
+  readonly transcript: CachedTranscript;
+  readonly readCursor: TranscriptCursor | undefined;
+}
+
+export interface PhoneCache {
+  readonly opened: OpenedCache;
+  readonly keepItems: (items: readonly TranscriptItem[]) => void;
+  readonly keepOutbox: (pending: readonly PendingText[]) => void;
+  readonly keepTranscriptStart: (cursor: TranscriptCursor) => void;
+  readonly keepEarlierMessagesInTelegram: (shown: boolean) => void;
+  readonly keepReadCursor: (cursor: TranscriptCursor) => void;
+}
+
+const emptyOpenedCache: OpenedCache = {
+  transcript: {
+    items: [],
+    pending: [],
+    reachedStart: false,
+    earlierMessagesInTelegram: true,
+  },
+  readCursor: undefined,
+};
+
+const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
+  database.runAsync(
+    "INSERT INTO cache_facts (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+    name,
+    value
+  );
+
+const clearedForDevice = async (
+  database: CacheDatabase,
+  deviceId: DeviceId
+) => {
+  await database.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.execAsync(
+      "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM cache_facts;"
+    );
+    await writeFact(transaction, "deviceId", deviceId);
+  });
+};
+
+const factsOf = async (database: CacheDatabase) => {
+  const rows = await database.getAllAsync<FactRow>(
+    "SELECT name, value FROM cache_facts"
+  );
+  return new Map(rows.map(({ name, value }) => [name, value]));
+};
+
+const dropItemsOutsideWindow = async (database: CacheDatabase, now: Date) => {
+  await database.runAsync(
+    "DELETE FROM transcript_items WHERE recorded_at_millis < ?",
+    now.getTime() - cacheWindowMillis
+  );
+};
+
+const readOpenedCache = async (
+  database: CacheDatabase
+): Promise<OpenedCache> => {
+  const facts = await factsOf(database);
+  const itemRows = await database.getAllAsync<ItemRow>(
+    "SELECT item FROM transcript_items ORDER BY cursor"
+  );
+  const outboxRows = await database.getAllAsync<OutboxRow>(
+    "SELECT client_message_id, text, stored, reply_target FROM outbox ORDER BY position"
+  );
+  const items = itemRows.flatMap((row) => Option.toArray(itemOfRow(row)));
+  const [oldest] = items;
+  return {
+    transcript: {
+      items,
+      pending: outboxRows.flatMap((row) => Option.toArray(pendingOfRow(row))),
+      reachedStart:
+        oldest !== undefined &&
+        oldest.cursor === cursorOfFact(facts.get("startCursor")),
+      earlierMessagesInTelegram:
+        facts.get("earlierMessagesInTelegram") !== "false",
+    },
+    readCursor: cursorOfFact(facts.get("readCursor")),
+  };
+};
+
+const preparedDatabase = async (
+  database: CacheDatabase,
+  deviceId: DeviceId,
+  clock: () => Date
+) => {
+  await database.execAsync(createTables);
+  const facts = await factsOf(database);
+  if (facts.get("deviceId") !== deviceId) {
+    await clearedForDevice(database, deviceId);
+  }
+  await dropItemsOutsideWindow(database, clock());
+  return database;
+};
+
+const ignoreFailedWrite = () => null;
+
+const writeQueue = () => {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (write: () => Promise<unknown>) => {
+    queue = queue.then(write).catch(ignoreFailedWrite);
+  };
+};
+
+const cacheOf = (
+  database: CacheDatabase,
+  opened: OpenedCache,
+  clock: () => Date
+): PhoneCache => {
+  const write = writeQueue();
+  return {
+    opened,
+    keepItems: (items) =>
+      write(() =>
+        database.withExclusiveTransactionAsync(async (transaction) => {
+          await Promise.all(
+            items.map((item) =>
+              transaction.runAsync(
+                "INSERT INTO transcript_items (cursor, recorded_at_millis, item) VALUES (?, ?, ?) ON CONFLICT (cursor) DO UPDATE SET recorded_at_millis = excluded.recorded_at_millis, item = excluded.item",
+                item.cursor,
+                Date.parse(item.recordedAt),
+                Schema.encodeSync(ItemJsonSchema)(item)
+              )
+            )
+          );
+          await dropItemsOutsideWindow(transaction, clock());
+        })
+      ),
+    keepOutbox: (pending) =>
+      write(() =>
+        database.withExclusiveTransactionAsync(async (transaction) => {
+          await transaction.execAsync("DELETE FROM outbox");
+          await Promise.all(
+            pending.map((text, position) =>
+              transaction.runAsync(
+                "INSERT INTO outbox (client_message_id, position, text, stored, reply_target) VALUES (?, ?, ?, ?, ?)",
+                text.clientMessageId,
+                position,
+                text.text,
+                text.stored ? 1 : 0,
+                replyTargetText(text)
+              )
+            )
+          );
+        })
+      ),
+    keepTranscriptStart: (cursor) =>
+      write(() => writeFact(database, "startCursor", String(cursor))),
+    keepEarlierMessagesInTelegram: (shown) =>
+      write(() =>
+        writeFact(database, "earlierMessagesInTelegram", String(shown))
+      ),
+    keepReadCursor: (cursor) =>
+      write(() => writeFact(database, "readCursor", String(cursor))),
+  };
+};
+
+const keepNothing = () => null;
+
+const memoryOnlyCache: PhoneCache = {
+  opened: emptyOpenedCache,
+  keepItems: keepNothing,
+  keepOutbox: keepNothing,
+  keepTranscriptStart: keepNothing,
+  keepEarlierMessagesInTelegram: keepNothing,
+  keepReadCursor: keepNothing,
+};
+
+export const openPhoneCache = async (
+  openDatabase: () => Promise<CacheDatabase>,
+  deviceId: DeviceId,
+  clock: () => Date
+): Promise<PhoneCache> => {
+  try {
+    const database = await preparedDatabase(
+      await openDatabase(),
+      deviceId,
+      clock
+    );
+    return cacheOf(database, await readOpenedCache(database), clock);
+  } catch {
+    return memoryOnlyCache;
+  }
+};

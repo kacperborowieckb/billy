@@ -139,17 +139,15 @@ const RecordingPill = ({
 export const Composer = ({
   onSend,
   onAttach,
-  isOffline = false,
 }: {
   onSend: (text: string) => void;
   onAttach?: (attachment: Attachment) => void;
-  isOffline?: boolean;
 }) => {
   const colors = useColors();
   const voice = useVoiceRecorder();
   const [draft, setDraft] = useState("");
   const [sentCount, setSentCount] = useState(0);
-  const canSend = !isOffline && draft.trim().length > 0;
+  const canSend = draft.trim().length > 0;
 
   const send = () => {
     onSend(draft.trim());

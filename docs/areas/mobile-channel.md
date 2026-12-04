@@ -87,9 +87,22 @@ The current rules for the Mobile Channel: Pairing, Devices, the device socket, t
 ## The app chat
 
 - The chat shows the Display transcript in cursor order, with a time line at the start and after each gap of 30 minutes.
-- A sent text shows at once, faded, until its stored item arrives. When the socket closes before `TextStored`, the app sends the text again with the same client message id after the next connect. This copy is kept only in memory.
-- While the socket is not connected, the Composer shows no Send button. The offline ticket ([#584](https://github.com/kacperborowieckb/billy/issues/584)) adds the outbox for texts written offline and the phone cache.
+- A sent text shows at once, faded, until its stored item arrives.
+- **The outbox.** Send works offline. Each sent text goes into the outbox in the phone cache with its client message id and its reply target. It stays there until its stored item arrives in a page. After each connect, the app sends each text of the outbox that has no `TextStored` yet, with the same client message id. This is also true after the app was closed. The Inbox drops a second copy, so a text makes one Event and one answer.
+- **The phone cache.** The app keeps these items in `expo-sqlite` (`billy-phone-cache.db`, `src/chat/phone-cache.ts`):
+  - The Display transcript items.
+  - The outbox.
+  - The read cursor.
+  - The cursor of the first item of the transcript, when the app read it.
+  - Whether the Owner has written in Telegram, from the last `Connected` frame, so the line "Earlier messages are in Telegram" is correct also offline.
+- **History with no network.** The chat shows the cached items at once. The socket opens only after the app reads the cache. So the first sync reads after the newest cached item and shows each item that the app missed.
+- **The window.** The cache keeps the items of the last 90 days, by the time the item was stored. The app drops older items when it opens and after each write. When the oldest kept item is not the first item of the transcript, a scroll up reads the older items from the server.
+- **Cache failures.** A cache of another Device is cleared when the app opens. When the cache cannot open, the chat works from memory.
+- **Billy wrote.** The socket and the chat state live above the screens. A sync can bring a new text from Billy (of any Channel) while the chat is not on the screen. Then a banner "Billy wrote" shows at the top for 5 seconds, with the start of the text. A tap opens the chat. The first page of an empty cache and the older pages show no banner.
+- **The read cursor.** It is the newest item while the chat is on the screen and the app is active.
+- **The unread line.** The chat comes on the screen in three cases: the app opens, the app comes back from the background, or the Owner comes back from another screen. At that time, the line "Unread" shows above the first new item after the read cursor. A reaction and an app text of the Owner are not new items. When the first sync after that ends with no new item, no line shows. A text from the Owner removes the line.
 - An older page that a closed socket never answered can be read again after the next connect.
+- Not built yet: revoke, unpair, and Forget do not clear the phone cache. Device management ([#586](https://github.com/kacperborowieckb/billy/issues/586)) and the Forget signal add it.
 - The Composer has no attach menu and no voice memo button in the live chat, because the Mobile Channel takes only text now.
 
 ## Owner proof link in the app

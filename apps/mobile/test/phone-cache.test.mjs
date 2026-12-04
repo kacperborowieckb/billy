@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+
+import { clientMessageIdOf } from "@repo/contracts/transcript";
+
+import { cacheWindowMillis, openPhoneCache } from "../src/chat/phone-cache.ts";
+import {
+  olderRead,
+  syncRead,
+  transcriptOfCache,
+  unsentTexts,
+  withPage,
+  withPendingText,
+  withTextStored,
+} from "../src/chat/transcript-state.ts";
+
+const now = new Date(Date.UTC(2026, 11, 4, 9, 0));
+
+const daysAgo = (days) =>
+  new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+
+const billyText = (cursor, recordedAt) => ({
+  _tag: "BillyText",
+  itemId: `i${cursor}`,
+  cursor,
+  channel: "telegram",
+  recordedAt,
+  channelMessageId: `m${cursor}`,
+  text: `text ${cursor}`,
+});
+
+const nodeDatabase = (database) => {
+  const adapter = {
+    execAsync: (source) => {
+      database.exec(source);
+      return Promise.resolve();
+    },
+    runAsync: (source, ...params) => {
+      const { changes } = database.prepare(source).run(...params);
+      return Promise.resolve({ changes: Number(changes) });
+    },
+    getAllAsync: (source) => Promise.resolve(database.prepare(source).all()),
+    withExclusiveTransactionAsync: async (task) => {
+      database.exec("BEGIN");
+      try {
+        await task(adapter);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+  return adapter;
+};
+
+const phone = () => {
+  const database = nodeDatabase(new DatabaseSync(":memory:"));
+  return (deviceId, at = now) =>
+    openPhoneCache(
+      () => Promise.resolve(database),
+      deviceId,
+      () => at
+    );
+};
+
+const writesDone = () => wait(20);
+
+test("a reopened app syncs after its stored cursor and sends its outbox again with the same client message id", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  const clientMessageId = clientMessageIdOf(
+    now.getTime(),
+    new Uint8Array(10).fill(7)
+  );
+  const items = [billyText(4, daysAgo(1)), billyText(5, daysAgo(0))];
+  cache.keepItems(items);
+  cache.keepOutbox(
+    withPendingText(transcriptOfCache(cache.opened.transcript), {
+      clientMessageId,
+      text: "sent offline",
+    }).pending
+  );
+  cache.keepReadCursor(4);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.deepEqual(transcript.items, items);
+  assert.deepEqual(syncRead(transcript), { _tag: "ReadAfter", cursor: 5 });
+  assert.equal(reopened.opened.readCursor, 4);
+  assert.deepEqual(unsentTexts(transcript), [
+    { _tag: "SendText", clientMessageId, text: "sent offline" },
+  ]);
+  assert.deepEqual(
+    unsentTexts(withTextStored(transcript, clientMessageId)),
+    []
+  );
+});
+
+test("an outbox text keeps its reply after a restart and sends it with the same id", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  const clientMessageId = clientMessageIdOf(
+    now.getTime(),
+    new Uint8Array(10).fill(5)
+  );
+  const replyTarget = {
+    channelMessageId: "m4",
+    quote: { sender: "billy", text: "text 4" },
+  };
+  const pending = withPendingText(transcriptOfCache(cache.opened.transcript), {
+    clientMessageId,
+    text: "yes, that one",
+    replyTarget,
+  });
+  cache.keepOutbox(pending.pending);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.deepEqual(transcript.pending[0]?.replyTarget, replyTarget);
+  assert.deepEqual(unsentTexts(transcript), [
+    {
+      _tag: "SendText",
+      clientMessageId,
+      text: "yes, that one",
+      repliedToChannelMessageId: "m4",
+    },
+  ]);
+});
+
+test("a text that the server stored is not sent again after a restart", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  const clientMessageId = clientMessageIdOf(
+    now.getTime(),
+    new Uint8Array(10).fill(3)
+  );
+  const pending = withPendingText(transcriptOfCache(cache.opened.transcript), {
+    clientMessageId,
+    text: "hello",
+  });
+  cache.keepOutbox(withTextStored(pending, clientMessageId).pending);
+  await writesDone();
+
+  const reopened = await open("device-1");
+
+  assert.deepEqual(
+    unsentTexts(transcriptOfCache(reopened.opened.transcript)),
+    []
+  );
+  assert.equal(reopened.opened.transcript.pending.length, 1);
+});
+
+test("the cache drops items older than the window, so a scroll up reads them from the server", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  cache.keepItems([
+    billyText(1, daysAgo(120)),
+    billyText(2, daysAgo(91)),
+    billyText(3, daysAgo(89)),
+  ]);
+  cache.keepTranscriptStart(1);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.equal(cacheWindowMillis, 90 * 24 * 60 * 60 * 1000);
+  assert.deepEqual(
+    transcript.items.map(({ cursor }) => cursor),
+    [3]
+  );
+  assert.equal(transcript.hasOlder, true);
+  assert.deepEqual(olderRead(transcript), { _tag: "ReadBefore", cursor: 3 });
+});
+
+test("a page older than the window that a scroll up read is not kept in the cache", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  cache.keepItems([billyText(5, daysAgo(10))]);
+  cache.keepItems([billyText(1, daysAgo(100)), billyText(2, daysAgo(95))]);
+  cache.keepTranscriptStart(1);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.deepEqual(
+    transcript.items.map(({ cursor }) => cursor),
+    [5]
+  );
+  assert.equal(transcript.hasOlder, true);
+});
+
+test("a cache that reached the start of the transcript keeps that fact while nothing is dropped", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  cache.keepItems([billyText(1, daysAgo(2))]);
+  cache.keepTranscriptStart(1);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.equal(transcript.hasOlder, false);
+  assert.equal(olderRead(transcript), undefined);
+});
+
+test("an app-only Owner sees no Telegram line at the start also offline after a restart", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  cache.keepItems([billyText(1, daysAgo(2))]);
+  cache.keepTranscriptStart(1);
+  cache.keepEarlierMessagesInTelegram(false);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.equal(transcript.hasOlder, false);
+  assert.equal(transcript.earlierMessagesInTelegram, false);
+});
+
+test("a cache of another Device is cleared", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  cache.keepItems([billyText(1, daysAgo(1))]);
+  cache.keepReadCursor(1);
+  await writesDone();
+
+  const other = await open("device-2");
+
+  assert.deepEqual(other.opened.transcript, {
+    items: [],
+    pending: [],
+    reachedStart: false,
+    earlierMessagesInTelegram: true,
+  });
+  assert.equal(other.opened.readCursor, undefined);
+});
+
+test("an app with a broken cache still chats from memory", async () => {
+  const cache = await openPhoneCache(
+    () => Promise.reject(new Error("disk full")),
+    "device-1",
+    () => now
+  );
+
+  assert.deepEqual(cache.opened.transcript.items, []);
+  cache.keepItems([billyText(1, daysAgo(1))]);
+  assert.deepEqual(
+    withPage(transcriptOfCache(cache.opened.transcript), {
+      _tag: "Page",
+      read: { _tag: "ReadNewest" },
+      items: [billyText(1, daysAgo(1))],
+      hasMore: false,
+    }).items.length,
+    1
+  );
+});

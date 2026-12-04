@@ -1,4 +1,9 @@
-import type { ChatEntry, ChatMessage, TimeSeparator } from "./messages";
+import type {
+  ChatEntry,
+  ChatMessage,
+  TimeSeparator,
+  UnreadLine,
+} from "./messages";
 
 export type GroupPosition = "single" | "first" | "middle" | "last";
 
@@ -9,6 +14,7 @@ export interface PositionedMessage {
 
 export type TimelineItem =
   | { kind: "time"; separator: TimeSeparator }
+  | { kind: "unread"; line: UnreadLine }
   | { kind: "message"; positioned: PositionedMessage };
 
 const continuesGroup = (entry: ChatEntry | undefined, message: ChatMessage) =>
@@ -34,6 +40,9 @@ export const buildTimeline = (entries: readonly ChatEntry[]): TimelineItem[] =>
   entries.map((entry, index): TimelineItem => {
     if (entry.kind === "time") {
       return { kind: "time", separator: entry };
+    }
+    if (entry.kind === "unread") {
+      return { kind: "unread", line: entry };
     }
     return {
       kind: "message",

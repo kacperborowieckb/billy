@@ -57,14 +57,17 @@ test("the pairing is kept in the Keychain for this device only", () => {
   assert.match(provider, /from "\.\/pairing-store"/u);
   assert.match(provider, /await savePairing\(pairing\)/u);
   const openedDocumentPath = nodePath.join(root, "src/chat/open-document.ts");
-  for (const file of sourceFiles.filter(
-    (path) => path !== storePath && path !== openedDocumentPath
-  )) {
+  const phoneCachePath = nodePath.join(
+    root,
+    "src/chat/phone-cache-database.ts"
+  );
+  const storeFiles = new Set([storePath, openedDocumentPath, phoneCachePath]);
+  for (const file of sourceFiles.filter((path) => !storeFiles.has(path))) {
     const text = readFileSync(file, "utf-8");
     assert.doesNotMatch(
       text,
       /expo-secure-store|AsyncStorage|localStorage|expo-sqlite|expo-file-system/u,
-      `${nodePath.relative(root, file)} stores data outside the pairing store`
+      `${nodePath.relative(root, file)} stores data outside the pairing store, the opened documents, and the phone cache`
     );
   }
 });
@@ -79,4 +82,13 @@ test("an opened document is one temporary file in the cache, and the next open o
   assert.match(opener, /export const clearOpenedDocuments/u);
   const chat = readFileSync(nodePath.join(root, "app/index.tsx"), "utf-8");
   assert.match(chat, /clearOpenedDocuments\(\)/u);
+});
+
+test("the phone cache opens only its own SQLite database and keeps no secret", () => {
+  const database = readFileSync(
+    nodePath.join(root, "src/chat/phone-cache-database.ts"),
+    "utf-8"
+  );
+  assert.match(database, /from "expo-sqlite"/u);
+  assert.doesNotMatch(database, /expo-secure-store|deviceSecret/u);
 });

@@ -9,6 +9,7 @@ import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Bubble } from "../src/chat/bubble";
+import { useChat } from "../src/chat/chat-provider";
 import { Composer } from "../src/chat/composer";
 import type { OwnerProofLink, ReplyTarget } from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
@@ -17,7 +18,8 @@ import { ReplyBar } from "../src/chat/reply-bar";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
 import { chatEntriesOf } from "../src/chat/transcript-state";
-import { useTranscriptChat } from "../src/chat/use-transcript-chat";
+import { UnreadLineRow } from "../src/chat/unread-line";
+import type { TranscriptChat } from "../src/chat/use-transcript-chat";
 import { ConnectionStatus } from "../src/pairing/connection-status";
 import { openOwnerProofLink } from "../src/pairing/owner-proof-link";
 import { usePairing } from "../src/pairing/pairing-provider";
@@ -30,8 +32,6 @@ const replyBarOverlap = tokens.size["size-touch"] + tokens.space["space-4"];
 const nearStartOffset = 80;
 
 const nearEndDistance = 120;
-
-type TranscriptChat = ReturnType<typeof useTranscriptChat>;
 
 const TranscriptStart = ({
   transcript,
@@ -127,7 +127,7 @@ const ChatScreen = ({
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
   const restingBottom = Math.max(insets.bottom, composerGap);
-  const entries = chatEntriesOf(chat.transcript, new Date());
+  const entries = chatEntriesOf(chat.transcript, new Date(), chat.unreadAfter);
 
   const followNewMessage = () => {
     if (isNearEnd.current) {
@@ -178,22 +178,32 @@ const ChatScreen = ({
         }}
       >
         <TranscriptStart transcript={chat.transcript} />
-        {buildTimeline(entries).map((item) =>
-          item.kind === "time" ? (
-            <TimeSeparatorRow
-              key={item.separator.id}
-              text={item.separator.text}
-            />
-          ) : (
-            <Bubble
-              key={item.positioned.message.id}
-              {...item.positioned}
-              onOpenOwnerProofLink={openLink}
-              onReply={setReplyTarget}
-              onOpenDocument={openDocumentItem}
-            />
-          )
-        )}
+        {buildTimeline(entries).map((item) => {
+          switch (item.kind) {
+            case "time": {
+              return (
+                <TimeSeparatorRow
+                  key={item.separator.id}
+                  text={item.separator.text}
+                />
+              );
+            }
+            case "unread": {
+              return <UnreadLineRow key={item.line.id} />;
+            }
+            default: {
+              return (
+                <Bubble
+                  key={item.positioned.message.id}
+                  {...item.positioned}
+                  onOpenOwnerProofLink={openLink}
+                  onReply={setReplyTarget}
+                  onOpenDocument={openDocumentItem}
+                />
+              );
+            }
+          }
+        })}
         {chat.isTyping ? <TypingLine /> : null}
       </ScrollView>
       <KeyboardStickyView
@@ -207,30 +217,33 @@ const ChatScreen = ({
               onCancel={() => setReplyTarget(undefined)}
             />
           )}
-          <Composer onSend={send} isOffline={chat.status !== "connected"} />
+          <Composer onSend={send} />
         </View>
       </KeyboardStickyView>
     </View>
   );
 };
 
-const LiveChat = ({ pairing }: { pairing: Pairing }) => {
-  const chat = useTranscriptChat(pairing);
-  return (
-    <View style={{ flex: 1 }}>
-      <ConnectionStatus status={chat.status} />
-      <ChatScreen chat={chat} pairing={pairing} />
-    </View>
-  );
-};
+const LiveChat = ({
+  chat,
+  pairing,
+}: {
+  chat: TranscriptChat;
+  pairing: Pairing;
+}) => (
+  <View style={{ flex: 1 }}>
+    <ConnectionStatus status={chat.status} />
+    <ChatScreen chat={chat} pairing={pairing} />
+  </View>
+);
 
 export default function HomeScreen() {
   const { state } = usePairing();
-  if (state.status === "loading") {
-    return null;
-  }
+  const chat = useChat();
   if (state.status === "unpaired") {
     return <Redirect href="/connect" />;
   }
-  return <LiveChat pairing={state.pairing} />;
+  return state.status === "paired" && chat !== undefined ? (
+    <LiveChat chat={chat} pairing={state.pairing} />
+  ) : null;
 }
