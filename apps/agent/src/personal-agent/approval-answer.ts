@@ -341,7 +341,10 @@ const answerPress = Effect.fnUntraced(function* answerPress(
 ) {
   const pendingApprovals = yield* PendingApprovals;
   const channel = yield* Channel;
-  const approval = yield* pendingApprovals.byId(event.pendingApprovalId);
+  const approval = yield* pendingApprovals.shownIn(
+    event.channel,
+    event.pendingApprovalId
+  );
   const notice = lateNoticeOf(approval, yield* DateTime.now);
   if (settings.acknowledgedPresses?.delete(event.pressId) !== true) {
     const pressAnswered = yield* channel
@@ -351,7 +354,7 @@ const answerPress = Effect.fnUntraced(function* answerPress(
       })
       .pipe(Effect.timeoutOption(channelAnswerTimeoutMillis));
     if (Option.isNone(pressAnswered)) {
-      yield* Effect.logWarning("Telegram did not answer the press in time", {
+      yield* Effect.logWarning("The Channel did not answer the press in time", {
         pendingApprovalId: event.pendingApprovalId,
       });
     }

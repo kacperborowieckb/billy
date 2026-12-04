@@ -102,11 +102,13 @@ const announceConnected = Effect.fnUntraced(function* announceConnected(
   displayName: string,
   accountLabel: string | undefined
 ) {
-  const conversation = yield* (yield* OwnerChannelConversation).current;
+  const channel = yield* Channel;
+  const conversation = yield* (yield* OwnerChannelConversation).of(
+    channel.name
+  );
   if (conversation === undefined) {
     return;
   }
-  const channel = yield* Channel;
   yield* channel.send({
     conversationId: conversation.conversationId,
     text: connectedMessageOf(displayName, accountLabel),

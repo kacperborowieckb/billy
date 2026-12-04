@@ -9,6 +9,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { defaultPrimaryChannel } from "../channels/channel-name.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
 import { valueIn } from "../check-values.ts";
 import {
   pendingApprovalKinds,
@@ -41,6 +43,10 @@ export const pendingApprovals = sqliteTable(
     state: text("state", { enum: pendingApprovalStates }).notNull(),
     createdAt: text("created_at").notNull(),
     expiresAt: text("expires_at").notNull(),
+    channel: text("channel")
+      .$type<ChannelName>()
+      .notNull()
+      .default(defaultPrimaryChannel),
     channelMessageId: text("channel_message_id"),
     result: text("result"),
     reviewerReason: text("reviewer_reason"),

@@ -1,0 +1,117 @@
+import { Effect } from "effect";
+
+import type {
+  ApprovalMessageEdit,
+  ApprovalPressAnswer,
+  Channel,
+  OutgoingApprovalMessage,
+  OutgoingDocument,
+  OutgoingMessage,
+  OutgoingOwnerProofLink,
+  OutgoingReaction,
+} from "../src/channels/channel.ts";
+
+interface FakeAppState {
+  nextMessageId: number;
+  sent: (OutgoingMessage | OutgoingApprovalMessage)[];
+  edits: ApprovalMessageEdit[];
+  pressAnswers: ApprovalPressAnswer[];
+  documents: OutgoingDocument[];
+  ownerProofLinks: OutgoingOwnerProofLink[];
+  reactions: OutgoingReaction[];
+  typing: string[];
+}
+
+const freshState = (): FakeAppState => ({
+  nextMessageId: 9001,
+  sent: [],
+  edits: [],
+  pressAnswers: [],
+  documents: [],
+  ownerProofLinks: [],
+  reactions: [],
+  typing: [],
+});
+
+const state = freshState();
+
+const confirmed = () => {
+  const channelMessageId = String(state.nextMessageId);
+  state.nextMessageId += 1;
+  return { _tag: "Confirmed", channelMessageId } as const;
+};
+
+export const fakeApp = {
+  get sent(): readonly (OutgoingMessage | OutgoingApprovalMessage)[] {
+    return state.sent;
+  },
+  get edits(): readonly ApprovalMessageEdit[] {
+    return state.edits;
+  },
+  get pressAnswers(): readonly ApprovalPressAnswer[] {
+    return state.pressAnswers;
+  },
+  get typing(): readonly string[] {
+    return state.typing;
+  },
+  reset: () => {
+    Object.assign(state, freshState());
+  },
+};
+
+export const fakeAppChannel: Channel["Service"] = {
+  name: "app",
+  send: (message) =>
+    Effect.sync(() => {
+      state.sent.push(message);
+      return confirmed();
+    }),
+  sendWithApprovals: (message) =>
+    Effect.sync(() => {
+      state.sent.push(message);
+      const delivery = confirmed();
+      return {
+        ...delivery,
+        approvalMessages: message.approvals.map(({ pendingApprovalId }) => ({
+          pendingApprovalId,
+          channelMessageId: delivery.channelMessageId,
+        })),
+      };
+    }),
+  editApprovalMessage: (edit) =>
+    Effect.sync(() => {
+      state.edits.push(edit);
+      return {
+        _tag: "Confirmed",
+        channelMessageId: edit.channelMessageId,
+      } as const;
+    }),
+  sendDocument: (document) =>
+    Effect.sync(() => {
+      state.documents.push(document);
+      return confirmed();
+    }),
+  sendOwnerProofLink: (link) =>
+    Effect.sync(() => {
+      state.ownerProofLinks.push(link);
+      return confirmed();
+    }),
+  answerPress: (answer) =>
+    Effect.sync(() => {
+      state.pressAnswers.push(answer);
+    }),
+  react: (reaction) =>
+    Effect.sync(() => {
+      state.reactions.push(reaction);
+      return {
+        _tag: "Confirmed",
+        channelMessageId: reaction.channelMessageId,
+      } as const;
+    }),
+  allowedReaction: (emoji) => emoji,
+  reactionChoices: ["👍"],
+  showTyping: (conversationId) =>
+    Effect.sync(() => {
+      state.typing.push(conversationId);
+    }),
+};

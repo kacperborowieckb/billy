@@ -1,12 +1,13 @@
 import { Clock, Effect, Option } from "effect";
 
+import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
+import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import {
   approvalPressFrom,
   detailsPressFrom,
   textMessageFrom,
 } from "../channels/telegram/update.ts";
 import type { TelegramDetailsPress } from "../channels/telegram/update.ts";
-import { telegramIdentity } from "../directory/channel-identity.ts";
 import { Directory } from "../directory/directory.ts";
 import type { Event } from "../event.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -110,6 +111,7 @@ export const handleTelegramUpdate = (request: Request, env: Env) =>
         return;
       }
       await personalAgent.showApprovalDetails({
+        channel: telegramChannelName,
         pressId: input.press.pressId,
         conversationId: input.press.conversationId,
         pendingApprovalId: input.press.pendingApprovalId,

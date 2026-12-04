@@ -25,6 +25,7 @@ import type {
   WebSearchQuery,
   WebSearchResult,
 } from "../src/web-search/web-search.ts";
+import { fakeApp } from "./fake-app-channel.ts";
 
 export const fakeTelegramApiUrl = "https://telegram.fake";
 
@@ -848,6 +849,7 @@ export const fakeForgetSteps: ForgetStep[] = [];
 
 export const resetFakes = () => {
   fakeForgetSteps.length = 0;
+  fakeApp.reset();
   fakeWebSearch.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;

@@ -234,7 +234,8 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
         )
       );
 
-  const { burstIsDue, burstGrewSince } = makeBurstWaitQueries(database);
+  const { dueBurstChannels, burstIsDue, burstGrewSince } =
+    makeBurstWaitQueries(database);
 
   return {
     store,
@@ -243,6 +244,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
     ownerMessagesWithIds,
     ...ownWordsQueriesOf(database),
     answeredApprovalIdOf,
+    dueBurstChannels,
     burstIsDue,
     burstGrewSince,
     markDone: settle("done"),

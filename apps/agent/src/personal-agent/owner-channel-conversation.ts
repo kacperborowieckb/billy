@@ -1,14 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
+import type { ChannelName } from "../channels/channel-name.ts";
 import type { OwnerMessage } from "../event.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { ownerChannelConversations } from "./storage-schema.ts";
 
-const onlySlot = 0;
-
 export interface OwnerChannelConversationRecord {
-  readonly channel: OwnerMessage["channel"];
+  readonly channel: ChannelName;
   readonly conversationId: string;
 }
 
@@ -19,31 +18,37 @@ const sentBefore = (sentAt: string, latestSentAt: string | null) =>
     DateTime.makeUnsafe(latestSentAt)
   );
 
+const inConversation = (channel: ChannelName, conversationId: string) =>
+  and(
+    eq(ownerChannelConversations.channel, channel),
+    eq(ownerChannelConversations.conversationId, conversationId)
+  );
+
 const makeOwnerChannelConversation = Effect.gen(
   function* makeOwnerChannelConversationEffect() {
     const { database } = yield* AgentStorage;
 
-    const latestOwnerSentAtIn = (conversationId: string) =>
+    const latestOwnerSentAtIn = (
+      channel: ChannelName,
+      conversationId: string
+    ) =>
       database
         .select({
           latestOwnerSentAt: ownerChannelConversations.latestOwnerSentAt,
         })
         .from(ownerChannelConversations)
-        .where(
-          and(
-            eq(ownerChannelConversations.slot, onlySlot),
-            eq(ownerChannelConversations.conversationId, conversationId)
-          )
-        )
+        .where(inConversation(channel, conversationId))
         .pipe(Effect.map((rows) => rows.at(0)?.latestOwnerSentAt ?? null));
 
     const remember = Effect.fnUntraced(function* remember(
       message: OwnerMessage
     ) {
-      const latestSentAt = yield* latestOwnerSentAtIn(message.conversationId);
+      const latestSentAt = yield* latestOwnerSentAtIn(
+        message.channel,
+        message.conversationId
+      );
       const arrivedLate = sentBefore(message.sentAt, latestSentAt);
       const conversation = {
-        channel: message.channel,
         conversationId: message.conversationId,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
         newestMessageId: arrivedLate ? null : message.channelMessageId,
@@ -51,59 +56,52 @@ const makeOwnerChannelConversation = Effect.gen(
       };
       yield* database
         .insert(ownerChannelConversations)
-        .values({ slot: onlySlot, ...conversation })
+        .values({ channel: message.channel, ...conversation })
         .onConflictDoUpdate({
-          target: ownerChannelConversations.slot,
+          target: ownerChannelConversations.channel,
           set: conversation,
         });
     });
 
     const recordSent = (
+      channel: ChannelName,
       conversationId: string,
       channelMessageId: string | undefined
     ) =>
       database
         .update(ownerChannelConversations)
         .set({ newestMessageId: channelMessageId ?? null })
-        .where(
-          and(
-            eq(ownerChannelConversations.slot, onlySlot),
-            eq(ownerChannelConversations.conversationId, conversationId)
-          )
-        )
+        .where(inConversation(channel, conversationId))
         .pipe(Effect.asVoid);
 
     const isNewestMessage = (
+      channel: ChannelName,
       conversationId: string,
       channelMessageId: string
     ) =>
       database
         .select({ newestMessageId: ownerChannelConversations.newestMessageId })
         .from(ownerChannelConversations)
-        .where(
-          and(
-            eq(ownerChannelConversations.slot, onlySlot),
-            eq(ownerChannelConversations.conversationId, conversationId)
-          )
-        )
+        .where(inConversation(channel, conversationId))
         .pipe(
           Effect.map((rows) => rows.at(0)?.newestMessageId === channelMessageId)
         );
 
-    const current = database
-      .select({
-        channel: ownerChannelConversations.channel,
-        conversationId: ownerChannelConversations.conversationId,
-      })
-      .from(ownerChannelConversations)
-      .where(eq(ownerChannelConversations.slot, onlySlot))
-      .pipe(
-        Effect.map((rows): OwnerChannelConversationRecord | undefined =>
-          rows.at(0)
-        )
-      );
+    const of = (channel: ChannelName) =>
+      database
+        .select({
+          channel: ownerChannelConversations.channel,
+          conversationId: ownerChannelConversations.conversationId,
+        })
+        .from(ownerChannelConversations)
+        .where(eq(ownerChannelConversations.channel, channel))
+        .pipe(
+          Effect.map((rows): OwnerChannelConversationRecord | undefined =>
+            rows.at(0)
+          )
+        );
 
-    return { remember, recordSent, isNewestMessage, current };
+    return { remember, recordSent, isNewestMessage, of };
   }
 );
 

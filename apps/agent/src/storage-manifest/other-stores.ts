@@ -1,3 +1,4 @@
+import { channelChats } from "../channels/channel-chats.ts";
 import {
   bindingEntry,
   exportNone,
@@ -62,11 +63,8 @@ const outsideBilly = (reason: string) => ({
 });
 
 export const externalEntries: readonly StorageEntry[] = [
-  externalEntry(
-    "telegram-chat",
-    outsideBilly(
-      "The messages in the Telegram chat stay. The bot cannot delete old messages for sure, and the Owner can delete them in Telegram"
-    )
+  ...channelChats.map(({ store, keepReason }) =>
+    externalEntry(store, outsideBilly(keepReason))
   ),
   externalEntry(
     "connection-servers",

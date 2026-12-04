@@ -4,7 +4,7 @@ import { modelFailureReason } from "./turn-record.ts";
 import type { ModelFailure } from "./turn-record.ts";
 
 export const unconfirmedSendReason =
-  "A send started but Telegram did not confirm it, so the agent did not send again";
+  "A send started but the Channel did not confirm it, so the agent did not send again";
 
 export const stepsNotKeptReason =
   "Turn progress did not keep the steps of the finished run";

@@ -319,6 +319,7 @@ const draftedTwoChoices = async (ownerId: string, noteIds: string[]) => {
         });
         yield* approvals.openDrafts({
           turnEventId,
+          channel: "telegram",
           approvalMessages: [
             {
               pendingApprovalId: draft.pendingApprovalId,

@@ -4,6 +4,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Schedule store
 
+- **Primary Channel.** Every Schedule run (a Reminder, a Scheduled Task, the Brief, and a follow-up) sends in the Primary Channel, the Owner Preference `primary_channel` (default Telegram), not in the Channel where the Owner last wrote.
 - The `schedule` module owns the `schedules` table in the Personal Agent SQLite. The table is the only source of truth.
 - A Schedule has: Schedule id, Owner Id, set by (`owner` or `agent`), Action, Prompt Origin, optional Note id, linked Open Loop ids, next due instant (UTC), optional recurrence rule with its time zone, state (`active`, `done`, `cancelled`), and created and changed instants.
 - The table `schedule_open_loops` links a Schedule to at most 20 Open Loops.
@@ -47,7 +48,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Reminders
 
-- The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. The message goes to the Channel conversation of the Owner with no message to reply to.
+- The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. The message goes to the Owner Channel Conversation of the Primary Channel ([conversation-and-turns.md](conversation-and-turns.md#channels)) with no message to reply to.
 - A Reminder is not a Proactive Message. Quiet Hours and the Budgets do not apply to it, and it records no Outcome.
 - **At most once.** Code completes the Schedule after the send ends, also after a failed send (`ReplyFailed`) or an unconfirmed send (a reset after `SendStarted`), for a Reminder, a Scheduled Task, and a Proactive Message. A repeating Schedule then fires at its next time. Code never sends a second time for the same due instant. A reset after `SendStarted` and before the confirmation fails the Event, and the Owner can get no message.
 - A Turn that finds a recorded failure with no completed Schedule completes it.

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { ownerPreferenceSources } from "../personal-agent/storage-values.ts";
@@ -26,6 +27,7 @@ import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
 import { IdentityPresetSchema } from "./identity-preset.ts";
 import { InvalidTimeZone } from "./invalid-time-zone.ts";
 import { ownerPreferences } from "./preferences-schema.ts";
+import { makePrimaryChannelPreference } from "./primary-channel-preference.ts";
 import {
   makeProactiveMessageBudgetPreference,
   ProactiveMessageBudgetSchema,
@@ -37,6 +39,7 @@ export const OwnerPreferenceSchemas = {
   muted_proactive_messages: ProactiveMutesSchema,
   proactive_message_budget: ProactiveMessageBudgetSchema,
   identity_preset: IdentityPresetSchema,
+  primary_channel: ChannelNameSchema,
 } as const;
 
 export type OwnerPreferenceKey = keyof typeof OwnerPreferenceSchemas;
@@ -350,6 +353,7 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     restoreIfUnchanged,
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),
+    ...makePrimaryChannelPreference({ database, read, write }),
   };
 });
 

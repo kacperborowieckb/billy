@@ -1,7 +1,8 @@
 import { and, eq, max, min } from "drizzle-orm";
-import { DateTime, Effect, Option } from "effect";
+import { Array as Arr, DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
 import type { AgentStorage } from "./agent-storage.ts";
 import { inboxEvents } from "./storage-schema.ts";
 
@@ -22,17 +23,27 @@ interface PendingSpan {
   readonly newest: DateTime.Utc;
 }
 
+interface ChannelSpan extends PendingSpan {
+  readonly channel: ChannelName;
+}
+
 const answerAtOf = ({ first, newest }: PendingSpan, wait: BurstWait) =>
   DateTime.min(
     DateTime.add(newest, { milliseconds: wait.quietMillis }),
     DateTime.add(first, { milliseconds: wait.maxWaitMillis })
   );
 
+const earliestOf = (instants: readonly DateTime.Utc[]) =>
+  Arr.isReadonlyArrayNonEmpty(instants)
+    ? Option.some(Arr.min(instants, DateTime.Order))
+    : Option.none<DateTime.Utc>();
+
 export const makeBurstWaitQueries = (
   database: AgentStorage["Service"]["database"]
 ) => {
-  const pendingSpan = database
+  const pendingSpans = database
     .select({
+      channel: inboxEvents.channel,
       first: min(inboxEvents.receivedAt),
       newest: max(inboxEvents.receivedAt),
     })
@@ -43,41 +54,48 @@ export const makeBurstWaitQueries = (
         eq(inboxEvents.kind, "OwnerMessage")
       )
     )
+    .groupBy(inboxEvents.channel)
     .pipe(
-      Effect.map(([row]) =>
-        Option.all({
-          first: Option.fromNullishOr(row?.first),
-          newest: Option.fromNullishOr(row?.newest),
-        }).pipe(
-          Option.map(({ first, newest }): PendingSpan => ({
-            first: DateTime.makeUnsafe(first),
-            newest: DateTime.makeUnsafe(newest),
-          }))
+      Effect.map((rows) =>
+        rows.flatMap(({ channel, first, newest }): ChannelSpan[] =>
+          channel === null || first === null || newest === null
+            ? []
+            : [
+                {
+                  channel,
+                  first: DateTime.makeUnsafe(first),
+                  newest: DateTime.makeUnsafe(newest),
+                },
+              ]
         )
       )
     );
 
-  const burstAnswerAt = (wait: BurstWait) =>
-    pendingSpan.pipe(Effect.map(Option.map((span) => answerAtOf(span, wait))));
-
-  const burstIsDue = (wait: BurstWait) =>
-    Effect.all([burstAnswerAt(wait), DateTime.now]).pipe(
-      Effect.map(([answerAt, now]) =>
-        Option.exists(answerAt, (at) => DateTime.isLessThanOrEqualTo(at, now))
+  const dueBurstChannels = (wait: BurstWait) =>
+    Effect.all([pendingSpans, DateTime.now]).pipe(
+      Effect.map(([spans, now]) =>
+        spans
+          .filter((span) =>
+            DateTime.isLessThanOrEqualTo(answerAtOf(span, wait), now)
+          )
+          .map(({ channel }) => channel)
       )
     );
 
+  const burstIsDue = (wait: BurstWait) =>
+    dueBurstChannels(wait).pipe(Effect.map((channels) => channels.length > 0));
+
   const burstGrewSince = (instant: DateTime.Utc) =>
-    pendingSpan.pipe(
-      Effect.map(
-        Option.exists(({ newest }) => DateTime.isGreaterThan(newest, instant))
+    pendingSpans.pipe(
+      Effect.map((spans) =>
+        spans.some(({ newest }) => DateTime.isGreaterThan(newest, instant))
       )
     );
 
   const burstAlarmAt = (wait: BurstWait) =>
-    Effect.all([burstAnswerAt(wait), DateTime.now]).pipe(
-      Effect.map(([answerAt, now]) =>
-        answerAt.pipe(
+    Effect.all([pendingSpans, DateTime.now]).pipe(
+      Effect.map(([spans, now]) =>
+        earliestOf(spans.map((span) => answerAtOf(span, wait))).pipe(
           Option.map((at) =>
             DateTime.isGreaterThan(at, now)
               ? at
@@ -87,5 +105,5 @@ export const makeBurstWaitQueries = (
       )
     );
 
-  return { burstIsDue, burstGrewSince, burstAlarmAt };
+  return { dueBurstChannels, burstIsDue, burstGrewSince, burstAlarmAt };
 };

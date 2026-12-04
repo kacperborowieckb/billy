@@ -11,11 +11,17 @@ export const workingOnItNotice = "Got it, working on it";
 
 export const acknowledgePressAtOnce = Effect.fnUntraced(
   function* acknowledgePressAtOnce(
-    event: Pick<ApprovalAnsweredEvent, "pressId" | "pendingApprovalId">
+    event: Pick<
+      ApprovalAnsweredEvent,
+      "pressId" | "pendingApprovalId" | "channel"
+    >
   ) {
     const pendingApprovals = yield* PendingApprovals;
     const channel = yield* Channel;
-    const approval = yield* pendingApprovals.byId(event.pendingApprovalId);
+    const approval = yield* pendingApprovals.shownIn(
+      event.channel,
+      event.pendingApprovalId
+    );
     const notice =
       lateNoticeOf(approval, yield* DateTime.now) ?? workingOnItNotice;
     const answered = yield* channel

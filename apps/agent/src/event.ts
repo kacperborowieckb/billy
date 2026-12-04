@@ -1,9 +1,10 @@
 import { Schema } from "effect";
 
+import { ChannelNameSchema } from "./channels/channel-name.ts";
 import { approvalAnswers } from "./personal-agent/storage-values.ts";
 
 export const ownerMessageFields = {
-  channel: Schema.Literal("telegram"),
+  channel: ChannelNameSchema,
   channelUpdateId: Schema.String,
   conversationId: Schema.String,
   channelMessageId: Schema.String,
@@ -19,7 +20,7 @@ export const scheduleFiredFields = {
 };
 
 export const approvalAnsweredFields = {
-  channel: Schema.Literal("telegram"),
+  channel: ChannelNameSchema,
   pressId: Schema.String,
   conversationId: Schema.String,
   channelMessageId: Schema.String,

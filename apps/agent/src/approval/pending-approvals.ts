@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, notInArray } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import type { ChannelName } from "../channels/channel-name.ts";
 import type { ApprovalMessage } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
 import { encodeServerAnswer, valueCodeOf } from "../mcp/mcp-server-question.ts";
@@ -33,6 +34,7 @@ import {
   decodeOpenedApproval,
   decodePendingApproval,
   holdsStoredActions,
+  isShownIn,
 } from "./pending-approval.ts";
 import type { CallApproval, PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
@@ -53,6 +55,7 @@ export { draftApprovalOf };
 
 export interface SentDrafts {
   readonly turnEventId: string;
+  readonly channel: ChannelName;
   readonly approvalMessages: readonly ApprovalMessage[];
 }
 export type DraftApproval =
@@ -159,11 +162,12 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
 
   const openSentDraft = Effect.fnUntraced(function* openSentDraft(
     turnEventId: string,
+    channel: ChannelName,
     { pendingApprovalId, channelMessageId }: ApprovalMessage
   ) {
     const opened = yield* database
       .update(pendingApprovals)
-      .set({ state: "pending", channelMessageId })
+      .set({ state: "pending", channel, channelMessageId })
       .where(
         and(
           eq(pendingApprovals.turnEventId, turnEventId),
@@ -175,10 +179,14 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     yield* journalOpened(turnEventId, opened);
   });
 
-  const openSentDrafts = ({ turnEventId, approvalMessages }: SentDrafts) =>
+  const openSentDrafts = ({
+    turnEventId,
+    channel,
+    approvalMessages,
+  }: SentDrafts) =>
     Effect.forEach(
       approvalMessages,
-      (approvalMessage) => openSentDraft(turnEventId, approvalMessage),
+      (approvalMessage) => openSentDraft(turnEventId, channel, approvalMessage),
       { discard: true }
     );
 
@@ -223,6 +231,11 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
           )
         )
       );
+
+  const shownIn = (channel: ChannelName, pendingApprovalId: string) =>
+    byId(pendingApprovalId).pipe(
+      Effect.map(Option.filter((approval) => isShownIn(channel, approval)))
+    );
 
   const answerPending = Effect.fnUntraced(function* answerPending({
     eventId,
@@ -387,6 +400,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     forTurn,
     hasProposalWithAction,
     openDrafts,
+    shownIn,
     dropDrafts,
     openUnconfirmedDrafts,
     byId,

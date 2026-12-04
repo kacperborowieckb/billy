@@ -1,7 +1,7 @@
 import { DateTime, Effect, Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
-import { telegramIdentity } from "../directory/channel-identity.ts";
+import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import { Directory } from "../directory/directory.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";

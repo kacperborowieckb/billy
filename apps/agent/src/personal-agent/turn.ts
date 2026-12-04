@@ -23,6 +23,7 @@ import {
   turnEventOf,
 } from "./burst.ts";
 import type { Burst } from "./burst.ts";
+import { inChannel } from "./channel-of-event.ts";
 import { compactWhenOverLimit } from "./compaction.ts";
 import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
@@ -181,35 +182,42 @@ const answer = (
   );
 };
 
-const answerBurst = Effect.fnUntraced(function* answerBurst(
-  ownerId: OwnerId,
-  settings: TurnSettings,
-  burst: Burst
-) {
-  const outcome = yield* settleFromJournal(
-    turnEventOf(burst),
-    ownerMessageRecovery(burst)
-  );
-  if (outcome === "unanswered") {
-    const progress = yield* TurnProgress;
-    const started =
-      (yield* progress.usedStepCount(turnEventOf(burst).eventId)) > 0;
-    const reached = started
-      ? undefined
-      : yield* reachedCostLimit(settings.behavior);
-    if (reached === undefined) {
-      if ((yield* answer(ownerId, settings, burst))._tag === "Superseded") {
-        return;
+const answerBurstInItsChannel = Effect.fnUntraced(
+  function* answerBurstInItsChannel(
+    ownerId: OwnerId,
+    settings: TurnSettings,
+    burst: Burst
+  ) {
+    const outcome = yield* settleFromJournal(
+      turnEventOf(burst),
+      ownerMessageRecovery(burst)
+    );
+    if (outcome === "unanswered") {
+      const progress = yield* TurnProgress;
+      const started =
+        (yield* progress.usedStepCount(turnEventOf(burst).eventId)) > 0;
+      const reached = started
+        ? undefined
+        : yield* reachedCostLimit(settings.behavior);
+      if (reached === undefined) {
+        if ((yield* answer(ownerId, settings, burst))._tag === "Superseded") {
+          return;
+        }
+      } else {
+        yield* refuseReplyAtCostLimit({ ownerId, burst, status: reached });
       }
-    } else {
-      yield* refuseReplyAtCostLimit({ ownerId, burst, status: reached });
+    }
+    yield* settleBurst(burst);
+    for (const event of burst) {
+      yield* recordOutcomeOfConnectedTurn(ownerId, event.eventId);
     }
   }
-  yield* settleBurst(burst);
-  for (const event of burst) {
-    yield* recordOutcomeOfConnectedTurn(ownerId, event.eventId);
-  }
-});
+);
+
+const answerBurst = (ownerId: OwnerId, settings: TurnSettings, burst: Burst) =>
+  answerBurstInItsChannel(ownerId, settings, burst).pipe(
+    inChannel(turnEventOf(burst).channel)
+  );
 
 interface TurnOptions {
   readonly tools?: AgentTools;
@@ -227,7 +235,8 @@ export const takeTurn = (
     const startedAt = yield* DateTime.now;
     const wait = burstWaitOf(behavior);
     yield* recordOutcomesOfFinishedTurns(ownerId);
-    const newBurstIsDue = yield* inbox.burstIsDue(wait);
+    const dueChannels = yield* inbox.dueBurstChannels(wait);
+    const newBurstIsDue = dueChannels.length > 0;
     const events = yield* inbox.pending;
     for (const event of events) {
       if (event._tag === "ApprovalAnswered") {
@@ -241,7 +250,7 @@ export const takeTurn = (
               : { acknowledgedPresses }),
           },
           event
-        );
+        ).pipe(inChannel(event.channel));
       }
     }
     const stillPending = new Set(
@@ -250,7 +259,7 @@ export const takeTurn = (
     const ownerMessages = events
       .filter((event) => event._tag === "OwnerMessage")
       .filter((event) => stillPending.has(event.eventId));
-    const bursts = yield* pendingBursts(ownerMessages, newBurstIsDue);
+    const bursts = yield* pendingBursts(ownerMessages, dueChannels);
     const inBursts = new Set(bursts.flat().map((event) => event.eventId));
     const waiting = new Set(
       (yield* inbox.pending).map((event) => event.eventId)
@@ -260,6 +269,9 @@ export const takeTurn = (
         yield* recordOutcomeOfConnectedTurn(ownerId, event.eventId);
       }
     }
+    const anotherBurstWaits = ownerMessages.some(
+      (event) => !inBursts.has(event.eventId) && waiting.has(event.eventId)
+    );
     for (const burst of bursts) {
       yield* answerBurst(ownerId, { behavior, tools }, burst);
     }
@@ -269,7 +281,10 @@ export const takeTurn = (
       }
     }
     yield* schedules.rearmWithoutFailing;
-    const untaken = !newBurstIsDue || (yield* inbox.burstGrewSince(startedAt));
+    const untaken =
+      !newBurstIsDue ||
+      anotherBurstWaits ||
+      (yield* inbox.burstGrewSince(startedAt));
     if (untaken && (yield* inbox.burstIsDue(wait))) {
       return { nextBurstIsDue: true };
     }

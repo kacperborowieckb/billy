@@ -21,6 +21,7 @@ const channelAnswering = (delivery: Delivery) =>
   Layer.succeed(
     Channel,
     Channel.of({
+      name: "telegram",
       send: () => Effect.succeed(delivery),
       sendWithApprovals: unused,
       editApprovalMessage: unused,
@@ -60,7 +61,7 @@ const newestOf = (candidates: readonly string[]) =>
       Effect.all(
         candidates.map((candidate) =>
           ownerConversation
-            .isNewestMessage(conversationId, candidate)
+            .isNewestMessage("telegram", conversationId, candidate)
             .pipe(Effect.map((isNewest) => (isNewest ? [candidate] : [])))
         )
       )
@@ -171,14 +172,14 @@ describe("The newest message of the Owner Channel Conversation", () => {
     const recorded: (string | undefined)[] = [];
     const failingRecord = Layer.succeed(OwnerChannelConversation, {
       remember: unused,
-      recordSent: (_conversationId, channelMessageId) =>
+      recordSent: (_channel, _conversationId, channelMessageId) =>
         channelMessageId === undefined
           ? Effect.sync(() => {
               recorded.push(channelMessageId);
             })
           : Effect.die(new Error("storage is not available")),
       isNewestMessage: unused,
-      current: unused(),
+      of: unused,
     });
     const delivery = await Effect.runPromise(
       Channel.pipe(
@@ -204,7 +205,7 @@ describe("The newest message of the Owner Channel Conversation", () => {
       remember: unused,
       recordSent: unused,
       isNewestMessage: () => Effect.die(new Error("storage is not available")),
-      current: unused(),
+      of: unused,
     });
     const destination = await Effect.runPromise(
       destinationOf({
@@ -213,7 +214,14 @@ describe("The newest message of the Owner Channel Conversation", () => {
         sequence: 1,
         receivedAt: "2026-11-30T09:00:00.000Z",
         state: "pending",
-      }).pipe(Effect.provide(failingRead))
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            failingRead,
+            channelAnswering({ _tag: "Failed", reason: "not sent" })
+          )
+        )
+      )
     );
 
     expect(destination).toEqual({ conversationId, inReplyTo: "31" });

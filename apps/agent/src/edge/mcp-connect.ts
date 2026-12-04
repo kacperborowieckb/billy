@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
 
-import { telegramIdentity } from "../directory/channel-identity.ts";
+import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import { Directory } from "../directory/directory.ts";
 import { maxApiKeyCharacters } from "../mcp/mcp-api-key-connector.ts";
 import { failureReasonOf, mcpFailureLog } from "../mcp/mcp-failure.ts";

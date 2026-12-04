@@ -1,5 +1,6 @@
 import { Effect, Layer, Schema } from "effect";
 
+import type { ChannelName } from "../channel-name.ts";
 import { Channel } from "../channel.ts";
 import type { OutgoingReaction, ReactionDelivery } from "../channel.ts";
 import { TypingNotShown } from "../typing-not-shown.ts";
@@ -112,16 +113,23 @@ const react = (config: TelegramConfig) => (reaction: OutgoingReaction) =>
     })
   );
 
+export const telegramChannelName: ChannelName = "telegram";
+
+export const telegramChannelOf = (
+  config: TelegramConfig
+): Channel["Service"] => ({
+  name: telegramChannelName,
+  send: send(config),
+  sendWithApprovals: sendWithApprovals(config),
+  editApprovalMessage: editApprovalMessage(config),
+  sendOwnerProofLink: sendOwnerProofLink(config),
+  answerPress: answerPress(config),
+  sendDocument: sendDocument(config),
+  react: react(config),
+  allowedReaction: telegramReactionFor,
+  reactionChoices: [...telegramReactions],
+  showTyping: showTyping(config),
+});
+
 export const telegramChannel = (config: TelegramConfig) =>
-  Layer.succeed(Channel, {
-    send: send(config),
-    sendWithApprovals: sendWithApprovals(config),
-    editApprovalMessage: editApprovalMessage(config),
-    sendOwnerProofLink: sendOwnerProofLink(config),
-    answerPress: answerPress(config),
-    sendDocument: sendDocument(config),
-    react: react(config),
-    allowedReaction: telegramReactionFor,
-    reactionChoices: [...telegramReactions],
-    showTyping: showTyping(config),
-  });
+  Layer.succeed(Channel, telegramChannelOf(config));

@@ -280,6 +280,7 @@ describe("the Pending Approval origin migration", () => {
         selected_choice: null,
         risk_class: null,
         short_line: null,
+        channel: "telegram",
       },
     ]);
   });

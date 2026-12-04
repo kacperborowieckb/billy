@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
+import { Channels } from "../src/channels/channels.ts";
 import { TypingNotShown } from "../src/channels/typing-not-shown.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { whileAcknowledging } from "../src/personal-agent/acknowledge.ts";
@@ -43,6 +44,7 @@ const withRecordedTyping = <A>(
   const channel = Layer.succeed(
     Channel,
     Channel.of({
+      name: "telegram",
       showTyping: Effect.fnUntraced(function* recordSignal() {
         signalledAt.push(yield* Clock.currentTimeMillis);
         yield* answers[signalledAt.length - 1] ?? Effect.void;
@@ -201,11 +203,13 @@ describe("Acknowledge: the typing signal of an Owner message Turn", () => {
         burstQuietMillis: 0,
         typingRepeatMillis,
       }).pipe(
-        Effect.updateService(Channel, (channel) =>
-          Channel.of({
-            ...channel,
-            showTyping: Effect.fnUntraced(function* recordSignal() {
-              signalledAt.push((yield* Clock.currentTimeMillis) - startedAt);
+        Effect.updateService(Channels, (channels) =>
+          Channels.of({
+            adapterOf: (channel) => ({
+              ...channels.adapterOf(channel),
+              showTyping: Effect.fnUntraced(function* recordSignal() {
+                signalledAt.push((yield* Clock.currentTimeMillis) - startedAt);
+              }),
             }),
           })
         ),

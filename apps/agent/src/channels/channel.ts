@@ -1,6 +1,7 @@
 import { Context } from "effect";
 import type { Effect } from "effect";
 
+import type { ChannelName } from "./channel-name.ts";
 import type { TypingNotShown } from "./typing-not-shown.ts";
 
 export interface OutgoingMessage {
@@ -112,6 +113,7 @@ export type ReactionDelivery =
 export class Channel extends Context.Service<
   Channel,
   {
+    readonly name: ChannelName;
     readonly send: (message: OutgoingMessage) => Effect.Effect<Delivery>;
     readonly sendWithApprovals: (
       message: OutgoingApprovalMessage

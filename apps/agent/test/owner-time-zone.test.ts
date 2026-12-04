@@ -32,6 +32,8 @@ const preferencesWith = (timeZone: string | undefined) =>
       changeProactiveMutes: () => Effect.die("not used"),
       identityPreset: Effect.die("not used"),
       setIdentityPreset: () => Effect.die("not used"),
+      primaryChannel: Effect.die("not used"),
+      setPrimaryChannel: () => Effect.die("not used"),
       readRaw: () => Effect.die("not used"),
       isUnchangedSince: () => Effect.die("not used"),
       restoreIfUnchanged: () => Effect.die("not used"),

@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { telegramIdentity } from "../src/directory/channel-identity.ts";
+import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
 import { Directory } from "../src/directory/directory.ts";
 import { addOwner, addOwnerRequest } from "./telegram-requests.ts";
 

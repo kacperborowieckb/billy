@@ -3,6 +3,7 @@ import {
   fitsOneApprovalRow,
   shortenedTo,
 } from "../approval/approval-summary.ts";
+import { channelChats } from "../channels/channel-chats.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 import { treatmentOfStore } from "./forget-treatments.ts";
 
@@ -35,7 +36,7 @@ export interface PreviewTexts {
 }
 
 export const forgetStaysLines = [
-  "- The messages in your Telegram chat. I cannot delete old messages for sure. You can delete them in Telegram.",
+  ...channelChats.map(({ forgetStaysLine }) => forgetStaysLine),
   "- Data at a connected service, for example a Notion page or a Calendar event that I wrote earlier. A removal there is a separate step.",
   "- Logs of the model provider and of the search provider.",
   "- Copies that hold no id, for example a paraphrase of a deleted Note in another Note, or your own words in a later message.",
