@@ -1,5 +1,6 @@
 import { DateTime, Schema } from "effect";
 
+import { hubKeyPrefixes } from "./hub-key-prefixes.ts";
 import { secretMethodNames } from "./oauth-secret-method.ts";
 import { open, seal, sealingContextOf } from "./token-seal.ts";
 import type { SealKeyring } from "./token-seal.ts";
@@ -76,10 +77,10 @@ const boundTo = (
     : { ...rest, server_origin: serverOrigin };
 };
 
-const tokensKey = (catalogId: string) => `tokens:${catalogId}`;
-const clientKey = (catalogId: string) => `client:${catalogId}`;
+const tokensKey = (catalogId: string) => `${hubKeyPrefixes.tokens}${catalogId}`;
+const clientKey = (catalogId: string) => `${hubKeyPrefixes.client}${catalogId}`;
 
-const apiKeyKey = (catalogId: string) => `api-key:${catalogId}`;
+const apiKeyKey = (catalogId: string) => `${hubKeyPrefixes.apiKey}${catalogId}`;
 
 const boundApiKeyPrefix = "origin-bound:";
 

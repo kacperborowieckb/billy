@@ -244,19 +244,34 @@
         "TurnSuperseded is not an Entry kind: a Turn that dropped its answer because an Owner message arrived mid-Turn writes an EventReceived Entry for its Turn Event with an optional restart field (the Event ids that the restarted Turn covers and the new ones), so a version without restarts still reads it (decision 0025); the count of these Entries for a Turn Event is its restart count.",
         "A McpToolCalled record that holds the old Risk Class name approve decodes as needsApproval.",
         "WebSearched records one sent Web Search: the provider, the status ok, empty, or failed with a fixed reason, and the result count, with no query and no result text (decision 0051).",
-        "TurnFailed records the reason of a failed Turn and its failure kind, Turn kind, HTTP status, and model id, and ReplyFailed records the HTTP status of the Channel when there is one (decision 0045)."
+        "TurnFailed records the reason of a failed Turn and its failure kind, Turn kind, HTTP status, and model id, and ReplyFailed records the HTTP status of the Channel when there is one (decision 0045).",
+        "Every string field of a Journal record is marked as an id, a code, a time, or content (journal-field.ts), and a test fails for an unmarked one."
       ],
       "roots": ["apps/agent/src/journal"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
+        "docs/areas/storage-and-forget.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/mcp-connections.md",
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md"
+      ]
+    },
+    {
+      "id": "storage-manifest",
+      "purpose": [
+        "The typed storage manifest of apps/agent: one entry for each table of the Personal Agent, the MCP Hub, and the Directory, each key prefix of Durable Object storage, each binding of wrangler.jsonc, and each external store.",
+        "An entry has the store, its scope, its content fields or a reason for none, its Forget treatment with the columns that a Forget searches for ids, and its export.",
+        "storageManifestProblems fails for a store with no entry, an entry with no store, Owner content with no treatment, and no content with no reason, and a test runs it on the real stores of a connected Owner."
+      ],
+      "roots": ["apps/agent/src/storage-manifest"],
+      "docs": [
+        "docs/decisions/0089-forget-contract-and-storage-manifest.md",
+        "docs/areas/storage-and-forget.md"
       ]
     },
     {
@@ -909,7 +924,8 @@
         "find_mcp_tools with no connection searches every ready Connection (#352).",
         "call_mcp_tool with no connection runs on the one ready Connection whose tool copy has that tool name (#354).",
         "Code refuses it when no Connection or more than one has the tool.",
-        "call_mcp_tool declares the change of a call from the MCP Catalog and the tool copy, and its output marks a call that code did not make with notMade, so the Receipt can name it; a timed-out call and a transport failure are unconfirmed, with an item only at the refusal limit (decision 0071)."
+        "call_mcp_tool declares the change of a call from the MCP Catalog and the tool copy, and its output marks a call that code did not make with notMade, so the Receipt can name it; a timed-out call and a transport failure are unconfirmed, with an item only at the refusal limit (decision 0071).",
+        "Every key of the hub storage starts with a prefix of hub-key-prefixes.ts, which the storage manifest lists."
       ],
       "roots": [
         "apps/agent/src/mcp",
