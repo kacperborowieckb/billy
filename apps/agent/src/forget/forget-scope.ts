@@ -106,6 +106,27 @@ const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
   return idsOf(found, "id");
 });
 
+const tracesOfPartRows = Effect.fnUntraced(function* tracesOfPartRows(
+  rows: readonly ScannedRow[],
+  previewEventIds: readonly string[]
+) {
+  const rowIds = rows
+    .filter(({ store }) => store === "trace_request_parts")
+    .map(({ rowId }) => rowId);
+  if (rowIds.length === 0) {
+    return [];
+  }
+  const { database } = yield* AgentStorage;
+  const found = yield* database.all<{ id: string }>(
+    sql`SELECT DISTINCT tt.event_id AS id FROM trace_request_parts p
+      JOIN trace_request_part_uses u ON u.kind = p.kind AND u.task = p.task AND u.hash = p.hash
+      JOIN turn_traces tt ON tt.sequence = u.trace_sequence
+      WHERE p.rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)}))
+        AND tt.event_id NOT IN (SELECT value FROM json_each(${idList(previewEventIds)}))`
+  );
+  return idsOf(found, "id");
+});
+
 const storeRowsOf = (rows: readonly ScannedRow[]) => {
   const byStore = new Map<string, Set<number>>();
   for (const { store, rowId } of rows) {
@@ -159,10 +180,14 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
-  const turnEventIds = turnsOf(
-    yield* sourceTurnsOf(noteIds, profileEntryIds, scheduleIds),
-    [...copies, ...ownerContextCopies]
-  ).filter((eventId) => !previewEventIds.includes(eventId));
+  const idCopies = [...copies, ...ownerContextCopies];
+  const turnEventIds = sorted([
+    ...turnsOf(
+      yield* sourceTurnsOf(noteIds, profileEntryIds, scheduleIds),
+      idCopies
+    ),
+    ...(yield* tracesOfPartRows(copies, previewEventIds)),
+  ]).filter((eventId) => !previewEventIds.includes(eventId));
   if (turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
@@ -170,20 +195,26 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: turnEventIds,
     previewEventIds,
   });
-  const rows = [...copies, ...ownerContextCopies, ...turnRows];
+  const earlierRows = [...copies, ...ownerContextCopies, ...turnRows];
+  const pendingApprovalIds = yield* openRowIdsOf(
+    {
+      table: "pending_approvals",
+      idColumn: "pending_approval_id",
+      openStates: ["draft", "pending"],
+    },
+    earlierRows
+  );
+  const approvalCopies = yield* scanForIds({
+    ids: pendingApprovalIds,
+    previewEventIds,
+  });
+  const rows = [...earlierRows, ...approvalCopies];
   return {
     noteIds,
     profileEntryIds,
     scheduleIds,
     cancelledScheduleIds,
-    pendingApprovalIds: yield* openRowIdsOf(
-      {
-        table: "pending_approvals",
-        idColumn: "pending_approval_id",
-        openStates: ["draft", "pending"],
-      },
-      rows
-    ),
+    pendingApprovalIds,
     pendingEventIds: yield* openRowIdsOf(
       {
         table: "inbox_events",

@@ -68,7 +68,7 @@ The gate is one function of code. It decides each call from the Risk Class of th
 
 ### Order of the rules
 
-0. A tool that works only in an Owner message Turn (`ownerTurnOnly`, today `forget_preview`) is denied in an `untrusted` run and in a run that is not in `AskOwner` mode, with the denial code `owner_turn_only`. The tool is also in the tool set of an `untrusted` Burst and of the reply Turn after a tap, with the same definition, so the prompt cache keeps its prefix ([decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md) says that such a Turn does not offer it, and this keeps the refusal and drops only the offer). There the tool itself refuses with the same reason.
+0. A tool that works only in an Owner message Turn (`ownerTurnOnly`, today `forget_preview`) is denied in an `untrusted` run and in a run that is not in `AskOwner` mode, with the denial code `owner_turn_only`. The tool is also in the tool set of an `untrusted` Burst and of the reply Turn after a tap, with the same definition, so the prompt cache keeps its prefix. There the tool itself refuses with the same reason.
 1. In a run that cannot ask the Owner, a call that is not `read` or `blocked` and sends data to an outside destination never runs. A Side Session makes it a Proposal ([proposals.md](proposals.md)). Compaction denies it with the reason of a `blocked` call.
 2. In an `untrusted` run, a call that is not `blocked` and sends data to a destination that is not a Source Connection follows the source rule of [mcp-connections.md](mcp-connections.md). A `read` call that sends only Bounded values runs (see "Bounded reads"). Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
 3. `read` runs.

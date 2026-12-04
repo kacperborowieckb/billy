@@ -14,15 +14,17 @@ import {
 } from "./forget-plan.ts";
 import type { ForgetPlan } from "./forget-plan.ts";
 import {
+  forgetPlanExpiryMinutes,
   forgetPlanSummary,
   forgetPreviewText,
-  titleOfText,
 } from "./forget-preview-text.ts";
 import { forgetScopeOf } from "./forget-scope.ts";
 
 export const forgetExecuteToolName = "forget_execute";
 
-export const forgetPlanExpiryMillis = Duration.toMillis(Duration.minutes(10));
+export const forgetPlanExpiryMillis = Duration.toMillis(
+  Duration.minutes(forgetPlanExpiryMinutes)
+);
 
 export interface ForgetPreviewRequest {
   readonly noteIds: readonly string[];
@@ -117,14 +119,15 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     const entries = yield* database.all<{ text: string }>(
       sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)})) ORDER BY added_at, entry_id`
     );
-    const actions = yield* database.all<{ action: string }>(
-      sql`SELECT action FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
+    const actions = yield* database.all<{ action: string; text: string }>(
+      sql`SELECT action, text FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
     );
     return {
-      noteTitles: notes.map(({ text }) => titleOfText(text)),
-      profileTexts: entries.map(({ text }) => titleOfText(text)),
-      reminderCount: actions.filter(({ action }) => action === "send_text")
-        .length,
+      noteTexts: notes.map(({ text }) => text),
+      profileTexts: entries.map(({ text }) => text),
+      reminderTexts: actions
+        .filter(({ action }) => action === "send_text")
+        .map(({ text }) => text),
       taskCount: actions.filter(({ action }) => action !== "send_text").length,
     };
   });

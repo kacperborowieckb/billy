@@ -1,5 +1,5 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -116,7 +116,7 @@ const conversationRow = (eventId: string, message: string) =>
   `INSERT INTO conversation_messages (event_id, kind, message, trust_level, recorded_at) VALUES ('${eventId}', 'step', '${message}', 'owner', '2026-12-01T10:00:00.000Z')`;
 
 const traceRow = (eventId: string, record: string) =>
-  `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', '${new Date().toISOString()}', '${eventId}', 'model_replied', '${record}')`;
+  `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', '2026-12-04T10:00:00.000Z', '${eventId}', 'model_replied', '${record}')`;
 
 const planOf = async (ownerId: string) => {
   const [row] = await rowsOf<{
@@ -218,6 +218,52 @@ describe("the Forget Plan", () => {
       expect(plan?.plan.scope.turnEventIds).toEqual(["turn-profile"]);
     });
 
+    it("adds the Turns that used a shared Trace part with a forgotten id, and finds an open Approval that holds a forgotten id", async () => {
+      const ownerId = await addOwner(200_014);
+      await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
+      const falcon = await noteIdOf(ownerId, "Project Falcon budget is 40k");
+      await execute(ownerId, [
+        `INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('system', 'reply', 'shared', 'notes: ${falcon}', '2026-12-04T10:00:00.000Z')`,
+        "INSERT INTO turn_traces (sequence, owner_id, recorded_at, event_id, result, record) VALUES (900, 'owner', '2026-12-04T10:00:00.000Z', 'turn-parts', 'model_replied', '{}')",
+        "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) VALUES (900, 'system', 'reply', 'shared')",
+        `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}"}', 's', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change')`,
+        conversationRow("turn-approval", "copy of open-approval"),
+      ]);
+
+      await previewOf(ownerId, { noteIds: [falcon] });
+
+      const plan = await planOf(ownerId);
+      expect(plan?.plan.scope.turnEventIds).toContain("turn-parts");
+      expect(plan?.plan.scope.pendingApprovalIds).toEqual(["open-approval"]);
+      const stores = plan?.plan.scope.storeRows.map(({ store }) => store);
+      expect(stores).toContain("conversation_messages");
+    });
+
+    it("lists every picked Note in the preview and keeps it in one Approval row", async () => {
+      const ownerId = await addOwner(200_015);
+      await Promise.all(
+        Array.from({ length: 50 }, (_, index) =>
+          keepNote(
+            ownerId,
+            `Falcon note number ${index} ${"x".repeat(80)}`,
+            `turn-${index}`
+          )
+        )
+      );
+      const rows = await rowsOf<{ note_id: string }>(
+        ownerId,
+        "SELECT note_id FROM notes"
+      );
+
+      await previewOf(ownerId, { noteIds: rows.map(({ note_id }) => note_id) });
+
+      const [approval] = await approvalsOf(ownerId);
+      const text = approval?.owner_summary ?? "";
+      expect(text.length).toBeLessThanOrEqual(3500);
+      expect(text).not.toContain("more");
+      expect(text.match(/Falcon n/gu)).toHaveLength(50);
+    });
+
     it("does not count the records of its own preview Turn as copies", async () => {
       const ownerId = await addOwner(200_002);
       await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
@@ -294,8 +340,12 @@ describe("the Forget Plan", () => {
       expect(approval?.owner_summary).toContain("Project Falcon budget is 40k");
       expect(approval?.summary).not.toContain("Falcon");
       const minutes =
-        (Date.parse(approval?.expires_at ?? "") -
-          Date.parse(approval?.created_at ?? "")) /
+        (DateTime.toEpochMillis(
+          DateTime.makeUnsafe(approval?.expires_at ?? "")
+        ) -
+          DateTime.toEpochMillis(
+            DateTime.makeUnsafe(approval?.created_at ?? "")
+          )) /
         60_000;
       expect(minutes).toBeCloseTo(10, 1);
     });

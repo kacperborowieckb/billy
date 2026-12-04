@@ -1,12 +1,24 @@
-import { countOf, shortenedTo } from "../approval/approval-summary.ts";
+import {
+  countOf,
+  fitsOneApprovalRow,
+  shortenedTo,
+} from "../approval/approval-summary.ts";
 import { storageManifest } from "../storage-manifest/storage-manifest.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 
 export const forgetPlanExpiryMinutes = 10;
 
-const maxShownTitles = 10;
+interface Fit {
+  readonly maxShown: number;
+  readonly titleCharacters: number;
+}
 
-const maxTitleCharacters = 60;
+const fits: readonly Fit[] = [
+  { maxShown: 100, titleCharacters: 60 },
+  { maxShown: 100, titleCharacters: 30 },
+  { maxShown: 100, titleCharacters: 12 },
+  { maxShown: 20, titleCharacters: 12 },
+];
 
 const treatmentOfStore = (store: string) => {
   const entry = storageManifest.find(
@@ -27,21 +39,26 @@ const rowsWithTreatment = (
     .filter(({ store }) => treatmentOfStore(store) === wanted)
     .reduce((total, { rowIds }) => total + rowIds.length, 0);
 
-export const titleOfText = (text: string) =>
-  shortenedTo(maxTitleCharacters, (text.split("\n")[0] ?? "").trim());
+export const firstLineOf = (text: string) => (text.split("\n")[0] ?? "").trim();
 
-const quotedTitles = (titles: readonly string[], total: number) => {
-  const shown = titles
-    .slice(0, maxShownTitles)
-    .map((title) => JSON.stringify(title));
+const quotedTitles = (
+  texts: readonly string[],
+  total: number,
+  { maxShown, titleCharacters }: Fit
+) => {
+  const shown = texts
+    .slice(0, maxShown)
+    .map((text) =>
+      JSON.stringify(shortenedTo(titleCharacters, firstLineOf(text)))
+    );
   const more = total - shown.length;
   return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
 };
 
 export interface PreviewTexts {
-  readonly noteTitles: readonly string[];
+  readonly noteTexts: readonly string[];
   readonly profileTexts: readonly string[];
-  readonly reminderCount: number;
+  readonly reminderTexts: readonly string[];
   readonly taskCount: number;
 }
 
@@ -58,21 +75,27 @@ export const forgetCountsLine = (scope: ForgetScope) =>
 export const forgetPlanSummary = (scope: ForgetScope) =>
   `Forget ${forgetCountsLine(scope)}`;
 
-export const forgetPreviewText = (
+export const forgetPreviewText = (scope: ForgetScope, texts: PreviewTexts) => {
+  const previews = fits.map((fit) => previewWith(scope, texts, fit));
+  return previews.find(fitsOneApprovalRow) ?? previews.at(-1) ?? "";
+};
+
+const previewWith = (
   scope: ForgetScope,
-  { noteTitles, profileTexts, reminderCount, taskCount }: PreviewTexts
+  { noteTexts, profileTexts, reminderTexts, taskCount }: PreviewTexts,
+  fit: Fit
 ) =>
   [
     "I will delete this for good:",
     ...(scope.noteIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.noteIds.length, "Note", "Notes")}: ${quotedTitles(noteTitles, scope.noteIds.length)}. Links of these Notes and their Open Loops go with them.`,
+          `- ${countOf(scope.noteIds.length, "Note", "Notes")}: ${quotedTitles(noteTexts, scope.noteIds.length, fit)}. Links of these Notes and their Open Loops go with them.`,
         ]),
     ...(scope.profileEntryIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, scope.profileEntryIds.length)}`,
+          `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, scope.profileEntryIds.length, fit)}`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []
@@ -82,7 +105,7 @@ export const forgetPreviewText = (
     ...(scope.cancelledScheduleIds.length === 0
       ? []
       : [
-          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${countOf(reminderCount, "Reminder", "Reminders")} and ${countOf(taskCount, "follow-up or task", "follow-ups or tasks")}.`,
+          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${countOf(reminderTexts.length, "Reminder", "Reminders")}${reminderTexts.length === 0 ? "" : ` (${quotedTitles(reminderTexts, reminderTexts.length, fit)})`} and ${countOf(taskCount, "follow-up or task", "follow-ups or tasks")}.`,
         ]),
     ...(scope.pendingApprovalIds.length + scope.pendingEventIds.length === 0
       ? []
