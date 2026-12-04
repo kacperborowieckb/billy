@@ -1,0 +1,171 @@
+import { approvalButtonLabels } from "@repo/contracts/approval";
+import type { ApprovalAnswer } from "@repo/contracts/approval";
+import type {
+  ClientMessageId,
+  ShownApproval,
+} from "@repo/contracts/transcript";
+
+export interface PressAction {
+  readonly answer: ApprovalAnswer;
+  readonly choice?: number;
+}
+
+export type PressProgress = "sent" | "stored" | "answered";
+
+export interface ApprovalPress {
+  readonly pressId: ClientMessageId;
+  readonly itemId: string;
+  readonly pendingApprovalId: string;
+  readonly action: PressAction;
+  readonly progress: PressProgress;
+  readonly notice?: string;
+}
+
+export type ApprovalPresses = readonly ApprovalPress[];
+
+export type NewPress = Omit<ApprovalPress, "progress" | "notice">;
+
+export const noPresses: ApprovalPresses = [];
+
+export const withPress = (
+  presses: ApprovalPresses,
+  press: NewPress
+): ApprovalPresses => [...presses, { ...press, progress: "sent" }];
+
+export const withPressStored = (
+  presses: ApprovalPresses,
+  pressId: string
+): ApprovalPresses =>
+  presses.map((press) =>
+    press.pressId === pressId && press.progress === "sent"
+      ? { ...press, progress: "stored" }
+      : press
+  );
+
+export const withPressAnswered = (
+  presses: ApprovalPresses,
+  pressId: string,
+  notice: string | undefined
+): ApprovalPresses =>
+  presses.map((press) =>
+    press.pressId === pressId
+      ? {
+          ...press,
+          progress: "answered",
+          ...(notice === undefined ? {} : { notice }),
+        }
+      : press
+  );
+
+export const unstoredPresses = (presses: ApprovalPresses) =>
+  presses.filter((press) => press.progress === "sent");
+
+export type ApprovalButton =
+  | {
+      readonly _tag: "Answer";
+      readonly label: string;
+      readonly action: PressAction;
+      readonly prominent: boolean;
+    }
+  | { readonly _tag: "Details"; readonly label: string };
+
+const answerButton = (
+  label: string,
+  answer: ApprovalAnswer,
+  prominent = false
+): ApprovalButton => ({
+  _tag: "Answer",
+  label,
+  action: { answer },
+  prominent,
+});
+
+const choiceButtons = (choiceLabels: readonly string[]) =>
+  choiceLabels.map((label, choice): ApprovalButton => ({
+    _tag: "Answer",
+    label,
+    action: { answer: "choose", choice },
+    prominent: choice === 0,
+  }));
+
+const detailsButton: ApprovalButton = {
+  _tag: "Details",
+  label: approvalButtonLabels.details,
+};
+
+export const buttonsOf = (
+  approval: ShownApproval
+): readonly ApprovalButton[] => {
+  if (approval.serverQuestion !== undefined) {
+    return [
+      ...choiceButtons(approval.serverQuestion.choiceLabels),
+      answerButton(approvalButtonLabels.decline, "decline"),
+    ];
+  }
+  if (approval.proposal !== undefined) {
+    const { choiceLabels, offersReject, offersDetails } = approval.proposal;
+    return [
+      ...choiceButtons(choiceLabels),
+      ...(offersReject
+        ? [answerButton(approvalButtonLabels.reject, "reject")]
+        : []),
+      ...(offersDetails ? [detailsButton] : []),
+    ];
+  }
+  if (approval.isBatch === true) {
+    return [
+      answerButton(approvalButtonLabels.approveAll, "approve", true),
+      answerButton(approvalButtonLabels.rejectAll, "reject"),
+      detailsButton,
+    ];
+  }
+  return [
+    answerButton(approvalButtonLabels.approve, "approve", true),
+    answerButton(approvalButtonLabels.reject, "reject"),
+    detailsButton,
+  ];
+};
+
+export const buttonKeyOf = (button: ApprovalButton) =>
+  button._tag === "Details"
+    ? "details"
+    : `${button.action.answer}-${button.action.choice ?? ""}`;
+
+export const approvalCardHeader = (approvals: readonly ShownApproval[]) => {
+  const waitsFor = approvals.every(
+    ({ serverQuestion }) => serverQuestion !== undefined
+  )
+    ? "your answer"
+    : "your Approval";
+  const isMany =
+    approvals.length > 1 || approvals.some(({ isBatch }) => isBatch === true);
+  return isMany ? `These wait for ${waitsFor}:` : `This waits for ${waitsFor}:`;
+};
+
+export const reviewerReasonLabel = "Why this asks: ";
+
+export type ApprovalShownState =
+  | { readonly _tag: "Open" }
+  | { readonly _tag: "Pressed"; readonly notice?: string }
+  | { readonly _tag: "Answered"; readonly status: string };
+
+export const shownStateOf = (
+  approval: ShownApproval,
+  presses: ApprovalPresses
+): ApprovalShownState => {
+  if (approval.status !== undefined) {
+    return { _tag: "Answered", status: approval.status };
+  }
+  const pressesOfApproval = presses.filter(
+    (press) => press.pendingApprovalId === approval.pendingApprovalId
+  );
+  if (pressesOfApproval.length === 0) {
+    return { _tag: "Open" };
+  }
+  const notice = pressesOfApproval.findLast(
+    (press) => press.notice !== undefined
+  )?.notice;
+  return notice === undefined
+    ? { _tag: "Pressed" }
+    : { _tag: "Pressed", notice };
+};

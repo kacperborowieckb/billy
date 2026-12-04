@@ -135,12 +135,54 @@ export const BillyOwnerProofLinkItemSchema = Schema.TaggedStruct(
   }
 );
 
+const ShownServerQuestionSchema = Schema.Struct({
+  line: Schema.String,
+  choiceLabels: Schema.Array(Schema.String),
+});
+
+const ShownProposalSchema = Schema.Struct({
+  choiceLabels: Schema.Array(Schema.String),
+  offersReject: Schema.Boolean,
+  offersDetails: Schema.Boolean,
+});
+
+export const ShownApprovalSchema = Schema.Struct({
+  pendingApprovalId: Schema.String,
+  summary: Schema.String,
+  codeSummary: Schema.optionalKey(Schema.String),
+  reviewerReason: Schema.optionalKey(Schema.String),
+  serverQuestion: Schema.optionalKey(ShownServerQuestionSchema),
+  proposal: Schema.optionalKey(ShownProposalSchema),
+  isBatch: Schema.optionalKey(Schema.Literal(true)),
+  status: Schema.optionalKey(Schema.String),
+});
+
+export type ShownApproval = typeof ShownApprovalSchema.Type;
+
+export const ShownApprovalsSchema = Schema.Array(ShownApprovalSchema);
+
+export const BillyApprovalsItemSchema = Schema.TaggedStruct("BillyApprovals", {
+  ...itemFields,
+  approvals: ShownApprovalsSchema,
+});
+
+export const ApprovalsEditedItemSchema = Schema.TaggedStruct(
+  "ApprovalsEdited",
+  {
+    ...itemFields,
+    editsItemId: Schema.String,
+    approvals: ShownApprovalsSchema,
+  }
+);
+
 export const TranscriptItemSchema = Schema.Union([
   OwnerTextItemSchema,
   BillyTextItemSchema,
   BillyReactionItemSchema,
   BillyOwnerProofLinkItemSchema,
   BillyDocumentItemSchema,
+  BillyApprovalsItemSchema,
+  ApprovalsEditedItemSchema,
 ]);
 
 export type TranscriptItem = typeof TranscriptItemSchema.Type;

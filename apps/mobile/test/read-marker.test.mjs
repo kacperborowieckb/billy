@@ -108,6 +108,42 @@ test("the Owner's own app texts and Billy's reactions are not unread", () => {
   assert.equal(settled.unreadAfter, undefined);
 });
 
+test("an edit of an Approval message is not unread, and a new Approval message is", () => {
+  const approval = {
+    pendingApprovalId: "gate-0000001",
+    summary: "Set a Reminder",
+  };
+  const approvals = {
+    _tag: "BillyApprovals",
+    itemId: "i2",
+    cursor: 2,
+    channel: "app",
+    recordedAt: at(2),
+    approvals: [approval],
+  };
+  const edited = {
+    _tag: "ApprovalsEdited",
+    itemId: "i3",
+    cursor: 3,
+    channel: "app",
+    recordedAt: at(3),
+    editsItemId: "i2",
+    approvals: [{ ...approval, status: "Expired" }],
+  };
+
+  const onlyEdit = withSyncSettled(
+    withChatOpened(readMarkerOf(2)),
+    transcriptOf([item("BillyText", 1), approvals, edited]).items
+  );
+  const newApproval = withSyncSettled(
+    withChatOpened(readMarkerOf(1)),
+    transcriptOf([item("BillyText", 1), approvals]).items
+  );
+
+  assert.equal(onlyEdit.unreadAfter, undefined);
+  assert.equal(newApproval.unreadAfter, 1);
+});
+
 test("an Owner text from Telegram is new in the app", () => {
   const transcript = transcriptOf([
     item("BillyText", 1),

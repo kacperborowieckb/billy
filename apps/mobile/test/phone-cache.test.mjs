@@ -101,6 +101,48 @@ test("a reopened app syncs after its stored cursor and sends its outbox again wi
   );
 });
 
+test("an Approval message and its edit come back from the cache after a restart", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  const approval = {
+    pendingApprovalId: "gate-0000001",
+    summary: "Set a Reminder",
+    reviewerReason: "It came from a forward",
+    serverQuestion: { line: "Which list?", choiceLabels: ["Home"] },
+    proposal: {
+      choiceLabels: ["Drop it"],
+      offersReject: true,
+      offersDetails: true,
+    },
+    isBatch: true,
+  };
+  const items = [
+    {
+      _tag: "BillyApprovals",
+      itemId: "i4",
+      cursor: 4,
+      channel: "app",
+      recordedAt: daysAgo(1),
+      approvals: [approval],
+    },
+    {
+      _tag: "ApprovalsEdited",
+      itemId: "i5",
+      cursor: 5,
+      channel: "app",
+      recordedAt: daysAgo(0),
+      editsItemId: "i4",
+      approvals: [{ ...approval, status: "Rejected" }],
+    },
+  ];
+  cache.keepItems(items);
+  await writesDone();
+
+  const reopened = await open("device-1");
+
+  assert.deepEqual(transcriptOfCache(reopened.opened.transcript).items, items);
+});
+
 test("an outbox text keeps its reply after a restart and sends it with the same id", async () => {
   const open = phone();
   const cache = await open("device-1");

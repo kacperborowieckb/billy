@@ -1,4 +1,5 @@
 import type {
+  ApprovalCardEntry,
   ChatEntry,
   ChatMessage,
   TimeSeparator,
@@ -15,7 +16,8 @@ export interface PositionedMessage {
 export type TimelineItem =
   | { kind: "time"; separator: TimeSeparator }
   | { kind: "unread"; line: UnreadLine }
-  | { kind: "message"; positioned: PositionedMessage };
+  | { kind: "message"; positioned: PositionedMessage }
+  | { kind: "approvals"; card: ApprovalCardEntry };
 
 const continuesGroup = (entry: ChatEntry | undefined, message: ChatMessage) =>
   entry?.kind === "message" && entry.sender === message.sender;
@@ -43,6 +45,9 @@ export const buildTimeline = (entries: readonly ChatEntry[]): TimelineItem[] =>
     }
     if (entry.kind === "unread") {
       return { kind: "unread", line: entry };
+    }
+    if (entry.kind === "approvals") {
+      return { kind: "approvals", card: entry };
     }
     return {
       kind: "message",

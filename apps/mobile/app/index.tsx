@@ -8,6 +8,7 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ApprovalCard } from "../src/chat/approval-card";
 import { Bubble } from "../src/chat/bubble";
 import { useChat } from "../src/chat/chat-provider";
 import { Composer } from "../src/chat/composer";
@@ -190,6 +191,19 @@ const ChatScreen = ({
             }
             case "unread": {
               return <UnreadLineRow key={item.line.id} />;
+            }
+            case "approvals": {
+              return (
+                <ApprovalCard
+                  key={item.card.id}
+                  card={item.card}
+                  presses={chat.presses}
+                  handlers={{
+                    onAnswer: chat.pressApproval,
+                    onDetails: chat.showApprovalDetails,
+                  }}
+                />
+              );
             }
             default: {
               return (

@@ -21,6 +21,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - A reply shows the quoted message, or "Earlier message" when the quote is unknown.
   - A document shows as a file item with its item id.
   - The Owner can reply only to a message of the app, the `SendText` frame names the replied-to id, and the faded sent text shows the quote.
+- `test/approval-state.test.mjs` checks the approval cards: the buttons of an Approval, a Batch, a Server Question, and a Proposal match Telegram, with Details where Telegram shows it; the card header; the newest `ApprovalsEdited` item replaces the Approvals of its message and shows no row; a press disables the buttons until its status arrives, is sent again until `PressStored`, and shows the notice of `PressAnswered`; each button of an Approval has its own key, also when two Choices share a label.
 - `test/source.test.mjs` checks that an opened document is one temporary file in the cache folder, deleted by the next open and when the chat starts.
 - `test/phone-cache.test.mjs` runs the phone cache on `node:sqlite`:
   - A reopened app syncs after its stored cursor. It sends its outbox again with the same client message id.
@@ -30,11 +31,12 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - The start of the transcript stays known while its first item is in the cache.
   - An Owner with only the app sees no Telegram line at the start, also offline after a restart.
   - An outbox text keeps its reply target after a restart, and its `SendText` names the replied-to id.
+  - An Approval message and its edit, with every field of the Approvals, come back from the cache after a restart.
   - A cache of another Device is cleared. A cache that cannot open leaves the chat in memory.
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
   - An opening with nothing new shows no line, also for a later message.
-  - The Owner's own app texts and Billy's reactions are not unread. An Owner text from Telegram is unread.
+  - The Owner's own app texts and Billy's reactions are not unread. An Owner text from Telegram is unread. An edit of an Approval message is not unread, and a new Approval message is.
   - A text from the Owner removes the line. The read cursor only moves forward.
   - The banner names only new texts from Billy after the newest item. The first page and older pages show no banner.
 - The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file, and `src/chat/phone-cache-database.ts`, which opens the SQLite database of the phone cache and keeps no secret.
@@ -74,6 +76,8 @@ Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#own
 - A long press on a message of the app shows "Reply to" above the Composer; the cross cancels it. A sent reply shows the quote in the faded bubble and after the sync. A message from Telegram offers no reply.
 - A late answer of Billy, and an Owner reply in Telegram, show the quoted message; a quote of a message from before the deploy shows "Earlier message".
 - A tap on Details of an Approval in Telegram adds a file item in the app. A tap on the file opens it in Quick Look, and its share button shares the file. With VoiceOver, the file item is a button, and a message of the app has the action Reply.
+
+Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#approvals-in-the-app)) with the same local Worker: send `todo: buy milk`, then `offer drop: milk`. The card shows "Drop it" as a native button. A tap disables it, the card then shows `Selected "Drop it", done` with no buttons, and Billy's reply follows. With the same Owner in Telegram, a Telegram Approval shows only as Billy's text in the app.
 
 ### Live check on a real Instance
 

@@ -1,4 +1,3 @@
-import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import {
   quoteExcerptMaxLength,
@@ -8,7 +7,7 @@ import {
 import type {
   PageRead,
   QuotedMessage,
-  RepliedTo,
+  ShownApproval,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
@@ -18,10 +17,16 @@ import type { ChannelName } from "../channels/channel-name.ts";
 import type { OwnerMessage } from "../event.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { displayTranscriptItems } from "./display-transcript-schema.ts";
-
-type ItemRow = Omit<typeof displayTranscriptItems.$inferSelect, "text"> & {
-  readonly text: string;
-};
+import {
+  approvalsText,
+  itemOf,
+  items,
+  listedColumns,
+  quotableKinds,
+  quotedOf,
+  quoteKeyOf,
+} from "./transcript-item-rows.ts";
+import type { ItemRow } from "./transcript-item-rows.ts";
 
 interface NewItem {
   readonly kind: ItemRow["kind"];
@@ -50,34 +55,6 @@ export interface StoredDocument {
   readonly text: string;
 }
 
-const items = displayTranscriptItems;
-
-const quotableKinds: readonly ItemRow["kind"][] = [
-  "OwnerText",
-  "BillyText",
-  "BillyDocument",
-  "BillyOwnerProofLink",
-];
-
-const listedColumns = {
-  cursor: items.cursor,
-  itemId: items.itemId,
-  kind: items.kind,
-  channel: items.channel,
-  channelMessageId: items.channelMessageId,
-  text: sql<string>`CASE WHEN ${items.kind} = 'BillyDocument' THEN '' ELSE ${items.text} END`,
-  repliedToChannelMessageId: items.repliedToChannelMessageId,
-  filename: items.filename,
-  edgePath: items.edgePath,
-  eventId: items.eventId,
-  recordedAt: items.recordedAt,
-};
-
-const quoteKeyOf = (channel: string, channelMessageId: string) =>
-  JSON.stringify([channel, channelMessageId]);
-
-type Quotes = ReadonlyMap<string, QuotedMessage>;
-
 export const TranscriptTurnEvent = Context.Reference<Option.Option<string>>(
   "DisplayTranscript/TranscriptTurnEvent",
   { defaultValue: Option.none }
@@ -90,86 +67,10 @@ export const inTranscriptTurn =
       Effect.provideService(TranscriptTurnEvent, Option.some(eventId))
     );
 
-const repliedToOf = (
-  row: ItemRow,
-  quotes: Quotes
-): { readonly repliedTo?: RepliedTo } => {
-  if (row.repliedToChannelMessageId === null) {
-    return {};
-  }
-  const quoted = quotes.get(
-    quoteKeyOf(row.channel, row.repliedToChannelMessageId)
-  );
-  return {
-    repliedTo: {
-      channelMessageId: row.repliedToChannelMessageId,
-      ...(quoted === undefined ? {} : { quoted }),
-    },
-  };
-};
-
-const itemOf = (row: ItemRow, quotes: Quotes): TranscriptItem => {
-  const fields = {
-    itemId: row.itemId,
-    cursor: TranscriptCursorSchema.make(row.cursor),
-    channel: row.channel,
-    recordedAt: row.recordedAt,
-  };
-  switch (row.kind) {
-    case "OwnerText":
-    case "BillyText": {
-      return {
-        _tag: row.kind,
-        ...fields,
-        channelMessageId: row.channelMessageId,
-        text: row.text,
-        ...repliedToOf(row, quotes),
-      };
-    }
-    case "BillyDocument": {
-      return {
-        _tag: row.kind,
-        ...fields,
-        channelMessageId: row.channelMessageId,
-        filename: row.filename ?? "",
-      };
-    }
-    case "BillyReaction": {
-      return {
-        _tag: row.kind,
-        ...fields,
-        reactsToChannelMessageId: row.channelMessageId,
-        emoji: row.text,
-      };
-    }
-    case "BillyOwnerProofLink": {
-      return {
-        _tag: row.kind,
-        ...fields,
-        channelMessageId: row.channelMessageId,
-        label: row.text,
-        edgePath: OwnerProofEdgePathSchema.make(row.edgePath ?? ""),
-      };
-    }
-    default: {
-      return row.kind satisfies never;
-    }
-  }
-};
-
 export interface TranscriptPage {
   readonly items: readonly TranscriptItem[];
   readonly hasMore: boolean;
 }
-
-const quotedOf = (row: {
-  readonly kind: ItemRow["kind"];
-  readonly excerpt: string;
-  readonly filename: string | null;
-}): QuotedMessage => ({
-  from: row.kind === "OwnerText" ? "Owner" : "Billy",
-  excerpt: row.kind === "BillyDocument" ? (row.filename ?? "") : row.excerpt,
-});
 
 const makeDisplayTranscript = Effect.gen(
   function* makeDisplayTranscriptEffect() {
@@ -319,6 +220,57 @@ const makeDisplayTranscript = Effect.gen(
           : { channelMessageId: link.channelMessageId }),
       });
 
+    const appendBillyApprovals = (
+      channel: ChannelName,
+      text: string,
+      approvals: readonly ShownApproval[]
+    ) =>
+      database.transaction(() =>
+        Effect.gen(function* appendBillyApprovalsEffect() {
+          const textItem =
+            text.trim().length === 0
+              ? Option.none()
+              : Option.some(yield* appendBillyText(channel, text));
+          const approvalsItem = yield* append({
+            kind: "BillyApprovals",
+            channel,
+            text: approvalsText(approvals),
+          });
+          return { textItem, approvalsItem };
+        })
+      );
+
+    const editBillyApprovals = (
+      itemId: string,
+      approvals: readonly ShownApproval[]
+    ) =>
+      database.transaction(() =>
+        Effect.gen(function* editBillyApprovalsEffect() {
+          const text = approvalsText(approvals);
+          const [edited] = yield* database
+            .update(displayTranscriptItems)
+            .set({ text })
+            .where(
+              and(
+                eq(displayTranscriptItems.itemId, itemId),
+                eq(displayTranscriptItems.kind, "BillyApprovals")
+              )
+            )
+            .returning();
+          if (edited === undefined) {
+            return Option.none<TranscriptItem>();
+          }
+          return Option.some(
+            yield* append({
+              kind: "ApprovalsEdited",
+              channel: edited.channel,
+              channelMessageId: itemId,
+              text,
+            })
+          );
+        })
+      );
+
     const olderPage = (before?: number) =>
       database
         .select(listedColumns)
@@ -354,20 +306,23 @@ const makeDisplayTranscript = Effect.gen(
       }
     };
 
-    const appTextOfTurn = (eventId: string) =>
+    const appSendOfTurn = (eventId: string) =>
       database
-        .select()
-        .from(displayTranscriptItems)
+        .select(listedColumns)
+        .from(items)
         .where(
           and(
-            eq(displayTranscriptItems.eventId, eventId),
-            eq(displayTranscriptItems.channel, "app"),
-            eq(displayTranscriptItems.kind, "BillyText")
+            eq(items.eventId, eventId),
+            eq(items.channel, "app"),
+            inArray(items.kind, ["BillyText", "BillyApprovals"])
           )
         )
-        .orderBy(desc(displayTranscriptItems.cursor))
+        .orderBy(desc(items.cursor))
         .limit(1)
-        .pipe(Effect.map((rows) => Option.fromUndefinedOr(rows.at(0))));
+        .pipe(
+          Effect.flatMap(withQuotes),
+          Effect.map((found) => Option.fromUndefinedOr(found.at(0)))
+        );
 
     const document = (itemId: string) =>
       database
@@ -411,9 +366,11 @@ const makeDisplayTranscript = Effect.gen(
       appendBillyReaction,
       appendOwnerProofLink,
       appendBillyDocument,
+      appendBillyApprovals,
+      editBillyApprovals,
       page,
       document,
-      appTextOfTurn,
+      appSendOfTurn,
     };
   }
 );

@@ -5,6 +5,7 @@ import type {
   PageRead,
   RepliedTo,
   SendTextFrame,
+  ShownApproval,
   TranscriptCursor,
   TranscriptItem,
 } from "@repo/contracts/transcript";
@@ -266,7 +267,20 @@ export const separatorText = (at: Date, now: Date) => {
   return `${at.getDate()}.${twoDigits(at.getMonth() + 1)}.${at.getFullYear()} ${time}`;
 };
 
-type ShownItem = Exclude<TranscriptItem, { _tag: "BillyReaction" }>;
+type ShownItem = Exclude<
+  TranscriptItem,
+  { _tag: "BillyReaction" | "BillyApprovals" | "ApprovalsEdited" }
+>;
+
+export const editedApprovalsOf = (items: readonly TranscriptItem[]) => {
+  const edited = new Map<string, readonly ShownApproval[]>();
+  for (const item of items) {
+    if (item._tag === "ApprovalsEdited") {
+      edited.set(item.editsItemId, item.approvals);
+    }
+  }
+  return edited;
+};
 
 export const earlierMessageText = "Earlier message";
 
@@ -373,10 +387,11 @@ export const chatEntriesOf = (
 ): ChatEntry[] => {
   const entries: ChatEntry[] = [];
   const reactions = reactionsOf(state.items);
+  const editedApprovals = editedApprovalsOf(state.items);
   let previousAt: number | undefined;
   let unreadShown = false;
   for (const item of state.items) {
-    if (item._tag === "BillyReaction") {
+    if (item._tag === "BillyReaction" || item._tag === "ApprovalsEdited") {
       continue;
     }
     if (!unreadShown && isUnreadItem(item, unreadAfter)) {
@@ -396,10 +411,16 @@ export const chatEntriesOf = (
     }
     previousAt = at.getTime();
     entries.push(
-      messageOf(
-        item,
-        reactions.get(reactionKeyOf(item.channel, item.channelMessageId))
-      )
+      item._tag === "BillyApprovals"
+        ? {
+            kind: "approvals",
+            id: item.itemId,
+            approvals: editedApprovals.get(item.itemId) ?? item.approvals,
+          }
+        : messageOf(
+            item,
+            reactions.get(reactionKeyOf(item.channel, item.channelMessageId))
+          )
     );
   }
   for (const { clientMessageId, text, replyTarget } of state.pending) {

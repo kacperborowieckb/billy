@@ -6,7 +6,8 @@
     "./pairing": "./src/pairing.ts",
     "./device-socket": "./src/device-socket.ts",
     "./transcript": "./src/transcript.ts",
-    "./owner-proof": "./src/owner-proof.ts"
+    "./owner-proof": "./src/owner-proof.ts",
+    "./approval": "./src/approval.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",

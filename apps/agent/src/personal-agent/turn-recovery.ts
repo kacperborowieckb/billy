@@ -1,12 +1,15 @@
+import type { TranscriptItem } from "@repo/contracts/transcript";
 import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { CostLimitWindow } from "../cost-limit/cost-limit-setting.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalEntry } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { AgentStorage } from "./agent-storage.ts";
 import { burstInputs, newestEventOf, trustLevelOfBurst } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { sendReaction } from "./delivery-reaction.ts";
@@ -216,8 +219,40 @@ const sendMayBeStored: ReadonlySet<DeliveryState["_tag"]> = new Set([
   "FailedNoticeUnconfirmed",
 ]);
 
-const deliveryWithStoredAppText = Effect.fnUntraced(
-  function* deliveryWithStoredAppText(event: InboxEvent) {
+const recordStoredAppSend = Effect.fnUntraced(function* recordStoredAppSend(
+  event: InboxEvent,
+  stored: TranscriptItem
+) {
+  const journal = yield* Journal;
+  const pendingApprovals = yield* PendingApprovals;
+  const { database } = yield* AgentStorage;
+  const replySent = journal.append({
+    _tag: "ReplySent",
+    eventId: event.eventId,
+    channelMessageId: stored.itemId,
+  });
+  if (stored._tag !== "BillyApprovals") {
+    yield* replySent;
+    return;
+  }
+  yield* database.transaction(() =>
+    replySent.pipe(
+      Effect.andThen(
+        pendingApprovals.openDrafts({
+          turnEventId: event.eventId,
+          channel: appChannelName,
+          approvalMessages: stored.approvals.map(({ pendingApprovalId }) => ({
+            pendingApprovalId,
+            channelMessageId: stored.itemId,
+          })),
+        })
+      )
+    )
+  );
+});
+
+const deliveryWithStoredAppSend = Effect.fnUntraced(
+  function* deliveryWithStoredAppSend(event: InboxEvent) {
     const journal = yield* Journal;
     const entries = yield* journal.readForEvent(event.eventId);
     const state = deliveryStateOfEntries(entries);
@@ -225,15 +260,11 @@ const deliveryWithStoredAppText = Effect.fnUntraced(
       return { entries, state };
     }
     const transcript = yield* DisplayTranscript;
-    const stored = yield* transcript.appTextOfTurn(event.eventId);
+    const stored = yield* transcript.appSendOfTurn(event.eventId);
     if (Option.isNone(stored)) {
       return { entries, state };
     }
-    yield* journal.append({
-      _tag: "ReplySent",
-      eventId: event.eventId,
-      channelMessageId: stored.value.itemId,
-    });
+    yield* recordStoredAppSend(event, stored.value);
     const settled = yield* journal.readForEvent(event.eventId);
     return { entries: settled, state: deliveryStateOfEntries(settled) };
   }
@@ -246,7 +277,7 @@ export const settleFromJournal = Effect.fnUntraced(function* settleFromJournal<
   event: InboxEvent,
   recovery: Recovery<UnsentRequirements, NoticeRequirements>
 ) {
-  const { entries, state } = yield* deliveryWithStoredAppText(event);
+  const { entries, state } = yield* deliveryWithStoredAppSend(event);
 
   yield* settleDrafts(event, state, recovery.keepsDraftsOfToolCalls);
   if (state._tag !== "Unsent") {

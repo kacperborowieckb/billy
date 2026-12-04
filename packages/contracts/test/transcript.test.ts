@@ -207,3 +207,74 @@ test("a Typing frame can carry the cursor that it follows", () => {
     )
   );
 });
+
+test("Approval items and press frames read back, and a press needs a UUID v7 and a known answer", () => {
+  const pressId = clientMessageIdOf(Date.now(), randomOf(9));
+  const approval = {
+    pendingApprovalId: "abcdefghijkl",
+    summary: "Set a Reminder",
+    serverQuestion: { line: "Which list?", choiceLabels: ["Home"] },
+    status: "Declined",
+  };
+  const server = [
+    { _tag: "PressStored", pressId },
+    { _tag: "PressAnswered", pressId, notice: "This expired" },
+    {
+      _tag: "Page",
+      read: { _tag: "ReadNewest" },
+      items: [
+        {
+          _tag: "BillyApprovals",
+          itemId: "i1",
+          cursor: 1,
+          channel: "app",
+          recordedAt: "2026-12-04T09:00:00.000Z",
+          approvals: [{ ...approval, isBatch: true }],
+        },
+        {
+          _tag: "ApprovalsEdited",
+          itemId: "i2",
+          cursor: 2,
+          channel: "app",
+          recordedAt: "2026-12-04T09:01:00.000Z",
+          editsItemId: "i1",
+          approvals: [approval],
+        },
+      ],
+      hasMore: false,
+    },
+  ];
+  for (const frame of server) {
+    assert.deepEqual(
+      Option.getOrUndefined(serverFrameOfText(JSON.stringify(frame))),
+      frame
+    );
+  }
+  const press = {
+    _tag: "PressApproval",
+    pressId,
+    itemId: "i1",
+    pendingApprovalId: "abcdefghijkl",
+    answer: "choose",
+    choice: 0,
+  };
+  const pressOf = (frame: object) =>
+    clientFrameOfText(JSON.stringify({ ...press, ...frame }));
+
+  assert.deepEqual(Option.getOrUndefined(pressOf({})), press);
+  assert.ok(
+    Option.isSome(
+      clientFrameOfText(
+        JSON.stringify({
+          _tag: "ShowApprovalDetails",
+          pressId,
+          pendingApprovalId: "abcdefghijkl",
+        })
+      )
+    )
+  );
+  assert.ok(Option.isNone(pressOf({ pressId: "press-1" })));
+  assert.ok(Option.isNone(pressOf({ answer: "maybe" })));
+  assert.ok(Option.isNone(pressOf({ choice: -1 })));
+  assert.ok(Option.isNone(pressOf({ choice: 1.5 })));
+});

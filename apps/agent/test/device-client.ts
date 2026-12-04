@@ -1,3 +1,7 @@
+import type {
+  PressApprovalFrame,
+  ShowApprovalDetailsFrame,
+} from "@repo/contracts/approval";
 import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
 import {
   clientFrameText,
@@ -124,7 +128,38 @@ export const deviceClient = async (ownerId: string) => {
     );
   };
 
-  return { device, socket, frames, sendText, read, readDocument };
+  const press = (frame: Omit<PressApprovalFrame, "_tag">) => {
+    const after = frames.length;
+    send({ _tag: "PressApproval", ...frame });
+    return nextFrameWhere(
+      (stored): stored is Extract<ServerFrame, { _tag: "PressStored" }> =>
+        stored._tag === "PressStored" && stored.pressId === frame.pressId,
+      after
+    );
+  };
+
+  const showDetails = (frame: Omit<ShowApprovalDetailsFrame, "_tag">) => {
+    send({ _tag: "ShowApprovalDetails", ...frame });
+  };
+
+  const pressAnswerOf = (pressId: string) =>
+    nextFrameWhere(
+      (answered): answered is Extract<ServerFrame, { _tag: "PressAnswered" }> =>
+        answered._tag === "PressAnswered" && answered.pressId === pressId,
+      0
+    );
+
+  return {
+    device,
+    socket,
+    frames,
+    sendText,
+    read,
+    readDocument,
+    press,
+    showDetails,
+    pressAnswerOf,
+  };
 };
 
 export const shownOf = (items: readonly TranscriptItem[]) =>
@@ -138,6 +173,14 @@ export const shownOf = (items: readonly TranscriptItem[]) =>
       }
       case "BillyOwnerProofLink": {
         return [item._tag, item.channel, item.label, item.edgePath];
+      }
+      case "BillyApprovals":
+      case "ApprovalsEdited": {
+        return [
+          item._tag,
+          item.channel,
+          item.approvals.map(({ summary, status }) => [summary, status]),
+        ];
       }
       default: {
         return [item._tag, item.channel, item.text];

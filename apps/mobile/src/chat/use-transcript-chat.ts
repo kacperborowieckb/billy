@@ -16,6 +16,14 @@ import {
 } from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
+import {
+  noPresses,
+  unstoredPresses,
+  withPress,
+  withPressAnswered,
+  withPressStored,
+} from "./approval-state";
+import type { ApprovalPresses, NewPress, PressAction } from "./approval-state";
 import type { ReplyTarget } from "./messages";
 import type { PhoneCache } from "./phone-cache";
 import {
@@ -127,6 +135,8 @@ export const useTranscriptChat = (
   const [state, setState] = useState<TranscriptState>(emptyTranscript);
   const current = useRef<TranscriptState>(state);
   const syncGate = useRef<SyncGate>(idleSync);
+  const [presses, setPresses] = useState<ApprovalPresses>(noPresses);
+  const currentPresses = useRef<ApprovalPresses>(noPresses);
   const typing = useTypingSignal();
   const documentWaiters = useRef(
     new Map<string, (document: DocumentFrame | undefined) => void>()
@@ -175,6 +185,43 @@ export const useTranscriptChat = (
     current.current = change(before);
     keepInCache(before, current.current);
     setState(current.current);
+  };
+
+  const updatePresses = (
+    change: (presses: ApprovalPresses) => ApprovalPresses
+  ) => {
+    currentPresses.current = change(currentPresses.current);
+    setPresses(currentPresses.current);
+  };
+
+  const sendPress = ({
+    pressId,
+    itemId,
+    pendingApprovalId,
+    action,
+  }: NewPress) => {
+    socket.send({
+      _tag: "PressApproval",
+      pressId,
+      itemId,
+      pendingApprovalId,
+      answer: action.answer,
+      ...(action.choice === undefined ? {} : { choice: action.choice }),
+    });
+  };
+
+  const showApprovalDetails = (pendingApprovalId: string) => {
+    socket.send({
+      _tag: "ShowApprovalDetails",
+      pressId: newClientMessageId(),
+      pendingApprovalId,
+    });
+  };
+
+  const sendUnstoredPresses = () => {
+    for (const press of unstoredPresses(currentPresses.current)) {
+      sendPress(press);
+    }
   };
 
   const sendUnstoredTexts = () => {
@@ -234,6 +281,7 @@ export const useTranscriptChat = (
         syncGate.current = idleSync;
         requestSync();
         sendUnstoredTexts();
+        sendUnstoredPresses();
         break;
       }
       case "TranscriptChanged": {
@@ -260,6 +308,16 @@ export const useTranscriptChat = (
       }
       case "NoDocument": {
         settleDocument(frame.itemId);
+        break;
+      }
+      case "PressStored": {
+        updatePresses((shown) => withPressStored(shown, frame.pressId));
+        break;
+      }
+      case "PressAnswered": {
+        updatePresses((shown) =>
+          withPressAnswered(shown, frame.pressId, frame.notice)
+        );
         break;
       }
       case "Pong": {
@@ -306,6 +364,21 @@ export const useTranscriptChat = (
     socket.send(sendTextFrameOf(pendingText));
   };
 
+  const pressApproval = (
+    itemId: string,
+    pendingApprovalId: string,
+    action: PressAction
+  ) => {
+    const press = {
+      pressId: newClientMessageId(),
+      itemId,
+      pendingApprovalId,
+      action,
+    };
+    updatePresses((shown) => withPress(shown, press));
+    sendPress(press);
+  };
+
   const readOlder = () => {
     const pageRead = olderRead(current.current);
     if (pageRead !== undefined && socket.send(pageRead)) {
@@ -335,7 +408,10 @@ export const useTranscriptChat = (
     transcript: state,
     unreadAfter: readMarker.marker.unreadAfter,
     isTyping: typing.isTyping,
+    presses,
     sendText,
+    pressApproval,
+    showApprovalDetails,
     readOlder,
     readDocument,
   };
