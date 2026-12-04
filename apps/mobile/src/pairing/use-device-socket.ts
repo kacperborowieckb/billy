@@ -41,7 +41,7 @@ const openSocket = (pairing: Pairing) =>
   });
 
 export const useDeviceSocket = (
-  pairing: Pairing,
+  pairing: Pairing | undefined,
   onFrame: (frame: ServerFrame) => void
 ) => {
   const [status, setStatus] = useState<SocketStatus>("connecting");
@@ -58,6 +58,9 @@ export const useDeviceSocket = (
   }, []);
 
   useEffect(() => {
+    if (pairing === undefined) {
+      return;
+    }
     let socket: WebSocket | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;

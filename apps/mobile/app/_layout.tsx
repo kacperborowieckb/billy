@@ -4,6 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { Appearance, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { ChatProvider } from "../src/chat/chat-provider";
 import { PairingProvider } from "../src/pairing/pairing-provider";
 import { tokens, useColors } from "../src/theme/theme";
 
@@ -27,40 +28,48 @@ export default function RootLayout() {
   const colors = useColors();
   return (
     <PairingProvider>
-      <KeyboardProvider>
-        <StatusBar style="auto" />
-        <Stack
-          screenOptions={{
-            headerTitle: "Billy",
-            contentStyle: { backgroundColor: colors.surface },
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerRight: HeaderLinks }} />
-          <Stack.Screen
-            name="connect"
-            options={{ headerTitle: "Connect to Billy", gestureEnabled: false }}
-          />
-          <Stack.Screen name="lab" options={{ headerTitle: "Future ideas" }} />
-          <Stack.Screen
-            name="detail"
-            options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: [0.4, 0.8],
-              sheetGrabberVisible: true,
-              headerShown: false,
+      <ChatProvider>
+        <KeyboardProvider>
+          <StatusBar style="auto" />
+          <Stack
+            screenOptions={{
+              headerTitle: "Billy",
+              contentStyle: { backgroundColor: colors.surface },
             }}
-          />
-          <Stack.Screen
-            name="talk"
-            options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: [0.55],
-              sheetGrabberVisible: true,
-              headerShown: false,
-            }}
-          />
-        </Stack>
-      </KeyboardProvider>
+          >
+            <Stack.Screen name="index" options={{ headerRight: HeaderLinks }} />
+            <Stack.Screen
+              name="connect"
+              options={{
+                headerTitle: "Connect to Billy",
+                gestureEnabled: false,
+              }}
+            />
+            <Stack.Screen
+              name="lab"
+              options={{ headerTitle: "Future ideas" }}
+            />
+            <Stack.Screen
+              name="detail"
+              options={{
+                presentation: "formSheet",
+                sheetAllowedDetents: [0.4, 0.8],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen
+              name="talk"
+              options={{
+                presentation: "formSheet",
+                sheetAllowedDetents: [0.55],
+                sheetGrabberVisible: true,
+                headerShown: false,
+              }}
+            />
+          </Stack>
+        </KeyboardProvider>
+      </ChatProvider>
     </PairingProvider>
   );
 }

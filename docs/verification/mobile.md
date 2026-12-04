@@ -22,7 +22,22 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - A document shows as a file item with its item id.
   - The Owner can reply only to a message of the app, the `SendText` frame names the replied-to id, and the faded sent text shows the quote.
 - `test/source.test.mjs` checks that an opened document is one temporary file in the cache folder, deleted by the next open and when the chat starts.
-- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file.
+- `test/phone-cache.test.mjs` runs the phone cache on `node:sqlite`:
+  - A reopened app syncs after its stored cursor. It sends its outbox again with the same client message id.
+  - A text with `TextStored` is not sent again after a restart.
+  - Items older than 90 days are dropped. A scroll up then reads before the oldest kept item.
+  - An older page that a scroll up read is not kept when it is older than 90 days.
+  - The start of the transcript stays known while its first item is in the cache.
+  - An Owner with only the app sees no Telegram line at the start, also offline after a restart.
+  - An outbox text keeps its reply target after a restart, and its `SendText` names the replied-to id.
+  - A cache of another Device is cleared. A cache that cannot open leaves the chat in memory.
+- `test/read-marker.test.mjs` checks the unread line and the banner:
+  - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
+  - An opening with nothing new shows no line, also for a later message.
+  - The Owner's own app texts and Billy's reactions are not unread. An Owner text from Telegram is unread.
+  - A text from the Owner removes the line. The read cursor only moves forward.
+  - The banner names only new texts from Billy after the newest item. The first page and older pages show no banner.
+- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file, and `src/chat/phone-cache-database.ts`, which opens the SQLite database of the phone cache and keeps no secret.
 
 The tests use only the checked-in files and need no credentials or network access.
 
@@ -43,7 +58,10 @@ Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)
 - A text in the app shows faded until the next sync brings its stored item, then normal. "Billy is typing…" shows while the Turn runs, and Billy's answer then shows in the app.
 - A text from Telegram to the same Owner gets its answer in Telegram, and the app shows both Turns in order, the Telegram Turn under the app Turn.
 - The top of the chat shows "Earlier messages are in Telegram" when the whole transcript is loaded and the Owner has written in Telegram. For an Owner with only the app (`pnpm control owner add` with no `--telegram-user`), the line does not show. With more than 30 items, a scroll to the top loads the older page.
-- While the line shows "Offline, trying again", the Composer shows no Send button.
+- Offline (airplane mode, or the Worker stopped): the chat still shows its history after an app restart. A text sent offline shows faded. When the network comes back, it sends once and gets one answer.
+- Send a text offline, close the app, and open it again. The text sends after the connect.
+- With the app closed, send a Telegram text to the same Owner. Open the app: the Telegram Turn shows under the "Unread" line.
+- On the lab screen, send a Telegram text: the banner "Billy wrote" shows the answer, and a tap opens the chat.
 
 Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#owner-proof-link-in-the-app)) with the same local Worker:
 

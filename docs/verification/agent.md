@@ -141,6 +141,7 @@
   - A quote comes only from the same Channel, and a long text is cut to 200 characters.
   - A document of the app adapter shows in a page with its file name and without its text; `ReadDocument` answers with the text, and an unknown item id answers `NoDocument`.
   - The Telegram recorder stores a confirmed document and no failed one, and a Telegram reply to the document quotes its file name.
+- `test/missed-messages.test.ts`: a Device that read up to its app answer closes its socket; then the Brief fires and goes to Telegram. A new socket that reads after the stored cursor gets that Proactive Message as one Telegram Billy text, with no more pages ([Mobile Channel](../areas/mobile-channel.md#the-app-chat)).
 - `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
 - `test/storage-manifest.test.ts` fails for the table until its manifest entry exists.

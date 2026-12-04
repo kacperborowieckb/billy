@@ -76,4 +76,9 @@ export interface TimeSeparator {
   text: string;
 }
 
-export type ChatEntry = ChatMessage | TimeSeparator;
+export interface UnreadLine {
+  kind: "unread";
+  id: string;
+}
+
+export type ChatEntry = ChatMessage | TimeSeparator | UnreadLine;

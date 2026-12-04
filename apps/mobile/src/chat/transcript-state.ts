@@ -15,6 +15,7 @@ import type {
   MessageQuote,
   ReplyTarget,
 } from "./messages";
+import { isUnreadItem } from "./read-marker.ts";
 
 export interface PendingText {
   readonly clientMessageId: ClientMessageId;
@@ -38,6 +39,33 @@ export const emptyTranscript: TranscriptState = {
   readingOlder: false,
   earlierMessagesInTelegram: true,
 };
+
+export interface CachedTranscript {
+  readonly items: readonly TranscriptItem[];
+  readonly pending: readonly PendingText[];
+  readonly reachedStart: boolean;
+  readonly earlierMessagesInTelegram: boolean;
+}
+
+const olderStateOf = ({ items, reachedStart }: CachedTranscript) => {
+  if (reachedStart) {
+    return false;
+  }
+  return items.length > 0 ? true : undefined;
+};
+
+export const transcriptOfCache = (
+  cache: CachedTranscript
+): TranscriptState => ({
+  items: cache.items,
+  pending: cache.pending,
+  hasOlder: olderStateOf(cache),
+  readingOlder: false,
+  earlierMessagesInTelegram: cache.earlierMessagesInTelegram,
+});
+
+export const startCursorOf = (state: TranscriptState) =>
+  state.hasOlder === false ? state.items[0]?.cursor : undefined;
 
 const separatorGapMillis = 30 * 60 * 1000;
 
@@ -91,6 +119,17 @@ export const withPage = (
 
 export type NewPendingText = Omit<PendingText, "stored">;
 
+export const samePending = (
+  first: readonly PendingText[],
+  second: readonly PendingText[]
+) =>
+  first.length === second.length &&
+  first.every(
+    (text, index) =>
+      text.clientMessageId === second[index]?.clientMessageId &&
+      text.stored === second[index]?.stored
+  );
+
 export const withPendingText = (
   state: TranscriptState,
   pendingText: NewPendingText
@@ -139,6 +178,25 @@ export const withConnectionOpened = (
 });
 
 export const newestItem = (state: TranscriptState) => state.items.at(-1);
+
+export const unsentTexts = (state: TranscriptState): SendTextFrame[] =>
+  state.pending.filter(({ stored }) => !stored).map(sendTextFrameOf);
+
+export type BillyTextItem = Extract<TranscriptItem, { _tag: "BillyText" }>;
+
+export const newBillyTexts = (
+  state: TranscriptState,
+  page: PageFrame
+): BillyTextItem[] => {
+  const newest = newestItem(state);
+  if (newest === undefined || page.read._tag === "ReadBefore") {
+    return [];
+  }
+  return page.items.filter(
+    (item): item is BillyTextItem =>
+      item._tag === "BillyText" && item.cursor > newest.cursor
+  );
+};
 
 export const syncRead = (state: TranscriptState): PageRead => {
   const newest = newestItem(state);
@@ -310,14 +368,20 @@ const messageOf = (
 
 export const chatEntriesOf = (
   state: TranscriptState,
-  now: Date
+  now: Date,
+  unreadAfter?: TranscriptCursor
 ): ChatEntry[] => {
   const entries: ChatEntry[] = [];
   const reactions = reactionsOf(state.items);
   let previousAt: number | undefined;
+  let unreadShown = false;
   for (const item of state.items) {
     if (item._tag === "BillyReaction") {
       continue;
+    }
+    if (!unreadShown && isUnreadItem(item, unreadAfter)) {
+      unreadShown = true;
+      entries.push({ kind: "unread", id: `unread-${item.itemId}` });
     }
     const at = new Date(item.recordedAt);
     if (

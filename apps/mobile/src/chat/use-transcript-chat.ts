@@ -7,29 +7,51 @@ import type {
   TranscriptCursor,
 } from "@repo/contracts/transcript";
 import * as Crypto from "expo-crypto";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
 import type { ReplyTarget } from "./messages";
+import type { PhoneCache } from "./phone-cache";
 import {
-  emptyTranscript,
+  readMarkerOf,
+  withChatOpened,
+  withChatSeen,
+  withOwnerSent,
+  withSyncSettled,
+} from "./read-marker";
+import type { ReadMarker } from "./read-marker";
+import {
   answersTyping,
+  emptyTranscript,
   followUpRead,
   idleSync,
   isSyncRead,
-  syncDone,
-  syncWanted,
+  newBillyTexts,
+  newestItem,
   olderRead,
+  samePending,
+  syncDone,
   sendTextFrameOf,
   syncRead,
+  syncWanted,
+  transcriptOfCache,
+  startCursorOf,
+  unsentTexts,
+  withConnectionOpened,
   withOlderRead,
   withPage,
-  withConnectionOpened,
   withPendingText,
   withTextStored,
 } from "./transcript-state";
 import type {
   NewPendingText,
+  BillyTextItem,
   SyncGate,
   TranscriptState,
 } from "./transcript-state";
@@ -65,9 +87,45 @@ const useTypingSignal = () => {
   return { isTyping, show, stopWhenAnswered };
 };
 
-export const useTranscriptChat = (pairing: Pairing) => {
+const useReadMarker = (cache: PhoneCache | undefined) => {
+  const [marker, setMarker] = useState(() => readMarkerOf(undefined));
+  const current = useRef(marker);
+
+  const update = useCallback(
+    (change: (readMarker: ReadMarker) => ReadMarker) => {
+      const next = change(current.current);
+      if (
+        next.readCursor !== undefined &&
+        next.readCursor !== current.current.readCursor
+      ) {
+        cache?.keepReadCursor(next.readCursor);
+      }
+      current.current = next;
+      setMarker(next);
+    },
+    [cache]
+  );
+
+  const start = useCallback((opened: PhoneCache) => {
+    current.current = readMarkerOf(opened.opened.readCursor);
+    setMarker(current.current);
+  }, []);
+
+  return { marker, update, start };
+};
+
+interface ChatSurroundings {
+  readonly chatVisible: boolean;
+  readonly onBillyWrote: (item: BillyTextItem) => void;
+}
+
+export const useTranscriptChat = (
+  pairing: Pairing | undefined,
+  cache: PhoneCache | undefined,
+  { chatVisible, onBillyWrote }: ChatSurroundings
+) => {
   const [state, setState] = useState<TranscriptState>(emptyTranscript);
-  const current = useRef<TranscriptState>(emptyTranscript);
+  const current = useRef<TranscriptState>(state);
   const syncGate = useRef<SyncGate>(idleSync);
   const typing = useTypingSignal();
   const documentWaiters = useRef(
@@ -78,17 +136,50 @@ export const useTranscriptChat = (pairing: Pairing) => {
     documentWaiters.current.get(itemId)?.(document);
     documentWaiters.current.delete(itemId);
   };
+  const readMarker = useReadMarker(cache);
+  const [startedCache, setStartedCache] = useState<PhoneCache | undefined>(
+    undefined
+  );
+  const isReady = cache !== undefined && startedCache === cache;
+  const chatSeen = isReady && chatVisible;
+  const wasSeen = useRef(false);
+  const newestCursor = newestItem(state)?.cursor;
+
+  useEffect(() => {
+    if (cache === undefined) {
+      return;
+    }
+    current.current = transcriptOfCache(cache.opened.transcript);
+    syncGate.current = idleSync;
+    setState(current.current);
+    readMarker.start(cache);
+    wasSeen.current = false;
+    setStartedCache(cache);
+  }, [cache, readMarker.start]);
+
+  const keepInCache = (before: TranscriptState, after: TranscriptState) => {
+    if (!samePending(before.pending, after.pending)) {
+      cache?.keepOutbox(after.pending);
+    }
+    if (before.earlierMessagesInTelegram !== after.earlierMessagesInTelegram) {
+      cache?.keepEarlierMessagesInTelegram(after.earlierMessagesInTelegram);
+    }
+    const start = startCursorOf(after);
+    if (start !== undefined && start !== startCursorOf(before)) {
+      cache?.keepTranscriptStart(start);
+    }
+  };
 
   const update = (change: (transcript: TranscriptState) => TranscriptState) => {
-    current.current = change(current.current);
+    const before = current.current;
+    current.current = change(before);
+    keepInCache(before, current.current);
     setState(current.current);
   };
 
   const sendUnstoredTexts = () => {
-    for (const pendingText of current.current.pending) {
-      if (!pendingText.stored) {
-        socket.send(sendTextFrameOf(pendingText));
-      }
+    for (const frame of unsentTexts(current.current)) {
+      socket.send(frame);
     }
   };
 
@@ -116,6 +207,23 @@ export const useTranscriptChat = (pairing: Pairing) => {
     syncGate.current = gate;
     if (sendsAgain) {
       sendSyncRead(syncRead(current.current));
+      return;
+    }
+    readMarker.update((marker) =>
+      withSyncSettled(marker, current.current.items)
+    );
+  };
+
+  const takePage = (page: PageFrame) => {
+    const billyWrote = newBillyTexts(current.current, page).at(-1);
+    cache?.keepItems(page.items);
+    update((transcript) => withPage(transcript, page));
+    typing.stopWhenAnswered(page);
+    if (billyWrote !== undefined) {
+      onBillyWrote(billyWrote);
+    }
+    if (isSyncRead(page.read)) {
+      continueSync(page);
     }
   };
 
@@ -133,11 +241,7 @@ export const useTranscriptChat = (pairing: Pairing) => {
         break;
       }
       case "Page": {
-        update((transcript) => withPage(transcript, frame));
-        typing.stopWhenAnswered(frame);
-        if (isSyncRead(frame.read)) {
-          continueSync(frame);
-        }
+        takePage(frame);
         break;
       }
       case "TextStored": {
@@ -167,7 +271,29 @@ export const useTranscriptChat = (pairing: Pairing) => {
     }
   };
 
-  const socket = useDeviceSocket(pairing, answerFrame);
+  const socket = useDeviceSocket(isReady ? pairing : undefined, answerFrame);
+
+  const openChat = useEffectEvent(() => {
+    readMarker.update(withChatOpened);
+    if (syncGate.current === idleSync && socket.status !== "connecting") {
+      readMarker.update((marker) =>
+        withSyncSettled(marker, current.current.items)
+      );
+    }
+  });
+
+  useEffect(() => {
+    if (chatSeen && !wasSeen.current) {
+      openChat();
+    }
+    wasSeen.current = chatSeen;
+  }, [chatSeen]);
+
+  useEffect(() => {
+    if (chatSeen) {
+      readMarker.update((marker) => withChatSeen(marker, newestCursor));
+    }
+  }, [chatSeen, newestCursor, readMarker.update]);
 
   const sendText = (text: string, replyTarget?: ReplyTarget) => {
     const pendingText: NewPendingText = {
@@ -176,6 +302,7 @@ export const useTranscriptChat = (pairing: Pairing) => {
       ...(replyTarget === undefined ? {} : { replyTarget }),
     };
     update((transcript) => withPendingText(transcript, pendingText));
+    readMarker.update(withOwnerSent);
     socket.send(sendTextFrameOf(pendingText));
   };
 
@@ -203,11 +330,15 @@ export const useTranscriptChat = (pairing: Pairing) => {
   };
 
   return {
+    isReady,
     status: socket.status,
     transcript: state,
+    unreadAfter: readMarker.marker.unreadAfter,
     isTyping: typing.isTyping,
     sendText,
     readOlder,
     readDocument,
   };
 };
+
+export type TranscriptChat = ReturnType<typeof useTranscriptChat>;
