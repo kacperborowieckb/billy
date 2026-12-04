@@ -1041,7 +1041,7 @@
         "Its chat screen shows Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, with a fixed conversation.",
         "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
         "The pair route takes a billy://pair link: with no pairing it opens Connect to Billy, which pairs with the link at once; a paired app ignores the link.",
-        "pnpm --filter @repo/mobile map writes the Feature Map of the Expo Router routes (docs/verification/mobile-feature-map.md), and verify runs map --check."
+        "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check."
       ],
       "roots": ["apps/mobile"],
       "docs": [
