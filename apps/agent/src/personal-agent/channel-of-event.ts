@@ -1,6 +1,9 @@
 import { Effect, Option } from "effect";
 
-import { defaultPrimaryChannelAmong } from "../channels/channel-name.ts";
+import {
+  defaultPrimaryChannel,
+  defaultPrimaryChannelAmong,
+} from "../channels/channel-name.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import { Channel } from "../channels/channel.ts";
 import { Channels } from "../channels/channels.ts";
@@ -25,8 +28,14 @@ const primaryChannel = Effect.gen(function* primaryChannelEffect() {
     return chosen.value;
   }
   const conversations = yield* OwnerChannelConversation;
-  return defaultPrimaryChannelAmong(
-    yield* conversations.channelsWithConversation
+  return yield* conversations.channelsWithConversation.pipe(
+    Effect.map(defaultPrimaryChannelAmong),
+    Effect.catchCause((cause) =>
+      Effect.logError(
+        "The Channel conversations were not read, so the Primary Channel is the default",
+        cause
+      ).pipe(Effect.as(defaultPrimaryChannel))
+    )
   );
 });
 
