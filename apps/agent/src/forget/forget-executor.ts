@@ -201,6 +201,11 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     scope: ForgetScope
   ) {
     const noteIds = JSON.stringify(scope.noteIds);
+    const planIds = JSON.stringify([
+      ...scope.noteIds,
+      ...scope.profileEntryIds,
+      ...scope.scheduleIds,
+    ]);
     const removed = [
       yield* countedDeletion("conversation_messages", sql`kind = 'summary'`),
       yield* countedDeletion("mcp_read_ids", sql`event_id IS NULL`),
@@ -212,7 +217,10 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         "notes_fts",
         sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
       ),
-      yield* countedDeletion("forget_plans", sql`forget_id = ${forgetId}`),
+      yield* countedDeletion(
+        "forget_plans",
+        sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`
+      ),
     ];
     return removed.filter(({ rows }) => rows > 0);
   });

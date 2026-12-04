@@ -175,6 +175,9 @@ afterEach(() => {
 describe("the Forget executor", () => {
   it("leaves no store with a forgotten id or its text, writes the Tombstone, and answers with a reply that names what stays", async () => {
     const { ownerId, falcon } = await seedFalcon(300_001);
+    await execute(ownerId, [
+      `INSERT INTO forget_plans (forget_id, pending_approval_id, plan_hash, plan, created_at) VALUES ('rejected-forget', 'rejected-approval', 'old-hash', '{"scope":{"noteIds":["${falcon}"]}}', '2026-12-01T10:00:00.000Z')`,
+    ]);
     const approval = await previewAndGetApproval(300_001, ownerId, falcon);
 
     const usesBefore = await rowsOf<{ total: number }>(
@@ -246,7 +249,7 @@ describe("the Forget executor", () => {
         );
     expect(counted("conversation_messages")).toBeGreaterThanOrEqual(2);
     expect(counted("mcp_read_ids")).toBe(2);
-    expect(counted("forget_plans")).toBe(1);
+    expect(counted("forget_plans")).toBe(2);
     expect(counted("trace_request_part_uses")).toBe(
       (usesBefore[0]?.total ?? 0) - (usesAfter[0]?.total ?? 0)
     );

@@ -106,7 +106,7 @@ const previewWith = (
       : [
           `- I cancel ${countOf(scope.pendingApprovalIds.length, "open Approval", "open Approvals")} and ${countOf(scope.pendingEventIds.length, "waiting message", "waiting messages")} that hold them.`,
         ]),
-    `In all: ${countOf(rowsWithTreatment(scope.storeRows, "delete"), "row", "rows")} deleted and ${countOf(rowsWithTreatment(scope.storeRows, "redact"), "row", "rows")} emptied.`,
+    `In all: ${countOf(rowsWithTreatment(scope.storeRows, "delete"), "row", "rows")} deleted and ${countOf(rowsWithTreatment(scope.storeRows, "redact"), "row", "rows")} emptied. I also delete the summary of the chat history. The next summary is written from what stays.`,
     "",
     "This stays:",
     ...forgetStaysLines,
