@@ -132,6 +132,30 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     return counted?.total ?? 0;
   });
 
+  const keepOnlyPickedRows = Effect.fnUntraced(function* keepOnlyPickedRows(
+    byStore: Map<string, Set<number>>,
+    scope: ForgetScope
+  ) {
+    const picked = [
+      { store: "notes", column: "note_id", ids: scope.noteIds },
+      {
+        store: "profile_entries",
+        column: "entry_id",
+        ids: scope.profileEntryIds,
+      },
+      { store: "schedules", column: "schedule_id", ids: scope.scheduleIds },
+    ];
+    for (const { store, column, ids } of picked) {
+      const found = byStore.get(store);
+      if (found !== undefined) {
+        const kept = yield* database.all<{ rowId: number }>(
+          sql`SELECT rowid AS rowId FROM ${sql.raw(store)} WHERE ${sql.raw(column)} IN (SELECT value FROM json_each(${JSON.stringify(ids)})) AND rowid IN (SELECT value FROM json_each(${JSON.stringify([...found])}))`
+        );
+        byStore.set(store, new Set(kept.map(({ rowId }) => rowId)));
+      }
+    }
+  });
+
   const applyTreatments = Effect.fnUntraced(function* applyTreatments(
     plan: ForgetPlan,
     scope: ForgetScope,
@@ -139,6 +163,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   ) {
     const previewRows = yield* previewRowsOf(plan);
     const byStore = mergedRows(scope, previewRows);
+    yield* keepOnlyPickedRows(byStore, scope);
     const inbox = byStore.get("inbox_events") ?? new Set<number>();
     for (const rowId of extraInboxRowIds) {
       inbox.add(rowId);

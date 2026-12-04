@@ -152,7 +152,8 @@ const applicationTables: readonly StorageEntry[] = [
       "redact",
       "pending_approval_id",
       "turn_event_id",
-      "frozen_input"
+      "frozen_input",
+      "proposal"
     ),
     export: exportRows,
   }),

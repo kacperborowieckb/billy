@@ -106,6 +106,7 @@ const seedFalcon = async (userId: number) => {
   const ownerId = await addOwner(userId);
   await keepNote(ownerId, falconText, "turn-capture");
   await keepNote(ownerId, "Buy milk", "turn-milk");
+  await keepNote(ownerId, "Captured while reading", "turn-read");
   const falcon = await noteIdOf(ownerId, falconText);
   await execute(ownerId, [
     conversationRow("turn-capture", "Remembered the Falcon budget"),
@@ -206,7 +207,7 @@ describe("the Forget executor", () => {
     expect(stored).not.toContain("peanuts");
     expect(stored).not.toContain("schedule-1");
     expect(stored).not.toContain("entry-1");
-    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(1);
+    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(2);
     scriptModel([
       { callTool: searchNotesToolName, input: { query: "Falcon" } },
       { say: "I do not know." },
@@ -284,7 +285,7 @@ describe("the Forget executor", () => {
     await tapApprove(300_002, approval);
     await waitForReplies(4);
 
-    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(2);
+    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(3);
     expect(
       await rowsOf(
         ownerId,
@@ -313,6 +314,7 @@ describe("the Forget executor", () => {
     await execute(ownerId, [
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change')`,
       conversationRow("turn-approval", "Falcon update asked"),
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, trust_level, state, created_at, expires_at, proposal) VALUES ('open-proposal', 'choice_proposal', 902, 'turn-unrelated-proposal', 'c3', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', '{"choices":[{"name":"Update","actions":[{"toolName":"update_note","summary":"s","quick":false,"frozenInput":{"noteId":"${falcon}"}}]}]}')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class, server_question) VALUES ('open-question', 'server_question', 901, 'turn-approval', 'c2', 'notion_update', '{"noteId":"${falcon}"}', 'Which Falcon page', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change', '{"catalogId":"notion","tool":"update","serviceName":"Notion","form":{"inputKey":"k","message":"Pick ${falcon}","field":"f","choices":[{"value":"${falcon}","label":"Falcon"}]},"sentArguments":{},"round":0}')`,
     ]);
     const approval = await previewAndGetApproval(300_003, ownerId, falcon);
@@ -337,6 +339,12 @@ describe("the Forget executor", () => {
     );
     expect(question?.server_question).not.toContain(falcon);
     expect(question?.server_question).not.toContain("Falcon");
+    const [proposal] = await rowsOf<{ state: string; proposal: string }>(
+      ownerId,
+      "SELECT state, proposal FROM pending_approvals WHERE pending_approval_id = 'open-proposal'"
+    );
+    expect(proposal?.state).toBe("withdrawn");
+    expect(proposal?.proposal).not.toContain(falcon);
   }, 20_000);
 
   it("cancels a pending message that holds a forgotten id, so it keeps no text", async () => {
