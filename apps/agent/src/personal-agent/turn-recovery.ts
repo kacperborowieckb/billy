@@ -2,6 +2,7 @@ import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import type { CostLimitWindow } from "../cost-limit/cost-limit-setting.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalEntry } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -66,6 +67,7 @@ const recordConversation = Effect.fnUntraced(function* recordConversation(
 interface SkippedScheduledTask {
   readonly dailyCostBudgetUsd?: number;
   readonly costSpentUsd?: number;
+  readonly ownerCostLimitWindow?: CostLimitWindow;
 }
 
 interface RecoveredTurn {

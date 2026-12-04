@@ -36,6 +36,20 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/operator/cost-limits",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads the Owner Cost Limit of one Owner (query ownerId). For the daily and the monthly window it gives the effective limit in USD or unlimited, its source (default or operator), the cost spent in the window, the start of the window, and the reset time. It holds no text of the Owner.",
+  },
+  {
+    method: "POST",
+    path: "/operator/cost-limits",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Sets the limit of one window for one Owner (JSON body ownerId, window, and limit as a USD number of 0 or more, unlimited, or null for the Behavior Config default) and answers with the same data as the read route. Only the Operator can change a limit.",
+  },
+  {
+    method: "GET",
     path: "/operator/traces/newest",
     access: "Operator token as Authorization: Bearer",
     purpose:

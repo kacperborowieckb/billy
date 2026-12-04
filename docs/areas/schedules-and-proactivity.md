@@ -144,6 +144,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - A tap on a Proposal after an unconfirmed send records the message as sent, so it counts ([proposals.md](proposals.md)).
 - **`proactive_message_budget` tool.** No input reads the value, with its source. `sends` changes it.
 - **Cost Budgets.** `scheduledTaskDailyCostBudgetUsd` and `proactiveDailyCostBudgetUsd` count only their own Model Task. Neither reads the other.
+- **Owner Cost Limit.** A separate daily and monthly cap on all Turns of an Owner sits outside these Budgets ([conversation-and-turns.md](conversation-and-turns.md#owner-cost-limit)). A Scheduled Task, a Proactive Turn, or the Brief that it stops makes no model call.
 - The default values are first guesses. The Operator can change them in the Behavior Config.
 
 ## Onboarding

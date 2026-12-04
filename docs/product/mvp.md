@@ -37,7 +37,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 - `apps/agent`: one Cloudflare Worker with the Edge, the Directory, the Personal Agent Durable Object, the MCP Hub, and the Telegram Channel.
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
-- A cost limit for each Owner that covers all Turns, not only background work, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561)).
+- A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0089](../decisions/0089-owner-cost-limit.md)).
 - Onboarding: goals and habits, daily rhythm, connected services, and the Identity Preset.
 - Capture of text and links only.
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.

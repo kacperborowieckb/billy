@@ -25,5 +25,6 @@ export const collectedUsageLedger = (collected: Usage[]) =>
     read: Effect.succeed([]),
     tokensSpent: () => Effect.succeed(0),
     costSpentUsd: () => Effect.succeed(0),
+    ownerCostSpentUsd: () => Effect.succeed(0),
     stepsAfterEvent: () => Effect.succeed([]),
   });

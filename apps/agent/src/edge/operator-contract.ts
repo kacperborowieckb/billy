@@ -1,5 +1,9 @@
 import { Schema } from "effect";
 
+import {
+  costLimitWindows,
+  LimitSettingSchema,
+} from "../cost-limit/cost-limit-setting.ts";
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
   failedTurnKinds,
@@ -148,3 +152,30 @@ export const DeliveryOfOwnerMessageSchema = Schema.Struct({
 });
 
 export type DeliveryOfOwnerMessage = typeof DeliveryOfOwnerMessageSchema.Type;
+
+export const ReadCostLimitsRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+export const SetCostLimitRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  window: Schema.Literals(costLimitWindows),
+  limit: Schema.NullOr(LimitSettingSchema),
+});
+
+const CostLimitWindowStatusSchema = Schema.Struct({
+  window: Schema.Literals(costLimitWindows),
+  limit: LimitSettingSchema,
+  source: Schema.Literals(["default", "operator"]),
+  spentUsd: Schema.Number,
+  windowStart: Schema.String,
+  resetsAt: Schema.String,
+  resetsAtText: Schema.String,
+  warned: Schema.Boolean,
+});
+
+export const CostLimitsResponseSchema = Schema.Array(
+  CostLimitWindowStatusSchema
+);
+
+export type CostLimitsResponse = typeof CostLimitsResponseSchema.Type;
