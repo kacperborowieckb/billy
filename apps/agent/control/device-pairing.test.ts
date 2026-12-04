@@ -1,5 +1,6 @@
 import { InstanceUrlSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Effect, Exit } from "effect";
+import { encode } from "uqr";
 import { describe, expect, it } from "vitest";
 
 import { instanceUrlOf, renderPairingCode } from "./device-pairing.ts";
@@ -23,6 +24,9 @@ const qrRowsOf = (output: string) =>
 
 const lightBorder = Array.from({ length: qrQuietZoneModules }, () => "light");
 
+const link =
+  "billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=0123456789abcdefghjk";
+
 describe("the pairing code output of the Operator CLI", () => {
   it("holds the pairing link, the code, the expiry, and a QR code of the link", () => {
     const output = renderPairingCode(
@@ -33,9 +37,7 @@ describe("the pairing code output of the Operator CLI", () => {
       }
     );
 
-    expect(output).toContain(
-      "Link: billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=0123456789abcdefghjk"
-    );
+    expect(output).toContain(`Link: ${link}`);
     expect(output).toContain("Code: 0123456789abcdefghjk");
     expect(output).toContain("Valid until: 2026-12-04T18:10:00.000Z");
     const rows = qrRowsOf(output);
@@ -50,7 +52,14 @@ describe("the pairing code output of the Operator CLI", () => {
       expect(row.slice(0, qrQuietZoneModules)).toEqual(lightBorder);
       expect(row.slice(-qrQuietZoneModules)).toEqual(lightBorder);
     }
-    expect(rows.flat()).toContain("dark");
+    const symbol = rows
+      .slice(qrQuietZoneModules, -qrQuietZoneModules)
+      .map((row) => row.slice(qrQuietZoneModules, -qrQuietZoneModules));
+    expect(symbol).toEqual(
+      encode(link, { border: 0 }).data.map((row) =>
+        row.map((dark) => (dark ? "dark" : "light"))
+      )
+    );
   });
 
   it("takes an origin as the Instance URL and refuses a URL with a path", async () => {
