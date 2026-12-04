@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Journal } from "../src/journal/journal.ts";
 import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
@@ -177,6 +178,71 @@ describe("onboarding in the Brief", () => {
 
     expect(context).not.toContain("about the goals");
     expect(context).toContain("about the services to connect");
+  });
+});
+
+describe("onboarding after a reset that follows the send of a Brief", () => {
+  it("records the topic that the sent Brief carried, so the next Brief asks the next topic", async () => {
+    const ownerId = await ownerWhoSkippedRhythm(100_609);
+    const agent = await agentOf(ownerId);
+    const briefId = await runInDurableObject(
+      agent,
+      (_, state) =>
+        state.storage.sql
+          .exec<{ schedule_id: string }>(
+            "SELECT schedule_id FROM schedules WHERE set_by = 'agent'"
+          )
+          .one().schedule_id
+    );
+    await runInDurableObject(agent, (_, state) => {
+      state.storage.sql.exec(
+        "UPDATE schedules SET next_due_at = ? WHERE set_by = 'agent'",
+        DateTime.formatIso(
+          DateTime.subtract(DateTime.nowUnsafe(), { hours: 3 })
+        )
+      );
+    });
+    await runInDurableObject(agent, (instance) =>
+      instance.runtime.runPromise(storeDueScheduleEvents)
+    );
+    const entries = await journalOf(ownerId);
+    const fired = entries.find(
+      (record) =>
+        record._tag === "ScheduleFired" && record.scheduleId === briefId
+    );
+    const eventId = fired?.eventId ?? "";
+    await runInDurableObject(agent, (instance) =>
+      instance.runtime.runPromise(
+        Journal.pipe(
+          Effect.flatMap((journal) =>
+            Effect.gen(function* confirmedSend() {
+              yield* journal.append({
+                _tag: "ReplyPlanned",
+                eventId,
+                text: "Good morning.",
+              });
+              yield* journal.append({ _tag: "SendStarted", eventId });
+              yield* journal.append({
+                _tag: "ReplySent",
+                eventId,
+                channelMessageId: "99",
+              });
+            })
+          )
+        )
+      )
+    );
+
+    await runInDurableObject(agent, (instance) => instance.fireDueSchedules());
+
+    await vi.waitFor(async () => {
+      const records = await journalOf(ownerId);
+      expect(
+        records.filter((record) => record._tag === "OnboardingTopicAsked")
+      ).toMatchObject([{ eventId, topic: "goals_habits" }]);
+    });
+    const next = await briefContext(ownerId);
+    expect(next).toContain("about the services to connect");
   });
 });
 

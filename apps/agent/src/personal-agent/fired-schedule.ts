@@ -1,12 +1,17 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  briefFollowUpTopicFor,
+  recordBriefFollowUpAsked,
+} from "../onboarding/onboarding-follow-up.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { agentToolServices } from "./agent-tool-services.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
@@ -70,6 +75,19 @@ const recover = Effect.fnUntraced(function* recover({
       behavior.proactiveResponseWindowMillis
     );
     yield* recordProactiveMessageSent(ownerId, event.eventId, 0);
+    const { journal, preferences } = yield* agentToolServices;
+    yield* recordBriefFollowUpAsked(journal, {
+      eventId: event.eventId,
+      topic: yield* briefFollowUpTopicFor(
+        {
+          journal,
+          preferences,
+          schedules,
+          defaultQuietHours: behavior.quietHours,
+        },
+        event.scheduleId
+      ),
+    });
   }
   if (hasEndedSending(state)) {
     if (schedule.value.setBy === "agent") {
