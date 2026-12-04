@@ -82,7 +82,12 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation(
   );
   const recentOutcomes = yield* proactiveMessages.recentOutcomesOf(plannedIds);
   const followUpTopic = yield* briefFollowUpTopicFor(
-    { journal, preferences, defaultQuietHours: behavior.quietHours },
+    {
+      journal,
+      preferences,
+      schedules,
+      defaultQuietHours: behavior.quietHours,
+    },
     event.scheduleId
   );
   return {
@@ -158,7 +163,12 @@ const finishSentProactiveMessage = Effect.fnUntraced(
     const { journal, preferences } = yield* agentToolServices;
 
     yield* recordBriefFollowUpAsked(
-      { journal, preferences, defaultQuietHours: behavior.quietHours },
+      {
+        journal,
+        preferences,
+        schedules,
+        defaultQuietHours: behavior.quietHours,
+      },
       event
     );
     yield* recordDeliveredProactiveMessage({

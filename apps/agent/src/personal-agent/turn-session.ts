@@ -20,6 +20,7 @@ import {
 } from "../onboarding/onboarding-state.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import {
   ownerCurrentTimeText,
   ownerTimeZone,
@@ -81,6 +82,7 @@ const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
   const facts = yield* readOnboardingFacts({
     journal: yield* Journal,
     preferences: yield* OwnerPreferences,
+    schedules: yield* Schedules,
     defaultQuietHours: behavior.quietHours,
   });
   return onboardingConversationSection(pendingConversationTopicsOf(facts));

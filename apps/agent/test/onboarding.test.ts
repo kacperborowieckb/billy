@@ -6,7 +6,10 @@ import { Journal } from "../src/journal/journal.ts";
 import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
+import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -173,5 +176,56 @@ describe("onboarding in the Brief", () => {
 
     expect(context).not.toContain("about the goals");
     expect(context).toContain("about the services to connect");
+  });
+});
+
+describe("onboarding answers", () => {
+  it("saves each answer in the store that fits it, through the real tools", async () => {
+    const ownerId = await addOwner(100_607);
+    scriptModel([
+      { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+      { callTool: quietHoursToolName, input: { start: "23:00", end: "07:00" } },
+      {
+        callTool: updateProfileToolName,
+        input: { action: "add", kind: "fact", text: "Goal: run twice a week" },
+      },
+      { callTool: proactiveMessageBudgetToolName, input: { sends: 5 } },
+      endTopic("rhythm", "answered"),
+      { say: "Saved" },
+    ]);
+    await say(100_607, "Warsaw, quiet 23 to 7, I want to run twice a week");
+
+    const rows = await runInDurableObject(
+      await agentOf(ownerId),
+      (_, state) => ({
+        preferences: state.storage.sql
+          .exec<{ key: string }>("SELECT key FROM owner_preferences")
+          .toArray()
+          .map((row) => row.key)
+          .toSorted(),
+        profile: state.storage.sql
+          .exec<{ text: string }>("SELECT text FROM profile_entries")
+          .toArray()
+          .map((row) => row.text),
+      })
+    );
+    expect(rows.preferences).toEqual([
+      "proactive_message_budget",
+      "quiet_hours",
+      "time_zone",
+    ]);
+    expect(rows.profile).toEqual(["Goal: run twice a week"]);
+  });
+
+  it("asks the follow-up topics in the conversation when the Owner skipped rhythm and has no time zone", async () => {
+    await addOwner(100_608);
+    scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
+    await say(100_608, "skip that");
+
+    scriptModel([{ say: "hi" }]);
+    await say(100_608, "what is open?");
+
+    expect(lastOwnerContext()).toContain("goals_habits is the goals");
+    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
   });
 });
