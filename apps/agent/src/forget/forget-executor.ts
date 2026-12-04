@@ -116,17 +116,20 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     );
   });
 
-  const cascadedUsesOf = Effect.fnUntraced(function* cascadedUsesOf(
-    traceRowIds: readonly number[]
+  const summaryRowsAmong = Effect.fnUntraced(function* summaryRowsAmong(
+    rowIds: readonly number[]
   ) {
     const [counted] = yield* database.all<{ total: number }>(
-      sql`SELECT count(*) AS total FROM trace_request_part_uses WHERE trace_sequence IN (SELECT sequence FROM turn_traces WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(traceRowIds)})))`
+      sql`SELECT count(*) AS total FROM conversation_messages WHERE kind = 'summary' AND rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)}))`
     );
-    return {
-      store: "trace_request_part_uses",
-      treatment: "delete",
-      rows: counted?.total ?? 0,
-    };
+    return counted?.total ?? 0;
+  });
+
+  const countOfTraceUses = Effect.fnUntraced(function* countOfTraceUses() {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM trace_request_part_uses`
+    );
+    return counted?.total ?? 0;
   });
 
   const applyTreatments = Effect.fnUntraced(function* applyTreatments(
@@ -154,15 +157,19 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         (first, second) => first - second
       );
       if (treated !== undefined && rowIds.length > 0) {
-        if (store === "turn_traces") {
-          counts.push(yield* cascadedUsesOf(rowIds));
-        }
+        const summaries =
+          store === "conversation_messages"
+            ? yield* summaryRowsAmong(rowIds)
+            : 0;
         yield* treated.apply({ rowIds, forgottenIds });
         counts.push({
           store,
           treatment: treated.treatment,
-          rows: rowIds.length,
+          rows: rowIds.length - summaries,
         });
+        if (summaries > 0) {
+          counts.push({ store, treatment: "delete", rows: summaries });
+        }
       }
     }
     return counts;
@@ -249,11 +256,19 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const openSteps = forgetSteps.steps.map(({ name }) => name);
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* cancelOpenWork(scope);
+      const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
+      const leftovers = yield* removeLeftovers(request.forgetId, scope);
+      const traceUses = {
+        store: "trace_request_part_uses",
+        treatment: "delete",
+        rows: usesBefore - (yield* countOfTraceUses()),
+      };
       const counts = [
         ...treated,
-        ...(yield* removeLeftovers(request.forgetId, scope)),
+        ...leftovers,
+        ...(traceUses.rows > 0 ? [traceUses] : []),
       ];
       yield* writeTombstone({
         request,

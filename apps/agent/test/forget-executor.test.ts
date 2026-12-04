@@ -8,6 +8,7 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -121,35 +122,35 @@ const seedFalcon = async (userId: number) => {
   return { ownerId, falcon };
 };
 
-const previewAndGetApproval = async (
-  userId: number,
-  ownerId: string,
-  falcon: string
-) => {
-  scriptModel([
-    {
-      callTool: forgetPreviewToolName,
-      input: { noteIds: [falcon], profileEntryIds: ["entry-1"] },
-    },
-    { say: "Tap Approve to delete it." },
-    { say: "The set grew, a new preview waits." },
-  ]);
-  await telegramWebhook(
-    textUpdate({ fromUserId: userId, text: "Forget project Falcon" })
-  );
-  await waitForReplies(2);
-  const [approval] = await rowsOf<{
-    pending_approval_id: string;
-    channel_message_id: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan'"
-  );
-  return {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
+const previewWithLaterSteps =
+  (laterSteps: readonly { readonly say: string }[]) =>
+  async (userId: number, ownerId: string, falcon: string) => {
+    scriptModel([
+      {
+        callTool: forgetPreviewToolName,
+        input: { noteIds: [falcon], profileEntryIds: ["entry-1"] },
+      },
+      { say: "Tap Approve to delete it." },
+      ...laterSteps,
+    ]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: userId, text: "Forget project Falcon" })
+    );
+    await waitForReplies(2);
+    const [approval] = await rowsOf<{
+      pending_approval_id: string;
+      channel_message_id: string;
+    }>(
+      ownerId,
+      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan'"
+    );
+    return {
+      pendingApprovalId: approval?.pending_approval_id ?? "",
+      messageId: Number(approval?.channel_message_id),
+    };
   };
-};
+
+const previewAndGetApproval = previewWithLaterSteps([]);
 
 const tapApprove = (
   userId: number,
@@ -176,8 +177,23 @@ describe("the Forget executor", () => {
     const { ownerId, falcon } = await seedFalcon(300_001);
     const approval = await previewAndGetApproval(300_001, ownerId, falcon);
 
+    const usesBefore = await rowsOf<{ total: number }>(
+      ownerId,
+      "SELECT count(*) AS total FROM trace_request_part_uses"
+    );
+
     await tapApprove(300_001, approval);
     await waitForReplies(3);
+    expect(fakeModel.doGenerateCalls).toHaveLength(2);
+    const usesAfter = await rowsOf<{ total: number }>(
+      ownerId,
+      "SELECT count(*) AS total FROM trace_request_part_uses"
+    );
+    const [session] = await rowsOf<{ history_break: string | null }>(
+      ownerId,
+      "SELECT history_break FROM prefix_cache_sessions WHERE task = 'reply'"
+    );
+    expect(session?.history_break).toBe("stub_in_turn_before");
 
     const storedTexts = await everyStoreText(ownerId);
     const stored = storedTexts.join("\n");
@@ -187,12 +203,19 @@ describe("the Forget executor", () => {
     expect(stored).not.toContain("schedule-1");
     expect(stored).not.toContain("entry-1");
     expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(1);
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT * FROM notes_fts WHERE notes_fts MATCH 'Falcon'"
-      )
-    ).toHaveLength(0);
+    scriptModel([
+      { callTool: searchNotesToolName, input: { query: "Falcon" } },
+      { say: "I do not know." },
+    ]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 300_001, text: "What was the Falcon budget?" })
+    );
+    await waitForReplies(4);
+    const searchResult = JSON.stringify(
+      fakeModel.doGenerateCalls.at(-1)?.prompt.at(-1)
+    );
+    expect(searchResult).toContain('"notes":[]');
+    expect(searchResult).not.toContain(falconText);
     expect(await rowsOf(ownerId, "SELECT * FROM forget_guard")).toHaveLength(0);
     expect(await rowsOf(ownerId, "SELECT * FROM forget_plans")).toHaveLength(0);
     expect(await rowsOf(ownerId, "SELECT * FROM schedules")).toHaveLength(0);
@@ -224,13 +247,11 @@ describe("the Forget executor", () => {
     expect(counted("conversation_messages")).toBeGreaterThanOrEqual(2);
     expect(counted("mcp_read_ids")).toBe(2);
     expect(counted("forget_plans")).toBe(1);
-    expect(counted("trace_request_part_uses")).toBeGreaterThanOrEqual(1);
-    const [session] = await rowsOf<{ history_break: string | null }>(
-      ownerId,
-      "SELECT history_break FROM prefix_cache_sessions WHERE task = 'reply'"
+    expect(counted("trace_request_part_uses")).toBe(
+      (usesBefore[0]?.total ?? 0) - (usesAfter[0]?.total ?? 0)
     );
-    expect(session?.history_break).toBe("stub_in_turn_before");
-    const reply = fakeTelegram.sent.at(-1)?.body.text ?? "";
+
+    const reply = fakeTelegram.sent[2]?.body.text ?? "";
     expect(reply).toContain("I deleted 1 Note and 1 Profile entry");
     expect(reply).toContain("This stays:");
     expect(reply).toContain("Telegram chat");
@@ -245,12 +266,13 @@ describe("the Forget executor", () => {
     expect(receipts.map(({ message }) => message).join("")).toContain(
       "I deleted 1 Note"
     );
-    expect(fakeModel.doGenerateCalls).toHaveLength(2);
   });
 
   it("refuses with a new preview when the scope grew after the preview", async () => {
     const { ownerId, falcon } = await seedFalcon(300_002);
-    const approval = await previewAndGetApproval(300_002, ownerId, falcon);
+    const approval = await previewWithLaterSteps([
+      { say: "The set grew, a new preview waits." },
+    ])(300_002, ownerId, falcon);
     await execute(ownerId, [
       conversationRow("turn-later", `the Owner read ${falcon} again`),
     ]);
