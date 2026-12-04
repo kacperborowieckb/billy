@@ -1,6 +1,6 @@
 # Mobile app
 
-The iOS app for Billy: an Expo (React Native) app with Expo Router ([decision 0043](../../docs/decisions/0043-mobile-app-stack.md)). It is a static shell for now: one chat screen with a fixed conversation, time separators, a confirmation footer (status and Undo) with buttons under the message that answer a question, and a Composer with an attach menu (photo library, camera, files) and voice memo recording. Sending in the Composer only adds your bubble on the screen, and nothing is uploaded. It has no Mobile Channel, no login, and no call to the agent. The Mobile Channel is not designed yet.
+The iOS app for Billy: an Expo (React Native) app with Expo Router ([decision 0043](../../docs/decisions/0043-mobile-app-stack.md)). It is a static shell for now: one chat screen with a fixed conversation, time separators, a confirmation footer (status and Undo) with buttons under the message that answer a question, and a Composer with an attach menu (photo library, camera, files) and voice memo recording. Sending in the Composer only adds your bubble on the screen, and nothing is uploaded. It has no Mobile Channel, no pairing, and no call to the agent yet. [Decision 0092](../../docs/decisions/0092-mobile-channel.md) designs the Mobile Channel: pairing with a device secret, a WebSocket to the Personal Agent, the display transcript, and push. The tickets under [#578](https://github.com/kacperborowieckb/billy/issues/578) build it.
 
 ```sh
 pnpm --filter @repo/mobile start    # dev server on the local network (Expo Go)

@@ -42,12 +42,12 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
 | Habits | Repeated personal work from general primitives. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). | MVP |
 | Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |
-| Mobile Channel | WebSocket protocol between `apps/mobile` and the Personal Agent. The same functions as Telegram. | Next |
+| Mobile Channel | The iOS app as a second Channel next to Telegram for the same Owner: pairing, a WebSocket on the Personal Agent, the display transcript, and push ([0092](../decisions/0092-mobile-channel.md)). The same functions as Telegram. | Phase 1, started |
 | Platform | Accounts, billing, open Registration, managed Model Credentials. | Later |
 
 ## Tenancy
 
-Multi-owner by design, single-owner by configuration. See [decision 0004](../decisions/0004-owners-and-channels.md).
+Multi-owner by design, single-owner by configuration. See [decision 0004](../decisions/0004-owners-and-channels.md). One Owner can link several Channels, and all of them share one Conversation ([0092](../decisions/0092-mobile-channel.md)).
 
 - The Personal Agent for an Owner is `idFromName(ownerId)`. Its SQLite database holds only that Owner's data.
 - Any other storage is keyed by Owner Id: the R2 prefix `owners/{ownerId}/`, one Vectorize namespace for each Owner, and the Owner Id in every Workflow and Queue payload.
@@ -75,8 +75,8 @@ A fork extends the agent through these interfaces, each one an Effect Layer:
 
 This is a direction, not a fixed plan. The rules, the stages, and the Turborepo setup are in [decision 0001](../decisions/0001-repository-foundation.md).
 
-- `apps/`: deployable units. `agent` in the MVP; `mobile` (a static shell so far) next; `site` and `platform` later.
-- `packages/`: code that at least two workspaces need. `create-billy` in the MVP; `contracts`, `plugin-sdk`, and `tsconfig` when a second consumer exists.
-- `plugins/`: Channels that a fork can add or remove. Telegram moves here when the second Channel arrives.
+- `apps/`: deployable units. `agent` in the MVP; `mobile` (the Mobile Channel, started); `site` and `platform` later.
+- `packages/`: code that at least two workspaces need. `create-billy` in the MVP; `contracts` (the WebSocket protocol of the Mobile Channel, [0092](../decisions/0092-mobile-channel.md)) with the Mobile Channel; `tsconfig` when a second consumer exists.
+- There is no `plugins/` folder. Both Channel adapters stay in the channels module of the agent, because no fork needs to add or remove one ([0092](../decisions/0092-mobile-channel.md)).
 
 In the MVP, the agent code is in `apps/agent/src`, with one module for each domain area: `edge`, `directory`, `personal-agent`, `channels/telegram`, `memory`, `journal`, `schedule`, `proactivity`, `behavior`, `model-gateway`, and `tracing`. Evals live in `apps/agent/evals`.
