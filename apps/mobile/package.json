@@ -6,7 +6,8 @@
     "start": "expo start --lan",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "verify": "pnpm typecheck && pnpm bundle && pnpm test",
+    "map": "node scripts/feature-map.mjs",
+    "verify": "pnpm typecheck && pnpm map --check && pnpm bundle && pnpm test",
     "bundle": "expo export --platform ios --output-dir dist"
   },
   "dependencies": {

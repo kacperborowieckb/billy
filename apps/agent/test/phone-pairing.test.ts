@@ -4,7 +4,7 @@ import {
 } from "@repo/contracts/pairing";
 import type { PairingTarget } from "@repo/contracts/pairing";
 import { env } from "cloudflare:test";
-import { Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deviceIdentityOf } from "../src/directory/device-directory.ts";
@@ -74,6 +74,13 @@ const targetOfPage = async (response: Response): Promise<PairingTarget> => {
   }
   return target.value;
 };
+
+const suspendOwner = (ownerId: string) =>
+  env.DIRECTORY.prepare(
+    "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
+  )
+    .bind(ownerId)
+    .run();
 
 const codeRowsOf = async (ownerId: string) => {
   const { results } = await env.DIRECTORY.prepare(
@@ -246,11 +253,7 @@ describe("a forwarded button", () => {
   it("refuses a login with a wrong signature, an old login, and a suspended Owner", async () => {
     const ownerId = await addOwner(585_023);
     const suspendedId = await addOwner(585_024);
-    await env.DIRECTORY.prepare(
-      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
-    )
-      .bind(suspendedId)
-      .run();
+    await suspendOwner(suspendedId);
     const forged = await signedLogin(
       { id: "585023", first_name: "Owner", auth_date: String(nowSeconds()) },
       "another-bot-token"
@@ -311,22 +314,21 @@ describe("the abuse limits", () => {
 describe("a suspended Owner", () => {
   it("gets no code even when the Owner is suspended after the login check", async () => {
     const ownerId = await addOwner(585_050);
-    await env.DIRECTORY.prepare(
-      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
-    )
-      .bind(ownerId)
-      .run();
+    await suspendOwner(ownerId);
 
+    const now = DateTime.nowUnsafe();
     const added = await Effect.runPromise(
       Directory.pipe(
         Effect.flatMap((directory) =>
           directory.addPairingCodeForProof({
             ownerId: OwnerIdSchema.make(ownerId),
             codeHash: "a".repeat(64),
-            now: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            now: DateTime.formatIso(now),
+            expiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 10 })),
             proofHash: "b".repeat(64),
-            proofExpiresAt: new Date(Date.now() + 720_000).toISOString(),
+            proofExpiresAt: DateTime.formatIso(
+              DateTime.add(now, { minutes: 12 })
+            ),
           })
         ),
         Effect.provide(Directory.layer(env.DIRECTORY))
@@ -340,11 +342,7 @@ describe("a suspended Owner", () => {
   it("cannot pair a Device with a code made before the suspension", async () => {
     const ownerId = await addOwner(585_051);
     const { code } = await targetOfPage(await postPage(await loginOf(585_051)));
-    await env.DIRECTORY.prepare(
-      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
-    )
-      .bind(ownerId)
-      .run();
+    await suspendOwner(ownerId);
 
     const answer = await pairRequest(code);
 

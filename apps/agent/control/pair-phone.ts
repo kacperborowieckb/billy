@@ -5,7 +5,7 @@ import {
   pairingTargetOfLink,
   pairPath,
 } from "@repo/contracts/pairing";
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
@@ -23,6 +23,12 @@ export class PairPhoneFailed extends Data.TaggedError("PairPhoneFailed")<{
   }
 }
 
+const noRedirectHttpClient = FetchHttpClient.layer.pipe(
+  Layer.provide(
+    Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })
+  )
+);
+
 export const pairPhoneVars = (pairPhone: boolean) =>
   pairPhone ? { EDGE_PUBLIC_URL: pairPhoneEdgePublicUrl } : {};
 
@@ -30,6 +36,8 @@ const openInBillyPattern =
   /<a href="(?<link>billy:\/\/pair\?[^"]+)">Open in Billy<\/a>/u;
 
 const titlePattern = /<h1>(?<title>[^<]*)<\/h1>/u;
+
+const formActionPattern = /<form method="post" action="(?<action>[^"]+)">/u;
 
 const hiddenInputPattern =
   /<input type="hidden" name="(?<name>[^"]*)" value="(?<value>[^"]*)">/gu;
@@ -142,7 +150,14 @@ const pairPhoneLines = Effect.fnUntraced(function* pairPhoneLines({
   );
   yield* expectStatus(`GET ${pairingEdgePath}`, shown, 200);
   lines.push(`GET ${pairingEdgePath}: ${shown.status} "${shown.title}"`);
-  const postForm = HttpClientRequest.post(pageUrl).pipe(
+  const action = formActionPattern.exec(shown.body)?.groups?.["action"];
+  if (action !== pairingEdgePath) {
+    return yield* new PairPhoneFailed({
+      step: `GET ${pairingEdgePath}`,
+      detail: `the form posts to ${action ?? "nothing"}, not ${pairingEdgePath}`,
+    });
+  }
+  const postForm = HttpClientRequest.post(new URL(action, workerUrl)).pipe(
     HttpClientRequest.bodyUrlParams(formFieldsOf(shown.body))
   );
   const made = yield* answerOf(postForm);
@@ -183,7 +198,7 @@ const pairPhoneLines = Effect.fnUntraced(function* pairPhoneLines({
     `POST ${pairPath} with the same code again: ${reused.status} ${reused.body}`
   );
   return lines;
-}, Effect.provide(FetchHttpClient.layer));
+}, Effect.provide(noRedirectHttpClient));
 
 export const pairPhoneLinesWhen = (
   pairPhone: boolean,

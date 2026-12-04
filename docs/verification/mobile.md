@@ -1,6 +1,6 @@
 # Mobile verification
 
-Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `expo export --platform ios` (Metro must bundle the app, with the tokens and the mascot portrait), and the tests in `apps/mobile/test`. The tests check:
+Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (the [Feature Map](mobile-feature-map.md) of the Expo Router routes in `apps/mobile/app` must be up to date; run `pnpm --filter @repo/mobile map` after a route change), `expo export --platform ios` (Metro must bundle the app, with the tokens and the mascot portrait), and the tests in `apps/mobile/test`. The tests check:
 
 - No color is written by hand in `apps/mobile/app` or `apps/mobile/src`: colors come from `@repo/tokens`.
 - The Expo config names the app "Billy" and its icon file exists.
