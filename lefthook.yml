@@ -1,4 +1,10 @@
+pre-commit:
+  commands:
+    fix:
+      run: pnpm exec ultracite fix {staged_files}
+      stage_fixed: true
+
 pre-push:
   commands:
     verify:
-      run: pnpm verify
+      run: if command -v army-heavy >/dev/null 2>&1; then army-heavy -- pnpm verify; else pnpm verify; fi

@@ -4,11 +4,13 @@
 
 Use Node.js 24.15.0 or later and the pnpm version in `package.json`.
 
-Run `pnpm install --frozen-lockfile`. The prepare script installs the Lefthook push hook in a Git checkout.
+Run `pnpm install --frozen-lockfile`. The prepare script installs the Lefthook hooks in a Git checkout. Before a commit, the hook runs `ultracite fix` on the staged files and stages its fixes, so lint and format problems show at the commit, not at the push.
 
-Run `pnpm verify` before you finish a change. The push hook runs the same command. GitHub CI runs the same checks as parallel jobs, and its `Verify` job needs all of them. It checks lint and formatting across the repository. Run `pnpm fix` to apply automatic fixes, then verify again.
+Run `pnpm verify` before you finish a change. The push hook runs the same command. When army's `army-heavy` command is installed, the hook runs it through `army-heavy`, so that parallel agent runs share the CPU and tests do not time out under load. Turborepo prints the output of failed tasks only, and it passes the agent variables to Vitest, so Vitest uses its short agent reporter. GitHub CI runs the same checks as parallel jobs, and its `Verify` job needs all of them. It checks lint and formatting across the repository. Run `pnpm fix` to apply automatic fixes, then verify again.
 
 The gate also checks the [primitives catalog](docs/primitives/README.md) and [verification targets](docs/verification/README.md). Then Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). Each workspace guide in `docs/verification` names its checks. Keep the local and CI verification commands the same.
+
+To see why a CI run failed, run `pnpm ci:failures [pr-number]`. It prints the failed tests of each failed job, or the end of the job log, without color codes and timestamps.
 
 For tool configuration problems, run `pnpm exec ultracite doctor`.
 
