@@ -55,37 +55,39 @@ export const readCostLimits = ({ workerUrl, token, ownerId }: Instance) =>
 
 export const defaultLimit = "default";
 
-export const windowOfFlag = (
-  flag: string
-): Effect.Effect<CostLimitWindow, CostLimitFlagInvalid> => {
-  const window = costLimitWindows.find((candidate) => candidate === flag);
-  return window === undefined
-    ? Effect.fail(
+const WindowFlagSchema = Schema.Literals(costLimitWindows);
+
+const LimitFlagSchema = Schema.Union([
+  Schema.Literal(defaultLimit),
+  Schema.Literal(unlimited),
+  Schema.NumberFromString.check(
+    Schema.isFinite(),
+    Schema.isGreaterThanOrEqualTo(0)
+  ),
+]);
+
+export const windowOfFlag = (flag: string) =>
+  Schema.decodeUnknownEffect(WindowFlagSchema)(flag).pipe(
+    Effect.mapError(
+      () =>
         new CostLimitFlagInvalid({
           message: `--window is ${costLimitWindows.join(" or ")}.`,
         })
-      )
-    : Effect.succeed(window);
-};
+    )
+  );
 
 export const limitOfFlag = (
   flag: string
-): Effect.Effect<LimitSetting | null, CostLimitFlagInvalid> => {
-  if (flag === defaultLimit) {
-    return Effect.succeed(null);
-  }
-  if (flag === unlimited) {
-    return Effect.succeed(unlimited);
-  }
-  const usd = Number(flag);
-  return Number.isFinite(usd) && usd >= 0
-    ? Effect.succeed(usd)
-    : Effect.fail(
+): Effect.Effect<LimitSetting | null, CostLimitFlagInvalid> =>
+  Schema.decodeUnknownEffect(LimitFlagSchema)(flag).pipe(
+    Effect.map((limit) => (limit === defaultLimit ? null : limit)),
+    Effect.mapError(
+      () =>
         new CostLimitFlagInvalid({
           message: `--limit is a USD number of 0 or more, ${unlimited}, or ${defaultLimit}.`,
         })
-      );
-};
+    )
+  );
 
 export const setCostLimit = ({
   workerUrl,

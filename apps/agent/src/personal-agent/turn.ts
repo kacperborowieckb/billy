@@ -270,6 +270,9 @@ export const takeTurn = (
     if (untaken && (yield* inbox.burstIsDue(wait))) {
       return { nextBurstIsDue: true };
     }
+    if ((yield* reachedCostLimit(behavior)) !== undefined) {
+      return { nextBurstIsDue: false };
+    }
     const compaction = yield* compactWhenOverLimit(ownerId, behavior).pipe(
       Effect.catch((error) =>
         Effect.logError("Compaction did not run", error).pipe(

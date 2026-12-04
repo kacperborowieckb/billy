@@ -14,11 +14,6 @@ import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { send } from "./delivery.ts";
 import type { OwnerMessageEvent } from "./inbox.ts";
 
-const shareUsedOf = ({ spentUsd, limit }: WindowStatus) =>
-  typeof limit === "number" && limit > 0
-    ? spentUsd / limit
-    : Number.POSITIVE_INFINITY;
-
 interface CostWarning {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
@@ -26,33 +21,31 @@ interface CostWarning {
   readonly replyTo: OwnerMessageEvent;
 }
 
-const warnOnce = Effect.fnUntraced(function* warnOnce({
-  ownerId,
-  behavior,
-  turnEventId,
-  replyTo,
-}: CostWarning) {
+const warnAbout = Effect.fnUntraced(function* warnAbout(
+  { ownerId, turnEventId, replyTo }: CostWarning,
+  status: WindowStatus
+) {
   const limits = yield* OwnerCostLimits;
   const journal = yield* Journal;
   const metrics = yield* OperatorMetrics;
-  const warnable = (yield* ownerCostLimitStatus(behavior)).filter((status) =>
-    isWarnable(status, behavior.ownerCostLimitWarningShare)
+  const delivery = yield* send(
+    {
+      ...replyTo,
+      eventId: `${turnEventId}:cost-limit-warning:${status.window}`,
+    },
+    costLimitWarningText(status),
+    replyTo
   );
-  const [fullest] = warnable.toSorted(
-    (left, right) => shareUsedOf(right) - shareUsedOf(left)
-  );
-  if (fullest === undefined) {
+  if (delivery._tag === "Failed") {
     return;
   }
-  for (const status of warnable) {
-    yield* limits.markWarned(status.window, status.windowStart);
-  }
+  yield* limits.markWarned(status.window, status.windowStart);
   yield* journal.append({
     _tag: "OwnerCostLimitWarned",
     eventId: turnEventId,
-    window: fullest.window,
-    limitUsd: typeof fullest.limit === "number" ? fullest.limit : 0,
-    spentUsd: fullest.spentUsd,
+    window: status.window,
+    limitUsd: typeof status.limit === "number" ? status.limit : 0,
+    spentUsd: status.spentUsd,
   });
   yield* metrics.record({
     kind: "owner_cost_limit",
@@ -61,11 +54,15 @@ const warnOnce = Effect.fnUntraced(function* warnOnce({
     result: "warned",
     latencyMillis: 0,
   });
-  yield* send(
-    { ...replyTo, eventId: `${turnEventId}:cost-limit-warning` },
-    costLimitWarningText(fullest),
-    replyTo
+});
+
+const warnOnce = Effect.fnUntraced(function* warnOnce(warning: CostWarning) {
+  const warnable = (yield* ownerCostLimitStatus(warning.behavior)).filter(
+    (status) => isWarnable(status, warning.behavior.ownerCostLimitWarningShare)
   );
+  for (const status of warnable) {
+    yield* warnAbout(warning, status);
+  }
 });
 
 export const warnWhenCloseToCostLimit = (warning: CostWarning) =>

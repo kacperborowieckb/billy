@@ -19,6 +19,15 @@ This record answers [#561](https://github.com/kacperborowieckb/billy/issues/561)
 
 Reason: the Operator pays for testers, and a cap that only covers background work leaves the main path unbounded. Two windows follow the way that usage limits already work for people: the daily window stops a loop in hours, and the monthly window caps the bill. A check at the start of a Turn needs no new path in the model loop, and a soft limit by one Turn is cheaper than a hard stop in the middle of a reply that leaves a half done change. Code writes the texts, so the stop costs nothing and cannot fail.
 
+## Rejected options
+
+- **A monthly limit only.** One heavy day can use the whole month, and a tester then waits for weeks.
+- **A daily limit only.** It stops a loop in hours but does not cap the monthly bill.
+- **A silent stop, or a notice once a day.** The Owner cannot tell a stopped Billy from a broken one.
+- **A limit that the Owner changes in the chat.** A tester could raise their own limit, which removes the cap.
+- **A hard stop in the middle of a Turn.** It can leave a half done change. A check at the start costs at most one Turn more.
+- **A new Trace kind.** A Trace result is a checked column, and the Journal Entries and the metric already hold the facts.
+
 ## Rollback
 
 The new table is additive. Do not roll back to a version before this record once an Owner Cost Limit was recorded: the old code cannot decode the new Journal Entry and Trace kind. Fix forward instead.

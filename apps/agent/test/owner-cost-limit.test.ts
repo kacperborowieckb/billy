@@ -186,6 +186,22 @@ describe("the Owner Cost Limit warning", () => {
     expect(await journalOf(ownerId, "OwnerCostLimitWarned")).toHaveLength(1);
   });
 
+  it("is sent for each window that reaches the share", async () => {
+    const ownerId = await ownerWithModelReady(71_012);
+    await setLimit(ownerId, "daily", 1);
+    await setLimit(ownerId, "monthly", 1);
+    await recordCost(ownerId, 0.85);
+
+    await say(71_012, "hi");
+    await vi.waitFor(() => expect(sentTexts()).toHaveLength(3));
+
+    expect(sentTexts().slice(1)).toEqual([
+      expect.stringContaining("85% of my daily limit"),
+      expect.stringContaining("85% of my monthly limit"),
+    ]);
+    expect(await journalOf(ownerId, "OwnerCostLimitWarned")).toHaveLength(2);
+  });
+
   it("is not sent below the share", async () => {
     const ownerId = await ownerWithModelReady(71_007);
     await recordCost(ownerId, ownerDailyCostLimitUsd * 0.5);
