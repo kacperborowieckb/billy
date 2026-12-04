@@ -1,6 +1,7 @@
 import type { PressApprovalFrame } from "@repo/contracts/approval";
 import {
   clientFrameOfText,
+  deviceRevokedCloseCode,
   serverFrameText,
 } from "@repo/contracts/device-socket";
 import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
@@ -195,5 +196,34 @@ export const answerOrClose = async (
     }
   } catch {
     connection.close(internalError, "The frame was not answered");
+  }
+};
+
+export type RevokedSockets = readonly DeviceId[] | "EveryDevice";
+
+const connectionsOfRevoked = (
+  connections: (tag?: string) => Iterable<Connection>,
+  revoked: RevokedSockets
+) =>
+  revoked === "EveryDevice"
+    ? [...connections()]
+    : revoked.flatMap((deviceId) => [...connections(deviceTagOf(deviceId))]);
+
+const triedRevokedFrame = (connection: FrameConnection) => {
+  try {
+    sendFrame(connection, { _tag: "DeviceRevoked" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const closeRevokedSockets = (
+  connections: (tag?: string) => Iterable<Connection>,
+  revoked: RevokedSockets
+) => {
+  for (const connection of connectionsOfRevoked(connections, revoked)) {
+    triedRevokedFrame(connection);
+    connection.close(deviceRevokedCloseCode, "Device revoked");
   }
 };

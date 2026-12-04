@@ -5,7 +5,7 @@ import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
-import { sendPairingButton } from "../pairing/pairing-button.ts";
+import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import {
   everyChange,
   savedUnaskedAndNotDone,
@@ -302,7 +302,7 @@ export const runModelTurn = <Failure, Requirements>({
       replyTo,
     });
     yield* sendConnectButtons(event, replyTo, delivery._tag);
-    yield* sendPairingButton(event, replyTo, delivery._tag);
+    yield* sendPairingButtons(event, replyTo, delivery._tag);
     if (delivery._tag === "Failed") {
       yield* finished(steps, unanswered);
       if (kind.tracesSendFailure === true) {

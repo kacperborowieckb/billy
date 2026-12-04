@@ -125,12 +125,13 @@ const useReadMarker = (cache: PhoneCache | undefined) => {
 interface ChatSurroundings {
   readonly chatVisible: boolean;
   readonly onBillyWrote: (item: BillyTextItem) => void;
+  readonly onRevoked: () => void;
 }
 
 export const useTranscriptChat = (
   pairing: Pairing | undefined,
   cache: PhoneCache | undefined,
-  { chatVisible, onBillyWrote }: ChatSurroundings
+  { chatVisible, onBillyWrote, onRevoked }: ChatSurroundings
 ) => {
   const [state, setState] = useState<TranscriptState>(emptyTranscript);
   const current = useRef<TranscriptState>(state);
@@ -320,7 +321,8 @@ export const useTranscriptChat = (
         );
         break;
       }
-      case "Pong": {
+      case "Pong":
+      case "DeviceRevoked": {
         break;
       }
       default: {
@@ -329,7 +331,11 @@ export const useTranscriptChat = (
     }
   };
 
-  const socket = useDeviceSocket(isReady ? pairing : undefined, answerFrame);
+  const socket = useDeviceSocket(
+    isReady ? pairing : undefined,
+    answerFrame,
+    onRevoked
+  );
 
   const openChat = useEffectEvent(() => {
     readMarker.update(withChatOpened);

@@ -35,7 +35,9 @@ import {
 } from "../onboarding/end-onboarding-topic-tool.ts";
 import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import { connectPhoneTool } from "../pairing/connect-phone-tool.ts";
-import type { PairingButtons } from "../pairing/pairing-buttons.ts";
+import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
+import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
+import { showDevicesTool } from "../pairing/show-devices-tool.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   proactiveMessageBudgetTool,
@@ -99,10 +101,8 @@ import type { Burst } from "./burst.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 
-export interface OwnerMessageToolServices extends Omit<
-  NoteToolServices,
-  "ownerTimeZone"
-> {
+export interface OwnerMessageToolServices
+  extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
   readonly journal: Journal["Service"];
   readonly forgetPlans: ForgetPlans["Service"];
   readonly forgetExecutor: ForgetExecutor["Service"];
@@ -114,7 +114,6 @@ export interface OwnerMessageToolServices extends Omit<
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
-  readonly pairingButtons: PairingButtons["Service"];
   readonly mcp: Omit<
     McpToolServices,
     "behavior" | "journal" | "ownerTimeZone" | "progress" | "redactor"
@@ -322,6 +321,7 @@ const callToolsOf = (
       eventId
     ),
     [connectPhoneToolName]: connectPhoneTool(noteServices, eventId),
+    [showDevicesToolName]: showDevicesTool(noteServices, eventId),
     [searchWebToolName]: searchWebTool(
       { webSearch, journal, behavior, progress, redactor },
       eventId
@@ -337,6 +337,7 @@ const offerableToolsOf = ({
   [undoReceiptItemToolName]: _undo,
   [endOnboardingTopicToolName]: _endTopic,
   [connectPhoneToolName]: _connectPhone,
+  [showDevicesToolName]: _showDevices,
   ...tools
 }: AgentTools): AgentTools => tools;
 

@@ -6,6 +6,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { connectPhoneToolName } from "./connect-phone-tool-name.ts";
 import type { PairingButtons } from "./pairing-buttons.ts";
+import { showDevicesToolName } from "./show-devices-tool-name.ts";
 
 export interface ConnectPhoneToolServices extends Omit<
   RecordedToolServices,
@@ -44,7 +45,11 @@ export const withoutConnectPhoneUnlessShown = (
   if (showsOwnerProofLinks) {
     return tools;
   }
-  const { [connectPhoneToolName]: _connectPhone, ...shownTools } = tools;
+  const {
+    [connectPhoneToolName]: _connectPhone,
+    [showDevicesToolName]: _showDevices,
+    ...shownTools
+  } = tools;
   return shownTools;
 };
 
@@ -55,4 +60,5 @@ export const connectPhoneInstructionsFor = (
     ? []
     : [
         `This chat cannot show the Connect your phone button yet, so ${connectPhoneToolName} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram when the Owner uses Telegram, or that the Operator can make a pairing code.`,
+        `This chat cannot show the Your devices button yet, so ${showDevicesToolName} is not in your tools here. When the Owner asks to see or revoke a paired device, say that the Billy app lists the devices in its settings, and that you can send the Your devices button in Telegram when the Owner uses Telegram.`,
       ];

@@ -46,6 +46,38 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/app/devices",
+    access:
+      "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
+    purpose:
+      "Lists the Devices of the Owner of this Device: the Device id, the device name, the time of the pair, and which one is this Device. A Device never sees the Devices of another Owner.",
+  },
+  {
+    method: "POST",
+    path: "/app/devices/revoke",
+    access:
+      "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
+    purpose:
+      "Revokes one Device of the same Owner (JSON body deviceId), also this Device for an unpair. The Directory deletes the Device and its Channel Identity, and the Personal Agent sends DeviceRevoked to each open socket of that Device and closes it. A Device of another Owner answers 404 and changes nothing.",
+  },
+  {
+    method: "GET",
+    path: "/app/your-devices",
+    access:
+      "An Owner proof: the Telegram login data from the login_url button that the show_devices tool asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
+    purpose:
+      "Shows the Your devices page: the Devices of the Owner, each with a Revoke button. It changes nothing.",
+  },
+  {
+    method: "POST",
+    path: "/app/your-devices",
+    access:
+      "The same Owner proof, in the form that the page sends, with rate limits for each IP address and each Owner. One login or one token revokes at most one Device",
+    purpose:
+      "Revokes the Device of the form field revoke, only when it belongs to the Owner of the proof, and closes its open sockets. The Directory stores the hash of the used proof.",
+  },
+  {
+    method: "GET",
     path: "/app/connect",
     access:
       "An Owner proof: the Telegram login data from the login_url button that the connect_phone tool asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
@@ -59,6 +91,20 @@ export const edgeRoutes = [
       "The same Owner proof, in the form that the page sends, with rate limits for each IP address and each Owner. One login or one token gives at most one code",
     purpose:
       "Makes a one-time pairing code for the Owner of the login, valid for 10 minutes, and answers with a page that shows the pairing link as a QR code and as an Open in Billy link. The Directory stores only the hashes of the code and of the used login.",
+  },
+  {
+    method: "GET",
+    path: "/operator/devices",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Lists the Devices of one Owner (query ownerId): the Device id, the device name, and the time of the pair. It holds no secret and no hash.",
+  },
+  {
+    method: "POST",
+    path: "/operator/devices/revoke",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Revokes one Device of one Owner (JSON body ownerId and deviceId). The Directory deletes the Device and its Channel Identity, and the Personal Agent closes the open sockets of that Device.",
   },
   {
     method: "GET",

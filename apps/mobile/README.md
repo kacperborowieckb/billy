@@ -4,6 +4,8 @@ The iOS app for Billy: an Expo (React Native) app with Expo Router ([decision 00
 
 The chat works offline. A phone cache keeps the history of the last 90 days. A text written offline waits in the outbox. A reconnect syncs each missed message. Other screens show a "Billy wrote" banner, and the chat shows an "Unread" line.
 
+The iPhone button in the header opens Devices: it lists the paired Devices of the Owner, revokes another Device, and unpairs this iPhone. When this Device is revoked, unpaired, or forgotten, the app deletes its Keychain pairing, its phone cache, and its opened document, and opens Connect to Billy.
+
 ```sh
 pnpm --filter @repo/mobile start    # dev server on the local network (Expo Go)
 pnpm --filter @repo/mobile verify   # typecheck, iOS bundle, and tests
@@ -24,9 +26,9 @@ Expo Go cannot run `expo-widgets`, so widgets and Live Activities need a develop
 
 ## Layout
 
-- `app`: Expo Router routes (`_layout.tsx`, `index.tsx`, `connect.tsx` (Connect to Billy), `pair.tsx` (the `billy://pair` link), and `lab.tsx`, a screen of future component ideas that the sparkles button in the header opens, and `talk.tsx`, the voice sheet that the waveform button opens).
+- `app`: Expo Router routes (`_layout.tsx`, `index.tsx`, `connect.tsx` (Connect to Billy), `pair.tsx` (the `billy://pair` link), `devices.tsx` (the Devices screen), and `lab.tsx`, a screen of future component ideas that the sparkles button in the header opens, and `talk.tsx`, the voice sheet that the waveform button opens).
 - `src/blocks`: reusable building blocks (item row, section, choice chips, source chip, metric tile, undo toast). `app/detail.tsx` is the native sheet that a source chip opens.
 - `src/lab`: the future component prototypes (Brief, Proposal, Open Loops, Receipt, memory, proactivity, voice). Bubble can show the Daily Brief and the Receipt as rich cards under a Billy message (`src/chat/rich-card.tsx`), but the live chat has no such message yet; the lab screen shows them. The Brief (`src/brief`) combines the day, the Open Loops and a waiting decision in one card. They are ideas for discussion, not part of the product yet.
-- `src/pairing`: Pairing with `@repo/contracts`: the pairing link or code, the pair call, the Keychain store, the pairing state, and the device socket hook.
+- `src/pairing`: Pairing with `@repo/contracts`: the pairing link or code, the pair call, the Keychain store, the pairing state and its end, the device list and revoke calls (`devices.ts`), and the device socket hook.
 - `src/theme`: the theme from the tokens and the color scheme hook.
 - `src/chat`: `bubble` (with group corners and a faded sent text), `set-card` (the confirmation footer and the buttons), `time-separator`, `composer`, `avatar`, `timeline` (groups messages), `transcript-state` (the chat state from the Display transcript pages and the sent texts, with reactions, quotes, and documents), `use-transcript-chat` (the socket frames, the sync by cursor, the outbox, typing, document reads, and Approval presses), `message-quote` and `reply-bar` (the reply quote in a bubble and above the Composer), `reaction-badge`, `open-document` (one temporary file in the cache for Quick Look), `phone-cache` (the items of 90 days, the outbox, and the read cursor in `expo-sqlite`), `read-marker` (the unread line), `chat-provider` (the chat state above the screens), `billy-wrote-banner`, `unread-line`, `approval-card` (an Approval message with native buttons), and `approval-state` (the buttons of each kind of Pending Approval and the state of a press).

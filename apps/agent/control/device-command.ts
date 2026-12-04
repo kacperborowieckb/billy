@@ -4,6 +4,11 @@ import { Command, Flag } from "effect/cli";
 import { ChatTargetIncomplete } from "./chat-target-incomplete.ts";
 import { chatThroughDevice } from "./device-chat.ts";
 import {
+  listDevices,
+  renderDeviceList,
+  revokeDevice,
+} from "./device-management.ts";
+import {
   instanceUrlOf,
   makePairingCode,
   renderPairingCode,
@@ -41,6 +46,56 @@ const devicePair = Command.make(
 ).pipe(
   Command.withDescription(
     "Make a one-time pairing code for an Owner through the Worker's Operator route, and print it as a link and a QR code for the Billy app. The code is valid for 10 minutes. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const ownerFlag = Flag.String("owner").pipe(
+  Flag.withDescription("The Owner Id")
+);
+
+const urlFlag = Flag.String("url").pipe(
+  Flag.withDescription("The Worker URL"),
+  Flag.withDefault(localWorkerUrl)
+);
+
+const deviceList = Command.make(
+  "list",
+  { owner: ownerFlag, url: urlFlag },
+  ({ owner: ownerId, url }) =>
+    Effect.gen(function* deviceListCommand() {
+      const token = yield* operatorToken;
+      const list = yield* listDevices({ workerUrl: url, token, ownerId });
+      yield* Console.log(renderDeviceList(list));
+    })
+).pipe(
+  Command.withDescription(
+    "List the paired Devices of an Owner through the Worker's Operator route: the Device id, the device name, and the time of the pair. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const deviceRevoke = Command.make(
+  "revoke",
+  {
+    owner: ownerFlag,
+    device: Flag.String("device").pipe(
+      Flag.withDescription("The Device id from device list")
+    ),
+    url: urlFlag,
+  },
+  ({ owner: ownerId, device: deviceId, url }) =>
+    Effect.gen(function* deviceRevokeCommand() {
+      const token = yield* operatorToken;
+      const { revoked } = yield* revokeDevice(
+        { workerUrl: url, token, ownerId },
+        deviceId
+      );
+      yield* Console.log(
+        `Revoked ${revoked}. Its open socket is closed, its next connect is refused, and the app clears its copy of the chat.`
+      );
+    })
+).pipe(
+  Command.withDescription(
+    "Revoke one Device of an Owner through the Worker's Operator route. The Directory deletes the Device, and the Personal Agent closes its open socket. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 
@@ -110,5 +165,5 @@ const deviceChat = Command.make(
 
 export const device = Command.make("device").pipe(
   Command.withDescription("Manage the Devices of the Owners of an Instance"),
-  Command.withSubcommands([devicePair, deviceChat])
+  Command.withSubcommands([devicePair, deviceList, deviceRevoke, deviceChat])
 );

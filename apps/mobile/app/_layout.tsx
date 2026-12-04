@@ -20,6 +20,9 @@ const HeaderLinks = () => {
       <Link href="/lab" accessibilityLabel="Future ideas">
         <SymbolView name="sparkles" tintColor={colors.forest} size={20} />
       </Link>
+      <Link href="/devices" accessibilityLabel="Devices">
+        <SymbolView name="iphone" tintColor={colors.forest} size={20} />
+      </Link>
     </View>
   );
 };
@@ -49,6 +52,7 @@ export default function RootLayout() {
               name="lab"
               options={{ headerTitle: "Future ideas" }}
             />
+            <Stack.Screen name="devices" options={{ headerTitle: "Devices" }} />
             <Stack.Screen
               name="detail"
               options={{

@@ -15,7 +15,7 @@ export const fakeConnectMessage = (
   toolResult: string | undefined
 ) => {
   if (isFakeConnectPhoneMessage(ownerText)) {
-    return fakeConnectPhoneMessage(toolResult);
+    return fakeConnectPhoneMessage(ownerText, toolResult);
   }
   return toolResult === undefined
     ? {

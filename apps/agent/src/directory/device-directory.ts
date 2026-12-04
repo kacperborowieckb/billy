@@ -1,5 +1,5 @@
 import type { DeviceId } from "@repo/contracts/pairing";
-import { and, eq, gt, like, lte, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, like, lte, notExists, sql } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
@@ -38,6 +38,27 @@ export interface DevicePairing {
   readonly device: NewDevice;
 }
 
+export interface PairedDeviceRow {
+  readonly deviceId: DeviceId;
+  readonly deviceName: string;
+  readonly pairedAt: string;
+}
+
+export interface DeviceOfOwner {
+  readonly ownerId: OwnerId;
+  readonly deviceId: DeviceId;
+}
+
+export interface UsedOwnerProof {
+  readonly proofHash: string;
+  readonly now: string;
+  readonly expiresAt: string;
+}
+
+export type DeviceRevoke = "Revoked" | "NoSuchDevice";
+
+export type ProvenDeviceRevoke = DeviceRevoke | "ProofUsed";
+
 export interface DeviceRecord {
   readonly ownerId: OwnerId;
   readonly secretHash: string;
@@ -50,6 +71,57 @@ const deviceIdentityPrefix = `${deviceChannel}:`;
 
 export const deviceIdentityOf = (deviceId: DeviceId) =>
   channelIdentityOf(deviceChannel, deviceId);
+
+type DirectoryDatabase = Effect.Success<ReturnType<typeof openDatabase>>;
+
+const deviceOfOwnerExists = (
+  db: DirectoryDatabase,
+  { ownerId, deviceId }: DeviceOfOwner
+) =>
+  db
+    .select({ deviceId: devices.deviceId })
+    .from(devices)
+    .where(and(eq(devices.deviceId, deviceId), eq(devices.ownerId, ownerId)))
+    .pipe(
+      Effect.map((rows) => rows.length > 0),
+      Effect.mapError(unavailable)
+    );
+
+const deleteDeviceOfOwner = (
+  db: DirectoryDatabase,
+  { ownerId, deviceId }: DeviceOfOwner,
+  unlessProofUsed: string | null
+) => {
+  const proofIsFree =
+    unlessProofUsed === null
+      ? undefined
+      : notExists(
+          db
+            .select({ proofHash: usedOwnerProofs.proofHash })
+            .from(usedOwnerProofs)
+            .where(eq(usedOwnerProofs.proofHash, unlessProofUsed))
+        );
+  return [
+    db
+      .delete(channelIdentities)
+      .where(
+        and(
+          eq(channelIdentities.channelIdentity, deviceIdentityOf(deviceId)),
+          eq(channelIdentities.ownerId, ownerId),
+          proofIsFree
+        )
+      ),
+    db
+      .delete(devices)
+      .where(
+        and(
+          eq(devices.deviceId, deviceId),
+          eq(devices.ownerId, ownerId),
+          proofIsFree
+        )
+      ),
+  ];
+};
 
 export const deviceDirectory = (database: D1Database) => {
   const addPairingCode = Effect.fnUntraced(function* addPairingCode({
@@ -181,6 +253,63 @@ export const deviceDirectory = (database: D1Database) => {
     return Option.fromNullishOr(rows.at(0));
   });
 
+  const listDevices = Effect.fnUntraced(function* listDevices(
+    ownerId: OwnerId
+  ) {
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    const rows: readonly PairedDeviceRow[] = yield* db
+      .select({
+        deviceId: devices.deviceId,
+        deviceName: devices.deviceName,
+        pairedAt: devices.pairedAt,
+      })
+      .from(devices)
+      .where(eq(devices.ownerId, ownerId))
+      .orderBy(asc(devices.pairedAt), asc(devices.deviceId))
+      .pipe(Effect.mapError(unavailable));
+    return rows;
+  });
+
+  const revokeDevice = Effect.fnUntraced(function* revokeDevice(
+    device: DeviceOfOwner
+  ) {
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    if (!(yield* deviceOfOwnerExists(db, device))) {
+      return "NoSuchDevice" satisfies DeviceRevoke;
+    }
+    yield* runBatch(db, deleteDeviceOfOwner(db, device, null)).pipe(
+      Effect.mapError(unavailable)
+    );
+    return "Revoked" satisfies DeviceRevoke;
+  });
+
+  const revokeDeviceForProof = Effect.fnUntraced(function* revokeDeviceForProof(
+    device: DeviceOfOwner,
+    proof: UsedOwnerProof
+  ) {
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    if (!(yield* deviceOfOwnerExists(db, device))) {
+      return "NoSuchDevice" satisfies ProvenDeviceRevoke;
+    }
+    yield* runBatch(db, [
+      db
+        .delete(usedOwnerProofs)
+        .where(lte(usedOwnerProofs.expiresAt, proof.now)),
+      ...deleteDeviceOfOwner(db, device, proof.proofHash),
+      db
+        .insert(usedOwnerProofs)
+        .values({
+          proofHash: proof.proofHash,
+          ownerId: device.ownerId,
+          expiresAt: proof.expiresAt,
+        })
+        .onConflictDoNothing(),
+    ]).pipe(Effect.mapError(unavailable));
+    return (yield* deviceOfOwnerExists(db, device))
+      ? ("ProofUsed" satisfies ProvenDeviceRevoke)
+      : ("Revoked" satisfies ProvenDeviceRevoke);
+  });
+
   const forgetDevices = Effect.fnUntraced(function* forgetDevices(
     ownerId: OwnerId
   ) {
@@ -205,6 +334,9 @@ export const deviceDirectory = (database: D1Database) => {
     addPairingCodeForProof,
     pairDevice,
     findDevice,
+    listDevices,
+    revokeDevice,
+    revokeDeviceForProof,
     forgetDevices,
   };
 };

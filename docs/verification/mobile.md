@@ -33,13 +33,14 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - An outbox text keeps its reply target after a restart, and its `SendText` names the replied-to id.
   - An Approval message and its edit, with every field of the Approvals, come back from the cache after a restart.
   - A cache of another Device is cleared. A cache that cannot open leaves the chat in memory.
+  - The end of a pairing (revoke, unpair, Forget) deletes every row of the cache, and a write that the old cache queued before the clear keeps nothing.
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
   - An opening with nothing new shows no line, also for a later message.
   - The Owner's own app texts and Billy's reactions are not unread. An Owner text from Telegram is unread. An edit of an Approval message is not unread, and a new Approval message is.
   - A text from the Owner removes the line. The read cursor only moves forward.
   - The banner names only new texts from Billy after the newest item. The first page and older pages show no banner.
-- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file, and `src/chat/phone-cache-database.ts`, which opens the SQLite database of the phone cache and keeps no secret.
+- The pairing store reads, writes, and deletes the Keychain item with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, the end of a pairing deletes the Keychain item, the phone cache, and the opened document, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file, and `src/chat/phone-cache-database.ts`, which opens the SQLite database of the phone cache and keeps no secret.
 
 The tests use only the checked-in files and need no credentials or network access.
 
@@ -64,6 +65,15 @@ Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)
 - Send a text offline, close the app, and open it again. The text sends after the connect.
 - With the app closed, send a Telegram text to the same Owner. Open the app: the Telegram Turn shows under the "Unread" line.
 - On the lab screen, send a Telegram text: the banner "Billy wrote" shows the answer, and a tap opens the chat.
+
+Then check device management ([Mobile Channel](../areas/mobile-channel.md#device-management)) with the same local Worker and two paired iPhones, or one iPhone and a Device of `pnpm control device chat --url http://127.0.0.1:8787 --owner <ownerId>`:
+
+- The iPhone button in the navigation bar opens Devices. "This iPhone" shows its name and date, and "Other devices" lists the other Device.
+- Revoke on the other Device asks to confirm, then removes it from the list. A second iPhone that was revoked goes back to Connect to Billy at once.
+- `pnpm control device revoke --owner <ownerId> --device <deviceId>` of this iPhone brings the app back to Connect to Billy. After a new pairing, the chat shows no history from before.
+- Revoke this iPhone while it is offline (airplane mode), then turn the network on: the app goes back to Connect to Billy at its next connect.
+- "Unpair this iPhone" asks to confirm, then goes back to Connect to Billy. With the Worker stopped, it asks "Unpair anyway?".
+- Ask Billy in the app for your devices (with the fake model, send `show devices`). A "Your devices" button opens the page in an auth session, and its Revoke button revokes one Device.
 
 Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#owner-proof-link-in-the-app)) with the same local Worker:
 
