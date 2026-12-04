@@ -88,6 +88,7 @@ const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>
       profile: [],
       timeZone: Option.none(),
       mcpConnections: { catalog: [], isSetUp: () => false, states: [] },
+      onboarding: [],
     }).content
   );
 

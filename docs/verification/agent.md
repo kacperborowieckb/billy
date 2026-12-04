@@ -1122,6 +1122,12 @@ What the tests prove now:
   - an `untapped_call` point for each path (`risk_class`, `auto_review`, `marked_untrusted`, `code_input`) with the Connection, tool, and Risk Class and no argument
   - a `denied_call` point (also written one time when the status of the call is asked twice, `test/unit/denied-call-metric.test.ts`) for a change that the reviewer refused, with the path `review_refused`, also for a Proposal of a Side Session that the reviewer refused (`test/proactive-proposals.test.ts`)
   - no `untapped_call` point for a failed call, a call that waits for a tap, a refused call, and the run of an approved call. The query of `doctor` for the Receipt items, the undos, and the denied calls is tested in `control/doctor.test.ts` with a fake Analytics Engine SQL API.
+- Onboarding (`test/onboarding.test.ts`, issue [#566](https://github.com/kacperborowieckb/billy/issues/566)): the first Turn of a new Owner has the Onboarding line for the open `rhythm` topic in its Owner Context Block.
+- A scripted `end_onboarding_topic` call writes one `OnboardingTopicEnded` Journal Entry, and the next Turn has no line for that topic.
+- An Owner with a stored time zone and stored Quiet Hours gets no `rhythm` line.
+- The Brief asks about `goals_habits` first, then `services`, then nothing, and never asks while `rhythm` is open or about a topic that ended.
+- Runtime proof on the real Worker, from `apps/agent`: `pnpm control request --message "hi" --model-request` shows the Onboarding line for `rhythm` in the Owner Context Block of a new Owner. `pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "brief soon" --wait-for-later-message --contains "Brief: 0 open Open Loops" --model-request` shows the Brief Run block that ends with the goals and habits question. The fake model prefix `onboarding skip: <topic>` calls `end_onboarding_topic` with the outcome `skipped`.
+- The tests use a scripted model and cannot prove how a real model words the questions. No Eval Case covers onboarding yet (Owner decision).
 
 ### MCP Connections: the read path
 

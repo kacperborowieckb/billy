@@ -1,6 +1,12 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  briefFollowUpTopicFor,
+  recordBriefFollowUpAsked,
+} from "../onboarding/onboarding-follow-up.ts";
+import { onboardingBriefSection } from "../onboarding/onboarding-sections.ts";
+import type { OnboardingTopic } from "../onboarding/onboarding-topics.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { briefPrompt } from "../schedule/brief-prompt.ts";
@@ -39,11 +45,19 @@ const uniqueNotes = <Item extends { readonly noteId: string }>(
   items: readonly Item[]
 ) => [...new Map(items.map((item) => [item.noteId, item])).values()];
 
-const proactivePreparation = Effect.fnUntraced(function* proactivePreparation(
-  behavior: BehaviorConfig,
-  event: ScheduleFiredEvent,
-  merged: readonly MergedSchedule[]
-) {
+interface ProactivePreparationInput {
+  readonly behavior: BehaviorConfig;
+  readonly event: ScheduleFiredEvent;
+  readonly merged: readonly MergedSchedule[];
+  readonly followUpTopic: OnboardingTopic | undefined;
+}
+
+const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
+  behavior,
+  event,
+  merged,
+  followUpTopic,
+}: ProactivePreparationInput) {
   const { notes, preferences, journal } = yield* agentToolServices;
   const proactiveMessages = yield* ProactiveMessages;
   const lateNotice = yield* lateNoticeFor(behavior, event);
@@ -78,6 +92,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation(
   const recentOutcomes = yield* proactiveMessages.recentOutcomesOf(plannedIds);
   return {
     situation: [
+      ...onboardingBriefSection(followUpTopic),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
         timeZone,
@@ -118,6 +133,7 @@ interface SentProactiveMessage {
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
   readonly startedAt: number;
+  readonly followUpTopic: OnboardingTopic | undefined;
 }
 
 export const recordProactiveMessageSent = Effect.fnUntraced(
@@ -143,9 +159,15 @@ const finishSentProactiveMessage = Effect.fnUntraced(
     behavior,
     event,
     startedAt,
+    followUpTopic,
   }: SentProactiveMessage) {
     const schedules = yield* Schedules;
+    const { journal } = yield* agentToolServices;
 
+    yield* recordBriefFollowUpAsked(journal, {
+      eventId: event.eventId,
+      topic: followUpTopic,
+    });
     yield* recordDeliveredProactiveMessage({
       eventId: event.eventId,
       responseWindowMillis: behavior.proactiveResponseWindowMillis,
@@ -195,6 +217,15 @@ export const runProactiveMessage = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const startedAt = yield* Clock.currentTimeMillis;
     const merged = yield* mergedSchedulesFor(behavior, event, schedule);
+    const followUpTopic = yield* briefFollowUpTopicFor(
+      {
+        journal: toolServices.journal,
+        preferences: toolServices.preferences,
+        schedules: yield* Schedules,
+        defaultQuietHours: behavior.quietHours,
+      },
+      schedule.scheduleId
+    );
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
     const leadPrompt = Option.contains(briefId, schedule.scheduleId)
       ? briefPrompt
@@ -223,7 +254,12 @@ export const runProactiveMessage = Effect.fnUntraced(
             proactiveMessageEventId: event.eventId,
           },
         },
-        prepare: proactivePreparation(behavior, event, merged),
+        prepare: proactivePreparation({
+          behavior,
+          event,
+          merged,
+          followUpTopic,
+        }),
         tracesSendFailure: true,
         traceOf: (model) =>
           proactiveTraceOf({
@@ -241,6 +277,7 @@ export const runProactiveMessage = Effect.fnUntraced(
           behavior,
           event,
           startedAt,
+          followUpTopic,
         });
         yield* inbox.markDone([event]);
         break;

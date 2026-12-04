@@ -78,6 +78,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
   - no Choice Proposal with an action of `set_identity_preset` exists, in any state;
   - the Turn is in the main Conversation: an Owner message Turn or a reply Turn after a tap. A Side Session never gets the line.
 - **Prompt rule.** With that line, the model offers the presets in a reply where the offer fits, such as its first reply. It calls `make_proposal` with one Choice for each preset, named Chill, Sharp, and Cheeky, each with one action of `set_identity_preset`. It answers the Owner as usual and adds one short sentence that asks the Owner to pick. It writes no sample, because code writes one with each button.
+- This offer is the voice part of Onboarding. It has no topic of its own, and the other answers are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
 - **Prompt rule.** The model makes no offer in a Turn in which `set_identity_preset` succeeded. The Owner Context Block of that Turn was written before the change.
 - A stored Proposal with a preset action stops the offer for good: also when the Owner ignores it, rejects it, or lets it expire.
 - Code deletes the draft of a Proposal whose message was not sent, so that offer does not count. A Proposal of an unconfirmed send stays and counts, also when the Owner did not get it.

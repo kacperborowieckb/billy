@@ -2,6 +2,10 @@ import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
 import {
+  OnboardingOutcomeSchema,
+  OnboardingTopicSchema,
+} from "../onboarding/onboarding-topics.ts";
+import {
   approvalAnswers,
   mcpCallStatuses,
   mcpConnectionStates,
@@ -291,6 +295,15 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: Schema.String,
     preference: Schema.Literals(ownerPreferenceKeys),
     value: Schema.String,
+  },
+  OnboardingTopicEnded: {
+    eventId: Schema.String,
+    topic: OnboardingTopicSchema,
+    outcome: OnboardingOutcomeSchema,
+  },
+  OnboardingTopicAsked: {
+    eventId: Schema.String,
+    topic: OnboardingTopicSchema,
   },
 });
 
