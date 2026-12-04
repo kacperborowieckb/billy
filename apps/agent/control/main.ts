@@ -85,7 +85,8 @@ const dev = Command.make(
     lan: Flag.Boolean("lan").pipe(
       Flag.withDescription(
         "Listen on all network interfaces, so that a phone on the same network can reach the Worker, for example to pair the app."
-      )
+      ),
+      Flag.withDefault(false)
     ),
   },
   runLocalWorker
