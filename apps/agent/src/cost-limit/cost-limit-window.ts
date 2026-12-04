@@ -27,7 +27,9 @@ export const spanOfWindow = (
   );
   return {
     start: DateTime.toUtc(start),
-    resetsAt: DateTime.toUtc(DateTime.add(start, addedOf[window])),
+    resetsAt: DateTime.toUtc(
+      DateTime.startOf(DateTime.add(start, addedOf[window]), unitOf[window])
+    ),
   };
 };
 

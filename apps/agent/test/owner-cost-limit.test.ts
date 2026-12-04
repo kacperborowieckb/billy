@@ -176,13 +176,13 @@ describe("the Owner Cost Limit warning", () => {
     await say(71_006, "hi");
     await vi.waitFor(() => expect(sentTexts()).toHaveLength(2));
     await say(71_006, "again");
+    await say(71_006, "third");
 
     expect(sentTexts()[0]).toBe("Hello");
     expect(sentTexts()[1]).toMatch(
       /^Heads up: I have used 85% of my daily limit\. It resets at /u
     );
-    expect(sentTexts()[2]).toBe("Again");
-    expect(sentTexts()).toHaveLength(3);
+    expect(sentTexts().slice(2)).toEqual(["Again", "Once more"]);
     expect(await journalOf(ownerId, "OwnerCostLimitWarned")).toHaveLength(1);
   });
 

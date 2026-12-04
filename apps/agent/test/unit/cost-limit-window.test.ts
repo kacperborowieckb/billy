@@ -41,4 +41,21 @@ describe("the span of an Owner Cost Limit window", () => {
       resetsAt: "2026-03-29T22:00:00.000Z",
     });
   });
+
+  it("resets at the start of the next window when local midnight does not exist", () => {
+    const santiago = DateTime.zoneMakeNamedUnsafe("America/Santiago");
+    const gapDay = spanOfWindow(
+      "daily",
+      DateTime.makeUnsafe("2026-09-06T12:00:00Z"),
+      santiago
+    );
+    const nextDay = spanOfWindow("daily", gapDay.resetsAt, santiago);
+
+    expect(DateTime.formatIso(gapDay.resetsAt)).toBe(
+      DateTime.formatIso(nextDay.start)
+    );
+    expect(DateTime.formatIso(gapDay.resetsAt)).toBe(
+      "2026-09-07T03:00:00.000Z"
+    );
+  });
 });

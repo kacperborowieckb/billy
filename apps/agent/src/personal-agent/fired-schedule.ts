@@ -184,6 +184,13 @@ export const handleFiredSchedule = Effect.fnUntraced(
       return;
     }
     if (schedule.value.setBy === "agent") {
+      const decision = yield* decideProactiveMessage(behavior, schedule.value);
+      if (decision._tag === "FoldIntoBrief") {
+        return yield* foldProactiveMessage({ ownerId, event, ...decision });
+      }
+      if (decision._tag === "Hold") {
+        return yield* holdProactiveMessage({ event, ...decision });
+      }
       if (
         schedule.value.action._tag === "RunPrompt" &&
         (yield* (yield* TurnProgress).usedStepCount(event.eventId)) === 0
@@ -196,13 +203,6 @@ export const handleFiredSchedule = Effect.fnUntraced(
             status: reached,
           });
         }
-      }
-      const decision = yield* decideProactiveMessage(behavior, schedule.value);
-      if (decision._tag === "FoldIntoBrief") {
-        return yield* foldProactiveMessage({ ownerId, event, ...decision });
-      }
-      if (decision._tag === "Hold") {
-        return yield* holdProactiveMessage({ event, ...decision });
       }
     }
     const { action } = schedule.value;
