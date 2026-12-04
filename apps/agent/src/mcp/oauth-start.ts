@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { base64UrlOf } from "./base64-url.ts";
+import { base64UrlOf } from "../base64-url.ts";
 import { scopeOf } from "./mcp-authorization-request.ts";
 import type { McpAuthorizationRequest } from "./mcp-authorization-request.ts";
 import { mcpServerOriginOf } from "./mcp-catalog.ts";

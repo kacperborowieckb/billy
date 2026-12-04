@@ -115,10 +115,18 @@ test("each Instance URL that the schema accepts is a URL that the URL parser rea
     "example.c0m",
   ];
   for (const host of hosts) {
-    for (const url of [`https://${host}`, `https://${host}:8443`]) {
+    for (const url of [
+      `https://${host}`,
+      `https://${host}:8443`,
+      `https://${host}:08443`,
+      `https://${host}:443`,
+      `https://${host}:99999`,
+      `http://${host}:80`,
+      `https://${host.toUpperCase()}`,
+    ]) {
       if (Option.isSome(decode(url))) {
         assert.equal(URL.canParse(url), true, url);
-        assert.equal(new URL(url).origin, url.replace(":443", ""), url);
+        assert.equal(new URL(url).origin, url, url);
       }
     }
   }

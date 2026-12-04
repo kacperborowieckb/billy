@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import type { TextStyle } from "react-native";
 
 import { labelStyle } from "../lab/lab-card";
 import { tokens, useColors } from "../theme/theme";
@@ -12,7 +13,7 @@ const statusText: Record<SocketStatus, string> = {
 
 export const ConnectionTitle = ({ status }: { status: SocketStatus }) => {
   const colors = useColors();
-  const title = tokens.text["body-strong"];
+  const title = tokens.text["label-lg"];
   return (
     <View
       accessible
@@ -24,7 +25,7 @@ export const ConnectionTitle = ({ status }: { status: SocketStatus }) => {
           color: colors.ink,
           fontSize: title.size,
           lineHeight: title.lineHeight,
-          fontWeight: "600",
+          fontWeight: String(title.weight) as TextStyle["fontWeight"],
         }}
       >
         Billy

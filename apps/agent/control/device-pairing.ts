@@ -49,6 +49,8 @@ export const makePairingCode = Effect.fnUntraced(function* makePairingCode({
   )(body);
 });
 
+const qrQuietZoneModules = 4;
+
 export const renderPairingCode = (
   instanceUrl: InstanceUrl,
   { code, expiresAt }: PairingCodeResponse
@@ -57,7 +59,7 @@ export const renderPairingCode = (
   return [
     "Scan this QR code in the Billy app (Connect to Billy), or paste the link there.",
     "",
-    renderUnicodeCompact(link),
+    renderUnicodeCompact(link, { border: qrQuietZoneModules }),
     "",
     `Link: ${link}`,
     `Code: ${code}`,

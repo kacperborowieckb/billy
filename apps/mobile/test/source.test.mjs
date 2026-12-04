@@ -48,6 +48,8 @@ test("the pairing is kept in the Keychain for this device only", () => {
     /SecureStore\.setItemAsync\([\s\S]*?thisDeviceOnly\s*\)/u
   );
   assert.match(store, /SecureStore\.getItemAsync\([^)]*thisDeviceOnly\)/u);
+  assert.match(store, /SecureStore\.setItemAsync\(\s*pairingKey,/u);
+  assert.match(store, /SecureStore\.getItemAsync\(pairingKey,/u);
   const provider = readFileSync(
     nodePath.join(root, "src/pairing/pairing-provider.tsx"),
     "utf-8"

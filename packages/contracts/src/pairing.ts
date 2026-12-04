@@ -20,24 +20,31 @@ export const PairingCodeSchema = Schema.String.pipe(
 export type PairingCode = typeof PairingCodeSchema.Type;
 
 const originPattern =
-  /^(?<scheme>https?):\/\/(?<host>[A-Za-z0-9.-]+)(?::(?<port>\d{1,5}))?$/u;
+  /^(?<scheme>https?):\/\/(?<host>[a-z0-9.-]+)(?::(?<port>[1-9]\d{0,4}))?$/u;
 
 const octet = String.raw`(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)`;
 
 const ipv4Address = new RegExp(`^${octet}(?:\\.${octet}){3}$`, "u");
 
-const label = String.raw`[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
+const labelEnd = String.raw`(?:[a-z0-9-]{0,61}[a-z0-9])?`;
 
-const topLabel = String.raw`[A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
+const label = String.raw`[a-z0-9]${labelEnd}`;
+
+const topLabel = String.raw`[a-z]${labelEnd}`;
 
 const hostName = new RegExp(`^(?:${label}\\.)*${topLabel}$`, "u");
 
 const privateAddress =
   /^(?:127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/u;
 
-const localName = /^(?:localhost|[A-Za-z0-9-]+\.local)$/u;
+const localName = /^(?:localhost|[a-z0-9-]+\.local)$/u;
 
 const largestPort = 65_535;
+
+const defaultPorts: Readonly<Record<string, string>> = {
+  http: "80",
+  https: "443",
+};
 
 const isValidHost = (host: string) =>
   ipv4Address.test(host) || hostName.test(host);
@@ -53,7 +60,8 @@ const isInstanceOrigin = (url: string) => {
   const { scheme, host, port } = groups;
   return (
     isValidHost(host) &&
-    (port === undefined || Number(port) <= largestPort) &&
+    (port === undefined ||
+      (Number(port) <= largestPort && port !== defaultPorts[scheme])) &&
     (scheme === "https" || isLocalHost(host))
   );
 };
