@@ -34,7 +34,7 @@ export const edgeRoutes = [
     access:
       "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
     purpose:
-      "Checks the device secret against its hash in the Directory and forwards the WebSocket upgrade to the hibernating socket of the Personal Agent of the Device's Owner. The Personal Agent answers with the Connected frame of the contract, takes SendText and read frames, and sends the frames of the Display transcript.",
+      "Checks the device secret against its hash in the Directory and forwards the WebSocket upgrade to the hibernating socket of the Personal Agent of the Device's Owner. The Personal Agent answers with the Connected frame of the contract, takes SendText (with an optional replied-to id), read, and ReadDocument frames, and sends the frames of the Display transcript.",
   },
   {
     method: "POST",
