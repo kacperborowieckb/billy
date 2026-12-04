@@ -21,6 +21,7 @@ import {
   handleReadTrace,
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
+import { handleOwnerProofToken } from "./owner-proof-token-route.ts";
 import { handlePhonePairing } from "./phone-pairing.ts";
 import type { EdgeRouteKey } from "./routes.ts";
 import { handleTelegramUpdate } from "./telegram-webhook.ts";
@@ -37,6 +38,7 @@ const handlers: Record<
   "POST /operator/pairing-codes": handleAddPairingCode,
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,
+  "POST /app/owner-proof-token": handleOwnerProofToken,
   "GET /app/connect": handlePhonePairing,
   "POST /app/connect": handlePhonePairing,
   "GET /operator/failures": handleListFailedTurns,

@@ -5,7 +5,9 @@ import type { TranscriptSinks } from "../display-transcript/transcript-sinks.ts"
 import type {
   Channel,
   ConfirmedPart,
+  Delivery,
   FailedDelivery,
+  OutgoingOwnerProofLink,
   ReactionDelivery,
 } from "./channel.ts";
 
@@ -54,6 +56,18 @@ export const recordedInTranscript =
             )
           );
     };
+    const recordOwnerProofLink =
+      (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
+        delivery._tag === "Confirmed"
+          ? storedThenSynced(
+              sinks,
+              transcript.appendOwnerProofLink(adapter.name, {
+                label: link.label,
+                edgePath: link.edgePath,
+                channelMessageId: delivery.channelMessageId,
+              })
+            )
+          : Effect.void;
     const recordReaction =
       (reactsTo: string, emoji: string) => (delivery: ReactionDelivery) =>
         delivery._tag === "Confirmed"
@@ -73,7 +87,7 @@ export const recordedInTranscript =
       sendOwnerProofLink: (link) =>
         adapter
           .sendOwnerProofLink(link)
-          .pipe(Effect.tap(recordText(link.text))),
+          .pipe(Effect.tap(recordOwnerProofLink(link))),
       react: (reaction) =>
         adapter
           .react(reaction)

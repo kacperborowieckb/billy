@@ -267,18 +267,19 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 ### In the chat
 
 - `connect_mcp_server` (`read`, Owner message Turns only) checks the catalog id, refuses a `ready` Connection, and stores a connect request for the Turn. It changes nothing else.
-- After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. If the button cannot be sent, code sends a text that asks the Owner to try again.
+- After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. The app shows a button that opens the same path on its Instance with an app Owner proof token ([Mobile Channel](mobile-channel.md#owner-proof-link-in-the-app)). If the button cannot be sent, code sends a text that asks the Owner to try again.
 - Only a successful call of the tool in the Turn, or a tool result that says that code adds a Reconnect button, makes the button. The button for a Connection in `needs sign-in` says "Reconnect <name>". A request is keyed by Turn and catalog id, so a Turn has each button once.
 - The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case.
 - **An entry that the Instance has not set up.** An entry with `PreRegisteredClient` is set up only when `MCP_OAUTH_CLIENTS` holds a readable client for its catalog id. `connect_mcp_server` refuses it with "<service> is not set up on this Instance." and stores no connect request. A Connection that exists keeps its line and its state.
 
 ### Owner proof at the Edge
 
-- `GET /mcp/connect` and `POST /mcp/connect` check the Telegram login data: the HMAC-SHA256 signature with the key SHA-256(bot token) over each field except `hash`, `c`, and `r`, an `auth_date` not older than 10 minutes and not more than a minute in the future, and a Telegram user id that is the Channel Identity of an active Owner.
-- The Edge refuses a login whose Owner has another routing id than `r`, so a forwarded button starts nothing.
+- `GET /mcp/connect` and `POST /mcp/connect` check an Owner proof: an app Owner proof token of a Device of an active Owner, signed for `/mcp/connect` ([Mobile Channel](mobile-channel.md#owner-proof-link-in-the-app)), or the Telegram login data, never both. They check the Telegram login data: the HMAC-SHA256 signature with the key SHA-256(bot token) over each field except `hash`, `c`, and `r`, an `auth_date` not older than 10 minutes and not more than a minute in the future, and a Telegram user id that is the Channel Identity of an active Owner.
+- The Edge finds the Owner of a login in the primary Directory database.
+- The Edge refuses a login or a token whose Owner has another routing id than `r`, so a forwarded button starts nothing.
 - Each failure gives one error page and starts nothing. The hub is not called.
-- **GET shows, POST starts.** The GET only describes the consent: the server name from the catalog, the origin of the authorization endpoint, and the client mode. The POST starts the sign-in. The consent page repeats the login fields, so the POST proves the Owner again with no cookie.
-- The hub uses up the login `hash` at the first POST that passes discovery, inside the queue of the entry. It keeps the used proof for 15 minutes.
+- **GET shows, POST starts.** The GET only describes the consent: the server name from the catalog, the origin of the authorization endpoint, and the client mode. The POST starts the sign-in. The consent page repeats the login fields or the token, so the POST proves the Owner again with no cookie.
+- The hub uses up the proof id (the login `hash` in lowercase, or `app-token:<nonce>` for a token) at the first POST that passes discovery, inside the queue of the entry. It keeps the used proof for 15 minutes.
 - The POST answers a page that goes to the authorization URL at once (`meta` refresh) and holds a "Continue to <server>" link. The policy stays `form-action 'self'`. No Edge page redirects after a form.
 - The pages are `no-store`, send no referrer, and cannot be framed.
 - The Operator runs BotFather `/setdomain` for the Edge domain and sets `EDGE_PUBLIC_URL`.

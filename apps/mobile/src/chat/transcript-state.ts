@@ -177,12 +177,23 @@ export const separatorText = (at: Date, now: Date) => {
 
 const messageOf = (
   item: Exclude<TranscriptItem, { _tag: "BillyReaction" }>
-): ChatMessage => ({
-  kind: "message",
-  id: item.itemId,
-  sender: item._tag === "OwnerText" ? "you" : "billy",
-  text: item.text,
-});
+): ChatMessage => {
+  if (item._tag === "BillyOwnerProofLink") {
+    return {
+      kind: "message",
+      id: item.itemId,
+      sender: "billy",
+      text: item.label,
+      ownerProofLink: { label: item.label, edgePath: item.edgePath },
+    };
+  }
+  return {
+    kind: "message",
+    id: item.itemId,
+    sender: item._tag === "OwnerText" ? "you" : "billy",
+    text: item.text,
+  };
+};
 
 export const chatEntriesOf = (
   state: TranscriptState,

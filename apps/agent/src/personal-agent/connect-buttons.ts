@@ -1,3 +1,4 @@
+import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
 import { Effect } from "effect";
 
 import { Channel } from "../channels/channel.ts";
@@ -12,7 +13,9 @@ export const connectButtonFailedText =
   "I could not send the Connect button. Ask me to connect again.";
 
 export const connectEdgePath = (catalogId: string, routingId: string) =>
-  `/mcp/connect?c=${encodeURIComponent(catalogId)}&r=${encodeURIComponent(routingId)}`;
+  OwnerProofEdgePathSchema.make(
+    `/mcp/connect?c=${encodeURIComponent(catalogId)}&r=${encodeURIComponent(routingId)}`
+  );
 
 export const requestReconnectButtons = Effect.fnUntraced(
   function* requestReconnectButtons(task: ModelTurnTask, eventId: string) {

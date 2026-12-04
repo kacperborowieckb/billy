@@ -1,14 +1,13 @@
 import { Effect, Option } from "effect";
 
-import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
-import { Directory } from "../directory/directory.ts";
 import { maxApiKeyCharacters } from "../mcp/mcp-api-key-connector.ts";
 import { failureReasonOf, mcpFailureLog } from "../mcp/mcp-failure.ts";
 import type {
   McpApiKeyOutcome,
   McpConsentOutcome,
 } from "../mcp/mcp-hub-contract.ts";
-import type { OwnerId } from "../owner-id.ts";
+import { ownerProofOf } from "./owner-proof.ts";
+import type { OwnerProof } from "./owner-proof.ts";
 import {
   alreadyConnectedPage,
   apiKeyFailedPage,
@@ -21,13 +20,11 @@ import {
   page,
   unknownServicePage,
 } from "./pages.ts";
-import {
-  loginFieldsOf,
-  loginParamsOf,
-  verifyTelegramLogin,
-} from "./telegram-login.ts";
+import { loginParamsOf } from "./telegram-login.ts";
 
 const apiKeyField = "api_key";
+
+export const mcpConnectPath = "/mcp/connect";
 
 export const callbackPath = "/oauth/callback";
 export const clientMetadataPath = "/oauth/client-metadata.json";
@@ -54,23 +51,14 @@ const submissionOf = (request: Request) =>
     })
   );
 
-const ownerOfLogin = Effect.fnUntraced(function* ownerOfLogin(
+const proofOfOwner = Effect.fnUntraced(function* proofOfOwner(
   params: URLSearchParams,
   env: Env
 ) {
-  const login = yield* verifyTelegramLogin(params, env.TELEGRAM_BOT_TOKEN);
-  if (login._tag === "Refused") {
-    return Option.none<OwnerId>();
-  }
-  const directory = yield* Directory;
-  const owner = yield* directory.findOwner(
-    telegramIdentity(login.telegramUserId)
-  );
-  return owner.pipe(
-    Option.filter(({ status }) => status === "active"),
-    Option.map(({ ownerId }) => ownerId),
+  const proof = yield* ownerProofOf(params, mcpConnectPath, env);
+  return proof.pipe(
     Option.filter(
-      (ownerId) =>
+      ({ ownerId }) =>
         env.MCP_HUB.idFromName(ownerId).toString() === params.get("r")
     )
   );
@@ -99,10 +87,13 @@ const refusalPageFor = (outcome: RefusedOutcome) => {
   }
 };
 
-const connectForm = (params: URLSearchParams, fields: string) => {
+const connectForm = (
+  params: URLSearchParams,
+  proof: OwnerProof,
+  fields: string
+) => {
   const hidden = [
-    ...loginFieldsOf(params),
-    ["hash", params.get("hash") ?? ""],
+    ...proof.formFields,
     ["c", params.get("c") ?? ""],
     ["r", params.get("r") ?? ""],
   ]
@@ -111,39 +102,42 @@ const connectForm = (params: URLSearchParams, fields: string) => {
         `<input type="hidden" name="${escapeHtml(name ?? "")}" value="${escapeHtml(value ?? "")}">`
     )
     .join("");
-  return `<form method="post" action="/mcp/connect">${hidden}${fields}</form>`;
+  return `<form method="post" action="${mcpConnectPath}">${hidden}${fields}</form>`;
 };
 
 const consentPage = (
   params: URLSearchParams,
+  proof: OwnerProof,
   consent: Extract<McpConsentOutcome, { outcome: "ready_to_consent" }>
 ) =>
   page(
     200,
     `Connect ${consent.serverName}`,
-    `<p>Billy will connect to <strong>${escapeHtml(consent.serverName)}</strong>.</p><ul><li>Sign-in happens at: ${escapeHtml(consent.authorizationServer)}</li><li>Client mode: ${escapeHtml(consent.clientMode)}</li></ul>${connectForm(params, '<button type="submit">Continue</button>')}`
+    `<p>Billy will connect to <strong>${escapeHtml(consent.serverName)}</strong>.</p><ul><li>Sign-in happens at: ${escapeHtml(consent.authorizationServer)}</li><li>Client mode: ${escapeHtml(consent.clientMode)}</li></ul>${connectForm(params, proof, '<button type="submit">Continue</button>')}`
   );
 
 const apiKeyPage = (
   params: URLSearchParams,
+  proof: OwnerProof,
   consent: Extract<McpConsentOutcome, { outcome: "ready_for_api_key" }>
 ) =>
   page(
     200,
     `Connect ${consent.serverName}`,
-    `<p>Billy will connect to <strong>${escapeHtml(consent.serverName)}</strong> with your API key.</p><ul><li>Billy sends the key only to: ${escapeHtml(consent.serverOrigin)}</li><li>Billy stores the key encrypted. Never send it in the chat.</li></ul>${connectForm(params, `<p><label>API key <input type="password" name="${apiKeyField}" required maxlength="${maxApiKeyCharacters}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></p><button type="submit">Connect</button>`)}`
+    `<p>Billy will connect to <strong>${escapeHtml(consent.serverName)}</strong> with your API key.</p><ul><li>Billy sends the key only to: ${escapeHtml(consent.serverOrigin)}</li><li>Billy stores the key encrypted. Never send it in the chat.</li></ul>${connectForm(params, proof, `<p><label>API key <input type="password" name="${apiKeyField}" required maxlength="${maxApiKeyCharacters}" autocomplete="off" autocapitalize="off" spellcheck="false"></label></p><button type="submit">Connect</button>`)}`
   );
 
 const consentPageFor = (
   params: URLSearchParams,
+  proof: OwnerProof,
   consent: McpConsentOutcome
 ) => {
   switch (consent.outcome) {
     case "ready_to_consent": {
-      return consentPage(params, consent);
+      return consentPage(params, proof, consent);
     }
     case "ready_for_api_key": {
-      return apiKeyPage(params, consent);
+      return apiKeyPage(params, proof, consent);
     }
     default: {
       return refusalPageFor(consent.outcome);
@@ -182,14 +176,14 @@ export const handleMcpConnect = Effect.fnUntraced(function* handleMcpConnect(
   env: Env
 ) {
   const { params, apiKey } = yield* submissionOf(request);
-  const ownerId = yield* ownerOfLogin(params, env);
-  if (Option.isNone(ownerId)) {
+  const proof = yield* proofOfOwner(params, env);
+  if (Option.isNone(proof)) {
     return connectRefusedPage();
   }
-  const hub = env.MCP_HUB.getByName(ownerId.value);
+  const hub = env.MCP_HUB.getByName(proof.value.ownerId);
   const oauthRequest = {
     ...oauthRequestOf(request, params.get("c") ?? ""),
-    proofId: (params.get("hash") ?? "").toLowerCase(),
+    proofId: proof.value.proofId,
   };
   if (request.method === "GET") {
     const consent = yield* askHub(
@@ -197,7 +191,7 @@ export const handleMcpConnect = Effect.fnUntraced(function* handleMcpConnect(
     );
     return Option.isNone(consent)
       ? notAvailablePage()
-      : consentPageFor(params, consent.value);
+      : consentPageFor(params, proof.value, consent.value);
   }
   if (apiKey !== undefined) {
     const { catalogId, proofId } = oauthRequest;

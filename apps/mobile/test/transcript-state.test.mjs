@@ -257,3 +257,41 @@ test("a sync wanted while one runs waits and runs once after it, so two newest p
   assert.equal(finished.sendsAgain, false);
   assert.deepEqual(finished.gate, idleSync);
 });
+
+test("an Owner proof link of either Channel shows as a Billy button that opens its edge path", () => {
+  const link = (cursor, channel) => ({
+    _tag: "BillyOwnerProofLink",
+    itemId: `i${cursor}`,
+    cursor,
+    channel,
+    recordedAt: at(cursor),
+    channelMessageId: `i${cursor}`,
+    label: "Connect Notion",
+    edgePath: "/mcp/connect?c=notion&r=ab",
+  });
+  const state = withPage(
+    emptyTranscript,
+    page({ _tag: "ReadNewest" }, [link(1, "app"), link(2, "telegram")], false)
+  );
+
+  const shown = chatEntriesOf(state, new Date(at(0)))
+    .filter((entry) => entry.kind === "message")
+    .map(({ sender, ownerProofLink }) => ({ sender, ownerProofLink }));
+
+  assert.deepEqual(shown, [
+    {
+      sender: "billy",
+      ownerProofLink: {
+        label: "Connect Notion",
+        edgePath: "/mcp/connect?c=notion&r=ab",
+      },
+    },
+    {
+      sender: "billy",
+      ownerProofLink: {
+        label: "Connect Notion",
+        edgePath: "/mcp/connect?c=notion&r=ab",
+      },
+    },
+  ]);
+});

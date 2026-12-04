@@ -28,12 +28,13 @@ import type { JournalRecord } from "../src/journal/journal-record.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
+import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import { useFakeClock } from "./fake-clock.ts";
-import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -123,11 +124,19 @@ const deviceClient = async (ownerId: string) => {
 };
 
 const shownOf = (items: readonly TranscriptItem[]) =>
-  items.map((item) =>
-    item._tag === "BillyReaction"
-      ? [item._tag, item.channel, item.emoji]
-      : [item._tag, item.channel, item.text]
-  );
+  items.map((item) => {
+    switch (item._tag) {
+      case "BillyReaction": {
+        return [item._tag, item.channel, item.emoji];
+      }
+      case "BillyOwnerProofLink": {
+        return [item._tag, item.channel, item.label, item.edgePath];
+      }
+      default: {
+        return [item._tag, item.channel, item.text];
+      }
+    }
+  });
 
 const seedBillyTexts = async (ownerId: string, count: number) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -486,28 +495,28 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     expect(await transcriptKinds(ownerId)).toEqual([]);
   });
 
-  it("does not offer connect_phone in an app Turn, because the app cannot show the button yet", async () => {
+  it("sends the Connect your phone link as an app item after the reply of an app Turn", async () => {
     const ownerId = await ownerInWarsaw(583_012);
     const app = await deviceClient(ownerId);
+    scriptModel([
+      { callTool: connectPhoneToolName, input: {} },
+      { say: "Tap the button below." },
+    ]);
 
     await app.sendText(newClientMessageId(), "connect my phone");
     await waitForInboxDone(ownerId);
+    const page = await app.read({ _tag: "ReadNewest" });
 
-    const offered = fakeModel.doGenerateCalls[0]?.tools?.map(
-      (tool) => tool.name
-    );
-    expect(offered).toBeDefined();
-    expect(offered).not.toContain(connectPhoneToolName);
-    const system = fakeModel.doGenerateCalls[0]?.prompt.find(
-      (message) => message.role === "system"
-    );
-    expect(JSON.stringify(system)).toContain(
-      "This chat cannot show the Connect your phone button yet"
-    );
+    expect(shownOf(page.items)).toEqual([
+      ["OwnerText", "app", "connect my phone"],
+      ["BillyText", "app", "Tap the button below."],
+      ["BillyOwnerProofLink", "app", "Connect your phone", "/app/connect"],
+    ]);
+    expect(fakeTelegram.sent).toEqual([]);
     app.socket.close();
   });
 
-  it("stores the text of a Telegram Owner proof link", async () => {
+  it("stores a Telegram Owner proof link as a link item that the app can open", async () => {
     const ownerId = await ownerInWarsaw(583_013);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
@@ -519,7 +528,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
             conversationId: "1",
             text: "Connect your phone",
             label: "Connect your phone",
-            edgePath: "/app/connect",
+            edgePath: pairingEdgePath,
           })
         )
       )
@@ -528,7 +537,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     const page = await app.read({ _tag: "ReadNewest" });
 
     expect(shownOf(page.items)).toEqual([
-      ["BillyText", "telegram", "Connect your phone"],
+      ["BillyOwnerProofLink", "telegram", "Connect your phone", "/app/connect"],
     ]);
     app.socket.close();
   });

@@ -2,19 +2,21 @@ import type { Pairing } from "@repo/contracts/device-socket";
 import { Redirect } from "expo-router";
 import { useRef } from "react";
 import type { ComponentRef } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Bubble } from "../src/chat/bubble";
 import { Composer } from "../src/chat/composer";
+import type { OwnerProofLink } from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
 import { chatEntriesOf } from "../src/chat/transcript-state";
 import { useTranscriptChat } from "../src/chat/use-transcript-chat";
 import { ConnectionStatus } from "../src/pairing/connection-status";
+import { openOwnerProofLink } from "../src/pairing/owner-proof-link";
 import { usePairing } from "../src/pairing/pairing-provider";
 import { tokens, useColors } from "../src/theme/theme";
 
@@ -69,7 +71,13 @@ const TypingLine = () => {
   );
 };
 
-const ChatScreen = ({ chat }: { chat: TranscriptChat }) => {
+const ChatScreen = ({
+  chat,
+  pairing,
+}: {
+  chat: TranscriptChat;
+  pairing: Pairing;
+}) => {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
@@ -91,6 +99,13 @@ const ChatScreen = ({ chat }: { chat: TranscriptChat }) => {
       nearEndDistance;
     if (contentOffset.y < nearStartOffset) {
       chat.readOlder();
+    }
+  };
+
+  const openLink = async ({ edgePath }: OwnerProofLink) => {
+    const result = await openOwnerProofLink(pairing, edgePath);
+    if (result.kind === "refused") {
+      Alert.alert("The button did not open", result.message);
     }
   };
 
@@ -121,7 +136,11 @@ const ChatScreen = ({ chat }: { chat: TranscriptChat }) => {
               text={item.separator.text}
             />
           ) : (
-            <Bubble key={item.positioned.message.id} {...item.positioned} />
+            <Bubble
+              key={item.positioned.message.id}
+              {...item.positioned}
+              onOpenOwnerProofLink={openLink}
+            />
           )
         )}
         {chat.isTyping ? <TypingLine /> : null}
@@ -143,7 +162,7 @@ const LiveChat = ({ pairing }: { pairing: Pairing }) => {
   return (
     <View style={{ flex: 1 }}>
       <ConnectionStatus status={chat.status} />
-      <ChatScreen chat={chat} />
+      <ChatScreen chat={chat} pairing={pairing} />
     </View>
   );
 };

@@ -37,10 +37,18 @@ export const edgeRoutes = [
       "Checks the device secret against its hash in the Directory and forwards the WebSocket upgrade to the hibernating socket of the Personal Agent of the Device's Owner. The Personal Agent answers with the Connected frame of the contract, takes SendText and read frames, and sends the frames of the Display transcript.",
   },
   {
+    method: "POST",
+    path: "/app/owner-proof-token",
+    access:
+      "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
+    purpose:
+      "Makes an Owner proof token for the Device: it is signed with OWNER_PROOF_TOKEN_KEY for the Device and the Owner proof page of the JSON body edgePath (/mcp/connect or /app/connect), and it is valid for 2 minutes. The app opens the page with the token in an auth session.",
+  },
+  {
     method: "GET",
     path: "/app/connect",
     access:
-      "Telegram login data from the login_url button that the connect_phone tool asks for, signed with the bot token, fresh, and from the Channel Identity of an active Owner",
+      "An Owner proof: the Telegram login data from the login_url button that the connect_phone tool asks for (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or an Owner proof token of a Device of an active Owner for this page, never both",
     purpose:
       "Shows the Connect your phone page with a button that asks for a pairing code. It makes no code.",
   },
@@ -48,7 +56,7 @@ export const edgeRoutes = [
     method: "POST",
     path: "/app/connect",
     access:
-      "The same Telegram login data, in the form that the page sends, with rate limits for each IP address and each Owner. One login gives at most one code",
+      "The same Owner proof, in the form that the page sends, with rate limits for each IP address and each Owner. One login or one token gives at most one code",
     purpose:
       "Makes a one-time pairing code for the Owner of the login, valid for 10 minutes, and answers with a page that shows the pairing link as a QR code and as an Open in Billy link. The Directory stores only the hashes of the code and of the used login.",
   },
@@ -112,7 +120,7 @@ export const edgeRoutes = [
     method: "GET",
     path: "/mcp/connect",
     access:
-      "Telegram login data from a login_url button, signed with the bot token, fresh, and from the Owner's Channel Identity",
+      "An Owner proof: the Telegram login data from a login_url button (signed with the bot token, fresh, and from the Owner's Channel Identity), or an Owner proof token of a Device of the Owner for this page, never both",
     purpose:
       "Shows the consent page for connecting an MCP server. It starts nothing.",
   },
@@ -120,7 +128,7 @@ export const edgeRoutes = [
     method: "POST",
     path: "/mcp/connect",
     access:
-      "The same Telegram login data, in the form that the consent page sends",
+      "The same Owner proof, in the form that the consent page sends. The MCP Hub uses up a login or a token at its first start",
     purpose:
       "Asks the Owner's MCP Hub to start OAuth with PKCE and answers with a page that goes on to the authorization server. For an entry that signs in with an API key, it gives the key from the form to the hub, which seals it and connects.",
   },
