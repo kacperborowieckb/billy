@@ -37,19 +37,29 @@ test("the app uses Expo Router with a root layout and a home screen", () => {
 });
 
 test("the pairing is kept in the Keychain for this device only", () => {
-  const store = readFileSync(
-    nodePath.join(root, "src/pairing/pairing-store.ts"),
+  const storePath = nodePath.join(root, "src/pairing/pairing-store.ts");
+  const store = readFileSync(storePath, "utf-8");
+  assert.match(
+    store,
+    /keychainAccessible: SecureStore\.WHEN_UNLOCKED_THIS_DEVICE_ONLY/u
+  );
+  assert.match(
+    store,
+    /SecureStore\.setItemAsync\([\s\S]*?thisDeviceOnly\s*\)/u
+  );
+  assert.match(store, /SecureStore\.getItemAsync\([^)]*thisDeviceOnly\)/u);
+  const provider = readFileSync(
+    nodePath.join(root, "src/pairing/pairing-provider.tsx"),
     "utf-8"
   );
-  assert.match(store, /WHEN_UNLOCKED_THIS_DEVICE_ONLY/u);
-  for (const file of sourceFiles) {
+  assert.match(provider, /from "\.\/pairing-store"/u);
+  assert.match(provider, /await savePairing\(pairing\)/u);
+  for (const file of sourceFiles.filter((path) => path !== storePath)) {
     const text = readFileSync(file, "utf-8");
-    if (/deviceSecret/u.test(text)) {
-      assert.doesNotMatch(
-        text,
-        /AsyncStorage|localStorage|expo-sqlite/u,
-        `${nodePath.relative(root, file)} keeps the device secret outside the Keychain`
-      );
-    }
+    assert.doesNotMatch(
+      text,
+      /expo-secure-store|AsyncStorage|localStorage|expo-sqlite|expo-file-system/u,
+      `${nodePath.relative(root, file)} stores data outside the pairing store`
+    );
   }
 });

@@ -5,7 +5,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `expo export --p
 - No color is written by hand in `apps/mobile/app` or `apps/mobile/src`: colors come from `@repo/tokens`.
 - The Expo config names the app "Billy" and its icon file exists.
 - The app has a root layout and a home screen.
-- The device secret is kept in the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, and the app keeps the pairing nowhere else.
+- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`).
 
 The tests use only the checked-in files and need no credentials or network access.
 

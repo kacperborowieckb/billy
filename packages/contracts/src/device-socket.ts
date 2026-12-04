@@ -2,8 +2,8 @@ import { Schema, SchemaTransformation } from "effect";
 
 import {
   DeviceIdSchema,
-  DeviceSecretSchema,
   InstanceUrlSchema,
+  PairedDeviceSchema,
 } from "./pairing.ts";
 import type { InstanceUrl } from "./pairing.ts";
 
@@ -12,10 +12,7 @@ export const socketPath = "/app/socket";
 export const socketUrlOf = (instanceUrl: InstanceUrl) =>
   `${instanceUrl.replace(/^http/u, "ws")}${socketPath}`;
 
-export const DeviceCredentialSchema = Schema.Struct({
-  deviceId: DeviceIdSchema,
-  deviceSecret: DeviceSecretSchema,
-});
+export const DeviceCredentialSchema = PairedDeviceSchema;
 
 export type DeviceCredential = typeof DeviceCredentialSchema.Type;
 

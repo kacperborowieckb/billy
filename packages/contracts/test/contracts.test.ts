@@ -88,10 +88,40 @@ test("an http Instance URL is allowed only on this machine or a private network"
     "http://10.08.0.1",
     "https://example.123",
     "https://-billy.example.com",
+    "https://example.0x123",
+    "https://billy.example.1a",
   ]) {
     assert.equal(Option.isNone(decode(remote)), true, remote);
   }
   assert.equal(Option.isSome(decode("https://billy.example.com")), true);
+});
+
+test("each Instance URL that the schema accepts is a URL that the URL parser reads as the same origin", () => {
+  const decode = Schema.decodeUnknownOption(InstanceUrlSchema);
+  const hosts = [
+    "billy.example.com",
+    "example.0x123",
+    "example.123",
+    "1.2.3.4",
+    "1.2.3",
+    "10..0.1",
+    "10.08.0.1",
+    "256.1.1.1",
+    "0x7f.0.0.1",
+    "a-.example.com",
+    "localhost",
+    "studio.local",
+    "xn--bcher-kva.example",
+    "example.c0m",
+  ];
+  for (const host of hosts) {
+    for (const url of [`https://${host}`, `https://${host}:8443`]) {
+      if (Option.isSome(decode(url))) {
+        assert.equal(URL.canParse(url), true, url);
+        assert.equal(new URL(url).origin, url.replace(":443", ""), url);
+      }
+    }
+  }
 });
 
 test("a pair request needs a valid code and a device name of 1 to 64 characters", () => {

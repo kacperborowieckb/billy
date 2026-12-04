@@ -28,10 +28,9 @@ const ipv4Address = new RegExp(`^${octet}(?:\\.${octet}){3}$`, "u");
 
 const label = String.raw`[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
 
-const hostName = new RegExp(
-  `^(?:${label}\\.)*(?=[A-Za-z0-9-]*[A-Za-z-])${label}$`,
-  "u"
-);
+const topLabel = String.raw`[A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?`;
+
+const hostName = new RegExp(`^(?:${label}\\.)*${topLabel}$`, "u");
 
 const privateAddress =
   /^(?:127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/u;

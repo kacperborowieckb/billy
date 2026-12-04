@@ -3,7 +3,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeScanningResult } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { NativeButton } from "../src/blocks/native-button";
 import { bodyStyle } from "../src/lab/lab-card";
@@ -92,8 +92,13 @@ export default function ConnectScreen() {
   const busyRef = useRef(false);
   const lastScan = useRef<string | null>(null);
 
+  const setBusyState = (value: boolean) => {
+    busyRef.current = value;
+    setBusy(value);
+  };
+
   const scan = ({ data }: BarcodeScanningResult) => {
-    if (data === lastScan.current) {
+    if (busyRef.current || data === lastScan.current) {
       return;
     }
     lastScan.current = data;
@@ -109,8 +114,7 @@ export default function ConnectScreen() {
       setProblem(notAPairingLink);
       return;
     }
-    busyRef.current = true;
-    setBusy(true);
+    setBusyState(true);
     setProblem(null);
     setFailedScan(null);
     const result = await pairDevice(target.value);
@@ -126,8 +130,7 @@ export default function ConnectScreen() {
     }
     setProblem(problemAfterPair);
     setFailedScan(source === "scan" ? text : null);
-    busyRef.current = false;
-    setBusy(false);
+    setBusyState(false);
   };
 
   return (
@@ -158,7 +161,7 @@ export default function ConnectScreen() {
             minHeight: tokens.size["size-touch"],
             paddingHorizontal: space["space-4"],
             borderRadius: tokens.radius["radius-md"],
-            borderWidth: 1,
+            borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors["control-line"],
             backgroundColor: colors["surface-raised"],
           },
