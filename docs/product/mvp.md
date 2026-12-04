@@ -10,7 +10,7 @@ After a short onboarding, Billy writes first. It sends a daily plan, keeps remin
 
 The MVP proves one thing: an Owner can mostly forget about Billy, and Billy still makes the Owner's day simpler, because it comes to them first and it is right.
 
-The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, and the Identity. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is onboarding, habits, invites, and Forget.
+The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is onboarding, habits, and invites.
 
 The MVP limits scope, not quality (vision principle 11). Each part in scope is built in its long-term form. "Out of scope" means "not built yet", not "built in a simpler form".
 
