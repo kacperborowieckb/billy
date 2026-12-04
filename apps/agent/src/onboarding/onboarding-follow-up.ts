@@ -6,6 +6,7 @@ import {
   readOnboardingFacts,
 } from "./onboarding-state.ts";
 import type { OnboardingServices } from "./onboarding-state.ts";
+import type { OnboardingTopic } from "./onboarding-topics.ts";
 
 export const briefFollowUpTopicFor = Effect.fnUntraced(
   function* briefFollowUpTopicFor(
@@ -21,21 +22,14 @@ export const briefFollowUpTopicFor = Effect.fnUntraced(
 
 export const recordBriefFollowUpAsked = Effect.fnUntraced(
   function* recordBriefFollowUpAsked(
-    services: OnboardingServices,
-    { eventId, scheduleId }: { eventId: string; scheduleId: string }
+    journal: OnboardingServices["journal"],
+    { eventId, topic }: { eventId: string; topic: OnboardingTopic | undefined }
   ) {
-    const alreadyRecorded = (yield* services.journal.readOfKind(
+    const alreadyRecorded = (yield* journal.readOfKind(
       "OnboardingTopicAsked"
     )).some((entry) => entry.record.eventId === eventId);
-    const topic = alreadyRecorded
-      ? undefined
-      : yield* briefFollowUpTopicFor(services, scheduleId);
-    if (topic !== undefined) {
-      yield* services.journal.append({
-        _tag: "OnboardingTopicAsked",
-        eventId,
-        topic,
-      });
+    if (topic !== undefined && !alreadyRecorded) {
+      yield* journal.append({ _tag: "OnboardingTopicAsked", eventId, topic });
     }
   }
 );
