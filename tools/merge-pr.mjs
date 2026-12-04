@@ -89,26 +89,68 @@ const requireReadyToMerge = (pr, risk) => {
   return decision;
 };
 
+const codeRabbitLogin = "coderabbitai";
+
 const isFinishedReview = (check) =>
   check.conclusion === "success" && check.output.title === "Finished";
 
+const isReviewNotDone = (check) =>
+  ["skipped", "neutral"].includes(check.conclusion);
+
 const describeChecks = (checks) =>
   checks
-    .map((check) => `${check.conclusion} ${check.output.title}`)
-    .join(", ") || "no check";
+    .map((check) => `${check.conclusion ?? check.status} ${check.output.title}`)
+    .join(", ");
 
-const requireFinishedReview = (commit) => {
-  const checks = JSON.parse(
+const readCodeRabbitChecks = (commit) =>
+  JSON.parse(
     readGitHub([
       "api",
       `repos/{owner}/{repo}/commits/${commit}/check-runs?check_name=CodeRabbit`,
       "--jq",
       ".check_runs",
     ])
-  ).filter((check) => check.app.slug === "coderabbitai");
+  ).filter((check) => check.app.slug === codeRabbitLogin);
+
+const countOpenCodeRabbitThreads = (pr) =>
+  Number(
+    readGitHub([
+      "api",
+      "graphql",
+      "-F",
+      `number=${pr}`,
+      "-f",
+      "query=query($owner: String!, $repo: String!, $number: Int!) { repository(owner: $owner, name: $repo) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { author { login } } } } } } } }",
+      "-F",
+      "owner={owner}",
+      "-F",
+      "repo={repo}",
+      "--jq",
+      `[.data.repository.pullRequest.reviewThreads.nodes[] | select((.isResolved | not) and .comments.nodes[0].author.login == "${codeRabbitLogin}")] | length`,
+    ])
+  );
+
+const requireCodeRabbitSettled = (pr, commit) => {
+  const checks = readCodeRabbitChecks(commit);
   assert.ok(
-    checks.length > 0 && checks.every(isFinishedReview),
-    `Not merged: CodeRabbit did not finish on ${commit} (${describeChecks(checks)}). Comment "@coderabbitai review" on the PR and wait, or hand the PR to the repository owner.`
+    checks.every((check) => check.status === "completed"),
+    `Not merged: CodeRabbit is still reviewing ${commit} (${describeChecks(checks)}). Wait for it to finish.`
+  );
+  if (checks.every(isReviewNotDone)) {
+    process.stdout.write(
+      `CodeRabbit did not review ${commit} (${describeChecks(checks) || "no check"}). The agent review is the review gate.\n`
+    );
+    return;
+  }
+  assert.ok(
+    checks.every(isFinishedReview),
+    `Not merged: CodeRabbit ended on ${commit} as ${describeChecks(checks)}. Hand the PR to the repository owner.`
+  );
+  const openThreads = countOpenCodeRabbitThreads(pr);
+  assert.equal(
+    openThreads,
+    0,
+    `Not merged: #${pr} has ${openThreads} open CodeRabbit threads. Fix or answer each one and resolve it.`
   );
 };
 
@@ -130,7 +172,7 @@ const {
   command: [program, ...mergeArguments],
 } = requireReadyToMerge(pr, risk);
 if (risk !== "low") {
-  requireFinishedReview(headCommit);
+  requireCodeRabbitSettled(pr, headCommit);
 }
 const releaseMergeLock = takeMergeLock();
 try {

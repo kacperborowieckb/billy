@@ -7,7 +7,7 @@ The repository owner's standing decision on who merges ([decision 0037](../decis
 | Tier | What puts a change here | Gates | Who merges |
 | --- | --- | --- | --- |
 | Low | Docs, tests, and refactors with no behavior change | `Verify` passes | Agent |
-| Medium | A behavior change outside the high list | `Verify` passes, CodeRabbit reviewed with no open threads, proof in Testing: for a change of app behavior in `apps/agent`, control CLI proof (`.agents/skills/control-billy/SKILL.md`); for each other change, a check that shows that the changed part works | Agent |
+| Medium | A behavior change outside the high list | `Verify` passes, the agent review passed, no open CodeRabbit threads when CodeRabbit reviewed, proof in Testing: for a change of app behavior in `apps/agent`, control CLI proof (`.agents/skills/control-billy/SKILL.md`); for each other change, a check that shows that the changed part works | Agent |
 | High | Anything on the high list | All medium gates | Repository owner |
 
 **High list:** auth and permissions, Owner proof, Approval, and Trust Level code; data migrations and destructive data changes; spending and billing; deploys, releases, and public publishing; `.github/workflows`, `.github/ship-pr.json`, `tools/merge-pr.mjs`, rulesets, and secrets; decision records and this file.
@@ -28,9 +28,14 @@ The script prints the gate decision step and, after the merge command, `Merge co
 
 A branch can change the script or the config file and remove a gate. Run the script only from a checkout in which both files are the same as on `main`. The script stops when one of them differs. Then use a checkout of the current `main`, for example `git worktree add --detach <folder> origin/main`.
 
-CodeRabbit has two names in the config file. `coderabbit` is its check, which the medium and high tiers require, because a review with no findings submits no review object. `coderabbitai` is its login, listed under `notHuman` so that its approval never counts as the human approval of a high PR. No tier uses `notHuman`: the pinned tool treats every name under `reviewers` as a bot. Check this again when you upgrade the tool.
+CodeRabbit has two names in the config file. `coderabbit` is its check, which the medium and high tiers list, because a review with no findings submits no review object. The pinned tool passes this check when it ended as skipped or neutral. `coderabbitai` is its login, listed under `notHuman` so that its approval never counts as the human approval of a high PR. No tier uses `notHuman`: the pinned tool treats every name under `reviewers` as a bot. Check this again when you upgrade the tool.
 
-The tool also passes a `CodeRabbit` check that ended as skipped or neutral, which is not a review. For medium and high, the script also requires that the check of the `coderabbitai` app on that commit ended as success with the title `Finished`. For another result, comment `@coderabbitai review` on the PR and wait, or hand the PR to the repository owner.
+CodeRabbit is an extra reviewer, not a required one. Its free trial ended, so it reviews only some PRs: on most PRs its check ends as skipped ("manual review required") or neutral ("Review rate limited"). The agent review (army's `branch-review`) is the required review. For medium and high, the script reads the `coderabbitai` check on the head commit:
+
+- Still running: the script stops. Wait for the check to finish.
+- Skipped, neutral, or no check: CodeRabbit did not review. The script goes on without it. Do not request a CodeRabbit review and do not wait for one, because the reviews are limited.
+- Success with the title `Finished`: CodeRabbit reviewed. The script stops while a review thread that CodeRabbit started is open. Fix or answer each thread, and resolve it.
+- Another result: the script stops. Hand the PR to the repository owner.
 
 ## After merge
 
