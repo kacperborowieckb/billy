@@ -1,3 +1,4 @@
+import { PairingCodeSchema } from "@repo/contracts/pairing";
 import { Schema } from "effect";
 
 import {
@@ -179,3 +180,14 @@ export const CostLimitsResponseSchema = Schema.Array(
 );
 
 export type CostLimitsResponse = typeof CostLimitsResponseSchema.Type;
+
+export const AddPairingCodeRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+export const PairingCodeResponseSchema = Schema.Struct({
+  code: PairingCodeSchema,
+  expiresAt: Schema.String,
+});
+
+export type PairingCodeResponse = typeof PairingCodeResponseSchema.Type;

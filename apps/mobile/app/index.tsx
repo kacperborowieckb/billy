@@ -1,3 +1,5 @@
+import type { Pairing } from "@repo/contracts/device-socket";
+import { Redirect, Stack } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
@@ -10,6 +12,9 @@ import { sampleConversation } from "../src/chat/messages";
 import type { Attachment, ChatEntry } from "../src/chat/messages";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
+import { ConnectionTitle } from "../src/pairing/connection-title";
+import { usePairing } from "../src/pairing/pairing-provider";
+import { useDeviceSocket } from "../src/pairing/use-device-socket";
 import { tokens } from "../src/theme/theme";
 
 const composerGap = tokens.space["space-2"];
@@ -22,7 +27,7 @@ const youMessage = (id: string, text: string): ChatEntry => ({
   text,
 });
 
-export default function ChatScreen() {
+const ChatScreen = () => {
   const [entries, setEntries] =
     useState<readonly ChatEntry[]>(sampleConversation);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -84,5 +89,30 @@ export default function ChatScreen() {
         </View>
       </KeyboardStickyView>
     </View>
+  );
+};
+
+const ConnectedHeader = ({ pairing }: { pairing: Pairing }) => {
+  const status = useDeviceSocket(pairing);
+  return (
+    <Stack.Screen
+      options={{ headerTitle: () => <ConnectionTitle status={status} /> }}
+    />
+  );
+};
+
+export default function HomeScreen() {
+  const { state } = usePairing();
+  if (state.status === "loading") {
+    return null;
+  }
+  if (state.status === "unpaired") {
+    return <Redirect href="/connect" />;
+  }
+  return (
+    <>
+      <ConnectedHeader pairing={state.pairing} />
+      <ChatScreen />
+    </>
   );
 }

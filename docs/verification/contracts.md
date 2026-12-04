@@ -1,0 +1,11 @@
+# Contracts verification
+
+Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests in `packages/contracts/test` with `node --test`. The tests use the public exports and check:
+
+- A pairing link holds the Instance URL and the code, and reads back to the same values. A link with a bad code, an Instance URL with a path, another scheme, or a bare code reads as nothing.
+- A pair request needs a valid code and a device name of 1 to 64 characters. A pair answer is a paired Device or a known refusal.
+- The device authorization holds the Device id and the device secret and reads back. A header with only a secret, a short secret, or another scheme reads as nothing.
+- The socket URL uses `wss` for an `https` Instance and `ws` for an `http` one.
+- Socket frames go to text and back, and a text that is not a known frame reads as nothing.
+
+The tests need no network and no credentials. The agent tests (`test/device-pairing.test.ts`) prove the same contract through the real Edge.

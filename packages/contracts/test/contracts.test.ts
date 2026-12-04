@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { Option, Schema } from "effect";
+
+import {
+  clientFrameOfText,
+  clientFrameText,
+  deviceAuthorizationOf,
+  deviceCredentialOfAuthorization,
+  serverFrameOfText,
+  serverFrameText,
+  socketUrlOf,
+} from "../src/device-socket.ts";
+import {
+  DeviceIdSchema,
+  DeviceSecretSchema,
+  InstanceUrlSchema,
+  PairAnswerSchema,
+  PairingCodeSchema,
+  PairRequestSchema,
+  pairingLinkOf,
+  pairingTargetOfLink,
+} from "../src/pairing.ts";
+
+const code = PairingCodeSchema.make("0123456789abcdefghjk");
+const instanceUrl = InstanceUrlSchema.make("https://billy.example.com");
+const deviceId = DeviceIdSchema.make("AAAAAAAAAAAAAAAAAAAA_-");
+const deviceSecret = DeviceSecretSchema.make("s".repeat(43));
+
+test("a pairing link carries the Instance URL and the code, and reads back", () => {
+  const link = pairingLinkOf({ instanceUrl, code });
+
+  assert.equal(
+    link,
+    "billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=0123456789abcdefghjk"
+  );
+  assert.deepEqual(
+    pairingTargetOfLink(link),
+    Option.some({ instanceUrl, code })
+  );
+});
+
+test("a local Instance URL with a port reads back", () => {
+  const local = InstanceUrlSchema.make("http://192.168.1.20:8787");
+
+  assert.deepEqual(
+    pairingTargetOfLink(pairingLinkOf({ instanceUrl: local, code })),
+    Option.some({ instanceUrl: local, code })
+  );
+});
+
+test("a link with a bad code, a URL with a path, or another scheme reads as nothing", () => {
+  for (const link of [
+    "billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=SHORT",
+    "billy://pair?instance=https%3A%2F%2Fbilly.example.com%2Fpath&code=0123456789abcdefghjk",
+    "billy://pair?instance=javascript%3Aalert(1)&code=0123456789abcdefghjk",
+    "https://billy.example.com/pair?code=0123456789abcdefghjk",
+    "0123456789abcdefghjk",
+  ]) {
+    assert.equal(Option.isNone(pairingTargetOfLink(link)), true, link);
+  }
+});
+
+test("a pair request needs a valid code and a device name of 1 to 64 characters", () => {
+  const decode = Schema.decodeUnknownOption(PairRequestSchema);
+
+  assert.equal(Option.isSome(decode({ code, deviceName: "iPhone" })), true);
+  assert.equal(Option.isNone(decode({ code, deviceName: "" })), true);
+  assert.equal(
+    Option.isNone(decode({ code, deviceName: "x".repeat(65) })),
+    true
+  );
+  assert.equal(
+    Option.isNone(decode({ code: "wrong", deviceName: "iPhone" })),
+    true
+  );
+});
+
+test("a pair answer is a paired device or a refusal", () => {
+  const decode = Schema.decodeUnknownOption(PairAnswerSchema);
+
+  assert.deepEqual(
+    decode({ deviceId, deviceSecret }),
+    Option.some({ deviceId, deviceSecret })
+  );
+  assert.deepEqual(
+    decode({ refusal: "code_refused" }),
+    Option.some({ refusal: "code_refused" })
+  );
+  assert.equal(Option.isNone(decode({ refusal: "other" })), true);
+});
+
+test("the device authorization carries the Device id and the secret, and reads back", () => {
+  const authorization = deviceAuthorizationOf({ deviceId, deviceSecret });
+
+  assert.equal(authorization, `Bearer ${deviceId}.${deviceSecret}`);
+  assert.deepEqual(
+    deviceCredentialOfAuthorization(authorization),
+    Option.some({ deviceId, deviceSecret })
+  );
+  for (const wrong of [
+    `Bearer ${deviceSecret}`,
+    `Bearer ${deviceId}.short`,
+    `Basic ${deviceId}.${deviceSecret}`,
+    null,
+  ]) {
+    assert.equal(
+      Option.isNone(deviceCredentialOfAuthorization(wrong)),
+      true,
+      String(wrong)
+    );
+  }
+});
+
+test("the socket URL uses the WebSocket scheme of the Instance URL", () => {
+  assert.equal(socketUrlOf(instanceUrl), "wss://billy.example.com/app/socket");
+  assert.equal(
+    socketUrlOf(InstanceUrlSchema.make("http://localhost:8787")),
+    "ws://localhost:8787/app/socket"
+  );
+});
+
+test("socket frames go to text and back", () => {
+  const connected = { _tag: "Connected", deviceId } as const;
+
+  assert.deepEqual(
+    serverFrameOfText(serverFrameText(connected)),
+    Option.some(connected)
+  );
+  assert.deepEqual(
+    clientFrameOfText(clientFrameText({ _tag: "Ping" })),
+    Option.some({ _tag: "Ping" })
+  );
+  assert.equal(Option.isNone(clientFrameOfText("{}")), true);
+  assert.equal(Option.isNone(serverFrameOfText("not json")), true);
+});

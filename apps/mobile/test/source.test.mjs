@@ -35,3 +35,21 @@ test("the app uses Expo Router with a root layout and a home screen", () => {
   assert.ok(existsSync(nodePath.join(root, "app/_layout.tsx")));
   assert.ok(existsSync(nodePath.join(root, "app/index.tsx")));
 });
+
+test("the pairing is kept in the Keychain for this device only", () => {
+  const store = readFileSync(
+    nodePath.join(root, "src/pairing/pairing-store.ts"),
+    "utf-8"
+  );
+  assert.match(store, /WHEN_UNLOCKED_THIS_DEVICE_ONLY/u);
+  for (const file of sourceFiles) {
+    const text = readFileSync(file, "utf-8");
+    if (/deviceSecret/u.test(text)) {
+      assert.doesNotMatch(
+        text,
+        /AsyncStorage|localStorage|expo-sqlite/u,
+        `${nodePath.relative(root, file)} keeps the device secret outside the Keychain`
+      );
+    }
+  }
+});

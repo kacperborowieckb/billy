@@ -34,7 +34,8 @@
         "It also has the Operator routes that add an Owner and add an MCP Connection for an Owner through the MCP Hub.",
         "It stores no Owner data.",
         "The Edge also serves the Operator route that lists the failed Turns of one Owner.",
-        "It also serves the route that reads one Trace as a Trace skeleton, with no Owner text (decision 0045)."
+        "It also serves the route that reads one Trace as a Trace skeleton, with no Owner text (decision 0045).",
+        "It also serves the Mobile Channel routes of Pairing (decision 0092): the Operator route that makes a one-time pairing code, the public pair route that gives a Device its device secret, and the device socket route that checks the secret against its hash and forwards the WebSocket upgrade to the Personal Agent of the Owner, with Rate Limiting bindings for each IP address, code, and Device."
       ],
       "roots": [
         "apps/agent/src/index.ts",
@@ -52,7 +53,8 @@
         "docs/decisions/0008-workers-paid-plan.md",
         "docs/areas/mcp-connections.md",
         "docs/areas/conversation-and-turns.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -61,7 +63,8 @@
         "The Directory in D1 with its Drizzle schema and migrations: Owners, Channel Identities, and the Registration state.",
         "Its interface finds the Owner for a Channel Identity, adds an Owner with a Channel Identity, and reads the Registration state.",
         "No other module runs SQL against the Directory.",
-        "It also says if an Owner Id exists."
+        "It also says if an Owner Id exists.",
+        "It also holds the Devices (with the hash of each device secret) and the hashed one-time pairing codes: it adds a code, pairs a Device and its Channel Identity app:<deviceId> in one batch only for a stored code that has not expired, finds a Device with the status of its Owner, and deletes the Devices, their identities, and the codes of an Owner for Forget-me."
       ],
       "roots": ["apps/agent/src/directory"],
       "docs": [
@@ -69,7 +72,8 @@
         "docs/decisions/0006-directory-store.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/areas/conversation-and-turns.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -202,7 +206,8 @@
         "Delivery appends its lines to the reply or the failure notice of the Event, so recovery sends and stores the same lines.",
         "Code refuses react and stay_silent in a Turn with an item.",
         "The stored form adds one row of the kind receipt after the reply, a failed Owner message Turn adds it after its failure notice, and a Write-back ends with the same text.",
-        "Turn progress keeps the ids of the undoable local changes with no allow and of the refused calls (table turn_unallowed_changes), and the Model Turn waits for their reviews before it computes the Receipt, as refusalOfOutcomeTool does before it allows react or stay_silent (decision 0075)."
+        "Turn progress keeps the ids of the undoable local changes with no allow and of the refused calls (table turn_unallowed_changes), and the Model Turn waits for their reviews before it computes the Receipt, as refusalOfOutcomeTool does before it allows react or stay_silent (decision 0075).",
+        "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract."
       ],
       "roots": ["apps/agent/src/personal-agent", "apps/agent/src/proactive"],
       "docs": [
@@ -221,7 +226,8 @@
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
         "docs/decisions/0085-turn-time-limit.md",
         "docs/decisions/0088-offer-a-set-of-changes-with-one-button.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -300,7 +306,8 @@
       "docs": [
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/areas/storage-and-forget.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -889,7 +896,8 @@
         "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
         "migrations generate runs Drizzle Kit and formats the generated files.",
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",
-        "migrations rebase puts the Personal Agent migrations of a branch after the ones of the base, after a git rebase (decision 0007)."
+        "migrations rebase puts the Personal Agent migrations of a branch after the ones of the base, after a git rebase (decision 0007).",
+        "device pair makes a one-time pairing code for an Owner through the Operator route and prints the pairing link, the code, and a QR code of the link (decision 0092), and dev --lan listens on all network interfaces so that a phone can pair with the local Worker."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
@@ -903,7 +911,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -1019,12 +1028,14 @@
       "id": "mobile-app",
       "purpose": [
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
-        "It is a static shell today: one chat screen with Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, showing a fixed conversation, with no Mobile Channel."
+        "Its chat screen shows Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, with a fixed conversation.",
+        "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and the chat header shows the state of the device socket."
       ],
       "roots": ["apps/mobile"],
       "docs": [
         "docs/decisions/0043-mobile-app-stack.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -1039,6 +1050,18 @@
       "docs": [
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/identity-and-voice.md"
+      ]
+    },
+    {
+      "id": "contracts",
+      "purpose": [
+        "The protocol between the iOS app and the agent in Effect Schema (decision 0092), which both import.",
+        "It defines the pairing link and code, the pair request and its answer, the device authorization, the socket URL, and the frames of the device socket."
+      ],
+      "roots": ["packages/contracts"],
+      "docs": [
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
       ]
     }
   ]

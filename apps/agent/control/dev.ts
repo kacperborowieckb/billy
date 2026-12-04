@@ -9,7 +9,13 @@ const localState = [".wrangler/state"];
 const renderSent = (message: FakeTelegramMessage) =>
   `Fake Telegram: sendMessage to chat ${message.chatId}, reply to message ${message.replyToMessageId ?? "none"}: "${message.text}"`;
 
-export const runLocalWorker = Effect.gen(function* runLocalWorkerEffect() {
+const allInterfaces = "0.0.0.0";
+
+export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
+  lan,
+}: {
+  readonly lan: boolean;
+}) {
   const fakes = yield* startLocalFakes();
   yield* runWranglerQuietly([
     "d1",
@@ -37,5 +43,6 @@ export const runLocalWorker = Effect.gen(function* runLocalWorkerEffect() {
     `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
     "--var",
     `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
+    ...(lan ? ["--ip", allInterfaces] : []),
   ]);
-}).pipe(Effect.scoped);
+}, Effect.scoped);

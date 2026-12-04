@@ -1,0 +1,94 @@
+import { Schema, SchemaTransformation } from "effect";
+
+import {
+  DeviceIdSchema,
+  DeviceSecretSchema,
+  InstanceUrlSchema,
+} from "./pairing.ts";
+import type { InstanceUrl } from "./pairing.ts";
+
+export const socketPath = "/app/socket";
+
+export const socketUrlOf = (instanceUrl: InstanceUrl) =>
+  `${instanceUrl.replace(/^http/u, "ws")}${socketPath}`;
+
+export const DeviceCredentialSchema = Schema.Struct({
+  deviceId: DeviceIdSchema,
+  deviceSecret: DeviceSecretSchema,
+});
+
+export type DeviceCredential = typeof DeviceCredentialSchema.Type;
+
+const authorizationPattern =
+  /^Bearer (?<deviceId>[^.]+)\.(?<deviceSecret>[^.]+)$/u;
+
+const credentialPartsOf = (authorization: string) => {
+  const groups = authorizationPattern.exec(authorization)?.groups;
+  return {
+    deviceId: groups?.deviceId ?? "",
+    deviceSecret: groups?.deviceSecret ?? "",
+  };
+};
+
+export const DeviceAuthorizationSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(authorizationPattern)),
+  Schema.decodeTo(
+    DeviceCredentialSchema,
+    SchemaTransformation.transform({
+      decode: credentialPartsOf,
+      encode: ({ deviceId, deviceSecret }) =>
+        `Bearer ${deviceId}.${deviceSecret}`,
+    })
+  )
+);
+
+export const deviceAuthorizationOf = Schema.encodeSync(
+  DeviceAuthorizationSchema
+);
+
+export const deviceCredentialOfAuthorization = Schema.decodeUnknownOption(
+  DeviceAuthorizationSchema
+);
+
+export const PairingSchema = Schema.Struct({
+  instanceUrl: InstanceUrlSchema,
+  deviceId: DeviceIdSchema,
+  deviceSecret: DeviceSecretSchema,
+});
+
+export type Pairing = typeof PairingSchema.Type;
+
+export const ConnectedFrameSchema = Schema.TaggedStruct("Connected", {
+  deviceId: DeviceIdSchema,
+});
+
+export const PongFrameSchema = Schema.TaggedStruct("Pong", {});
+
+export const ServerFrameSchema = Schema.Union([
+  ConnectedFrameSchema,
+  PongFrameSchema,
+]);
+
+export type ServerFrame = typeof ServerFrameSchema.Type;
+
+export const PingFrameSchema = Schema.TaggedStruct("Ping", {});
+
+export const ClientFrameSchema = Schema.Union([PingFrameSchema]);
+
+export type ClientFrame = typeof ClientFrameSchema.Type;
+
+const ServerFrameJsonSchema = Schema.fromJsonString(ServerFrameSchema);
+
+const ClientFrameJsonSchema = Schema.fromJsonString(ClientFrameSchema);
+
+export const serverFrameText = Schema.encodeSync(ServerFrameJsonSchema);
+
+export const serverFrameOfText = Schema.decodeUnknownOption(
+  ServerFrameJsonSchema
+);
+
+export const clientFrameText = Schema.encodeSync(ClientFrameJsonSchema);
+
+export const clientFrameOfText = Schema.decodeUnknownOption(
+  ClientFrameJsonSchema
+);

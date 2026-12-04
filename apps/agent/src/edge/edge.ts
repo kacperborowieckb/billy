@@ -3,6 +3,11 @@ import { Effect } from "effect";
 import { Directory } from "../directory/directory.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { runLogged } from "../tracing/worker-logs.ts";
+import {
+  handleAddPairingCode,
+  handleDeviceSocket,
+  handlePairDevice,
+} from "./device-routes.ts";
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
 import {
@@ -28,6 +33,9 @@ const handlers: Record<
 > = {
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
+  "POST /operator/pairing-codes": handleAddPairingCode,
+  "POST /app/pair": handlePairDevice,
+  "GET /app/socket": handleDeviceSocket,
   "GET /operator/failures": handleListFailedTurns,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,

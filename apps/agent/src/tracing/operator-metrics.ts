@@ -51,6 +51,9 @@ export const refusalReasons = [
   "bad_secret_token",
   "unknown_sender",
   "owner_not_active",
+  "bad_device_secret",
+  "pairing_code_refused",
+  "rate_limited",
 ] as const;
 
 export interface ModelStepMetric {

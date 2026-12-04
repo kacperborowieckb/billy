@@ -1,4 +1,5 @@
 import { Agent, getAgentByName } from "agents";
+import type { Connection, ConnectionContext, WSMessage } from "agents";
 import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 
 import type { Reviewer } from "../auto-review/reviewer.ts";
@@ -48,6 +49,11 @@ import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
+import {
+  answerDeviceFrame,
+  deviceTagsOfRequest,
+  openDeviceSocket,
+} from "./device-socket.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
@@ -144,6 +150,34 @@ export class PersonalAgent extends Agent<Env> {
     if (acknowledged) {
       this.acknowledgedPresses.add(event.pressId);
     }
+  }
+
+  // oxlint-disable-next-line class-methods-use-this
+  override shouldSendProtocolMessages(): boolean {
+    return false;
+  }
+
+  // oxlint-disable-next-line class-methods-use-this
+  override shouldConnectionBeReadonly(): boolean {
+    return true;
+  }
+
+  // oxlint-disable-next-line class-methods-use-this
+  override getConnectionTags(
+    _connection: Connection,
+    context: ConnectionContext
+  ): string[] {
+    return deviceTagsOfRequest(context.request);
+  }
+
+  // oxlint-disable-next-line class-methods-use-this
+  override onConnect(connection: Connection, context: ConnectionContext) {
+    openDeviceSocket(connection, context.request);
+  }
+
+  // oxlint-disable-next-line class-methods-use-this
+  override onMessage(connection: Connection, message: WSMessage) {
+    answerDeviceFrame(connection, message);
   }
 
   async receive(event: Event): Promise<StoreConfirmation> {

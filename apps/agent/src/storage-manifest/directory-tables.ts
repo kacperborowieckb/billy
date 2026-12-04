@@ -1,10 +1,12 @@
 import {
+  deleteRows,
   exportNone,
   exportRows,
   globalBecause,
   keepBecause,
   noOwnerContent,
   ownerColumn,
+  ownerContent,
   tableEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
@@ -25,6 +27,28 @@ export const directoryTables: readonly StorageEntry[] = [
       "The Directory routes messages to Owners. Forget-me for the account is out of scope of decision 0089"
     ),
     export: exportRows,
+  }),
+  tableEntry("directory", "devices", {
+    scope: ownerColumn("owner_id"),
+    content: ownerContent("device_name"),
+    forget: {
+      ...deleteRows("owner_id"),
+      reason:
+        "Forget-me for the account deletes the Devices, their Channel Identities, and their device secret hashes (Directory forgetDevices). A Forget of picked items has no id in these rows",
+    },
+    export: exportRows,
+  }),
+  tableEntry("directory", "pairing_codes", {
+    scope: ownerColumn("owner_id"),
+    content: noOwnerContent(
+      "The hash of a one-time pairing code, an Owner id, and an expiry time"
+    ),
+    forget: {
+      ...deleteRows("owner_id"),
+      reason:
+        "Forget-me for the account deletes the open pairing codes of the Owner (Directory forgetDevices)",
+    },
+    export: exportNone("A one-time code that is valid for 10 minutes"),
   }),
   tableEntry("directory", "registration", {
     scope: globalBecause("One row that says if registration is open"),

@@ -24,7 +24,19 @@
           "photosPermission": "Allow Billy to read your photos so you can share them.",
           "cameraPermission": "Allow Billy to use the camera so you can share a photo."
         }
-      ]
-    ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Billy to use the camera to scan the QR code that connects the app.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "hostedInstanceUrl": null
+    }
   }
 }
