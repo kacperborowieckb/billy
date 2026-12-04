@@ -11,7 +11,7 @@ import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
-import { send } from "./delivery.ts";
+import { deliveryStateOf, send } from "./delivery.ts";
 import type { OwnerMessageEvent } from "./inbox.ts";
 
 interface CostWarning {
@@ -28,16 +28,20 @@ const warnAbout = Effect.fnUntraced(function* warnAbout(
   const limits = yield* OwnerCostLimits;
   const journal = yield* Journal;
   const metrics = yield* OperatorMetrics;
-  const delivery = yield* send(
-    {
-      ...replyTo,
-      eventId: `${turnEventId}:cost-limit-warning:${status.window}`,
-    },
-    costLimitWarningText(status),
-    replyTo
-  );
-  if (delivery._tag === "Failed") {
-    return;
+  const warningEvent = {
+    ...replyTo,
+    eventId: `cost-limit-warning:${status.window}:${status.windowStart}`,
+  };
+  const earlier = yield* deliveryStateOf(warningEvent.eventId);
+  if (earlier._tag !== "Sent") {
+    const delivery = yield* send(
+      warningEvent,
+      costLimitWarningText(status),
+      replyTo
+    );
+    if (delivery._tag === "Failed") {
+      return;
+    }
   }
   yield* limits.markWarned(status.window, status.windowStart);
   yield* journal.append({
