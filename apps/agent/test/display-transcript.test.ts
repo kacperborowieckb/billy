@@ -18,6 +18,7 @@ import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
+import type { Channel } from "../src/channels/channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import {
   DisplayTranscript,
@@ -205,6 +206,19 @@ const storedBeforeReset = async (
       })
     )
   );
+
+const confirmingTelegram: Channel["Service"] = {
+  ...fakeAppChannel,
+  name: "telegram",
+  sendWithApprovals: () =>
+    Effect.succeed({
+      _tag: "Confirmed",
+      channelMessageId: "51",
+      approvalMessages: [],
+    }),
+  sendOwnerProofLink: () =>
+    Effect.succeed({ _tag: "Confirmed", channelMessageId: "52" }),
+};
 
 const recoverTurn = async (ownerId: string) => {
   await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -455,10 +469,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
         DisplayTranscript.use((transcript) =>
-          recordedInTranscript({
-            ...fakeAppChannel,
-            name: "telegram",
-          })({
+          recordedInTranscript(confirmingTelegram)({
             transcript,
             sockets: { notify: () => Effect.void },
           }).sendWithApprovals({
@@ -495,7 +506,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
         DisplayTranscript.use((transcript) =>
-          recordedInTranscript({ ...fakeAppChannel, name: "telegram" })({
+          recordedInTranscript(confirmingTelegram)({
             transcript,
             sockets: { notify: () => Effect.void },
           }).sendOwnerProofLink({

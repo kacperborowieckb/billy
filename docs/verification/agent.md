@@ -117,13 +117,13 @@
   - Recovery from a seeded state that a reset leaves (the app text is stored, and the Journal has `SendStarted` with no `ReplySent`): the next Turn makes no model call, records `ReplySent` with the item id, records no `TurnFailed`, and stores no second item.
   - Recovery from the same seeded state for a failure notice: the Event stays failed, and `ReplySent` names the item id of the notice.
   - A resend of a stored text after its Turn sends no `Typing` frame.
-- `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
   - With 65 items, reads of older pages from the newest page and reads of newer pages from the oldest item return each item once and in order.
   - A text with an id that is not a UUID v7 closes the socket with 1008 and stores no Event.
   - A Telegram send with Approval buttons and no text stores no item.
   - The text of a Telegram Owner proof link is stored as a Billy text.
   - An app Turn does not offer `connect_phone`.
   - A Telegram text whose later part failed stores only the part that Telegram confirmed (`test/unit/telegram-channel.test.ts` checks that the adapter reports that part).
+- `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
 - `test/storage-manifest.test.ts` fails for the table until its manifest entry exists.
 - Control CLI proof: `pnpm control device chat --message "hello from the app" --contains "You said: hello from the app" --send-twice` pairs a Device with a local Worker, sends the text twice with one client message id over the device socket, and prints the frames, the newest page of the Display transcript, the model call count, and the Telegram send count.
