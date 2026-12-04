@@ -1,11 +1,16 @@
 import { Schema } from "effect";
 
+import { channelIdentityPattern } from "../channels/channel-name.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
+
 export const ChannelIdentitySchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^telegram:\d+$/u)),
+  Schema.check(Schema.isPattern(channelIdentityPattern)),
   Schema.brand("ChannelIdentity")
 );
 
 export type ChannelIdentity = typeof ChannelIdentitySchema.Type;
 
-export const telegramIdentity = (telegramUserId: number): ChannelIdentity =>
-  ChannelIdentitySchema.make(`telegram:${telegramUserId}`);
+export const channelIdentityOf = (
+  channel: ChannelName,
+  channelUserId: string
+): ChannelIdentity => ChannelIdentitySchema.make(`${channel}:${channelUserId}`);

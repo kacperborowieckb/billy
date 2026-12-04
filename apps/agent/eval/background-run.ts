@@ -18,7 +18,7 @@ const knowOwnerConversation = Effect.fnUntraced(function* knowOwnerConversation(
   conversationId: string
 ) {
   const conversation = yield* OwnerChannelConversation;
-  if ((yield* conversation.current) !== undefined) {
+  if ((yield* conversation.of("telegram")) !== undefined) {
     return;
   }
   yield* conversation.remember({

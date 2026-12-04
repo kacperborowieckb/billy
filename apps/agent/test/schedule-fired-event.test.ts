@@ -136,7 +136,7 @@ describe("Owner Channel Conversation", () => {
   it("is empty before the Owner writes and kept after an Owner message", async () => {
     const ownerId = await addOwner(8002);
     const read = OwnerChannelConversation.pipe(
-      Effect.flatMap((conversation) => conversation.current)
+      Effect.flatMap((conversation) => conversation.of("telegram"))
     );
     expect(await inPersonalAgent(ownerId, read)).toBeUndefined();
     const releaseModel = holdModel();

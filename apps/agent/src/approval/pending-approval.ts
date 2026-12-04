@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { ChannelNameSchema } from "../channels/channel-name.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
 import {
   ServerAnswerSchema,
   ServerQuestionSchema,
@@ -31,6 +33,7 @@ const sharedFields = {
   state: Schema.Literals(pendingApprovalStates),
   createdAt: Schema.String,
   expiresAt: Schema.String,
+  channel: ChannelNameSchema,
   channelMessageId: Schema.NullOr(Schema.String),
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
@@ -90,6 +93,11 @@ export type PendingApproval = typeof PendingApprovalSchema.Type;
 export const decodePendingApproval = Schema.decodeUnknownSync(
   PendingApprovalSchema
 );
+
+export const isShownIn = (
+  channel: ChannelName,
+  approval: Pick<PendingApproval, "channel">
+) => approval.channel === channel;
 
 export const isBatch = <
   Approval extends { readonly kind: PendingApproval["kind"] },

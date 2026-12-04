@@ -665,6 +665,7 @@ describe("Approval messages", () => {
               });
               yield* pendingApprovals.openDrafts({
                 turnEventId: "turn-1",
+                channel: "telegram",
                 approvalMessages: [
                   {
                     pendingApprovalId: shown.pendingApprovalId,

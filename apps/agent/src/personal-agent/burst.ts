@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import type { ChannelName } from "../channels/channel-name.ts";
 import { answeringTurnEventIdOf, Journal } from "../journal/journal.ts";
 import type { NoteSource, TrustLevel } from "../notes/note.ts";
 import { leastTrusted, noteSourceOfEvent } from "../notes/note.ts";
@@ -12,9 +13,18 @@ import type { OwnerMessageEvent } from "./inbox.ts";
 
 export type Burst = readonly [OwnerMessageEvent, ...OwnerMessageEvent[]];
 
-const oneBurstOf = (events: readonly OwnerMessageEvent[]): Burst[] => {
-  const [first, ...rest] = events;
-  return first === undefined ? [] : [[first, ...rest]];
+const oneBurstOf = (
+  waiting: readonly OwnerMessageEvent[],
+  dueChannels: readonly ChannelName[]
+): Burst[] => {
+  const first = waiting.find((event) => dueChannels.includes(event.channel));
+  if (first === undefined) {
+    return [];
+  }
+  const rest = waiting.filter(
+    (event) => event !== first && event.channel === first.channel
+  );
+  return [[first, ...rest]];
 };
 
 export const turnEventOf = (burst: Burst) => burst[0];
@@ -148,7 +158,7 @@ const sortLinkedEvents = Effect.fnUntraced(function* sortLinkedEvents(
 
 export const pendingBursts = Effect.fnUntraced(function* pendingBursts(
   events: readonly OwnerMessageEvent[],
-  newBurstIsDue: boolean
+  dueChannels: readonly ChannelName[]
 ) {
   const { joined, fresh } = yield* sortLinkedEvents(events);
   const started = new Set<string>();
@@ -170,14 +180,13 @@ export const pendingBursts = Effect.fnUntraced(function* pendingBursts(
     .flatMap(([, linked]) => linked);
   const order = new Map(events.map((event, index) => [event.eventId, index]));
   const arrival = (event: OwnerMessageEvent) => order.get(event.eventId) ?? 0;
-  const formed = newBurstIsDue
-    ? oneBurstOf(
-        [
-          ...fresh.filter((event) => !restored.has(event.eventId)),
-          ...stranded,
-        ].toSorted((left, right) => arrival(left) - arrival(right))
-      )
-    : [];
+  const formed = oneBurstOf(
+    [
+      ...fresh.filter((event) => !restored.has(event.eventId)),
+      ...stranded,
+    ].toSorted((left, right) => arrival(left) - arrival(right)),
+    dueChannels
+  );
   const position = (burst: Burst) => arrival(turnEventOf(burst));
   return [...restored.values(), ...formed].toSorted(
     (left, right) => position(left) - position(right)

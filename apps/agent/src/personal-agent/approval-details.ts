@@ -5,11 +5,13 @@ import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { callsOfBatch } from "../approval/proposal.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
 import { Channel } from "../channels/channel.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { channelAnswerTimeoutMillis } from "./approval-message-edit.ts";
 
 export interface ApprovalDetailsPress {
+  readonly channel: ChannelName;
   readonly pressId: string;
   readonly conversationId: string;
   readonly pendingApprovalId: string;
@@ -49,7 +51,10 @@ export const showApprovalDetails = Effect.fnUntraced(
     const pendingApprovals = yield* PendingApprovals;
     const channel = yield* Channel;
     const redactor = yield* Redactor;
-    const approval = yield* pendingApprovals.byId(press.pendingApprovalId);
+    const approval = yield* pendingApprovals.shownIn(
+      press.channel,
+      press.pendingApprovalId
+    );
     yield* channel
       .answerPress({
         pressId: press.pressId,

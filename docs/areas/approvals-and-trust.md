@@ -288,7 +288,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - Each Batch is its own message ([Batch](#batch)), in the order of the run. A single Pending Approval that stays outside a Batch, for example the 11th call or a call of a Side Session run, is shown as before: the header "This waits for your Approval:" ("These wait" for more than one draft). Then each message has, for each Pending Approval, its Owner Summary, else its Short line, else its summary and one row of Approve, Reject, and Details buttons. With more than one row, the rows and the button labels are numbered, and the numbers continue across messages. A message from before the Batch can still hold several Pending Approvals, and each tap on it works as before.
 - One Approval message holds as many rows as fit in the Telegram text limit (4,096 UTF-16 code units), with room for the later status lines.
 - A Turn with drafts cannot end with `stay_silent` or with a reaction only. Code refuses them, and the model must write a short text.
-- Each Pending Approval stores the Channel message id of the message that shows its row.
+- Each Pending Approval stores the Channel and the Channel message id of the message that shows its row. A migration gave each Pending Approval that was stored before this rule the Telegram Channel.
 - A draft becomes `pending` only when its Delivery is `Sent` or `Unconfirmed`. Code opens only the drafts that the sent messages show. When Telegram refuses a later Approval message, the Delivery is `SendFailed` and code opens no draft.
 - A Restart, a failed model call, or a failed send deletes the drafts. So the Owner never gets a Pending Approval that they cannot see.
 
@@ -310,6 +310,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - The Owner answers a Pending Approval only with its buttons. A text message never answers it.
 - The Edge accepts a Telegram `callback_query` only from the Owner's Channel Identity in the Directory, with data that holds only the answer and the Pending Approval id. It forwards an `ApprovalAnswered` Event.
 - The Inbox gives the Event Owner priority and drops a duplicate by the callback query id. The Event does not join a Burst and does not cause a Restart.
+- **Only the Channel that showed it.** A press is valid only in the Channel that showed the Approval message ([0092](../decisions/0092-mobile-channel.md)). A press, a Details press, or an early answer from another Channel runs nothing, edits nothing, and gets "This was already answered". The edit of an Approval message always goes to the Channel that showed it.
 - **Answer to the press.** While a Turn runs, the Personal Agent answers the press as soon as it stores the Event: with the notice of a closed Approval, else "Got it, working on it". After Telegram accepts that answer, the Personal Agent remembers the press id in memory, and the later handling does not answer it again. When the answer fails, or no Turn runs, the handling of the Event answers the press. The Approval still runs after the current Turn.
 - Code records the answer with no model call.
 - An answer to a Pending Approval that is not `pending` changes nothing. A late press gets "This expired", "This was already answered", or "This was withdrawn".

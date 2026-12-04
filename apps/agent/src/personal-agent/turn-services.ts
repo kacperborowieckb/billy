@@ -1,7 +1,12 @@
 import { Data, Effect, Layer, Option, Schema } from "effect";
 
 import { modelReviewerLayer } from "../auto-review/model-reviewer.ts";
-import { telegramChannel } from "../channels/telegram/telegram-channel.ts";
+import {
+  channelEnvFields,
+  channelSecretsOf,
+  liveChannels,
+} from "../channels/live-channels.ts";
+import { HttpUrl, NonEmpty } from "../config-values.ts";
 import { mcpHubClient } from "../mcp/mcp-hub-client.ts";
 import {
   aiGatewayModelProvider,
@@ -23,14 +28,8 @@ export class TurnConfigurationInvalid extends Data.TaggedError(
   }
 }
 
-const NonEmpty = Schema.String.pipe(Schema.check(Schema.isMinLength(1)));
-const HttpUrl = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^https?:\/\/\S+$/u))
-);
-
 const TurnEnvSchema = Schema.Struct({
-  TELEGRAM_API_URL: HttpUrl,
-  TELEGRAM_BOT_TOKEN: NonEmpty,
+  ...channelEnvFields,
   AI_GATEWAY_URL: HttpUrl,
   AI_GATEWAY_ID: NonEmpty,
   AI_GATEWAY_TOKEN: NonEmpty,
@@ -81,16 +80,11 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
       Layer.mergeAll(
         OperatorMetrics.layer(env.OPERATOR_METRICS),
         Redactor.layer([
-          config.TELEGRAM_BOT_TOKEN,
+          ...channelSecretsOf(config, env),
           config.AI_GATEWAY_TOKEN,
-          env.TELEGRAM_WEBHOOK_SECRET,
           env.OPERATOR_TOKEN,
         ]),
-        telegramChannel({
-          apiUrl: config.TELEGRAM_API_URL,
-          botToken: config.TELEGRAM_BOT_TOKEN,
-          edgeUrl: env.EDGE_PUBLIC_URL,
-        }),
+        liveChannels(config, env),
         modelReviewerLayer.pipe(
           Layer.provideMerge(liveModelGateway(config, ownerId))
         ),

@@ -80,10 +80,11 @@ export const destinationOf = Effect.fnUntraced(function* destinationOf(
   event: InboxEvent
 ) {
   const ownerConversation = yield* OwnerChannelConversation;
+  const channel = yield* Channel;
   if (event._tag === "OwnerMessage") {
     const { conversationId, channelMessageId } = event;
     const answersNewestMessage = yield* ownerConversation
-      .isNewestMessage(conversationId, channelMessageId)
+      .isNewestMessage(event.channel, conversationId, channelMessageId)
       .pipe(
         Effect.catchCause((cause) =>
           Effect.logError(
@@ -96,7 +97,7 @@ export const destinationOf = Effect.fnUntraced(function* destinationOf(
       ? { conversationId }
       : { conversationId, inReplyTo: channelMessageId };
   }
-  const current = yield* ownerConversation.current;
+  const current = yield* ownerConversation.of(channel.name);
   return current === undefined
     ? undefined
     : { conversationId: current.conversationId };
@@ -186,6 +187,7 @@ export const sendWithApprovals = Effect.fnUntraced(function* sendWithApprovals({
           Effect.andThen(
             pendingApprovals.openDrafts({
               turnEventId: event.eventId,
+              channel: channel.name,
               approvalMessages,
             })
           )

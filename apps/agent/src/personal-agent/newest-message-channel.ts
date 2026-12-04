@@ -26,7 +26,11 @@ export const newestMessageChannel = Layer.effect(
         send(message).pipe(
           Effect.onExit((exit) =>
             ownerConversation
-              .recordSent(message.conversationId, confirmedMessageIdOf(exit))
+              .recordSent(
+                channel.name,
+                message.conversationId,
+                confirmedMessageIdOf(exit)
+              )
               .pipe(
                 Effect.catchCause((cause) =>
                   Effect.logError(
@@ -35,6 +39,7 @@ export const newestMessageChannel = Layer.effect(
                   ).pipe(
                     Effect.andThen(
                       ownerConversation.recordSent(
+                        channel.name,
                         message.conversationId,
                         undefined
                       )

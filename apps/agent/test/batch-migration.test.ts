@@ -27,6 +27,8 @@ import { addOwner } from "./telegram-requests.ts";
 
 const batchMigration = "20261203153244_batch_approvals";
 
+const channelColumnMigration = "20261204154334_channel_seam";
+
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
     ([name]) => name < batchMigration
@@ -135,10 +137,12 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
       100_702,
       mcpCallOf("test_server", "create_page", { title: "Before" })
     );
-    const statements = String(
-      personalAgentMigrations.migrations[batchMigration]
-    )
-      .split("--> statement-breakpoint")
+    const statements = [batchMigration, channelColumnMigration]
+      .flatMap((migration) =>
+        String(personalAgentMigrations.migrations[migration]).split(
+          "--> statement-breakpoint"
+        )
+      )
       .filter((statement) => !statement.includes("PRAGMA"));
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       for (const statement of statements) {

@@ -225,6 +225,7 @@ const answer: { next: Answer } = {
 const sentTexts: string[] = [];
 
 const testChannel = Layer.succeed(Channel, {
+  name: "telegram",
   send: (message) => {
     sentTexts.push(message.text);
     return answer.next === "never" ? Effect.never : Effect.succeed(answer.next);

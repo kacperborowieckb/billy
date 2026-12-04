@@ -4,7 +4,7 @@ import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import type { Channel } from "../channels/channel.ts";
+import type { Channels } from "../channels/channels.ts";
 import type {
   CostLimitWindow,
   LimitSetting,
@@ -46,12 +46,12 @@ import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { burstWaitOf } from "./burst-wait.ts";
+import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import { Inbox } from "./inbox.ts";
-import { newestMessageChannel } from "./newest-message-channel.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
@@ -65,7 +65,7 @@ import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn } from "./turn.ts";
 
 export type TurnServices = Layer.Layer<
-  | Channel
+  | Channels
   | McpHubPort
   | ModelGateway
   | OperatorMetrics
@@ -128,10 +128,11 @@ export class PersonalAgent extends Agent<Env> {
   private readonly acknowledgedPresses = new Set<string>();
 
   private async acknowledgePress(
-    event: Pick<ApprovalAnswered, "pressId" | "pendingApprovalId">
+    event: Pick<ApprovalAnswered, "pressId" | "pendingApprovalId" | "channel">
   ) {
     const acknowledged = await this.runtime.runPromise(
       acknowledgePressAtOnce(event).pipe(
+        inChannel(event.channel),
         this.withTurnServices,
         Effect.catchCause((cause) =>
           Effect.logWarning("The press was not acknowledged", cause).pipe(
@@ -155,14 +156,17 @@ export class PersonalAgent extends Agent<Env> {
         Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
       );
     }
-    const { burstIsDue } = await this.queueTurnWhenDue();
-    if (event._tag === "OwnerMessage" && !burstIsDue) {
+    const { dueBurstChannels } = await this.queueTurnWhenDue();
+    if (
+      event._tag === "OwnerMessage" &&
+      !dueBurstChannels.includes(event.channel)
+    ) {
       this.ctx.waitUntil(
         this.runtime.runPromise(
           showTypingOnce(
             event.conversationId,
             this.behavior.typingRepeatMillis
-          ).pipe(this.withTurnServices)
+          ).pipe(inChannel(event.channel), this.withTurnServices)
         )
       );
     }
@@ -171,7 +175,10 @@ export class PersonalAgent extends Agent<Env> {
 
   async showApprovalDetails(press: ApprovalDetailsPress): Promise<void> {
     await this.runtime.runPromise(
-      showApprovalDetails(press).pipe(this.withTurnServices)
+      showApprovalDetails(press).pipe(
+        inChannel(press.channel),
+        this.withTurnServices
+      )
     );
   }
 
@@ -190,7 +197,10 @@ export class PersonalAgent extends Agent<Env> {
 
   async receiveMcpConnected(copy: McpConnectedCopy): Promise<void> {
     await this.runtime.runPromise(
-      receiveMcpConnected(this.mcpCatalog, copy).pipe(this.withTurnServices)
+      receiveMcpConnected(this.mcpCatalog, copy).pipe(
+        inPrimaryChannel,
+        this.withTurnServices
+      )
     );
   }
 
@@ -288,11 +298,7 @@ export class PersonalAgent extends Agent<Env> {
 
   private readonly withTurnServices = <A, E, R>(
     effect: Effect.Effect<A, E, R>
-  ) =>
-    effect.pipe(
-      Effect.provide(newestMessageChannel),
-      Effect.provide(this.turnServices(this.env, this.ownerId))
-    );
+  ) => effect.pipe(Effect.provide(this.turnServices(this.env, this.ownerId)));
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
     const sdkSchedules = await this.listSchedules();
@@ -323,25 +329,28 @@ export class PersonalAgent extends Agent<Env> {
     }
   }
 
-  private async queueTurnWhenDue(): Promise<{ readonly burstIsDue: boolean }> {
-    const { burstIsDue, otherEventIsPending } = await this.runtime.runPromise(
-      Inbox.pipe(
-        Effect.flatMap((inbox) =>
-          Effect.all({
-            burstIsDue: inbox.burstIsDue(burstWaitOf(this.behavior)),
-            otherEventIsPending: inbox.pending.pipe(
-              Effect.map((events) =>
-                events.some((event) => event._tag !== "OwnerMessage")
-              )
-            ),
-          })
+  private async queueTurnWhenDue() {
+    const { dueBurstChannels, otherEventIsPending } =
+      await this.runtime.runPromise(
+        Inbox.pipe(
+          Effect.flatMap((inbox) =>
+            Effect.all({
+              dueBurstChannels: inbox.dueBurstChannels(
+                burstWaitOf(this.behavior)
+              ),
+              otherEventIsPending: inbox.pending.pipe(
+                Effect.map((events) =>
+                  events.some((event) => event._tag !== "OwnerMessage")
+                )
+              ),
+            })
+          )
         )
-      )
-    );
-    if (burstIsDue || otherEventIsPending) {
+      );
+    if (dueBurstChannels.length > 0 || otherEventIsPending) {
       await this.queueTurn();
     }
-    return { burstIsDue };
+    return { dueBurstChannels };
   }
 
   private async queueTurn(): Promise<void> {

@@ -30,8 +30,10 @@ const arrivedAfter = Effect.fnUntraced(function* arrivedAfter(burst: Burst) {
   const inbox = yield* Inbox;
   const journal = yield* Journal;
   const inBurst = new Set(burst.map((event) => event.eventId));
+  const { channel } = turnEventOf(burst);
   const owners = (yield* inbox.pending).filter(
-    (event): event is OwnerMessageEvent => event._tag === "OwnerMessage"
+    (event): event is OwnerMessageEvent =>
+      event._tag === "OwnerMessage" && event.channel === channel
   );
   const newestIndex = owners.findLastIndex((event) =>
     inBurst.has(event.eventId)

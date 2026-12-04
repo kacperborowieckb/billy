@@ -74,16 +74,12 @@ export const inboxEvents = sqliteTable(
 export const ownerChannelConversations = sqliteTable(
   "owner_channel_conversations",
   {
-    slot: integer("slot").primaryKey(),
-    channel: text("channel").$type<OwnerMessage["channel"]>().notNull(),
+    channel: text("channel").$type<OwnerMessage["channel"]>().primaryKey(),
     conversationId: text("conversation_id").notNull(),
     recordedAt: text("recorded_at").notNull(),
     newestMessageId: text("newest_message_id"),
     latestOwnerSentAt: text("latest_owner_sent_at"),
-  },
-  (table) => [
-    check("owner_channel_conversations_one_row", sql`${table.slot} = 0`),
-  ]
+  }
 );
 
 export const journalEntries = sqliteTable("journal_entries", {

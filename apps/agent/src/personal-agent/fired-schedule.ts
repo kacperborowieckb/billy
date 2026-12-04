@@ -12,6 +12,7 @@ import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
+import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
@@ -240,5 +241,6 @@ export const handleFiredSchedule = Effect.fnUntraced(
         return action satisfies never;
       }
     }
-  }
+  },
+  inPrimaryChannel
 );
