@@ -70,6 +70,10 @@ export const recordedInTranscript =
         adapter
           .sendWithApprovals(message)
           .pipe(Effect.tap(recordText(message.text))),
+      sendOwnerProofLink: (link) =>
+        adapter
+          .sendOwnerProofLink(link)
+          .pipe(Effect.tap(recordText(link.text))),
       react: (reaction) =>
         adapter
           .react(reaction)

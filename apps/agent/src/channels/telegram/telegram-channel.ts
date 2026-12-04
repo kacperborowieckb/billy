@@ -123,6 +123,7 @@ export const telegramChannelOf = (
   sendWithApprovals: sendWithApprovals(config),
   editApprovalMessage: editApprovalMessage(config),
   sendOwnerProofLink: sendOwnerProofLink(config),
+  showsOwnerProofLinks: true,
   answerPress: answerPress(config),
   sendDocument: sendDocument(config),
   react: react(config),

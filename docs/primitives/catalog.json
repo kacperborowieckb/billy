@@ -212,7 +212,9 @@
         "Code refuses react and stay_silent in a Turn with an item.",
         "The stored form adds one row of the kind receipt after the reply, a failed Owner message Turn adds it after its failure notice, and a Write-back ends with the same text.",
         "Turn progress keeps the ids of the undoable local changes with no allow and of the refused calls (table turn_unallowed_changes), and the Model Turn waits for their reviews before it computes the Receipt, as refusalOfOutcomeTool does before it allows react or stay_silent (decision 0075).",
-        "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract."
+        "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract.",
+        "It answers the frames of the device socket: SendText becomes an OwnerMessage Event of the Channel app with the client message id as its channelUpdateId, and the read frames answer with a Page of the Display transcript.",
+        "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn."
       ],
       "roots": [
         "apps/agent/src/personal-agent",
@@ -831,11 +833,14 @@
       "id": "channel",
       "purpose": [
         "The Channel send, reaction, and typing actions and the Telegram Channel: it decodes private text messages from Telegram updates, with the forward origin name (one line, at most 100 characters) of a forwarded message and, for a reply, the id of the replied-to message (the message id of reply_to_message; a reply to a message of another chat gives none), and sends a plain-text message, split into parts within the Telegram limit of 4,096 characters.",
-        "Each adapter names its Channel (channel-name: telegram and app), and the Channels service gives the adapter of a Channel; live-channels builds them from the Worker configuration.",
-        "The app adapter is not built yet (unbuilt-channel): each of its sends fails.",
+        "Each adapter names its Channel (channel-name: telegram and app), and the Channels service gives the adapter of a Channel; it builds each adapter with the Display transcript and the device sockets, and live-channels gives the builders from the Worker configuration.",
+        "The app adapter (mobile-channel) stores each text and reaction of Billy as an item of the Display transcript, confirms a text with its item id and a reaction with the id of the message that it reacts to, sends TranscriptChanged to the open device sockets, and sends Typing for Acknowledge.",
+        "The app adapter fails a send of Approval buttons, an Approval edit, a document, and an Owner proof link until the tickets of those functions build them, and uses the Telegram reaction list.",
+        "The Telegram adapter is wrapped by transcript-recorded-channel, which stores each confirmed text, text with Approval buttons, Owner proof link text, and reaction in the Display transcript, stores the confirmed part of a text whose later part failed, and only logs a failed store.",
         "The channels module holds every Telegram literal and text of the agent outside the Telegram Edge routes: the Telegram adapter with its Channel Identity (telegram-identity) and the text about the Telegram chat that Forget keeps (telegram-chat), the list of Channel names, and the wiring of the adapters.",
         "The send action takes an optional message to reply to; with none, the request has no reply parameters.",
-        "A send is confirmed only with a Telegram message id.",
+        "A Telegram send is confirmed only with a Telegram message id.",
+        "showsOwnerProofLinks says whether a Channel can show an Owner proof link; the Turn offers connect_phone only in such a Channel (Telegram yes, app not yet).",
         "The send with Approval buttons (sendWithApprovals) sends the reply text, then Approval messages with the summaries (each with the reason line of Auto-review while it waits, when there is one) and a Telegram inline keyboard of one Approve, Reject, and Details row for each Pending Approval, as many rows in one message as fit in the Telegram text limit.",
         "It returns the Channel message id of the Approval message of each Pending Approval.",
         "It decodes a callback_query from a private chat whose data is approve:<id> or reject:<id> with a 12-character Pending Approval id into an ApprovalAnswered Event; data of the form details:<id> is not an Event and goes to the Personal Agent as a Details press; any other data is dropped.",
@@ -858,7 +863,24 @@
         "docs/areas/proposals.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md"
+      ]
+    },
+    {
+      "id": "display-transcript",
+      "purpose": [
+        "The Display transcript (decision 0092): the store in the Personal Agent of what the Owner saw in all Channels, separate from the Conversation.",
+        "Each item has a cursor, an item id, a kind (OwnerText, BillyText, or BillyReaction), its Channel, a channel message id, its text, the Event id of its Turn when it has one, and the time it was stored.",
+        "page reads the newest page, the page before a cursor, or the page after a cursor, at most 30 items in cursor order with hasMore.",
+        "DeviceSockets sends a frame to every open device socket of the Owner; a send that fails is logged.",
+        "The table is in the storage manifest with delete by event_id and text, so a Forget of picked items deletes the items of its Turns and each item that holds a forgotten id."
+      ],
+      "roots": ["apps/agent/src/display-transcript"],
+      "docs": [
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/areas/mobile-channel.md",
+        "docs/areas/storage-and-forget.md"
       ]
     },
     {
@@ -907,6 +929,7 @@
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",
         "migrations rebase puts the Personal Agent migrations of a branch after the ones of the base, after a git rebase (decision 0007).",
         "device pair makes a one-time pairing code for an Owner through the Operator route and prints the pairing link, the code, and a QR code of the link (decision 0092), and dev --lan listens on all network interfaces so that a phone can pair with the local Worker.",
+        "device chat pairs a Device on a local Worker with fakes, or with --url and --owner on a running Instance, sends each text over the device socket as the app does (twice with one client message id with --send-twice), and prints Billy's answer and the newest page of the Display transcript.",
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer."
       ],
       "roots": ["apps/agent/control"],
@@ -1038,8 +1061,9 @@
       "id": "mobile-app",
       "purpose": [
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
-        "Its chat screen shows Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, with a fixed conversation.",
+        "Its chat screen shows Bubble, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait; Bubble can draw the confirmation footer with answer buttons (set-card) for a message with a set item, and the live chat has no such message until the Approvals ticket.",
         "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
+        "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, sends it again after a reconnect when no TextStored came, hides Send while offline, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start, and shows 'Billy is typing…' after a Typing frame.",
         "The pair route takes a billy://pair link: with no pairing it opens Connect to Billy, which pairs with the link at once; a paired app ignores the link.",
         "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check."
       ],
@@ -1068,7 +1092,8 @@
       "id": "contracts",
       "purpose": [
         "The protocol between the iOS app and the agent in Effect Schema (decision 0092), which both import.",
-        "It defines the pairing link and code, the pair request and its answer, the device authorization, the socket URL, and the frames of the device socket."
+        "It defines the pairing link and code, the pair request and its answer, the device authorization, the socket URL, and the frames of the device socket.",
+        "The transcript contract defines the client message id (a UUID v7, with clientMessageIdOf), the items of the Display transcript, the SendText and read frames of the app, and the TextStored, TranscriptChanged, Typing, and Page frames of the server, with 30 items in a page."
       ],
       "roots": ["packages/contracts"],
       "docs": [

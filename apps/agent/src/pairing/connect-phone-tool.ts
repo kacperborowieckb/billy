@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import { NoToolInput } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { connectPhoneToolName } from "./connect-phone-tool-name.ts";
@@ -35,3 +36,14 @@ export const connectPhoneTool = (
         ),
     }
   );
+
+export const withoutConnectPhoneUnlessShown = (
+  tools: AgentTools,
+  showsOwnerProofLinks: boolean
+): AgentTools => {
+  if (showsOwnerProofLinks) {
+    return tools;
+  }
+  const { [connectPhoneToolName]: _connectPhone, ...shownTools } = tools;
+  return shownTools;
+};

@@ -104,6 +104,7 @@ export const fakeAppChannel: Channel["Service"] = {
       state.ownerProofLinks.push(link);
       return confirmed();
     }),
+  showsOwnerProofLinks: true,
   answerPress: (answer) =>
     Effect.sync(() => {
       state.pressAnswers.push(answer);

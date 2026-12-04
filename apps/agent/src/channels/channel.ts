@@ -133,6 +133,7 @@ export class Channel extends Context.Service<
     readonly sendOwnerProofLink: (
       link: OutgoingOwnerProofLink
     ) => Effect.Effect<Delivery>;
+    readonly showsOwnerProofLinks: boolean;
     readonly answerPress: (answer: ApprovalPressAnswer) => Effect.Effect<void>;
     readonly react: (
       reaction: OutgoingReaction

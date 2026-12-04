@@ -57,6 +57,7 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
     sendDocument: () => Effect.succeed(notInTheAppYet("documents")),
     sendOwnerProofLink: () =>
       Effect.succeed(notInTheAppYet("Owner proof links")),
+    showsOwnerProofLinks: false,
     answerPress: () => Effect.void,
     react: (reaction) =>
       storedThenSynced(

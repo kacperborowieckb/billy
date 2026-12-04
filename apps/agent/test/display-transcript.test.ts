@@ -26,6 +26,7 @@ import {
 import type { JournalRecord } from "../src/journal/journal-record.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
@@ -472,6 +473,47 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     );
 
     expect(await transcriptKinds(ownerId)).toEqual([]);
+  });
+
+  it("does not offer connect_phone in an app Turn, because the app cannot show the button yet", async () => {
+    const ownerId = await ownerInWarsaw(583_012);
+    const app = await deviceClient(ownerId);
+
+    await app.sendText(newClientMessageId(), "connect my phone");
+    await waitForInboxDone(ownerId);
+
+    const offered = fakeModel.doGenerateCalls[0]?.tools?.map(
+      (tool) => tool.name
+    );
+    expect(offered).toBeDefined();
+    expect(offered).not.toContain(connectPhoneToolName);
+    app.socket.close();
+  });
+
+  it("stores the text of a Telegram Owner proof link", async () => {
+    const ownerId = await ownerInWarsaw(583_013);
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runtime.runPromise(
+        DisplayTranscript.use((transcript) =>
+          recordedInTranscript({ ...fakeAppChannel, name: "telegram" })({
+            transcript,
+            sockets: { notify: () => Effect.void },
+          }).sendOwnerProofLink({
+            conversationId: "1",
+            text: "Connect your phone",
+            label: "Connect your phone",
+            edgePath: "/app/connect",
+          })
+        )
+      )
+    );
+    const app = await deviceClient(ownerId);
+    const page = await app.read({ _tag: "ReadNewest" });
+
+    expect(shownOf(page.items)).toEqual([
+      ["BillyText", "telegram", "Connect your phone"],
+    ]);
+    app.socket.close();
   });
 
   it("returns each item once and in order across page edges, in both directions", async () => {

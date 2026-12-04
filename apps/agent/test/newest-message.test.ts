@@ -27,6 +27,7 @@ const channelAnswering = (delivery: Delivery) =>
       editApprovalMessage: unused,
       sendDocument: unused,
       sendOwnerProofLink: unused,
+      showsOwnerProofLinks: true,
       answerPress: unused,
       react: unused,
       allowedReaction: (emoji) => emoji,

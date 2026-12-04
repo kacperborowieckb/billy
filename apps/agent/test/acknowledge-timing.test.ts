@@ -62,6 +62,7 @@ const withRecordedTyping = <A>(
       editApprovalMessage: unused,
       sendDocument: unused,
       sendOwnerProofLink: unused,
+      showsOwnerProofLinks: true,
       answerPress: unused,
       allowedReaction: (emoji) => emoji,
       reactionChoices: [],

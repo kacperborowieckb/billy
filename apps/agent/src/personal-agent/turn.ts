@@ -5,6 +5,7 @@ import { Channel } from "../channels/channel.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { withoutConnectPhoneUnlessShown } from "../pairing/connect-phone-tool.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -135,7 +136,10 @@ const answer = (
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
     const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
-    const ownerTools = ownerMessageTools(burst, { ...toolServices, behavior });
+    const ownerTools = withoutConnectPhoneUnlessShown(
+      ownerMessageTools(burst, { ...toolServices, behavior }),
+      channel.showsOwnerProofLinks
+    );
 
     yield* linkBurst(burst);
     const result = yield* runModelTurn({
