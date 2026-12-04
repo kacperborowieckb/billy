@@ -498,6 +498,12 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     );
     expect(offered).toBeDefined();
     expect(offered).not.toContain(connectPhoneToolName);
+    const system = fakeModel.doGenerateCalls[0]?.prompt.find(
+      (message) => message.role === "system"
+    );
+    expect(JSON.stringify(system)).toContain(
+      "This chat cannot show the Connect your phone button yet"
+    );
     app.socket.close();
   });
 

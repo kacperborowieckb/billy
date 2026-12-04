@@ -5,7 +5,10 @@ import { Channel } from "../channels/channel.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { withoutConnectPhoneUnlessShown } from "../pairing/connect-phone-tool.ts";
+import {
+  connectPhoneInstructionsFor,
+  withoutConnectPhoneUnlessShown,
+} from "../pairing/connect-phone-tool.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -151,7 +154,10 @@ const answer = (
         event,
         replyTo,
         inputs: burstInputs(burst),
-        instructions: mainConversationInstructions(channel.reactionChoices),
+        instructions: [
+          ...mainConversationInstructions(channel.reactionChoices),
+          ...connectPhoneInstructionsFor(channel.showsOwnerProofLinks),
+        ],
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
         approvals: { _tag: "AskOwner" },

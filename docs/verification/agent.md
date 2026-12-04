@@ -121,7 +121,7 @@
   - A text with an id that is not a UUID v7 closes the socket with 1008 and stores no Event.
   - A Telegram send with Approval buttons and no text stores no item.
   - The text of a Telegram Owner proof link is stored as a Billy text.
-  - An app Turn does not offer `connect_phone`.
+  - An app Turn does not offer `connect_phone`, and its instructions say that the chat cannot show the Connect your phone button yet.
   - A Telegram text whose later part failed stores only the part that Telegram confirmed (`test/unit/telegram-channel.test.ts` checks that the adapter reports that part).
 - `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
