@@ -1126,6 +1126,7 @@ What the tests prove now:
 - A scripted `end_onboarding_topic` call writes one `OnboardingTopicEnded` Journal Entry, and the next Turn has no line for that topic.
 - An Owner with a stored time zone and stored Quiet Hours gets no `rhythm` line.
 - The Brief asks about `goals_habits` first, then `services`, then nothing, and never asks while `rhythm` is open or about a topic that ended.
+- Runtime proof on the real Worker, from `apps/agent`: `pnpm control request --message "hi" --model-request` shows the Onboarding line for `rhythm` in the Owner Context Block of a new Owner. `pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "brief soon" --wait-for-later-message --contains "Brief: 0 open Open Loops" --model-request` shows the Brief Run block that ends with the goals and habits question. The fake model prefix `onboarding skip: <topic>` calls `end_onboarding_topic` with the outcome `skipped`.
 - The tests use a scripted model and cannot prove how a real model words the questions. No Eval Case covers onboarding yet (Owner decision).
 
 ### MCP Connections: the read path

@@ -19,6 +19,10 @@ import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
 import {
+  fakeOnboardingSkipMessage,
+  isFakeOnboardingSkip,
+} from "./fake-onboarding.ts";
+import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
@@ -101,16 +105,23 @@ const fakeStyleRuleOrEchoMessage = (
 };
 
 const isFakePreferenceMessage = (ownerText: string) =>
-  isFakeIdentityMessage(ownerText) || isFakeTimeZoneMessage(ownerText);
+  isFakeIdentityMessage(ownerText) ||
+  isFakeTimeZoneMessage(ownerText) ||
+  isFakeOnboardingSkip(ownerText);
 
 const fakePreferenceMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
-) =>
-  isFakeIdentityMessage(ownerText)
-    ? fakeIdentityMessage(ownerText, toolResult, systemText)
-    : fakeTimeZoneMessage(ownerText, toolResult, systemText);
+) => {
+  if (isFakeIdentityMessage(ownerText)) {
+    return fakeIdentityMessage(ownerText, toolResult, systemText);
+  }
+  if (isFakeOnboardingSkip(ownerText)) {
+    return fakeOnboardingSkipMessage(ownerText, toolResult);
+  }
+  return fakeTimeZoneMessage(ownerText, toolResult, systemText);
+};
 
 const isFakeScheduleOrFollowUpRequest = (ownerText: string) =>
   isFakeScheduleRequest(ownerText) ||
