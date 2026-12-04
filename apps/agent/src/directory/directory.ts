@@ -83,7 +83,7 @@ const makeDirectory = (database: D1Database) => {
     return rows.length > 0;
   });
 
-  const addOwner = (channelIdentity: ChannelIdentity) =>
+  const addOwner = (channelIdentity: Option.Option<ChannelIdentity>) =>
     Effect.gen(function* addOwnerEffect() {
       const ownerId = OwnerIdSchema.make(crypto.randomUUID());
       const session = database.withSession("first-primary");
@@ -93,13 +93,21 @@ const makeDirectory = (database: D1Database) => {
         status: "active",
         createdAt: new Date().toISOString(),
       });
-      const insertIdentity = db
-        .insert(channelIdentities)
-        .values({ channelIdentity, ownerId });
-      yield* runBatch(db, [insertOwner, insertIdentity]).pipe(
+      const inserts = Option.match(channelIdentity, {
+        onNone: () => [insertOwner],
+        onSome: (identity) => [
+          insertOwner,
+          db
+            .insert(channelIdentities)
+            .values({ channelIdentity: identity, ownerId }),
+        ],
+      });
+      yield* runBatch(db, inserts).pipe(
         Effect.mapError((cause) =>
-          isTakenIdentity(cause)
-            ? new ChannelIdentityTaken({ channelIdentity })
+          Option.isSome(channelIdentity) && isTakenIdentity(cause)
+            ? new ChannelIdentityTaken({
+                channelIdentity: channelIdentity.value,
+              })
             : unavailable(cause)
         )
       );

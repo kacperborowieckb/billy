@@ -4,7 +4,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Schedule store
 
-- **Primary Channel.** Every Schedule run (a Reminder, a Scheduled Task, the Brief, and a follow-up) sends in the Primary Channel, the Owner Preference `primary_channel` (default Telegram), not in the Channel where the Owner last wrote.
+- **Primary Channel.** Every Schedule run (a Reminder, a Scheduled Task, the Brief, and a follow-up) sends in the Primary Channel, the Owner Preference `primary_channel`, not in the Channel where the Owner last wrote. With no stored value, the default is Telegram when the Owner has a Telegram conversation, and else the app ([conversation-and-turns.md](conversation-and-turns.md)).
 - The `schedule` module owns the `schedules` table in the Personal Agent SQLite. The table is the only source of truth.
 - A Schedule has: Schedule id, Owner Id, set by (`owner` or `agent`), Action, Prompt Origin, optional Note id, linked Open Loop ids, next due instant (UTC), optional recurrence rule with its time zone, state (`active`, `done`, `cancelled`), and created and changed instants.
 - The table `schedule_open_loops` links a Schedule to at most 20 Open Loops.

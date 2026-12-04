@@ -14,7 +14,19 @@ export const channelNames = Object.keys(channelUserIdPatterns) as [
 
 export const ChannelNameSchema = Schema.Literals(channelNames);
 
-export const defaultPrimaryChannel: ChannelName = "telegram";
+const primaryChannelOrder = ["telegram", "app"] as const satisfies readonly [
+  ChannelName,
+  ...ChannelName[],
+];
+
+export const defaultPrimaryChannel: ChannelName = primaryChannelOrder[0];
+
+export const defaultPrimaryChannelAmong = (
+  channelsWithConversation: ReadonlySet<ChannelName>
+): ChannelName =>
+  primaryChannelOrder.find((channel) =>
+    channelsWithConversation.has(channel)
+  ) ?? defaultPrimaryChannel;
 
 export const channelIdentityPattern = new RegExp(
   `^(?:${Object.entries(channelUserIdPatterns)

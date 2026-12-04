@@ -42,7 +42,7 @@ Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)
 
 - A text in the app shows faded until the next sync brings its stored item, then normal. "Billy is typing…" shows while the Turn runs, and Billy's answer then shows in the app.
 - A text from Telegram to the same Owner gets its answer in Telegram, and the app shows both Turns in order, the Telegram Turn under the app Turn.
-- The top of the chat shows "Earlier messages are in Telegram" when the whole transcript is loaded. With more than 30 items, a scroll to the top loads the older page.
+- The top of the chat shows "Earlier messages are in Telegram" when the whole transcript is loaded and the Owner has written in Telegram. For an Owner with only the app (`pnpm control owner add` with no `--telegram-user`), the line does not show. With more than 30 items, a scroll to the top loads the older page.
 - While the line shows "Offline, trying again", the Composer shows no Send button.
 
 Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#owner-proof-link-in-the-app)) with the same local Worker:

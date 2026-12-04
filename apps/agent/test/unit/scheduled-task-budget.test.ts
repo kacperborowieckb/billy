@@ -31,7 +31,7 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentCost[]) => {
         changeProactiveMutes: () => Effect.die("not used"),
         identityPreset: Effect.die("not used"),
         setIdentityPreset: () => Effect.die("not used"),
-        primaryChannel: Effect.die("not used"),
+        chosenPrimaryChannel: Effect.die("not used"),
         setPrimaryChannel: () => Effect.die("not used"),
         readRaw: () => Effect.die("not used"),
         isUnchangedSince: () => Effect.die("not used"),

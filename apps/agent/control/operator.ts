@@ -40,13 +40,13 @@ export const addOwner = Effect.fnUntraced(function* addOwner({
 }: {
   readonly workerUrl: string;
   readonly token: string;
-  readonly telegramUserId: number;
+  readonly telegramUserId: number | undefined;
 }) {
   const response = yield* operatorPost({
     workerUrl,
     path: "/operator/owners",
     token,
-    body: { telegramUserId },
+    body: telegramUserId === undefined ? {} : { telegramUserId },
   });
   const body = yield* Effect.promise(() => response.text());
   if (response.status !== 201) {
@@ -57,11 +57,18 @@ export const addOwner = Effect.fnUntraced(function* addOwner({
   )(body);
 });
 
+const addedOwnerLines = (owner: AddOwnerResponse) =>
+  owner.channelIdentity === null
+    ? [
+        `Added Owner ${owner.ownerId} with no Channel Identity through the Directory.`,
+        `The Owner uses only the app. Pair a Device: pnpm control device pair --owner ${owner.ownerId}`,
+      ]
+    : [
+        `Added Owner ${owner.ownerId} for ${owner.channelIdentity} through the Directory.`,
+      ];
+
 export const renderAddedOwner = (owner: AddOwnerResponse) =>
-  [
-    `Added Owner ${owner.ownerId} for ${owner.channelIdentity} through the Directory.`,
-    `Registration: ${owner.registration}`,
-  ].join("\n");
+  [...addedOwnerLines(owner), `Registration: ${owner.registration}`].join("\n");
 
 export const addMcpConnection = Effect.fnUntraced(function* addMcpConnection({
   workerUrl,

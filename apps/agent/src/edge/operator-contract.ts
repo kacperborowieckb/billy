@@ -14,12 +14,14 @@ import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
-  telegramUserId: Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0))),
+  telegramUserId: Schema.optionalKey(
+    Schema.Int.pipe(Schema.check(Schema.isGreaterThan(0)))
+  ),
 });
 
 export const AddOwnerResponseSchema = Schema.Struct({
   ownerId: Schema.String,
-  channelIdentity: Schema.String,
+  channelIdentity: Schema.NullOr(Schema.String),
   registration: Schema.Literals(["open", "closed"]),
 });
 

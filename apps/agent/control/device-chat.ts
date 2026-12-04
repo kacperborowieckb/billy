@@ -30,8 +30,6 @@ import { addOwner, operatorToken, renderAddedOwner } from "./operator.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 import { SocketNotOpened } from "./socket-not-opened.ts";
 
-const sampleTelegramUserId = 424_243;
-
 const replyTimeout = Duration.seconds(30);
 
 const pairDevice = Effect.fnUntraced(function* pairDevice(
@@ -249,7 +247,7 @@ const localTarget = Effect.fnUntraced(function* localTarget() {
   const owner = yield* addOwner({
     workerUrl: url.origin,
     token: secrets.OPERATOR_TOKEN,
-    telegramUserId: sampleTelegramUserId,
+    telegramUserId: undefined,
   });
   return {
     workerUrl: url.origin,

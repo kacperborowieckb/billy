@@ -101,7 +101,23 @@ const makeOwnerChannelConversation = Effect.gen(
           )
         );
 
-    return { remember, recordSent, isNewestMessage, of };
+    const channelsWithConversation = database
+      .select({ channel: ownerChannelConversations.channel })
+      .from(ownerChannelConversations)
+      .pipe(
+        Effect.map(
+          (rows): ReadonlySet<ChannelName> =>
+            new Set(rows.map(({ channel }) => channel))
+        )
+      );
+
+    return {
+      remember,
+      recordSent,
+      isNewestMessage,
+      of,
+      channelsWithConversation,
+    };
   }
 );
 

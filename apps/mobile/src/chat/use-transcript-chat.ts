@@ -122,7 +122,7 @@ export const useTranscriptChat = (pairing: Pairing) => {
   const answerFrame = (frame: ServerFrame) => {
     switch (frame._tag) {
       case "Connected": {
-        update(withConnectionOpened);
+        update((transcript) => withConnectionOpened(transcript, frame));
         syncGate.current = idleSync;
         requestSync();
         sendUnstoredTexts();

@@ -13,8 +13,10 @@ import {
   appChannelName,
   appConversationId,
 } from "../channels/app/mobile-channel.ts";
+import { hasTelegramConversation } from "../channels/telegram/telegram-conversation.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { OwnerMessage } from "../event.ts";
+import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 export const deviceIdHeader = "X-Billy-Device-Id";
 
@@ -43,11 +45,30 @@ type FrameConnection = Pick<Connection, "send" | "close">;
 export const sendFrame = (connection: FrameConnection, frame: ServerFrame) =>
   connection.send(serverFrameText(frame));
 
+const earlierMessagesInTelegram = OwnerChannelConversation.use(
+  (conversations) => conversations.channelsWithConversation
+).pipe(
+  Effect.map(hasTelegramConversation),
+  Effect.catchCause((cause) =>
+    Effect.logError(
+      "The Channel conversations were not read, so the app shows the Telegram start line",
+      cause
+    ).pipe(Effect.as(true))
+  )
+);
+
 export const openDeviceSocket = (connection: Connection, request: Request) =>
   Option.match(deviceIdOfRequest(request), {
-    onNone: () => connection.close(policyViolation, "No Device"),
+    onNone: () =>
+      Effect.sync(() => connection.close(policyViolation, "No Device")),
     onSome: (deviceId) =>
-      sendFrame(connection, { _tag: "Connected", deviceId }),
+      Effect.map(earlierMessagesInTelegram, (earlier) =>
+        sendFrame(connection, {
+          _tag: "Connected",
+          deviceId,
+          earlierMessagesInTelegram: earlier,
+        })
+      ),
   });
 
 export const deviceFrameOf = (connection: Connection, message: unknown) => {
