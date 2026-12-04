@@ -75,13 +75,15 @@ Use these terms with these meanings in code, docs, issues, and prompts. Use the 
 - **Skill**: repeated work saved for reuse, with the tools it names. Loaded only when needed. Not built. The workflows spec ([#187](https://github.com/kacperborowieckb/billy/issues/187)) decides its first form.
 - **Journal**: the append-only log of every action and its result for one Owner. The agent reads it and cannot edit it.
 - **Journal Entry**: one record in the Journal.
-- **Tombstone**: the Journal Entry that a Forget leaves: what was deleted and when, without the content.
+- **Tombstone**: the Journal Entry `Forgotten` that a Forget leaves: the Forget id, the time, counts for each store, and the ids of what was deleted, without any content ([decision 0089](docs/decisions/0089-forget-contract-and-storage-manifest.md)).
+- **Forget Plan**: the Pending Approval of the kind `forget_plan` that freezes what a Forget will delete: the ids, the counts, and a hash. Code expands the ids that the model picked and writes the preview. The Owner's tap on its Approve button is the confirmation. It expires after 10 minutes ([decision 0089](docs/decisions/0089-forget-contract-and-storage-manifest.md)).
+- **Storage manifest**: the one typed list in code of every store of the Instance, with its Owner scope, its content fields, its Forget treatment (`delete`, `redact`, `cancel`, or `keep`), and its export path. A test fails for a store that is not in it ([decision 0089](docs/decisions/0089-forget-contract-and-storage-manifest.md)).
 
 ## Behavior
 
 - **Capture**: the Owner sends something to keep (a note, task, link, or Reminder). The agent files it as Notes and links it.
 - **Recall**: the Owner asks, and the agent answers from its Notes and Journal, and names the source.
-- **Forget**: the Owner asks to delete something. The content is deleted for good, and the Journal keeps a Tombstone.
+- **Forget**: the Owner asks to delete something. Code freezes a Forget Plan, and after the Owner's tap the content is deleted for good in every store of the Storage manifest, and the Journal keeps a Tombstone. Copies outside the Personal Agent stay, and the reply says so.
 - **Brief**: the daily Proactive Message about what matters today. It is a `RunPrompt` Schedule with `setBy: agent`, that code creates when the Owner's time zone becomes known. Its Run block lists each Approval of the gate (a Pending Approval that is not a Proposal or a Server Question) that expired with no answer since the last Brief of which a message can be in the chat (a sent or an unconfirmed Delivery, or a failed send that may have delivered a message), as its id, its tool, and its expiry time. The Brief names each one and offers the change again with `make_proposal` when it still fits ([Schedules and proactivity](docs/areas/schedules-and-proactivity.md)).
 - **Onboarding**: the first setup of an Owner, in topics (`rhythm`, `goals_habits`, `services`). The Owner answers a few short questions, and the agent saves each answer in the store that fits it. Each topic ends as `answered` or `skipped`, and the agent asks about an ended topic never again. The conversation asks `rhythm`, and the Brief asks the other topics, one for each Brief, or the conversation asks them when no Brief is active ([Schedules and proactivity](docs/areas/schedules-and-proactivity.md)).
 - **Proactive Message**: a message from a Schedule that the agent set (`setBy: agent`). Owner-set Reminders and Scheduled Tasks are not Proactive Messages. Every Proactive Message records an Outcome.

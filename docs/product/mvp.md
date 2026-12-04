@@ -31,7 +31,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its Risk Class waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
 14. **Proposal.** Billy offers a change that the Owner did not ask for, for example to close an Open Loop, to start a habit, or to move an event, as buttons. Nothing changes before a tap ([Proposals and Choices](../areas/proposals.md)).
 15. **Undo.** The Owner says "undo that". Billy reverses the last undoable change and says what it undid ([Receipts and undo](../areas/receipts-and-undo.md)).
-16. **Forget.** Not built yet ([#138](https://github.com/kacperborowieckb/billy/issues/138)). The Owner says "forget everything about project X." Billy shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
+16. **Forget.** Not built yet ([#138](https://github.com/kacperborowieckb/billy/issues/138), design in [0089](../decisions/0089-forget-contract-and-storage-manifest.md)). The Owner says "forget everything about project X." Billy shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
 
 ## In scope
 
