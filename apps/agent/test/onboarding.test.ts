@@ -96,6 +96,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  briefFiresSoFar = 0;
 });
 
 describe("onboarding in the conversation", () => {

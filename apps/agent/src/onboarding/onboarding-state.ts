@@ -34,17 +34,18 @@ export const briefFollowUpTopicOf = (facts: OnboardingFacts) => {
       );
 };
 
-interface OnboardingServices {
+export interface OnboardingServices {
   readonly journal: Journal["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly defaultQuietHours: QuietHours;
 }
 
 export const readOnboardingFacts = Effect.fnUntraced(
-  function* readOnboardingFacts(
-    { journal, preferences, defaultQuietHours }: OnboardingServices,
-    currentEventId: string | undefined
-  ) {
+  function* readOnboardingFacts({
+    journal,
+    preferences,
+    defaultQuietHours,
+  }: OnboardingServices) {
     const ended = yield* journal.readOfKind("OnboardingTopicEnded");
     const asked = yield* journal.readOfKind("OnboardingTopicAsked");
     const quietHours = yield* preferences.quietHours(defaultQuietHours);
@@ -57,10 +58,7 @@ export const readOnboardingFacts = Effect.fnUntraced(
       ),
       askedTopics: new Set(
         asked.flatMap(({ record }) =>
-          record._tag === "OnboardingTopicAsked" &&
-          record.eventId !== currentEventId
-            ? [record.topic]
-            : []
+          record._tag === "OnboardingTopicAsked" ? [record.topic] : []
         )
       ),
       hasStoredTimeZone: timeZone._tag === "Some",

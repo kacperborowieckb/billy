@@ -76,17 +76,13 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
 });
 
 const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
-  behavior: BehaviorConfig,
-  eventId: string
+  behavior: BehaviorConfig
 ) {
-  const facts = yield* readOnboardingFacts(
-    {
-      journal: yield* Journal,
-      preferences: yield* OwnerPreferences,
-      defaultQuietHours: behavior.quietHours,
-    },
-    eventId
-  );
+  const facts = yield* readOnboardingFacts({
+    journal: yield* Journal,
+    preferences: yield* OwnerPreferences,
+    defaultQuietHours: behavior.quietHours,
+  });
   return onboardingConversationSection(pendingConversationTopicsOf(facts));
 });
 
@@ -124,7 +120,7 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   const ownerContext = yield* ownerContextOf(
     behavior,
     yield* identityWithOfferWhenDue,
-    yield* onboardingSectionOf(behavior, eventId)
+    yield* onboardingSectionOf(behavior)
   );
   const turnContext = turnContextBlock(
     yield* ownerCurrentTimeText(behavior),
