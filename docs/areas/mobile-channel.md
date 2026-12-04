@@ -1,6 +1,6 @@
 # Mobile Channel
 
-The current rules for the Mobile Channel: Pairing, Devices and their revoke, the device socket, text chat, Approvals in the app, the Display transcript, and the Owner proof link in the app. The design is in [decision 0092](../decisions/0092-mobile-channel.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The tickets under [#578](https://github.com/kacperborowieckb/billy/issues/578) build the Mobile Channel in steps. This doc holds only the rules that are built.
+The current rules for the Mobile Channel: Pairing, Devices and their revoke, the device socket, text chat, Approvals in the app, the Display transcript, the Owner proof link in the app, and the Channel contract suite. The design is in [decision 0092](../decisions/0092-mobile-channel.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The tickets under [#578](https://github.com/kacperborowieckb/billy/issues/578) build the Mobile Channel in steps. This doc holds only the rules that are built.
 
 ## The contract
 
@@ -146,6 +146,12 @@ The current rules for the Mobile Channel: Pairing, Devices and their revoke, the
 - **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `owner_proof_refused`, `bad_device_secret`, or `owner_not_active`.
 - The Cloudflare limits count for each location, not globally. They stop guessing, not a distributed attack.
 
+## Channel parity
+
+- **One contract for each Channel function.** `test/channel-contract.test.ts` runs every function of the `Channel` interface (send, send with Approval buttons, the Approval edit, documents, the Owner proof link, press answers, reactions, the reaction list, and typing) against the Telegram adapter and the app adapter, built as the Worker builds them. Each case checks the delivery and what the Owner sees in that Channel, and that the Display transcript holds the send with its Channel.
+- **A new function needs its contract.** The contract table has one entry for each key of the `Channel` interface, so a new function with no contract fails the typecheck. A function that one adapter does not have, or does not show to the Owner, fails the suite on that adapter.
+- **A new Channel runs the same suite.** It adds one subject in `test/channel-contract-subjects.ts`: how the test builds the adapter and reads what the Owner sees. The suite fails when a Channel name has no subject.
+
 ## Forget
 
 - The tables `devices` and `pairing_codes` are in the storage manifest with the treatment `delete` by `owner_id`. A Forget of picked items has no id in these rows and does not touch them.
@@ -173,3 +179,4 @@ The Directory migration `20261204180757_devices` adds the two tables, and `20261
 - The Edge signs the token with its own key, not with the hash of the device secret. Then a copy of the Directory cannot make a token.
 - A revoke stays behind the device secret of a Device of the same Owner, an Owner proof, or the Operator token. No model tool revokes, so a prompt injection cannot lock the Owner out ([0092](../decisions/0092-mobile-channel.md)).
 - The 401 is the clear signal of last resort: a phone that missed the frame still learns at its next connect that its secret no longer works, and deletes what it holds.
+- One suite on both adapters makes a function that exists in one Channel only fail `pnpm verify`, so the app never falls behind Telegram ([#578](https://github.com/kacperborowieckb/billy/issues/578)).

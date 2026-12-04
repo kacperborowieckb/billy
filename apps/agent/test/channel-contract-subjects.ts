@@ -1,0 +1,315 @@
+import type { ServerFrame } from "@repo/contracts/device-socket";
+import type { ShownApproval, TranscriptItem } from "@repo/contracts/transcript";
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect, Option } from "effect";
+
+import {
+  appConversationId,
+  mobileChannelOf,
+} from "../src/channels/app/mobile-channel.ts";
+import type { ChannelName } from "../src/channels/channel-name.ts";
+import type { Channel } from "../src/channels/channel.ts";
+import { approvalPressDataOf } from "../src/channels/telegram/approval-keyboard.ts";
+import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
+import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
+import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
+import type { TranscriptSinks } from "../src/display-transcript/transcript-sinks.ts";
+import { agentOf } from "./device-client.ts";
+import {
+  fakeTelegram,
+  fakeTelegramApiUrl,
+  fakeTelegramMessageIdAt,
+} from "./fakes.ts";
+import type { SentTelegramMessage } from "./fakes.ts";
+
+export interface ShownDocument {
+  readonly filename: string;
+  readonly text: string;
+}
+
+export interface ShownOwnerProofLink {
+  readonly label: string;
+  readonly edgePath: string;
+}
+
+export interface ShownPressAnswer {
+  readonly pressId: string;
+  readonly notice?: string;
+}
+
+export interface ShownReaction {
+  readonly channelMessageId: string;
+  readonly emoji: string;
+}
+
+export interface OwnerView {
+  readonly texts: () => Promise<readonly string[]>;
+  readonly pressableApprovals: (
+    channelMessageId: string
+  ) => Promise<readonly string[]>;
+  readonly showsApprovalStatus: (
+    channelMessageId: string,
+    status: string
+  ) => Promise<boolean>;
+  readonly documents: () => Promise<readonly ShownDocument[]>;
+  readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
+  readonly pressAnswers: () => readonly ShownPressAnswer[];
+  readonly reactions: () => Promise<readonly ShownReaction[]>;
+  readonly typingSignals: () => number;
+}
+
+export interface ChannelUnderContract {
+  readonly name: ChannelName;
+  readonly conversationId: string;
+  readonly ownerMessageId: string;
+  readonly use: <A>(
+    run: (channel: Channel["Service"]) => Effect.Effect<A>
+  ) => Promise<A>;
+  readonly transcriptItems: () => Promise<readonly TranscriptItem[]>;
+  readonly ownerSees: OwnerView;
+}
+
+export interface ChannelSubject {
+  readonly name: ChannelName;
+  readonly underContract: (ownerId: string) => ChannelUnderContract;
+}
+
+const withSinks = async <A>(
+  ownerId: string,
+  frames: ServerFrame[],
+  run: (sinks: TranscriptSinks) => Effect.Effect<A>
+) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      DisplayTranscript.use((transcript) =>
+        run({
+          transcript,
+          sockets: {
+            notify: (frame) =>
+              Effect.sync(() => {
+                frames.push(frame);
+              }),
+          },
+        })
+      )
+    )
+  );
+
+const transcriptItemsOf = (ownerId: string) =>
+  withSinks(ownerId, [], ({ transcript }) =>
+    transcript.page({ _tag: "ReadNewest" }).pipe(
+      Effect.map(({ items }) => items),
+      Effect.orDie
+    )
+  );
+
+const textsOf = (items: readonly TranscriptItem[]) =>
+  items.flatMap((item) => (item._tag === "BillyText" ? [item.text] : []));
+
+const isOpen = (approval: ShownApproval) => approval.status === undefined;
+
+type ApprovalMessageItem = Extract<
+  TranscriptItem,
+  { readonly _tag: "BillyApprovals" | "ApprovalsEdited" }
+>;
+
+const isApprovalMessageOf =
+  (itemId: string) =>
+  (item: TranscriptItem): item is ApprovalMessageItem =>
+    (item._tag === "BillyApprovals" && item.itemId === itemId) ||
+    (item._tag === "ApprovalsEdited" && item.editsItemId === itemId);
+
+const newestApprovalsOf = (
+  items: readonly TranscriptItem[],
+  itemId: string
+): readonly ShownApproval[] =>
+  items.findLast(isApprovalMessageOf(itemId))?.approvals ?? [];
+
+const appSubject: ChannelSubject = {
+  name: "app",
+  underContract: (ownerId) => {
+    const frames: ServerFrame[] = [];
+    const transcriptItems = () => transcriptItemsOf(ownerId);
+    return {
+      name: "app",
+      conversationId: appConversationId,
+      ownerMessageId: crypto.randomUUID(),
+      use: (run) =>
+        withSinks(ownerId, frames, (sinks) => run(mobileChannelOf(sinks))),
+      transcriptItems,
+      ownerSees: {
+        texts: async () => textsOf(await transcriptItems()),
+        pressableApprovals: async (channelMessageId) =>
+          newestApprovalsOf(await transcriptItems(), channelMessageId)
+            .filter(isOpen)
+            .map(({ pendingApprovalId }) => pendingApprovalId),
+        showsApprovalStatus: async (channelMessageId, status) =>
+          newestApprovalsOf(await transcriptItems(), channelMessageId).some(
+            (approval) => approval.status === status
+          ),
+        documents: async () => {
+          const items = await transcriptItems();
+          return withSinks(ownerId, [], ({ transcript }) =>
+            Effect.forEach(
+              items.flatMap((item) =>
+                item._tag === "BillyDocument" ? [item.itemId] : []
+              ),
+              (itemId) =>
+                transcript.document(itemId).pipe(Effect.map(Option.toArray))
+            ).pipe(
+              Effect.map((found) =>
+                found.flat().map(({ filename, text }) => ({ filename, text }))
+              ),
+              Effect.orDie
+            )
+          );
+        },
+        ownerProofLinks: async () => {
+          const items = await transcriptItems();
+          return items.flatMap((item) =>
+            item._tag === "BillyOwnerProofLink"
+              ? [{ label: item.label, edgePath: item.edgePath }]
+              : []
+          );
+        },
+        pressAnswers: () =>
+          frames.flatMap((frame) =>
+            frame._tag === "PressAnswered"
+              ? [
+                  {
+                    pressId: frame.pressId,
+                    ...(frame.notice === undefined
+                      ? {}
+                      : { notice: frame.notice }),
+                  },
+                ]
+              : []
+          ),
+        reactions: async () => {
+          const items = await transcriptItems();
+          return items.flatMap((item) =>
+            item._tag === "BillyReaction"
+              ? [
+                  {
+                    channelMessageId: item.reactsToChannelMessageId,
+                    emoji: item.emoji,
+                  },
+                ]
+              : []
+          );
+        },
+        typingSignals: () =>
+          frames.filter((frame) => frame._tag === "Typing").length,
+      },
+    };
+  },
+};
+
+const telegramConversationId = "590001";
+
+const keyboardOf = (message: SentTelegramMessage["body"]) =>
+  message.reply_markup?.inline_keyboard.flat() ?? [];
+
+const newestTelegramBodyOf = (channelMessageId: string) => {
+  const edit = fakeTelegram.edits.findLast(
+    ({ body }) =>
+      (body as { readonly message_id?: number }).message_id ===
+      Number(channelMessageId)
+  );
+  if (edit !== undefined) {
+    return edit.body;
+  }
+  return fakeTelegram.sent.find(
+    (_, index) => String(fakeTelegramMessageIdAt(index)) === channelMessageId
+  )?.body;
+};
+
+const pressableIn = (body: SentTelegramMessage["body"] | undefined) =>
+  body === undefined
+    ? []
+    : keyboardOf(body).flatMap(({ callback_data }) => {
+        const press =
+          callback_data === undefined
+            ? undefined
+            : approvalPressDataOf(callback_data);
+        return press === undefined ? [] : [press.pendingApprovalId];
+      });
+
+const telegramSubject: ChannelSubject = {
+  name: "telegram",
+  underContract: (ownerId) => {
+    const transcriptItems = () => transcriptItemsOf(ownerId);
+    const adapter = recordedInTranscript(
+      telegramChannelOf({
+        apiUrl: fakeTelegramApiUrl,
+        botToken: env.TELEGRAM_BOT_TOKEN,
+        edgeUrl: env.EDGE_PUBLIC_URL,
+        fetch: fakeTelegram.fetch,
+      })
+    );
+    return {
+      name: "telegram",
+      conversationId: telegramConversationId,
+      ownerMessageId: "401",
+      use: (run) => withSinks(ownerId, [], (sinks) => run(adapter(sinks))),
+      transcriptItems,
+      ownerSees: {
+        texts: () =>
+          Promise.resolve(fakeTelegram.sent.map(({ body }) => body.text)),
+        pressableApprovals: (channelMessageId) =>
+          Promise.resolve([
+            ...new Set(pressableIn(newestTelegramBodyOf(channelMessageId))),
+          ]),
+        showsApprovalStatus: (channelMessageId, status) =>
+          Promise.resolve(
+            newestTelegramBodyOf(channelMessageId)?.text.includes(status) ??
+              false
+          ),
+        documents: () =>
+          Promise.resolve(
+            fakeTelegram.documents.map(({ filename, text }) => ({
+              filename,
+              text,
+            }))
+          ),
+        ownerProofLinks: () =>
+          Promise.resolve(
+            fakeTelegram.sent.flatMap(({ body }) =>
+              keyboardOf(body).flatMap((button) =>
+                button.login_url === undefined
+                  ? []
+                  : [
+                      {
+                        label: button.text,
+                        edgePath: button.login_url.url.slice(
+                          env.EDGE_PUBLIC_URL.length
+                        ),
+                      },
+                    ]
+              )
+            )
+          ),
+        pressAnswers: () =>
+          fakeTelegram.pressAnswers.map(({ callback_query_id, text }) => ({
+            pressId: callback_query_id,
+            ...(text === undefined ? {} : { notice: text }),
+          })),
+        reactions: () =>
+          Promise.resolve(
+            fakeTelegram.reactions.map(({ messageId, emoji }) => ({
+              channelMessageId: String(messageId),
+              emoji,
+            }))
+          ),
+        typingSignals: () =>
+          fakeTelegram.chatActions.filter(({ action }) => action === "typing")
+            .length,
+      },
+    };
+  },
+};
+
+export const channelSubjects: readonly ChannelSubject[] = [
+  telegramSubject,
+  appSubject,
+];

@@ -1,0 +1,288 @@
+import type { TranscriptItem } from "@repo/contracts/transcript";
+import { Effect } from "effect";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { channelNames } from "../src/channels/channel-name.ts";
+import type {
+  ApprovalDelivery,
+  Channel,
+  Delivery,
+  ReactionDelivery,
+} from "../src/channels/channel.ts";
+import { reactionChoices } from "../src/channels/reactions.ts";
+import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
+import { channelSubjects } from "./channel-contract-subjects.ts";
+import type { ChannelUnderContract } from "./channel-contract-subjects.ts";
+import { resetFakes } from "./fakes.ts";
+import { ownerInWarsaw } from "./owner-with-data.ts";
+
+type ChannelFunction = keyof Channel["Service"];
+
+type ChannelContract = Readonly<
+  Record<ChannelFunction, (subject: ChannelUnderContract) => Promise<void>>
+>;
+
+const pendingApprovalId = "apprContract";
+
+const confirmedIdOf = (
+  delivery: Delivery | ApprovalDelivery | ReactionDelivery
+) => {
+  expect(delivery).toMatchObject({ _tag: "Confirmed" });
+  return delivery._tag === "Confirmed" ? delivery.channelMessageId : "";
+};
+
+const itemsOfTag = <Tag extends TranscriptItem["_tag"]>(
+  items: readonly TranscriptItem[],
+  tag: Tag
+) =>
+  items.filter(
+    (item): item is Extract<TranscriptItem, { _tag: Tag }> => item._tag === tag
+  );
+
+const sentApprovalMessage = (subject: ChannelUnderContract) =>
+  subject.use((channel) =>
+    channel.sendWithApprovals({
+      conversationId: subject.conversationId,
+      text: "I need your answer",
+      approvals: [{ pendingApprovalId, summary: "Keep the word milk" }],
+    })
+  );
+
+const channelContract: ChannelContract = {
+  name: async (subject) => {
+    const name = await subject.use((channel) => Effect.succeed(channel.name));
+    expect(name).toBe(subject.name);
+  },
+  send: async (subject) => {
+    const delivery = await subject.use((channel) =>
+      channel.send({
+        conversationId: subject.conversationId,
+        inReplyTo: subject.ownerMessageId,
+        text: "Lunch is at noon",
+      })
+    );
+    const channelMessageId = confirmedIdOf(delivery);
+
+    expect(await subject.ownerSees.texts()).toContain("Lunch is at noon");
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyText")
+    ).toContainEqual(
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId,
+        text: "Lunch is at noon",
+        repliedTo: expect.objectContaining({
+          channelMessageId: subject.ownerMessageId,
+        }),
+      })
+    );
+  },
+  sendWithApprovals: async (subject) => {
+    const delivery = await sentApprovalMessage(subject);
+    confirmedIdOf(delivery);
+    const shownIn =
+      delivery._tag === "Confirmed" ? delivery.approvalMessages : [];
+
+    expect(shownIn.map((shown) => shown.pendingApprovalId)).toEqual([
+      pendingApprovalId,
+    ]);
+    expect(
+      await subject.ownerSees.pressableApprovals(
+        shownIn[0]?.channelMessageId ?? ""
+      )
+    ).toEqual([pendingApprovalId]);
+    expect(await subject.ownerSees.texts()).toContain("I need your answer");
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyText")
+    ).toContainEqual(
+      expect.objectContaining({
+        channel: subject.name,
+        text: "I need your answer",
+      })
+    );
+  },
+  editApprovalMessage: async (subject) => {
+    const sent = await sentApprovalMessage(subject);
+    const shownIn =
+      sent._tag === "Confirmed"
+        ? (sent.approvalMessages[0]?.channelMessageId ?? "")
+        : "";
+    const status = "Approved: kept the word milk";
+
+    const delivery = await subject.use((channel) =>
+      channel.editApprovalMessage({
+        conversationId: subject.conversationId,
+        channelMessageId: shownIn,
+        turnApprovals: [
+          {
+            pendingApprovalId,
+            summary: "Keep the word milk",
+            channelMessageId: shownIn,
+            status,
+          },
+        ],
+      })
+    );
+
+    expect(confirmedIdOf(delivery)).toBe(shownIn);
+    expect(await subject.ownerSees.pressableApprovals(shownIn)).toEqual([]);
+    expect(await subject.ownerSees.showsApprovalStatus(shownIn, status)).toBe(
+      true
+    );
+  },
+  sendDocument: async (subject) => {
+    const document = {
+      filename: "approval-1.txt",
+      text: '{\n  "tool": "set_schedule"\n}',
+    };
+
+    const delivery = await subject.use((channel) =>
+      channel.sendDocument({
+        conversationId: subject.conversationId,
+        ...document,
+      })
+    );
+
+    expect(await subject.ownerSees.documents()).toEqual([document]);
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyDocument")
+    ).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId: confirmedIdOf(delivery),
+        filename: document.filename,
+      }),
+    ]);
+  },
+  sendOwnerProofLink: async (subject) => {
+    const delivery = await subject.use((channel) =>
+      channel.sendOwnerProofLink({
+        conversationId: subject.conversationId,
+        text: "Open the page to connect your phone",
+        label: "Connect your phone",
+        edgePath: pairingEdgePath,
+      })
+    );
+    const channelMessageId = confirmedIdOf(delivery);
+
+    expect(await subject.ownerSees.ownerProofLinks()).toEqual([
+      { label: "Connect your phone", edgePath: pairingEdgePath },
+    ]);
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyOwnerProofLink")
+    ).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId,
+        label: "Connect your phone",
+        edgePath: pairingEdgePath,
+      }),
+    ]);
+  },
+  showsOwnerProofLinks: async (subject) => {
+    expect(
+      await subject.use((channel) =>
+        Effect.succeed(channel.showsOwnerProofLinks)
+      )
+    ).toBe(true);
+  },
+  answerPress: async (subject) => {
+    await subject.use((channel) =>
+      Effect.all([
+        channel.answerPress({ pressId: "press-1" }),
+        channel.answerPress({ pressId: "press-2", notice: "Already answered" }),
+      ])
+    );
+
+    expect(subject.ownerSees.pressAnswers()).toEqual([
+      { pressId: "press-1" },
+      { pressId: "press-2", notice: "Already answered" },
+    ]);
+  },
+  react: async (subject) => {
+    const delivery = await subject.use((channel) =>
+      channel.react({
+        conversationId: subject.conversationId,
+        channelMessageId: subject.ownerMessageId,
+        emoji: "👌",
+      })
+    );
+
+    expect(confirmedIdOf(delivery)).toBe(subject.ownerMessageId);
+    expect(await subject.ownerSees.reactions()).toEqual([
+      { channelMessageId: subject.ownerMessageId, emoji: "👌" },
+    ]);
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyReaction")
+    ).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        reactsToChannelMessageId: subject.ownerMessageId,
+        emoji: "👌",
+      }),
+    ]);
+  },
+  allowedReaction: async (subject) => {
+    const allowed = await subject.use((channel) =>
+      Effect.succeed(
+        ["👍", "👍🏽", "✅", "🧀"].map((emoji) => channel.allowedReaction(emoji))
+      )
+    );
+
+    expect(allowed).toEqual(["👍", "👍", "👌", undefined]);
+  },
+  reactionChoices: async (subject) => {
+    expect(
+      await subject.use((channel) => Effect.succeed(channel.reactionChoices))
+    ).toEqual(reactionChoices);
+  },
+  showTyping: async (subject) => {
+    await subject.use((channel) =>
+      channel.showTyping(subject.conversationId).pipe(Effect.orDie)
+    );
+
+    expect(subject.ownerSees.typingSignals()).toBe(1);
+  },
+};
+
+const channelFunctions = Object.keys(channelContract).toSorted();
+
+let nextTelegramUserId = 590_000;
+
+const subjectFor = async (
+  underContract: (ownerId: string) => ChannelUnderContract
+) => {
+  nextTelegramUserId += 1;
+  return underContract(await ownerInWarsaw(nextTelegramUserId));
+};
+
+beforeEach(() => {
+  resetFakes();
+});
+
+describe.each(channelSubjects)(
+  "the Channel contract on the $name adapter",
+  { timeout: 20_000 },
+  ({ underContract }) => {
+    it("has exactly the functions of the contract", async () => {
+      const subject = await subjectFor(underContract);
+      const functions = await subject.use((channel) =>
+        Effect.succeed(Object.keys(channel).toSorted())
+      );
+
+      expect(functions).toEqual(channelFunctions);
+    });
+
+    it.each(channelFunctions)("%s", async (channelFunction) => {
+      const subject = await subjectFor(underContract);
+
+      await channelContract[channelFunction as ChannelFunction](subject);
+    });
+  }
+);
+
+it("runs the contract on every Channel", () => {
+  expect(channelSubjects.map(({ name }) => name).toSorted()).toEqual(
+    channelNames.toSorted()
+  );
+});
