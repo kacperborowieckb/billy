@@ -1,6 +1,6 @@
 # Storage and Forget
 
-The current rules for the storage manifest, which lists every store of the Personal Agent, the MCP Hub, and the Directory. The design of Forget is in [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). The manifest is the first part of it. The Forget Plan, the guard, and the executor are later tickets. Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/storage-manifest`.
+The current rules for the storage manifest, which lists every store of the Personal Agent, the MCP Hub, and the Directory. The design of Forget is in [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). The manifest and the guard stores are the first parts of it. The Forget Plan and the executor are later tickets. Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/storage-manifest`.
 
 ## The manifest
 
@@ -27,6 +27,13 @@ The current rules for the storage manifest, which lists every store of the Perso
 - A string field of a Journal record is marked with one of four helpers of `journal/journal-field.ts`: `IdText`, `CodeText`, `TimeText`, or `ContentText`.
 - A field that can hold Owner text, model text, or text of a service is `ContentText`. A Forget will redact these fields.
 - `test/unit/journal-field-marks.test.ts` fails for an unmarked string field.
+
+## The Forget guard
+
+- **The stores.** The table `forget_guard` has one row while a Forget runs and no row at any other time. The row has the Forget id and the Pending Approval id of the plan. The table `forget_runs` has one row for each step of a Forget that is not done (`forget_id`, `step`, `recorded_at`). The column `mcp_read_ids.event_id` holds the Turn Event that read the result id, and it is empty for a row from before the migration.
+- **The exceptions.** With a guard row, `journal_entries` accepts an UPDATE that changes `record` only, and `turn_traces` accepts a DELETE of a row newer than the floor of 7 days. Without a guard row, every UPDATE and DELETE that aborted before still aborts, and the retention step still deletes a Trace older than the floor. Every DELETE of a Journal Entry and every UPDATE of a Trace abort in both cases.
+- **One writer.** Only `src/forget/forget-guard.ts` opens and closes the guard row. `control/forget-guard-writer.test.ts` fails for any other module that names the guard table.
+- **Tests.** `test/forget-guard.test.ts` covers each case with and without a guard row.
 
 ## Rules for new stores
 

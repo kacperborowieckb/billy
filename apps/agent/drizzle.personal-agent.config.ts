@@ -16,6 +16,7 @@ export default defineConfig({
     "./src/approval/pending-approvals-schema.ts",
     "./src/mcp/mcp-schema.ts",
     "./src/tracing/trace-storage-schema.ts",
+    "./src/personal-agent/forget-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });
