@@ -176,9 +176,10 @@ export class PersonalAgent extends Agent<Env> {
     return deviceTagsOfRequest(context.request);
   }
 
-  // oxlint-disable-next-line class-methods-use-this
-  override onConnect(connection: Connection, context: ConnectionContext) {
-    openDeviceSocket(connection, context.request);
+  override async onConnect(connection: Connection, context: ConnectionContext) {
+    await this.runtime.runPromise(
+      openDeviceSocket(connection, context.request)
+    );
   }
 
   override async onMessage(connection: Connection, message: WSMessage) {

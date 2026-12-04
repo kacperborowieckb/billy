@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
 import { Directory } from "../src/directory/directory.ts";
-import { addOwner, addOwnerRequest } from "./telegram-requests.ts";
+import { addOwner, addOwnerRequest, sendToEdge } from "./telegram-requests.ts";
 
 const inDirectory = <A, E>(effect: Effect.Effect<A, E, Directory>) =>
   Effect.runPromise(
@@ -62,6 +62,29 @@ describe("Operator adds the Owner", () => {
       "SELECT COUNT(*) AS count FROM channel_identities WHERE channel_identity = 'telegram:6003'"
     ).first<{ count: number }>();
     expect(owners?.count).toBe(1);
+  });
+
+  it("refuses a body with an unknown field and stores no Owner", async () => {
+    const before = await env.DIRECTORY.prepare(
+      "SELECT COUNT(*) AS count FROM owners"
+    ).first<{ count: number }>();
+
+    const response = await sendToEdge(
+      new Request("https://agent.test/operator/owners", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.OPERATOR_TOKEN}`,
+        },
+        body: JSON.stringify({ telegramUser: 6004 }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    const after = await env.DIRECTORY.prepare(
+      "SELECT COUNT(*) AS count FROM owners"
+    ).first<{ count: number }>();
+    expect(after?.count).toBe(before?.count);
   });
 
   it("makes the test helper fail at once and name the used Telegram user id", async () => {

@@ -181,6 +181,7 @@ describe("The newest message of the Owner Channel Conversation", () => {
           : Effect.die(new Error("storage is not available")),
       isNewestMessage: unused,
       of: unused,
+      channelsWithConversation: unused(),
     });
     const delivery = await Effect.runPromise(
       Channel.pipe(
@@ -207,6 +208,7 @@ describe("The newest message of the Owner Channel Conversation", () => {
       recordSent: unused,
       isNewestMessage: () => Effect.die(new Error("storage is not available")),
       of: unused,
+      channelsWithConversation: unused(),
     });
     const destination = await Effect.runPromise(
       destinationOf({

@@ -1,3 +1,4 @@
+import type { ConnectedFrame } from "@repo/contracts/device-socket";
 import type {
   ClientMessageId,
   PageFrame,
@@ -27,6 +28,7 @@ export interface TranscriptState {
   readonly pending: readonly PendingText[];
   readonly hasOlder: boolean | undefined;
   readonly readingOlder: boolean;
+  readonly earlierMessagesInTelegram: boolean;
 }
 
 export const emptyTranscript: TranscriptState = {
@@ -34,6 +36,7 @@ export const emptyTranscript: TranscriptState = {
   pending: [],
   hasOlder: undefined,
   readingOlder: false,
+  earlierMessagesInTelegram: true,
 };
 
 const separatorGapMillis = 30 * 60 * 1000;
@@ -78,6 +81,7 @@ export const withPage = (
     isOlderRead ||
     (page.read._tag === "ReadNewest" && state.items.length === 0);
   return {
+    ...state,
     items,
     pending: withoutShownPending(state.pending, items),
     hasOlder: setsOlderEnd ? page.hasMore : state.hasOlder,
@@ -124,8 +128,13 @@ export const withOlderRead = (state: TranscriptState): TranscriptState => ({
 });
 
 export const withConnectionOpened = (
-  state: TranscriptState
-): TranscriptState => ({ ...state, readingOlder: false });
+  state: TranscriptState,
+  connected: ConnectedFrame
+): TranscriptState => ({
+  ...state,
+  readingOlder: false,
+  earlierMessagesInTelegram: connected.earlierMessagesInTelegram ?? true,
+});
 
 export const newestItem = (state: TranscriptState) => state.items.at(-1);
 

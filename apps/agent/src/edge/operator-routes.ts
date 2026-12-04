@@ -1,4 +1,4 @@
-import { DateTime, Effect, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
@@ -20,38 +20,47 @@ import { bearerToken, matchesSecret } from "./secret.ts";
 
 const json = (status: number, body: unknown) => Response.json(body, { status });
 
+const decodeAddOwnerRequest = Schema.decodeUnknownEffect(
+  AddOwnerRequestSchema,
+  { onExcessProperty: "error" }
+);
+
 export const handleAddOwner = (request: Request, env: Env) =>
   Effect.gen(function* handleAddOwnerEffect() {
     if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
       return new Response(null, { status: 401 });
     }
     const body = yield* Effect.tryPromise(() => request.json<unknown>()).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(AddOwnerRequestSchema)),
+      Effect.flatMap(decodeAddOwnerRequest),
       Effect.option
     );
     if (body._tag === "None") {
       return json(400, {
-        error: "Send a JSON body with a positive integer telegramUserId.",
+        error:
+          "Send a JSON body with a positive integer telegramUserId, or an empty JSON object for an Owner with no Telegram.",
       });
     }
     const directory = yield* Directory;
-    const channelIdentity = telegramIdentity(body.value.telegramUserId);
+    const channelIdentity = Option.map(
+      Option.fromUndefinedOr(body.value.telegramUserId),
+      telegramIdentity
+    );
     return yield* directory.addOwner(channelIdentity).pipe(
       Effect.flatMap((ownerId) =>
         directory.registrationState.pipe(
           Effect.map((registration) =>
             json(201, {
               ownerId,
-              channelIdentity,
+              channelIdentity: Option.getOrNull(channelIdentity),
               registration,
             } satisfies AddOwnerResponse)
           )
         )
       ),
-      Effect.catchTag("ChannelIdentityTaken", () =>
+      Effect.catchTag("ChannelIdentityTaken", (taken) =>
         Effect.succeed(
           json(409, {
-            error: `${channelIdentity} already belongs to an Owner.`,
+            error: `${taken.channelIdentity} already belongs to an Owner.`,
           })
         )
       )

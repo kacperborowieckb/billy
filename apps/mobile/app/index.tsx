@@ -42,6 +42,9 @@ const TranscriptStart = ({
       <ActivityIndicator style={{ paddingTop: tokens.space["space-3"] }} />
     ) : null;
   }
+  if (!transcript.earlierMessagesInTelegram) {
+    return null;
+  }
   return (
     <Text
       style={{

@@ -66,6 +66,12 @@ const billyText = (cursor, text, channel = "app") => ({
 
 const page = (read, items, hasMore) => ({ _tag: "Page", read, items, hasMore });
 
+const connected = (fields = {}) => ({
+  _tag: "Connected",
+  deviceId: "d",
+  ...fields,
+});
+
 const messagesOf = (state) =>
   chatEntriesOf(state, new Date(at(0)))
     .filter((entry) => entry.kind === "message")
@@ -231,10 +237,26 @@ test("an older read that a closed socket never answered is free again after the 
   );
   const waiting = withOlderRead(newest);
   assert.equal(olderRead(waiting), undefined);
-  assert.deepEqual(olderRead(withConnectionOpened(waiting)), {
+  assert.deepEqual(olderRead(withConnectionOpened(waiting, connected())), {
     _tag: "ReadBefore",
     cursor: 3,
   });
+});
+
+test("the Telegram start line shows unless the Personal Agent says the Owner has no Telegram conversation", () => {
+  assert.equal(emptyTranscript.earlierMessagesInTelegram, true);
+  assert.equal(
+    withConnectionOpened(emptyTranscript, connected())
+      .earlierMessagesInTelegram,
+    true
+  );
+  assert.equal(
+    withConnectionOpened(
+      emptyTranscript,
+      connected({ earlierMessagesInTelegram: false })
+    ).earlierMessagesInTelegram,
+    false
+  );
 });
 
 test("typing ends only for an app text from Billy after the cursor of the Typing frame", () => {

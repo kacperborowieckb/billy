@@ -54,5 +54,5 @@ export const connectPhoneInstructionsFor = (
   showsOwnerProofLinks
     ? []
     : [
-        `This chat cannot show the Connect your phone button yet, so ${connectPhoneToolName} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram or that the Operator can make a pairing code.`,
+        `This chat cannot show the Connect your phone button yet, so ${connectPhoneToolName} is not in your tools here and no such button comes. When the Owner asks to connect a phone, say that this chat cannot show that button yet, and that you can send it in Telegram when the Owner uses Telegram, or that the Operator can make a pairing code.`,
       ];

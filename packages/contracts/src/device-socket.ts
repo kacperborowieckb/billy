@@ -69,7 +69,10 @@ export type Pairing = typeof PairingSchema.Type;
 
 export const ConnectedFrameSchema = Schema.TaggedStruct("Connected", {
   deviceId: DeviceIdSchema,
+  earlierMessagesInTelegram: Schema.optionalKey(Schema.Boolean),
 });
+
+export type ConnectedFrame = typeof ConnectedFrameSchema.Type;
 
 export const PongFrameSchema = Schema.TaggedStruct("Pong", {});
 

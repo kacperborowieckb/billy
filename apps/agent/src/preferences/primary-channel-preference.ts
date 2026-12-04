@@ -1,6 +1,5 @@
-import { Effect, Option } from "effect";
+import type { Effect, Option } from "effect";
 
-import { defaultPrimaryChannel } from "../channels/channel-name.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { PreferenceWrite } from "./owner-preferences.ts";
@@ -20,9 +19,7 @@ export const makePrimaryChannelPreference = <ReadError, WriteError>({
   read,
   write,
 }: PrimaryChannelStore<ReadError, WriteError>) => {
-  const primaryChannel = read("primary_channel").pipe(
-    Effect.map(Option.getOrElse(() => defaultPrimaryChannel))
-  );
+  const chosenPrimaryChannel = read("primary_channel");
 
   const setPrimaryChannel = (channel: ChannelName, eventId: string) =>
     database.transaction(() =>
@@ -35,5 +32,5 @@ export const makePrimaryChannelPreference = <ReadError, WriteError>({
       })
     );
 
-  return { primaryChannel, setPrimaryChannel };
+  return { chosenPrimaryChannel, setPrimaryChannel };
 };

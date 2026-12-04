@@ -100,7 +100,10 @@ const ownerAdd = Command.make(
   "add",
   {
     telegramUser: Flag.Int("telegram-user").pipe(
-      Flag.withDescription("The Owner's Telegram user id")
+      Flag.withDescription(
+        "The Owner's Telegram user id. Without it, the Owner has no Channel Identity and uses only the app: pair a Device with device pair --owner."
+      ),
+      Flag.optional
     ),
     url: Flag.String("url").pipe(
       Flag.withDescription("The Worker URL"),
@@ -113,13 +116,13 @@ const ownerAdd = Command.make(
       const owner = yield* addOwner({
         workerUrl: url,
         token,
-        telegramUserId: telegramUser,
+        telegramUserId: Option.getOrUndefined(telegramUser),
       });
       yield* Console.log(renderAddedOwner(owner));
     })
 ).pipe(
   Command.withDescription(
-    "Add the Owner and their Telegram identity through the Worker's Operator route, which writes through the Directory. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    "Add the Owner, and their Telegram identity when --telegram-user is given, through the Worker's Operator route, which writes through the Directory. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 

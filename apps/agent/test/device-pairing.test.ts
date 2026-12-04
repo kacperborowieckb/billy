@@ -224,6 +224,7 @@ describe("a Device opens its socket", () => {
     expect(await connected).toEqual({
       _tag: "Connected",
       deviceId: device.deviceId,
+      earlierMessagesInTelegram: false,
     });
     const pong = nextFrame(socket);
     socket.send(JSON.stringify({ _tag: "Ping" }));
@@ -310,6 +311,7 @@ describe("a Device opens its socket", () => {
     expect(await connected).toEqual({
       _tag: "Connected",
       deviceId: first.device.deviceId,
+      earlierMessagesInTelegram: false,
     });
     socket.close();
   });
