@@ -8,7 +8,11 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 - **The pairing link.** `billy://pair?instance=<Instance URL>&code=<code>`. The QR code holds the same link.
 - **The Instance URL scheme.** The Instance URL is an origin with no path. It uses `https`. It can use `http` only for this machine, a private network address (10/8, 172.16/12, 192.168/16), or a `.local` name. Then a code or a device secret never goes in clear text over the internet.
 - **The Instance URL form.** The host is lowercase. The port has no leading zero and is not the default port of the scheme. So the Instance URL is the same text as its origin.
-- **Links that read as no link.** A port above 65535. An IPv4 address that is not four numbers of 0 to 255. A host name whose last label does not start with a letter. A link with a bad percent escape.
+- **Refused links.** The contract refuses a pairing link when one of these conditions is true:
+  - The port is above 65535.
+  - The IPv4 address is not four numbers from 0 to 255.
+  - The last label of the host name does not start with a letter.
+  - The link has a bad percent escape.
 - **The pairing code.** 20 characters of the lowercase Crockford base32 alphabet (100 bits).
 - **The device credential.** A Device id of 16 random bytes and a device secret of 32 random bytes (256 bits), both in base64url. The app sends both as `Authorization: Bearer <deviceId>.<secret>`.
 - **The socket frames.** The server sends `Connected` (with the Device id) when the socket opens and `Pong` for each `Ping`. A frame that does not decode closes the socket with code 1008.
