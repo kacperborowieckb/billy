@@ -103,6 +103,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    costLimit: Flag.String("cost-limit").pipe(
+      Flag.withDescription(
+        "Set the daily Owner Cost Limit of the Owner before the messages: a USD number of 0 or more, or unlimited. A limit of 0 is reached at once, so the first reply Turn gets the fixed text and the fake model gets no call."
+      ),
+      Flag.optional
+    ),
     expireApprovals: Flag.Boolean("expire-approvals").pipe(
       Flag.withDescription(
         "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
@@ -121,6 +127,7 @@ export const request = Command.make(
     mcpReworded,
     approve,
     expireApprovals,
+    costLimit,
     historyTokens,
     summaryTokens,
     modelRequest,
@@ -138,6 +145,7 @@ export const request = Command.make(
       reviewAnswers: review.map(scriptedReviewOf),
       approve,
       expireApprovals,
+      costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
       replyToPreviousReply,

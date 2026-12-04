@@ -5,6 +5,12 @@ import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Channel } from "../channels/channel.ts";
+import type {
+  CostLimitWindow,
+  LimitSetting,
+} from "../cost-limit/cost-limit-setting.ts";
+import { ownerCostLimitStatus } from "../cost-limit/cost-limit-status.ts";
+import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
@@ -203,6 +209,21 @@ export class PersonalAgent extends Agent<Env> {
   async deliveryOfOwnerMessage(channelMessageId: string) {
     return await this.runtime.runPromise(
       deliveryOfOwnerMessage(channelMessageId)
+    );
+  }
+
+  async costLimits() {
+    return await this.runtime.runPromise(ownerCostLimitStatus(this.behavior));
+  }
+
+  async setCostLimit(window: CostLimitWindow, setting: LimitSetting | null) {
+    const { behavior } = this;
+    return await this.runtime.runPromise(
+      Effect.gen(function* setCostLimitEffect() {
+        const limits = yield* OwnerCostLimits;
+        yield* limits.set(window, setting ?? undefined);
+        return yield* ownerCostLimitStatus(behavior);
+      })
     );
   }
 

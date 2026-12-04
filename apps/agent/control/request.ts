@@ -15,6 +15,7 @@ import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { checkBurstSend } from "./burst-split.ts";
 import { compactionCallsOf, waitForCompaction } from "./compaction-wait.ts";
+import { setDailyCostLimit } from "./cost-limit.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
@@ -147,6 +148,7 @@ export const requestReply = ({
   mcpReworded = false,
   approve = false,
   expireApprovals,
+  costLimit,
   failures = false,
   traces = false,
   modelRequest = false,
@@ -165,6 +167,7 @@ export const requestReply = ({
   readonly mcpReworded?: boolean;
   readonly approve?: boolean;
   readonly expireApprovals?: boolean;
+  readonly costLimit?: string | undefined;
   readonly failures?: boolean;
   readonly traces?: boolean;
   readonly modelRequest?: boolean;
@@ -218,6 +221,14 @@ export const requestReply = ({
         );
       }
     }
+
+    lines.push(
+      ...(yield* setDailyCostLimit(costLimit, {
+        workerUrl: url.origin,
+        token: secrets.OPERATOR_TOKEN,
+        ownerId: owner.ownerId,
+      }))
+    );
 
     rewordToolsWhen(mcpReworded, fakeMcp);
 

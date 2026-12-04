@@ -10,6 +10,7 @@ export default defineConfig({
     "./src/personal-agent/prefix-cache-schema.ts",
     "./src/receipt/receipt-undo-schema.ts",
     "./src/preferences/preferences-schema.ts",
+    "./src/cost-limit/cost-limit-schema.ts",
     "./src/proactive/proactive-schema.ts",
     "./src/schedule/schedule-open-loops-schema.ts",
     "./src/approval/pending-approvals-schema.ts",

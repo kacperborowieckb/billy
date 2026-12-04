@@ -135,6 +135,21 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 - **The rule.** A text reply quotes the newest Owner message of its Burst only when that message is not the newest message of the chat. When the newest message is not known, or code cannot read it, the reply quotes.
 - Code compares ids for equality, not for order.
 
+## Owner Cost Limit
+
+The cap on the model cost of one Owner for all Turns. The reasons are in [decision 0090](../decisions/0090-owner-cost-limit.md). The Budgets of [schedules-and-proactivity.md](schedules-and-proactivity.md) stay and work inside it.
+
+- **Two windows.** Daily (the local day) and monthly (the local calendar month), in the time zone of the Owner (UTC with no known time zone). Each window sums the recorded cost of all Usage rows of the Owner except the Model Task `eval_judge`, with the unknown-cost fallback of [decision 0084](../decisions/0084-model-call-cost-and-cost-budgets.md).
+- **Values.** The Behavior Config has `ownerDailyCostLimitUsd` (3), `ownerMonthlyCostLimitUsd` (30), and `ownerCostLimitWarningShare` (0.8). The table `owner_cost_limits` has one row for each window. A row holds a custom USD value or `unlimited`, and the start of the window that was warned. No override means the default. Only the Operator route writes an override. The Owner has no tool for it.
+- **The check.** Before a reply Turn, a Scheduled Task Turn, and a Proactive Turn (the Brief included), code reads both windows. A window is reached when the spent cost is at or over its limit. A Turn that already used steps (a restart) is not checked. Compaction after a Turn does not run at a reached window. Side tasks inside a Turn (Auto-review, the style writer) and the Turn after an Approval answer are not checked. The limit is soft by at most the cost of one Turn.
+- **Reply Turn at the limit.** No model call. Code sends one fixed text that names the window and its reset time in the time zone of the Owner. When both windows are reached, it names the one that resets later. The Owner message and the text go into the Conversation as a Turn, and the message is not answered after the reset.
+- **Scheduled Task at the limit.** It is skipped with the notice `Your Scheduled Task "<name>" was skipped because I have reached my <window> limit.` The Journal Entry `ScheduledTaskSkipped` has `ownerCostLimitWindow`, so recovery sends the same text.
+- **Proactive Turn and the Brief at the limit.** The fold and hold decisions come first, because they need no model call. A Turn that would run is skipped with no message, and the Schedule completes.
+- **Still runs.** Reminders with `SendText`, Schedule bookkeeping, and a tapped Approval whose call needs no model call.
+- **Warning.** After a reply Turn that sent text, when a window is at or over the warning share and its window start is not yet recorded as warned, code sends one fixed text for that window with the share used and the reset time, and records the window start only when the send did not fail. Each window warns on its own. Background Turns never send it, so Quiet Hours hold. A failed send is tried again after the next reply Turn.
+- **Records.** The Journal Entries `OwnerCostLimitReached` (window, limit, spent, Turn kind) and `OwnerCostLimitWarned`, and the Operator metric `owner_cost_limit` with the result `reached` or `warned`. No Trace kind and no Owner text.
+- **Operator route.** `GET /operator/cost-limits` and `POST /operator/cost-limits` ([verification guide](../verification/agent.md)). Texts are English, written by code.
+
 ## Failed Turns
 
 - **Failure kind.** Code gives each failed Turn one failure kind from a closed list: `model_timeout`, `turn_time_limit`, `gateway_error`, `model_error`, `invalid_output`, `step_limit`, `steps_not_kept`, `send_failed`, or `send_unconfirmed`.

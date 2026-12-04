@@ -1,4 +1,16 @@
-import { and, asc, eq, gt, gte, isNotNull, max, sql, sum } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  max,
+  ne,
+  sql,
+  sum,
+} from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -118,8 +130,8 @@ const makeUsageLedger = (ownerId: OwnerId) =>
           )
         );
 
-    const costSpentUsd = (
-      task: ModelTask,
+    const costSpentWhere = (
+      taskFilter: SQL | undefined,
       since: DateTime.Utc,
       {
         unknownCostUsdPerMillionInputTokens,
@@ -138,11 +150,22 @@ const makeUsageLedger = (ownerId: OwnerId) =>
         .where(
           and(
             eq(modelUsage.ownerId, ownerId),
-            eq(modelUsage.task, task),
+            taskFilter,
             gte(modelUsage.recordedAt, DateTime.formatIso(since))
           )
         )
         .pipe(Effect.map(([row]) => roundedToNanoUsd(Number(row?.spent ?? 0))));
+
+    const costSpentUsd = (
+      task: ModelTask,
+      since: DateTime.Utc,
+      prices: UnknownCostPrices
+    ) => costSpentWhere(eq(modelUsage.task, task), since, prices);
+
+    const ownerCostSpentUsd = (
+      since: DateTime.Utc,
+      prices: UnknownCostPrices
+    ) => costSpentWhere(ne(modelUsage.task, "eval_judge"), since, prices);
 
     const lastSequenceOf = (eventId: string) =>
       database
@@ -182,7 +205,14 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       .orderBy(asc(modelUsage.sequence))
       .pipe(Effect.map((rows) => rows.map(toUsageRecord)));
 
-    return { record, read, tokensSpent, costSpentUsd, stepsAfterEvent };
+    return {
+      record,
+      read,
+      tokensSpent,
+      costSpentUsd,
+      ownerCostSpentUsd,
+      stepsAfterEvent,
+    };
   });
 
 export class UsageLedger extends Context.Service<

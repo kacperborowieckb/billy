@@ -10,6 +10,8 @@ import {
   AddOwnerRequestSchema,
   DeliveryOfOwnerMessageRequestSchema,
   ListFailedTurnsRequestSchema,
+  ReadCostLimitsRequestSchema,
+  SetCostLimitRequestSchema,
   ListNewestTracesRequestSchema,
   ReadTraceRequestSchema,
 } from "./operator-contract.ts";
@@ -286,6 +288,70 @@ export const handleReadDelivery = Effect.fnUntraced(
     }
     return answer.value === null
       ? json(404, { error: "The Owner has no message with this id." })
+      : json(200, answer.value);
+  }
+);
+
+export const handleReadCostLimits = Effect.fnUntraced(
+  function* handleReadCostLimits(request: Request, env: Env) {
+    if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
+      return new Response(null, { status: 401 });
+    }
+    const query = yield* Schema.decodeUnknownEffect(
+      ReadCostLimitsRequestSchema
+    )(Object.fromEntries(new URL(request.url).searchParams)).pipe(
+      Effect.option
+    );
+    if (query._tag === "None") {
+      return json(400, { error: "Send the query ownerId." });
+    }
+    const ownerId = OwnerIdSchema.make(query.value.ownerId);
+    const directory = yield* Directory;
+    if (!(yield* directory.hasOwner(ownerId))) {
+      return json(404, { error: "The Directory has no such Owner." });
+    }
+    const answer = yield* Effect.tryPromise(async () => {
+      const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
+      return await agent.costLimits();
+    }).pipe(
+      Effect.tapError(() => Effect.logError("The cost limits were not read")),
+      Effect.option
+    );
+    return answer._tag === "None"
+      ? json(502, { error: "The Personal Agent did not answer." })
+      : json(200, answer.value);
+  }
+);
+
+export const handleSetCostLimit = Effect.fnUntraced(
+  function* handleSetCostLimit(request: Request, env: Env) {
+    if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
+      return new Response(null, { status: 401 });
+    }
+    const body = yield* Effect.tryPromise(() => request.json<unknown>()).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(SetCostLimitRequestSchema)),
+      Effect.option
+    );
+    if (body._tag === "None") {
+      return json(400, {
+        error:
+          "Send a JSON body with an ownerId, a window (daily or monthly), and a limit: a USD number of 0 or more, unlimited, or null for the default.",
+      });
+    }
+    const ownerId = OwnerIdSchema.make(body.value.ownerId);
+    const directory = yield* Directory;
+    if (!(yield* directory.hasOwner(ownerId))) {
+      return json(404, { error: "The Directory has no such Owner." });
+    }
+    const answer = yield* Effect.tryPromise(async () => {
+      const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
+      return await agent.setCostLimit(body.value.window, body.value.limit);
+    }).pipe(
+      Effect.tapError(() => Effect.logError("The cost limit was not set")),
+      Effect.option
+    );
+    return answer._tag === "None"
+      ? json(502, { error: "The Personal Agent did not answer." })
       : json(200, answer.value);
   }
 );

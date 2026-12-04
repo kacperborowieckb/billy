@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
+import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
 import {
   OnboardingOutcomeSchema,
   OnboardingTopicSchema,
@@ -24,6 +25,7 @@ import {
   reviewFallbacks,
   retiredAllowRuleEndReasons,
   sendFailureKinds,
+  turnModelTasks,
   webSearchFailureReasons,
   webSearchProviders,
   webSearchStatuses,
@@ -162,6 +164,20 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     costSpentUsd: Schema.optionalKey(Schema.Number),
     dailyTokenBudget: Schema.optionalKey(Schema.Number),
     tokensSpent: Schema.optionalKey(Schema.Number),
+    ownerCostLimitWindow: Schema.optionalKey(Schema.Literals(costLimitWindows)),
+  },
+  OwnerCostLimitReached: {
+    eventId: Schema.String,
+    window: Schema.Literals(costLimitWindows),
+    limitUsd: Schema.Number,
+    spentUsd: Schema.Number,
+    turnKind: Schema.Literals(turnModelTasks),
+  },
+  OwnerCostLimitWarned: {
+    eventId: Schema.String,
+    window: Schema.Literals(costLimitWindows),
+    limitUsd: Schema.Number,
+    spentUsd: Schema.Number,
   },
   BriefCreated: { eventId: IdText, scheduleId: IdText },
   ProactiveMessageHeld: {

@@ -38,7 +38,13 @@ import {
   recordOutcomeOfConnectedTurn,
   recordOutcomesOfFinishedTurns,
 } from "./outcome-records.ts";
+import {
+  reachedCostLimit,
+  refuseReplyAtCostLimit,
+} from "./owner-cost-limit-gate.ts";
+import { warnWhenCloseToCostLimit } from "./owner-cost-limit-warning.ts";
 import { ownerMessageTools } from "./owner-message-tools.ts";
+import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
 import { restartOf, restartSection } from "./turn-restart.ts";
@@ -161,6 +167,14 @@ const answer = (
       },
     });
     yield* settleAnswer(ownerId, burst, result);
+    if (result._tag === "Sent") {
+      yield* warnWhenCloseToCostLimit({
+        ownerId,
+        behavior,
+        turnEventId: event.eventId,
+        replyTo,
+      });
+    }
     return result;
   }).pipe(
     whileAcknowledging(replyTo.conversationId, behavior.typingRepeatMillis)
@@ -176,11 +190,20 @@ const answerBurst = Effect.fnUntraced(function* answerBurst(
     turnEventOf(burst),
     ownerMessageRecovery(burst)
   );
-  if (
-    outcome === "unanswered" &&
-    (yield* answer(ownerId, settings, burst))._tag === "Superseded"
-  ) {
-    return;
+  if (outcome === "unanswered") {
+    const progress = yield* TurnProgress;
+    const started =
+      (yield* progress.usedStepCount(turnEventOf(burst).eventId)) > 0;
+    const reached = started
+      ? undefined
+      : yield* reachedCostLimit(settings.behavior);
+    if (reached === undefined) {
+      if ((yield* answer(ownerId, settings, burst))._tag === "Superseded") {
+        return;
+      }
+    } else {
+      yield* refuseReplyAtCostLimit({ ownerId, burst, status: reached });
+    }
   }
   yield* settleBurst(burst);
   for (const event of burst) {
@@ -246,6 +269,9 @@ export const takeTurn = (
     const untaken = !newBurstIsDue || (yield* inbox.burstGrewSince(startedAt));
     if (untaken && (yield* inbox.burstIsDue(wait))) {
       return { nextBurstIsDue: true };
+    }
+    if ((yield* reachedCostLimit(behavior)) !== undefined) {
+      return { nextBurstIsDue: false };
     }
     const compaction = yield* compactWhenOverLimit(ownerId, behavior).pipe(
       Effect.catch((error) =>

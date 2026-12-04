@@ -10,6 +10,13 @@ import {
   renderMeasurement,
   withinSizeLimit,
 } from "./bundle.ts";
+import {
+  limitOfFlag,
+  readCostLimits,
+  renderCostLimits,
+  setCostLimit,
+  windowOfFlag,
+} from "./cost-limit.ts";
 import { runLocalWorker } from "./dev.ts";
 import {
   diagnose,
@@ -138,6 +145,50 @@ const failures = Command.make(
 ).pipe(
   Command.withDescription(
     "Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const costLimit = Command.make(
+  "cost-limit",
+  {
+    owner: Flag.String("owner").pipe(Flag.withDescription("The Owner Id")),
+    window: Flag.String("window").pipe(
+      Flag.withDescription("daily or monthly. Give it with --limit to set."),
+      Flag.optional
+    ),
+    limit: Flag.String("limit").pipe(
+      Flag.withDescription(
+        "A USD number of 0 or more, unlimited, or default (the Behavior Config value). Give it with --window to set."
+      ),
+      Flag.optional
+    ),
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The Worker URL"),
+      Flag.withDefault(localWorkerUrl)
+    ),
+  },
+  ({ owner: ownerId, window, limit, url }) =>
+    Effect.gen(function* costLimitCommand() {
+      const token = yield* operatorToken;
+      const instance = { workerUrl: url, token, ownerId };
+      if (Option.isNone(window) !== Option.isNone(limit)) {
+        return yield* Effect.fail(
+          new Error("Give --window and --limit together, or neither.")
+        );
+      }
+      const answer =
+        Option.isSome(window) && Option.isSome(limit)
+          ? yield* setCostLimit({
+              ...instance,
+              window: yield* windowOfFlag(window.value),
+              limit: yield* limitOfFlag(limit.value),
+            })
+          : yield* readCostLimits(instance);
+      yield* Console.log(renderCostLimits(answer));
+    })
+).pipe(
+  Command.withDescription(
+    "Show the Owner Cost Limit of one Owner (the daily and the monthly limit, its source, the cost spent, and the reset time), or set one window with --window and --limit, through the Worker's Operator route. Only the Operator can change a limit. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 
@@ -295,6 +346,7 @@ const control = Command.make("control").pipe(
     dev,
     owner,
     failures,
+    costLimit,
     trace,
     request,
     mcpFlow,

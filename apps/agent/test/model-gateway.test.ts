@@ -575,6 +575,7 @@ describe("Model Gateway transport", () => {
       read: Effect.succeed([]),
       tokensSpent: () => Effect.succeed(0),
       costSpentUsd: () => Effect.succeed(0),
+      ownerCostSpentUsd: () => Effect.succeed(0),
       stepsAfterEvent: () => Effect.succeed([]),
     });
     const gateway = ModelGateway.layer.pipe(
@@ -619,6 +620,7 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
         read: Effect.succeed([]),
         tokensSpent: () => Effect.succeed(0),
         costSpentUsd: () => Effect.succeed(0),
+        ownerCostSpentUsd: () => Effect.succeed(0),
         stepsAfterEvent: () => Effect.succeed([]),
       })
     ),

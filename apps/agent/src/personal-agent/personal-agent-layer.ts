@@ -2,6 +2,7 @@ import { Layer } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
+import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -70,6 +71,7 @@ export const personalAgentLayer = (
     McpConnections.layer(mcpCatalog, operatorClients),
     TurnProgress.layer,
     ChangeUndos.layer,
+    OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId)
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));

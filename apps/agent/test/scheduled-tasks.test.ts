@@ -1168,6 +1168,9 @@ describe("the daily cost Budget of Scheduled Tasks", () => {
 
   it("does not count the tokens of reply Turns, and runs the task below the Budget", async () => {
     const ownerId = await ownerInWarsaw(100_469);
+    const agent = await agentOf(ownerId);
+    await agent.setCostLimit("daily", "unlimited");
+    await agent.setCostLimit("monthly", "unlimited");
     await recordUsage(ownerId, "reply", scheduledTaskDailyCostBudgetUsd * 5);
     await recordUsage(
       ownerId,

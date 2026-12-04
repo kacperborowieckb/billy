@@ -29,6 +29,10 @@ import {
 } from "./fired-scheduled-task.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
+import {
+  reachedCostLimit,
+  skipProactiveRunAtCostLimit,
+} from "./owner-cost-limit-gate.ts";
 import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
@@ -186,6 +190,19 @@ export const handleFiredSchedule = Effect.fnUntraced(
       }
       if (decision._tag === "Hold") {
         return yield* holdProactiveMessage({ event, ...decision });
+      }
+      if (
+        schedule.value.action._tag === "RunPrompt" &&
+        (yield* (yield* TurnProgress).usedStepCount(event.eventId)) === 0
+      ) {
+        const reached = yield* reachedCostLimit(behavior);
+        if (reached !== undefined) {
+          return yield* skipProactiveRunAtCostLimit({
+            ownerId,
+            event,
+            status: reached,
+          });
+        }
       }
     }
     const { action } = schedule.value;

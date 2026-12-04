@@ -23,6 +23,9 @@ export interface BehaviorConfig {
   readonly maxActiveScheduledTasks: number;
   readonly maxActiveAgentSchedules: number;
   readonly proactiveDailyCostBudgetUsd: number;
+  readonly ownerDailyCostLimitUsd: number;
+  readonly ownerMonthlyCostLimitUsd: number;
+  readonly ownerCostLimitWarningShare: number;
   readonly unknownCostUsdPerMillionInputTokens: number;
   readonly unknownCostUsdPerMillionCachedInputTokens: number;
   readonly unknownCostUsdPerMillionOutputTokens: number;
@@ -76,6 +79,9 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxActiveScheduledTasks: 10,
   maxActiveAgentSchedules: 20,
   proactiveDailyCostBudgetUsd: 1,
+  ownerDailyCostLimitUsd: 3,
+  ownerMonthlyCostLimitUsd: 30,
+  ownerCostLimitWarningShare: 0.8,
   unknownCostUsdPerMillionInputTokens: 2,
   unknownCostUsdPerMillionCachedInputTokens: 0.1,
   unknownCostUsdPerMillionOutputTokens: 10,

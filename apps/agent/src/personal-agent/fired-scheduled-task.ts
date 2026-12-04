@@ -20,10 +20,14 @@ import {
 import { scheduledTaskInputMessage } from "./event-message.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { nameOfPrompt } from "./fired-scheduled-task-name.ts";
-import { skipOverBudget } from "./fired-scheduled-task-skip.ts";
+import {
+  skipOverBudget,
+  skipScheduledTaskAtOwnerCostLimit,
+} from "./fired-scheduled-task-skip.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { runModelTurn } from "./model-turn.ts";
+import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
 import {
   scheduledTaskInstructions,
   scheduledTaskSection,
@@ -123,6 +127,17 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
 
   if ((yield* progress.usedStepCount(event.eventId)) === 0) {
     const startedAt = yield* Clock.currentTimeMillis;
+    const reached = yield* reachedCostLimit(behavior);
+    if (reached !== undefined) {
+      yield* skipScheduledTaskAtOwnerCostLimit({
+        ownerId,
+        event,
+        action,
+        session,
+        status: reached,
+      });
+      return;
+    }
     const check = yield* skipOverBudget({
       ownerId,
       behavior,
