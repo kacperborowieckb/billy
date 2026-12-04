@@ -130,7 +130,7 @@ A model step data point (`blob1` is `model_step`) is written for each model step
 | Field | Value |
 | --- | --- |
 | `index1` | The Owner Id |
-| `blob2` | The planned-miss reason that code knows for step 1 of the run, or `none`. The reasons are `no_earlier_call` (the session has no earlier call), `cache_lifetime` (more than 60 minutes since the earlier call), `deploy` (the system text or a tool definition of the Turn kind changed), `owner_context_changed`, `compaction` (the first main Conversation call after a Compaction), and `stub_in_turn_before` (the main Conversation Turn before was stored with a Stub). Step 2 and later is always `none`. A Forget is a planned miss of decision 0033 that comes with #138. |
+| `blob2` | The planned-miss reason that code knows for step 1 of the run, or `none`. The reasons are `no_earlier_call` (the session has no earlier call), `cache_lifetime` (more than 60 minutes since the earlier call), `deploy` (the system text or a tool definition of the Turn kind changed), `owner_context_changed`, `compaction` (the first main Conversation call after a Compaction), and `stub_in_turn_before` (the main Conversation Turn before was stored with a Stub). Step 2 and later is always `none`. A Forget marks `stub_in_turn_before` for the main Conversation, so the next call is a planned miss with that reason, unless a reason that ranks higher applies ([Storage and Forget](../areas/storage-and-forget.md)). |
 | `blob3`, `blob4`, `blob5` | The model id, `cost_known` or `cost_unknown`, and the Event id of the Turn |
 | `blob6` | The session: the Model Task `reply`, `scheduled_task`, or `proactive` (the Turn kind), or `compaction`. The main Conversation is `reply`, each Side Session kind is its own session, and Compaction is a session of its own. The Hit Rate of `doctor` counts only the three Turn kinds, because a Compaction sends its block as data and not as the stored prefix. |
 | `double2` to `double5` | Input tokens, output tokens, cost in USD, and cached input tokens of the step |
@@ -1379,7 +1379,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #157. `tes
 - A Pending Approval for a disconnected Connection expires and never runs, also after a reconnect.
 - `removeOwnerStorage` deletes the whole hub storage.
 
-Known limit: no Owner removal flow exists yet (#138), so the storage deletion is tested through the hub RPC only.
+Known limit: no Owner removal flow exists yet (open question 2 of #560; Forget deletes content and keeps the Owner), so the storage deletion is tested through the hub RPC only.
 
 ### MCP Connections: the Notion entry
 
