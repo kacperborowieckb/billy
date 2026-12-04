@@ -31,7 +31,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its Risk Class waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
 14. **Proposal.** Billy offers a change that the Owner did not ask for, for example to close an Open Loop, to start a habit, or to move an event, as buttons. Nothing changes before a tap ([Proposals and Choices](../areas/proposals.md)).
 15. **Undo.** The Owner says "undo that". Billy reverses the last undoable change and says what it undid ([Receipts and undo](../areas/receipts-and-undo.md)).
-16. **Forget.** Not built yet ([#138](https://github.com/kacperborowieckb/billy/issues/138), design in [0089](../decisions/0089-forget-contract-and-storage-manifest.md)). The Owner says "forget everything about project X." Billy shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
+16. **Forget.** The Owner says "forget everything about project X." Billy shows what it will delete, with Approve and Reject buttons, deletes the content for good after the Owner approves, and leaves a Tombstone in the Journal ([Storage and Forget](../areas/storage-and-forget.md)).
 
 ## In scope
 
@@ -105,7 +105,7 @@ The MVP is done when all of these are true:
 1. Measure: the production Instance with daily use, and Eval Cases for the built journeys. Done.
 2. Extend: MCP Connections, Proposals, Receipts and write classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
 3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)), so that Billy can write first without a request.
-4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)), the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), and Forget ([#138](https://github.com/kacperborowieckb/billy/issues/138)), so that friends can use Billy safely.
+4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)) and the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), so that friends can use Billy safely. Forget is done.
 5. The Mobile Channel ([#578](https://github.com/kacperborowieckb/billy/issues/578)). It started on 2026-12-04, in parallel with steps 3 and 4. New features (Routines, check-ins, progress) name how they show in both Channels.
 
 The open issues in GitHub hold the current order. No document keeps a second copy of it.
