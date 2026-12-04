@@ -316,6 +316,25 @@ describe(
   }
 );
 
+describe("typing for a waiting Owner message", { timeout: 40_000 }, () => {
+  it("shows in the app while a due Telegram Burst runs its Turn", async () => {
+    const ownerId = await ownerInWarsaw(100_907);
+    fakeBurstWait.quietMillis = 1000;
+    fakeBurstWait.maxWaitMillis = 60_000;
+    const releaseModel = holdModel();
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_907, text: "first in Telegram" })
+    );
+    await advanceWhile(
+      waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1))
+    );
+
+    await sendInApp(ownerId, appMessage("meanwhile in the app"));
+    await waitFor(() => expect(fakeApp.typing).toEqual([appConversationId]));
+    releaseModel();
+  });
+});
+
 describe("a Side Session run", { timeout: 40_000 }, () => {
   it("sends to the Primary Channel: Telegram by default, and the app when the Owner Preference names it", async () => {
     const ownerId = await ownerOnBothChannels(100_905);

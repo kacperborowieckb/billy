@@ -156,8 +156,11 @@ export class PersonalAgent extends Agent<Env> {
         Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
       );
     }
-    const { burstIsDue } = await this.queueTurnWhenDue();
-    if (event._tag === "OwnerMessage" && !burstIsDue) {
+    const { dueBurstChannels } = await this.queueTurnWhenDue();
+    if (
+      event._tag === "OwnerMessage" &&
+      !dueBurstChannels.includes(event.channel)
+    ) {
       this.ctx.waitUntil(
         this.runtime.runPromise(
           showTypingOnce(
@@ -326,25 +329,28 @@ export class PersonalAgent extends Agent<Env> {
     }
   }
 
-  private async queueTurnWhenDue(): Promise<{ readonly burstIsDue: boolean }> {
-    const { burstIsDue, otherEventIsPending } = await this.runtime.runPromise(
-      Inbox.pipe(
-        Effect.flatMap((inbox) =>
-          Effect.all({
-            burstIsDue: inbox.burstIsDue(burstWaitOf(this.behavior)),
-            otherEventIsPending: inbox.pending.pipe(
-              Effect.map((events) =>
-                events.some((event) => event._tag !== "OwnerMessage")
-              )
-            ),
-          })
+  private async queueTurnWhenDue() {
+    const { dueBurstChannels, otherEventIsPending } =
+      await this.runtime.runPromise(
+        Inbox.pipe(
+          Effect.flatMap((inbox) =>
+            Effect.all({
+              dueBurstChannels: inbox.dueBurstChannels(
+                burstWaitOf(this.behavior)
+              ),
+              otherEventIsPending: inbox.pending.pipe(
+                Effect.map((events) =>
+                  events.some((event) => event._tag !== "OwnerMessage")
+                )
+              ),
+            })
+          )
         )
-      )
-    );
-    if (burstIsDue || otherEventIsPending) {
+      );
+    if (dueBurstChannels.length > 0 || otherEventIsPending) {
       await this.queueTurn();
     }
-    return { burstIsDue };
+    return { dueBurstChannels };
   }
 
   private async queueTurn(): Promise<void> {

@@ -843,12 +843,13 @@ What the tests prove now:
   - `test/unit/restart-rollback.test.ts` decodes the stored Entry and the Trace with the earlier schema and checks that the Delivery state stays `Unsent` and no Turn is linked.
   - Known limit: the real model's handling of finished steps after a restart is an Eval Case and is not run here (decision 0037).
 - Channel seam (`test/channel-of-event.test.ts`, `test/channel-seam-migration.test.ts`, decision [0092](../decisions/0092-mobile-channel.md)).
-  - The test worker gives the Turn services a fake app adapter (`test/fake-app-channel.ts`) next to the Telegram adapter, so one Owner writes in both Channels.
+  - The test worker gives the Turn services a fake app adapter (`test/fake-app-channel.ts`) and the Telegram adapter. One Owner then writes in both Channels.
   - An Owner message Turn answers in the Channel of its Event, Telegram or app.
   - The reply Turn after an Approval that the app showed sends in the app, and the Approval edit and the press answer go to the app.
   - A press from Telegram on an Approval that the app showed runs nothing and edits nothing.
   - A message from the app during a running Telegram Turn causes no Restart and gets its own Turn and answer in the app.
   - Messages of both Channels in one Quiet Gap make two Bursts with one Turn each.
+  - An app message that waits shows typing in the app while a due Telegram Burst runs its Turn.
   - A Scheduled Task run sends to the Primary Channel: Telegram by default, the app after the Owner Preference names it.
   - The migration reads each stored Pending Approval as shown in Telegram and keeps the one Owner Channel Conversation as the Telegram record.
 - Reply quote (`test/newest-message.test.ts`, `test/burst-wait.test.ts`, `test/restart.test.ts`, decision [0053](../decisions/archive/0053-quote-only-when-needed-and-react-to-acknowledgements.md)).

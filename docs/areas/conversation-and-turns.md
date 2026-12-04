@@ -10,7 +10,7 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 - **Primary Channel.** A Scheduled Task run, a Reminder, the Brief, a follow-up, and the "Connected" message of an MCP Connection go to the Primary Channel, an Owner Preference (`primary_channel`). The default is Telegram. No tool changes it yet.
 - **An Owner Channel Conversation for each Channel.** The table `owner_channel_conversations` holds one record for each Channel, keyed by the Channel. A send with no message to reply to goes to the record of the Channel that it sends to.
 - **Channel names.** The Event schema and the Channel Identity accept the Channels `telegram` and `app`. The `app` adapter is not built yet: each of its sends fails, and no Edge route makes an `app` Event.
-- Core code has no Telegram literal and no Telegram text. They stay in the Telegram adapter (`channels/telegram`) and its Edge routes.
+- Core code has no Telegram literal and no Telegram text. They stay in the channels module: the Telegram adapter (`channels/telegram`), the list of Channel names, and the wiring of the adapters. The Edge routes of Telegram also name it.
 
 ## Inbox and Burst
 
@@ -19,7 +19,9 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 - **Quiet Gap.** `burstQuietMillis` is 2,500 ms. The Turn starts when the gap passes with no new Owner message.
 - **Maximum wait.** The Turn starts no later than `burstMaxWaitMillis` (10,000 ms) after the first message of the Burst.
 - **One alarm.** The Personal Agent has one alarm. Code arms it at the earliest of the Schedule instants and the instant when a pending Burst is due. A Schedule that is due during the gap fires on time.
-- **One Channel for each Burst.** A Burst holds the Owner messages of one Channel. Code counts the Quiet Gap and the maximum wait for each Channel. When Bursts of two Channels are due, the Turn answers the one with the oldest message, and the other Burst gets its own Turn at once after it.
+- **One Channel for each Burst.** A Burst holds the Owner messages of one Channel. Code counts the Quiet Gap and the maximum wait for each Channel.
+- When the Bursts of two Channels are due, the Turn answers the Burst with the oldest message. The other Burst gets its own Turn immediately after it.
+- Typing for a waiting Owner message shows when the Burst of its own Channel is not due yet.
 - **Readiness from storage.** Code reads the due time from the stored `receivedAt` of the pending Owner messages. Nothing lives only in memory, so a reset during the gap gives one outcome for the Burst.
 - **Backstop.** When the Burst is due, code arms the alarm again 60 seconds ahead until its Events leave the Inbox.
 - **One Turn for each Burst.** The Turn takes every pending Owner message of the Burst as input, in arrival order. The Turn Event is the first Event of the Burst. Before the model call, an `AnsweredByTurn` Journal Entry links each other Event of the Burst to the Turn Event.
