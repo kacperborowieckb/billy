@@ -449,6 +449,31 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     app.socket.close();
   });
 
+  it("stores no item for a Telegram send with Approval buttons and no text", async () => {
+    const ownerId = await ownerInWarsaw(583_011);
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runtime.runPromise(
+        DisplayTranscript.use((transcript) =>
+          recordedInTranscript({
+            ...fakeAppChannel,
+            name: "telegram",
+          })({
+            transcript,
+            sockets: { notify: () => Effect.void },
+          }).sendWithApprovals({
+            conversationId: "1",
+            text: "  ",
+            approvals: [
+              { pendingApprovalId: "approval-1", summary: "Keep the word" },
+            ],
+          })
+        )
+      )
+    );
+
+    expect(await transcriptKinds(ownerId)).toEqual([]);
+  });
+
   it("returns each item once and in order across page edges, in both directions", async () => {
     const ownerId = await ownerInWarsaw(583_004);
     const total = transcriptPageSize * 2 + 5;

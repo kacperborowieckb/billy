@@ -21,6 +21,8 @@ const shownPartOf = (
     ? { channelMessageId: delivery.channelMessageId, text }
     : delivery.confirmedPart;
 
+const hasVisibleText = (text: string) => text.trim().length > 0;
+
 const storedThenSynced = (
   sinks: TranscriptSinks,
   record: Effect.Effect<unknown, unknown>
@@ -41,7 +43,7 @@ export const recordedInTranscript =
     const { transcript } = sinks;
     const recordText = (text: string) => (delivery: TextDelivery) => {
       const shown = shownPartOf(delivery, text);
-      return shown === undefined
+      return shown === undefined || !hasVisibleText(shown.text)
         ? Effect.void
         : storedThenSynced(
             sinks,

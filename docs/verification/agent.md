@@ -120,6 +120,7 @@
 - `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
   - With 65 items, reads of older pages from the newest page and reads of newer pages from the oldest item return each item once and in order.
   - A text with an id that is not a UUID v7 closes the socket with 1008 and stores no Event.
+  - A Telegram send with Approval buttons and no text stores no item.
   - A Telegram text whose later part failed stores only the part that Telegram confirmed (`test/unit/telegram-channel.test.ts` checks that the adapter reports that part).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
 - `test/storage-manifest.test.ts` fails for the table until its manifest entry exists.
