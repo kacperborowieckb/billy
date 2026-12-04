@@ -65,6 +65,9 @@ export const appOwnerMessageOf = (frame: SendTextFrame) =>
     channelUpdateId: frame.clientMessageId,
     conversationId: appConversationId,
     channelMessageId: frame.clientMessageId,
+    ...(frame.repliedToChannelMessageId === undefined
+      ? {}
+      : { repliedToChannelMessageId: frame.repliedToChannelMessageId }),
     text: frame.text,
     sentAt: DateTime.formatIso(now),
   }));
@@ -72,6 +75,16 @@ export const appOwnerMessageOf = (frame: SendTextFrame) =>
 const transcriptPageFor = (read: PageRead) =>
   DisplayTranscript.use((transcript) => transcript.page(read)).pipe(
     Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
+  );
+
+const documentFor = (itemId: string) =>
+  DisplayTranscript.use((transcript) => transcript.document(itemId)).pipe(
+    Effect.map(
+      Option.match({
+        onNone: (): ServerFrame => ({ _tag: "NoDocument", itemId }),
+        onSome: (document): ServerFrame => ({ _tag: "Document", ...document }),
+      })
+    )
   );
 
 export interface DeviceFrameHost {
@@ -97,6 +110,9 @@ export const answerDeviceFrame = async (
     case "ReadBefore":
     case "ReadAfter": {
       return await host.run(transcriptPageFor(frame));
+    }
+    case "ReadDocument": {
+      return await host.run(documentFor(frame.itemId));
     }
     default: {
       return frame satisfies never;

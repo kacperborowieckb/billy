@@ -133,6 +133,14 @@
   - A Telegram Owner proof link is stored as a `BillyOwnerProofLink` item with its label and edge path.
   - An app Turn that calls `connect_phone` stores its reply and then a `BillyOwnerProofLink` item to `/app/connect`, and sends nothing to Telegram.
   - A Telegram text whose later part failed stores only the part that Telegram confirmed (`test/unit/telegram-channel.test.ts` checks that the adapter reports that part).
+- `test/app-replies-reactions-documents.test.ts` proves reactions, reply quotes, and documents of the app through the real Edge, the device socket, the Personal Agent, and the real app adapter ([Mobile Channel](../areas/mobile-channel.md#reactions-reply-quotes-and-documents)):
+  - The model gets the same reaction line in an app Turn and in a Telegram Turn, and it is `reactionChoices` of the one reaction module.
+  - A reaction ✅ becomes 👌 in the app and in Telegram, and the app page holds both reactions with the message that they react to.
+  - An app reply names the replied-to id in the Inbox Event, and its item quotes Billy's text.
+  - A late answer of Billy quotes the Owner message in the app and in Telegram, and a reply to a message that the transcript does not have keeps the id with no quote.
+  - A quote comes only from the same Channel, and a long text is cut to 200 characters.
+  - A document of the app adapter shows in a page with its file name and without its text; `ReadDocument` answers with the text, and an unknown item id answers `NoDocument`.
+  - The Telegram recorder stores a confirmed document and no failed one, and a Telegram reply to the document quotes its file name.
 - `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
 - `test/storage-manifest.test.ts` fails for the table until its manifest entry exists.

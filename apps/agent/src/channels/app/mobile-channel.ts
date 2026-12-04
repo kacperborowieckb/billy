@@ -5,10 +5,7 @@ import { transcriptChanged } from "../../display-transcript/transcript-sinks.ts"
 import type { TranscriptSinks } from "../../display-transcript/transcript-sinks.ts";
 import type { ChannelName } from "../channel-name.ts";
 import type { Channel, Delivery, FailedDelivery } from "../channel.ts";
-import {
-  telegramReactionFor,
-  telegramReactions,
-} from "../telegram/telegram-reactions.ts";
+import { allowedReactionFor, reactionChoices } from "../reactions.ts";
 import { TypingNotShown } from "../typing-not-shown.ts";
 
 export const appChannelName: ChannelName = "app";
@@ -48,13 +45,20 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
     send: (message) =>
       storedThenSynced(
         sinks,
-        transcript.appendBillyText(appChannelName, message.text),
+        transcript.appendBillyText(appChannelName, message.text, {
+          repliedToChannelMessageId: message.inReplyTo,
+        }),
         ({ itemId }) => itemId
       ),
     sendWithApprovals: () => Effect.succeed(notInTheAppYet("Approval buttons")),
     editApprovalMessage: () =>
       Effect.succeed(notInTheAppYet("Approval buttons")),
-    sendDocument: () => Effect.succeed(notInTheAppYet("documents")),
+    sendDocument: (document) =>
+      storedThenSynced(
+        sinks,
+        transcript.appendBillyDocument(appChannelName, document),
+        ({ itemId }) => itemId
+      ),
     sendOwnerProofLink: (link) =>
       storedThenSynced(
         sinks,
@@ -73,8 +77,8 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
         ),
         () => reaction.channelMessageId
       ),
-    allowedReaction: telegramReactionFor,
-    reactionChoices: [...telegramReactions],
+    allowedReaction: allowedReactionFor,
+    reactionChoices,
     showTyping: () =>
       transcript.newestCursor.pipe(
         Effect.map((newest) =>

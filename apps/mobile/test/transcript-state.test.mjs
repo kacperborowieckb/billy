@@ -16,6 +16,8 @@ import {
   syncRead,
   withConnectionOpened,
   withOlderRead,
+  earlierMessageText,
+  sendTextFrameOf,
   withPage,
   withPendingText,
 } from "../src/chat/transcript-state.ts";
@@ -35,6 +37,21 @@ const ownerText = (
   recordedAt: at(cursor),
   channelMessageId,
   text,
+});
+
+const reaction = ({
+  cursor,
+  reactsToChannelMessageId,
+  emoji,
+  channel = "app",
+}) => ({
+  _tag: "BillyReaction",
+  itemId: `i${cursor}`,
+  cursor,
+  channel,
+  recordedAt: at(cursor),
+  reactsToChannelMessageId,
+  emoji,
 });
 
 const billyText = (cursor, text, channel = "app") => ({
@@ -132,8 +149,7 @@ test("a pending text shows until its stored item arrives", () => {
   const clientMessageId = clientMessageIdOf(1, new Uint8Array(10));
   const sent = withPendingText(
     withPage(emptyTranscript, page({ _tag: "ReadNewest" }, [], false)),
-    clientMessageId,
-    "buy milk"
+    { clientMessageId, text: "buy milk" }
   );
   assert.deepEqual(messagesOf(sent), [
     { sender: "you", text: "buy milk", isPending: true },
@@ -256,6 +272,161 @@ test("a sync wanted while one runs waits and runs once after it, so two newest p
   const finished = syncDone(done.gate);
   assert.equal(finished.sendsAgain, false);
   assert.deepEqual(finished.gate, idleSync);
+});
+
+const messagesWithExtras = (state) =>
+  chatEntriesOf(state, new Date(at(0)))
+    .filter((entry) => entry.kind === "message")
+    .map(({ text, quote, reaction: emoji, attachment, replyTarget }) => ({
+      text,
+      ...(quote ? { quote } : {}),
+      ...(emoji ? { reaction: emoji } : {}),
+      ...(attachment ? { attachment } : {}),
+      ...(replyTarget ? { replyTo: replyTarget.channelMessageId } : {}),
+    }));
+
+test("a reaction of Billy shows on the message of its Channel that it reacts to", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        ownerText(1, "done", { channelMessageId: "77", channel: "telegram" }),
+        ownerText(2, "done too", { channelMessageId: "77" }),
+        reaction({
+          cursor: 3,
+          reactsToChannelMessageId: "77",
+          emoji: "👌",
+          channel: "telegram",
+        }),
+        reaction({
+          cursor: 4,
+          reactsToChannelMessageId: "missing",
+          emoji: "🔥",
+        }),
+      ],
+      false
+    )
+  );
+
+  assert.deepEqual(
+    messagesWithExtras(state).map(({ text, reaction: emoji }) => ({
+      text,
+      emoji,
+    })),
+    [
+      { text: "done", emoji: "👌" },
+      { text: "done too", emoji: undefined },
+    ]
+  );
+});
+
+test("a reply shows the quoted message, or Earlier message when the quote is unknown", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        {
+          ...billyText(1, "Lunch is at noon"),
+          repliedTo: {
+            channelMessageId: "m0",
+            quoted: { from: "Owner", excerpt: "what about lunch?" },
+          },
+        },
+        {
+          ...ownerText(2, "why?"),
+          repliedTo: { channelMessageId: "gone" },
+        },
+      ],
+      false
+    )
+  );
+
+  assert.deepEqual(
+    messagesWithExtras(state).map(({ quote }) => quote),
+    [
+      { sender: "you", text: "what about lunch?" },
+      { sender: "billy", text: earlierMessageText },
+    ]
+  );
+});
+
+test("a document shows as a file item that names its item id", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        {
+          _tag: "BillyDocument",
+          itemId: "doc-1",
+          cursor: 1,
+          channel: "telegram",
+          recordedAt: at(1),
+          channelMessageId: "601",
+          filename: "approval-1.txt",
+        },
+      ],
+      false
+    )
+  );
+
+  assert.deepEqual(messagesWithExtras(state), [
+    {
+      text: "",
+      attachment: {
+        kind: "file",
+        name: "approval-1.txt",
+        documentItemId: "doc-1",
+      },
+    },
+  ]);
+});
+
+test("the Owner can reply only to a message of the app, and the reply names it in the frame", () => {
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        ownerText(1, "from Telegram", {
+          channelMessageId: "77",
+          channel: "telegram",
+        }),
+        billyText(2, "from the app"),
+      ],
+      false
+    )
+  );
+  const [telegramMessage, appMessage] = chatEntriesOf(
+    state,
+    new Date(at(0))
+  ).filter((entry) => entry.kind === "message");
+  assert.equal(telegramMessage.replyTarget, undefined);
+  assert.deepEqual(appMessage.replyTarget, {
+    channelMessageId: "i2",
+    quote: { sender: "billy", text: "from the app" },
+  });
+
+  const clientMessageId = clientMessageIdOf(1, new Uint8Array(10));
+  const pending = withPendingText(state, {
+    clientMessageId,
+    text: "why?",
+    replyTarget: appMessage.replyTarget,
+  });
+  const [pendingText] = pending.pending;
+
+  assert.deepEqual(sendTextFrameOf(pendingText), {
+    _tag: "SendText",
+    clientMessageId,
+    text: "why?",
+    repliedToChannelMessageId: "i2",
+  });
+  assert.deepEqual(messagesWithExtras(pending).at(-1), {
+    text: "why?",
+    quote: { sender: "billy", text: "from the app" },
+  });
 });
 
 test("an Owner proof link of either Channel shows as a Billy button that opens its edge path", () => {

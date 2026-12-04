@@ -2,16 +2,24 @@ import type {
   ClientMessageId,
   PageFrame,
   PageRead,
+  RepliedTo,
+  SendTextFrame,
   TranscriptCursor,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 
-import type { ChatEntry, ChatMessage } from "./messages";
+import type {
+  ChatEntry,
+  ChatMessage,
+  MessageQuote,
+  ReplyTarget,
+} from "./messages";
 
 export interface PendingText {
   readonly clientMessageId: ClientMessageId;
   readonly text: string;
   readonly stored: boolean;
+  readonly replyTarget?: ReplyTarget;
 }
 
 export interface TranscriptState {
@@ -77,13 +85,27 @@ export const withPage = (
   };
 };
 
+export type NewPendingText = Omit<PendingText, "stored">;
+
 export const withPendingText = (
   state: TranscriptState,
-  clientMessageId: ClientMessageId,
-  text: string
+  pendingText: NewPendingText
 ): TranscriptState => ({
   ...state,
-  pending: [...state.pending, { clientMessageId, text, stored: false }],
+  pending: [...state.pending, { ...pendingText, stored: false }],
+});
+
+export const sendTextFrameOf = ({
+  clientMessageId,
+  text,
+  replyTarget,
+}: NewPendingText): SendTextFrame => ({
+  _tag: "SendText",
+  clientMessageId,
+  text,
+  ...(replyTarget === undefined
+    ? {}
+    : { repliedToChannelMessageId: replyTarget.channelMessageId }),
 });
 
 export const withTextStored = (
@@ -175,23 +197,103 @@ export const separatorText = (at: Date, now: Date) => {
   return `${at.getDate()}.${twoDigits(at.getMonth() + 1)}.${at.getFullYear()} ${time}`;
 };
 
-const messageOf = (
-  item: Exclude<TranscriptItem, { _tag: "BillyReaction" }>
-): ChatMessage => {
-  if (item._tag === "BillyOwnerProofLink") {
-    return {
-      kind: "message",
-      id: item.itemId,
-      sender: "billy",
-      text: item.label,
-      ownerProofLink: { label: item.label, edgePath: item.edgePath },
-    };
+type ShownItem = Exclude<TranscriptItem, { _tag: "BillyReaction" }>;
+
+export const earlierMessageText = "Earlier message";
+
+const reactionKeyOf = (channel: string, channelMessageId: string) =>
+  JSON.stringify([channel, channelMessageId]);
+
+const reactionsOf = (items: readonly TranscriptItem[]) =>
+  new Map(
+    items.flatMap((item) =>
+      item._tag === "BillyReaction"
+        ? [
+            [
+              reactionKeyOf(item.channel, item.reactsToChannelMessageId),
+              item.emoji,
+            ] as const,
+          ]
+        : []
+    )
+  );
+
+const quoteOf = ({ quoted }: RepliedTo): MessageQuote =>
+  quoted === undefined
+    ? { sender: "billy", text: earlierMessageText }
+    : {
+        sender: quoted.from === "Owner" ? "you" : "billy",
+        text: quoted.excerpt,
+      };
+
+const shownTextOf = (item: ShownItem) => {
+  switch (item._tag) {
+    case "BillyDocument": {
+      return item.filename;
+    }
+    case "BillyOwnerProofLink": {
+      return item.label;
+    }
+    default: {
+      return item.text;
+    }
   }
+};
+
+const replyTargetOf = (item: ShownItem): ReplyTarget | undefined =>
+  item.channel === "app"
+    ? {
+        channelMessageId: item.channelMessageId,
+        quote: {
+          sender: item._tag === "OwnerText" ? "you" : "billy",
+          text: shownTextOf(item),
+        },
+      }
+    : undefined;
+
+type MessageContent = Pick<
+  ChatMessage,
+  "text" | "attachment" | "ownerProofLink" | "quote"
+>;
+
+const contentOf = (item: ShownItem): MessageContent => {
+  switch (item._tag) {
+    case "BillyDocument": {
+      return {
+        text: "",
+        attachment: {
+          kind: "file",
+          name: item.filename,
+          documentItemId: item.itemId,
+        },
+      };
+    }
+    case "BillyOwnerProofLink": {
+      return {
+        text: item.label,
+        ownerProofLink: { label: item.label, edgePath: item.edgePath },
+      };
+    }
+    default: {
+      return item.repliedTo === undefined
+        ? { text: item.text }
+        : { text: item.text, quote: quoteOf(item.repliedTo) };
+    }
+  }
+};
+
+const messageOf = (
+  item: ShownItem,
+  reaction: string | undefined
+): ChatMessage => {
+  const replyTarget = replyTargetOf(item);
   return {
     kind: "message",
     id: item.itemId,
     sender: item._tag === "OwnerText" ? "you" : "billy",
-    text: item.text,
+    ...contentOf(item),
+    ...(reaction === undefined ? {} : { reaction }),
+    ...(replyTarget === undefined ? {} : { replyTarget }),
   };
 };
 
@@ -200,6 +302,7 @@ export const chatEntriesOf = (
   now: Date
 ): ChatEntry[] => {
   const entries: ChatEntry[] = [];
+  const reactions = reactionsOf(state.items);
   let previousAt: number | undefined;
   for (const item of state.items) {
     if (item._tag === "BillyReaction") {
@@ -217,15 +320,21 @@ export const chatEntriesOf = (
       });
     }
     previousAt = at.getTime();
-    entries.push(messageOf(item));
+    entries.push(
+      messageOf(
+        item,
+        reactions.get(reactionKeyOf(item.channel, item.channelMessageId))
+      )
+    );
   }
-  for (const { clientMessageId, text } of state.pending) {
+  for (const { clientMessageId, text, replyTarget } of state.pending) {
     entries.push({
       kind: "message",
       id: clientMessageId,
       sender: "you",
       text,
       isPending: true,
+      ...(replyTarget === undefined ? {} : { quote: replyTarget.quote }),
     });
   }
   return entries;

@@ -74,6 +74,7 @@ import m0072 from "./20261204154334_channel_seam/migration.sql";
 import m0073 from "./20261204204219_pairing_button_requests/migration.sql";
 import m0074 from "./20261204212850_display_transcript/migration.sql";
 import m0075 from "./20261204215328_owner_proof_link_items/migration.sql";
+import m0076 from "./20261204221837_transcript_replies_and_documents/migration.sql";
 
 export default {
   migrations: {
@@ -153,5 +154,6 @@ export default {
     "20261204204219_pairing_button_requests": m0073,
     "20261204212850_display_transcript": m0074,
     "20261204215328_owner_proof_link_items": m0075,
+    "20261204221837_transcript_replies_and_documents": m0076,
   },
 };

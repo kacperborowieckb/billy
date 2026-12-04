@@ -6,6 +6,10 @@ export const transcriptPageSize = 30;
 
 export const ownerTextMaxLength = 4096;
 
+export const quoteExcerptMaxLength = 200;
+
+const channelMessageIdMaxLength = 64;
+
 const uuidV7Pattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -67,6 +71,27 @@ const OwnerTextSchema = Schema.String.pipe(
   )
 );
 
+const ChannelMessageIdSchema = Schema.String.pipe(
+  Schema.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(channelMessageIdMaxLength)
+  )
+);
+
+export const QuotedMessageSchema = Schema.Struct({
+  from: Schema.Literals(["Owner", "Billy"]),
+  excerpt: Schema.String,
+});
+
+export type QuotedMessage = typeof QuotedMessageSchema.Type;
+
+export const RepliedToSchema = Schema.Struct({
+  channelMessageId: Schema.String,
+  quoted: Schema.optionalKey(QuotedMessageSchema),
+});
+
+export type RepliedTo = typeof RepliedToSchema.Type;
+
 const itemFields = {
   itemId: Schema.String,
   cursor: TranscriptCursorSchema,
@@ -78,12 +103,20 @@ export const OwnerTextItemSchema = Schema.TaggedStruct("OwnerText", {
   ...itemFields,
   channelMessageId: Schema.String,
   text: Schema.String,
+  repliedTo: Schema.optionalKey(RepliedToSchema),
 });
 
 export const BillyTextItemSchema = Schema.TaggedStruct("BillyText", {
   ...itemFields,
   channelMessageId: Schema.String,
   text: Schema.String,
+  repliedTo: Schema.optionalKey(RepliedToSchema),
+});
+
+export const BillyDocumentItemSchema = Schema.TaggedStruct("BillyDocument", {
+  ...itemFields,
+  channelMessageId: Schema.String,
+  filename: Schema.String,
 });
 
 export const BillyReactionItemSchema = Schema.TaggedStruct("BillyReaction", {
@@ -107,6 +140,7 @@ export const TranscriptItemSchema = Schema.Union([
   BillyTextItemSchema,
   BillyReactionItemSchema,
   BillyOwnerProofLinkItemSchema,
+  BillyDocumentItemSchema,
 ]);
 
 export type TranscriptItem = typeof TranscriptItemSchema.Type;
@@ -114,6 +148,7 @@ export type TranscriptItem = typeof TranscriptItemSchema.Type;
 export const SendTextFrameSchema = Schema.TaggedStruct("SendText", {
   clientMessageId: ClientMessageIdSchema,
   text: OwnerTextSchema,
+  repliedToChannelMessageId: Schema.optionalKey(ChannelMessageIdSchema),
 });
 
 export type SendTextFrame = typeof SendTextFrameSchema.Type;
@@ -156,3 +191,21 @@ export const PageFrameSchema = Schema.TaggedStruct("Page", {
 });
 
 export type PageFrame = typeof PageFrameSchema.Type;
+
+export const ReadDocumentFrameSchema = Schema.TaggedStruct("ReadDocument", {
+  itemId: Schema.String,
+});
+
+export type ReadDocumentFrame = typeof ReadDocumentFrameSchema.Type;
+
+export const DocumentFrameSchema = Schema.TaggedStruct("Document", {
+  itemId: Schema.String,
+  filename: Schema.String,
+  text: Schema.String,
+});
+
+export type DocumentFrame = typeof DocumentFrameSchema.Type;
+
+export const NoDocumentFrameSchema = Schema.TaggedStruct("NoDocument", {
+  itemId: Schema.String,
+});

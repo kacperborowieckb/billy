@@ -8,6 +8,7 @@ import type {
   Delivery,
   FailedDelivery,
   OutgoingOwnerProofLink,
+  OutgoingDocument,
   ReactionDelivery,
 } from "./channel.ts";
 
@@ -43,19 +44,38 @@ export const recordedInTranscript =
   (adapter: Channel["Service"]) =>
   (sinks: TranscriptSinks): Channel["Service"] => {
     const { transcript } = sinks;
-    const recordText = (text: string) => (delivery: TextDelivery) => {
-      const shown = shownPartOf(delivery, text);
-      return shown === undefined || !hasVisibleText(shown.text)
-        ? Effect.void
-        : storedThenSynced(
-            sinks,
-            transcript.appendBillyText(
-              adapter.name,
-              shown.text,
-              shown.channelMessageId
+    const recordText =
+      ({
+        text,
+        inReplyTo,
+      }: {
+        readonly text: string;
+        readonly inReplyTo?: string;
+      }) =>
+      (delivery: TextDelivery) => {
+        const shown = shownPartOf(delivery, text);
+        return shown === undefined || !hasVisibleText(shown.text)
+          ? Effect.void
+          : storedThenSynced(
+              sinks,
+              transcript.appendBillyText(adapter.name, shown.text, {
+                channelMessageId: shown.channelMessageId,
+                repliedToChannelMessageId: inReplyTo,
+              })
+            );
+      };
+    const recordDocument =
+      (document: OutgoingDocument) => (delivery: Delivery) =>
+        delivery._tag === "Confirmed"
+          ? storedThenSynced(
+              sinks,
+              transcript.appendBillyDocument(
+                adapter.name,
+                document,
+                delivery.channelMessageId
+              )
             )
-          );
-    };
+          : Effect.void;
     const recordOwnerProofLink =
       (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
         delivery._tag === "Confirmed"
@@ -79,11 +99,15 @@ export const recordedInTranscript =
     return {
       ...adapter,
       send: (message) =>
-        adapter.send(message).pipe(Effect.tap(recordText(message.text))),
+        adapter.send(message).pipe(Effect.tap(recordText(message))),
       sendWithApprovals: (message) =>
         adapter
           .sendWithApprovals(message)
-          .pipe(Effect.tap(recordText(message.text))),
+          .pipe(Effect.tap(recordText(message))),
+      sendDocument: (document) =>
+        adapter
+          .sendDocument(document)
+          .pipe(Effect.tap(recordDocument(document))),
       sendOwnerProofLink: (link) =>
         adapter
           .sendOwnerProofLink(link)

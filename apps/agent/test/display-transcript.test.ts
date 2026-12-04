@@ -1,21 +1,15 @@
-import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
-import {
-  clientFrameText,
-  serverFrameOfText,
-} from "@repo/contracts/device-socket";
 import {
   clientMessageIdOf,
   transcriptPageSize,
 } from "@repo/contracts/transcript";
 import type {
-  ClientMessageId,
   PageFrame,
   PageRead,
   TranscriptItem,
 } from "@repo/contracts/transcript";
-import { env, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect, Option } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
 import type { Channel } from "../src/channels/channel.ts";
@@ -26,117 +20,23 @@ import {
 } from "../src/display-transcript/display-transcript.ts";
 import type { JournalRecord } from "../src/journal/journal-record.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
 import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
 import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { newCode, openSocket, pair } from "./device-requests.ts";
+import {
+  agentOf,
+  deviceClient,
+  newClientMessageId,
+  rowsOf,
+  shownOf,
+  waitFor,
+  waitForInboxDone,
+} from "./device-client.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
-
-const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
-  ownerId: string,
-  query: string
-) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql.exec<Row>(query).toArray()
-  );
-
-const waitFor = (check: () => unknown) =>
-  vi.waitFor(check, { timeout: 10_000 });
-
-const waitForInboxDone = (ownerId: string) =>
-  waitFor(async () => {
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT event_id FROM inbox_events WHERE state = 'pending'"
-      )
-    ).toEqual([]);
-  });
-
-let clientMessageCount = 0;
-
-const newClientMessageId = (): ClientMessageId => {
-  clientMessageCount += 1;
-  return clientMessageIdOf(
-    Date.now() + clientMessageCount,
-    crypto.getRandomValues(new Uint8Array(10))
-  );
-};
-
-const deviceClient = async (ownerId: string) => {
-  const device = await pair(await newCode(ownerId));
-  const { socket, connected } = await openSocket(device);
-  const frames: ServerFrame[] = [];
-  socket.addEventListener("message", (event) => {
-    Option.map(serverFrameOfText(event.data), (frame) => frames.push(frame));
-  });
-  await connected;
-
-  const send = (frame: ClientFrame) => {
-    socket.send(clientFrameText(frame));
-  };
-
-  const nextFrameWhere = async <Frame extends ServerFrame>(
-    isWanted: (frame: ServerFrame) => frame is Frame,
-    after: number
-  ) => {
-    let found: Frame | undefined;
-    await waitFor(() => {
-      found = frames.slice(after).find(isWanted);
-      expect(found).toBeDefined();
-    });
-    if (found === undefined) {
-      throw new Error("The wanted frame did not arrive");
-    }
-    return found;
-  };
-
-  const sendText = (clientMessageId: ClientMessageId, text: string) => {
-    const after = frames.length;
-    send({ _tag: "SendText", clientMessageId, text });
-    return nextFrameWhere(
-      (frame): frame is Extract<ServerFrame, { _tag: "TextStored" }> =>
-        frame._tag === "TextStored" &&
-        frame.clientMessageId === clientMessageId,
-      after
-    );
-  };
-
-  const read = (pageRead: PageRead) => {
-    const after = frames.length;
-    send(pageRead);
-    return nextFrameWhere(
-      (frame): frame is PageFrame => frame._tag === "Page",
-      after
-    );
-  };
-
-  return { device, socket, frames, sendText, read };
-};
-
-const shownOf = (items: readonly TranscriptItem[]) =>
-  items.map((item) => {
-    switch (item._tag) {
-      case "BillyReaction": {
-        return [item._tag, item.channel, item.emoji];
-      }
-      case "BillyOwnerProofLink": {
-        return [item._tag, item.channel, item.label, item.edgePath];
-      }
-      default: {
-        return [item._tag, item.channel, item.text];
-      }
-    }
-  });
 
 const seedBillyTexts = async (ownerId: string, count: number) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>

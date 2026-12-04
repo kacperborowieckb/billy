@@ -56,7 +56,10 @@ test("the pairing is kept in the Keychain for this device only", () => {
   );
   assert.match(provider, /from "\.\/pairing-store"/u);
   assert.match(provider, /await savePairing\(pairing\)/u);
-  for (const file of sourceFiles.filter((path) => path !== storePath)) {
+  const openedDocumentPath = nodePath.join(root, "src/chat/open-document.ts");
+  for (const file of sourceFiles.filter(
+    (path) => path !== storePath && path !== openedDocumentPath
+  )) {
     const text = readFileSync(file, "utf-8");
     assert.doesNotMatch(
       text,
@@ -64,4 +67,16 @@ test("the pairing is kept in the Keychain for this device only", () => {
       `${nodePath.relative(root, file)} stores data outside the pairing store`
     );
   }
+});
+
+test("an opened document is one temporary file in the cache, and the next open or chat start deletes it", () => {
+  const opener = readFileSync(
+    nodePath.join(root, "src/chat/open-document.ts"),
+    "utf-8"
+  );
+  assert.match(opener, /new Directory\(Paths\.cache, "opened-documents"\)/u);
+  assert.doesNotMatch(opener, /Paths\.document|expo-secure-store|expo-sqlite/u);
+  assert.match(opener, /export const clearOpenedDocuments/u);
+  const chat = readFileSync(nodePath.join(root, "app/index.tsx"), "utf-8");
+  assert.match(chat, /clearOpenedDocuments\(\)/u);
 });

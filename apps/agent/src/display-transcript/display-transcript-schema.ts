@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 
 import type { ChannelName } from "../channels/channel-name.ts";
 import { valueIn } from "../check-values.ts";
@@ -9,6 +15,7 @@ export const transcriptItemKinds = [
   "BillyText",
   "BillyReaction",
   "BillyOwnerProofLink",
+  "BillyDocument",
 ] as const;
 
 export const displayTranscriptItems = sqliteTable(
@@ -21,6 +28,8 @@ export const displayTranscriptItems = sqliteTable(
     channelMessageId: text("channel_message_id").notNull(),
     text: text("text").notNull(),
     edgePath: text("edge_path"),
+    repliedToChannelMessageId: text("replied_to_channel_message_id"),
+    filename: text("filename"),
     eventId: text("event_id"),
     recordedAt: text("recorded_at").notNull(),
   },
@@ -32,6 +41,14 @@ export const displayTranscriptItems = sqliteTable(
     check(
       "display_transcript_items_edge_path_check",
       sql`(${table.kind} = 'BillyOwnerProofLink') = (${table.edgePath} IS NOT NULL)`
+    ),
+    check(
+      "display_transcript_items_filename_check",
+      sql`(${table.kind} = 'BillyDocument') = (${table.filename} IS NOT NULL)`
+    ),
+    index("display_transcript_items_channel_message_idx").on(
+      table.channel,
+      table.channelMessageId
     ),
   ]
 );
