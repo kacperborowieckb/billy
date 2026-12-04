@@ -74,7 +74,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 ## Out of scope
 
-- The Mobile Channel. It is the next phase, soon after the MVP, and it comes to the same functions as Telegram ([vision, Channels](vision.md#channels)). Only the static shell of `apps/mobile` exists.
+- The Mobile Channel is not a condition of the MVP. Its work started on 2026-12-04, in parallel with the MVP ([#578](https://github.com/kacperborowieckb/billy/issues/578), [decision 0092](../decisions/0092-mobile-channel.md)), and it comes to the same functions as Telegram ([vision, Channels](vision.md#channels)).
 - Self-hosting for other people: the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)) and a license.
 - Web chat and any web app for Owners. The marketing site and `apps/platform` (accounts, billing, open Registration).
 - The email Channel. Gmail as a connected service is in scope.
@@ -106,6 +106,6 @@ The MVP is done when all of these are true:
 2. Extend: MCP Connections, Proposals, Receipts and write classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
 3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)), so that Billy can write first without a request.
 4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)), the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), and Forget ([#138](https://github.com/kacperborowieckb/billy/issues/138)), so that friends can use Billy safely.
-5. Next phase: the Mobile Channel.
+5. The Mobile Channel ([#578](https://github.com/kacperborowieckb/billy/issues/578)). It started on 2026-12-04, in parallel with steps 3 and 4. New features (Routines, check-ins, progress) name how they show in both Channels.
 
 The open issues in GitHub hold the current order. No document keeps a second copy of it.

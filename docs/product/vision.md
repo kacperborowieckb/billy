@@ -72,7 +72,7 @@ For the future hosted business:
 ## Channels
 
 - **Telegram** is the first Channel, because the testers already have it.
-- **The mobile app** (`apps/mobile`, [decision 0043](../decisions/0043-mobile-app-stack.md)) is the second Channel, soon after Telegram. Both Channels are full Channels: each one supports chat, Approvals, Proposals, and Proactive Messages. The app adds what a chat cannot show, such as widgets, Live Activities, and views of habits and plans.
+- **The mobile app** (`apps/mobile`, [decision 0043](../decisions/0043-mobile-app-stack.md)) is the second Channel. Its work started on 2026-12-04, in parallel with the MVP ([decision 0092](../decisions/0092-mobile-channel.md)). One Owner can use both Channels at the same time, with one Conversation, and Billy answers in the Channel where the Owner wrote. Both Channels are full Channels: each one supports chat, Approvals, Proposals, and Proactive Messages. The app adds what a chat cannot show, such as widgets, Live Activities, and views of habits and plans.
 
 ## Direction (after the MVP)
 

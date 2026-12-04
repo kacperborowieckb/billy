@@ -30,3 +30,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0089: Forget has one contract, and every store is in a storage manifest](0089-forget-contract-and-storage-manifest.md)
 - [0090: Each Owner has a daily and a monthly cost limit that covers all Turns](0090-owner-cost-limit.md)
 - [0091: forget_preview stays in the tool set of the main Conversation and refuses by itself](0091-forget-preview-stays-in-the-tool-set.md)
+- [0092: The mobile app is a second Channel next to Telegram for the same Owner](0092-mobile-channel.md)
