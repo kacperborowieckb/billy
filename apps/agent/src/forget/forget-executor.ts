@@ -6,6 +6,7 @@ import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
+import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { decodeForgetPlan, sameForgetScope } from "./forget-plan.ts";
@@ -115,6 +116,19 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     );
   });
 
+  const cascadedUsesOf = Effect.fnUntraced(function* cascadedUsesOf(
+    traceRowIds: readonly number[]
+  ) {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM trace_request_part_uses WHERE trace_sequence IN (SELECT sequence FROM turn_traces WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(traceRowIds)})))`
+    );
+    return {
+      store: "trace_request_part_uses",
+      treatment: "delete",
+      rows: counted?.total ?? 0,
+    };
+  });
+
   const applyTreatments = Effect.fnUntraced(function* applyTreatments(
     plan: ForgetPlan,
     scope: ForgetScope,
@@ -140,6 +154,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         (first, second) => first - second
       );
       if (treated !== undefined && rowIds.length > 0) {
+        if (store === "turn_traces") {
+          counts.push(yield* cascadedUsesOf(rowIds));
+        }
         yield* treated.apply({ rowIds, forgottenIds });
         counts.push({
           store,
@@ -233,6 +250,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* cancelOpenWork(scope);
       const treated = yield* applyTreatments(plan, scope, extraInbox);
+      yield* breakMainConversationPrefix(database, "stub_in_turn_before");
       const counts = [
         ...treated,
         ...(yield* removeLeftovers(request.forgetId, scope)),
