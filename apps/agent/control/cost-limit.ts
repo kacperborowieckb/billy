@@ -111,3 +111,21 @@ export const renderCostLimits = (limits: CostLimitsResponse) =>
         `${window}: ${limit === unlimited ? unlimited : `${limit} USD`} (${source}), spent ${spentUsd} USD, resets ${resetsAtText}`
     )
     .join("\n");
+
+export const setDailyCostLimit = Effect.fnUntraced(function* setDailyCostLimit(
+  flag: string | undefined,
+  instance: Instance
+) {
+  if (flag === undefined) {
+    return [];
+  }
+  return [
+    renderCostLimits(
+      yield* setCostLimit({
+        ...instance,
+        window: "daily",
+        limit: yield* limitOfFlag(flag),
+      })
+    ),
+  ];
+});

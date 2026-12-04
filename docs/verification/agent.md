@@ -1918,6 +1918,7 @@ A command that sends the Operator token (`owner add`, `failures`, `request --mcp
 - Example: `pnpm control request --message "react: ✍️" --message "react: 🦖"` prints ✍ and the default 👍.
 - The fake model answers `You said: <message>`.
 - For a message that starts with `model unavailable: `, the fake model answers HTTP 429.
+- With `--cost-limit <USD|unlimited>`, the command sets the daily Owner Cost Limit of the Owner through the Operator route before the messages and prints both windows. `0` is reached at once, so the reply is the fixed text and the fake model gets no call. The fake model costs 0.0000045 USD for each Turn, so `--cost-limit 0.000005` with three messages shows two replies, the warning after the first, and the fixed text for the third.
 - With `--failures`, the command prints the failed Turns of the Owner after the messages, as the `failures` command does.
 - With `--traces`, the command prints the newest 20 Traces of the Owner at the end, as `trace --last 20` does.
 - With `--history-tokens <n>`, the fake model reports n input tokens for each Turn call.
