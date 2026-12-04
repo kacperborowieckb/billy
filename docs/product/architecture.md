@@ -42,7 +42,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
 | Habits | Repeated personal work from general primitives. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). | MVP |
 | Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |
-| Mobile Channel | The iOS app as a second Channel next to Telegram for the same Owner: pairing, a WebSocket on the Personal Agent, the Display transcript, and push ([0092](../decisions/0092-mobile-channel.md)). The same functions as Telegram. | Phase 1, started |
+| Mobile Channel | The iOS app as a second Channel next to Telegram for the same Owner. It has pairing, a WebSocket on the Personal Agent, the Display transcript, and push ([0092](../decisions/0092-mobile-channel.md)). The same functions as Telegram. | Phase 1, started |
 | Platform | Accounts, billing, open Registration, managed Model Credentials. | Later |
 
 ## Tenancy
