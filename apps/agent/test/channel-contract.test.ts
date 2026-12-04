@@ -76,10 +76,10 @@ const approvalOfEachShape: readonly [ApprovalRequest, ...ApprovalRequest[]] = [
 ];
 
 const answersOfEachShape: Readonly<Record<string, readonly string[]>> = {
-  [pendingApprovalId]: ["approve", "reject"],
-  apprBatch001: ["approve", "reject"],
+  [pendingApprovalId]: ["approve", "reject", "details"],
+  apprBatch001: ["approve", "reject", "details"],
   apprQuest001: ["choose0", "choose1", "decline"],
-  apprPropo001: ["choose0", "reject"],
+  apprPropo001: ["choose0", "reject", "details"],
 };
 
 const sentApprovalMessage = (

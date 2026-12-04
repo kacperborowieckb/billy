@@ -9,7 +9,10 @@ import {
 } from "../src/channels/app/mobile-channel.ts";
 import type { ChannelName } from "../src/channels/channel-name.ts";
 import type { Channel } from "../src/channels/channel.ts";
-import { approvalPressDataOf } from "../src/channels/telegram/approval-keyboard.ts";
+import {
+  approvalPressDataOf,
+  detailsPressDataOf,
+} from "../src/channels/telegram/approval-keyboard.ts";
 import type { ApprovalPressData } from "../src/channels/telegram/approval-keyboard.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
@@ -130,9 +133,10 @@ const appAnswersOf = (approval: ShownApproval): readonly string[] => {
     return [
       ...choiceAnswersOf(approval.proposal.choiceLabels),
       ...(approval.proposal.offersReject ? ["reject"] : []),
+      ...(approval.proposal.offersDetails ? ["details"] : []),
     ];
   }
-  return ["approve", "reject"];
+  return ["approve", "reject", "details"];
 };
 
 type ApprovalMessageItem = Extract<
@@ -257,19 +261,43 @@ const newestTelegramBodyOf = (channelMessageId: string) => {
   )?.body;
 };
 
-const pressesIn = (body: SentTelegramMessage["body"] | undefined) =>
+interface TelegramPress {
+  readonly pendingApprovalId: string;
+  readonly answer: string;
+}
+
+const answerOfPress = ({
+  pendingApprovalId,
+  answer,
+  choice,
+}: ApprovalPressData): TelegramPress => ({
+  pendingApprovalId,
+  answer: `${answer}${choice ?? ""}`,
+});
+
+const pressOfCallbackData = (data: string): TelegramPress | undefined => {
+  const press = approvalPressDataOf(data);
+  if (press !== undefined) {
+    return answerOfPress(press);
+  }
+  const detailsOf = detailsPressDataOf(data);
+  return detailsOf === undefined
+    ? undefined
+    : { pendingApprovalId: detailsOf, answer: "details" };
+};
+
+const pressesIn = (
+  body: SentTelegramMessage["body"] | undefined
+): readonly TelegramPress[] =>
   body === undefined
     ? []
     : keyboardOf(body).flatMap(({ callback_data }) => {
         const press =
           callback_data === undefined
             ? undefined
-            : approvalPressDataOf(callback_data);
+            : pressOfCallbackData(callback_data);
         return press === undefined ? [] : [press];
       });
-
-const answerOfPress = ({ answer, choice }: ApprovalPressData) =>
-  `${answer}${choice ?? ""}`;
 
 const telegramSubject: ChannelSubject = {
   name: "telegram",
@@ -295,16 +323,16 @@ const telegramSubject: ChannelSubject = {
         pressableApprovals: (channelMessageId) =>
           Promise.resolve([
             ...new Set(
-              pressesIn(newestTelegramBodyOf(channelMessageId)).map(
-                ({ pendingApprovalId }) => pendingApprovalId
-              )
+              pressesIn(newestTelegramBodyOf(channelMessageId))
+                .filter(({ answer }) => answer !== "details")
+                .map(({ pendingApprovalId }) => pendingApprovalId)
             ),
           ]),
         answersFor: (channelMessageId, pendingApprovalId) =>
           Promise.resolve(
             pressesIn(newestTelegramBodyOf(channelMessageId))
               .filter((press) => press.pendingApprovalId === pendingApprovalId)
-              .map(answerOfPress)
+              .map(({ answer }) => answer)
           ),
         showsApprovalStatus: (channelMessageId, status) =>
           Promise.resolve(
