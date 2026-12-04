@@ -1923,6 +1923,7 @@ A command that sends the Operator token (`owner add`, `failures`, `request --mcp
 - Without `--contains`, it checks no text and prints the AI Gateway calls and the number of `sendMessage` and `setMessageReaction` calls.
 - When the message is `ok`, the fake model calls `stay_silent`, the agent sends nothing, and the command prints `No Telegram send for the message "ok"` after a short wait instead of failing.
 - Example: `pnpm control request --message "keep: buy milk" --message "ok"`.
+- Forget Plan: a message that starts with `forget: ` makes the fake model search the Notes and call `forget_preview` with the ids found. Example: `pnpm control request --message "keep: Project Falcon budget is 40k" --message "forget: Falcon" --contains "Preview ready"` shows the preview with Approve and Reject, the counts, and the lines that say what stays.
 - When the message starts with `react: <emoji>`, the fake model calls `react` with the emoji, the fake Telegram API records `setMessageReaction`, and the command prints `Telegram setMessageReaction on message <id> in chat <id>: "<emoji>"` with the emoji that the agent used.
 - Example: `pnpm control request --message "react: ✍️" --message "react: 🦖"` prints ✍ and the default 👍.
 - The fake model answers `You said: <message>`.
