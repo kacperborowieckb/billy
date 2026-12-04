@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { describe, expect, inject, it } from "vitest";
+import { beforeEach, describe, expect, inject, it } from "vitest";
 
 import { hubKeyPrefixes } from "../src/mcp/hub-key-prefixes.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -11,6 +11,7 @@ import type {
 } from "../src/storage-manifest/storage-entry.ts";
 import { storageManifestProblems } from "../src/storage-manifest/storage-manifest-problems.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
+import { resetFakes } from "./fakes.ts";
 import { agentOf, connectedOwner, hubOf } from "./mcp-oauth-flow.ts";
 
 const tableNamesQuery = `
@@ -101,6 +102,10 @@ const foundStores = async () => {
 };
 
 describe("The storage manifest", () => {
+  beforeEach(() => {
+    resetFakes();
+  });
+
   it("has an entry for each table, key prefix, and binding that exists, and a store for each entry", async () => {
     const stores = await foundStores();
 
