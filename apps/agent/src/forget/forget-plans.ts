@@ -128,7 +128,9 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       reminderTexts: actions
         .filter(({ action }) => action === "send_text")
         .map(({ text }) => text),
-      taskCount: actions.filter(({ action }) => action !== "send_text").length,
+      taskTexts: actions
+        .filter(({ action }) => action !== "send_text")
+        .map(({ text }) => text),
     };
   });
 
@@ -154,7 +156,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
         const texts = yield* previewTexts(
           scope.noteIds,
           scope.profileEntryIds,
-          scope.scheduleIds
+          scope.cancelledScheduleIds
         );
         if (open !== undefined) {
           yield* replaceOpenPlan(turnEventId, open);

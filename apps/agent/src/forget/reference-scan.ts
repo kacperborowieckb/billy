@@ -110,33 +110,29 @@ export interface ReferenceScan {
   readonly previewEventIds: readonly string[];
 }
 
-export const scanForIds = ({ ids, previewEventIds }: ReferenceScan) =>
+const scanAll = (
+  targets: readonly ScanTarget[],
+  columnsOf: (target: ScanTarget) => readonly string[],
+  { ids, previewEventIds }: ReferenceScan
+) =>
   ids.length === 0
     ? Effect.succeed<readonly ScannedRow[]>([])
-    : Effect.forEach(scanTargets, (target) =>
-        scanTarget({ target, columns: target.columns, ids, previewEventIds })
-      ).pipe(Effect.map((perTarget) => perTarget.flat()));
-
-export const scanForTurns = ({ ids, previewEventIds }: ReferenceScan) =>
-  ids.length === 0
-    ? Effect.succeed<readonly ScannedRow[]>([])
-    : Effect.forEach(scanTargets, (target) =>
-        target.turnColumn === undefined
+    : Effect.forEach(targets, (target) => {
+        const columns = columnsOf(target);
+        return columns.length === 0
           ? Effect.succeed<readonly ScannedRow[]>([])
-          : scanTarget({
-              target,
-              columns: [target.turnColumn],
-              ids,
-              previewEventIds,
-            })
-      ).pipe(Effect.map((perTarget) => perTarget.flat()));
+          : scanTarget({ target, columns, ids, previewEventIds });
+      }).pipe(Effect.map((perTarget) => perTarget.flat()));
 
-export const scanForOwnerContextTexts = ({
-  ids,
-  previewEventIds,
-}: ReferenceScan) =>
-  ids.length === 0
-    ? Effect.succeed<readonly ScannedRow[]>([])
-    : Effect.forEach(ownerContextTargets, (target) =>
-        scanTarget({ target, columns: target.columns, ids, previewEventIds })
-      ).pipe(Effect.map((perTarget) => perTarget.flat()));
+export const scanForIds = (scan: ReferenceScan) =>
+  scanAll(scanTargets, ({ columns }) => columns, scan);
+
+export const scanForTurns = (scan: ReferenceScan) =>
+  scanAll(
+    scanTargets,
+    ({ turnColumn }) => (turnColumn === undefined ? [] : [turnColumn]),
+    scan
+  );
+
+export const scanForOwnerContextTexts = (scan: ReferenceScan) =>
+  scanAll(ownerContextTargets, ({ columns }) => columns, scan);

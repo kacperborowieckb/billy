@@ -28,4 +28,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0087: A Batch is one Approval for the waiting calls of one run](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md)
 - [0088: A set of offered changes comes with one button](0088-offer-a-set-of-changes-with-one-button.md)
 - [0089: Forget has one contract, and every store is in a storage manifest](0089-forget-contract-and-storage-manifest.md)
+- [0091: forget_preview stays in the tool set of the main Conversation and refuses by itself](0091-forget-preview-stays-in-the-tool-set.md)
 - [0090: Each Owner has a daily and a monthly cost limit that covers all Turns](0090-owner-cost-limit.md)

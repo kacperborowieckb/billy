@@ -235,6 +235,7 @@ describe("the Forget Plan", () => {
       const plan = await planOf(ownerId);
       expect(plan?.plan.scope.turnEventIds).toContain("turn-parts");
       expect(plan?.plan.scope.pendingApprovalIds).toEqual(["open-approval"]);
+      expect(plan?.plan.scope.turnEventIds).toContain("turn-approval");
       const stores = plan?.plan.scope.storeRows.map(({ store }) => store);
       expect(stores).toContain("conversation_messages");
     });
@@ -262,6 +263,40 @@ describe("the Forget Plan", () => {
       expect(text.length).toBeLessThanOrEqual(3500);
       expect(text).not.toContain("more");
       expect(text.match(/Falcon n/gu)).toHaveLength(50);
+    });
+
+    it("still lists every Note, Reminder, and task when the plan is big", async () => {
+      const ownerId = await addOwner(200_016);
+      await Promise.all(
+        Array.from({ length: 50 }, (_, index) =>
+          keepNote(
+            ownerId,
+            `Falcon note number ${index} ${"x".repeat(80)}`,
+            `turn-${index}`
+          )
+        )
+      );
+      const rows = await rowsOf<{ note_id: string }>(
+        ownerId,
+        "SELECT note_id FROM notes"
+      );
+      const first = rows[0]?.note_id ?? "";
+      await execute(
+        ownerId,
+        Array.from(
+          { length: 30 },
+          (_, index) =>
+            `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('s-${index}', 'owner', '${index % 2 === 0 ? "send_text" : "run_prompt"}', 'owner', 'Falcon schedule ${index} ${"y".repeat(80)}', 'code', '${first}', '2026-12-10T09:00:00.000Z', 'active', 'turn-0', 'k${index}', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`
+        )
+      );
+
+      await previewOf(ownerId, { noteIds: rows.map(({ note_id }) => note_id) });
+
+      const [approval] = await approvalsOf(ownerId);
+      const text = approval?.owner_summary ?? "";
+      expect(text.length).toBeLessThanOrEqual(3500);
+      expect(text).not.toContain(" more");
+      expect(text.match(/"Falc/gu)).toHaveLength(80);
     });
 
     it("does not count the records of its own preview Turn as copies", async () => {

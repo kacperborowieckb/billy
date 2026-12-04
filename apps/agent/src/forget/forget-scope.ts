@@ -180,12 +180,29 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
+  const openApprovals: OpenRows = {
+    table: "pending_approvals",
+    idColumn: "pending_approval_id",
+    openStates: ["draft", "pending"],
+  };
+  const openEvents: OpenRows = {
+    table: "inbox_events",
+    idColumn: "event_id",
+    openStates: ["pending"],
+  };
   const idCopies = [...copies, ...ownerContextCopies];
+  const openItemCopies = yield* scanForIds({
+    ids: [
+      ...(yield* openRowIdsOf(openApprovals, idCopies)),
+      ...(yield* openRowIdsOf(openEvents, idCopies)),
+    ],
+    previewEventIds,
+  });
   const turnEventIds = sorted([
-    ...turnsOf(
-      yield* sourceTurnsOf(noteIds, profileEntryIds, scheduleIds),
-      idCopies
-    ),
+    ...turnsOf(yield* sourceTurnsOf(noteIds, profileEntryIds, scheduleIds), [
+      ...idCopies,
+      ...openItemCopies,
+    ]),
     ...(yield* tracesOfPartRows(copies, previewEventIds)),
   ]).filter((eventId) => !previewEventIds.includes(eventId));
   if (turnEventIds.length > maxPlannedTurns) {
@@ -195,34 +212,14 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: turnEventIds,
     previewEventIds,
   });
-  const earlierRows = [...copies, ...ownerContextCopies, ...turnRows];
-  const pendingApprovalIds = yield* openRowIdsOf(
-    {
-      table: "pending_approvals",
-      idColumn: "pending_approval_id",
-      openStates: ["draft", "pending"],
-    },
-    earlierRows
-  );
-  const approvalCopies = yield* scanForIds({
-    ids: pendingApprovalIds,
-    previewEventIds,
-  });
-  const rows = [...earlierRows, ...approvalCopies];
+  const rows = [...idCopies, ...openItemCopies, ...turnRows];
   return {
     noteIds,
     profileEntryIds,
     scheduleIds,
     cancelledScheduleIds,
-    pendingApprovalIds,
-    pendingEventIds: yield* openRowIdsOf(
-      {
-        table: "inbox_events",
-        idColumn: "event_id",
-        openStates: ["pending"],
-      },
-      rows
-    ),
+    pendingApprovalIds: yield* openRowIdsOf(openApprovals, rows),
+    pendingEventIds: yield* openRowIdsOf(openEvents, rows),
     turnEventIds,
     storeRows: storeRowsOf(rows),
   } satisfies ForgetScope;

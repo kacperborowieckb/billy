@@ -48,7 +48,7 @@ A `redact` writes a Stub that code writes from the row kind and the fixed text "
 ### 4. A Forget Plan freezes what the Forget deletes
 
 - **The tool.** `forget_preview` is a `read` tool of an Owner message Turn. The model passes the ids that it picked: Note ids and Profile entry ids. Code expands the set, shows it, and stores it as a Forget Plan. The model cannot add an id after the preview.
-- **Only the Owner can start it.** Code refuses `forget_preview` in a Scheduled Task Turn, a Proactive Turn, and an `untrusted` Turn. A Scheduled Task Turn and a Proactive Turn do not have the tool. The tool set of the main Conversation does not change with the trust of a Burst, because a changing tool set would break the prefix of the prompt cache. So an `untrusted` Burst and the reply Turn after a tap keep the tool, and the tool refuses there. The Approval is the Owner's tap on a button of the plan. A message that the Owner forwards, a saved link, or an old Note therefore cannot start a Forget.
+- **Only the Owner can start it.** Code refuses `forget_preview` in a Scheduled Task Turn, a Proactive Turn, and an `untrusted` Turn, and does not offer the tool there. The Approval is the Owner's tap on a button of the plan. A message that the Owner forwards, a saved link, or an old Note therefore cannot start a Forget.
 - **Expansion by code.** From each picked Note, code adds:
   - the Note links that name it and its Open Loop fields (the Open Loop goes with the Note);
   - each Schedule that names it, which is cancelled and listed (a Reminder or a follow-up);
@@ -89,7 +89,7 @@ A Tracker, a Routine, a File, or any later store must, in the same PR as its fir
 
 ## Supersedes
 
-Nothing. It fixes the open questions 1 to 6 of #138 and the rules that [0033](archive/0033-prompt-and-conversation-architecture.md) and [0034](archive/0034-architecture-review-changes.md) left open. It changes the sentence of section 4 that an `untrusted` Turn does not offer `forget_preview`: the tool stays in the tool set and refuses (see section 4). It changes question 4 of #138: a typed "yes" becomes a button, and any other reply leaves the plan open until it expires instead of cancelling it. The scan at the tap makes that safe.
+Nothing. It fixes the open questions 1 to 6 of #138 and the rules that [0033](archive/0033-prompt-and-conversation-architecture.md) and [0034](archive/0034-architecture-review-changes.md) left open. It changes question 4 of #138: a typed "yes" becomes a button, and any other reply leaves the plan open until it expires instead of cancelling it. The scan at the tap makes that safe.
 
 ## Why
 

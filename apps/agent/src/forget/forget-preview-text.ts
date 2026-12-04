@@ -8,17 +8,7 @@ import type { ForgetScope } from "./forget-plan.ts";
 
 export const forgetPlanExpiryMinutes = 10;
 
-interface Fit {
-  readonly maxShown: number;
-  readonly titleCharacters: number;
-}
-
-const fits: readonly Fit[] = [
-  { maxShown: 100, titleCharacters: 60 },
-  { maxShown: 100, titleCharacters: 30 },
-  { maxShown: 100, titleCharacters: 12 },
-  { maxShown: 20, titleCharacters: 12 },
-];
+const titleLengths = [60, 30, 12, 6] as const;
 
 const treatmentOfStore = (store: string) => {
   const entry = storageManifest.find(
@@ -41,25 +31,18 @@ const rowsWithTreatment = (
 
 export const firstLineOf = (text: string) => (text.split("\n")[0] ?? "").trim();
 
-const quotedTitles = (
-  texts: readonly string[],
-  total: number,
-  { maxShown, titleCharacters }: Fit
-) => {
-  const shown = texts
-    .slice(0, maxShown)
+const quotedTitles = (texts: readonly string[], titleCharacters: number) =>
+  texts
     .map((text) =>
       JSON.stringify(shortenedTo(titleCharacters, firstLineOf(text)))
-    );
-  const more = total - shown.length;
-  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
-};
+    )
+    .join(", ");
 
 export interface PreviewTexts {
   readonly noteTexts: readonly string[];
   readonly profileTexts: readonly string[];
   readonly reminderTexts: readonly string[];
-  readonly taskCount: number;
+  readonly taskTexts: readonly string[];
 }
 
 export const forgetStaysLines = [
@@ -75,27 +58,38 @@ export const forgetCountsLine = (scope: ForgetScope) =>
 export const forgetPlanSummary = (scope: ForgetScope) =>
   `Forget ${forgetCountsLine(scope)}`;
 
+const scheduleListOf = (
+  [one, many]: readonly [string, string],
+  texts: readonly string[],
+  titleCharacters: number
+) =>
+  texts.length === 0
+    ? countOf(0, one, many)
+    : `${countOf(texts.length, one, many)} (${quotedTitles(texts, titleCharacters)})`;
+
 export const forgetPreviewText = (scope: ForgetScope, texts: PreviewTexts) => {
-  const previews = fits.map((fit) => previewWith(scope, texts, fit));
+  const previews = titleLengths.map((titleCharacters) =>
+    previewWith(scope, texts, titleCharacters)
+  );
   return previews.find(fitsOneApprovalRow) ?? previews.at(-1) ?? "";
 };
 
 const previewWith = (
   scope: ForgetScope,
-  { noteTexts, profileTexts, reminderTexts, taskCount }: PreviewTexts,
-  fit: Fit
+  { noteTexts, profileTexts, reminderTexts, taskTexts }: PreviewTexts,
+  titleCharacters: number
 ) =>
   [
     "I will delete this for good:",
     ...(scope.noteIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.noteIds.length, "Note", "Notes")}: ${quotedTitles(noteTexts, scope.noteIds.length, fit)}. Links of these Notes and their Open Loops go with them.`,
+          `- ${countOf(scope.noteIds.length, "Note", "Notes")}: ${quotedTitles(noteTexts, titleCharacters)}. Links of these Notes and their Open Loops go with them.`,
         ]),
     ...(scope.profileEntryIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, scope.profileEntryIds.length, fit)}`,
+          `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, titleCharacters)}`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []
@@ -105,7 +99,7 @@ const previewWith = (
     ...(scope.cancelledScheduleIds.length === 0
       ? []
       : [
-          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${countOf(reminderTexts.length, "Reminder", "Reminders")}${reminderTexts.length === 0 ? "" : ` (${quotedTitles(reminderTexts, reminderTexts.length, fit)})`} and ${countOf(taskCount, "follow-up or task", "follow-ups or tasks")}.`,
+          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${scheduleListOf(["Reminder", "Reminders"], reminderTexts, titleCharacters)} and ${scheduleListOf(["follow-up or task", "follow-ups or tasks"], taskTexts, titleCharacters)}.`,
         ]),
     ...(scope.pendingApprovalIds.length + scope.pendingEventIds.length === 0
       ? []
