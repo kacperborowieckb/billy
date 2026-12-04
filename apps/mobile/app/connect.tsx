@@ -88,6 +88,7 @@ export default function ConnectScreen() {
   const [pasted, setPasted] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failedScan, setFailedScan] = useState<string | null>(null);
   const busyRef = useRef(false);
   const lastScan = useRef<string | null>(null);
 
@@ -96,10 +97,10 @@ export default function ConnectScreen() {
       return;
     }
     lastScan.current = data;
-    connect(data);
+    connect(data, "scan");
   };
 
-  const connect = async (text: string) => {
+  const connect = async (text: string, source: "scan" | "paste") => {
     if (busyRef.current) {
       return;
     }
@@ -111,6 +112,7 @@ export default function ConnectScreen() {
     busyRef.current = true;
     setBusy(true);
     setProblem(null);
+    setFailedScan(null);
     const result = await pairDevice(target.value);
     const problemAfterPair =
       result.kind === "paired"
@@ -123,6 +125,7 @@ export default function ConnectScreen() {
       return;
     }
     setProblem(problemAfterPair);
+    setFailedScan(source === "scan" ? text : null);
     busyRef.current = false;
     setBusy(false);
   };
@@ -165,7 +168,7 @@ export default function ConnectScreen() {
         label={busy ? "Connecting…" : "Connect"}
         prominent
         disabled={busy || pasted.trim() === ""}
-        onPress={() => connect(pasted)}
+        onPress={() => connect(pasted, "paste")}
       />
       {problem === null ? null : (
         <Text
@@ -174,6 +177,12 @@ export default function ConnectScreen() {
         >
           {problem}
         </Text>
+      )}
+      {failedScan === null || busy ? null : (
+        <NativeButton
+          label="Try the scanned code again"
+          onPress={() => connect(failedScan, "scan")}
+        />
       )}
     </ScrollView>
   );
