@@ -30,7 +30,7 @@ Reason: the Operator pays for testers, and a cap that only covers background wor
 
 ## Rollback
 
-The new table is additive. Do not roll back to a version before this record once an Owner Cost Limit was recorded: the old code cannot decode the new Journal Entry and Trace kind. Fix forward instead.
+The new table is additive. Do not roll back to a version before this record once an Owner Cost Limit was recorded: the old code cannot decode the new Journal Entries. Fix forward instead.
 
 ## Revisit if
 
