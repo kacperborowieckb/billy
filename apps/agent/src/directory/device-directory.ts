@@ -86,6 +86,7 @@ export const deviceDirectory = (database: D1Database) => {
           .where(
             and(
               eq(owners.ownerId, ownerId),
+              eq(owners.status, "active"),
               notExists(
                 db
                   .select({ proofHash: usedOwnerProofs.proofHash })
@@ -129,10 +130,12 @@ export const deviceDirectory = (database: D1Database) => {
           pairedAt: sql<string>`${now}`.as("paired_at"),
         })
         .from(pairingCodes)
+        .innerJoin(owners, eq(owners.ownerId, pairingCodes.ownerId))
         .where(
           and(
             eq(pairingCodes.codeHash, codeHash),
-            gt(pairingCodes.expiresAt, now)
+            gt(pairingCodes.expiresAt, now),
+            eq(owners.status, "active")
           )
         )
     );

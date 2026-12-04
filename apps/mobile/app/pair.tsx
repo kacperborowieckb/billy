@@ -1,6 +1,12 @@
+import { PairingTargetSchema, pairingLinkOf } from "@repo/contracts/pairing";
+import { Option, Schema } from "effect";
 import { Redirect, useLocalSearchParams } from "expo-router";
 
 import { usePairing } from "../src/pairing/pairing-provider";
+
+const refusedLink = "billy://pair";
+
+const decodeTarget = Schema.decodeUnknownOption(PairingTargetSchema);
 
 const linkOfParams = ({
   instance,
@@ -9,9 +15,10 @@ const linkOfParams = ({
   readonly instance?: string | string[];
   readonly code?: string | string[];
 }) =>
-  typeof instance === "string" && typeof code === "string"
-    ? `billy://pair?${new URLSearchParams({ instance, code })}`
-    : undefined;
+  decodeTarget({ instanceUrl: instance, code }).pipe(
+    Option.map(pairingLinkOf),
+    Option.getOrElse(() => refusedLink)
+  );
 
 export default function PairLink() {
   const params = useLocalSearchParams<{ instance?: string; code?: string }>();
@@ -19,9 +26,12 @@ export default function PairLink() {
   if (state.status === "loading") {
     return null;
   }
-  const link = linkOfParams(params);
-  if (state.status === "paired" || link === undefined) {
+  if (state.status === "paired") {
     return <Redirect href="/" />;
   }
-  return <Redirect href={{ pathname: "/connect", params: { link } }} />;
+  return (
+    <Redirect
+      href={{ pathname: "/connect", params: { link: linkOfParams(params) } }}
+    />
+  );
 }

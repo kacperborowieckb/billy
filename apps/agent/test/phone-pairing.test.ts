@@ -48,13 +48,13 @@ const postPage = (params: URLSearchParams, address = newAddress()) =>
     })
   );
 
-const pairRequest = (code: string) =>
+const pairRequest = (code: string, address = newAddress()) =>
   sendToEdge(
     new Request("https://agent.test/app/pair", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "CF-Connecting-IP": newAddress(),
+        "CF-Connecting-IP": address,
       },
       body: JSON.stringify({ code, deviceName: "iPhone" }),
     })
@@ -284,6 +284,13 @@ describe("the abuse limits", () => {
 
     expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
     expect(await codeRowsOf(ownerId)).toHaveLength(10);
+    const accepted = answers.find(({ status }) => status === 200);
+    if (accepted === undefined) {
+      throw new Error("No code request was accepted");
+    }
+    const firstCode = await targetOfPage(accepted);
+    const paired = await pairRequest(firstCode.code, address);
+    expect(paired.status).toBe(201);
   });
 
   it("refuses too many code requests for one Owner from many IP addresses", async () => {
@@ -298,6 +305,50 @@ describe("the abuse limits", () => {
 
     expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
     expect(await codeRowsOf(ownerId)).toHaveLength(10);
+  });
+});
+
+describe("a suspended Owner", () => {
+  it("gets no code even when the Owner is suspended after the login check", async () => {
+    const ownerId = await addOwner(585_050);
+    await env.DIRECTORY.prepare(
+      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
+    )
+      .bind(ownerId)
+      .run();
+
+    const added = await Effect.runPromise(
+      Directory.pipe(
+        Effect.flatMap((directory) =>
+          directory.addPairingCodeForProof({
+            ownerId: OwnerIdSchema.make(ownerId),
+            codeHash: "a".repeat(64),
+            now: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            proofHash: "b".repeat(64),
+            proofExpiresAt: new Date(Date.now() + 720_000).toISOString(),
+          })
+        ),
+        Effect.provide(Directory.layer(env.DIRECTORY))
+      )
+    );
+
+    expect(added).toBe(false);
+    expect(await codeRowsOf(ownerId)).toEqual([]);
+  });
+
+  it("cannot pair a Device with a code made before the suspension", async () => {
+    const ownerId = await addOwner(585_051);
+    const { code } = await targetOfPage(await postPage(await loginOf(585_051)));
+    await env.DIRECTORY.prepare(
+      "UPDATE owners SET status = 'suspended' WHERE owner_id = ?"
+    )
+      .bind(ownerId)
+      .run();
+
+    const answer = await pairRequest(code);
+
+    expect(answer.status).toBe(401);
   });
 });
 

@@ -22,7 +22,7 @@ import {
   verifyTelegramLogin,
 } from "./telegram-login.ts";
 
-const usedProofLifetimeMinutes = 11;
+const usedProofLifetimeMinutes = 12;
 
 const qrQuietZoneModules = 4;
 
@@ -124,7 +124,11 @@ export const handlePhonePairing = Effect.fnUntraced(
     const isPost = request.method === "POST";
     if (
       isPost &&
-      (yield* isOverLimit(limiter, `ip:${clientAddressOf(request)}`, startedAt))
+      (yield* isOverLimit(
+        limiter,
+        `connect-ip:${clientAddressOf(request)}`,
+        startedAt
+      ))
     ) {
       return tooManyAttemptsPage();
     }
@@ -137,7 +141,9 @@ export const handlePhonePairing = Effect.fnUntraced(
     if (!isPost) {
       return confirmPage(params);
     }
-    if (yield* isOverLimit(limiter, `owner:${ownerId.value}`, startedAt)) {
+    if (
+      yield* isOverLimit(limiter, `connect-owner:${ownerId.value}`, startedAt)
+    ) {
       return tooManyAttemptsPage();
     }
     const instanceUrl = instanceUrlOf(request);

@@ -148,7 +148,11 @@ export default function ConnectScreen() {
 
   const openedLink = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof link !== "string" || openedLink.current === link) {
+    if (
+      typeof link !== "string" ||
+      openedLink.current === link ||
+      busyRef.current
+    ) {
       return;
     }
     openedLink.current = link;
