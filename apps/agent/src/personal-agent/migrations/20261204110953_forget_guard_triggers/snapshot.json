@@ -93,6 +93,10 @@
       "entityType": "tables"
     },
     {
+      "name": "owner_cost_limits",
+      "entityType": "tables"
+    },
+    {
       "name": "proactive_messages",
       "entityType": "tables"
     },
@@ -134,14 +138,6 @@
     },
     {
       "name": "trace_retention_runs",
-      "entityType": "tables"
-    },
-    {
-      "name": "forget_guard",
-      "entityType": "tables"
-    },
-    {
-      "name": "forget_runs",
       "entityType": "tables"
     },
     {
@@ -1585,6 +1581,56 @@
       "entityType": "columns"
     },
     {
+      "table": "owner_cost_limits",
+      "name": "window",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_cost_limits",
+      "name": "limit_usd",
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_cost_limits",
+      "name": "unlimited",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_cost_limits",
+      "name": "warned_window_start",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "owner_cost_limits",
+      "name": "changed_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "proactive_messages",
       "name": "event_id",
       "type": "text",
@@ -2055,16 +2101,6 @@
       "entityType": "columns"
     },
     {
-      "table": "mcp_read_ids",
-      "name": "event_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "mcp_tools",
       "name": "catalog_id",
       "type": "text",
@@ -2217,76 +2253,6 @@
     {
       "table": "trace_retention_runs",
       "name": "ran_at",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_guard",
-      "name": "slot",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_guard",
-      "name": "forget_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_guard",
-      "name": "approval_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_guard",
-      "name": "opened_at",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_runs",
-      "name": "forget_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_runs",
-      "name": "step",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "forget_runs",
-      "name": "recorded_at",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -2748,13 +2714,6 @@
       "entityType": "pks"
     },
     {
-      "table": "forget_runs",
-      "name": "forget_runs_pk",
-      "columns": ["forget_id", "step"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "inbox_events",
       "name": "inbox_events_pk",
       "columns": ["sequence"],
@@ -2888,6 +2847,13 @@
       "entityType": "pks"
     },
     {
+      "table": "owner_cost_limits",
+      "name": "owner_cost_limits_pk",
+      "columns": ["window"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "proactive_messages",
       "name": "proactive_messages_pk",
       "columns": ["event_id"],
@@ -2918,13 +2884,6 @@
     {
       "table": "trace_retention_runs",
       "name": "trace_retention_runs_pk",
-      "columns": ["slot"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "forget_guard",
-      "name": "forget_guard_pk",
       "columns": ["slot"],
       "nameExplicit": false,
       "entityType": "pks"
@@ -3125,6 +3084,12 @@
       "entityType": "checks"
     },
     {
+      "table": "owner_cost_limits",
+      "name": "owner_cost_limits_window_check",
+      "value": "\"window\" IN ('daily', 'monthly')",
+      "entityType": "checks"
+    },
+    {
       "table": "proactive_messages",
       "name": "proactive_messages_outcome_check",
       "value": "\"outcome\" IS NULL OR \"outcome\" IN ('acted', 'replied', 'muted', 'ignored')",
@@ -3219,6 +3184,108 @@
       "name": "trace_retention_runs_one_row",
       "value": "\"slot\" = 0",
       "entityType": "checks"
+    },
+    {
+      "name": "forget_guard",
+      "entityType": "tables"
+    },
+    {
+      "name": "forget_runs",
+      "entityType": "tables"
+    },
+    {
+      "table": "mcp_read_ids",
+      "name": "event_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_guard",
+      "name": "slot",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_guard",
+      "name": "forget_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_guard",
+      "name": "approval_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_guard",
+      "name": "opened_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_runs",
+      "name": "forget_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_runs",
+      "name": "step",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_runs",
+      "name": "recorded_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "forget_runs",
+      "name": "forget_runs_pk",
+      "columns": ["forget_id", "step"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "forget_guard",
+      "name": "forget_guard_pk",
+      "columns": ["slot"],
+      "nameExplicit": false,
+      "entityType": "pks"
     },
     {
       "table": "forget_guard",
