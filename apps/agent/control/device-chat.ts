@@ -213,8 +213,13 @@ const itemLine = (item: TranscriptItem) => {
     case "BillyOwnerProofLink": {
       return `${head} button "${item.label}" to ${item.edgePath}`;
     }
+    case "BillyDocument": {
+      return `${head} file ${item.filename}`;
+    }
     default: {
-      return `${head} "${item.text}"`;
+      return item.repliedTo === undefined
+        ? `${head} "${item.text}"`
+        : `${head} "${item.text}" in reply to ${item.repliedTo.channelMessageId}`;
     }
   }
 };

@@ -1,4 +1,4 @@
-export const telegramReactions: ReadonlySet<string> = new Set([
+export const allowedReactions: ReadonlySet<string> = new Set([
   "👍",
   "👎",
   "❤",
@@ -74,7 +74,7 @@ export const telegramReactions: ReadonlySet<string> = new Set([
   "😡",
 ]);
 
-export const telegramCloseMatches: ReadonlyMap<string, string> = new Map([
+export const reactionCloseMatches: ReadonlyMap<string, string> = new Map([
   ["✅", "👌"],
   ["✔", "👌"],
   ["☑", "👌"],
@@ -134,10 +134,12 @@ const variationsAndSkinTones =
 const plainEmoji = (emoji: string) =>
   emoji.trim().replaceAll(variationsAndSkinTones, "");
 
-export const telegramReactionFor = (emoji: string): string | undefined => {
+export const allowedReactionFor = (emoji: string): string | undefined => {
   const plain = plainEmoji(emoji);
-  if (telegramReactions.has(plain)) {
+  if (allowedReactions.has(plain)) {
     return plain;
   }
-  return telegramCloseMatches.get(plain);
+  return reactionCloseMatches.get(plain);
 };
+
+export const reactionChoices: readonly string[] = [...allowedReactions];

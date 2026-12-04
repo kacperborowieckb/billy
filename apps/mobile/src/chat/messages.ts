@@ -29,7 +29,7 @@ export interface SetItem {
 
 export type Attachment =
   | { kind: "photo"; uri: string; width: number; height: number }
-  | { kind: "file"; name: string; sizeBytes?: number }
+  | { kind: "file"; name: string; sizeBytes?: number; documentItemId?: string }
   | { kind: "voice"; uri: string; durationSeconds: number };
 
 export type RichKind =
@@ -45,6 +45,16 @@ export interface OwnerProofLink {
   edgePath: OwnerProofEdgePath;
 }
 
+export interface MessageQuote {
+  sender: Sender;
+  text: string;
+}
+
+export interface ReplyTarget {
+  channelMessageId: string;
+  quote: MessageQuote;
+}
+
 export interface ChatMessage {
   kind: "message";
   id: string;
@@ -55,6 +65,9 @@ export interface ChatMessage {
   rich?: RichKind;
   ownerProofLink?: OwnerProofLink;
   isPending?: boolean;
+  quote?: MessageQuote;
+  reaction?: string;
+  replyTarget?: ReplyTarget;
 }
 
 export interface TimeSeparator {

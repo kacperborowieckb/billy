@@ -7,7 +7,10 @@ import {
 } from "./pairing.ts";
 import type { InstanceUrl } from "./pairing.ts";
 import {
+  DocumentFrameSchema,
+  NoDocumentFrameSchema,
   PageFrameSchema,
+  ReadDocumentFrameSchema,
   ReadAfterFrameSchema,
   ReadBeforeFrameSchema,
   ReadNewestFrameSchema,
@@ -77,6 +80,8 @@ export const ServerFrameSchema = Schema.Union([
   TranscriptChangedFrameSchema,
   TypingFrameSchema,
   PageFrameSchema,
+  DocumentFrameSchema,
+  NoDocumentFrameSchema,
 ]);
 
 export type ServerFrame = typeof ServerFrameSchema.Type;
@@ -89,6 +94,7 @@ export const ClientFrameSchema = Schema.Union([
   ReadNewestFrameSchema,
   ReadBeforeFrameSchema,
   ReadAfterFrameSchema,
+  ReadDocumentFrameSchema,
 ]);
 
 export type ClientFrame = typeof ClientFrameSchema.Type;

@@ -59,6 +59,46 @@ test("a SendText frame needs a UUID v7 and a text of 1 to 4096 characters", () =
   );
 });
 
+test("a SendText frame can name the message that it replies to", () => {
+  const clientMessageId = clientMessageIdOf(Date.now(), randomOf(4));
+  const frameOf = (repliedToChannelMessageId: string) =>
+    clientFrameOfText(
+      JSON.stringify({
+        _tag: "SendText",
+        clientMessageId,
+        text: "Why?",
+        repliedToChannelMessageId,
+      })
+    );
+
+  assert.ok(Option.isSome(frameOf("0190a0a0-0000-7000-8000-000000000000")));
+  assert.ok(Option.isNone(frameOf("")));
+  assert.ok(Option.isNone(frameOf("x".repeat(65))));
+});
+
+test("the app reads a document by its item id and gets its text or no document", () => {
+  assert.ok(
+    Option.isSome(
+      clientFrameOfText(JSON.stringify({ _tag: "ReadDocument", itemId: "d" }))
+    )
+  );
+  const document = {
+    _tag: "Document",
+    itemId: "d",
+    filename: "approval-1.txt",
+    text: "{}",
+  };
+  assert.deepEqual(
+    serverFrameOfText(JSON.stringify(document)),
+    Option.some(document)
+  );
+  assert.ok(
+    Option.isSome(
+      serverFrameOfText(JSON.stringify({ _tag: "NoDocument", itemId: "d" }))
+    )
+  );
+});
+
 test("a read frame needs a cursor of 1 or more", () => {
   assert.ok(
     Option.isSome(clientFrameOfText(JSON.stringify({ _tag: "ReadNewest" })))
@@ -103,6 +143,10 @@ test("a Page frame carries the items of each kind", () => {
         recordedAt: "2026-12-04T10:00:01.000Z",
         channelMessageId: "b",
         text: "Hello",
+        repliedTo: {
+          channelMessageId: "12",
+          quoted: { from: "Owner", excerpt: "Hi" },
+        },
       },
       {
         _tag: "BillyReaction",
@@ -112,6 +156,25 @@ test("a Page frame carries the items of each kind", () => {
         recordedAt: "2026-12-04T10:00:02.000Z",
         reactsToChannelMessageId: "12",
         emoji: "👍",
+      },
+      {
+        _tag: "BillyDocument",
+        itemId: "d",
+        cursor: 4,
+        channel: "telegram",
+        recordedAt: "2026-12-04T10:00:03.000Z",
+        channelMessageId: "13",
+        filename: "approval-1.txt",
+      },
+      {
+        _tag: "OwnerText",
+        itemId: "e",
+        cursor: 5,
+        channel: "app",
+        recordedAt: "2026-12-04T10:00:04.000Z",
+        channelMessageId: "e",
+        text: "Why?",
+        repliedTo: { channelMessageId: "gone" },
       },
     ],
   };

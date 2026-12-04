@@ -17,7 +17,12 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - Typing ends only for an app text from Billy after the cursor of the `Typing` frame.
   - A sync wanted while one runs waits and runs once after it.
   - An Owner proof link item of either Channel shows as a Billy message with a button that opens its edge path.
-- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`).
+  - A reaction of Billy shows on the message of its Channel that it reacts to, and a reaction on a message that is not loaded shows nothing.
+  - A reply shows the quoted message, or "Earlier message" when the quote is unknown.
+  - A document shows as a file item with its item id.
+  - The Owner can reply only to a message of the app, the `SendText` frame names the replied-to id, and the faded sent text shows the quote.
+- `test/source.test.mjs` checks that an opened document is one temporary file in the cache folder, deleted by the next open and when the chat starts.
+- The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`), except `open-document` for the one opened document file.
 
 The tests use only the checked-in files and need no credentials or network access.
 
@@ -45,7 +50,12 @@ Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#own
 - Ask Billy in the app to connect your phone (with the fake model, send `connect phone`). A "Connect your phone" button shows after the reply.
 - A tap opens the Connect your phone page of the Worker in a sheet of the app (an auth session), with no Telegram login. "Show the pairing code" shows a QR code.
 - An MCP Connect button (with the fake model, send `connect: test_server` to a Worker with `MCP_TEST_SERVER_URL`) opens the consent page in the same sheet. On a real Instance with Notion, the sign-in at Notion ends with the "Connected" page, and Billy writes "Connected Notion" in the chat.
-- With the Worker stopped, a tap shows "Billy did not answer" and opens nothing.
+- With the Worker stopped, a tap shows "Billy did not answer" and opens nothing. Then check reactions, reply quotes, and documents ([Mobile Channel](../areas/mobile-channel.md#reactions-reply-quotes-and-documents)) with a real Instance or a local Worker whose fake model reacts:
+
+- Billy's reaction shows as a badge on the Owner message, for a message from the app and for one from Telegram.
+- A long press on a message of the app shows "Reply to" above the Composer; the cross cancels it. A sent reply shows the quote in the faded bubble and after the sync. A message from Telegram offers no reply.
+- A late answer of Billy, and an Owner reply in Telegram, show the quoted message; a quote of a message from before the deploy shows "Earlier message".
+- A tap on Details of an Approval in Telegram adds a file item in the app. A tap on the file opens it in Quick Look, and its share button shares the file. With VoiceOver, the file item is a button, and a message of the app has the action Reply.
 
 ### Live check on a real Instance
 

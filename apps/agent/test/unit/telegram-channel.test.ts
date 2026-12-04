@@ -3,12 +3,12 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { Channel } from "../../src/channels/channel.ts";
-import { telegramChannel } from "../../src/channels/telegram/telegram-channel.ts";
 import {
-  telegramCloseMatches,
-  telegramReactionFor,
-  telegramReactions,
-} from "../../src/channels/telegram/telegram-reactions.ts";
+  reactionCloseMatches,
+  allowedReactionFor,
+  allowedReactions,
+} from "../../src/channels/reactions.ts";
+import { telegramChannel } from "../../src/channels/telegram/telegram-channel.ts";
 import {
   telegramParts,
   telegramTextLimit,
@@ -340,23 +340,23 @@ describe("Telegram reaction", () => {
 
 describe("Telegram reaction list", () => {
   it("keeps an allowed emoji and drops variation selectors and skin tones", () => {
-    expect(telegramReactionFor("🔥")).toBe("🔥");
-    expect(telegramReactionFor("✍️")).toBe("✍");
-    expect(telegramReactionFor("❤️")).toBe("❤");
-    expect(telegramReactionFor("👍🏽")).toBe("👍");
+    expect(allowedReactionFor("🔥")).toBe("🔥");
+    expect(allowedReactionFor("✍️")).toBe("✍");
+    expect(allowedReactionFor("❤️")).toBe("❤");
+    expect(allowedReactionFor("👍🏽")).toBe("👍");
   });
 
   it("replaces an emoji that is not allowed with a close match, or gives nothing", () => {
-    expect(telegramReactionFor("✅")).toBe("👌");
-    expect(telegramReactionFor("😂")).toBe("🤣");
-    expect(telegramReactionFor("🦖")).toBeUndefined();
-    expect(telegramReactionFor("not an emoji")).toBeUndefined();
+    expect(allowedReactionFor("✅")).toBe("👌");
+    expect(allowedReactionFor("😂")).toBe("🤣");
+    expect(allowedReactionFor("🦖")).toBeUndefined();
+    expect(allowedReactionFor("not an emoji")).toBeUndefined();
   });
 
   it("maps every close match to an allowed reaction", () => {
-    for (const [emoji, match] of telegramCloseMatches) {
-      expect(telegramReactions.has(emoji)).toBe(false);
-      expect(telegramReactions.has(match)).toBe(true);
+    for (const [emoji, match] of reactionCloseMatches) {
+      expect(allowedReactions.has(emoji)).toBe(false);
+      expect(allowedReactions.has(match)).toBe(true);
     }
   });
 });

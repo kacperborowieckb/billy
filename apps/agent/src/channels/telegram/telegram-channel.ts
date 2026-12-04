@@ -3,16 +3,13 @@ import { Effect, Layer, Schema } from "effect";
 import type { ChannelName } from "../channel-name.ts";
 import { Channel } from "../channel.ts";
 import type { OutgoingReaction, ReactionDelivery } from "../channel.ts";
+import { allowedReactionFor, reactionChoices } from "../reactions.ts";
 import { TypingNotShown } from "../typing-not-shown.ts";
 import {
   answerPress,
   editApprovalMessage,
   sendDocument,
 } from "./telegram-approval-answer.ts";
-import {
-  telegramReactionFor,
-  telegramReactions,
-} from "./telegram-reactions.ts";
 import {
   failed,
   send,
@@ -127,8 +124,8 @@ export const telegramChannelOf = (
   answerPress: answerPress(config),
   sendDocument: sendDocument(config),
   react: react(config),
-  allowedReaction: telegramReactionFor,
-  reactionChoices: [...telegramReactions],
+  allowedReaction: allowedReactionFor,
+  reactionChoices,
   showTyping: showTyping(config),
 });
 

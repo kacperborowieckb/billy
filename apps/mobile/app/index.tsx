@@ -1,6 +1,7 @@
 import type { Pairing } from "@repo/contracts/device-socket";
+import type { DocumentFrame } from "@repo/contracts/transcript";
 import { Redirect } from "expo-router";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
@@ -9,8 +10,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Bubble } from "../src/chat/bubble";
 import { Composer } from "../src/chat/composer";
-import type { OwnerProofLink } from "../src/chat/messages";
+import type { OwnerProofLink, ReplyTarget } from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
+import { clearOpenedDocuments, openDocument } from "../src/chat/open-document";
+import { ReplyBar } from "../src/chat/reply-bar";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
 import { chatEntriesOf } from "../src/chat/transcript-state";
@@ -22,6 +25,7 @@ import { tokens, useColors } from "../src/theme/theme";
 
 const composerGap = tokens.space["space-2"];
 const composerOverlap = tokens.size["size-touch"] + tokens.space["space-3"];
+const replyBarOverlap = tokens.size["size-touch"] + tokens.space["space-4"];
 
 const nearStartOffset = 80;
 
@@ -71,6 +75,40 @@ const TypingLine = () => {
   );
 };
 
+const documentNotOpenedText =
+  "The file could not be opened. Check the connection and try again.";
+
+const useDocumentOpener = (chat: TranscriptChat) => {
+  const opening = useRef(false);
+  useEffect(() => {
+    try {
+      clearOpenedDocuments();
+    } catch (error) {
+      console.warn("The opened documents were not cleared", error);
+    }
+  }, []);
+  const showDocument = async (document: DocumentFrame | undefined) => {
+    try {
+      if (document === undefined) {
+        Alert.alert(documentNotOpenedText);
+        return;
+      }
+      await openDocument(document);
+    } catch {
+      Alert.alert(documentNotOpenedText);
+    } finally {
+      opening.current = false;
+    }
+  };
+  return (documentItemId: string) => {
+    if (opening.current) {
+      return;
+    }
+    opening.current = true;
+    chat.readDocument(documentItemId, showDocument);
+  };
+};
+
 const ChatScreen = ({
   chat,
   pairing,
@@ -78,6 +116,10 @@ const ChatScreen = ({
   chat: TranscriptChat;
   pairing: Pairing;
 }) => {
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | undefined>(
+    undefined
+  );
+  const openDocumentItem = useDocumentOpener(chat);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
@@ -111,7 +153,8 @@ const ChatScreen = ({
 
   const send = (text: string) => {
     isNearEnd.current = true;
-    chat.sendText(text);
+    chat.sendText(text, replyTarget);
+    setReplyTarget(undefined);
   };
 
   return (
@@ -125,7 +168,10 @@ const ChatScreen = ({
         onScroll={trackPosition}
         scrollEventThrottle={100}
         contentContainerStyle={{
-          paddingBottom: composerOverlap + restingBottom,
+          paddingBottom:
+            composerOverlap +
+            restingBottom +
+            (replyTarget === undefined ? 0 : replyBarOverlap),
         }}
       >
         <TranscriptStart transcript={chat.transcript} />
@@ -140,6 +186,8 @@ const ChatScreen = ({
               key={item.positioned.message.id}
               {...item.positioned}
               onOpenOwnerProofLink={openLink}
+              onReply={setReplyTarget}
+              onOpenDocument={openDocumentItem}
             />
           )
         )}
@@ -150,6 +198,12 @@ const ChatScreen = ({
         style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
       >
         <View style={{ paddingBottom: restingBottom }}>
+          {replyTarget === undefined ? null : (
+            <ReplyBar
+              target={replyTarget}
+              onCancel={() => setReplyTarget(undefined)}
+            />
+          )}
           <Composer onSend={send} isOffline={chat.status !== "connected"} />
         </View>
       </KeyboardStickyView>

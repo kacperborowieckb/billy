@@ -1,8 +1,12 @@
-import { Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { Pressable, Text, View } from "react-native";
+import type { PressableProps } from "react-native";
 
 import { tokens, useColors } from "../theme/theme";
 import { AttachmentView } from "./attachment-view";
 import { Avatar } from "./avatar";
+import { MessageQuoteView, senderNameOf } from "./message-quote";
+import type { ChatMessage, ReplyTarget } from "./messages";
 import {
   bubblePaddingVertical,
   messageLineHeight,
@@ -11,6 +15,7 @@ import {
 } from "./metrics";
 import { OwnerProofLinkButton } from "./owner-proof-link-button";
 import type { OpenOwnerProofLink } from "./owner-proof-link-button";
+import { ReactionBadge, reactionBadgeSpace } from "./reaction-badge";
 import { RichCard } from "./rich-card";
 import { SetCardButtons, SetCardFooter } from "./set-card";
 import type { PositionedMessage } from "./timeline";
@@ -44,6 +49,12 @@ const cornersOf = (
       };
 };
 
+export interface BubbleActions {
+  onReply?: (target: ReplyTarget) => void;
+  onOpenDocument?: (documentItemId: string) => void;
+  onOpenOwnerProofLink?: OpenOwnerProofLink;
+}
+
 const MessageBody = ({
   message,
   isBilly,
@@ -52,9 +63,16 @@ const MessageBody = ({
   isBilly: boolean;
 }) => {
   const colors = useColors();
-  const { attachment, text } = message;
+  const { attachment, text, quote } = message;
   return (
     <>
+      {quote ? (
+        <MessageQuoteView
+          quote={quote}
+          ink={isBilly ? colors["ink-muted"] : colors["on-bubble-you"]}
+          accent={isBilly ? colors.forest : colors["on-bubble-you"]}
+        />
+      ) : null}
       {attachment ? (
         <View style={{ marginBottom: text ? tokens.space["space-2"] : 0 }}>
           <AttachmentView
@@ -84,17 +102,77 @@ const MessageBody = ({
 
 const avatarSlotWidth = singleLineBubbleHeight + tokens.space["space-1"];
 
+const replyActionName = "reply";
+
+const spokenTextOf = (message: ChatMessage) => {
+  const sender = message.sender === "billy" ? "Billy" : "You";
+  const quote =
+    message.quote === undefined
+      ? ""
+      : `Reply to ${senderNameOf(message.quote)}: ${message.quote.text}. `;
+  const file =
+    message.attachment?.kind === "file"
+      ? `File ${message.attachment.name}`
+      : "";
+  const reaction =
+    message.reaction === undefined ? "" : `. Billy reacted ${message.reaction}`;
+  return `${sender}: ${quote}${message.text || file}${reaction}`;
+};
+
+const documentItemIdOf = (message: ChatMessage) =>
+  message.attachment?.kind === "file"
+    ? message.attachment.documentItemId
+    : undefined;
+
+const openPropsOf = (
+  message: ChatMessage,
+  onOpenDocument: BubbleActions["onOpenDocument"]
+): PressableProps => {
+  const documentItemId = documentItemIdOf(message);
+  return documentItemId === undefined || onOpenDocument === undefined
+    ? {}
+    : {
+        onPress: () => onOpenDocument(documentItemId),
+        accessibilityRole: "button",
+        accessibilityHint: "Opens the file to read or share",
+      };
+};
+
+const replyPropsOf = (
+  { replyTarget }: ChatMessage,
+  onReply: BubbleActions["onReply"]
+): PressableProps => {
+  if (replyTarget === undefined || onReply === undefined) {
+    return {};
+  }
+  const reply = () => {
+    Haptics.selectionAsync();
+    onReply(replyTarget);
+  };
+  return {
+    onLongPress: reply,
+    accessibilityActions: [{ name: replyActionName, label: "Reply" }],
+    onAccessibilityAction: ({ nativeEvent }) => {
+      if (nativeEvent.actionName === replyActionName) {
+        reply();
+      }
+    },
+  };
+};
+
 export const Bubble = ({
   message,
   position,
+  onReply,
+  onOpenDocument,
   onOpenOwnerProofLink,
-}: PositionedMessage & { onOpenOwnerProofLink?: OpenOwnerProofLink }) => {
+}: PositionedMessage & BubbleActions) => {
   const colors = useColors();
   const { resolved, act, revert } = useSetItemOutcome();
   const isBilly = message.sender === "billy";
   const showsAvatar = isBilly && (position === "single" || position === "last");
   const startsGroup = position === "single" || position === "first";
-  const { setItem, ownerProofLink } = message;
+  const { setItem, ownerProofLink, reaction } = message;
   return (
     <View
       style={{
@@ -132,9 +210,11 @@ export const Bubble = ({
               onOpen={onOpenOwnerProofLink}
             />
           ) : (
-            <View
+            <Pressable
               accessible={!setItem}
-              accessibilityLabel={`${isBilly ? "Billy" : "You"}: ${message.text}`}
+              accessibilityLabel={spokenTextOf(message)}
+              {...openPropsOf(message, onOpenDocument)}
+              {...replyPropsOf(message, onReply)}
               style={{
                 paddingVertical: bubblePaddingVertical,
                 paddingHorizontal: tokens.space["space-3"],
@@ -142,6 +222,7 @@ export const Bubble = ({
                   ? colors["bubble-billy"]
                   : colors["bubble-you"],
                 opacity: message.isPending ? pendingOpacity : 1,
+                marginBottom: reaction === undefined ? 0 : reactionBadgeSpace,
                 ...cornersOf(isBilly, position),
               }}
             >
@@ -153,7 +234,10 @@ export const Bubble = ({
                   onRevert={revert}
                 />
               ) : null}
-            </View>
+              {reaction === undefined ? null : (
+                <ReactionBadge emoji={reaction} isBilly={isBilly} />
+              )}
+            </Pressable>
           )}
         </View>
         {message.rich ? (

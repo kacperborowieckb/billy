@@ -1,6 +1,7 @@
 import type { Pairing, ServerFrame } from "@repo/contracts/device-socket";
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 import type {
+  DocumentFrame,
   PageFrame,
   PageRead,
   TranscriptCursor,
@@ -9,6 +10,7 @@ import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
+import type { ReplyTarget } from "./messages";
 import {
   emptyTranscript,
   answersTyping,
@@ -18,6 +20,7 @@ import {
   syncDone,
   syncWanted,
   olderRead,
+  sendTextFrameOf,
   syncRead,
   withOlderRead,
   withPage,
@@ -25,9 +28,15 @@ import {
   withPendingText,
   withTextStored,
 } from "./transcript-state";
-import type { SyncGate, TranscriptState } from "./transcript-state";
+import type {
+  NewPendingText,
+  SyncGate,
+  TranscriptState,
+} from "./transcript-state";
 
 const typingShownMillis = 6000;
+
+const documentWaitMillis = 10_000;
 
 const newClientMessageId = () =>
   clientMessageIdOf(Date.now(), Crypto.getRandomValues(new Uint8Array(10)));
@@ -61,6 +70,14 @@ export const useTranscriptChat = (pairing: Pairing) => {
   const current = useRef<TranscriptState>(emptyTranscript);
   const syncGate = useRef<SyncGate>(idleSync);
   const typing = useTypingSignal();
+  const documentWaiters = useRef(
+    new Map<string, (document: DocumentFrame | undefined) => void>()
+  );
+
+  const settleDocument = (itemId: string, document?: DocumentFrame) => {
+    documentWaiters.current.get(itemId)?.(document);
+    documentWaiters.current.delete(itemId);
+  };
 
   const update = (change: (transcript: TranscriptState) => TranscriptState) => {
     current.current = change(current.current);
@@ -68,9 +85,9 @@ export const useTranscriptChat = (pairing: Pairing) => {
   };
 
   const sendUnstoredTexts = () => {
-    for (const { clientMessageId, text, stored } of current.current.pending) {
-      if (!stored) {
-        socket.send({ _tag: "SendText", clientMessageId, text });
+    for (const pendingText of current.current.pending) {
+      if (!pendingText.stored) {
+        socket.send(sendTextFrameOf(pendingText));
       }
     }
   };
@@ -133,6 +150,14 @@ export const useTranscriptChat = (pairing: Pairing) => {
         typing.show(frame.afterCursor);
         break;
       }
+      case "Document": {
+        settleDocument(frame.itemId, frame);
+        break;
+      }
+      case "NoDocument": {
+        settleDocument(frame.itemId);
+        break;
+      }
       case "Pong": {
         break;
       }
@@ -144,10 +169,14 @@ export const useTranscriptChat = (pairing: Pairing) => {
 
   const socket = useDeviceSocket(pairing, answerFrame);
 
-  const sendText = (text: string) => {
-    const clientMessageId = newClientMessageId();
-    update((transcript) => withPendingText(transcript, clientMessageId, text));
-    socket.send({ _tag: "SendText", clientMessageId, text });
+  const sendText = (text: string, replyTarget?: ReplyTarget) => {
+    const pendingText: NewPendingText = {
+      clientMessageId: newClientMessageId(),
+      text,
+      ...(replyTarget === undefined ? {} : { replyTarget }),
+    };
+    update((transcript) => withPendingText(transcript, pendingText));
+    socket.send(sendTextFrameOf(pendingText));
   };
 
   const readOlder = () => {
@@ -157,11 +186,28 @@ export const useTranscriptChat = (pairing: Pairing) => {
     }
   };
 
+  const readDocument = (
+    itemId: string,
+    onAnswer: (document: DocumentFrame | undefined) => void
+  ) => {
+    settleDocument(itemId);
+    if (!socket.send({ _tag: "ReadDocument", itemId })) {
+      onAnswer(undefined);
+      return;
+    }
+    const timer = setTimeout(() => settleDocument(itemId), documentWaitMillis);
+    documentWaiters.current.set(itemId, (document) => {
+      clearTimeout(timer);
+      onAnswer(document);
+    });
+  };
+
   return {
     status: socket.status,
     transcript: state,
     isTyping: typing.isTyping,
     sendText,
     readOlder,
+    readDocument,
   };
 };

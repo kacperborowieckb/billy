@@ -11,9 +11,10 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
 - Socket frames go to text and back, and a text that is not a known frame reads as nothing.
 - `test/transcript.test.ts` checks the transcript contract:
   - A client message id is a UUID v7 that starts with its time, and an id of another version is refused.
-  - A `SendText` frame needs a text of 1 to 4096 characters that is not only white space.
+  - A `SendText` frame needs a text of 1 to 4096 characters that is not only white space, and can name the message that it replies to with an id of 1 to 64 characters.
   - A read frame needs a whole cursor of 1 or more.
-  - A `Page` frame carries items of each kind and refuses an unknown Channel.
+  - A `Page` frame carries items of each kind (with a reply quote, a reply with no quote, and a document) and refuses an unknown Channel.
+  - A `ReadDocument` frame names an item id, and the server answers `Document` with the file name and the text, or `NoDocument`.
   - A `Typing` frame carries an optional cursor of 1 or more.
 
 - `test/owner-proof.test.ts` checks the Owner proof contract:
