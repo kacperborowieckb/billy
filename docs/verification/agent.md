@@ -154,7 +154,7 @@
 
 - `test/app-only-owner.test.ts` proves the Owner with only the app through the real Edge, the Operator route, pairing, the device socket, the Personal Agent, the fake model, and the fake Telegram API ([Mobile Channel](../areas/mobile-channel.md#an-owner-with-only-the-app)):
   - `POST /operator/owners` with `{}` adds an Owner with no Channel Identity. A paired Device of that Owner gets `earlierMessagesInTelegram: false` in `Connected`, and an app text gets its answer in the app.
-  - The Brief (a Proactive Message) and a Reminder of that Owner are stored in the Display transcript as app texts, records the Proactive Message, and make no Telegram call.
+  - The Brief (a Proactive Message) and a Reminder of that Owner are stored in the Display transcript as app texts. The Brief is recorded as a Proactive Message. Neither makes a Telegram call.
 - `test/directory.test.ts`: a body with an unknown field answers 400 and adds no Owner.
 - `test/unit/primary-channel-default.test.ts`: with no stored Primary Channel, the default is Telegram with a Telegram conversation, the app with only an app conversation, and Telegram with no conversation.
 - `apps/mobile/test/transcript-state.test.mjs`: the Telegram start line shows unless `Connected` says `earlierMessagesInTelegram: false`.

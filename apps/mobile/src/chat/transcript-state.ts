@@ -133,7 +133,9 @@ export const withConnectionOpened = (
 ): TranscriptState => ({
   ...state,
   readingOlder: false,
-  earlierMessagesInTelegram: connected.earlierMessagesInTelegram ?? true,
+  earlierMessagesInTelegram:
+    connected.earlierMessagesInTelegram ??
+    emptyTranscript.earlierMessagesInTelegram,
 });
 
 export const newestItem = (state: TranscriptState) => state.items.at(-1);
