@@ -18,7 +18,7 @@ This layout is a direction, not a fixed or complete plan. Follow it by default. 
 
 - `apps/` holds deployable units. Each app has its own deploy config.
 - `packages/` holds code that at least two workspaces need. Shared mascot assets and design tokens can ship before the mobile and marketing apps so both use the same artwork and values.
-- `plugins/` holds parts that a fork can add or remove, such as Channels. The agent works with any subset of them.
+- `plugins/` holds parts that a fork can add or remove, such as Channels. The agent works with any subset of them. The folder comes only when a fork needs it: until then, both Channel adapters stay in the channels module of `apps/agent` ([0092](0092-mobile-channel.md)).
 - The agent core stays in `apps/agent`, because only the agent runs it. There is no `packages/core`.
 - Code that only the hosted product needs goes in `apps/platform`. Self-hosters never deploy it.
 
@@ -33,12 +33,12 @@ packages/
   mascot/             Shared sprite layers and icon assets                             Design
   tokens/             Design tokens: web CSS and the native app theme                  Design
   contracts/          Shared schemas: mobile Channel protocol, Owner ids, platform API Mobile phase
-  plugin-sdk/         Channel and Skill interfaces for plugins                        Second Channel
+  plugin-sdk/         Channel and Skill interfaces for plugins                        A fork needs plugins
   tsconfig/           Shared TypeScript config                                        Second TypeScript app
 plugins/
-  channel-telegram/   Moved out of apps/agent                                         Second Channel
+  channel-telegram/   Moved out of apps/agent                                         A fork needs plugins
   channel-email/                                                                      Email Channel
-  channel-mobile/     WebSocket adapter for apps/mobile                               Mobile phase
+  channel-mobile/     WebSocket adapter for apps/mobile                               A fork needs plugins
 ```
 
 Keep `apps/` and `packages/` empty until application work starts. Create each workspace only at its stage. In the MVP, Telegram is a module inside `apps/agent`. Inside `apps/agent`, use one module for each domain area, for example `edge`, `directory`, `personal-agent`, `channels/telegram`, `memory`, `journal`, `schedule`, `proactivity`, `behavior`, `model-gateway`, `tracing`, and `evals`.
