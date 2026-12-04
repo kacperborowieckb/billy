@@ -8,16 +8,22 @@ const mapPath = fileURLToPath(
   new URL("../../../docs/verification/mobile-feature-map.md", import.meta.url)
 );
 
-const routeSegmentsOf = (file) =>
-  file
-    .replace(/\.tsx$/u, "")
+const routeExtension = /\.(?:tsx|ts|jsx|js)$/u;
+
+const isGroup = (segment) => /^\(.+\)$/u.test(segment);
+
+const routeSegmentsOf = (file) => {
+  const segments = file
+    .replace(routeExtension, "")
     .split("/")
-    .filter((segment) => !/^\(.+\)$/u.test(segment) && segment !== "index");
+    .filter((segment) => !isGroup(segment));
+  return segments.at(-1) === "index" ? segments.slice(0, -1) : segments;
+};
 
 const routePathOf = (file) => `/${routeSegmentsOf(file).join("/")}`;
 
 const isRouteFile = (file) =>
-  file.endsWith(".tsx") &&
+  routeExtension.test(file) &&
   file
     .split("/")
     .every((segment) => !segment.startsWith("_") && !segment.startsWith("+"));

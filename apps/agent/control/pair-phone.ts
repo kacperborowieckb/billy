@@ -116,20 +116,26 @@ const signedLoginNow = Effect.fnUntraced(function* signedLoginNow(
   );
 });
 
+const decodeFormAction = Schema.decodeUnknownEffect(
+  Schema.Literal(pairingEdgePath)
+);
+
 const formPostOf = (body: string, workerUrl: URL) => {
   const action = formActionPattern.exec(body)?.groups?.["action"];
-  return action === pairingEdgePath
-    ? Effect.succeed(
-        HttpClientRequest.post(new URL(action, workerUrl)).pipe(
-          HttpClientRequest.bodyUrlParams(formFieldsOf(body))
-        )
-      )
-    : Effect.fail(
+  return decodeFormAction(action).pipe(
+    Effect.mapError(
+      () =>
         new PairPhoneFailed({
           step: `GET ${pairingEdgePath}`,
           detail: `the form posts to ${action ?? "nothing"}, not ${pairingEdgePath}`,
         })
-      );
+    ),
+    Effect.map((path) =>
+      HttpClientRequest.post(new URL(path, workerUrl)).pipe(
+        HttpClientRequest.bodyUrlParams(formFieldsOf(body))
+      )
+    )
+  );
 };
 
 interface PairPhoneOptions {
