@@ -267,6 +267,12 @@ const applicationTables: readonly StorageEntry[] = [
     forget: keepBecause("Ids only, with no Owner content"),
     export: exportNone("Working state of a pairing button request"),
   }),
+  personalAgentTable("devices_button_requests", {
+    scope: perOwnerObject,
+    content: noOwnerContent("An Event id"),
+    forget: keepBecause("Ids only, with no Owner content"),
+    export: exportNone("Working state of a Your devices button request"),
+  }),
   personalAgentTable("mcp_read_ids", {
     scope: perOwnerObject,
     content: noOwnerContent(

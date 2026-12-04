@@ -5,7 +5,11 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 
-import { cacheWindowMillis, openPhoneCache } from "../src/chat/phone-cache.ts";
+import {
+  cacheWindowMillis,
+  clearPhoneCache,
+  openPhoneCache,
+} from "../src/chat/phone-cache.ts";
 import {
   olderRead,
   syncRead,
@@ -56,15 +60,15 @@ const nodeDatabase = (database) => {
   return adapter;
 };
 
-const phone = () => {
+const phoneDatabase = () => {
   const database = nodeDatabase(new DatabaseSync(":memory:"));
-  return (deviceId, at = now) =>
-    openPhoneCache(
-      () => Promise.resolve(database),
-      deviceId,
-      () => at
-    );
+  return () => Promise.resolve(database);
 };
+
+const phone =
+  (openDatabase = phoneDatabase()) =>
+  (deviceId, at = now) =>
+    openPhoneCache(openDatabase, deviceId, () => at);
 
 const writesDone = () => wait(20);
 
@@ -305,4 +309,28 @@ test("an app with a broken cache still chats from memory", async () => {
     }).items.length,
     1
   );
+});
+
+test("the end of a pairing clears the cache, and a late write of the old cache keeps nothing", async () => {
+  const openDatabase = phoneDatabase();
+  const open = phone(openDatabase);
+  const cache = await open("device-1");
+  cache.keepItems([billyText(4, daysAgo(1))]);
+  cache.keepReadCursor(4);
+  await writesDone();
+
+  await clearPhoneCache(openDatabase);
+  cache.keepItems([billyText(5, daysAgo(0))]);
+  cache.keepTranscriptStart(4);
+  await writesDone();
+
+  const database = await openDatabase();
+  const tables = ["transcript_items", "outbox", "cache_facts"];
+  const rows = await Promise.all(
+    tables.map((table) => database.getAllAsync(`SELECT * FROM ${table}`))
+  );
+  assert.deepEqual(rows, [[], [], []]);
+  const reopened = await open("device-1");
+  assert.deepEqual(reopened.opened.transcript.items, []);
+  assert.equal(reopened.opened.readCursor, undefined);
 });

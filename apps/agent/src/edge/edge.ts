@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Directory } from "../directory/directory.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { runLogged } from "../tracing/worker-logs.ts";
+import { handleListDevices, handleRevokeDevice } from "./device-management.ts";
 import {
   handleAddPairingCode,
   handleDeviceSocket,
@@ -10,6 +11,10 @@ import {
 } from "./device-routes.ts";
 import { handleClientMetadata, handleMcpConnect } from "./mcp-connect.ts";
 import { handleOAuthCallback } from "./oauth-callback.ts";
+import {
+  handleOperatorListDevices,
+  handleOperatorRevokeDevice,
+} from "./operator-device-routes.ts";
 import {
   handleAddMcpConnection,
   handleAddOwner,
@@ -25,6 +30,7 @@ import { handleOwnerProofToken } from "./owner-proof-token-route.ts";
 import { handlePhonePairing } from "./phone-pairing.ts";
 import type { EdgeRouteKey } from "./routes.ts";
 import { handleTelegramUpdate } from "./telegram-webhook.ts";
+import { handleYourDevices } from "./your-devices-page.ts";
 
 const handlers: Record<
   EdgeRouteKey,
@@ -39,8 +45,14 @@ const handlers: Record<
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,
   "POST /app/owner-proof-token": handleOwnerProofToken,
+  "GET /app/devices": handleListDevices,
+  "POST /app/devices/revoke": handleRevokeDevice,
+  "GET /app/your-devices": handleYourDevices,
+  "POST /app/your-devices": handleYourDevices,
   "GET /app/connect": handlePhonePairing,
   "POST /app/connect": handlePhonePairing,
+  "GET /operator/devices": handleOperatorListDevices,
+  "POST /operator/devices/revoke": handleOperatorRevokeDevice,
   "GET /operator/failures": handleListFailedTurns,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,

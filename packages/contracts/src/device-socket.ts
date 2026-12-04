@@ -82,9 +82,17 @@ export type ConnectedFrame = typeof ConnectedFrameSchema.Type;
 
 export const PongFrameSchema = Schema.TaggedStruct("Pong", {});
 
+export const DeviceRevokedFrameSchema = Schema.TaggedStruct(
+  "DeviceRevoked",
+  {}
+);
+
+export const deviceRevokedCloseCode = 4403;
+
 export const ServerFrameSchema = Schema.Union([
   ConnectedFrameSchema,
   PongFrameSchema,
+  DeviceRevokedFrameSchema,
   TextStoredFrameSchema,
   TranscriptChangedFrameSchema,
   TypingFrameSchema,

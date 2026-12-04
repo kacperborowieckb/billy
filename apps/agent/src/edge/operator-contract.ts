@@ -1,4 +1,4 @@
-import { PairingCodeSchema } from "@repo/contracts/pairing";
+import { DeviceIdSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Schema } from "effect";
 
 import {
@@ -193,3 +193,30 @@ export const PairingCodeResponseSchema = Schema.Struct({
 });
 
 export type PairingCodeResponse = typeof PairingCodeResponseSchema.Type;
+
+export const ListDevicesRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+export const OperatorRevokeDeviceRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  deviceId: DeviceIdSchema,
+});
+
+export const OperatorDeviceSchema = Schema.Struct({
+  deviceId: DeviceIdSchema,
+  deviceName: Schema.String,
+  pairedAt: Schema.String,
+});
+
+export const OperatorDeviceListSchema = Schema.Struct({
+  devices: Schema.Array(OperatorDeviceSchema),
+});
+
+export type OperatorDeviceList = typeof OperatorDeviceListSchema.Type;
+
+export const OperatorRevokedDeviceSchema = Schema.Struct({
+  revoked: DeviceIdSchema,
+});
+
+export type OperatorRevokedDevice = typeof OperatorRevokedDeviceSchema.Type;

@@ -13,6 +13,11 @@ import {
   socketUrlOf,
 } from "../src/device-socket.ts";
 import {
+  DeviceListAnswerSchema,
+  RevokeDeviceAnswerSchema,
+  RevokeDeviceRequestSchema,
+} from "../src/devices.ts";
+import {
   DeviceIdSchema,
   DeviceSecretSchema,
   InstanceUrlSchema,
@@ -204,4 +209,44 @@ test("socket frames go to text and back", () => {
   );
   assert.equal(Option.isNone(clientFrameOfText("{}")), true);
   assert.equal(Option.isNone(serverFrameOfText("not json")), true);
+});
+
+test("the DeviceRevoked frame goes to text and back", () => {
+  assert.deepEqual(
+    serverFrameOfText(serverFrameText({ _tag: "DeviceRevoked" })),
+    Option.some({ _tag: "DeviceRevoked" })
+  );
+});
+
+test("a device list and a revoke answer read back, and a revoke needs a Device id", () => {
+  const listed = {
+    devices: [
+      {
+        deviceId,
+        deviceName: "iPhone",
+        pairedAt: "2026-12-04T10:00:00.000Z",
+        thisDevice: true,
+      },
+    ],
+  };
+  assert.deepEqual(
+    Schema.decodeUnknownOption(DeviceListAnswerSchema)(listed),
+    Option.some(listed)
+  );
+  assert.deepEqual(
+    Schema.decodeUnknownOption(RevokeDeviceAnswerSchema)({ revoked: deviceId }),
+    Option.some({ revoked: deviceId })
+  );
+  assert.deepEqual(
+    Schema.decodeUnknownOption(RevokeDeviceAnswerSchema)({
+      refusal: "no_such_device",
+    }),
+    Option.some({ refusal: "no_such_device" })
+  );
+  assert.equal(
+    Option.isNone(
+      Schema.decodeUnknownOption(RevokeDeviceRequestSchema)({ deviceId: "x" })
+    ),
+    true
+  );
 });

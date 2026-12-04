@@ -24,3 +24,6 @@ export const savePairing = (pairing: Pairing) =>
     Schema.encodeSync(PairingJsonSchema)(pairing),
     thisDeviceOnly
   );
+
+export const deletePairing = () =>
+  SecureStore.deleteItemAsync(pairingKey, thisDeviceOnly);

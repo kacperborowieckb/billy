@@ -16,6 +16,7 @@ import type { OperatorClients } from "../mcp/mcp-operator-clients.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
@@ -94,6 +95,7 @@ export const personalAgentLayer = (
     OwnerChannelConversation.layer,
     McpConnections.layer(mcpCatalog, operatorClients),
     PairingButtons.layer,
+    DevicesButtons.layer,
     TurnProgress.layer,
     ChangeUndos.layer,
     OwnerCostLimits.layer,

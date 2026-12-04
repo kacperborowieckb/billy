@@ -82,7 +82,7 @@ const useBillyWroteBanner = (chatVisible: boolean) => {
 };
 
 export const ChatProvider = ({ children }: { children: ReactNode }) => {
-  const { state } = usePairing();
+  const { state, endPairing } = usePairing();
   const pairing = state.status === "paired" ? state.pairing : undefined;
   const cache = usePhoneCache(pairing?.deviceId);
   const isOnChat = usePathname() === chatPath;
@@ -92,6 +92,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const chat = useTranscriptChat(pairing, cache, {
     chatVisible,
     onBillyWrote: banner.show,
+    onRevoked: endPairing,
   });
 
   const openChat = () => {

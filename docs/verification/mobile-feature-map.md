@@ -6,6 +6,7 @@
 | ---------- | ----------------------------- |
 | `/connect` | `apps/mobile/app/connect.tsx` |
 | `/detail`  | `apps/mobile/app/detail.tsx`  |
+| `/devices` | `apps/mobile/app/devices.tsx` |
 | `/`        | `apps/mobile/app/index.tsx`   |
 | `/lab`     | `apps/mobile/app/lab.tsx`     |
 | `/pair`    | `apps/mobile/app/pair.tsx`    |

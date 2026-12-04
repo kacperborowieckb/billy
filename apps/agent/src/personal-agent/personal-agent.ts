@@ -54,11 +54,13 @@ import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
 import {
   answerOrClose,
+  closeRevokedSockets,
   deviceFrameOf,
   deviceTagsOfRequest,
   notifyConnections,
   openDeviceSocket,
 } from "./device-socket.ts";
+import type { RevokedSockets } from "./device-socket.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
@@ -192,6 +194,10 @@ export class PersonalAgent extends Agent<Env> {
       showApprovalDetails: (press) => this.showApprovalDetails(press),
       run: (effect) => this.runtime.runPromise(effect),
     });
+  }
+
+  closeRevokedDeviceSockets(revoked: RevokedSockets): void {
+    closeRevokedSockets((tag) => this.getConnections(tag), revoked);
   }
 
   async receive(event: Event): Promise<StoreConfirmation> {

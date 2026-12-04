@@ -1,3 +1,4 @@
+import { yourDevicesPagePath } from "@repo/contracts/devices";
 import { OwnerProofTokenRequestSchema } from "@repo/contracts/owner-proof";
 import type {
   IssuedOwnerProofToken,
@@ -13,6 +14,7 @@ import { issueOwnerProofToken } from "./owner-proof-token.ts";
 const ownerProofPagePaths: ReadonlySet<string> = new Set([
   mcpConnectPath,
   pairingEdgePath,
+  yourDevicesPagePath,
 ]);
 
 const tokenLimitKeyPrefix = "owner-proof-";

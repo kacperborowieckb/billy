@@ -150,14 +150,15 @@ const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
     value
   );
 
+const deleteEveryRow =
+  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM cache_facts;";
+
 const clearedForDevice = async (
   database: CacheDatabase,
   deviceId: DeviceId
 ) => {
   await database.withExclusiveTransactionAsync(async (transaction) => {
-    await transaction.execAsync(
-      "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM cache_facts;"
-    );
+    await transaction.execAsync(deleteEveryRow);
     await writeFact(transaction, "deviceId", deviceId);
   });
 };
@@ -167,6 +168,11 @@ const factsOf = async (database: CacheDatabase) => {
     "SELECT name, value FROM cache_facts"
   );
   return new Map(rows.map(({ name, value }) => [name, value]));
+};
+
+const belongsTo = async (database: CacheDatabase, deviceId: DeviceId) => {
+  const facts = await factsOf(database);
+  return facts.get("deviceId") === deviceId;
 };
 
 const dropItemsOutsideWindow = async (database: CacheDatabase, now: Date) => {
@@ -225,56 +231,69 @@ const writeQueue = () => {
   };
 };
 
+interface OpenedDatabase {
+  readonly database: CacheDatabase;
+  readonly deviceId: DeviceId;
+  readonly clock: () => Date;
+}
+
 const cacheOf = (
-  database: CacheDatabase,
-  opened: OpenedCache,
-  clock: () => Date
+  { database, deviceId, clock }: OpenedDatabase,
+  opened: OpenedCache
 ): PhoneCache => {
-  const write = writeQueue();
+  const queue = writeQueue();
+  const write = (task: (transaction: CacheDatabase) => Promise<unknown>) =>
+    queue(() =>
+      database.withExclusiveTransactionAsync(async (transaction) => {
+        if (await belongsTo(transaction, deviceId)) {
+          await task(transaction);
+        }
+      })
+    );
   return {
     opened,
     keepItems: (items) =>
-      write(() =>
-        database.withExclusiveTransactionAsync(async (transaction) => {
-          await Promise.all(
-            items.map((item) =>
-              transaction.runAsync(
-                "INSERT INTO transcript_items (cursor, recorded_at_millis, item) VALUES (?, ?, ?) ON CONFLICT (cursor) DO UPDATE SET recorded_at_millis = excluded.recorded_at_millis, item = excluded.item",
-                item.cursor,
-                Date.parse(item.recordedAt),
-                Schema.encodeSync(ItemJsonSchema)(item)
-              )
+      write(async (transaction) => {
+        await Promise.all(
+          items.map((item) =>
+            transaction.runAsync(
+              "INSERT INTO transcript_items (cursor, recorded_at_millis, item) VALUES (?, ?, ?) ON CONFLICT (cursor) DO UPDATE SET recorded_at_millis = excluded.recorded_at_millis, item = excluded.item",
+              item.cursor,
+              Date.parse(item.recordedAt),
+              Schema.encodeSync(ItemJsonSchema)(item)
             )
-          );
-          await dropItemsOutsideWindow(transaction, clock());
-        })
-      ),
+          )
+        );
+        await dropItemsOutsideWindow(transaction, clock());
+      }),
     keepOutbox: (pending) =>
-      write(() =>
-        database.withExclusiveTransactionAsync(async (transaction) => {
-          await transaction.execAsync("DELETE FROM outbox");
-          await Promise.all(
-            pending.map((text, position) =>
-              transaction.runAsync(
-                "INSERT INTO outbox (client_message_id, position, text, stored, reply_target) VALUES (?, ?, ?, ?, ?)",
-                text.clientMessageId,
-                position,
-                text.text,
-                text.stored ? 1 : 0,
-                replyTargetText(text)
-              )
+      write(async (transaction) => {
+        await transaction.execAsync("DELETE FROM outbox");
+        await Promise.all(
+          pending.map((text, position) =>
+            transaction.runAsync(
+              "INSERT INTO outbox (client_message_id, position, text, stored, reply_target) VALUES (?, ?, ?, ?, ?)",
+              text.clientMessageId,
+              position,
+              text.text,
+              text.stored ? 1 : 0,
+              replyTargetText(text)
             )
-          );
-        })
-      ),
+          )
+        );
+      }),
     keepTranscriptStart: (cursor) =>
-      write(() => writeFact(database, "startCursor", String(cursor))),
+      write((transaction) =>
+        writeFact(transaction, "startCursor", String(cursor))
+      ),
     keepEarlierMessagesInTelegram: (shown) =>
-      write(() =>
-        writeFact(database, "earlierMessagesInTelegram", String(shown))
+      write((transaction) =>
+        writeFact(transaction, "earlierMessagesInTelegram", String(shown))
       ),
     keepReadCursor: (cursor) =>
-      write(() => writeFact(database, "readCursor", String(cursor))),
+      write((transaction) =>
+        writeFact(transaction, "readCursor", String(cursor))
+      ),
   };
 };
 
@@ -300,8 +319,22 @@ export const openPhoneCache = async (
       deviceId,
       clock
     );
-    return cacheOf(database, await readOpenedCache(database), clock);
+    return cacheOf(
+      { database, deviceId, clock },
+      await readOpenedCache(database)
+    );
   } catch {
     return memoryOnlyCache;
   }
+};
+
+export const clearPhoneCache = async (
+  openDatabase: () => Promise<CacheDatabase>
+) => {
+  const database = await openDatabase();
+  await database.execAsync(createTables);
+  await database.withExclusiveTransactionAsync((transaction) =>
+    transaction.execAsync(deleteEveryRow)
+  );
+  await database.execAsync("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;");
 };

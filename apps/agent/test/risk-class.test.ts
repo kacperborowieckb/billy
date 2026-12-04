@@ -51,6 +51,7 @@ const readTools = new Set([
   "call_mcp_tool",
   "connect_mcp_server",
   "connect_phone",
+  "show_devices",
   "stay_silent",
   "react",
   "quiet_hours",

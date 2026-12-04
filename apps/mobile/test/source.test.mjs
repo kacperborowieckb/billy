@@ -56,6 +56,13 @@ test("the pairing is kept in the Keychain for this device only", () => {
   );
   assert.match(provider, /from "\.\/pairing-store"/u);
   assert.match(provider, /await savePairing\(pairing\)/u);
+  assert.match(
+    store,
+    /SecureStore\.deleteItemAsync\(pairingKey, thisDeviceOnly\)/u
+  );
+  assert.match(provider, /deletePairing,/u);
+  assert.match(provider, /clearPhoneCache\(openPhoneCacheDatabase\)/u);
+  assert.match(provider, /clearOpenedDocuments,/u);
   const openedDocumentPath = nodePath.join(root, "src/chat/open-document.ts");
   const phoneCachePath = nodePath.join(
     root,
