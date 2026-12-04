@@ -244,9 +244,12 @@ export const takeTurn = (
         );
       }
     }
-    const ownerMessages = events.filter(
-      (event) => event._tag === "OwnerMessage"
+    const stillPending = new Set(
+      (yield* inbox.pending).map((event) => event.eventId)
     );
+    const ownerMessages = events
+      .filter((event) => event._tag === "OwnerMessage")
+      .filter((event) => stillPending.has(event.eventId));
     const bursts = yield* pendingBursts(ownerMessages, newBurstIsDue);
     const inBursts = new Set(bursts.flat().map((event) => event.eventId));
     const waiting = new Set(
@@ -261,7 +264,7 @@ export const takeTurn = (
       yield* answerBurst(ownerId, { behavior, tools }, burst);
     }
     for (const event of events) {
-      if (event._tag === "ScheduleFired") {
+      if (event._tag === "ScheduleFired" && stillPending.has(event.eventId)) {
         yield* handleFiredSchedule(ownerId, behavior, event);
       }
     }

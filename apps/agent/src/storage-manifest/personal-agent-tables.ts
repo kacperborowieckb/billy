@@ -112,7 +112,8 @@ const applicationTables: readonly StorageEntry[] = [
       "redact",
       "event_id",
       "schedule_id",
-      "pending_approval_id"
+      "pending_approval_id",
+      "text"
     ),
     export: exportRows,
   }),
@@ -151,14 +152,17 @@ const applicationTables: readonly StorageEntry[] = [
       "redact",
       "pending_approval_id",
       "turn_event_id",
-      "frozen_input"
+      "frozen_input",
+      "proposal",
+      "server_question",
+      "result"
     ),
     export: exportRows,
   }),
   personalAgentTable("proposal_action_runs", {
     scope: perOwnerObject,
     content: ownerContent("result"),
-    forget: redactRows("pending_approval_id"),
+    forget: redactRows("pending_approval_id", "result"),
     export: exportRows,
   }),
   personalAgentTable("turn_progress", {
@@ -275,10 +279,14 @@ const applicationTables: readonly StorageEntry[] = [
     "forget_runs",
     "Forget ids, step names, and times of the steps that a Forget has not finished"
   ),
-  bookkeeping(
-    "forget_plans",
-    "A Forget id, a Pending Approval id, a hash, and the ids and row numbers that a Forget Plan froze, with no title and no text"
-  ),
+  personalAgentTable("forget_plans", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A Forget id, a Pending Approval id, a hash, and the ids and row numbers that a Forget Plan froze, with no title and no text"
+    ),
+    forget: deleteRows("forget_id"),
+    export: exportNone("A frozen plan that the Forget removes when it runs"),
+  }),
 ];
 
 const agentsLibraryTableNames = [

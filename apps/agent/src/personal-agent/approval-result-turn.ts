@@ -27,6 +27,7 @@ import {
 } from "../approval/proposal.ts";
 import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
+import { answerWithForgetReply } from "../forget/forget-reply.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -343,6 +344,14 @@ export const answerWithApprovalResult = Effect.fnUntraced(
       result.approval,
       yield* actionRuns.endedRunOf(result.approval)
     );
+    if (
+      yield* answerWithForgetReply({
+        event: result.event,
+        approval: result.approval,
+      })
+    ) {
+      return;
+    }
     const settled = yield* settleFromJournal(
       result.event,
       approvalResultRecovery(result.approval, input)

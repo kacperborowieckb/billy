@@ -3,23 +3,12 @@ import {
   fitsOneApprovalRow,
   shortenedTo,
 } from "../approval/approval-summary.ts";
-import { storageManifest } from "../storage-manifest/storage-manifest.ts";
 import type { ForgetScope } from "./forget-plan.ts";
+import { treatmentOfStore } from "./forget-treatments.ts";
 
 export const forgetPlanExpiryMinutes = 10;
 
 const titleLengths = [60, 30, 12, 6] as const;
-
-const treatmentOfStore = (store: string) => {
-  const entry = storageManifest.find(
-    ({ store: candidate }) =>
-      candidate.kind === "table" &&
-      candidate.database === "personal-agent" &&
-      candidate.name === store
-  );
-  const { treatment, thenRow } = entry?.forget ?? {};
-  return treatment === "cancel" ? thenRow : treatment;
-};
 
 const rowsWithTreatment = (
   storeRows: ForgetScope["storeRows"],
@@ -106,7 +95,7 @@ const previewWith = (
       : [
           `- I cancel ${countOf(scope.pendingApprovalIds.length, "open Approval", "open Approvals")} and ${countOf(scope.pendingEventIds.length, "waiting message", "waiting messages")} that hold them.`,
         ]),
-    `In all: ${countOf(rowsWithTreatment(scope.storeRows, "delete"), "row", "rows")} deleted and ${countOf(rowsWithTreatment(scope.storeRows, "redact"), "row", "rows")} emptied.`,
+    `In all: ${countOf(rowsWithTreatment(scope.storeRows, "delete"), "row", "rows")} deleted and ${countOf(rowsWithTreatment(scope.storeRows, "redact"), "row", "rows")} emptied. I also delete the summary of the chat history. The next summary is written from what stays.`,
     "",
     "This stays:",
     ...forgetStaysLines,

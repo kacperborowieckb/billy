@@ -6,6 +6,7 @@ import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import type { ReviewRequest } from "../src/auto-review/review-request.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import {
   ownerContextLabel,
@@ -843,7 +844,10 @@ const defaultReviewLimits = {
 
 export const fakeReviewLimits = { ...defaultReviewLimits };
 
+export const fakeForgetSteps: ForgetStep[] = [];
+
 export const resetFakes = () => {
+  fakeForgetSteps.length = 0;
   fakeWebSearch.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;

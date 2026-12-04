@@ -7,6 +7,8 @@ import type {
   PendingApproval,
 } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { forgetExecuteTool } from "../forget/forget-execute-tool.ts";
+import { forgetExecuteToolName } from "../forget/forget-plans.ts";
 import { failureReasonOf } from "../mcp/mcp-failure.ts";
 import {
   toolNamed,
@@ -92,10 +94,29 @@ export const toolsOfApproval = Effect.fnUntraced(function* toolsOfApproval(
   );
 });
 
-export const turnToolsOf = (
+export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
   settings: ApprovalAnswerSettings,
   approval: PendingApproval
-) => toolsOfApproval(settings, approval, approval.turnEventId);
+) {
+  const tools = yield* toolsOfApproval(
+    settings,
+    approval,
+    approval.turnEventId
+  );
+  if (Option.isNone(tools)) {
+    return tools;
+  }
+  const services = yield* agentToolServices;
+  return Option.some<AgentTools>({
+    ...tools.value,
+    [forgetExecuteToolName]: forgetExecuteTool({
+      forgetExecutor: services.forgetExecutor,
+      eventId: approval.turnEventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
+  });
+});
 
 export interface ApprovedRun {
   readonly answerEventId: string;

@@ -31,6 +31,7 @@ import {
   fakeModel,
   fakeModelLimits,
   fakeOperatorClients,
+  fakeForgetSteps,
   fakeReviewerModel,
   fakeReviewLimits,
   fakeStyleWriterLimits,
@@ -147,6 +148,7 @@ export class PersonalAgent extends LivePersonalAgent {
   protected override readonly turnServices = useFakeTurnServices;
   protected override readonly operatorClientsSecret = operatorClientsOfFakes;
   protected override readonly turnTools = fakeTools;
+  protected override readonly forgetSteps = fakeForgetSteps;
   protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
     (entry) =>
       entriesWithFakeReadPins.find(

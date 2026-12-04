@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
+import type { PickedIds } from "./forget-picked-rows.ts";
 import { maxPlannedNotes, maxPlannedTurns } from "./forget-plan.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 import {
@@ -67,13 +69,15 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf(
 });
 
 const schedulesOf = Effect.fnUntraced(function* schedulesOf(
-  noteIds: readonly string[]
+  noteIds: readonly string[],
+  namedIds: readonly string[]
 ) {
   const { database } = yield* AgentStorage;
   const rows = yield* database.all<{ id: string; state: string }>(
     sql`SELECT schedule_id AS id, state FROM schedules
       WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)}))
-        OR schedule_id IN (SELECT schedule_id FROM schedule_open_loops WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})))`
+        OR schedule_id IN (SELECT schedule_id FROM schedule_open_loops WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})))
+        OR EXISTS (SELECT 1 FROM json_each(${idList(namedIds)}) AS named WHERE instr(schedules.text, named.value) > 0)`
   );
   return {
     scheduleIds: idsOf(rows, "id"),
@@ -140,6 +144,22 @@ const storeRowsOf = (rows: readonly ScannedRow[]) => {
     }));
 };
 
+const pickedStoreRows = Effect.fnUntraced(function* pickedStoreRows(
+  rows: readonly ScannedRow[],
+  picked: PickedIds
+) {
+  const byStore = new Map(
+    storeRowsOf(rows).map(({ store, rowIds }) => [store, new Set(rowIds)])
+  );
+  yield* keepOnlyPickedRows(byStore, picked);
+  return [...byStore.entries()]
+    .filter(([, rowIds]) => rowIds.size > 0)
+    .map(([store, rowIds]) => ({
+      store,
+      rowIds: [...rowIds].toSorted((first, second) => first - second),
+    }));
+});
+
 const turnsOf = (sourceTurns: readonly string[], rows: readonly ScannedRow[]) =>
   sorted([
     ...sourceTurns,
@@ -171,7 +191,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   if (noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
-  const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(noteIds);
+  const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(noteIds, [
+    ...noteIds,
+    ...profileEntryIds,
+  ]);
   const copies = yield* scanForIds({
     ids: [...noteIds, ...profileEntryIds, ...scheduleIds],
     previewEventIds,
@@ -221,6 +244,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     pendingApprovalIds: yield* openRowIdsOf(openApprovals, rows),
     pendingEventIds: yield* openRowIdsOf(openEvents, rows),
     turnEventIds,
-    storeRows: storeRowsOf(rows),
+    storeRows: yield* pickedStoreRows(rows, {
+      noteIds,
+      profileEntryIds,
+      scheduleIds,
+    }),
   } satisfies ForgetScope;
 });

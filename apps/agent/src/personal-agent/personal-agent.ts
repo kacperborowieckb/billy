@@ -12,6 +12,8 @@ import type {
 import { ownerCostLimitStatus } from "../cost-limit/cost-limit-status.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
+import { runOpenForgetSteps } from "../forget/forget-steps.ts";
+import type { ForgetStep } from "../forget/forget-steps.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import type { McpHubPort } from "../mcp/mcp-hub-contract.ts";
@@ -86,6 +88,8 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly turnTools: AgentTools = noTools;
 
+  protected readonly forgetSteps: readonly ForgetStep[] = [];
+
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;
 
   protected readonly mcpCatalog: McpCatalog = mcpCatalogFor(this.env);
@@ -112,6 +116,7 @@ export class PersonalAgent extends Agent<Env> {
         }),
         storedFormLimits: () => this.behavior,
         mcpCatalog: () => this.mcpCatalog,
+        forgetSteps: () => this.forgetSteps,
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
       })
@@ -250,6 +255,13 @@ export class PersonalAgent extends Agent<Env> {
           Effect.sync(() => {
             this.traceRetentionRetryNotBefore = retryNotBefore;
           })
+        )
+      )
+    );
+    await this.runtime.runPromise(
+      runOpenForgetSteps().pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("The open Forget steps did not run", cause)
         )
       )
     );

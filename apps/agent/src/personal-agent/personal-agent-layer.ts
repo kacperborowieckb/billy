@@ -3,7 +3,10 @@ import { Layer } from "effect";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
+import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
+import { ForgetSteps } from "../forget/forget-steps.ts";
+import type { ForgetStep } from "../forget/forget-steps.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -36,6 +39,7 @@ export interface AgentSettings {
   readonly storedFormLimits: () => StoredFormLimitValues;
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
+  readonly forgetSteps: () => readonly ForgetStep[];
 }
 
 export const personalAgentLayer = (
@@ -48,6 +52,7 @@ export const personalAgentLayer = (
     storedFormLimits,
     mcpCatalog,
     operatorClients,
+    forgetSteps,
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
@@ -56,8 +61,19 @@ export const personalAgentLayer = (
     burstWait,
     traceRetention,
   }).pipe(Layer.provide(journal));
+  const forgetPlans = ForgetPlans.layer.pipe(
+    Layer.provide(Layer.merge(journal, pendingApprovals))
+  );
+  const forgetSteppedLayer = ForgetSteps.layer(forgetSteps);
+  const forgetExecutor = ForgetExecutor.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(journal, schedules, forgetPlans, forgetSteppedLayer)
+    )
+  );
   return Layer.mergeAll(
     schedules,
+    forgetSteppedLayer,
+    forgetExecutor,
     Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),
@@ -65,9 +81,7 @@ export const personalAgentLayer = (
     OwnerPreferences.layer.pipe(Layer.provide(journal)),
     ProactiveMessages.layer.pipe(Layer.provide(journal)),
     pendingApprovals,
-    ForgetPlans.layer.pipe(
-      Layer.provide(Layer.merge(journal, pendingApprovals))
-    ),
+    forgetPlans,
     ProposalActionRuns.layer.pipe(Layer.provide(journal)),
     Conversation.layer,
     PrefixCacheSessions.layer,

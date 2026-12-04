@@ -1,0 +1,396 @@
+import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer } from "effect";
+
+import { Journal } from "../journal/journal.ts";
+import { ToolFailed } from "../model-gateway/tool-failed.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
+import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
+import { Schedules } from "../schedule/schedules.ts";
+import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
+import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
+import { decodeForgetPlan, sameForgetScope } from "./forget-plan.ts";
+import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
+import { ForgetPlans } from "./forget-plans.ts";
+import type { ForgetResult } from "./forget-result.ts";
+import { forgetScopeOf, ForgetScopeRefused } from "./forget-scope.ts";
+import { ForgetSteps } from "./forget-steps.ts";
+import { applyOrderOf, treatmentFor } from "./forget-treatments.ts";
+import { scanForTurns } from "./reference-scan.ts";
+
+export const planGoneMessage =
+  "The plan of this Forget is gone. Nothing was deleted. Tell the Owner that nothing was deleted, and ask what to forget.";
+
+export const planChangedMessage =
+  "The plan of this Forget does not match the tap. Nothing was deleted. Tell the Owner that nothing was deleted.";
+
+export const scopeGrewNotice =
+  "The set to forget grew after the preview, so nothing was deleted. Code made a new preview. The Owner gets it with an Approve and a Reject button after your reply. Say in one short line that the set grew and that nothing is deleted before the next tap. Never repeat the preview.";
+
+export const scopeGoneNotice =
+  "A Note or a Profile entry of the plan is gone, so nothing was deleted and no new preview exists. Tell the Owner in one short line. Ask what to forget.";
+
+export interface ForgetRequest {
+  readonly forgetId: string;
+  readonly planHash: string;
+  readonly pressEventId: string;
+  readonly toolCallId: string;
+}
+
+export interface StoreCount {
+  readonly store: string;
+  readonly treatment: string;
+  readonly rows: number;
+}
+
+interface Tombstone {
+  readonly request: ForgetRequest;
+  readonly approvalId: string;
+  readonly scope: ForgetScope;
+  readonly counts: readonly StoreCount[];
+  readonly openSteps: readonly string[];
+}
+
+const mergedRows = (
+  scope: ForgetScope,
+  previewRows: ForgetScope["storeRows"]
+) => {
+  const byStore = new Map<string, Set<number>>();
+  for (const { store, rowIds } of [...scope.storeRows, ...previewRows]) {
+    const known = byStore.get(store) ?? new Set<number>();
+    for (const rowId of rowIds) {
+      known.add(rowId);
+    }
+    byStore.set(store, known);
+  }
+  return byStore;
+};
+
+const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
+  const storage = yield* AgentStorage;
+  const { database } = storage;
+  const journal = yield* Journal;
+  const schedules = yield* Schedules;
+  const forgetPlansService = yield* ForgetPlans;
+  const forgetSteps = yield* ForgetSteps;
+
+  const planRowOf = Effect.fnUntraced(function* planRowOf(forgetId: string) {
+    const [row] = yield* database
+      .select()
+      .from(forgetPlans)
+      .where(eq(forgetPlans.forgetId, forgetId));
+    return row;
+  });
+
+  const previewRowsOf = Effect.fnUntraced(function* previewRowsOf(
+    plan: ForgetPlan
+  ) {
+    const rows = yield* scanForTurns({
+      ids: plan.previewEventIds,
+      previewEventIds: [],
+    });
+    const byStore = new Map<string, number[]>();
+    for (const { store, rowId } of rows) {
+      byStore.set(store, [...(byStore.get(store) ?? []), rowId]);
+    }
+    return [...byStore.entries()].map(([store, rowIds]) => ({ store, rowIds }));
+  });
+
+  const answeredEventIdsOf = Effect.fnUntraced(function* answeredEventIdsOf(
+    turnEventIds: readonly string[]
+  ) {
+    const rows = yield* database.all<{ id: string }>(
+      sql`SELECT json_extract(record, '$.eventId') AS id FROM journal_entries WHERE kind = 'AnsweredByTurn' AND json_extract(record, '$.turnEventId') IN (SELECT value FROM json_each(${JSON.stringify(turnEventIds)}))`
+    );
+    return rows.map(({ id }) => id);
+  });
+
+  const cancelOpenWork = Effect.fnUntraced(function* cancelOpenWork(
+    scope: ForgetScope
+  ) {
+    yield* database.run(
+      sql`UPDATE pending_approvals SET state = 'withdrawn' WHERE state IN ('draft', 'pending') AND pending_approval_id IN (SELECT value FROM json_each(${JSON.stringify(scope.pendingApprovalIds)}))`
+    );
+    yield* database.run(
+      sql`UPDATE inbox_events SET state = 'done' WHERE state = 'pending' AND event_id IN (SELECT value FROM json_each(${JSON.stringify(scope.pendingEventIds)}))`
+    );
+  });
+
+  const summaryRowsAmong = Effect.fnUntraced(function* summaryRowsAmong(
+    rowIds: readonly number[]
+  ) {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM conversation_messages WHERE kind = 'summary' AND rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)}))`
+    );
+    return counted?.total ?? 0;
+  });
+
+  const countOfTraceUses = Effect.fnUntraced(function* countOfTraceUses() {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM trace_request_part_uses`
+    );
+    return counted?.total ?? 0;
+  });
+
+  const applyTreatments = Effect.fnUntraced(function* applyTreatments(
+    plan: ForgetPlan,
+    scope: ForgetScope,
+    extraInboxRowIds: readonly number[]
+  ) {
+    const previewRows = yield* previewRowsOf(plan);
+    const byStore = mergedRows(scope, previewRows);
+    yield* keepOnlyPickedRows(byStore, scope);
+    const inbox = byStore.get("inbox_events") ?? new Set<number>();
+    for (const rowId of extraInboxRowIds) {
+      inbox.add(rowId);
+    }
+    byStore.set("inbox_events", inbox);
+    const forgottenIds = [
+      ...scope.noteIds,
+      ...scope.profileEntryIds,
+      ...scope.scheduleIds,
+      ...scope.pendingApprovalIds,
+    ];
+    const counts: StoreCount[] = [];
+    for (const store of applyOrderOf([...byStore.keys()])) {
+      const treated = treatmentFor(store);
+      const rowIds = [...(byStore.get(store) ?? [])].toSorted(
+        (first, second) => first - second
+      );
+      if (treated !== undefined && rowIds.length > 0) {
+        const summaries =
+          store === "conversation_messages"
+            ? yield* summaryRowsAmong(rowIds)
+            : 0;
+        yield* treated.apply({ rowIds, forgottenIds });
+        counts.push({
+          store,
+          treatment: treated.treatment,
+          rows: rowIds.length - summaries,
+        });
+        if (summaries > 0) {
+          counts.push({ store, treatment: "delete", rows: summaries });
+        }
+      }
+    }
+    return counts;
+  });
+
+  const inboxRowsOfAnsweredEvents = Effect.fnUntraced(
+    function* inboxRowsOfAnsweredEvents(turnEventIds: readonly string[]) {
+      const answered = yield* answeredEventIdsOf(turnEventIds);
+      const rows = yield* database.all<{ rowId: number }>(
+        sql`SELECT rowid AS rowId FROM inbox_events WHERE event_id IN (SELECT value FROM json_each(${JSON.stringify(answered)}))`
+      );
+      return rows.map(({ rowId }) => rowId);
+    }
+  );
+
+  const countedDeletion = Effect.fnUntraced(function* countedDeletion(
+    store: string,
+    where: SQL
+  ) {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM ${sql.raw(store)} WHERE ${where}`
+    );
+    yield* database.run(sql`DELETE FROM ${sql.raw(store)} WHERE ${where}`);
+    return { store, treatment: "delete", rows: counted?.total ?? 0 };
+  });
+
+  const removeLeftovers = Effect.fnUntraced(function* removeLeftovers(
+    forgetId: string,
+    scope: ForgetScope
+  ) {
+    const noteIds = JSON.stringify(scope.noteIds);
+    const planIds = JSON.stringify([
+      ...scope.noteIds,
+      ...scope.profileEntryIds,
+      ...scope.scheduleIds,
+    ]);
+    const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
+    const staleApprovals = yield* database.all<{ rowId: number }>(
+      sql`SELECT rowid AS rowId FROM pending_approvals WHERE pending_approval_id IN (SELECT pending_approval_id FROM forget_plans WHERE ${stalePlans})`
+    );
+    const redactApprovals = treatmentFor("pending_approvals");
+    if (redactApprovals !== undefined && staleApprovals.length > 0) {
+      yield* redactApprovals.apply({
+        rowIds: staleApprovals.map(({ rowId }) => rowId),
+        forgottenIds: [],
+      });
+    }
+    const removed = [
+      yield* countedDeletion("conversation_messages", sql`kind = 'summary'`),
+      yield* countedDeletion("mcp_read_ids", sql`event_id IS NULL`),
+      yield* countedDeletion(
+        "trace_request_parts",
+        sql`NOT EXISTS (SELECT 1 FROM trace_request_part_uses u WHERE u.kind = trace_request_parts.kind AND u.task = trace_request_parts.task AND u.hash = trace_request_parts.hash)`
+      ),
+      yield* countedDeletion(
+        "notes_fts",
+        sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
+      ),
+      yield* countedDeletion("forget_plans", stalePlans),
+    ];
+    yield* database.run(
+      sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`
+    );
+    return removed.filter(({ rows }) => rows > 0);
+  });
+
+  const writeTombstone = Effect.fnUntraced(function* writeTombstone({
+    request,
+    approvalId,
+    scope,
+    counts,
+    openSteps,
+  }: Tombstone) {
+    const forgottenAt = DateTime.formatIso(yield* DateTime.now);
+    yield* journal.append({
+      _tag: "Forgotten",
+      eventId: request.pressEventId,
+      forgetId: request.forgetId,
+      forgottenAt,
+      pendingApprovalId: approvalId,
+      storeCounts: counts,
+      noteIds: scope.noteIds,
+      profileEntryIds: scope.profileEntryIds,
+      scheduleIds: scope.scheduleIds,
+      openSteps,
+    });
+    for (const step of openSteps) {
+      yield* database
+        .insert(forgetRuns)
+        .values({ forgetId: request.forgetId, step, recordedAt: forgottenAt });
+    }
+  });
+
+  const forgetInOneTransaction = Effect.fnUntraced(
+    function* forgetInOneTransaction(
+      request: ForgetRequest,
+      plan: ForgetPlan,
+      approvalId: string
+    ) {
+      const { scope } = plan;
+      const turnEventIds = [...scope.turnEventIds, ...plan.previewEventIds];
+      const extraInbox = yield* inboxRowsOfAnsweredEvents(turnEventIds);
+      const openSteps = forgetSteps.steps.map(({ name }) => name);
+      yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
+      yield* cancelOpenWork(scope);
+      const usesBefore = yield* countOfTraceUses();
+      const treated = yield* applyTreatments(plan, scope, extraInbox);
+      yield* breakMainConversationPrefix(database, "stub_in_turn_before");
+      const leftovers = yield* removeLeftovers(request.forgetId, scope);
+      const traceUses = {
+        store: "trace_request_part_uses",
+        treatment: "delete",
+        rows: usesBefore - (yield* countOfTraceUses()),
+      };
+      const counts = [
+        ...treated,
+        ...leftovers,
+        ...(traceUses.rows > 0 ? [traceUses] : []),
+      ];
+      yield* writeTombstone({
+        request,
+        approvalId,
+        scope,
+        counts,
+        openSteps,
+      });
+      yield* closeForgetGuard();
+      return { counts, openSteps };
+    }
+  );
+
+  const previewAgain = Effect.fnUntraced(function* previewAgain(
+    request: ForgetRequest,
+    plan: ForgetPlan
+  ) {
+    const previewed = yield* forgetPlansService
+      .preview({
+        noteIds: plan.scope.noteIds,
+        profileEntryIds: plan.scope.profileEntryIds,
+        turnEventId: request.pressEventId,
+        toolCallId: request.toolCallId,
+        trustLevel: "owner",
+        continuesForgetId: request.forgetId,
+      })
+      .pipe(
+        Effect.map(({ pendingApprovalId }): ForgetResult => ({
+          status: "scope_grew",
+          pendingApprovalId,
+          notice: scopeGrewNotice,
+        })),
+        Effect.catchTag("ForgetScopeRefused", () =>
+          Effect.succeed<ForgetResult>({
+            status: "scope_gone",
+            notice: scopeGoneNotice,
+          })
+        )
+      );
+    return previewed;
+  });
+
+  const execute = (request: ForgetRequest) =>
+    database
+      .transaction(() =>
+        Effect.gen(function* executeEffect() {
+          const row = yield* planRowOf(request.forgetId);
+          if (row === undefined) {
+            return yield* new ToolFailed({ message: planGoneMessage });
+          }
+          if (row.planHash !== request.planHash) {
+            return yield* new ToolFailed({ message: planChangedMessage });
+          }
+          const plan = decodeForgetPlan(row.plan);
+          const rescanned = yield* forgetScopeOf({
+            noteIds: plan.scope.noteIds,
+            profileEntryIds: plan.scope.profileEntryIds,
+            previewEventIds: plan.previewEventIds,
+          }).pipe(
+            Effect.catchTag(
+              "ForgetScopeRefused",
+              (refused: ForgetScopeRefused) => Effect.succeed(refused)
+            )
+          );
+          if (rescanned instanceof ForgetScopeRefused) {
+            return yield* previewAgain(request, plan);
+          }
+          if (!(yield* sameForgetScope(plan.scope, rescanned))) {
+            return yield* previewAgain(request, plan);
+          }
+          const { openSteps } = yield* forgetInOneTransaction(
+            request,
+            plan,
+            row.pendingApprovalId
+          );
+          return {
+            status: "forgotten",
+            notes: plan.scope.noteIds.length,
+            profileEntries: plan.scope.profileEntryIds.length,
+            cancelledSchedules: plan.scope.cancelledScheduleIds.length,
+            cancelledApprovals: plan.scope.pendingApprovalIds.length,
+            cancelledEvents: plan.scope.pendingEventIds.length,
+            turns: plan.scope.turnEventIds.length,
+            openSteps: [...openSteps],
+          } satisfies ForgetResult;
+        }).pipe(Effect.provideService(AgentStorage, storage))
+      )
+      .pipe(
+        Effect.tap((result) =>
+          result.status === "forgotten"
+            ? schedules.rearmWithoutFailing
+            : Effect.void
+        )
+      );
+
+  return { execute };
+});
+
+export class ForgetExecutor extends Context.Service<
+  ForgetExecutor,
+  Effect.Success<typeof makeForgetExecutor>
+>()("ForgetExecutor") {
+  static readonly layer = Layer.effect(ForgetExecutor, makeForgetExecutor);
+}

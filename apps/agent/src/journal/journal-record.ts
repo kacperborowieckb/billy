@@ -322,6 +322,28 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: IdText,
     topic: OnboardingTopicSchema,
   },
+  Forgotten: {
+    eventId: IdText,
+    forgetId: IdText,
+    forgottenAt: TimeText,
+    pendingApprovalId: IdText,
+    storeCounts: Schema.Array(
+      Schema.Struct({
+        store: CodeText,
+        treatment: CodeText,
+        rows: Schema.Int,
+      })
+    ),
+    noteIds: Schema.Array(IdText),
+    profileEntryIds: Schema.Array(IdText),
+    scheduleIds: Schema.Array(IdText),
+    openSteps: Schema.Array(CodeText),
+  },
+  ForgetStepDone: {
+    eventId: IdText,
+    forgetId: IdText,
+    step: CodeText,
+  },
 });
 
 export type JournalRecord = typeof JournalRecordSchema.Type;
