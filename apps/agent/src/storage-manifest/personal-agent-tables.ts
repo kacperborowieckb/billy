@@ -275,10 +275,14 @@ const applicationTables: readonly StorageEntry[] = [
     "forget_runs",
     "Forget ids, step names, and times of the steps that a Forget has not finished"
   ),
-  bookkeeping(
-    "forget_plans",
-    "A Forget id, a Pending Approval id, a hash, and the ids and row numbers that a Forget Plan froze, with no title and no text"
-  ),
+  personalAgentTable("forget_plans", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A Forget id, a Pending Approval id, a hash, and the ids and row numbers that a Forget Plan froze, with no title and no text"
+    ),
+    forget: deleteRows("forget_id"),
+    export: exportNone("A frozen plan that the Forget removes when it runs"),
+  }),
 ];
 
 const agentsLibraryTableNames = [

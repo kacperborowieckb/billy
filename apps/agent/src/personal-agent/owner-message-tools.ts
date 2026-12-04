@@ -8,6 +8,7 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
 import {
   forgetPreviewTool,
@@ -101,6 +102,7 @@ export interface OwnerMessageToolServices extends Omit<
 > {
   readonly journal: Journal["Service"];
   readonly forgetPlans: ForgetPlans["Service"];
+  readonly forgetExecutor: ForgetExecutor["Service"];
   readonly profile: Profile["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
@@ -196,6 +198,7 @@ const callToolsOf = (
     webSearch,
     withdrawProposal,
     forgetPlans: _forgetPlans,
+    forgetExecutor: _forgetExecutor,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {

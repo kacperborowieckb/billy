@@ -32,6 +32,7 @@ export interface ForgetPreviewRequest {
   readonly turnEventId: string;
   readonly toolCallId: string;
   readonly trustLevel: TrustLevel;
+  readonly continuesForgetId?: string | undefined;
 }
 
 export interface ForgetPreviewed {
@@ -80,6 +81,14 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           pendingApprovalId: row.pendingApprovalId,
           state: row.state,
         };
+  });
+
+  const planOf = Effect.fnUntraced(function* planOf(forgetId: string) {
+    const [row] = yield* database
+      .select({ plan: forgetPlans.plan })
+      .from(forgetPlans)
+      .where(eq(forgetPlans.forgetId, forgetId));
+    return row === undefined ? undefined : decodeForgetPlan(row.plan);
   });
 
   const replaceOpenPlan = Effect.fnUntraced(function* replaceOpenPlan(
@@ -140,13 +149,19 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     turnEventId,
     toolCallId,
     trustLevel,
+    continuesForgetId,
   }: ForgetPreviewRequest) =>
     database.transaction(() =>
       Effect.gen(function* previewEffect() {
         const open = yield* openPlan();
-        const forgetId = open?.plan.forgetId ?? crypto.randomUUID();
+        const earlier =
+          open?.plan ??
+          (continuesForgetId === undefined
+            ? undefined
+            : yield* planOf(continuesForgetId));
+        const forgetId = earlier?.forgetId ?? crypto.randomUUID();
         const previewEventIds = [
-          ...new Set([...(open?.plan.previewEventIds ?? []), turnEventId]),
+          ...new Set([...(earlier?.previewEventIds ?? []), turnEventId]),
         ];
         const scope = yield* forgetScopeOf({
           noteIds,

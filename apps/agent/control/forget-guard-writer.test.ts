@@ -27,7 +27,7 @@ const sourceFilesIn = (directory: string): readonly string[] =>
   });
 
 const namesTheGuardTable = (source: string) =>
-  /forgetGuard\b|forget_guard\b/iu.test(source);
+  /\bforgetGuard\b|\bforget_guard\b/iu.test(source);
 
 const usesTheGuardWriter = (source: string) =>
   /forget-guard\.ts|\b(?:open|close)ForgetGuard\b/u.test(source);
@@ -54,6 +54,7 @@ describe("The detectors of the Forget guard test", () => {
     ).toBe(true);
     expect(usesTheGuardWriter("yield* closeForgetGuard()")).toBe(true);
     expect(usesTheGuardWriter("const notes = []")).toBe(false);
+    expect(namesTheGuardTable("yield* openForgetGuard(owner)")).toBe(false);
   });
 });
 

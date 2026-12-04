@@ -1,0 +1,350 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect } from "effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
+import type { NoteSource } from "../src/notes/note.ts";
+import { Notes } from "../src/notes/notes.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  fakeForgetSteps,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import {
+  addOwner,
+  pressUpdate,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
+
+const agentOf = (ownerId: string) =>
+  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+
+const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
+  ownerId: string,
+  query: string
+) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql.exec<Row>(query).toArray()
+  );
+
+const execute = async (ownerId: string, statements: readonly string[]) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) => {
+    for (const statement of statements) {
+      state.storage.sql.exec(statement);
+    }
+  });
+
+const sourceOf = (eventId: string): NoteSource => ({
+  eventId,
+  channel: "telegram",
+  conversationId: "1",
+  channelMessageId: eventId,
+  trustLevel: "owner",
+});
+
+const keepNote = async (ownerId: string, text: string, eventId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Notes.pipe(
+        Effect.flatMap((notes) =>
+          notes.capture({ text, source: sourceOf(eventId) })
+        )
+      )
+    )
+  );
+
+const noteIdOf = async (ownerId: string, text: string) => {
+  const [row] = await rowsOf<{ note_id: string }>(
+    ownerId,
+    `SELECT note_id FROM notes WHERE text = '${text}'`
+  );
+  return row?.note_id ?? "";
+};
+
+const conversationRow = (eventId: string, message: string, kind = "step") =>
+  `INSERT INTO conversation_messages (event_id, kind, message, trust_level, recorded_at) VALUES ('${eventId}', '${kind}', '${JSON.stringify({ role: "assistant", content: message }).replaceAll("'", "''")}', 'owner', '2026-12-01T10:00:00.000Z')`;
+
+const traceRow = (eventId: string, record: string) =>
+  `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', '2026-12-04T10:00:00.000Z', '${eventId}', 'model_replied', '${record}')`;
+
+const everyStoreText = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) => {
+    const { sql } = state.storage;
+    const tables = sql
+      .exec<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'notes_fts_%'"
+      )
+      .toArray();
+    return tables.flatMap(({ name }) =>
+      sql
+        .exec<Record<string, SqlStorageValue>>(`SELECT * FROM ${name}`)
+        .toArray()
+        .filter(
+          (row) => !(name === "journal_entries" && row.kind === "Forgotten")
+        )
+        .map((row) => `${name}: ${JSON.stringify(row)}`)
+    );
+  });
+
+const waitForReplies = (count: number) =>
+  vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
+    timeout: 10_000,
+  });
+
+const falconText = "Project Falcon budget is 40k";
+
+const seedFalcon = async (userId: number) => {
+  const ownerId = await addOwner(userId);
+  await keepNote(ownerId, falconText, "turn-capture");
+  await keepNote(ownerId, "Buy milk", "turn-milk");
+  const falcon = await noteIdOf(ownerId, falconText);
+  await execute(ownerId, [
+    conversationRow("turn-capture", "Remembered the Falcon budget"),
+    conversationRow("turn-read", `search_notes returned ${falcon}`),
+    conversationRow("turn-milk", "Remembered milk"),
+    conversationRow("turn-old", "An old summary of Falcon", "summary"),
+    traceRow("turn-read", `{"note":"${falcon}","text":"${falconText}"}`),
+    "INSERT INTO profile_entries (entry_id, owner_id, kind, text, source, source_event_id, added_at) VALUES ('entry-1', 'owner', 'fact', 'Allergic to peanuts', 'owner', 'turn-profile', '2026-12-01T10:00:00.000Z')",
+    `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-1', 'owner', 'send_text', 'owner', 'Falcon check', 'code', '${falcon}', '2099-12-10T09:00:00.000Z', 'active', 'turn-capture', 'k1', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
+    "INSERT INTO mcp_read_ids (catalog_id, result_id, event_id) VALUES ('notion', 'old-page', NULL), ('notion', 'new-page', 'turn-read')",
+    "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'oc1', 'Profile: Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
+  ]);
+  return { ownerId, falcon };
+};
+
+const previewAndGetApproval = async (
+  userId: number,
+  ownerId: string,
+  falcon: string
+) => {
+  scriptModel([
+    {
+      callTool: forgetPreviewToolName,
+      input: { noteIds: [falcon], profileEntryIds: ["entry-1"] },
+    },
+    { say: "Tap Approve to delete it." },
+    { say: "The set grew, a new preview waits." },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "Forget project Falcon" })
+  );
+  await waitForReplies(2);
+  const [approval] = await rowsOf<{
+    pending_approval_id: string;
+    channel_message_id: string;
+  }>(
+    ownerId,
+    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan'"
+  );
+  return {
+    pendingApprovalId: approval?.pending_approval_id ?? "",
+    messageId: Number(approval?.channel_message_id),
+  };
+};
+
+const tapApprove = (
+  userId: number,
+  approval: { pendingApprovalId: string; messageId: number }
+) =>
+  telegramWebhook(
+    pressUpdate({
+      fromUserId: userId,
+      data: `approve:${approval.pendingApprovalId}`,
+      messageId: approval.messageId,
+    })
+  );
+
+beforeEach(() => {
+  resetFakes();
+});
+
+afterEach(() => {
+  resetFakes();
+});
+
+describe("the Forget executor", () => {
+  it("leaves no store with a forgotten id or its text, writes the Tombstone, and answers with a reply that names what stays", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_001);
+    const approval = await previewAndGetApproval(300_001, ownerId, falcon);
+
+    await tapApprove(300_001, approval);
+    await waitForReplies(3);
+
+    const storedTexts = await everyStoreText(ownerId);
+    const stored = storedTexts.join("\n");
+    expect(stored).not.toContain(falcon);
+    expect(stored).not.toContain("Falcon");
+    expect(stored).not.toContain("peanuts");
+    expect(stored).not.toContain("schedule-1");
+    expect(stored).not.toContain("entry-1");
+    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(1);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM notes_fts WHERE notes_fts MATCH 'Falcon'"
+      )
+    ).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_guard")).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_plans")).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM schedules")).toHaveLength(0);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM conversation_messages WHERE kind = 'summary'"
+      )
+    ).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM mcp_read_ids")).toHaveLength(0);
+    const tombstones = await rowsOf<{ record: string }>(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'Forgotten'"
+    );
+    expect(tombstones).toHaveLength(1);
+    const [first] = tombstones;
+    const tombstone = JSON.parse(first?.record ?? "{}");
+    expect(tombstone.noteIds).toEqual([falcon]);
+    expect(tombstone.profileEntryIds).toEqual(["entry-1"]);
+    expect(tombstone.scheduleIds).toEqual(["schedule-1"]);
+    expect(tombstone.openSteps).toEqual([]);
+    const reply = fakeTelegram.sent.at(-1)?.body.text ?? "";
+    expect(reply).toContain("I deleted 1 Note and 1 Profile entry");
+    expect(reply).toContain("This stays:");
+    expect(reply).toContain("Telegram chat");
+    expect(reply).toContain("connected service");
+    expect(reply).toContain("Logs of the model provider");
+    expect(reply).toContain("Copies that hold no id");
+    expect(reply).not.toContain("everything");
+    const receipts = await rowsOf<{ message: string }>(
+      ownerId,
+      "SELECT message FROM conversation_messages WHERE kind = 'receipt'"
+    );
+    expect(receipts.map(({ message }) => message).join("")).toContain(
+      "I deleted 1 Note"
+    );
+    expect(fakeModel.doGenerateCalls).toHaveLength(2);
+  });
+
+  it("refuses with a new preview when the scope grew after the preview", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_002);
+    const approval = await previewAndGetApproval(300_002, ownerId, falcon);
+    await execute(ownerId, [
+      conversationRow("turn-later", `the Owner read ${falcon} again`),
+    ]);
+
+    await tapApprove(300_002, approval);
+    await waitForReplies(4);
+
+    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(2);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM journal_entries WHERE kind = 'Forgotten'"
+      )
+    ).toHaveLength(0);
+    const approvals = await rowsOf<{ state: string; kind: string }>(
+      ownerId,
+      "SELECT state, kind FROM pending_approvals ORDER BY position"
+    );
+    expect(approvals.map(({ kind }) => kind)).toEqual([
+      "forget_plan",
+      "forget_plan",
+    ]);
+    expect(approvals.at(-1)?.state).toBe("pending");
+    const plans = await rowsOf<{ plan: string }>(
+      ownerId,
+      "SELECT plan FROM forget_plans"
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]?.plan).toContain("turn-later");
+  });
+
+  it("cancels an open Approval that holds a forgotten id", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_003);
+    await execute(ownerId, [
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change')`,
+      conversationRow("turn-approval", "Falcon update asked"),
+    ]);
+    const approval = await previewAndGetApproval(300_003, ownerId, falcon);
+
+    await tapApprove(300_003, approval);
+    await waitForReplies(3);
+
+    const [open] = await rowsOf<{
+      state: string;
+      frozen_input: string;
+      summary: string;
+    }>(
+      ownerId,
+      "SELECT state, frozen_input, summary FROM pending_approvals WHERE pending_approval_id = 'open-approval'"
+    );
+    expect(open?.state).toBe("withdrawn");
+    expect(open?.frozen_input).toBe("{}");
+    expect(open?.summary).toBe("Forgotten");
+  }, 20_000);
+
+  it("redacts a Journal Entry with a fixed text and keeps its kind, ids, and times", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_004);
+    await execute(ownerId, [
+      `INSERT INTO journal_entries (owner_id, recorded_at, kind, event_id, record) VALUES ('owner', '2026-12-01T10:00:00.000Z', 'ReplyPlanned', 'turn-read', '{"_tag":"ReplyPlanned","eventId":"turn-read","text":"Your Falcon budget is 40k"}')`,
+    ]);
+    const approval = await previewAndGetApproval(300_004, ownerId, falcon);
+
+    await tapApprove(300_004, approval);
+    await waitForReplies(3);
+
+    const [entry] = await rowsOf<{
+      kind: string;
+      event_id: string;
+      recorded_at: string;
+      record: string;
+    }>(
+      ownerId,
+      "SELECT kind, event_id, recorded_at, record FROM journal_entries WHERE kind = 'ReplyPlanned' AND event_id = 'turn-read'"
+    );
+    expect(entry?.recorded_at).toBe("2026-12-01T10:00:00.000Z");
+    expect(JSON.parse(entry?.record ?? "{}")).toEqual({
+      _tag: "ReplyPlanned",
+      eventId: "turn-read",
+      text: "Forgotten",
+    });
+  });
+
+  it("keeps a step outside the Personal Agent open, tells the Owner, and closes it with ForgetStepDone after a retry", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_005);
+    let attempts = 0;
+    fakeForgetSteps.push({
+      name: "directory-copy",
+      run: () =>
+        Effect.suspend(() => {
+          attempts += 1;
+          return attempts === 1 ? Effect.fail("not yet") : Effect.void;
+        }),
+    });
+    const approval = await previewAndGetApproval(300_005, ownerId, falcon);
+
+    await tapApprove(300_005, approval);
+    await waitForReplies(3);
+
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain("directory-copy");
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
+    await runInDurableObject(await agentOf(ownerId), async (instance) => {
+      await instance.fireDueSchedules();
+    });
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
+    await runInDurableObject(await agentOf(ownerId), async (instance) => {
+      await instance.fireDueSchedules();
+    });
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(0);
+    const done = await rowsOf<{ record: string }>(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'ForgetStepDone'"
+    );
+    expect(done).toHaveLength(1);
+    expect(forgetStepRetryMinutes).toBeGreaterThan(0);
+  }, 20_000);
+});

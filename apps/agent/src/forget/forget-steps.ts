@@ -1,0 +1,101 @@
+import { and, asc, eq } from "drizzle-orm";
+import { Context, DateTime, Duration, Effect, Layer, Option } from "effect";
+
+import { Journal } from "../journal/journal.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { forgetRuns } from "../personal-agent/forget-schema.ts";
+
+export interface ForgetStep {
+  readonly name: string;
+  readonly run: (forgetId: string) => Effect.Effect<void, unknown>;
+}
+
+export const forgetStepRetryMinutes = 5;
+
+const retryInterval = { minutes: forgetStepRetryMinutes } as const;
+
+export class ForgetSteps extends Context.Service<
+  ForgetSteps,
+  { readonly steps: readonly ForgetStep[] }
+>()("ForgetSteps") {
+  static readonly layer = (stepsOf: () => readonly ForgetStep[]) =>
+    Layer.sync(ForgetSteps, () => ({
+      get steps() {
+        return stepsOf();
+      },
+    }));
+}
+
+type Database = AgentStorage["Service"]["database"];
+
+const openRunsIn = (database: Database) =>
+  database.select().from(forgetRuns).orderBy(asc(forgetRuns.recordedAt));
+
+export const forgetStepsAlarmAt = Effect.fnUntraced(
+  function* forgetStepsAlarmAt(database: Database) {
+    const [oldest] = yield* openRunsIn(database);
+    const recorded = Option.fromNullishOr(oldest).pipe(
+      Option.flatMap(({ recordedAt }) => DateTime.make(recordedAt))
+    );
+    if (Option.isNone(recorded)) {
+      return Option.none<DateTime.Utc>();
+    }
+    const now = yield* DateTime.now;
+    const retryMillis =
+      DateTime.toEpochMillis(DateTime.add(recorded.value, retryInterval)) -
+      DateTime.toEpochMillis(recorded.value);
+    const elapsed =
+      DateTime.toEpochMillis(now) - DateTime.toEpochMillis(recorded.value);
+    const attempts = Math.floor(elapsed / retryMillis) + 1;
+    return Option.some(
+      DateTime.addDuration(
+        recorded.value,
+        Duration.millis(attempts * retryMillis)
+      )
+    );
+  }
+);
+
+export const runOpenForgetSteps = Effect.fnUntraced(
+  function* runOpenForgetSteps() {
+    const { database } = yield* AgentStorage;
+    const journal = yield* Journal;
+    const { steps } = yield* ForgetSteps;
+    for (const { forgetId, step } of yield* openRunsIn(database)) {
+      const known = steps.find(({ name }) => name === step);
+      if (known === undefined) {
+        yield* Effect.logWarning("A Forget step has no code", { step });
+        continue;
+      }
+      const done = yield* known.run(forgetId).pipe(
+        Effect.as(true),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A Forget step failed and will run again", {
+            step,
+            cause,
+          }).pipe(Effect.as(false))
+        )
+      );
+      if (done) {
+        yield* database.transaction(() =>
+          Effect.gen(function* closeStep() {
+            yield* database
+              .delete(forgetRuns)
+              .where(
+                and(
+                  eq(forgetRuns.forgetId, forgetId),
+                  eq(forgetRuns.step, step)
+                )
+              );
+            yield* journal.append({
+              _tag: "ForgetStepDone",
+              eventId: forgetId,
+              forgetId,
+              step,
+            });
+          })
+        );
+      }
+    }
+  }
+);

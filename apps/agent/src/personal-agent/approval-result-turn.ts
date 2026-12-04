@@ -27,6 +27,7 @@ import {
 } from "../approval/proposal.ts";
 import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
+import { answerWithForgetReply } from "../forget/forget-reply.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -338,6 +339,14 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
 
 export const answerWithApprovalResult = Effect.fnUntraced(
   function* answerWithApprovalResult(result: ApprovalResult) {
+    if (
+      yield* answerWithForgetReply({
+        event: result.event,
+        approval: result.approval,
+      })
+    ) {
+      return;
+    }
     const actionRuns = yield* ProposalActionRuns;
     const input = approvalResultInput(
       result.approval,

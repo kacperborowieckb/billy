@@ -1,6 +1,6 @@
 # Storage and Forget
 
-The current rules for the storage manifest, which lists every store of the Personal Agent, the MCP Hub, and the Directory. The design of Forget is in [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). The manifest, the guard stores, and the Forget Plan are the first parts of it. The executor and the reply are a later ticket. Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/storage-manifest`.
+The current rules for the storage manifest, which lists every store of the Personal Agent, the MCP Hub, and the Directory. The design of Forget is in [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). The manifest, the guard stores, the Forget Plan, the executor, the Tombstone, and the reply are the parts of it. Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/storage-manifest`.
 
 ## The manifest
 
@@ -43,7 +43,25 @@ The current rules for the storage manifest, which lists every store of the Perso
 - **The caps.** The plan refuses more than 50 Notes and more than 200 Turns, and an id that is not stored. The model gets the reason and no Pending Approval exists.
 - **The plan.** The table `forget_plans` has one row for each Forget id: the Pending Approval id, the hash, and the frozen ids and row numbers for each store. The hash is the SHA-256 of the sorted scope. The Pending Approval has the kind `forget_plan`, the Risk Class `needsApproval`, the frozen input `forgetId` and `planHash`, and an expiry of 10 minutes. A new `forget_preview` call replaces an open plan: the Forget id stays, the old Pending Approval is withdrawn (a draft is deleted), and the plan keeps the Event ids of all its preview Turns.
 - **The preview.** Code writes it from stored data. It has the Note titles (first line, cut to 60 characters), the counts, the Schedules that it cancels, and the lines that say what stays. The model's text is never in it. It is the Owner Summary of the Pending Approval, and the model reads only a line with counts.
-- **A tap today.** The tool `forget_execute` does not exist yet. A tap on Approve matches the press, and the run fails with the reason that the tool is gone, so nothing is deleted. The executor comes with the next ticket.
+
+## The Forget executor
+
+- **The tap.** The tool `forget_execute` (`src/forget/forget-execute-tool.ts`) is in the tool set of an approved run only. The model never sees it. A tap on Approve runs it in Turn order, as the first work of the next Turn, so no model Turn runs at the same time. Its input is the frozen `forgetId` and `planHash`.
+- **The rescan.** The executor runs the expansion and the reference scan again from the picked ids, and skips the records of the preview Turns of its own Forget id. If the result differs from the plan (a Turn read a forgotten Note after the preview, or a picked item is gone), it deletes nothing. It makes a new preview for the same Forget id (`continuesForgetId`), and the Owner must tap again.
+- **One transaction.** `src/forget/forget-executor.ts` opens the guard, cancels the open work, applies each treatment, writes the Tombstone, and closes the guard in one `transactionSync`. An error rolls back the whole Forget.
+- **Cancel.** Each open Pending Approval that holds a forgotten id becomes `withdrawn`, and each pending Event becomes `done`. Then both are redacted. The Schedules of the plan are deleted, and the alarm is moved after the transaction.
+- **The treatments.** `src/forget/forget-treatments.ts` maps each store of the manifest with a treatment to code. A store with a treatment and no code fails `test/unit/forget-treatments.test.ts`. A `delete` removes the rows of the plan. A `redact` writes a Stub: the Conversation rows get the text "Forgotten", a Journal record gets "Forgotten" in each field marked `content` and "forgotten" in place of each forgotten id, an Event of the inbox and the Events that a redacted Turn answered lose their text, and a Pending Approval loses its summary, its frozen input, its question, its answer, and its result. Its kind and times stay.
+- **Also removed.** The Summary, each Owner Context Block version that holds a forgotten Profile entry, the Trace parts that no Trace uses any more, the rows of `mcp_read_ids` with no Event (they cannot be tied to a Turn), and the row of the plan in `forget_plans`.
+- **The Tombstone.** One Journal Entry `Forgotten` with the Forget id, the time, the Pending Approval id, the count of rows for each store and treatment, the ids of the deleted Notes, Profile entries, and Schedules, and the names of the steps that are still open. It holds no title, no text, and no Event id of a redacted Turn. Its `eventId` is the Event of the press.
+- **The reply.** Code writes it (`src/forget/forget-reply.ts`). It says by count what was deleted and cancelled, names each open step, and lists what stays: the Telegram chat, the data at a Connection, the logs of the model provider and of the search provider, and the copies with no id. It never says "everything". The Conversation gets one Receipt row for it and no undo item. If the executor did not forget (a new preview, or a failure), the model answers from the outcome.
+- **Steps outside the Personal Agent.** A `ForgetStep` (`src/forget/forget-steps.ts`) has a name and an idempotent run. The transaction writes one row of `forget_runs` for each step. The alarm runs the open steps again every 5 minutes (`forgetStepRetryMinutes`) until each one is done, and then appends the Journal Entry `ForgetStepDone` and removes the row. The Tombstone is never changed. No store outside the Personal Agent needs a step today, so the list of steps is empty. A new store of that kind adds its step in the same PR as its manifest entry.
+- **Tests.** `test/forget-executor.test.ts` proves, through the Edge, the Durable Object, the scripted model, and the fake Telegram API, that after a Forget no store holds a forgotten id or its text, the Tombstone exists, a new preview replaces a tap when the scope grew, the open work is cancelled, the Journal keeps its kind, ids, and times, and an open step is retried and closed.
+
+## Operator checklist
+
+The Operator records these settings after a deploy. A test cannot prove them.
+
+- **AI Gateway log setting.** Each model request sends `cf-aig-collect-log-payload: false`, and a test checks it. The gateway-level logging setting in the Cloudflare account is not checked by code. Look at it on the deployed account, record the value (logging off, or the retention time of the logs), and say so in the PR of a change of the gateway. A Forget cannot delete these logs. The reply names them as a thing that stays.
 
 ## Rules for new stores
 

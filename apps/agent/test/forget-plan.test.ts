@@ -32,12 +32,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { proactiveTools } from "../src/personal-agent/proactive-tools.ts";
 import { scheduledTaskTools } from "../src/personal-agent/scheduled-task-tools.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import {
-  addOwner,
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -477,48 +472,6 @@ describe("the Forget Plan", () => {
       );
       expect(toolResult).toContain("preview_waits_for_tap");
       expect(toolResult).not.toContain("Project Falcon budget is 40k");
-    });
-
-    it("matches the tap on Approve, and runs nothing while the executor does not exist", async () => {
-      const ownerId = await addOwner(200_012);
-      await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
-      const falcon = await noteIdOf(ownerId, "Project Falcon budget is 40k");
-      scriptModel([
-        {
-          callTool: forgetPreviewToolName,
-          input: { noteIds: [falcon], profileEntryIds: [] },
-        },
-        { say: "Tap Approve to delete it." },
-        { say: "It could not be deleted." },
-      ]);
-      await telegramWebhook(
-        textUpdate({ fromUserId: 200_012, text: "Forget project Falcon" })
-      );
-      await waitForReplies(2);
-      const [approval] = await approvalsOf(ownerId);
-      const [sent] = await rowsOf<{ channel_message_id: string }>(
-        ownerId,
-        "SELECT channel_message_id FROM pending_approvals"
-      );
-      const messageId = Number(sent?.channel_message_id);
-
-      await telegramWebhook(
-        pressUpdate({
-          fromUserId: 200_012,
-          data: `approve:${approval?.pending_approval_id}`,
-          messageId,
-        })
-      );
-
-      await vi.waitFor(
-        async () => {
-          const [answered] = await approvalsOf(ownerId);
-          expect(answered?.state).toBe("failed");
-        },
-        { timeout: 10_000 }
-      );
-      const notes = await rowsOf(ownerId, "SELECT * FROM notes");
-      expect(notes).toHaveLength(1);
     });
 
     it("returns the refusal text to the model for an unknown id", async () => {

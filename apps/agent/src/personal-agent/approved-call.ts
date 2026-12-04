@@ -7,6 +7,8 @@ import type {
   PendingApproval,
 } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { forgetExecuteTool } from "../forget/forget-execute-tool.ts";
+import { forgetExecuteToolName } from "../forget/forget-plans.ts";
 import { failureReasonOf } from "../mcp/mcp-failure.ts";
 import {
   toolNamed,
@@ -59,12 +61,19 @@ const mainConversationToolsWith = Effect.fnUntraced(
     burst: Option.Option<Burst>,
     eventId: string
   ) {
+    const services = yield* agentToolServices;
     return {
       ...tools,
       ...mainConversationTools(
         { burst, eventId, answeredBurst: Option.none() },
-        { ...(yield* agentToolServices), behavior }
+        { ...services, behavior }
       ),
+      [forgetExecuteToolName]: forgetExecuteTool({
+        forgetExecutor: services.forgetExecutor,
+        eventId,
+        progress: services.progress,
+        redactor: services.redactor,
+      }),
     } satisfies AgentTools;
   }
 );

@@ -1,6 +1,7 @@
 import { DateTime, Effect, Layer, Option, Context } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
+import { forgetStepsAlarmAt } from "../forget/forget-steps.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -83,9 +84,13 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     queries.earliestAlarmAt,
     Effect.suspend(() => burstAlarmAt(burstWait())),
     Effect.suspend(() => traceRetentionAlarmAt(database, traceRetention())),
+    Effect.suspend(() => forgetStepsAlarmAt(database)),
   ]).pipe(
-    Effect.map(([scheduleAt, burstAt, retentionAt]) =>
-      earlierOf(earlierOf(scheduleAt, burstAt), retentionAt)
+    Effect.map(([scheduleAt, burstAt, retentionAt, forgetStepsAt]) =>
+      earlierOf(
+        earlierOf(earlierOf(scheduleAt, burstAt), retentionAt),
+        forgetStepsAt
+      )
     ),
     Effect.flatMap((dueAt) => Effect.promise(() => clock.setAt(dueAt)))
   );
