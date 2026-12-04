@@ -1,12 +1,14 @@
 import { Effect, Option, Schema } from "effect";
 
 import { runLogged } from "../tracing/worker-logs.ts";
+import { hubKeyPrefixes } from "./hub-key-prefixes.ts";
 import type { LazyMcpClientManager } from "./lazy-mcp-client-manager.ts";
 import { within } from "./mcp-within.ts";
 
 const decodeIds = Schema.decodeUnknownOption(Schema.Array(Schema.String));
 
-const idsKey = (catalogId: string) => `sdk-servers:${catalogId}`;
+const idsKey = (catalogId: string) =>
+  `${hubKeyPrefixes.sdkServers}${catalogId}`;
 
 export const sdkIdOf = (catalogId: string, epoch: number) =>
   `${catalogId}:${epoch}`;

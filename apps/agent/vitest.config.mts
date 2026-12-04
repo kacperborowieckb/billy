@@ -2,6 +2,9 @@ import { builtinModules } from "node:module";
 
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+import { experimental_readRawConfig } from "wrangler";
+
+import { wranglerBindingNames } from "./test/wrangler-binding-names.ts";
 
 const testSecrets = {
   MCP_TEST_SERVER_URL: "https://mcp.test.example/mcp",
@@ -24,6 +27,10 @@ const directoryMigrations = await readD1Migrations({
   migrationsDir: "src/directory/migrations",
   migrationsPattern: "src/directory/migrations/*/migration.sql",
 });
+
+const bindingNames = wranglerBindingNames(
+  experimental_readRawConfig({ config: "./wrangler.jsonc" }).rawConfig
+);
 
 const isNodeBuiltin = (id: string) =>
   id.startsWith("node:") || builtinModules.includes(id);
@@ -67,7 +74,7 @@ export default defineConfig({
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
           setupFiles: ["./test/apply-migrations.ts"],
-          provide: { directoryMigrations },
+          provide: { directoryMigrations, bindingNames },
           deps: {
             optimizer: {
               ssr: {

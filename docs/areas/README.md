@@ -15,5 +15,6 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Schedules, the Brief, follow-ups, Proactive Messages, Outcomes | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
+| The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |
 
 The [decision records](../decisions/README.md) that stay live hold choices of stack, stores, and process. Archived records in [../decisions/archive](../decisions/archive/) keep the full history and reasons. Read them only for a reason that an area doc does not give.

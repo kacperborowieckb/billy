@@ -1,10 +1,12 @@
 import { Option, Schema } from "effect";
 
-export const pendingOAuthKeyPrefix = "oauth:";
+import { hubKeyPrefixes } from "./hub-key-prefixes.ts";
 
-export const usedProofKeyPrefix = "proof:";
+export const pendingOAuthKeyPrefix = hubKeyPrefixes.pendingOAuth;
 
-export const settledOAuthKeyPrefix = "settled:";
+export const usedProofKeyPrefix = hubKeyPrefixes.usedProof;
+
+export const settledOAuthKeyPrefix = hubKeyPrefixes.settledOAuth;
 
 export const SettledOAuthSchema = Schema.Struct({
   ownerId: Schema.String,
@@ -30,7 +32,7 @@ const decodeConnectionRecord = Schema.decodeUnknownOption(
 );
 
 export const connectionRecordKey = (catalogId: string) =>
-  `connection:${catalogId}`;
+  `${hubKeyPrefixes.connection}${catalogId}`;
 
 export type HubConnectionState = "ready" | "needs_sign_in";
 
@@ -41,7 +43,8 @@ export const hubConnectionStateOf = (
     ? "ready"
     : Option.getOrUndefined(decodeConnectionRecord(stored));
 
-export const lastErrorKey = (catalogId: string) => `last-error:${catalogId}`;
+export const lastErrorKey = (catalogId: string) =>
+  `${hubKeyPrefixes.lastError}${catalogId}`;
 
 export const McpLastErrorSchema = Schema.Struct({
   phase: Schema.Literals(["token_exchange", "connect", "refresh", "request"]),
@@ -66,9 +69,10 @@ export const lastErrorOf = (stored: unknown) =>
   Option.getOrUndefined(Schema.decodeUnknownOption(McpLastErrorSchema)(stored));
 
 export const latestExchangeKey = (catalogId: string) =>
-  `latest-exchange:${catalogId}`;
+  `${hubKeyPrefixes.latestExchange}${catalogId}`;
 
-export const removalMarkerKey = (catalogId: string) => `removing:${catalogId}`;
+export const removalMarkerKey = (catalogId: string) =>
+  `${hubKeyPrefixes.removalMarker}${catalogId}`;
 
 const decodeRemovalMarker = Schema.decodeUnknownOption(
   Schema.Literals(["pending", "revoked", "failed", "not_attempted"])
