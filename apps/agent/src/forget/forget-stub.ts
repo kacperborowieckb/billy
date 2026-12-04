@@ -1,9 +1,8 @@
-import { Option, Schema } from "effect";
+import { Predicate, Schema } from "effect";
 import type { SchemaAST } from "effect";
 
 import { journalFieldAnnotation } from "../journal/journal-field.ts";
 import { JournalRecordSchema } from "../journal/journal-record.ts";
-import { decodeServerQuestion } from "../mcp/mcp-server-question.ts";
 
 export const forgottenText = "Forgotten";
 
@@ -17,34 +16,22 @@ export const stubbedServerAnswer = JSON.stringify({ action: "decline" });
 
 export const stubbedFrozenInput = "{}";
 
-export const stubbedServerQuestionOf = (stored: string) =>
-  decodeServerQuestion(stored).pipe(
-    Option.map((question) =>
-      JSON.stringify({
-        catalogId: question.catalogId,
-        tool: question.tool,
-        serviceName: forgottenText,
-        form: {
-          inputKey: question.form.inputKey,
-          message: forgottenText,
-          field: question.form.field,
-          choices: question.form.choices.map((choice) => ({
-            ...choice,
-            label: forgottenText,
-          })),
-        },
-        sentArguments: {},
-        round: question.round,
-      })
-    ),
-    Option.getOrElse(() => stored)
-  );
+export const stubbedServerQuestion = JSON.stringify({
+  catalogId: forgottenId,
+  tool: forgottenId,
+  serviceName: forgottenText,
+  form: {
+    inputKey: forgottenId,
+    message: forgottenText,
+    field: forgottenId,
+    choices: [{ value: forgottenId, label: forgottenText }],
+  },
+  sentArguments: {},
+  round: 0,
+});
 
 const markOf = (ast: SchemaAST.AST) =>
   ast.annotations?.[journalFieldAnnotation];
-
-const isRecordOf = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const contentRedacted = (ast: SchemaAST.AST, value: unknown): unknown => {
   switch (ast._tag) {
@@ -54,7 +41,7 @@ const contentRedacted = (ast: SchemaAST.AST, value: unknown): unknown => {
         : value;
     }
     case "Objects": {
-      if (!isRecordOf(value)) {
+      if (!Predicate.isObject(value)) {
         return value;
       }
       const redacted = { ...value };
@@ -110,9 +97,6 @@ const scrubbedOf = (text: string, ids: readonly string[]) => {
   return scrubbed;
 };
 
-const idsScrubbed = (text: string, ids: readonly string[]) =>
-  scrubbedOf(text, ids);
-
 export const stubbedJournalRecord = (
   record: string,
   forgottenIds: readonly string[]
@@ -120,8 +104,10 @@ export const stubbedJournalRecord = (
   const parsed: unknown = Schema.decodeUnknownSync(
     Schema.fromJsonString(Schema.Unknown)
   )(record);
-  const member = isRecordOf(parsed) ? recordMemberOf(parsed._tag) : undefined;
+  const member = Predicate.isObject(parsed)
+    ? recordMemberOf(parsed._tag)
+    : undefined;
   const redacted =
     member === undefined ? parsed : contentRedacted(member, parsed);
-  return idsScrubbed(JSON.stringify(redacted), forgottenIds);
+  return scrubbedOf(JSON.stringify(redacted), forgottenIds);
 };
