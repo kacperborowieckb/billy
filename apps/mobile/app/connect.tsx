@@ -5,8 +5,8 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
-import { PressableScale } from "../src/chat/pressable-scale";
-import { bodyStyle, labelStyle } from "../src/lab/lab-card";
+import { NativeButton } from "../src/blocks/native-button";
+import { bodyStyle } from "../src/lab/lab-card";
 import { pairDevice } from "../src/pairing/pair-device";
 import { usePairing } from "../src/pairing/pairing-provider";
 import {
@@ -16,11 +16,13 @@ import {
 import { tokens, useColors } from "../src/theme/theme";
 
 const { space } = tokens;
-const scannerHeight = 280;
 
 const notAPairingLink = acceptsBareCode
   ? "This is not a pairing link or code. Check it and try again."
   : "This is not a pairing link. Paste the whole link that starts with billy://pair.";
+
+const notKept =
+  "The app could not keep the pairing on this iPhone. Ask for a new code and try again.";
 
 const pasteHint = acceptsBareCode
   ? "Paste the link or the code"
@@ -34,7 +36,7 @@ const Scanner = ({
   const colors = useColors();
   const [permission, requestPermission] = useCameraPermissions();
   const frame = {
-    height: scannerHeight,
+    aspectRatio: 1,
     borderRadius: tokens.radius["radius-lg"],
     overflow: "hidden" as const,
     backgroundColor: colors["surface-sunken"],
@@ -67,15 +69,14 @@ const Scanner = ({
       >
         Billy uses the camera only to read the QR code.
       </Text>
-      <PressableScale
-        label="Allow the camera"
-        onPress={() => {
-          requestPermission();
-        }}
-        style={{ marginTop: space["space-4"] }}
-      >
-        <Text style={labelStyle(colors.forest, "700")}>Allow the camera</Text>
-      </PressableScale>
+      <View style={{ marginTop: space["space-4"] }}>
+        <NativeButton
+          label="Allow the camera"
+          onPress={() => {
+            requestPermission();
+          }}
+        />
+      </View>
     </View>
   );
 };
@@ -111,12 +112,17 @@ export default function ConnectScreen() {
     setBusy(true);
     setProblem(null);
     const result = await pairDevice(target.value);
-    if (result.kind === "paired") {
-      await keepPairing(result.pairing);
+    const problemAfterPair =
+      result.kind === "paired"
+        ? await keepPairing(result.pairing)
+            .then(() => null)
+            .catch(() => notKept)
+        : result.message;
+    if (problemAfterPair === null) {
       router.replace("/");
       return;
     }
-    setProblem(result.message);
+    setProblem(problemAfterPair);
     busyRef.current = false;
     setBusy(false);
   };
@@ -155,22 +161,12 @@ export default function ConnectScreen() {
           },
         ]}
       />
-      <PressableScale
-        label="Connect"
+      <NativeButton
+        label={busy ? "Connecting…" : "Connect"}
+        prominent
         disabled={busy || pasted.trim() === ""}
         onPress={() => connect(pasted)}
-        style={{
-          minHeight: tokens.size["size-touch"],
-          borderRadius: tokens.radius["radius-pill"],
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.forest,
-        }}
-      >
-        <Text style={labelStyle(colors["on-forest"], "700")}>
-          {busy ? "Connecting…" : "Connect"}
-        </Text>
-      </PressableScale>
+      />
       {problem === null ? null : (
         <Text
           accessibilityLiveRegion="polite"

@@ -5,7 +5,7 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 ## The contract
 
 - **One package.** `packages/contracts` (`@repo/contracts`) holds the protocol between the app and the agent in Effect Schema: the pairing link, the pair request and its answer, the device authorization, and the socket frames. The agent and the app import it. There is no other schema library for the protocol.
-- **The pairing link.** `billy://pair?instance=<Instance URL>&code=<code>`. The Instance URL is an origin (`https://host` or `http://host:port`) with no path. The QR code holds the same link.
+- **The pairing link.** `billy://pair?instance=<Instance URL>&code=<code>`. The Instance URL is an origin with no path: `https`, or `http` only for this machine, a private network address (10/8, 172.16/12, 192.168/16), or a `.local` name, so that a code or a device secret never goes in clear text over the internet. A link with a bad percent escape reads as no link. The QR code holds the same link.
 - **The pairing code.** 20 characters of the lowercase Crockford base32 alphabet (100 bits).
 - **The device credential.** A Device id of 16 random bytes and a device secret of 32 random bytes (256 bits), both in base64url. The app sends both as `Authorization: Bearer <deviceId>.<secret>`.
 - **The socket frames.** The server sends `Connected` (with the Device id) when the socket opens and `Pong` for each `Ping`. A frame that does not decode closes the socket with code 1008.
@@ -20,7 +20,7 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 
 ## The device socket
 
-- **The route.** The app opens a WebSocket to `GET /app/socket` with the device authorization. The Edge reads the Device in the Directory, compares the hash of the presented secret with the stored hash in constant time, and forwards the upgrade to the Personal Agent of the Owner of that Device. A missing, wrong, or unknown credential, or the secret of another Device, answers 401. A request with no upgrade answers 426. A Device of a suspended Owner answers 403.
+- **The route.** The app opens a WebSocket to `GET /app/socket` with the device authorization. The Edge reads the Device from the primary Directory database (never a read replica, so a deleted Device or a suspended Owner cannot connect from a stale copy), compares the hash of the presented secret with the stored hash in constant time, and forwards the upgrade to the Personal Agent of the Owner of that Device. A missing, wrong, or unknown credential, or the secret of another Device, answers 401. A request with no upgrade answers 426. A Device of a suspended Owner answers 403.
 - **One Owner.** The Edge takes the Owner Id only from the Device row. An `app:` Channel Identity resolves only to the Owner of its Device.
 - **The Personal Agent.** `PersonalAgent` uses the hibernating WebSockets of the `agents` SDK. The Edge sets the header `X-Billy-Device-Id` and removes the authorization; only Worker code can reach the Durable Object. The socket gets the tag `device:<deviceId>`, so a later revoke can close the sockets of one Device. The SDK sends no protocol message (identity, state, MCP list) on this socket, and the socket is read-only for the SDK state.
 - **The app.** The chat header shows "Connecting…", "Connected" (after the `Connected` frame), or "Offline, trying again". The app opens the socket again after 2 seconds, and doubles the wait up to 30 seconds.
@@ -28,7 +28,7 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 ## Abuse limits
 
 - **Two Rate Limiting bindings.** `PAIRING_RATE_LIMIT` (10 attempts in 60 seconds) and `DEVICE_SOCKET_RATE_LIMIT` (30 connects in 60 seconds).
-- **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address and for its Device id, also when the secret is wrong. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
+- **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address and for its Device id, also when the secret is wrong. A connect carries no code, so the Device id is its second key. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
 - **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `bad_device_secret`, or `owner_not_active`.
 - The Cloudflare limits count for each location, not globally. They stop guessing, not a distributed attack.
 

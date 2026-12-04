@@ -55,11 +55,36 @@ test("a link with a bad code, a URL with a path, or another scheme reads as noth
     "billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=SHORT",
     "billy://pair?instance=https%3A%2F%2Fbilly.example.com%2Fpath&code=0123456789abcdefghjk",
     "billy://pair?instance=javascript%3Aalert(1)&code=0123456789abcdefghjk",
+    "billy://pair?instance=http%3A%2F%2Fbilly.example.com&code=0123456789abcdefghjk",
+    "billy://pair?instance=%E0%A4%A&code=0123456789abcdefghjk",
     "https://billy.example.com/pair?code=0123456789abcdefghjk",
     "0123456789abcdefghjk",
   ]) {
     assert.equal(Option.isNone(pairingTargetOfLink(link)), true, link);
   }
+});
+
+test("an http Instance URL is allowed only on this machine or a private network", () => {
+  const decode = Schema.decodeUnknownOption(InstanceUrlSchema);
+
+  for (const local of [
+    "http://localhost:8787",
+    "http://127.0.0.1:8787",
+    "http://192.168.1.20:8787",
+    "http://10.0.0.5",
+    "http://172.20.1.2:8787",
+    "http://studio.local:8787",
+  ]) {
+    assert.equal(Option.isSome(decode(local)), true, local);
+  }
+  for (const remote of [
+    "http://billy.example.com",
+    "http://8.8.8.8",
+    "http://172.32.0.1",
+  ]) {
+    assert.equal(Option.isNone(decode(remote)), true, remote);
+  }
+  assert.equal(Option.isSome(decode("https://billy.example.com")), true);
 });
 
 test("a pair request needs a valid code and a device name of 1 to 64 characters", () => {

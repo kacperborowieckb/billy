@@ -52,8 +52,7 @@ export const deviceCredentialOfAuthorization = Schema.decodeUnknownOption(
 
 export const PairingSchema = Schema.Struct({
   instanceUrl: InstanceUrlSchema,
-  deviceId: DeviceIdSchema,
-  deviceSecret: DeviceSecretSchema,
+  ...DeviceCredentialSchema.fields,
 });
 
 export type Pairing = typeof PairingSchema.Type;

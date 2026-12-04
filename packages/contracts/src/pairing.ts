@@ -19,8 +19,19 @@ export const PairingCodeSchema = Schema.String.pipe(
 
 export type PairingCode = typeof PairingCodeSchema.Type;
 
+const secureOrigin = /^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/u;
+
+const localOrigin =
+  /^http:\/\/(?:localhost|127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[A-Za-z0-9-]+\.local)(?::\d{1,5})?$/u;
+
 export const InstanceUrlSchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/u)),
+  Schema.check(
+    Schema.makeFilter((url: string) =>
+      secureOrigin.test(url) || localOrigin.test(url)
+        ? undefined
+        : "an https origin, or an http origin on this machine or a private network"
+    )
+  ),
   Schema.brand("InstanceUrl")
 );
 
@@ -38,10 +49,18 @@ const pairingLinkPrefix = "billy://pair?";
 const pairingLinkPattern =
   /^billy:\/\/pair\?instance=(?<instance>[^&]+)&code=(?<code>[^&]+)$/u;
 
+const decodedOrEmpty = (component: string) => {
+  try {
+    return decodeURIComponent(component);
+  } catch {
+    return "";
+  }
+};
+
 const linkPartsOf = (link: string) => {
   const groups = pairingLinkPattern.exec(link)?.groups;
   return {
-    instanceUrl: decodeURIComponent(groups?.instance ?? ""),
+    instanceUrl: decodedOrEmpty(groups?.instance ?? ""),
     code: groups?.code ?? "",
   };
 };

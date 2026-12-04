@@ -25,10 +25,17 @@ const refusePairing = (status: number, refusal: PairRefusal["refusal"]) =>
 const clientAddressOf = (request: Request) =>
   request.headers.get("CF-Connecting-IP") ?? "unknown";
 
-const isWithinLimit = (limiter: RateLimit, key: string) =>
-  Effect.promise(() => limiter.limit({ key })).pipe(
-    Effect.map(({ success }) => success)
-  );
+const isOverLimit = Effect.fnUntraced(function* isOverLimit(
+  limiter: RateLimit,
+  key: string,
+  startedAt: number
+) {
+  const { success } = yield* Effect.promise(() => limiter.limit({ key }));
+  if (!success) {
+    yield* recordRefusal("rate_limited", undefined, startedAt);
+  }
+  return !success;
+});
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -70,8 +77,9 @@ export const handlePairDevice = Effect.fnUntraced(function* handlePairDevice(
 ) {
   const startedAt = yield* Clock.currentTimeMillis;
   const limiter = env.PAIRING_RATE_LIMIT;
-  if (!(yield* isWithinLimit(limiter, `ip:${clientAddressOf(request)}`))) {
-    yield* recordRefusal("rate_limited", undefined, startedAt);
+  if (
+    yield* isOverLimit(limiter, `ip:${clientAddressOf(request)}`, startedAt)
+  ) {
     return refusePairing(429, "too_many_attempts");
   }
   const body = yield* Effect.tryPromise(() => request.json<unknown>()).pipe(
@@ -82,8 +90,7 @@ export const handlePairDevice = Effect.fnUntraced(function* handlePairDevice(
     return refusePairing(400, "invalid_request");
   }
   const codeHash = yield* sha256Hex(body.value.code);
-  if (!(yield* isWithinLimit(limiter, `code:${codeHash}`))) {
-    yield* recordRefusal("rate_limited", undefined, startedAt);
+  if (yield* isOverLimit(limiter, `code:${codeHash}`, startedAt)) {
     return refusePairing(429, "too_many_attempts");
   }
   const credential = yield* newDeviceCredential;
@@ -118,8 +125,9 @@ export const handleDeviceSocket = Effect.fnUntraced(
       return new Response("Open a WebSocket.", { status: 426 });
     }
     const limiter = env.DEVICE_SOCKET_RATE_LIMIT;
-    if (!(yield* isWithinLimit(limiter, `ip:${clientAddressOf(request)}`))) {
-      yield* recordRefusal("rate_limited", undefined, startedAt);
+    if (
+      yield* isOverLimit(limiter, `ip:${clientAddressOf(request)}`, startedAt)
+    ) {
       return new Response(null, { status: 429 });
     }
     const credential = deviceCredentialOfAuthorization(
@@ -130,8 +138,7 @@ export const handleDeviceSocket = Effect.fnUntraced(
       return new Response(null, { status: 401 });
     }
     const { deviceId, deviceSecret } = credential.value;
-    if (!(yield* isWithinLimit(limiter, `device:${deviceId}`))) {
-      yield* recordRefusal("rate_limited", undefined, startedAt);
+    if (yield* isOverLimit(limiter, `device:${deviceId}`, startedAt)) {
       return new Response(null, { status: 429 });
     }
     const directory = yield* Directory;

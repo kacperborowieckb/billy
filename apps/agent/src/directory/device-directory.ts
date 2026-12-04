@@ -1,5 +1,5 @@
 import type { DeviceId } from "@repo/contracts/pairing";
-import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, like, lte, sql } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
@@ -128,13 +128,10 @@ export const deviceDirectory = (database: D1Database) => {
   const findDevice = Effect.fnUntraced(function* findDevice(
     deviceId: DeviceId
   ) {
-    const replicaDevice = yield* findDeviceIn(
-      database.withSession("first-unconstrained"),
+    const device: DeviceRecord | undefined = yield* findDeviceIn(
+      database.withSession("first-primary"),
       deviceId
     );
-    const device: DeviceRecord | undefined =
-      replicaDevice ??
-      (yield* findDeviceIn(database.withSession("first-primary"), deviceId));
     return Option.fromNullishOr(device);
   });
 
@@ -142,19 +139,13 @@ export const deviceDirectory = (database: D1Database) => {
     ownerId: OwnerId
   ) {
     const db = yield* openDatabase(database.withSession("first-primary"));
-    const deviceIdentities = db
-      .select({
-        channelIdentity: sql<string>`${deviceIdentityPrefix} || ${devices.deviceId}`,
-      })
-      .from(devices)
-      .where(eq(devices.ownerId, ownerId));
     yield* runBatch(db, [
       db
         .delete(channelIdentities)
         .where(
           and(
             eq(channelIdentities.ownerId, ownerId),
-            inArray(channelIdentities.channelIdentity, deviceIdentities)
+            like(channelIdentities.channelIdentity, `${deviceIdentityPrefix}%`)
           )
         ),
       db.delete(devices).where(eq(devices.ownerId, ownerId)),
