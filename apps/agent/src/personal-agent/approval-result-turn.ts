@@ -339,14 +339,6 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
 
 export const answerWithApprovalResult = Effect.fnUntraced(
   function* answerWithApprovalResult(result: ApprovalResult) {
-    if (
-      yield* answerWithForgetReply({
-        event: result.event,
-        approval: result.approval,
-      })
-    ) {
-      return;
-    }
     const actionRuns = yield* ProposalActionRuns;
     const input = approvalResultInput(
       result.approval,
@@ -356,7 +348,14 @@ export const answerWithApprovalResult = Effect.fnUntraced(
       result.event,
       approvalResultRecovery(result.approval, input)
     );
-    if (settled === "unanswered") {
+    if (settled !== "unanswered") {
+      return;
+    }
+    const answeredByCode = yield* answerWithForgetReply({
+      event: result.event,
+      approval: result.approval,
+    });
+    if (!answeredByCode) {
       yield* runResultTurn(result, input);
     }
   }
