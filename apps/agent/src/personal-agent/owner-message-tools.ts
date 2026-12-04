@@ -33,6 +33,11 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
+import {
+  connectPhoneTool,
+  connectPhoneToolName,
+} from "../pairing/connect-phone-tool.ts";
+import type { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   proactiveMessageBudgetTool,
@@ -111,6 +116,7 @@ export interface OwnerMessageToolServices extends Omit<
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
+  readonly pairingButtons: PairingButtons["Service"];
   readonly mcp: Omit<
     McpToolServices,
     "behavior" | "journal" | "ownerTimeZone" | "progress" | "redactor"
@@ -317,6 +323,7 @@ const callToolsOf = (
       mcpServices,
       eventId
     ),
+    [connectPhoneToolName]: connectPhoneTool(noteServices, eventId),
     [searchWebToolName]: searchWebTool(
       { webSearch, journal, behavior, progress, redactor },
       eventId
@@ -331,6 +338,7 @@ const callToolsOf = (
 const offerableToolsOf = ({
   [undoReceiptItemToolName]: _undo,
   [endOnboardingTopicToolName]: _endTopic,
+  [connectPhoneToolName]: _connectPhone,
   ...tools
 }: AgentTools): AgentTools => tools;
 

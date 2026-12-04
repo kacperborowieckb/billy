@@ -53,6 +53,7 @@ export const refusalReasons = [
   "owner_not_active",
   "bad_device_secret",
   "pairing_code_refused",
+  "owner_proof_refused",
   "rate_limited",
 ] as const;
 

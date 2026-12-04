@@ -25,6 +25,17 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 - **The device secret.** The Edge makes it. The Directory stores only its SHA-256 hash (`devices.secret_hash`). The secret has 256 random bits, so a fast hash is enough. The app keeps the Instance URL, the Device id, and the secret in the iOS Keychain (`expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`).
 - **The Instance URL in the app.** The app takes it from the link. The app config `extra.hostedInstanceUrl` is the default for a bare code. It is empty until the hosted product exists, so the app accepts only a whole link now.
 
+## Pairing from Telegram
+
+- **The tool.** When the Owner asks Billy to connect a phone, the model calls `connect_phone` (Risk Class `read`). It is offered in Owner message Turns and never in a Proposal. It changes nothing. It stores a request for the Turn (`pairing_button_requests`, the Event id only).
+- **The button.** After the reply of the Turn is confirmed, code takes the request and sends a "Connect your phone" button through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/app/connect`. The link holds no Owner data. If the button cannot be sent, code sends a text that asks the Owner to ask again. A failed or unconfirmed reply sends no button. The model never writes a link or a code.
+- **GET shows, POST makes.** `GET /app/connect` checks the Telegram login data in the same way as the MCP consent page: the HMAC-SHA256 signature with the key SHA-256(bot token), an `auth_date` not older than 10 minutes and not more than a minute in the future, and a Telegram user id that is the Channel Identity of an active Owner in the primary Directory database. It shows a page with a "Show the pairing code" button and makes no code. The POST repeats the login fields and checks them again, with no cookie.
+- **One login, one code.** The POST makes a pairing code for the Owner of the login, with the same rules as the CLI code: 10 minutes, one use, only the SHA-256 hash in `pairing_codes`. In the same D1 batch, the Directory adds the code only when the SHA-256 hash of the login `hash` (lowercase) is not in `used_owner_proofs`, and records it there for 11 minutes. A second POST with the same login gets no code. A new code also deletes the expired codes and the expired login proofs.
+- **The page.** It shows the pairing link `billy://pair?instance=<Instance URL>&code=<code>` as a QR code (inline SVG, quiet zone of 4 modules) for a phone that scans it on a computer, and as an "Open in Billy" link for the iPhone with the app. The Instance URL is the origin of the request; an origin that the contract refuses makes no code. The pages are `no-store`, send no referrer, and cannot be framed.
+- **A forwarded button.** A `login_url` button proves the Telegram account that presses it. A login of another Telegram account that is not an Owner gets no code. A login of another Owner gets a code only for that Owner, never for the Owner who forwarded the button.
+- **Refusals.** A login that fails a check, a suspended Owner, and a used login answer 403 with one error page and make no code. Each writes the Operator metric `refused` with `owner_proof_refused`.
+- **The app.** The app opens `billy://pair?instance=…&code=…` at the route `pair`. With no pairing, it goes to Connect to Billy, which pairs with the link at once. After a failed pair, the screen shows a button that tries the link again. A paired app ignores the link and opens the chat. Expo Go does not open `billy://` links, so the link needs a development build; the QR code works in Expo Go.
+
 ## The device socket
 
 - **The route.** The app opens a WebSocket to `GET /app/socket` with the device authorization. The Edge reads the Device from the primary Directory database (never a read replica, so a deleted Device or a suspended Owner cannot connect from a stale copy), compares the hash of the presented secret with the stored hash in constant time, and forwards the upgrade to the Personal Agent of the Owner of that Device. A missing, wrong, or unknown credential, or the secret of another Device, answers 401. A request with no upgrade answers 426. A Device of a suspended Owner answers 403.
@@ -35,19 +46,21 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 ## Abuse limits
 
 - **Two Rate Limiting bindings.** `PAIRING_RATE_LIMIT` (10 attempts in 60 seconds) and `DEVICE_SOCKET_RATE_LIMIT` (30 connects in 60 seconds).
+- **The Connect your phone page.** A POST counts in `PAIRING_RATE_LIMIT` for its IP address before the login check, and for its Owner (`owner:<ownerId>`) after the login check. A POST over a limit answers 429 and makes no code. A GET makes nothing and has no limit.
 - **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address before the secret check, and for its Device id only after the secret check passes. A connect carries no code, so the Device id is its second key. Wrong secrets for a Device id therefore count only against their IP addresses and cannot lock out the real Device. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
-- **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `bad_device_secret`, or `owner_not_active`.
+- **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `owner_proof_refused`, `bad_device_secret`, or `owner_not_active`.
 - The Cloudflare limits count for each location, not globally. They stop guessing, not a distributed attack.
 
 ## Forget
 
 - The tables `devices` and `pairing_codes` are in the storage manifest with the treatment `delete` by `owner_id`. A Forget of picked items has no id in these rows and does not touch them.
-- `Directory.forgetDevices` deletes the Devices of an Owner, their `app:` Channel Identities, and the open pairing codes. Forget-me for the account calls it. Forget-me itself is not built yet ([decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md)).
+- The table `used_owner_proofs` is in the storage manifest with the treatment `delete` by `owner_id`. The Personal Agent table `pairing_button_requests` holds only Event ids and is kept.
+- `Directory.forgetDevices` deletes the Devices of an Owner, their `app:` Channel Identities, the open pairing codes, and the used login proofs. Forget-me for the account calls it. Forget-me itself is not built yet ([decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md)).
 - The rate limit bindings are manifest entries with the treatment `keep`: their counters end after 60 seconds.
 
 ## Deploy
 
-The Directory migration `20261204180757_devices` adds the two tables. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change.
+The Directory migration `20261204180757_devices` adds the two tables, and `20261204204218_used_owner_proofs` adds `used_owner_proofs`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change.
 
 ## Why
 

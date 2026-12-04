@@ -68,6 +68,11 @@ const makeDirectory = (database: D1Database) => {
       return Option.fromNullishOr(owner);
     });
 
+  const findOwnerOnPrimary = (channelIdentity: ChannelIdentity) =>
+    findOwnerIn(database.withSession("first-primary"), channelIdentity).pipe(
+      Effect.map(Option.fromNullishOr)
+    );
+
   const hasOwner = Effect.fnUntraced(function* hasOwner(ownerId: OwnerId) {
     const db = yield* openDatabase(database.withSession("first-primary"));
     const rows = yield* db
@@ -119,6 +124,7 @@ const makeDirectory = (database: D1Database) => {
 
   return {
     findOwner,
+    findOwnerOnPrimary,
     hasOwner,
     addOwner,
     registrationState,

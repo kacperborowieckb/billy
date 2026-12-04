@@ -1,5 +1,5 @@
 import type { DeviceId } from "@repo/contracts/pairing";
-import { and, eq, gt, like, lte, sql } from "drizzle-orm";
+import { and, eq, gt, like, lte, notExists, sql } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
@@ -9,6 +9,7 @@ import {
   devices,
   owners,
   pairingCodes,
+  usedOwnerProofs,
 } from "./directory-schema.ts";
 import type { ownerStatuses } from "./directory-schema.ts";
 import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
@@ -18,6 +19,11 @@ export interface NewPairingCode {
   readonly codeHash: string;
   readonly now: string;
   readonly expiresAt: string;
+}
+
+export interface ProvenPairingCode extends NewPairingCode {
+  readonly proofHash: string;
+  readonly proofExpiresAt: string;
 }
 
 export interface NewDevice {
@@ -58,6 +64,54 @@ export const deviceDirectory = (database: D1Database) => {
       db.insert(pairingCodes).values({ codeHash, ownerId, expiresAt }),
     ]).pipe(Effect.mapError(unavailable));
   });
+
+  const addPairingCodeForProof = Effect.fnUntraced(
+    function* addPairingCodeForProof({
+      ownerId,
+      codeHash,
+      now,
+      expiresAt,
+      proofHash,
+      proofExpiresAt,
+    }: ProvenPairingCode) {
+      const db = yield* openDatabase(database.withSession("first-primary"));
+      const insertCode = db.insert(pairingCodes).select(
+        db
+          .select({
+            codeHash: sql<string>`${codeHash}`.as("code_hash"),
+            ownerId: sql<OwnerId>`${ownerId}`.as("owner_id"),
+            expiresAt: sql<string>`${expiresAt}`.as("expires_at"),
+          })
+          .from(owners)
+          .where(
+            and(
+              eq(owners.ownerId, ownerId),
+              notExists(
+                db
+                  .select({ proofHash: usedOwnerProofs.proofHash })
+                  .from(usedOwnerProofs)
+                  .where(eq(usedOwnerProofs.proofHash, proofHash))
+              )
+            )
+          )
+      );
+      yield* runBatch(db, [
+        db.delete(usedOwnerProofs).where(lte(usedOwnerProofs.expiresAt, now)),
+        db.delete(pairingCodes).where(lte(pairingCodes.expiresAt, now)),
+        insertCode,
+        db
+          .insert(usedOwnerProofs)
+          .values({ proofHash, ownerId, expiresAt: proofExpiresAt })
+          .onConflictDoNothing(),
+      ]).pipe(Effect.mapError(unavailable));
+      const added = yield* db
+        .select({ codeHash: pairingCodes.codeHash })
+        .from(pairingCodes)
+        .where(eq(pairingCodes.codeHash, codeHash))
+        .pipe(Effect.mapError(unavailable));
+      return added.length > 0;
+    }
+  );
 
   const pairDevice = Effect.fnUntraced(function* pairDevice({
     codeHash,
@@ -139,8 +193,15 @@ export const deviceDirectory = (database: D1Database) => {
         ),
       db.delete(devices).where(eq(devices.ownerId, ownerId)),
       db.delete(pairingCodes).where(eq(pairingCodes.ownerId, ownerId)),
+      db.delete(usedOwnerProofs).where(eq(usedOwnerProofs.ownerId, ownerId)),
     ]).pipe(Effect.mapError(unavailable));
   });
 
-  return { addPairingCode, pairDevice, findDevice, forgetDevices };
+  return {
+    addPairingCode,
+    addPairingCodeForProof,
+    pairDevice,
+    findDevice,
+    forgetDevices,
+  };
 };

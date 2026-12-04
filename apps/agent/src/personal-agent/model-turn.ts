@@ -5,6 +5,7 @@ import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import { sendPairingButton } from "../pairing/pairing-button.ts";
 import {
   everyChange,
   savedUnaskedAndNotDone,
@@ -292,14 +293,16 @@ export const runModelTurn = <Failure, Requirements>({
     const text = preparation.lateText(
       callReview.shownText(redactor.redact(outcome.reply.text))
     );
+    const replyTo = kind.replyTo ?? event;
     const delivery = yield* deliverTurnOutcome({
       event,
       text,
       drafts: decided.drafts,
       reaction: decided.reaction,
-      replyTo: kind.replyTo ?? event,
+      replyTo,
     });
-    yield* sendConnectButtons(event, kind.replyTo ?? event, delivery._tag);
+    yield* sendConnectButtons(event, replyTo, delivery._tag);
+    yield* sendPairingButton(event, replyTo, delivery._tag);
     if (delivery._tag === "Failed") {
       yield* finished(steps, unanswered);
       if (kind.tracesSendFailure === true) {

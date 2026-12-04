@@ -16,6 +16,7 @@ With no pairing, the app opens the Connect to Billy screen. To pair with a local
 - The camera permission text shows.
 - A scan of the QR code pairs, and a paste of the link pairs.
 - A used or a wrong code shows its message, and "Try the scanned code again" shows after a failed scan.
+- In a development build, an "Open in Billy" link from the Connect your phone page opens the app and pairs. A used link shows its message and "Try the link again". A paired app opens the chat and ignores the link. Expo Go does not open `billy://` links.
 - The line under the navigation bar of the chat shows "Connected".
 - When the Worker stops, the line shows "Offline, trying again". When the Worker runs again, it shows "Connected".
 - After the app restarts, it opens the chat with no new pairing.

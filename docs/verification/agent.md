@@ -81,6 +81,14 @@
   - Each `app:` Channel Identity resolves only to its own Owner Id.
   - 40 connects with a wrong secret for a Device id, from many IP addresses, answer 401, and the real Device still connects. The 31st connect of one Device with its right secret answers 429.
   - `Directory.forgetDevices` deletes the Devices, their `app:` identities, and the open codes of one Owner, the Device can no longer connect, and the Telegram identity and the Devices of another Owner stay.
+- `test/phone-pairing.test.ts` proves Pairing from Telegram through the real Edge, D1, the rate limit binding, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md#pairing-from-telegram)):
+  - A call of `connect_phone` gives a Telegram `login_url` button "Connect your phone" to `/app/connect` after the reply. With no call, no button comes.
+  - A GET with a good login shows the page and makes no code.
+  - A POST shows a QR code and an Open in Billy link whose Instance URL is the origin of the request. Its code is valid for 10 minutes, is stored only as a hash, and pairs a Device to the Owner of the login. The code works once, and a code after its expiry pairs nothing.
+  - One login gives one code: a second POST with the same login, also with the `hash` in uppercase, answers 403.
+  - The login of a Telegram account that is not an Owner gets 403 and no code for the Owner of the button. The login of another Owner gets a code that pairs only to that Owner. A wrong signature, a login older than 10 minutes, and a suspended Owner get 403.
+  - The 11th POST from one IP address, and the 11th POST for one Owner from many IP addresses, answer 429 and make no code.
+  - `Directory.forgetDevices` also deletes the used login proofs of the Owner.
 - `control/device-pairing.test.ts` checks that the CLI output holds the pairing link, the code, and a QR code (with a quiet zone of 4 modules), and that `--instance-url` accepts only an origin.
 - Manual check on an iPhone:
   1. Run `pnpm control dev --lan`.
@@ -89,6 +97,14 @@
   4. Start the app in Expo Go with `pnpm --filter @repo/mobile start`.
   5. Scan the QR code on the Connect to Billy screen.
   6. Expected result: the line under the navigation bar of the chat shows "Connected".
+- Manual check of Pairing from Telegram on an iPhone. It needs a deployed Instance with an HTTPS Edge, `EDGE_PUBLIC_URL`, and the BotFather `/setdomain` for the Edge domain:
+  1. In Telegram, ask Billy to connect your phone.
+  2. Expected result: a "Connect your phone" button comes after the reply.
+  3. On a computer with Telegram, tap the button, then tap "Show the pairing code".
+  4. Scan the QR code on the Connect to Billy screen of the app.
+  5. Expected result: the line under the navigation bar of the chat shows "Connected".
+  6. In a development build of the app with no pairing, repeat steps 1 to 3 on the iPhone, and tap "Open in Billy".
+  7. Expected result: the app opens, pairs, and shows "Connected".
 
 ## Traces and Operator metrics
 

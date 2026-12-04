@@ -11,6 +11,7 @@ import { OwnerIdSchema } from "../owner-id.ts";
 import { deviceIdHeader } from "../personal-agent/device-socket.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { clientAddressOf, isOverLimit } from "./client-limits.ts";
 import { newDeviceCredential, newPairingCode } from "./device-credentials.ts";
 import { AddPairingCodeRequestSchema } from "./operator-contract.ts";
 import type { PairingCodeResponse } from "./operator-contract.ts";
@@ -21,21 +22,6 @@ const json = (status: number, body: unknown) => Response.json(body, { status });
 
 const refusePairing = (status: number, refusal: PairRefusal["refusal"]) =>
   json(status, { refusal } satisfies PairRefusal);
-
-const clientAddressOf = (request: Request) =>
-  request.headers.get("CF-Connecting-IP") ?? "unknown";
-
-const isOverLimit = Effect.fnUntraced(function* isOverLimit(
-  limiter: RateLimit,
-  key: string,
-  startedAt: number
-) {
-  const { success } = yield* Effect.promise(() => limiter.limit({ key }));
-  if (!success) {
-    yield* recordRefusal("rate_limited", undefined, startedAt);
-  }
-  return !success;
-});
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 

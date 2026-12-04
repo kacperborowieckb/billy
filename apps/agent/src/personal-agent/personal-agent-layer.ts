@@ -14,6 +14,7 @@ import type { OperatorClients } from "../mcp/mcp-operator-clients.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
@@ -88,6 +89,7 @@ export const personalAgentLayer = (
     StoredFormLimits.layer(storedFormLimits),
     OwnerChannelConversation.layer,
     McpConnections.layer(mcpCatalog, operatorClients),
+    PairingButtons.layer,
     TurnProgress.layer,
     ChangeUndos.layer,
     OwnerCostLimits.layer,

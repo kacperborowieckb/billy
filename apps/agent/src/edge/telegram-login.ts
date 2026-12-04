@@ -12,6 +12,21 @@ const hex = (bytes: ArrayBuffer) =>
 
 const unsignedFields = new Set(["hash", "c", "r"]);
 
+export const loginParamsOf = (request: Request) =>
+  request.method === "POST"
+    ? Effect.tryPromise(() => request.formData()).pipe(
+        Effect.map(
+          (form) =>
+            new URLSearchParams(
+              [...form.entries()].flatMap(([name, value]) =>
+                typeof value === "string" ? [[name, value]] : []
+              )
+            )
+        ),
+        Effect.orElseSucceed(() => new URLSearchParams())
+      )
+    : Effect.succeed(new URLSearchParams(new URL(request.url).search));
+
 export const loginFieldsOf = (params: URLSearchParams) =>
   [...params.entries()].filter(([name]) => !unsignedFields.has(name));
 
