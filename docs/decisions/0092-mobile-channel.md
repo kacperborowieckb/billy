@@ -6,7 +6,7 @@ Date: 2026-12-04
 
 This record answers [#578](https://github.com/kacperborowieckb/billy/issues/578). The ticket is [#580](https://github.com/kacperborowieckb/billy/issues/580). The repository owner and an agent made the decisions together on 2026-12-04.
 
-It changes one sentence of the Channels section of [0004](0004-owners-and-channels.md): "The Owner chooses Telegram or the mobile app." After this record, one Owner can use Telegram and the mobile app at the same time. All other rules of 0004 stay in force: one Personal Agent for each Owner, the Directory maps Channel Identities to Owner Ids, and there is no web app for Owners.
+It changes one sentence of the Channels section of [0004](0004-owners-and-channels.md): "The Owner chooses Telegram or the mobile app." After this record, one Owner can use Telegram and the mobile app at the same time. All other rules of 0004 stay in force. For example, each Owner has one Personal Agent, and there is no web app for Owners.
 
 The work is iOS only. The tickets under #578 build it in steps. Until a step is built, its rules below are accepted but not true in code. Each step updates its [area doc](../areas/README.md) when its rules become true.
 
@@ -19,9 +19,9 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 - **A Burst holds the messages of one Channel.** A message from the other Channel never causes a Restart. It waits and starts its own Burst after the current Turn sends.
 - **An Owner Channel Conversation for each Channel.** The one record becomes one record for each Channel.
 - **Several Devices.** Each Device has its own Channel Identity `app:<deviceId>`, so that the Owner can revoke one Device. All Devices of an Owner share one app conversation: an answer shows on each Device.
-- **Primary Channel.** An Owner Preference that names the Channel for Proactive Messages, the Brief, Reminders, and check-ins. The default is Telegram. A setting in the app changes it, and the setting is enabled only when the Device has a working push token. When APNs says that the token is not valid, the Primary Channel goes back to Telegram (when the Owner has Telegram), and Billy says so there. An Owner with no Telegram keeps these messages in the Display transcript.
+- **Primary Channel.** An Owner Preference that names the Channel for Proactive Messages, the Brief, Reminders, and check-ins. The default is Telegram. A setting in the app changes it, and the setting is enabled only when the Device has a working push token. When APNs says that the token is not valid and the Owner has Telegram, the Primary Channel goes back to Telegram. Billy says so there. An Owner with no Telegram keeps these messages in the Display transcript.
 - **Reactions.** The app uses the same list of allowed reactions as Telegram, so the model sees one `reactionChoices`.
-- **Channel parity.** One Channel contract test suite runs every function of the `Channel` contract against the Telegram adapter and the Mobile adapter, so that no function exists in one Channel only.
+- **Channel parity.** One Channel contract test suite runs every function of the `Channel` contract against both adapters. Then no function exists in one Channel only.
 - **Trust Level.** A message from a paired Device is `owner`. Version 1 has no forward or share input. A later share extension gives `untrusted` text, like `forwardOrigin` in Telegram.
 
 ### Transport and contracts
@@ -35,7 +35,7 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 - **A separate store, not the Conversation.** The Display transcript holds what the Owner saw in all Channels: Owner messages, texts, reactions, Approval messages with their state, and documents. Each item has its Channel, a server id, and a cursor. Compaction never shortens it. An edit of an Approval message changes its item, and the app shows the item again.
 - **Delivery in the app.** A send to the Mobile Channel is confirmed when its item is stored in the Display transcript. The socket frame and the push only tell the app to sync.
 - **Start.** The Display transcript is empty when it is deployed. There is no backfill from the Conversation. The app shows "Earlier messages are in Telegram" at the top.
-- **Size.** No retention limit. A text message is about 1 KB, so a very active Owner adds about 20 to 40 MB in a year, far below the storage limit of a Durable Object. Files go to R2, with a reference in the Display transcript.
+- **Size.** No retention limit. A text message is about 1 KB. A very active Owner adds about 20 to 40 MB in a year, far below the storage limit of a Durable Object. Files go to R2, with a reference in the Display transcript.
 - **Sync.** The app gets the newest page, and older pages when the Owner scrolls, by cursor, from an index.
 - **Offline.** The app keeps an outbox for messages that the Owner writes offline. The app sends them when the phone connects again. Each one keeps its client message id, so it arrives once. After a reconnect, the app syncs every item it missed. While the app is open, a new message shows live with an in-app banner. When the Owner opens the chat, an "unread" line marks the first new message.
 - **Phone cache.** The app keeps a recent window (about 3 months) in `expo-sqlite`, so that the history shows offline. Forget, revoke, and unpair clear it.
@@ -50,7 +50,7 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 - **Instance URL.** The App Store app has the hosted Edge URL as its default. A self-host Instance gives its URL in the QR code or the link.
 - **Abuse limits.** Rate limits on pairing attempts and on socket connects, for each IP address and each code.
 - **Device management.** The settings of the app list the Devices, revoke one, or unpair this Device. For a lost phone, Billy in Telegram sends an Owner proof link to an Edge page "Your devices" with Revoke buttons. The Operator CLI can also revoke. No model tool revokes a Device. A revoke closes the open socket of that Device.
-- **Owner proof link in the app.** The app opens the Edge page (for example MCP consent) in an auth session (`expo-web-browser`) with a token that is valid for about 2 minutes and is signed for its Device. It does not use a Telegram login.
+- **Owner proof link in the app.** The app opens the Edge page (for example MCP consent) in an auth session (`expo-web-browser`). It sends a token that is signed for its Device and is valid for about 2 minutes. It does not use a Telegram login.
 
 ### Push
 
@@ -61,7 +61,7 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 ### The hosted product
 
 - The app has real users on the hosted Instance, not only self-host Operators. Each rule above holds for the App Store app. Each rule also holds for many hosted Owners.
-- **One bundle id.** The APNs key belongs to the App Store app, so the hosted Instance can push to it. How a self-host Instance pushes to the App Store app (a relay on the hosted side, or its own app build) is open, and the push ticket decides it.
+- **One bundle id.** The APNs key belongs to the App Store app, so the hosted Instance can push to it. How a self-host Instance pushes to the App Store app is open: a relay on the hosted side, or its own app build. The push ticket decides it.
 - Sign-up in the app (for example Sign in with Apple) comes with the hosted product, in Phase 5 of [#565](https://github.com/kacperborowieckb/billy/issues/565). It gives a device secret with no Telegram and no Operator. Hosted Owners with only the app are known future work. On a self-host Instance, an Owner with no Telegram pairs with a code from the Operator CLI now.
 
 ### Code layout

@@ -23,7 +23,7 @@ The MVP does not build sign-up, billing, hosted onboarding, or a Telegram bot sh
 
 ### Channels
 
-Telegram is the only Channel in the MVP. The target Channel is a native mobile app with chat as the main screen and settings. The sentence "The Owner chooses Telegram or the mobile app." is superseded by [0092](0092-mobile-channel.md): one Owner can use Telegram and the mobile app at the same time. Both are Channel adapters around one send action.
+Telegram is the only Channel in the MVP. The target Channel is a native mobile app with chat as the main screen and settings. [0092](0092-mobile-channel.md) supersedes the sentence "The Owner chooses Telegram or the mobile app." One Owner can use Telegram and the mobile app at the same time. Both are Channel adapters around one send action.
 
 There is no web app for Owners. A web site exists only for marketing.
 
