@@ -1,15 +1,23 @@
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
+import {
+  fakeConnectPhoneMessage,
+  isFakeConnectPhoneMessage,
+} from "./fake-connect-phone.ts";
 
 export const fakeConnectPrefix = "connect: ";
 
 export const isFakeConnectMessage = (ownerText: string) =>
-  ownerText.startsWith(fakeConnectPrefix);
+  ownerText.startsWith(fakeConnectPrefix) ||
+  isFakeConnectPhoneMessage(ownerText);
 
 export const fakeConnectMessage = (
   ownerText: string,
   toolResult: string | undefined
-) =>
-  toolResult === undefined
+) => {
+  if (isFakeConnectPhoneMessage(ownerText)) {
+    return fakeConnectPhoneMessage(toolResult);
+  }
+  return toolResult === undefined
     ? {
         role: "assistant",
         content: null,
@@ -27,3 +35,4 @@ export const fakeConnectMessage = (
         ],
       }
     : { role: "assistant", content: `Connect result: ${toolResult}` };
+};

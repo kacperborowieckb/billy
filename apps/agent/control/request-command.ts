@@ -73,6 +73,18 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    pairPhone: Flag.Boolean("pair-phone").pipe(
+      Flag.withDescription(
+        "Set EDGE_PUBLIC_URL, then follow the Connect your phone button through the Edge: sign a Telegram login of the Owner, open /app/connect, ask for the code twice with the same login, and pair a Device with the code from the page twice. Use it with the message 'connect phone'."
+      ),
+      Flag.withDefault(false)
+    ),
+    pairPhonePage: Flag.String("pair-phone-page").pipe(
+      Flag.withDescription(
+        "With --pair-phone, write the HTML of the pairing code page to this file."
+      ),
+      Flag.optional
+    ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
         "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
@@ -126,6 +138,8 @@ export const request = Command.make(
     mcp,
     mcpReworded,
     approve,
+    pairPhone,
+    pairPhonePage,
     expireApprovals,
     costLimit,
     historyTokens,
@@ -144,6 +158,8 @@ export const request = Command.make(
       traces,
       reviewAnswers: review.map(scriptedReviewOf),
       approve,
+      pairPhone,
+      pairPhonePage: Option.getOrUndefined(pairPhonePage),
       expireApprovals,
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,

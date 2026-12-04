@@ -33,10 +33,8 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
-import {
-  connectPhoneTool,
-  connectPhoneToolName,
-} from "../pairing/connect-phone-tool.ts";
+import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
+import { connectPhoneTool } from "../pairing/connect-phone-tool.ts";
 import type { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {

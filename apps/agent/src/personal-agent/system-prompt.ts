@@ -27,7 +27,7 @@ import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { endOnboardingTopicToolName } from "../onboarding/end-onboarding-topic-tool.ts";
-import { connectPhoneToolName } from "../pairing/connect-phone-tool.ts";
+import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import {
   identityPresetKeys,
   identityPresetTexts,

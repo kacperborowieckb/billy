@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceIdentityOf } from "../src/directory/device-directory.ts";
 import { Directory } from "../src/directory/directory.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { connectPhoneToolName } from "../src/pairing/connect-phone-tool.ts";
+import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";

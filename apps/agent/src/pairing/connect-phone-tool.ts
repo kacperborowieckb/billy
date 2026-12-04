@@ -3,9 +3,8 @@ import { Effect } from "effect";
 import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { connectPhoneToolName } from "./connect-phone-tool-name.ts";
 import type { PairingButtons } from "./pairing-buttons.ts";
-
-export const connectPhoneToolName = "connect_phone";
 
 export interface ConnectPhoneToolServices extends Omit<
   RecordedToolServices,
