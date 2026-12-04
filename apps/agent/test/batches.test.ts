@@ -262,7 +262,11 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
   });
 
   it("makes a second Batch with its own buttons for the eleventh call and hides no call", async () => {
-    const { ownerId, approvals } = await askForBatch(8903, pageCalls(11), 2);
+    const { ownerId, approvals } = await askForBatch(
+      3_890_003,
+      pageCalls(11),
+      2
+    );
 
     expect(approvals.map(({ kind }) => kind).toSorted()).toEqual([
       "approval",
@@ -303,30 +307,30 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     ]);
 
     let sentBefore = fakeTelegram.sent.length;
-    await tap(8903, "approve", batch);
+    await tap(3_890_003, "approve", batch);
     await waitForSentAfter(sentBefore);
     expect(titles()).toEqual(
       Array.from({ length: 10 }, (_, index) => `Page ${index + 1}`)
     );
-    await tap(8903, "approve", batch);
+    await tap(3_890_003, "approve", batch);
     await vi.waitFor(() =>
       expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(alreadyAnsweredNotice)
     );
     expect(fakeMcpServer.calls).toHaveLength(10);
 
     sentBefore = fakeTelegram.sent.length;
-    await tap(8903, "approve", single);
+    await tap(3_890_003, "approve", single);
     await waitForSentAfter(sentBefore);
     expect(titles().at(-1)).toBe("Page 11");
     expect(fakeMcpServer.calls).toHaveLength(11);
   });
 
   it("sends every call with its full arguments on Details", async () => {
-    const { approvals } = await askForBatch(8905, pageCalls(3));
+    const { approvals } = await askForBatch(3_890_005, pageCalls(3));
     const [batch] = approvals;
 
     await press(
-      8905,
+      3_890_005,
       `details:${batch?.pending_approval_id}`,
       Number(batch?.channel_message_id)
     );
@@ -349,14 +353,14 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
   });
 
   it("rejects the whole Batch with no call, no reply Turn, and closed buttons, and a later Approve runs nothing", async () => {
-    const { ownerId, approvals } = await askForBatch(8906, pageCalls(3));
+    const { ownerId, approvals } = await askForBatch(3_890_006, pageCalls(3));
     const [batch] = approvals;
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
     const sentBefore = fakeTelegram.sent.length;
 
-    await tap(8906, "reject", batch as StoredApproval);
+    await tap(3_890_006, "reject", batch as StoredApproval);
     await vi.waitFor(() => expect(fakeTelegram.edits).toHaveLength(1));
-    await tap(8906, "approve", batch as StoredApproval);
+    await tap(3_890_006, "approve", batch as StoredApproval);
     await vi.waitFor(() =>
       expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(alreadyAnsweredNotice)
     );
@@ -373,14 +377,14 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
   });
 
   it("runs nothing on a tap after the Batch expired", async () => {
-    const { ownerId, approvals } = await askForBatch(8907, pageCalls(2));
+    const { ownerId, approvals } = await askForBatch(3_890_007, pageCalls(2));
     const [batch] = approvals;
     await rowsOf(
       ownerId,
       "UPDATE pending_approvals SET expires_at = '2000-01-01T00:00:00.000Z'"
     );
 
-    await tap(8907, "approve", batch as StoredApproval);
+    await tap(3_890_007, "approve", batch as StoredApproval);
     await vi.waitFor(() =>
       expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(expiredNotice)
     );
@@ -390,7 +394,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
   });
 
   it("gives the Batch the earliest expiry of its calls", async () => {
-    const ownerId = await ownerWithConnection(8908);
+    const ownerId = await ownerWithConnection(3_890_008);
     const expiries = await runInDurableObject(
       await agentOf(ownerId),
       (instance) =>
@@ -446,7 +450,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
   });
 
   it("deletes the Batch drafts of a Turn that fails to send", async () => {
-    const ownerId = await ownerWithConnection(8909);
+    const ownerId = await ownerWithConnection(3_890_009);
     const left = await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
         Effect.gen(function* droppedEffect() {
@@ -567,7 +571,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
   it.each([
     {
       name: "fails",
-      userId: 8910,
+      userId: 3_890_010,
       tool: "failing_write",
       state: "failed",
       label: "Failed",
@@ -575,7 +579,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     },
     {
       name: "has a live definition that changed",
-      userId: 8911,
+      userId: 3_890_011,
       tool: "trash_page",
       changed: true,
       state: "failed",
@@ -584,7 +588,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     },
     {
       name: "is not confirmed",
-      userId: 8912,
+      userId: 3_890_012,
       tool: "slow_write",
       state: "unconfirmed",
       label: "Not confirmed",
@@ -592,7 +596,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     },
     {
       name: "gets a Server Question",
-      userId: 8913,
+      userId: 3_890_013,
       tool: "trash_page",
       state: "asked",
       label: "The service asks",
@@ -636,7 +640,10 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     fakeMcpServer.answerWith((called) =>
       called === "create_page" ? textResult("Created") : undefined
     );
-    const { ownerId, batch, tapAll } = await batchOfThree(8914, "slow_write");
+    const { ownerId, batch, tapAll } = await batchOfThree(
+      3_890_014,
+      "slow_write"
+    );
     await tapAll();
     await vi.waitFor(() => expect(fakeMcpServer.calls).toHaveLength(2));
     expect(await runStatesOf(ownerId)).toEqual(["executed", "started"]);
@@ -672,7 +679,7 @@ const askingSearch = (called: string) =>
 describe("a run that mixes a Batch with other waiting parts", () => {
   it("joins only the calls that wait for the Owner and leaves the others with their own parts", async () => {
     fakeMcpServer.answerWith(askingSearch);
-    const ownerId = await ownerWithConnection(8920);
+    const ownerId = await ownerWithConnection(3_890_020);
     scriptModel([
       {
         callTools: [
@@ -699,7 +706,7 @@ describe("a run that mixes a Batch with other waiting parts", () => {
       { say: "These wait for you." },
     ]);
 
-    await say(8920, "do these", 0);
+    await say(3_890_020, "do these", 0);
     const rows = await pendingBatches(ownerId, 3);
 
     expect(rows.map(({ kind }) => kind).toSorted()).toEqual([
@@ -800,7 +807,7 @@ const profileFactCall = (text: string) => ({
 
 describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
   it("runs a call that the reviewer allowed at once, and joins the two calls that it sent to the Owner with their reasons in Details only", async () => {
-    const userId = 8930;
+    const userId = 3_890_030;
     const { ownerId, batch } = await askUntrustedBatch(userId);
 
     expect(batch.kind).toBe("batch");
@@ -837,7 +844,7 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
   });
 
   it("names only the id, the tool, and the status of each call of an untrusted Batch to the model", async () => {
-    const userId = 8931;
+    const userId = 3_890_031;
     const { ownerId, batch } = await askUntrustedBatch(userId);
     const id = batch.pending_approval_id;
     scriptModel([{ say: "Nothing new." }]);
@@ -875,7 +882,7 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
 
 describe("withdrawal of a Batch", { timeout: 30_000 }, () => {
   it("withdraws a pending Batch after a text answer, runs nothing, and a later tap runs nothing", async () => {
-    const userId = 8940;
+    const userId = 3_890_040;
     const { ownerId, approvals } = await askForBatch(userId, pageCalls(3));
     const [batch] = approvals;
     const id = batch?.pending_approval_id ?? "";
@@ -914,7 +921,7 @@ describe("withdrawal of a Batch", { timeout: 30_000 }, () => {
   });
 
   it("still refuses to withdraw the single Approval of a call", async () => {
-    const userId = 8941;
+    const userId = 3_890_041;
     const { approvals } = await askForBatch(userId, pageCalls(1));
     const [single] = approvals;
     scriptModel([
@@ -946,7 +953,7 @@ describe(
   { timeout: 30_000 },
   () => {
     it("puts the calls of one Connection together, in the order of the first call to each, stores and runs that order, and shows one header for each", async () => {
-      const userId = 8950;
+      const userId = 3_890_050;
       const ownerId = await ownerWithConnection(userId);
       await env.MCP_HUB.getByName(ownerId).addConnection(
         secondTestMcpCatalogId,
@@ -990,7 +997,7 @@ describe(
     });
 
     it("keeps a lone call to a Connection as one line that starts with its name", async () => {
-      const userId = 8951;
+      const userId = 3_890_051;
       const ownerId = await ownerWithConnection(userId);
       await env.MCP_HUB.getByName(ownerId).addConnection(
         secondTestMcpCatalogId,
