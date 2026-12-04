@@ -8,6 +8,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -189,7 +190,20 @@ describe("onboarding answers", () => {
         callTool: updateProfileToolName,
         input: { action: "add", kind: "fact", text: "Goal: run twice a week" },
       },
+      {
+        callTool: updateProfileToolName,
+        input: {
+          action: "add",
+          kind: "fact",
+          text: "Habit to stop: late snacks",
+        },
+      },
+      {
+        callTool: updateProfileToolName,
+        input: { action: "add", kind: "fact", text: "Wants Billy strict" },
+      },
       { callTool: proactiveMessageBudgetToolName, input: { sends: 5 } },
+      { callTool: setIdentityPresetToolName, input: { preset: "sharp" } },
       endTopic("rhythm", "answered"),
       { say: "Saved" },
     ]);
@@ -203,18 +217,30 @@ describe("onboarding answers", () => {
           .toArray()
           .map((row) => row.key)
           .toSorted(),
+        briefs: state.storage.sql
+          .exec<{ state: string }>(
+            "SELECT state FROM schedules WHERE set_by = 'agent'"
+          )
+          .toArray()
+          .map((row) => row.state),
         profile: state.storage.sql
           .exec<{ text: string }>("SELECT text FROM profile_entries")
           .toArray()
           .map((row) => row.text),
       })
     );
+    expect(rows.briefs).toEqual(["active"]);
     expect(rows.preferences).toEqual([
+      "identity_preset",
       "proactive_message_budget",
       "quiet_hours",
       "time_zone",
     ]);
-    expect(rows.profile).toEqual(["Goal: run twice a week"]);
+    expect(rows.profile).toEqual([
+      "Goal: run twice a week",
+      "Habit to stop: late snacks",
+      "Wants Billy strict",
+    ]);
   });
 
   it("asks the follow-up topics in the conversation when the Owner skipped rhythm and has no time zone", async () => {
