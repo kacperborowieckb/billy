@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { channelNames } from "../src/channels/channel-name.ts";
 import type {
   ApprovalDelivery,
+  ApprovalRequest,
   Channel,
   Delivery,
   ReactionDelivery,
@@ -39,12 +40,57 @@ const itemsOfTag = <Tag extends TranscriptItem["_tag"]>(
     (item): item is Extract<TranscriptItem, { _tag: Tag }> => item._tag === tag
   );
 
-const sentApprovalMessage = (subject: ChannelUnderContract) =>
+const plainApproval: ApprovalRequest = {
+  pendingApprovalId,
+  summary: "Keep the word milk",
+};
+
+const approvalOfEachShape: readonly [ApprovalRequest, ...ApprovalRequest[]] = [
+  {
+    ...plainApproval,
+    codeSummary: "keep_word milk",
+    reviewerReason: "It changes a stored Note",
+  },
+  {
+    pendingApprovalId: "apprBatch001",
+    summary: "Add two events to the calendar",
+    isBatch: true,
+  },
+  {
+    pendingApprovalId: "apprQuest001",
+    summary: "The calendar asks a question",
+    serverQuestion: {
+      line: "Which day?",
+      choiceLabels: ["Monday", "Tuesday"],
+    },
+  },
+  {
+    pendingApprovalId: "apprPropo001",
+    summary: "Drop milk from the list",
+    proposal: {
+      choiceLabels: ["Drop milk"],
+      offersReject: true,
+      offersDetails: true,
+    },
+  },
+];
+
+const answersOfEachShape: Readonly<Record<string, readonly string[]>> = {
+  [pendingApprovalId]: ["approve", "reject"],
+  apprBatch001: ["approve", "reject"],
+  apprQuest001: ["choose0", "choose1", "decline"],
+  apprPropo001: ["choose0", "reject"],
+};
+
+const sentApprovalMessage = (
+  subject: ChannelUnderContract,
+  approvals: readonly [ApprovalRequest, ...ApprovalRequest[]] = [plainApproval]
+) =>
   subject.use((channel) =>
     channel.sendWithApprovals({
       conversationId: subject.conversationId,
       text: "I need your answer",
-      approvals: [{ pendingApprovalId, summary: "Keep the word milk" }],
+      approvals,
     })
   );
 
@@ -78,19 +124,24 @@ const channelContract: ChannelContract = {
     );
   },
   sendWithApprovals: async (subject) => {
-    const delivery = await sentApprovalMessage(subject);
+    const delivery = await sentApprovalMessage(subject, approvalOfEachShape);
     confirmedIdOf(delivery);
     const shownIn =
       delivery._tag === "Confirmed" ? delivery.approvalMessages : [];
 
-    expect(shownIn.map((shown) => shown.pendingApprovalId)).toEqual([
-      pendingApprovalId,
-    ]);
-    expect(
-      await subject.ownerSees.pressableApprovals(
-        shownIn[0]?.channelMessageId ?? ""
-      )
-    ).toEqual([pendingApprovalId]);
+    expect(shownIn.map((shown) => shown.pendingApprovalId).toSorted()).toEqual(
+      Object.keys(answersOfEachShape).toSorted()
+    );
+    const answers = await Promise.all(
+      shownIn.map(async (shown) => [
+        shown.pendingApprovalId,
+        await subject.ownerSees.answersFor(
+          shown.channelMessageId,
+          shown.pendingApprovalId
+        ),
+      ])
+    );
+    expect(Object.fromEntries(answers)).toEqual(answersOfEachShape);
     expect(await subject.ownerSees.texts()).toContain("I need your answer");
     expect(
       itemsOfTag(await subject.transcriptItems(), "BillyText")

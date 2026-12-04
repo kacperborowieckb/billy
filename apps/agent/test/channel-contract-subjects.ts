@@ -10,6 +10,7 @@ import {
 import type { ChannelName } from "../src/channels/channel-name.ts";
 import type { Channel } from "../src/channels/channel.ts";
 import { approvalPressDataOf } from "../src/channels/telegram/approval-keyboard.ts";
+import type { ApprovalPressData } from "../src/channels/telegram/approval-keyboard.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
@@ -46,6 +47,10 @@ export interface OwnerView {
   readonly texts: () => Promise<readonly string[]>;
   readonly pressableApprovals: (
     channelMessageId: string
+  ) => Promise<readonly string[]>;
+  readonly answersFor: (
+    channelMessageId: string,
+    pendingApprovalId: string
   ) => Promise<readonly string[]>;
   readonly showsApprovalStatus: (
     channelMessageId: string,
@@ -108,6 +113,28 @@ const textsOf = (items: readonly TranscriptItem[]) =>
 
 const isOpen = (approval: ShownApproval) => approval.status === undefined;
 
+const choiceAnswersOf = (choiceLabels: readonly string[]) =>
+  choiceLabels.map((_, choice) => `choose${choice}`);
+
+const appAnswersOf = (approval: ShownApproval): readonly string[] => {
+  if (!isOpen(approval)) {
+    return [];
+  }
+  if (approval.serverQuestion !== undefined) {
+    return [
+      ...choiceAnswersOf(approval.serverQuestion.choiceLabels),
+      "decline",
+    ];
+  }
+  if (approval.proposal !== undefined) {
+    return [
+      ...choiceAnswersOf(approval.proposal.choiceLabels),
+      ...(approval.proposal.offersReject ? ["reject"] : []),
+    ];
+  }
+  return ["approve", "reject"];
+};
+
 type ApprovalMessageItem = Extract<
   TranscriptItem,
   { readonly _tag: "BillyApprovals" | "ApprovalsEdited" }
@@ -143,6 +170,12 @@ const appSubject: ChannelSubject = {
           newestApprovalsOf(await transcriptItems(), channelMessageId)
             .filter(isOpen)
             .map(({ pendingApprovalId }) => pendingApprovalId),
+        answersFor: async (channelMessageId, pendingApprovalId) =>
+          newestApprovalsOf(await transcriptItems(), channelMessageId)
+            .filter(
+              (approval) => approval.pendingApprovalId === pendingApprovalId
+            )
+            .flatMap(appAnswersOf),
         showsApprovalStatus: async (channelMessageId, status) =>
           newestApprovalsOf(await transcriptItems(), channelMessageId).some(
             (approval) => approval.status === status
@@ -224,7 +257,7 @@ const newestTelegramBodyOf = (channelMessageId: string) => {
   )?.body;
 };
 
-const pressableIn = (body: SentTelegramMessage["body"] | undefined) =>
+const pressesIn = (body: SentTelegramMessage["body"] | undefined) =>
   body === undefined
     ? []
     : keyboardOf(body).flatMap(({ callback_data }) => {
@@ -232,8 +265,11 @@ const pressableIn = (body: SentTelegramMessage["body"] | undefined) =>
           callback_data === undefined
             ? undefined
             : approvalPressDataOf(callback_data);
-        return press === undefined ? [] : [press.pendingApprovalId];
+        return press === undefined ? [] : [press];
       });
+
+const answerOfPress = ({ answer, choice }: ApprovalPressData) =>
+  `${answer}${choice ?? ""}`;
 
 const telegramSubject: ChannelSubject = {
   name: "telegram",
@@ -258,8 +294,18 @@ const telegramSubject: ChannelSubject = {
           Promise.resolve(fakeTelegram.sent.map(({ body }) => body.text)),
         pressableApprovals: (channelMessageId) =>
           Promise.resolve([
-            ...new Set(pressableIn(newestTelegramBodyOf(channelMessageId))),
+            ...new Set(
+              pressesIn(newestTelegramBodyOf(channelMessageId)).map(
+                ({ pendingApprovalId }) => pendingApprovalId
+              )
+            ),
           ]),
+        answersFor: (channelMessageId, pendingApprovalId) =>
+          Promise.resolve(
+            pressesIn(newestTelegramBodyOf(channelMessageId))
+              .filter((press) => press.pendingApprovalId === pendingApprovalId)
+              .map(answerOfPress)
+          ),
         showsApprovalStatus: (channelMessageId, status) =>
           Promise.resolve(
             newestTelegramBodyOf(channelMessageId)?.text.includes(status) ??

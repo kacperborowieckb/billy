@@ -148,7 +148,7 @@ The current rules for the Mobile Channel: Pairing, Devices and their revoke, the
 
 ## Channel parity
 
-- **One contract for each Channel function.** `test/channel-contract.test.ts` runs every function of the `Channel` interface (send, send with Approval buttons, the Approval edit, documents, the Owner proof link, press answers, reactions, the reaction list, and typing) against the Telegram adapter and the app adapter, built as the Worker builds them. Each case checks the delivery and what the Owner sees in that Channel, and that the Display transcript holds the send with its Channel.
+- **One contract for each Channel function.** `test/channel-contract.test.ts` runs every function of the `Channel` interface (send, send with Approval buttons for each Approval shape, the Approval edit, documents, the Owner proof link, press answers, reactions, the reaction list, and typing) against the Telegram adapter and the app adapter, built as the Worker builds them. Each case checks the delivery and what the Owner sees in that Channel, and that the Display transcript holds the send with its Channel.
 - **A new function needs its contract.** The contract table has one entry for each key of the `Channel` interface, so a new function with no contract fails the typecheck. A function that one adapter does not have, or does not show to the Owner, fails the suite on that adapter.
 - **A new Channel runs the same suite.** It adds one subject in `test/channel-contract-subjects.ts`: how the test builds the adapter and reads what the Owner sees. The suite fails when a Channel name has no subject.
 

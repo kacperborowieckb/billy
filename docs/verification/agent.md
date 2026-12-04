@@ -198,7 +198,7 @@ A local Instance of `pnpm control dev` is a running Instance with the fake model
 ## Mobile Channel: Channel parity
 
 - `test/channel-contract.test.ts` runs the Channel contract suite on the Telegram adapter (with the transcript recording and the fake Telegram API) and on the app adapter (with the real Display transcript of a Personal Agent and a recording of the device socket frames) ([Mobile Channel](../areas/mobile-channel.md#channel-parity)):
-  - For each Channel function: `send` (with a reply id), `sendWithApprovals`, `editApprovalMessage`, `sendDocument`, `sendOwnerProofLink`, `react`, `answerPress`, and `showTyping` are confirmed and show to the Owner in that Channel; each send is in the Display transcript with its Channel; `showsOwnerProofLinks` is true; `allowedReaction` and `reactionChoices` are the same on both adapters.
+  - For each Channel function: `send` (with a reply id), `sendWithApprovals`, `editApprovalMessage`, `sendDocument`, `sendOwnerProofLink`, `react`, `answerPress`, and `showTyping` are confirmed and show to the Owner in that Channel; a send with a plain Approval, a Batch, a Server Question, and a Proposal with Choices gives the Owner the same answers in both Channels; each send is in the Display transcript with its Channel; `showsOwnerProofLinks` is true; `allowedReaction` and `reactionChoices` are the same on both adapters.
   - Each adapter has exactly the functions of the contract, and every Channel name has a subject.
 - The contract table is typed by the keys of the `Channel` interface, so a new function with no contract fails `pnpm typecheck`.
 - `test/channel-contract-subjects.ts` reads what the Owner sees: the Telegram requests of the fake API, or the items and frames of the app.
