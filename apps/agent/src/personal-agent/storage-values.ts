@@ -11,7 +11,11 @@ export const approvalAnswers = [
   "decline",
 ] as const;
 
-export const callApprovalKinds = ["approval", "server_question"] as const;
+export const callApprovalKinds = [
+  "approval",
+  "server_question",
+  "forget_plan",
+] as const;
 
 export const pendingApprovalKinds = [
   ...callApprovalKinds,

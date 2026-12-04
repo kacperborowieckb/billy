@@ -262,6 +262,20 @@
       ]
     },
     {
+      "id": "forget-plan",
+      "purpose": [
+        "The Forget Plan of apps/agent: forget_preview expands the Note and Profile entry ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in a Pending Approval of the kind forget_plan.",
+        "The plan has a cap of 50 Notes and 200 Turns, expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
+        "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its write class forget_plan is never undoable and never allowed by Auto-review."
+      ],
+      "roots": ["apps/agent/src/forget"],
+      "docs": [
+        "docs/decisions/0089-forget-contract-and-storage-manifest.md",
+        "docs/areas/storage-and-forget.md",
+        "docs/areas/approvals-and-trust.md"
+      ]
+    },
+    {
       "id": "storage-manifest",
       "purpose": [
         "The typed storage manifest of apps/agent: one entry for each table of the Personal Agent, the MCP Hub, and the Directory, each key prefix of Durable Object storage, each binding of wrangler.jsonc, and each external store.",

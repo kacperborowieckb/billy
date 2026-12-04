@@ -69,6 +69,7 @@ import m0067 from "./20261203153244_batch_approvals/migration.sql";
 import m0068 from "./20261204100237_owner_cost_limits/migration.sql";
 import m0069 from "./20261204110946_forget_stores/migration.sql";
 import m0070 from "./20261204110953_forget_guard_triggers/migration.sql";
+import m0071 from "./20261204121955_forget_plans/migration.sql";
 
 export default {
   migrations: {
@@ -143,5 +144,6 @@ export default {
     "20261204100237_owner_cost_limits": m0068,
     "20261204110946_forget_stores": m0069,
     "20261204110953_forget_guard_triggers": m0070,
+    "20261204121955_forget_plans": m0071,
   },
 };

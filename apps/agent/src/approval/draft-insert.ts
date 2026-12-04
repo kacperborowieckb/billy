@@ -40,6 +40,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly ownerSummary?: string | undefined;
   readonly expectedFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
+  readonly forgetPlan?: true | undefined;
 }
 
 export interface ProposalDraftRequest extends SharedDraftRequest {
@@ -77,6 +78,13 @@ const originOfDraftIn = (database: Database, turnEventId: string) =>
       )
     );
 
+const callKindOf = ({ serverQuestion, forgetPlan }: CallDraftRequest) => {
+  if (forgetPlan === true) {
+    return "forget_plan";
+  }
+  return serverQuestion === undefined ? "approval" : "server_question";
+};
+
 const kindColumnsOf = (request: DraftRequest) => {
   if ("batch" in request) {
     return {
@@ -92,7 +100,7 @@ const kindColumnsOf = (request: DraftRequest) => {
   }
   const { serverQuestion } = request;
   return {
-    kind: serverQuestion === undefined ? "approval" : "server_question",
+    kind: callKindOf(request),
     serverQuestion:
       serverQuestion === undefined
         ? null

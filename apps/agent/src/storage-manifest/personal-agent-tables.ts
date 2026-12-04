@@ -275,6 +275,10 @@ const applicationTables: readonly StorageEntry[] = [
     "forget_runs",
     "Forget ids, step names, and times of the steps that a Forget has not finished"
   ),
+  bookkeeping(
+    "forget_plans",
+    "A Forget id, a Pending Approval id, a hash, and the ids and row numbers that a Forget Plan froze, with no title and no text"
+  ),
 ];
 
 const agentsLibraryTableNames = [

@@ -1,0 +1,208 @@
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { Context, DateTime, Duration, Effect, Layer } from "effect";
+
+import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
+import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { Journal } from "../journal/journal.ts";
+import type { TrustLevel } from "../notes/note.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { forgetPlans } from "../personal-agent/forget-schema.ts";
+import {
+  decodeForgetPlan,
+  encodeForgetPlan,
+  forgetScopeHashOf,
+} from "./forget-plan.ts";
+import type { ForgetPlan } from "./forget-plan.ts";
+import {
+  forgetPlanSummary,
+  forgetPreviewText,
+  titleOfText,
+} from "./forget-preview-text.ts";
+import { forgetScopeOf } from "./forget-scope.ts";
+
+export const forgetExecuteToolName = "forget_execute";
+
+export const forgetPlanExpiryMillis = Duration.toMillis(Duration.minutes(10));
+
+export interface ForgetPreviewRequest {
+  readonly noteIds: readonly string[];
+  readonly profileEntryIds: readonly string[];
+  readonly turnEventId: string;
+  readonly toolCallId: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface ForgetPreviewed {
+  readonly pendingApprovalId: string;
+  readonly forgetId: string;
+  readonly noteCount: number;
+  readonly profileEntryCount: number;
+  readonly turnCount: number;
+  readonly cancelledScheduleCount: number;
+  readonly replacedEarlierPlan: boolean;
+}
+
+const idList = (ids: readonly string[]) => JSON.stringify(ids);
+
+const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
+  const storage = yield* AgentStorage;
+  const { database } = storage;
+  const journal = yield* Journal;
+  const approvals = yield* PendingApprovals;
+
+  const openPlan = Effect.fnUntraced(function* openPlan() {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const rows = yield* database
+      .select({
+        plan: forgetPlans.plan,
+        pendingApprovalId: pendingApprovals.pendingApprovalId,
+        state: pendingApprovals.state,
+      })
+      .from(forgetPlans)
+      .innerJoin(
+        pendingApprovals,
+        eq(pendingApprovals.pendingApprovalId, forgetPlans.pendingApprovalId)
+      )
+      .where(
+        and(
+          eq(pendingApprovals.kind, "forget_plan"),
+          inArray(pendingApprovals.state, ["draft", "pending"]),
+          gt(pendingApprovals.expiresAt, now)
+        )
+      );
+    const [row] = rows;
+    return row === undefined
+      ? undefined
+      : {
+          plan: decodeForgetPlan(row.plan),
+          pendingApprovalId: row.pendingApprovalId,
+          state: row.state,
+        };
+  });
+
+  const replaceOpenPlan = Effect.fnUntraced(function* replaceOpenPlan(
+    eventId: string,
+    open: { readonly pendingApprovalId: string; readonly state: string }
+  ) {
+    if (open.state === "draft") {
+      yield* database
+        .delete(pendingApprovals)
+        .where(eq(pendingApprovals.pendingApprovalId, open.pendingApprovalId));
+      return;
+    }
+    yield* database
+      .update(pendingApprovals)
+      .set({ state: "withdrawn" })
+      .where(
+        and(
+          eq(pendingApprovals.pendingApprovalId, open.pendingApprovalId),
+          eq(pendingApprovals.state, "pending")
+        )
+      );
+    yield* journal.append({
+      _tag: "ApprovalWithdrawn",
+      eventId,
+      pendingApprovalId: open.pendingApprovalId,
+    });
+  });
+
+  const previewTexts = Effect.fnUntraced(function* previewTexts(
+    noteIds: readonly string[],
+    profileEntryIds: readonly string[],
+    scheduleIds: readonly string[]
+  ) {
+    const notes = yield* database.all<{ text: string }>(
+      sql`SELECT text FROM notes WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})) ORDER BY captured_at, note_id`
+    );
+    const entries = yield* database.all<{ text: string }>(
+      sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)})) ORDER BY added_at, entry_id`
+    );
+    const actions = yield* database.all<{ action: string }>(
+      sql`SELECT action FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
+    );
+    return {
+      noteTitles: notes.map(({ text }) => titleOfText(text)),
+      profileTexts: entries.map(({ text }) => titleOfText(text)),
+      reminderCount: actions.filter(({ action }) => action === "send_text")
+        .length,
+      taskCount: actions.filter(({ action }) => action !== "send_text").length,
+    };
+  });
+
+  const preview = ({
+    noteIds,
+    profileEntryIds,
+    turnEventId,
+    toolCallId,
+    trustLevel,
+  }: ForgetPreviewRequest) =>
+    database.transaction(() =>
+      Effect.gen(function* previewEffect() {
+        const open = yield* openPlan();
+        const forgetId = open?.plan.forgetId ?? crypto.randomUUID();
+        const previewEventIds = [
+          ...new Set([...(open?.plan.previewEventIds ?? []), turnEventId]),
+        ];
+        const scope = yield* forgetScopeOf({
+          noteIds,
+          profileEntryIds,
+          previewEventIds,
+        });
+        const texts = yield* previewTexts(
+          scope.noteIds,
+          scope.profileEntryIds,
+          scope.scheduleIds
+        );
+        if (open !== undefined) {
+          yield* replaceOpenPlan(turnEventId, open);
+        }
+        const planHash = yield* forgetScopeHashOf(scope);
+        const now = yield* DateTime.now;
+        const draft = yield* approvals.draft({
+          turnEventId,
+          toolCallId,
+          toolName: forgetExecuteToolName,
+          frozenInput: { forgetId, planHash },
+          summary: forgetPlanSummary(scope),
+          ownerSummary: forgetPreviewText(scope, texts),
+          riskClass: "needsApproval",
+          trustLevel,
+          forgetPlan: true,
+          expiresAt: DateTime.addDuration(
+            now,
+            Duration.millis(forgetPlanExpiryMillis)
+          ),
+        });
+        const plan: ForgetPlan = { forgetId, previewEventIds, scope };
+        const row = {
+          forgetId,
+          pendingApprovalId: draft.pendingApprovalId,
+          planHash,
+          plan: encodeForgetPlan(plan),
+          createdAt: DateTime.formatIso(now),
+        };
+        yield* database
+          .insert(forgetPlans)
+          .values(row)
+          .onConflictDoUpdate({ target: forgetPlans.forgetId, set: row });
+        return {
+          pendingApprovalId: draft.pendingApprovalId,
+          forgetId,
+          noteCount: scope.noteIds.length,
+          profileEntryCount: scope.profileEntryIds.length,
+          turnCount: scope.turnEventIds.length,
+          cancelledScheduleCount: scope.cancelledScheduleIds.length,
+          replacedEarlierPlan: open !== undefined,
+        } satisfies ForgetPreviewed;
+      }).pipe(Effect.provideService(AgentStorage, storage))
+    );
+
+  return { preview };
+});
+
+export class ForgetPlans extends Context.Service<
+  ForgetPlans,
+  Effect.Success<typeof makeForgetPlans>
+>()("ForgetPlans") {
+  static readonly layer = Layer.effect(ForgetPlans, makeForgetPlans);
+}

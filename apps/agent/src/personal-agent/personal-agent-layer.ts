@@ -3,6 +3,7 @@ import { Layer } from "effect";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
+import { ForgetPlans } from "../forget/forget-plans.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -50,6 +51,7 @@ export const personalAgentLayer = (
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
+  const pendingApprovals = PendingApprovals.layer.pipe(Layer.provide(journal));
   const schedules = Schedules.layer(ownerId, clock, {
     burstWait,
     traceRetention,
@@ -62,7 +64,10 @@ export const personalAgentLayer = (
     Profile.layer(ownerId).pipe(Layer.provide(journal)),
     OwnerPreferences.layer.pipe(Layer.provide(journal)),
     ProactiveMessages.layer.pipe(Layer.provide(journal)),
-    PendingApprovals.layer.pipe(Layer.provide(journal)),
+    pendingApprovals,
+    ForgetPlans.layer.pipe(
+      Layer.provide(Layer.merge(journal, pendingApprovals))
+    ),
     ProposalActionRuns.layer.pipe(Layer.provide(journal)),
     Conversation.layer,
     PrefixCacheSessions.layer,

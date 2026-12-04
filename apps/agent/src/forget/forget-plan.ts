@@ -1,0 +1,56 @@
+import { Effect, Schema } from "effect";
+
+import { sha256Hex } from "../sha256-hex.ts";
+
+const IdsSchema = Schema.Array(Schema.String);
+
+const StoreRowsSchema = Schema.Struct({
+  store: Schema.String,
+  rowIds: Schema.Array(Schema.Int),
+});
+
+export const ForgetScopeSchema = Schema.Struct({
+  noteIds: IdsSchema,
+  profileEntryIds: IdsSchema,
+  scheduleIds: IdsSchema,
+  cancelledScheduleIds: IdsSchema,
+  pendingApprovalIds: IdsSchema,
+  pendingEventIds: IdsSchema,
+  turnEventIds: IdsSchema,
+  storeRows: Schema.Array(StoreRowsSchema),
+});
+
+export type ForgetScope = typeof ForgetScopeSchema.Type;
+
+export const ForgetPlanSchema = Schema.Struct({
+  forgetId: Schema.String,
+  previewEventIds: IdsSchema,
+  scope: ForgetScopeSchema,
+});
+
+export type ForgetPlan = typeof ForgetPlanSchema.Type;
+
+export const encodeForgetPlan = Schema.encodeSync(
+  Schema.fromJsonString(ForgetPlanSchema)
+);
+
+export const decodeForgetPlan = Schema.decodeUnknownSync(
+  Schema.fromJsonString(ForgetPlanSchema)
+);
+
+const encodeScope = Schema.encodeSync(Schema.fromJsonString(ForgetScopeSchema));
+
+export const forgetScopeHashOf = (scope: ForgetScope) =>
+  sha256Hex(encodeScope(scope));
+
+export const sameForgetScope = (
+  planned: ForgetScope,
+  rescanned: ForgetScope
+): Effect.Effect<boolean> =>
+  Effect.all([forgetScopeHashOf(planned), forgetScopeHashOf(rescanned)]).pipe(
+    Effect.map(([plannedHash, rescannedHash]) => plannedHash === rescannedHash)
+  );
+
+export const maxPlannedNotes = 50;
+
+export const maxPlannedTurns = 200;

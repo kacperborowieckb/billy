@@ -8,6 +8,11 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { ForgetPlans } from "../forget/forget-plans.ts";
+import {
+  forgetPreviewTool,
+  forgetPreviewToolName,
+} from "../forget/forget-preview-tool.ts";
 import type { Journal } from "../journal/journal.ts";
 import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
 import { connectMcpServerTool } from "../mcp/connect-mcp-server-tool.ts";
@@ -85,7 +90,7 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
-import { turnEventOf } from "./burst.ts";
+import { trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
@@ -95,6 +100,7 @@ export interface OwnerMessageToolServices extends Omit<
   "ownerTimeZone"
 > {
   readonly journal: Journal["Service"];
+  readonly forgetPlans: ForgetPlans["Service"];
   readonly profile: Profile["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
@@ -189,6 +195,7 @@ const callToolsOf = (
     styleLearning: _styleLearning,
     webSearch,
     withdrawProposal,
+    forgetPlans: _forgetPlans,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -337,6 +344,22 @@ const burstEventIdsOf = ([first, ...rest]: Burst): readonly [
   ...string[],
 ] => [first.eventId, ...rest.map((message) => message.eventId)];
 
+const forgetToolOf = (
+  { answeredBurst, eventId }: MainConversationScope,
+  { forgetPlans, progress, redactor }: OwnerMessageToolServices
+) => ({
+  [forgetPreviewToolName]: forgetPreviewTool({
+    forgetPlans,
+    inOwnerMessageTurn: Option.exists(
+      answeredBurst,
+      (burst) => trustLevelOfBurst(burst) === "owner"
+    ),
+    eventId,
+    progress,
+    redactor,
+  }),
+});
+
 export const mainConversationTools = (
   { answeredBurst, ...scope }: MainConversationScope,
   services: OwnerMessageToolServices
@@ -360,6 +383,7 @@ export const mainConversationTools = (
     [makeProposalToolName]: makeProposalTool(offerableToolsOf(callTools)),
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
+    ...forgetToolOf({ answeredBurst, ...scope }, services),
   };
   return tools;
 };

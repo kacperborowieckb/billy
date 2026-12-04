@@ -68,6 +68,7 @@ The gate is one function of code. It decides each call from the Risk Class of th
 
 ### Order of the rules
 
+0. A tool that works only in an Owner message Turn (`ownerTurnOnly`, today `forget_preview`) is denied in an `untrusted` run and in a run that is not in `AskOwner` mode, with the denial code `owner_turn_only`. The tool is also in the tool set of an `untrusted` Burst and of the reply Turn after a tap, with the same definition, so the prompt cache keeps its prefix ([decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md) says that such a Turn does not offer it, and this keeps the refusal and drops only the offer). There the tool itself refuses with the same reason.
 1. In a run that cannot ask the Owner, a call that is not `read` or `blocked` and sends data to an outside destination never runs. A Side Session makes it a Proposal ([proposals.md](proposals.md)). Compaction denies it with the reason of a `blocked` call.
 2. In an `untrusted` run, a call that is not `blocked` and sends data to a destination that is not a Source Connection follows the source rule of [mcp-connections.md](mcp-connections.md). A `read` call that sends only Bounded values runs (see "Bounded reads"). Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
 3. `read` runs.
@@ -89,10 +90,12 @@ The gate gives each `change` call one write class, in this order:
 | Write class | What it is | In an `untrusted` run |
 | --- | --- | --- |
 | `outbound` | The call sends data to an outside destination | Source rule, then Auto-review or a Proposal |
+| `forget_plan` | The call writes a Forget Plan ([storage-and-forget.md](storage-and-forget.md)) | Always asks the Owner. Auto-review never sees it |
 | `standing_instruction` | The call stores a Standing Instruction | Auto-review |
 | `undoable_local` | The tool declares the input undoable | It runs |
 | `other_local` | Each other call | Auto-review |
 
+- A tool that declares `writesForgetPlan` is the class `forget_plan`. It is never undoable, and a `change` call of this class always asks the Owner, so Auto-review never allows it.
 - Each tool declares, for an input, whether the call stores a Standing Instruction. The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
 - The **undoable calls**: `close_open_loop`, `set_schedule`, `cancel_schedule`, `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, and `set_identity_preset`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
@@ -107,7 +110,7 @@ The gate gives each `change` call one write class, in this order:
 
 ### Denial reasons
 
-Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, and `other_connection`.
+Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, and `owner_turn_only`.
 
 In a run that cannot ask the Owner:
 
@@ -258,6 +261,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - **Short line.** A tool can also give a short line that code builds for the Owner, with no server text ([mcp-connections.md](mcp-connections.md)). It is stored in `short_line`. The model keeps the summary.
 - **Owner Summary.** A tool can also give a line with facts that code read from a service ([mcp-connections.md](mcp-connections.md)). Only the Owner sees it.
 - An MCP call also stores its Call Fingerprint and its Risk Class.
+- **Forget Plan.** A tool can draft its own Pending Approval during its run, as a Server Question does. `forget_preview` drafts the kind `forget_plan` (a call kind, with the tool name `forget_execute`, the frozen input `forgetId` and `planHash`, the Risk Class `needsApproval`, and an expiry of 10 minutes). The Turn adopts such drafts, so they go out with the reply with an Approve and a Reject button. A `forget_plan` never joins a Batch. The Owner Summary holds the preview text and the summary holds only counts, so the model never reads a Note title through its list of open Approvals. The executor that runs a tap is a later ticket.
 - **Expiry.** Each tool can set its own. The default is `pendingApprovalExpiryMillis` of the Behavior Config (24 hours).
 - **Origin.** Each Pending Approval keeps its origin: the Owner message Burst that started the request, or a Side Session run. A Pending Approval that an approved call or its reply Turn makes has the origin of the answered one.
 - An Owner message Turn has no limit on the number of gate Approvals. `maxProposalsPerRun` counts only Proposals ([proposals.md](proposals.md)).

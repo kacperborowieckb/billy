@@ -1,0 +1,198 @@
+import { sql } from "drizzle-orm";
+import { Data, Effect } from "effect";
+
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { maxPlannedNotes, maxPlannedTurns } from "./forget-plan.ts";
+import type { ForgetScope } from "./forget-plan.ts";
+import {
+  scanForIds,
+  scanForOwnerContextTexts,
+  scanForTurns,
+} from "./reference-scan.ts";
+import type { ScannedRow } from "./reference-scan.ts";
+
+export class ForgetScopeRefused extends Data.TaggedError("ForgetScopeRefused")<{
+  readonly reason: "nothing_picked" | "unknown_ids" | "too_many";
+}> {}
+
+export interface ForgetPick {
+  readonly noteIds: readonly string[];
+  readonly profileEntryIds: readonly string[];
+  readonly previewEventIds: readonly string[];
+}
+
+const sorted = (values: Iterable<string>) => [...new Set(values)].toSorted();
+
+const idList = (ids: readonly string[]) => JSON.stringify(ids);
+
+const idsOf = <Row extends Record<string, unknown>>(
+  rows: readonly Row[],
+  column: keyof Row & string
+) => sorted(rows.map((row) => String(row[column])));
+
+const existingIds = Effect.fnUntraced(function* existingIds(
+  table: "notes" | "profile_entries",
+  column: "note_id" | "entry_id",
+  ids: readonly string[]
+) {
+  const { database } = yield* AgentStorage;
+  const rows = yield* database.all<{ id: string }>(
+    sql`SELECT ${sql.raw(column)} AS id FROM ${sql.raw(table)} WHERE ${sql.raw(column)} IN (SELECT value FROM json_each(${idList(ids)}))`
+  );
+  return idsOf(rows, "id");
+});
+
+const profileTextsOf = Effect.fnUntraced(function* profileTextsOf(
+  profileEntryIds: readonly string[]
+) {
+  const { database } = yield* AgentStorage;
+  const rows = yield* database.all<{ text: string }>(
+    sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)}))`
+  );
+  return sorted(rows.map(({ text }) => text));
+});
+
+const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf(
+  noteIds: readonly string[],
+  profileEntryIds: readonly string[],
+  scheduleIds: readonly string[]
+) {
+  const { database } = yield* AgentStorage;
+  const rows = yield* database.all<{ id: string }>(
+    sql`SELECT source_event_id AS id FROM notes WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)}))
+      UNION SELECT source_event_id FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)}))
+      UNION SELECT source_event_id FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
+  );
+  return idsOf(rows, "id");
+});
+
+const schedulesOf = Effect.fnUntraced(function* schedulesOf(
+  noteIds: readonly string[]
+) {
+  const { database } = yield* AgentStorage;
+  const rows = yield* database.all<{ id: string; state: string }>(
+    sql`SELECT schedule_id AS id, state FROM schedules
+      WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)}))
+        OR schedule_id IN (SELECT schedule_id FROM schedule_open_loops WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})))`
+  );
+  return {
+    scheduleIds: idsOf(rows, "id"),
+    cancelledScheduleIds: sorted(
+      rows.filter(({ state }) => state === "active").map(({ id }) => id)
+    ),
+  };
+});
+
+interface OpenRows {
+  readonly table: "pending_approvals" | "inbox_events";
+  readonly idColumn: "pending_approval_id" | "event_id";
+  readonly openStates: readonly string[];
+}
+
+const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
+  { table, idColumn, openStates }: OpenRows,
+  rows: readonly ScannedRow[]
+) {
+  const { database } = yield* AgentStorage;
+  const rowIds = rows
+    .filter(({ store }) => store === table)
+    .map(({ rowId }) => rowId);
+  if (rowIds.length === 0) {
+    return [];
+  }
+  const found = yield* database.all<{ id: string }>(
+    sql`SELECT ${sql.raw(idColumn)} AS id FROM ${sql.raw(table)} WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)})) AND state IN (SELECT value FROM json_each(${idList(openStates)}))`
+  );
+  return idsOf(found, "id");
+});
+
+const storeRowsOf = (rows: readonly ScannedRow[]) => {
+  const byStore = new Map<string, Set<number>>();
+  for (const { store, rowId } of rows) {
+    byStore.set(store, (byStore.get(store) ?? new Set()).add(rowId));
+  }
+  return [...byStore.entries()]
+    .toSorted(([first], [second]) => first.localeCompare(second))
+    .map(([store, rowIds]) => ({
+      store,
+      rowIds: [...rowIds].toSorted((first, second) => first - second),
+    }));
+};
+
+const turnsOf = (sourceTurns: readonly string[], rows: readonly ScannedRow[]) =>
+  sorted([
+    ...sourceTurns,
+    ...rows.flatMap(({ turnEventId }) =>
+      turnEventId === undefined ? [] : [turnEventId]
+    ),
+  ]);
+
+export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
+  noteIds: pickedNoteIds,
+  profileEntryIds: pickedProfileEntryIds,
+  previewEventIds,
+}: ForgetPick) {
+  if (pickedNoteIds.length + pickedProfileEntryIds.length === 0) {
+    return yield* new ForgetScopeRefused({ reason: "nothing_picked" });
+  }
+  const noteIds = yield* existingIds("notes", "note_id", pickedNoteIds);
+  const profileEntryIds = yield* existingIds(
+    "profile_entries",
+    "entry_id",
+    pickedProfileEntryIds
+  );
+  if (
+    noteIds.length !== sorted(pickedNoteIds).length ||
+    profileEntryIds.length !== sorted(pickedProfileEntryIds).length
+  ) {
+    return yield* new ForgetScopeRefused({ reason: "unknown_ids" });
+  }
+  if (noteIds.length > maxPlannedNotes) {
+    return yield* new ForgetScopeRefused({ reason: "too_many" });
+  }
+  const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(noteIds);
+  const copies = yield* scanForIds({
+    ids: [...noteIds, ...profileEntryIds, ...scheduleIds],
+    previewEventIds,
+  });
+  const ownerContextCopies = yield* scanForOwnerContextTexts({
+    ids: yield* profileTextsOf(profileEntryIds),
+    previewEventIds,
+  });
+  const turnEventIds = turnsOf(
+    yield* sourceTurnsOf(noteIds, profileEntryIds, scheduleIds),
+    [...copies, ...ownerContextCopies]
+  ).filter((eventId) => !previewEventIds.includes(eventId));
+  if (turnEventIds.length > maxPlannedTurns) {
+    return yield* new ForgetScopeRefused({ reason: "too_many" });
+  }
+  const turnRows = yield* scanForTurns({
+    ids: turnEventIds,
+    previewEventIds,
+  });
+  const rows = [...copies, ...ownerContextCopies, ...turnRows];
+  return {
+    noteIds,
+    profileEntryIds,
+    scheduleIds,
+    cancelledScheduleIds,
+    pendingApprovalIds: yield* openRowIdsOf(
+      {
+        table: "pending_approvals",
+        idColumn: "pending_approval_id",
+        openStates: ["draft", "pending"],
+      },
+      rows
+    ),
+    pendingEventIds: yield* openRowIdsOf(
+      {
+        table: "inbox_events",
+        idColumn: "event_id",
+        openStates: ["pending"],
+      },
+      rows
+    ),
+    turnEventIds,
+    storeRows: storeRowsOf(rows),
+  } satisfies ForgetScope;
+});

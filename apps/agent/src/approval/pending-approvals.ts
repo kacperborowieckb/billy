@@ -320,7 +320,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         )
       );
 
-  const adoptServerQuestions = Effect.fnUntraced(function* adoptServerQuestions(
+  const adoptToolDrafts = Effect.fnUntraced(function* adoptToolDrafts(
     turnEventId: string,
     trustLevel: TrustLevel,
     adoptedIds: readonly string[]
@@ -331,7 +331,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       .where(
         and(
           draftsOfTurn(turnEventId),
-          eq(pendingApprovals.kind, "server_question"),
+          inArray(pendingApprovals.kind, ["server_question", "forget_plan"]),
           notInArray(pendingApprovals.pendingApprovalId, [...adoptedIds])
         )
       )
@@ -392,7 +392,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     byId,
     answerPending,
     withdraw,
-    adoptServerQuestions,
+    adoptToolDrafts,
     recordRun,
   };
 });
