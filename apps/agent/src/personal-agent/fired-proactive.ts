@@ -1,6 +1,11 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { onboardingBriefSection } from "../onboarding/onboarding-sections.ts";
+import {
+  briefFollowUpTopicOf,
+  readOnboardingFacts,
+} from "../onboarding/onboarding-state.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { briefPrompt } from "../schedule/brief-prompt.ts";
@@ -76,8 +81,25 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation(
     inReach.map((note) => note.noteId)
   );
   const recentOutcomes = yield* proactiveMessages.recentOutcomesOf(plannedIds);
+  const briefId = yield* briefScheduleIdOf({ journal });
+  const followUpTopic = Option.contains(briefId, event.scheduleId)
+    ? briefFollowUpTopicOf(
+        yield* readOnboardingFacts(
+          { journal, preferences, defaultQuietHours: behavior.quietHours },
+          event.eventId
+        )
+      )
+    : undefined;
+  if (followUpTopic !== undefined) {
+    yield* journal.append({
+      _tag: "OnboardingTopicAsked",
+      eventId: event.eventId,
+      topic: followUpTopic,
+    });
+  }
   return {
     situation: [
+      ...onboardingBriefSection(followUpTopic),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
         timeZone,

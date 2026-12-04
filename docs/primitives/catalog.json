@@ -949,6 +949,20 @@
       ],
       "roots": ["apps/mobile"],
       "docs": ["docs/decisions/0043-mobile-app-stack.md"]
+    },
+    {
+      "id": "onboarding",
+      "purpose": [
+        "The Onboarding primitive: the first setup of an Owner in three topics, rhythm, goals_habits, and services.",
+        "It adds no table: readOnboardingFacts reads the OnboardingTopicEnded and OnboardingTopicAsked Journal Entries and the stored time zone and Quiet Hours, and pendingTopicsOf says which topics are open.",
+        "The end_onboarding_topic tool (Risk Class read) appends OnboardingTopicEnded with the outcome answered or skipped.",
+        "The Owner Context Block of an Owner message Turn names the open rhythm topic, and the Run block of the Brief names one follow-up topic that no earlier Brief asked."
+      ],
+      "roots": ["apps/agent/src/onboarding"],
+      "docs": [
+        "docs/areas/schedules-and-proactivity.md",
+        "docs/areas/identity-and-voice.md"
+      ]
     }
   ]
 }

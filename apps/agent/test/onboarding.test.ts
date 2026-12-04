@@ -1,0 +1,176 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Journal } from "../src/journal/journal.ts";
+import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { useFakeClock } from "./fake-clock.ts";
+import {
+  fakeModel,
+  fakeTelegram,
+  instructionsAndContextOf,
+  ownerContextBlockOf,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+
+const agentOf = (ownerId: string) =>
+  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+
+const journalOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Journal.pipe(
+        Effect.flatMap((journal) => journal.read),
+        Effect.map((entries) => entries.map(({ record }) => record))
+      )
+    )
+  );
+
+const say = async (userId: number, text: string) => {
+  const sentBefore = fakeTelegram.sent.length;
+  await telegramWebhook(textUpdate({ fromUserId: userId, text }));
+  await vi.waitFor(() =>
+    expect(fakeTelegram.sent).toHaveLength(sentBefore + 1)
+  );
+};
+
+const lastOwnerContext = () =>
+  ownerContextBlockOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
+
+const endTopic = (topic: string, outcome: string) => ({
+  callTool: endOnboardingTopicToolName,
+  input: { topic, outcome },
+});
+
+const ownerSetsTimeZone = async (userId: number) => {
+  scriptModel([
+    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    { say: "Done" },
+  ]);
+  await say(userId, "I live in Warsaw");
+};
+
+let briefFiresSoFar = 0;
+
+const makeBriefDue = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance, state) => {
+    briefFiresSoFar += 1;
+    state.storage.sql.exec(
+      "UPDATE schedules SET next_due_at = ? WHERE set_by = 'agent'",
+      DateTime.formatIso(
+        DateTime.subtract(DateTime.nowUnsafe(), {
+          seconds: 5 + briefFiresSoFar * 60,
+        })
+      )
+    );
+    return instance.fireDueSchedules();
+  });
+
+const briefContext = async (ownerId: string) => {
+  const sentBefore = fakeTelegram.sent.length;
+  scriptModel([{ say: "Good morning." }]);
+  await makeBriefDue(ownerId);
+  await vi.waitFor(() =>
+    expect(fakeTelegram.sent).toHaveLength(sentBefore + 1)
+  );
+  return instructionsAndContextOf(
+    fakeModel.doGenerateCalls.at(-1)?.prompt ?? []
+  );
+};
+
+const ownerWhoSkippedRhythm = async (userId: number) => {
+  const ownerId = await addOwner(userId);
+  await ownerSetsTimeZone(userId);
+  scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
+  await say(userId, "skip that");
+  return ownerId;
+};
+
+useFakeClock();
+
+beforeEach(() => {
+  resetFakes();
+});
+
+describe("onboarding in the conversation", () => {
+  it("tells the first Turn of a new Owner to ask about the daily rhythm", async () => {
+    await addOwner(100_601);
+
+    scriptModel([{ say: "hi" }]);
+    await say(100_601, "hi");
+
+    expect(lastOwnerContext()).toContain("Onboarding:");
+    expect(lastOwnerContext()).toContain("rhythm");
+  });
+
+  it("ends a skipped topic for good and writes one Journal Entry", async () => {
+    const ownerId = await addOwner(100_602);
+    scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
+    await say(100_602, "skip the setup");
+
+    scriptModel([{ say: "hi" }]);
+    await say(100_602, "what is open?");
+
+    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
+    const records = await journalOf(ownerId);
+    const ended = records.filter(
+      (record) => record._tag === "OnboardingTopicEnded"
+    );
+    expect(ended).toMatchObject([{ topic: "rhythm", outcome: "skipped" }]);
+  });
+
+  it("asks nothing about the rhythm of an Owner who stored a time zone and Quiet Hours", async () => {
+    const ownerId = await addOwner(100_603);
+    await ownerSetsTimeZone(100_603);
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runtime.runPromise(quietHoursLaterToday("Europe/Warsaw"))
+    );
+
+    scriptModel([{ say: "hi" }]);
+    await say(100_603, "hello");
+
+    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
+  });
+});
+
+describe("onboarding in the Brief", () => {
+  it("asks about goals and habits in the first Brief, then about services, then nothing", async () => {
+    const ownerId = await ownerWhoSkippedRhythm(100_604);
+
+    const first = await briefContext(ownerId);
+    const second = await briefContext(ownerId);
+    const third = await briefContext(ownerId);
+
+    expect(first).toContain(
+      "end the Brief with one short question about the goals"
+    );
+    expect(second).toContain("about the services to connect");
+    expect(third).not.toContain("end the Brief with one short question");
+  });
+
+  it("asks nothing while the rhythm topic is open", async () => {
+    const ownerId = await addOwner(100_605);
+    await ownerSetsTimeZone(100_605);
+
+    const context = await briefContext(ownerId);
+
+    expect(context).not.toContain("end the Brief with one short question");
+  });
+
+  it("does not ask a topic again after the Owner ended it", async () => {
+    const ownerId = await ownerWhoSkippedRhythm(100_606);
+    scriptModel([endTopic("goals_habits", "answered"), { say: "saved" }]);
+    await say(100_606, "I want to run more, be strict");
+
+    const context = await briefContext(ownerId);
+
+    expect(context).not.toContain("about the goals");
+    expect(context).toContain("about the services to connect");
+  });
+});

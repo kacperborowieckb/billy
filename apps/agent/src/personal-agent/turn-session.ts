@@ -5,6 +5,7 @@ import { approvalLineOf } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import {
   leastTrusted,
@@ -12,6 +13,12 @@ import {
   trustLevelOfParts,
 } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { onboardingConversationSection } from "../onboarding/onboarding-sections.ts";
+import {
+  pendingConversationTopicsOf,
+  readOnboardingFacts,
+} from "../onboarding/onboarding-state.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
 import {
   ownerCurrentTimeText,
@@ -68,9 +75,25 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
   ],
 });
 
+const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
+  behavior: BehaviorConfig,
+  eventId: string
+) {
+  const facts = yield* readOnboardingFacts(
+    {
+      journal: yield* Journal,
+      preferences: yield* OwnerPreferences,
+      defaultQuietHours: behavior.quietHours,
+    },
+    eventId
+  );
+  return onboardingConversationSection(pendingConversationTopicsOf(facts));
+});
+
 const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   behavior: BehaviorConfig,
-  identity: OwnerIdentity
+  identity: OwnerIdentity,
+  onboarding: readonly string[]
 ) {
   const profile = yield* Profile;
   const connections = yield* McpConnections;
@@ -83,6 +106,7 @@ const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
       isSetUp: connections.isSetUp,
       states: yield* connections.states,
     },
+    onboarding,
   });
 });
 
@@ -99,7 +123,8 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   const rows = yield* conversation.uncompactedRows;
   const ownerContext = yield* ownerContextOf(
     behavior,
-    yield* identityWithOfferWhenDue
+    yield* identityWithOfferWhenDue,
+    yield* onboardingSectionOf(behavior, eventId)
   );
   const turnContext = turnContextBlock(
     yield* ownerCurrentTimeText(behavior),
@@ -176,7 +201,8 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
   }: SessionRequestInput) {
     const ownerContext = yield* ownerContextOf(
       behavior,
-      yield* identityWithoutOffer
+      yield* identityWithoutOffer,
+      []
     );
     const block = yield* keptRunBlockOr(
       eventId,

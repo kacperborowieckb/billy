@@ -23,6 +23,10 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
+import {
+  endOnboardingTopicTool,
+  endOnboardingTopicToolName,
+} from "../onboarding/end-onboarding-topic-tool.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   proactiveMessageBudgetTool,
@@ -216,6 +220,10 @@ const callToolsOf = (
   );
   return {
     ...noteTools,
+    [endOnboardingTopicToolName]: endOnboardingTopicTool(
+      { journal, progress, redactor },
+      eventId
+    ),
     [updateProfileToolName]: updateProfileTool(
       { profile, progress, redactor, limits: profileLimitsOf(behavior) },
       eventId
@@ -312,6 +320,7 @@ const callToolsOf = (
 
 const offerableToolsOf = ({
   [undoReceiptItemToolName]: _undo,
+  [endOnboardingTopicToolName]: _endTopic,
   ...tools
 }: AgentTools): AgentTools => tools;
 

@@ -1,0 +1,30 @@
+import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
+import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
+import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { updateProfileToolName } from "../profile/update-profile-tool.ts";
+import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
+import { endOnboardingTopicToolName } from "./end-onboarding-topic-tool.ts";
+import type { OnboardingTopic } from "./onboarding-topics.ts";
+
+const topicQuestions: Record<OnboardingTopic, string> = {
+  rhythm: `the daily rhythm of the Owner: the time zone (${setTimeZoneToolName}), the Quiet Hours (${quietHoursToolName}), and the time of the Brief (${changeScheduleToolName} on the Brief). Save wake time and work hours as Profile facts (${updateProfileToolName}).`,
+  goals_habits: `the goals of the Owner, the habits to start or stop, and how strict you should be. Save goals and habits as Profile facts (${updateProfileToolName}). Strict means more messages: save it with ${proactiveMessageBudgetToolName} and as a Profile fact that states the wish.`,
+  services:
+    "the services to connect: Google Calendar, Gmail, and Notion. Offer the connect link of each that the Owner wants.",
+};
+
+export const onboardingConversationSection = (
+  pending: readonly OnboardingTopic[]
+) =>
+  pending.length === 0
+    ? []
+    : [
+        `Onboarding: the Owner has not set up these topics with you yet: ${pending.join(", ")}. Ask about one topic at a time, with one short question, in a reply where it fits, such as your first reply. Never ask a list of questions. Ask a topic once: when the Owner moves on, do not ask again in this chat. Save each answer with the tool that fits. A topic that you may ask now: ${pending.map((topic) => `${topic} is ${topicQuestions[topic]}`).join(" ")} When a topic is done, or the Owner says to skip it, call ${endOnboardingTopicToolName} with that topic and the outcome answered or skipped. When you end the rhythm topic, say in one short sentence that the Owner can change any answer by telling you.`,
+      ];
+
+export const onboardingBriefSection = (topic: OnboardingTopic | undefined) =>
+  topic === undefined
+    ? []
+    : [
+        `Onboarding: end the Brief with one short question about ${topicQuestions[topic]} This one question is the only question in the Brief, and it needs a reply. Ask it once. When the Owner answers later, save it and call ${endOnboardingTopicToolName}.`,
+      ];
