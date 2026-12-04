@@ -106,22 +106,22 @@ beforeEach(() => {
 
 describe("onboarding in the conversation", () => {
   it("tells the first Turn of a new Owner to ask about the daily rhythm", async () => {
-    await addOwner(100_601);
+    await addOwner(100_901);
 
     scriptModel([{ say: "hi" }]);
-    await say(100_601, "hi");
+    await say(100_901, "hi");
 
     expect(lastOwnerContext()).toContain("Onboarding:");
     expect(lastOwnerContext()).toContain("rhythm");
   });
 
   it("ends a skipped topic for good and writes one Journal Entry", async () => {
-    const ownerId = await addOwner(100_602);
+    const ownerId = await addOwner(100_902);
     scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
-    await say(100_602, "skip the setup");
+    await say(100_902, "skip the setup");
 
     scriptModel([{ say: "hi" }]);
-    await say(100_602, "what is open?");
+    await say(100_902, "what is open?");
 
     expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
     const records = await journalOf(ownerId);
@@ -132,14 +132,14 @@ describe("onboarding in the conversation", () => {
   });
 
   it("asks nothing about the rhythm of an Owner who stored a time zone and Quiet Hours", async () => {
-    const ownerId = await addOwner(100_603);
-    await ownerSetsTimeZone(100_603);
+    const ownerId = await addOwner(100_903);
+    await ownerSetsTimeZone(100_903);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(quietHoursLaterToday("Europe/Warsaw"))
     );
 
     scriptModel([{ say: "hi" }]);
-    await say(100_603, "hello");
+    await say(100_903, "hello");
 
     expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
   });
@@ -147,7 +147,7 @@ describe("onboarding in the conversation", () => {
 
 describe("onboarding in the Brief", () => {
   it("asks about goals and habits in the first Brief, then about services, then nothing", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_604);
+    const ownerId = await ownerWhoSkippedRhythm(100_904);
 
     const first = await briefContext(ownerId);
     const second = await briefContext(ownerId);
@@ -161,8 +161,8 @@ describe("onboarding in the Brief", () => {
   });
 
   it("asks nothing while the rhythm topic is open", async () => {
-    const ownerId = await addOwner(100_605);
-    await ownerSetsTimeZone(100_605);
+    const ownerId = await addOwner(100_905);
+    await ownerSetsTimeZone(100_905);
 
     const context = await briefContext(ownerId);
 
@@ -170,9 +170,9 @@ describe("onboarding in the Brief", () => {
   });
 
   it("does not ask a topic again after the Owner ended it", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_606);
+    const ownerId = await ownerWhoSkippedRhythm(100_906);
     scriptModel([endTopic("goals_habits", "answered"), { say: "saved" }]);
-    await say(100_606, "I want to run more, be strict");
+    await say(100_906, "I want to run more, be strict");
 
     const context = await briefContext(ownerId);
 
@@ -183,7 +183,7 @@ describe("onboarding in the Brief", () => {
 
 describe("onboarding after a reset that follows the send of a Brief", () => {
   it("records the topic that the sent Brief carried, so the next Brief asks the next topic", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_609);
+    const ownerId = await ownerWhoSkippedRhythm(100_909);
     const agent = await agentOf(ownerId);
     const briefId = await runInDurableObject(
       agent,
@@ -248,7 +248,7 @@ describe("onboarding after a reset that follows the send of a Brief", () => {
 
 describe("onboarding answers", () => {
   it("saves each answer in the store that fits it, through the real tools", async () => {
-    const ownerId = await addOwner(100_607);
+    const ownerId = await addOwner(100_907);
     scriptModel([
       { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
       { callTool: quietHoursToolName, input: { start: "23:00", end: "07:00" } },
@@ -273,7 +273,7 @@ describe("onboarding answers", () => {
       endTopic("rhythm", "answered"),
       { say: "Saved" },
     ]);
-    await say(100_607, "Warsaw, quiet 23 to 7, I want to run twice a week");
+    await say(100_907, "Warsaw, quiet 23 to 7, I want to run twice a week");
 
     const rows = await runInDurableObject(
       await agentOf(ownerId),
@@ -310,12 +310,12 @@ describe("onboarding answers", () => {
   });
 
   it("asks the follow-up topics in the conversation when the Owner skipped rhythm and has no time zone", async () => {
-    await addOwner(100_608);
+    await addOwner(100_908);
     scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
-    await say(100_608, "skip that");
+    await say(100_908, "skip that");
 
     scriptModel([{ say: "hi" }]);
-    await say(100_608, "what is open?");
+    await say(100_908, "what is open?");
 
     expect(lastOwnerContext()).toContain("goals_habits is the goals");
     expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");

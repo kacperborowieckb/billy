@@ -323,9 +323,9 @@ const ownerSetsQuietHours = async (
 
 describe("the Owner changes Quiet Hours in the chat", () => {
   it("stores the value with the source owner and moves a Brief that was at the old end", async () => {
-    const ownerId = await ownerWithBrief(100_380);
+    const ownerId = await ownerWithBrief(100_911);
 
-    await ownerSetsQuietHours(100_380, { start: "23:00", end: "09:30" }, 1);
+    await ownerSetsQuietHours(100_911, { start: "23:00", end: "09:30" }, 1);
 
     const preferences = await preferencesOf(ownerId);
     expect(preferences.find(({ key }) => key === "quiet_hours")).toEqual({
@@ -344,7 +344,7 @@ describe("the Owner changes Quiet Hours in the chat", () => {
   });
 
   it("keeps a Brief that the Owner moved to another time", async () => {
-    const ownerId = await ownerWithBrief(100_381);
+    const ownerId = await ownerWithBrief(100_912);
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       state.storage.sql.exec(
         `UPDATE schedules SET recurrence = '{"_tag":"Daily","time":"07:30"}' WHERE set_by = 'agent'`
@@ -352,7 +352,7 @@ describe("the Owner changes Quiet Hours in the chat", () => {
     });
     const [before] = await schedulesOf(ownerId);
 
-    await ownerSetsQuietHours(100_381, { start: "23:00", end: "09:30" }, 1);
+    await ownerSetsQuietHours(100_912, { start: "23:00", end: "09:30" }, 1);
 
     const [after] = await schedulesOf(ownerId);
     expect(after?.recurrence).toBe(before?.recurrence);
@@ -360,9 +360,9 @@ describe("the Owner changes Quiet Hours in the chat", () => {
   });
 
   it("reads the default Quiet Hours when the Owner stored none", async () => {
-    const ownerId = await ownerWithBrief(100_382);
+    const ownerId = await ownerWithBrief(100_913);
 
-    await ownerSetsQuietHours(100_382, {}, 1);
+    await ownerSetsQuietHours(100_913, {}, 1);
 
     expect(await preferencesOf(ownerId)).toMatchObject([
       { key: "time_zone", source: "owner" },
