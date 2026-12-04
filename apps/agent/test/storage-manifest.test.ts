@@ -18,18 +18,19 @@ const tableNamesQuery = `
   WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
   ORDER BY name`;
 
+const fts5ShadowSuffixes = ["data", "idx", "content", "docsize", "config"];
+
 const withoutShadowTables = (
   tables: readonly { readonly name: string; readonly sql: string | null }[]
 ) => {
-  const virtual = tables
-    .filter(({ sql }) => sql?.startsWith("CREATE VIRTUAL TABLE") === true)
-    .map(({ name }) => name);
-  return tables
-    .map(({ name }) => name)
-    .filter(
-      (name) =>
-        !virtual.some((owner) => name !== owner && name.startsWith(`${owner}_`))
-    );
+  const shadows = new Set(
+    tables
+      .filter(({ sql }) => sql?.startsWith("CREATE VIRTUAL TABLE") === true)
+      .flatMap(({ name }) =>
+        fts5ShadowSuffixes.map((suffix) => `${name}_${suffix}`)
+      )
+  );
+  return tables.map(({ name }) => name).filter((name) => !shadows.has(name));
 };
 
 const tableStores = (database: Database, names: readonly string[]): Store[] =>

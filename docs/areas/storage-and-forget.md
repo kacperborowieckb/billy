@@ -8,7 +8,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 - **Fields of an entry.** `store`, `scope`, `content`, `forget`, and `export`.
 - **`scope`** says how the store keeps one Owner apart: an `owner-column`, one Durable Object for each Owner, a key prefix, or `global` with a reason.
 - **`content`** names the fields that can hold Owner content, or says `none` with a reason.
-- **`forget`** has one treatment (`delete`, `redact`, `cancel`, or `keep`) and `findBy`, the columns that a Forget searches for ids. A `cancel` also says what happens to the row afterwards (`thenRow`). A `keep` has a reason.
+- **`forget`** has one treatment (`delete`, `redact`, `cancel`, or `keep`) and `findBy`, the columns that a Forget searches for ids. A `cancel` also says what happens to the row afterwards (`thenRow`). A `keep` has a reason. An entry whose rows have different kinds can name a different treatment for one row kind (`rowKindTreatments`): the Conversation rows are redacted, and the Summary row is deleted.
 - **`export`** is `rows`, or `none` with a reason. The export path itself is a later feature.
 - **External stores** are entries with `keep` and a reason: the Telegram chat, the Connection servers, the logs of AI Gateway and the model provider, the logs of the search provider, and the Worker logs. Analytics Engine and the `AI` binding are entries of their bindings.
 - **Platform tables are not stores.** A table that starts with `_cf_` or `sqlite_`, and the shadow tables of a virtual table, have no entry. The virtual table `notes_fts` has one.
@@ -18,7 +18,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 
 `test/storage-manifest.test.ts` reads the real stores of a connected Owner: the `sqlite_master` of the migrated Personal Agent, of the MCP Hub, and of the Directory, the keys in both Durable Objects, and the bindings of `wrangler.jsonc`. It fails for a store with no entry and for an entry with no store.
 
-- The key prefixes of the MCP Hub come from `hubKeyPrefixes` (`src/mcp/hub-key-prefixes.ts`), which every key helper of the hub uses. A key with a new prefix fails the test too.
+- The key prefixes of the MCP Hub come from `hubKeyPrefixes` (`src/mcp/hub-key-prefixes.ts`), which every key helper of the hub uses. A key that the connected Owner writes with a new prefix fails the test. `control/hub-key-prefixes.test.ts` fails for a storage call in `src/mcp` that uses a literal key, so a new prefix cannot skip the registry.
 - `storageManifestProblems` also fails for an entry with Owner content and no treatment, for an entry with `content: none` and no reason, for a `keep` or an `export: none` with no reason, for a `cancel` with no `thenRow`, for an external store that is not `keep`, and for two entries of one store.
 - A migration that adds a table fails `pnpm verify` until its entry exists.
 

@@ -9,6 +9,7 @@ import {
   ownerContent,
   perOwnerObject,
   redactRows,
+  redactRowsExcept,
   tableEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
@@ -118,7 +119,11 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("conversation_messages", {
     scope: perOwnerObject,
     content: ownerContent("message"),
-    forget: redactRows("message", "event_id"),
+    forget: redactRowsExcept(
+      [{ rowKind: "summary", treatment: "delete" }],
+      "message",
+      "event_id"
+    ),
     export: exportRows,
   }),
   bookkeeping(
@@ -184,7 +189,7 @@ const applicationTables: readonly StorageEntry[] = [
     scope: perOwnerObject,
     content: ownerContent("text"),
     forget: deleteRows("text", "event_id"),
-    export: exportNone("A copy of the Owner Context Block of a Turn"),
+    export: exportNone("A copy of the Turn Context Block that a Turn sent"),
   }),
   bookkeeping("turn_model_steps", "An Event id and the key of a model step"),
   bookkeeping(

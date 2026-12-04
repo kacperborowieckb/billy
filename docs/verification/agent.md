@@ -61,6 +61,7 @@
 
 - `test/storage-manifest.test.ts` connects an Owner, then reads the tables of the migrated Personal Agent, the MCP Hub, and the Directory, the keys of both Durable Objects, and the bindings of `wrangler.jsonc`. It fails for a store with no entry in `storageManifest` and for an entry with no store.
 - `test/unit/storage-manifest-problems.test.ts` proves each rule on small manifests: no entry, no store, Owner content with no treatment, `content: none` with no reason, a `keep` with no reason, a `cancel` with no row ending, an external store that is not kept, and a duplicate entry.
+- `control/hub-key-prefixes.test.ts` fails for a storage call in `src/mcp` that writes a literal key instead of a prefix of `hubKeyPrefixes`.
 - `test/unit/journal-field-marks.test.ts` fails for a string field of a Journal record that is not marked as an id, a code, a time, or content.
 - A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)).
 

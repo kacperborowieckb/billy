@@ -9,9 +9,6 @@ import {
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
 
-const namedElsewhere = (reason: string): StorageEntry["export"] =>
-  exportNone(reason);
-
 export const bindingEntries: readonly StorageEntry[] = [
   bindingEntry("PERSONAL_AGENT", {
     scope: perOwnerObject,
@@ -19,9 +16,7 @@ export const bindingEntries: readonly StorageEntry[] = [
       "The Durable Object class. Its tables and key prefixes have their own entries"
     ),
     forget: keepBecause("Its tables and key prefixes have their own entries"),
-    export: namedElsewhere(
-      "Its tables and key prefixes have their own entries"
-    ),
+    export: exportNone("Its tables and key prefixes have their own entries"),
   }),
   bindingEntry("MCP_HUB", {
     scope: perOwnerObject,
@@ -29,13 +24,13 @@ export const bindingEntries: readonly StorageEntry[] = [
       "The Durable Object class. Its key prefixes have their own entries"
     ),
     forget: keepBecause("Its key prefixes have their own entries"),
-    export: namedElsewhere("Its key prefixes have their own entries"),
+    export: exportNone("Its key prefixes have their own entries"),
   }),
   bindingEntry("DIRECTORY", {
     scope: globalBecause("One database for all Owners"),
     content: noOwnerContent("The database. Its tables have their own entries"),
     forget: keepBecause("Its tables have their own entries"),
-    export: namedElsewhere("Its tables have their own entries"),
+    export: exportNone("Its tables have their own entries"),
   }),
   bindingEntry("AI", {
     scope: globalBecause("A service call that keeps no data of Billy"),
@@ -45,7 +40,7 @@ export const bindingEntries: readonly StorageEntry[] = [
     forget: keepBecause(
       "The provider keeps its own logs. The Operator checklist records the setting"
     ),
-    export: namedElsewhere("The provider keeps its own logs"),
+    export: exportNone("The provider keeps its own logs"),
   }),
   bindingEntry("OPERATOR_METRICS", {
     scope: globalBecause("One dataset for all Owners"),
@@ -55,7 +50,7 @@ export const bindingEntries: readonly StorageEntry[] = [
     forget: keepBecause(
       "Analytics Engine keeps data points for the retention period and has no delete call. The points hold no Owner text"
     ),
-    export: namedElsewhere("Analytics Engine has no read path for an Owner"),
+    export: exportNone("Analytics Engine has no read path for an Owner"),
   }),
 ];
 

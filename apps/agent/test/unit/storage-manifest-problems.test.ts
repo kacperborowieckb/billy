@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { conversationRowKinds } from "../../src/personal-agent/storage-values.ts";
 import type {
   StorageEntry,
   Store,
@@ -125,5 +126,20 @@ describe("wranglerBindingNames", () => {
         vars: { binding: "NOT_A_BINDING" },
       } as never)
     ).toEqual(["AGENT", "AI", "DIRECTORY", "FILES", "HUB", "METRICS"]);
+  });
+});
+
+describe("The Forget treatment of Conversation rows", () => {
+  it("deletes a Summary row and redacts every other row kind", () => {
+    const conversation = storageManifest.find(
+      ({ store }) =>
+        store.kind === "table" && store.name === "conversation_messages"
+    );
+
+    expect(conversation?.forget.treatment).toBe("redact");
+    expect(conversation?.forget.rowKindTreatments).toEqual([
+      { rowKind: "summary", treatment: "delete" },
+    ]);
+    expect(conversationRowKinds).toContain("summary");
   });
 });

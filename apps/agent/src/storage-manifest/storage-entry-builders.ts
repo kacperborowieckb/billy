@@ -5,6 +5,7 @@ import type {
   Forget,
   KeyValueStore,
   RowEnding,
+  RowKindTreatment,
   Scope,
   StorageEntry,
 } from "./storage-entry.ts";
@@ -28,6 +29,11 @@ export const redactRows = (...findBy: readonly string[]): Forget => ({
   treatment: "redact",
   findBy,
 });
+
+export const redactRowsExcept = (
+  rowKindTreatments: readonly RowKindTreatment[],
+  ...findBy: readonly string[]
+): Forget => ({ treatment: "redact", findBy, rowKindTreatments });
 
 export const cancelThen = (
   thenRow: RowEnding,

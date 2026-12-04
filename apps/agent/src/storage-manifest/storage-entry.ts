@@ -38,11 +38,17 @@ export const rowEndings = ["delete", "redact"] as const;
 
 export type RowEnding = (typeof rowEndings)[number];
 
+export interface RowKindTreatment {
+  readonly rowKind: string;
+  readonly treatment: Treatment;
+}
+
 export interface Forget {
   readonly treatment?: Treatment | undefined;
   readonly findBy: readonly string[];
   readonly reason?: string | undefined;
   readonly thenRow?: RowEnding | undefined;
+  readonly rowKindTreatments?: readonly RowKindTreatment[] | undefined;
 }
 
 export type Export =
