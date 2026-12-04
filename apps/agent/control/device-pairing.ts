@@ -1,7 +1,7 @@
 import { InstanceUrlSchema, pairingLinkOf } from "@repo/contracts/pairing";
 import type { InstanceUrl } from "@repo/contracts/pairing";
 import { Data, Effect, Schema } from "effect";
-import { renderUnicodeCompact } from "uqr";
+import { renderANSI } from "uqr";
 
 import { PairingCodeResponseSchema } from "../src/edge/operator-contract.ts";
 import type { PairingCodeResponse } from "../src/edge/operator-contract.ts";
@@ -49,7 +49,7 @@ export const makePairingCode = Effect.fnUntraced(function* makePairingCode({
   )(body);
 });
 
-const qrQuietZoneModules = 4;
+export const qrQuietZoneModules = 4;
 
 export const renderPairingCode = (
   instanceUrl: InstanceUrl,
@@ -59,7 +59,7 @@ export const renderPairingCode = (
   return [
     "Scan this QR code in the Billy app (Connect to Billy), or paste the link there.",
     "",
-    renderUnicodeCompact(link, { border: qrQuietZoneModules }),
+    renderANSI(link, { border: qrQuietZoneModules }),
     "",
     `Link: ${link}`,
     `Code: ${code}`,

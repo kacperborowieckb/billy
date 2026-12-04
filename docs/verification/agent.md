@@ -82,7 +82,7 @@
   - The 31st connect of one Device answers 429, also with the right secret.
   - `Directory.forgetDevices` deletes the Devices, their `app:` identities, and the open codes of one Owner, the Device can no longer connect, and the Telegram identity and the Devices of another Owner stay.
 - `control/device-pairing.test.ts` checks that the CLI output holds the pairing link, the code, and a QR code (with a quiet zone of 4 modules), and that `--instance-url` accepts only an origin.
-- Manual check on an iPhone: run `pnpm control dev --lan`, add an Owner, run `pnpm control device pair --owner <ownerId> --instance-url http://<this machine's LAN address>:8787`, start the app in Expo Go (`pnpm --filter @repo/mobile start`), scan the QR code on the Connect to Billy screen, and see "Connected" under "Billy" in the chat header.
+- Manual check on an iPhone: run `pnpm control dev --lan`, add an Owner, run `pnpm control device pair --owner <ownerId> --instance-url http://<this machine's LAN address>:8787`, start the app in Expo Go (`pnpm --filter @repo/mobile start`), scan the QR code on the Connect to Billy screen, and see "Connected" in the line under the navigation bar of the chat.
 
 ## Traces and Operator metrics
 

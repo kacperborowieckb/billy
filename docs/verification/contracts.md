@@ -6,7 +6,7 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
 - A pair request needs a valid code and a device name of 1 to 64 characters. A pair answer is a paired Device or a known refusal.
 - The device authorization holds the Device id and the device secret and reads back. A header with only a secret, a short secret, or another scheme reads as nothing.
 - An `http` Instance URL is valid only for this machine, a private network address, or a `.local` name. A public `http` origin and a link with a bad percent escape read as nothing.
-- Each Instance URL that the schema accepts is one that the URL parser of Node reads as the same origin, also with an uppercase host, a leading zero in the port, a default port, or a port above 65535.
+- Each Instance URL that the schema accepts is the same text as the origin that the URL parser of Node gives. The test tries uppercase hosts, a leading zero in the port, default ports, and a port above 65535; the schema refuses each of them.
 - The socket URL uses `wss` for an `https` Instance and `ws` for an `http` one.
 - Socket frames go to text and back, and a text that is not a known frame reads as nothing.
 

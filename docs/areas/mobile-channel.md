@@ -23,7 +23,7 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 - **The route.** The app opens a WebSocket to `GET /app/socket` with the device authorization. The Edge reads the Device from the primary Directory database (never a read replica, so a deleted Device or a suspended Owner cannot connect from a stale copy), compares the hash of the presented secret with the stored hash in constant time, and forwards the upgrade to the Personal Agent of the Owner of that Device. A missing, wrong, or unknown credential, or the secret of another Device, answers 401. A request with no upgrade answers 426. A Device of a suspended Owner answers 403.
 - **One Owner.** The Edge takes the Owner Id only from the Device row. An `app:` Channel Identity resolves only to the Owner of its Device.
 - **The Personal Agent.** `PersonalAgent` uses the hibernating WebSockets of the `agents` SDK. The Edge sets the header `X-Billy-Device-Id` and removes the authorization; only Worker code can reach the Durable Object. The socket gets the tag `device:<deviceId>`, so a later revoke can close the sockets of one Device. The SDK sends no protocol message (identity, state, MCP list) on this socket, and the socket is read-only for the SDK state.
-- **The app.** The chat header shows "Connecting…", "Connected" (after the `Connected` frame), or "Offline, trying again". The app opens the socket again after 2 seconds, and doubles the wait up to 30 seconds.
+- **The app.** A line under the native navigation bar of the chat shows "Connecting…", "Connected" (after the `Connected` frame), or "Offline, trying again". The app opens the socket again after 2 seconds, and doubles the wait up to 30 seconds.
 
 ## Abuse limits
 

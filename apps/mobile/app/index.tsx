@@ -1,5 +1,5 @@
 import type { Pairing } from "@repo/contracts/device-socket";
-import { Redirect, Stack } from "expo-router";
+import { Redirect } from "expo-router";
 import { useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
@@ -12,7 +12,7 @@ import { sampleConversation } from "../src/chat/messages";
 import type { Attachment, ChatEntry } from "../src/chat/messages";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
-import { ConnectionTitle } from "../src/pairing/connection-title";
+import { ConnectionStatus } from "../src/pairing/connection-status";
 import { usePairing } from "../src/pairing/pairing-provider";
 import { useDeviceSocket } from "../src/pairing/use-device-socket";
 import { tokens } from "../src/theme/theme";
@@ -92,14 +92,9 @@ const ChatScreen = () => {
   );
 };
 
-const ConnectedHeader = ({ pairing }: { pairing: Pairing }) => {
-  const status = useDeviceSocket(pairing);
-  return (
-    <Stack.Screen
-      options={{ headerTitle: () => <ConnectionTitle status={status} /> }}
-    />
-  );
-};
+const ConnectionLine = ({ pairing }: { pairing: Pairing }) => (
+  <ConnectionStatus status={useDeviceSocket(pairing)} />
+);
 
 export default function HomeScreen() {
   const { state } = usePairing();
@@ -110,9 +105,9 @@ export default function HomeScreen() {
     return <Redirect href="/connect" />;
   }
   return (
-    <>
-      <ConnectedHeader pairing={state.pairing} />
+    <View style={{ flex: 1 }}>
+      <ConnectionLine pairing={state.pairing} />
       <ChatScreen />
-    </>
+    </View>
   );
 }

@@ -1029,7 +1029,7 @@
       "purpose": [
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
         "Its chat screen shows Bubble, confirmation footer with answer buttons, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait, with a fixed conversation.",
-        "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and the chat header shows the state of the device socket."
+        "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket."
       ],
       "roots": ["apps/mobile"],
       "docs": [
