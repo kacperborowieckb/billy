@@ -213,6 +213,16 @@ describe("the Forget executor", () => {
     expect(tombstone.profileEntryIds).toEqual(["entry-1"]);
     expect(tombstone.scheduleIds).toEqual(["schedule-1"]);
     expect(tombstone.openSteps).toEqual([]);
+    const counted = (store: string) =>
+      tombstone.storeCounts
+        .filter((count: { store: string }) => count.store === store)
+        .reduce(
+          (total: number, count: { rows: number }) => total + count.rows,
+          0
+        );
+    expect(counted("conversation_messages")).toBeGreaterThanOrEqual(2);
+    expect(counted("mcp_read_ids")).toBe(2);
+    expect(counted("forget_plans")).toBe(1);
     const reply = fakeTelegram.sent.at(-1)?.body.text ?? "";
     expect(reply).toContain("I deleted 1 Note and 1 Profile entry");
     expect(reply).toContain("This stays:");

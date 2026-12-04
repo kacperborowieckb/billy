@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import { Journal } from "../journal/journal.ts";
@@ -160,23 +161,36 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     }
   );
 
+  const countedDeletion = Effect.fnUntraced(function* countedDeletion(
+    store: string,
+    where: SQL
+  ) {
+    const [counted] = yield* database.all<{ total: number }>(
+      sql`SELECT count(*) AS total FROM ${sql.raw(store)} WHERE ${where}`
+    );
+    yield* database.run(sql`DELETE FROM ${sql.raw(store)} WHERE ${where}`);
+    return { store, treatment: "delete", rows: counted?.total ?? 0 };
+  });
+
   const removeLeftovers = Effect.fnUntraced(function* removeLeftovers(
     forgetId: string,
     scope: ForgetScope
   ) {
-    yield* database.run(
-      sql`DELETE FROM conversation_messages WHERE kind = 'summary'`
-    );
-    yield* database.run(sql`DELETE FROM mcp_read_ids WHERE event_id IS NULL`);
-    yield* database.run(
-      sql`DELETE FROM trace_request_parts WHERE NOT EXISTS (SELECT 1 FROM trace_request_part_uses u WHERE u.kind = trace_request_parts.kind AND u.task = trace_request_parts.task AND u.hash = trace_request_parts.hash)`
-    );
-    yield* database.run(
-      sql`DELETE FROM notes_fts WHERE note_id IN (SELECT value FROM json_each(${JSON.stringify(scope.noteIds)}))`
-    );
-    yield* database
-      .delete(forgetPlans)
-      .where(eq(forgetPlans.forgetId, forgetId));
+    const noteIds = JSON.stringify(scope.noteIds);
+    const removed = [
+      yield* countedDeletion("conversation_messages", sql`kind = 'summary'`),
+      yield* countedDeletion("mcp_read_ids", sql`event_id IS NULL`),
+      yield* countedDeletion(
+        "trace_request_parts",
+        sql`NOT EXISTS (SELECT 1 FROM trace_request_part_uses u WHERE u.kind = trace_request_parts.kind AND u.task = trace_request_parts.task AND u.hash = trace_request_parts.hash)`
+      ),
+      yield* countedDeletion(
+        "notes_fts",
+        sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
+      ),
+      yield* countedDeletion("forget_plans", sql`forget_id = ${forgetId}`),
+    ];
+    return removed.filter(({ rows }) => rows > 0);
   });
 
   const writeTombstone = Effect.fnUntraced(function* writeTombstone({
@@ -218,8 +232,11 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const openSteps = forgetSteps.steps.map(({ name }) => name);
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* cancelOpenWork(scope);
-      const counts = yield* applyTreatments(plan, scope, extraInbox);
-      yield* removeLeftovers(request.forgetId, scope);
+      const treated = yield* applyTreatments(plan, scope, extraInbox);
+      const counts = [
+        ...treated,
+        ...(yield* removeLeftovers(request.forgetId, scope)),
+      ];
       yield* writeTombstone({
         request,
         approvalId,
