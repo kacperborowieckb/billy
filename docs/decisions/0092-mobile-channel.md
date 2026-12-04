@@ -19,8 +19,9 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 - **A Burst holds the messages of one Channel.** A message from the other Channel never causes a Restart. It waits and starts its own Burst after the current Turn sends.
 - **An Owner Channel Conversation for each Channel.** The one record becomes one record for each Channel.
 - **Several Devices.** Each Device has its own Channel Identity `app:<deviceId>`, so that the Owner can revoke one Device. All Devices of an Owner share one app conversation: an answer shows on each Device.
-- **Primary Channel.** An Owner Preference that names the Channel for Proactive Messages, the Brief, Reminders, and check-ins. The default is Telegram. A setting in the app changes it, and the setting is enabled only when the Device has a working push token. When APNs says that the token is not valid, the Primary Channel goes back to Telegram (when the Owner has Telegram), and Billy says so there. An Owner with no Telegram keeps these messages in the display transcript.
+- **Primary Channel.** An Owner Preference that names the Channel for Proactive Messages, the Brief, Reminders, and check-ins. The default is Telegram. A setting in the app changes it, and the setting is enabled only when the Device has a working push token. When APNs says that the token is not valid, the Primary Channel goes back to Telegram (when the Owner has Telegram), and Billy says so there. An Owner with no Telegram keeps these messages in the Display transcript.
 - **Reactions.** The app uses the same list of allowed reactions as Telegram, so the model sees one `reactionChoices`.
+- **Channel parity.** One Channel contract test suite runs every function of the `Channel` contract against the Telegram adapter and the Mobile adapter, so that no function exists in one Channel only.
 - **Trust Level.** A message from a paired Device is `owner`. Version 1 has no forward or share input. A later share extension gives `untrusted` text, like `forwardOrigin` in Telegram.
 
 ### Transport and contracts
@@ -31,14 +32,14 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 
 ### Display transcript
 
-- **A separate store, not the Conversation.** The display transcript holds what the Owner saw in all Channels: Owner messages, texts, reactions, Approval messages with their state, and documents. Each item has its Channel, a server id, and a cursor. Compaction never shortens it. An edit of an Approval message changes its item, and the app shows the item again.
-- **Delivery in the app.** A send to the Mobile Channel is confirmed when its item is stored in the display transcript. The socket frame and the push only tell the app to sync.
-- **Start.** The display transcript is empty when it is deployed. There is no backfill from the Conversation. The app shows "Earlier messages are in Telegram" at the top.
-- **Size.** No retention limit. A text message is about 1 KB, so a very active Owner adds about 20 to 40 MB in a year, far below the storage limit of a Durable Object. Files go to R2, with a reference in the display transcript.
+- **A separate store, not the Conversation.** The Display transcript holds what the Owner saw in all Channels: Owner messages, texts, reactions, Approval messages with their state, and documents. Each item has its Channel, a server id, and a cursor. Compaction never shortens it. An edit of an Approval message changes its item, and the app shows the item again.
+- **Delivery in the app.** A send to the Mobile Channel is confirmed when its item is stored in the Display transcript. The socket frame and the push only tell the app to sync.
+- **Start.** The Display transcript is empty when it is deployed. There is no backfill from the Conversation. The app shows "Earlier messages are in Telegram" at the top.
+- **Size.** No retention limit. A text message is about 1 KB, so a very active Owner adds about 20 to 40 MB in a year, far below the storage limit of a Durable Object. Files go to R2, with a reference in the Display transcript.
 - **Sync.** The app gets the newest page, and older pages when the Owner scrolls, by cursor, from an index.
-- **Offline.** The app keeps an outbox: a message that the Owner writes offline is sent when the phone connects again, with the same client message id, so it arrives once. After a reconnect, the app syncs every item it missed. While the app is open, a new message shows live with an in-app banner, and an "unread" line marks the first new message when the Owner opens the chat.
+- **Offline.** The app keeps an outbox for messages that the Owner writes offline. The app sends them when the phone connects again. Each one keeps its client message id, so it arrives once. After a reconnect, the app syncs every item it missed. While the app is open, a new message shows live with an in-app banner. When the Owner opens the chat, an "unread" line marks the first new message.
 - **Phone cache.** The app keeps a recent window (about 3 months) in `expo-sqlite`, so that the history shows offline. Forget, revoke, and unpair clear it.
-- **Forget.** Forget deletes the display transcript, the device secrets, and the push tokens, and tells a paired app to clear its cache. Each new store goes into the storage manifest of [0089](0089-forget-contract-and-storage-manifest.md).
+- **Forget.** Forget deletes the Display transcript, the device secrets, and the push tokens, and tells a paired app to clear its cache. Each new store goes into the storage manifest of [0089](0089-forget-contract-and-storage-manifest.md).
 
 ### Pairing and Devices
 
@@ -53,7 +54,7 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 
 ### Push
 
-- **Direct APNs from the Worker**, with a JWT that a `.p8` key signs. The push shows the full text of Billy; the iOS setting "Show Previews" lets the Owner hide it on the lock screen. The server stores the push token of each Device.
+- **Direct APNs from the Worker**, with a JWT that a `.p8` key signs. The push shows the full text of Billy; the iOS setting "Show Previews" lets the Owner hide it on the lock screen. The server stores the push token of each Device. A tap on the push opens the chat at that message.
 - **A test of the path first.** The push ticket first checks that a Worker fetch can send HTTP/2 to APNs. If it cannot, the fallback is the Expo Push Service with only "Billy wrote" as the text, and the app syncs the real text.
 - **Until push works, Telegram stays the Primary Channel.** Push needs the paid Apple Developer Program. Until then, Telegram gives the alert for a Proactive Message, and the app shows the message in its history, and live while it is open.
 
@@ -61,7 +62,7 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 
 - The app has real users on the hosted Instance, not only self-host Operators. Each rule above holds for the App Store app. Each rule also holds for many hosted Owners.
 - **One bundle id.** The APNs key belongs to the App Store app, so the hosted Instance can push to it. How a self-host Instance pushes to the App Store app (a relay on the hosted side, or its own app build) is open, and the push ticket decides it.
-- Sign-up in the app (for example Sign in with Apple) that gives a device secret with no Telegram and no Operator comes with the hosted product, in Phase 5 of [#565](https://github.com/kacperborowieckb/billy/issues/565). Owners with only the app are known future work.
+- Sign-up in the app (for example Sign in with Apple) comes with the hosted product, in Phase 5 of [#565](https://github.com/kacperborowieckb/billy/issues/565). It gives a device secret with no Telegram and no Operator. Hosted Owners with only the app are known future work. On a self-host Instance, an Owner with no Telegram pairs with a code from the Operator CLI now.
 
 ### Code layout
 
@@ -91,7 +92,7 @@ Direct APNs keeps the full text in the push with no third party between the Work
 - **A transport outside the Personal Agent**, for example a separate socket server or the Vercel AI SDK. The `agents` SDK already has hibernating WebSockets, and a second server would hold Owner data outside the Personal Agent.
 - **Zod for the contract.** It adds a second schema library next to Effect Schema.
 - **The Conversation as the store of the app.** Compaction shortens it, and it holds steps and Stubs that the Owner never saw.
-- **A backfill of the display transcript from the Conversation.** Model history cannot give back what the Owner saw.
+- **A backfill of the Display transcript from the Conversation.** Model history cannot give back what the Owner saw.
 - **A password or a Telegram login in the app.** A password is one more secret to lose, and a Telegram login excludes Owners with no Telegram.
 - **A Secure Enclave key pair now.** It does not work in Expo Go. The device secret is enough until the hosted product needs more.
 - **A model tool that revokes a Device.** A prompt injection could lock the Owner out. Revoke stays behind an Owner proof link, the app settings, and the Operator CLI.
@@ -100,6 +101,6 @@ Direct APNs keeps the full text in the push with no third party between the Work
 
 ## Revisit if
 
-- The display transcript storage of one Owner passes 1 GB, or sync is slow. A retention setting can then come as an Owner Preference.
+- The Display transcript storage of one Owner passes 1 GB, or sync is slow. A retention setting can then come as an Owner Preference.
 - The device secret is replaced by a Secure Enclave key pair.
 - A self-host Instance must push to the App Store app.
