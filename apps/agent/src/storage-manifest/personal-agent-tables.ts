@@ -154,14 +154,15 @@ const applicationTables: readonly StorageEntry[] = [
       "turn_event_id",
       "frozen_input",
       "proposal",
-      "server_question"
+      "server_question",
+      "result"
     ),
     export: exportRows,
   }),
   personalAgentTable("proposal_action_runs", {
     scope: perOwnerObject,
     content: ownerContent("result"),
-    forget: redactRows("pending_approval_id"),
+    forget: redactRows("pending_approval_id", "result"),
     export: exportRows,
   }),
   personalAgentTable("turn_progress", {

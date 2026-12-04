@@ -144,7 +144,7 @@ const previewWithLaterSteps =
       channel_message_id: string;
     }>(
       ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan'"
+      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
     );
     return {
       pendingApprovalId: approval?.pending_approval_id ?? "",
@@ -179,6 +179,8 @@ describe("the Forget executor", () => {
     const { ownerId, falcon } = await seedFalcon(300_001);
     await execute(ownerId, [
       `INSERT INTO forget_plans (forget_id, pending_approval_id, plan_hash, plan, created_at) VALUES ('rejected-forget', 'rejected-approval', 'old-hash', '{"scope":{"noteIds":["${falcon}"]}}', '2026-12-01T10:00:00.000Z')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class, owner_summary) VALUES ('rejected-approval', 'forget_plan', 903, 'old-preview-turn', 'c4', 'forget_execute', '{"forgetId":"rejected-forget","planHash":"old-hash"}', 'Forget 1 Note', 'owner', 'withdrawn', '2026-12-01T10:00:00.000Z', '2026-12-01T10:10:00.000Z', 'needsApproval', 'I will delete: Project Falcon budget is 40k')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class, result) VALUES ('done-approval', 'approval', 904, 'turn-done', 'c5', 'update_note', '{"noteId":"other"}', 'Update a note', 'owner', 'approved', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change', '{"updated":"${falcon}"}')`,
     ]);
     const approval = await previewAndGetApproval(300_001, ownerId, falcon);
 

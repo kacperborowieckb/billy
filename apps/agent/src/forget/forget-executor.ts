@@ -208,6 +208,17 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.profileEntryIds,
       ...scope.scheduleIds,
     ]);
+    const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
+    const staleApprovals = yield* database.all<{ rowId: number }>(
+      sql`SELECT rowid AS rowId FROM pending_approvals WHERE pending_approval_id IN (SELECT pending_approval_id FROM forget_plans WHERE ${stalePlans})`
+    );
+    const redactApprovals = treatmentFor("pending_approvals");
+    if (redactApprovals !== undefined && staleApprovals.length > 0) {
+      yield* redactApprovals.apply({
+        rowIds: staleApprovals.map(({ rowId }) => rowId),
+        forgottenIds: [],
+      });
+    }
     const removed = [
       yield* countedDeletion("conversation_messages", sql`kind = 'summary'`),
       yield* countedDeletion("mcp_read_ids", sql`event_id IS NULL`),
@@ -219,10 +230,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         "notes_fts",
         sql`note_id IN (SELECT value FROM json_each(${noteIds}))`
       ),
-      yield* countedDeletion(
-        "forget_plans",
-        sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`
-      ),
+      yield* countedDeletion("forget_plans", stalePlans),
     ];
     yield* database.run(
       sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`
