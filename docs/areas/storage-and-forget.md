@@ -18,7 +18,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 
 `test/storage-manifest.test.ts` reads the real stores of a connected Owner: the `sqlite_master` of the migrated Personal Agent, of the MCP Hub, and of the Directory, the keys in both Durable Objects, and the bindings of `wrangler.jsonc`. It fails for a store with no entry and for an entry with no store.
 
-- The key prefixes of the MCP Hub come from `hubKeyPrefixes` (`src/mcp/hub-key-prefixes.ts`), which every key helper of the hub uses. A key that the connected Owner writes with a new prefix fails the test. `control/hub-key-prefixes.test.ts` fails for a storage call in `src/mcp` that uses a literal key, so a new prefix cannot skip the registry.
+- The key prefixes of the MCP Hub come from `hubKeyPrefixes` (`src/mcp/hub-key-prefixes.ts`), which every key helper of the hub uses. A key that the connected Owner writes with a new prefix fails the test. `control/hub-key-prefixes.test.ts` fails for a literal key prefix anywhere in `src/mcp` (also one that a helper builds) and for a registry prefix that no code uses, so a new or stale prefix cannot skip the registry.
 - `storageManifestProblems` also fails for an entry with Owner content and no treatment, for an entry with `content: none` and no reason, for a `keep` or an `export: none` with no reason, for a `cancel` with no `thenRow`, for an external store that is not `keep`, and for two entries of one store.
 - A migration that adds a table fails `pnpm verify` until its entry exists.
 
