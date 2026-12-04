@@ -27,4 +27,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0086: A call to a Connection has a Short line for the Owner](0086-short-lines.md)
 - [0087: A Batch is one Approval for the waiting calls of one run](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md)
 - [0088: A set of offered changes comes with one button](0088-offer-a-set-of-changes-with-one-button.md)
-- [0089: Each Owner has a daily and a monthly cost limit that covers all Turns](0089-owner-cost-limit.md)
+- [0089: Forget has one contract, and every store is in a storage manifest](0089-forget-contract-and-storage-manifest.md)
+- [0090: Each Owner has a daily and a monthly cost limit that covers all Turns](0090-owner-cost-limit.md)

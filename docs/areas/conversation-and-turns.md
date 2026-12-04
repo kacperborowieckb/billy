@@ -137,7 +137,7 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 
 ## Owner Cost Limit
 
-The cap on the model cost of one Owner for all Turns. The reasons are in [decision 0089](../decisions/0089-owner-cost-limit.md). The Budgets of [schedules-and-proactivity.md](schedules-and-proactivity.md) stay and work inside it.
+The cap on the model cost of one Owner for all Turns. The reasons are in [decision 0090](../decisions/0090-owner-cost-limit.md). The Budgets of [schedules-and-proactivity.md](schedules-and-proactivity.md) stay and work inside it.
 
 - **Two windows.** Daily (the local day) and monthly (the local calendar month), in the time zone of the Owner (UTC with no known time zone). Each window sums the recorded cost of all Usage rows of the Owner except the Model Task `eval_judge`, with the unknown-cost fallback of [decision 0084](../decisions/0084-model-call-cost-and-cost-budgets.md).
 - **Values.** The Behavior Config has `ownerDailyCostLimitUsd` (3), `ownerMonthlyCostLimitUsd` (30), and `ownerCostLimitWarningShare` (0.8). The table `owner_cost_limits` has one row for each window. A row holds a custom USD value or `unlimited`, and the start of the window that was warned. No override means the default. Only the Operator route writes an override. The Owner has no tool for it.
@@ -324,11 +324,11 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 
 ### Forget
 
-Forget is not built. When it is built, these rules hold:
+Forget is not built. Its contract is [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). When it is built, these rules hold for the Conversation and the Traces:
 
 - Forget deletes the Summary row and redacts the Conversation rows of the forgotten Turns in place to a Stub, also compacted rows. A Summary is never edited. The next Compaction writes a new Summary from what is left.
-- Forget removes the forgotten content from each Trace whose tail holds it, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it.
-- Forget removes forgotten Profile content from each stored version of the Owner Context Block.
+- Forget deletes each Trace whose rows hold a forgotten id, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it. It uses the guard of decision 0089, because the trigger of `turn_traces` aborts a DELETE of a row newer than the floor.
+- Forget deletes each stored version of the Owner Context Block that holds forgotten Profile content. A Trace that points to it replays with the part reported as removed by Forget.
 
 ## Known limits
 

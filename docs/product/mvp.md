@@ -31,13 +31,13 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its Risk Class waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
 14. **Proposal.** Billy offers a change that the Owner did not ask for, for example to close an Open Loop, to start a habit, or to move an event, as buttons. Nothing changes before a tap ([Proposals and Choices](../areas/proposals.md)).
 15. **Undo.** The Owner says "undo that". Billy reverses the last undoable change and says what it undid ([Receipts and undo](../areas/receipts-and-undo.md)).
-16. **Forget.** Not built yet ([#138](https://github.com/kacperborowieckb/billy/issues/138)). The Owner says "forget everything about project X." Billy shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
+16. **Forget.** Not built yet ([#138](https://github.com/kacperborowieckb/billy/issues/138), design in [0089](../decisions/0089-forget-contract-and-storage-manifest.md)). The Owner says "forget everything about project X." Billy shows what it will delete, deletes the content for good, and leaves Tombstones in the Journal.
 
 ## In scope
 
 - `apps/agent`: one Cloudflare Worker with the Edge, the Directory, the Personal Agent Durable Object, the MCP Hub, and the Telegram Channel.
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
-- A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0089](../decisions/0089-owner-cost-limit.md)).
+- A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0090](../decisions/0090-owner-cost-limit.md)).
 - Onboarding: goals and habits, daily rhythm, connected services, and the Identity Preset.
 - Capture of text and links only.
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.

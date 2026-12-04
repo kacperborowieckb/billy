@@ -250,6 +250,7 @@
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
+        "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",
@@ -436,7 +437,7 @@
     {
       "id": "owner-cost-limit",
       "purpose": [
-        "The Owner Cost Limit caps the model cost of one Owner for all Turns in two windows, the local day and the local calendar month (decision 0089).",
+        "The Owner Cost Limit caps the model cost of one Owner for all Turns in two windows, the local day and the local calendar month (decision 0090).",
         "The window span is a pure function of the instant and the time zone, so the month end and a time change are tested without storage.",
         "The Usage ledger sums the cost of all Model Tasks except eval_judge, with the unknown-cost fallback of decision 0084.",
         "The table owner_cost_limits holds an override (a USD value or unlimited) and the start of the window that was warned, for each window; only the Operator route writes an override.",
@@ -446,7 +447,7 @@
       ],
       "roots": ["apps/agent/src/cost-limit"],
       "docs": [
-        "docs/decisions/0089-owner-cost-limit.md",
+        "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
         "docs/areas/conversation-and-turns.md"
       ]
@@ -796,7 +797,7 @@
       "id": "behavior-config",
       "purpose": [
         "The typed Behavior Config defaults: the tool step limit of a Turn, the size limit of the Profile in characters, maxLearnedStyleRules (5, the cap of Learned Style Rules, decision 0068), the three limits of the style writer (styleWriterMaxRunsPerDay 10, styleWriterRecentOwnerMessages 10, and styleWriterTimeoutMillis 45 seconds, decision 0076), and an optional default time zone that the Owner Preference overrides.",
-        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd and proactiveDailyCostBudgetUsd (the daily cost Budgets in USD for background work, first value 1, decision 0084), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0089), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
+        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd and proactiveDailyCostBudgetUsd (the daily cost Budgets in USD for background work, first value 1, decision 0084), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0090), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
         "maxReceiptItems (5) caps the lines of a Receipt (decision 0071).",
         "maxListedUndoItems (5) caps the Receipt items that the Turn Context Block lists for undo (decision 0071).",
         "maxUnaskedChangesPerRun (3) is the limit of refused calls and undoable changes with no allow in one run (decision 0075).",
