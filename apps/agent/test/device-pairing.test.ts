@@ -378,17 +378,41 @@ describe("a Device opens its socket", () => {
     expect(response.status).toBe(403);
   });
 
-  it("refuses too many connects of one Device, also with its right secret", async () => {
+  it("does not lock out a Device when others send wrong secrets for its id", async () => {
     const first = await pairedOwner(582_027);
     const second = await pairedOwner(582_028);
     const wrongSecret = deviceAuthorizationOf({
       deviceId: first.device.deviceId,
       deviceSecret: second.device.deviceSecret,
     });
-    await repeat(30, () => socketRequest(wrongSecret));
+    const refused = await repeat(40, () => socketRequest(wrongSecret));
 
-    const response = await socketRequest(deviceAuthorizationOf(first.device));
+    const { socket, connected } = await openSocket(first.device);
 
+    expect(new Set(refused.map(({ status }) => status))).toEqual(
+      new Set([401])
+    );
+    expect(await connected).toEqual({
+      _tag: "Connected",
+      deviceId: first.device.deviceId,
+    });
+    socket.close();
+  });
+
+  it("refuses too many connects of one Device with its right secret", async () => {
+    const { device } = await pairedOwner(582_029);
+    const authorization = deviceAuthorizationOf(device);
+    const accepted = await repeat(30, () => socketRequest(authorization));
+    for (const { webSocket } of accepted) {
+      webSocket?.accept();
+      webSocket?.close();
+    }
+
+    const response = await socketRequest(authorization);
+
+    expect(accepted.map(({ status }) => status)).toEqual(
+      Array.from({ length: 30 }, () => 101)
+    );
     expect(response.status).toBe(429);
   });
 });

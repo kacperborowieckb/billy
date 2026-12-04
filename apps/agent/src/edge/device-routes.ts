@@ -138,9 +138,6 @@ export const handleDeviceSocket = Effect.fnUntraced(
       return new Response(null, { status: 401 });
     }
     const { deviceId, deviceSecret } = credential.value;
-    if (yield* isOverLimit(limiter, `device:${deviceId}`, startedAt)) {
-      return new Response(null, { status: 429 });
-    }
     const directory = yield* Directory;
     const device = yield* directory.findDevice(deviceId);
     const presentedHash = yield* sha256Hex(deviceSecret);
@@ -150,6 +147,9 @@ export const handleDeviceSocket = Effect.fnUntraced(
     ) {
       yield* recordRefusal("bad_device_secret", undefined, startedAt);
       return new Response(null, { status: 401 });
+    }
+    if (yield* isOverLimit(limiter, `device:${deviceId}`, startedAt)) {
+      return new Response(null, { status: 429 });
     }
     const { ownerId, status } = device.value;
     if (status !== "active") {

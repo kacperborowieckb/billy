@@ -28,7 +28,7 @@ The current rules for the Mobile Channel: Pairing, Devices, and the device socke
 ## Abuse limits
 
 - **Two Rate Limiting bindings.** `PAIRING_RATE_LIMIT` (10 attempts in 60 seconds) and `DEVICE_SOCKET_RATE_LIMIT` (30 connects in 60 seconds).
-- **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address and for its Device id, also when the secret is wrong. A connect carries no code, so the Device id is its second key. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
+- **Keys.** A pair attempt counts for its IP address (`CF-Connecting-IP`) and for the hash of its code. A connect counts for its IP address before the secret check, and for its Device id only after the secret check passes. A connect carries no code, so the Device id is its second key. Wrong secrets for a Device id therefore count only against their IP addresses and cannot lock out the real Device. A request over a limit answers 429 (`too_many_attempts` for a pair) and stores nothing.
 - **Metric.** Each refusal writes the Operator metric `refused` with `rate_limited`, `pairing_code_refused`, `bad_device_secret`, or `owner_not_active`.
 - The Cloudflare limits count for each location, not globally. They stop guessing, not a distributed attack.
 
