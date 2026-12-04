@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { countOf } from "../approval/approval-summary.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
-import { send } from "../personal-agent/delivery.ts";
+import { deliveryStateOf, send } from "../personal-agent/delivery.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import type { ApprovalAnsweredEvent } from "../personal-agent/inbox.ts";
 import { forgetStaysLines } from "./forget-preview-text.ts";
@@ -57,7 +57,12 @@ export const answerWithForgetReply = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const conversation = yield* Conversation;
     const text = forgetReplyText(forgotten.value);
-    const delivery = yield* send(event, text);
+    const earlier = yield* deliveryStateOf(event.eventId);
+    if (earlier._tag !== "Unsent" && earlier._tag !== "Sent") {
+      return false;
+    }
+    const delivery =
+      earlier._tag === "Sent" ? earlier : yield* send(event, text);
     if (delivery._tag === "Failed") {
       yield* inbox.markFailed([event]);
       return true;

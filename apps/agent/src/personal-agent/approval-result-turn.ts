@@ -344,18 +344,19 @@ export const answerWithApprovalResult = Effect.fnUntraced(
       result.approval,
       yield* actionRuns.endedRunOf(result.approval)
     );
+    if (
+      yield* answerWithForgetReply({
+        event: result.event,
+        approval: result.approval,
+      })
+    ) {
+      return;
+    }
     const settled = yield* settleFromJournal(
       result.event,
       approvalResultRecovery(result.approval, input)
     );
-    if (settled !== "unanswered") {
-      return;
-    }
-    const answeredByCode = yield* answerWithForgetReply({
-      event: result.event,
-      approval: result.approval,
-    });
-    if (!answeredByCode) {
+    if (settled === "unanswered") {
       yield* runResultTurn(result, input);
     }
   }
