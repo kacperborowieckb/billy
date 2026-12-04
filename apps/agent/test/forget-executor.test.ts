@@ -2,6 +2,8 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ForgetExecutor } from "../src/forget/forget-executor.ts";
+import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
 import type { NoteSource } from "../src/notes/note.ts";
@@ -293,6 +295,50 @@ describe("the Forget executor", () => {
     expect(question?.server_question).not.toContain(falcon);
     expect(question?.server_question).not.toContain("Falcon");
   }, 20_000);
+
+  it("cancels a pending message that holds a forgotten id, so it keeps no text", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_006);
+    await execute(ownerId, [
+      `INSERT INTO inbox_events (event_id, kind, channel, channel_update_id, conversation_id, channel_message_id, text, sent_at, received_at, state) VALUES ('late-message', 'OwnerMessage', 'telegram', 'u-late', '300006', 'm-late', 'also forget ${falcon}', '2026-12-04T10:00:00.000Z', '2026-12-04T10:00:00.000Z', 'pending')`,
+    ]);
+
+    const result = await runInDurableObject(
+      await agentOf(ownerId),
+      (instance) =>
+        instance.runtime.runPromise(
+          Effect.gen(function* forgetDirectly() {
+            const plans = yield* ForgetPlans;
+            const executor = yield* ForgetExecutor;
+            const previewed = yield* plans.preview({
+              noteIds: [falcon],
+              profileEntryIds: [],
+              turnEventId: "preview-turn",
+              toolCallId: "call-forget",
+              trustLevel: "owner",
+            });
+            const planRows = yield* Effect.promise(() =>
+              rowsOf<{ plan_hash: string }>(
+                ownerId,
+                "SELECT plan_hash FROM forget_plans"
+              )
+            );
+            return yield* executor.execute({
+              forgetId: previewed.forgetId,
+              planHash: planRows[0]?.plan_hash ?? "",
+              pressEventId: "press-event",
+              toolCallId: "call-forget",
+            });
+          })
+        )
+    );
+
+    expect(result.status).toBe("forgotten");
+    const [late] = await rowsOf<{ state: string; text: string }>(
+      ownerId,
+      "SELECT state, text FROM inbox_events WHERE event_id = 'late-message'"
+    );
+    expect(late).toEqual({ state: "done", text: "Forgotten" });
+  });
 
   it("redacts a Journal Entry with a fixed text and keeps its kind, ids, and times", async () => {
     const { ownerId, falcon } = await seedFalcon(300_004);

@@ -112,7 +112,8 @@ const applicationTables: readonly StorageEntry[] = [
       "redact",
       "event_id",
       "schedule_id",
-      "pending_approval_id"
+      "pending_approval_id",
+      "text"
     ),
     export: exportRows,
   }),

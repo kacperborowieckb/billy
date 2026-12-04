@@ -140,6 +140,9 @@ export const treatmentFor = (store: string) => {
   if (treatment === undefined || treatment === "keep") {
     return;
   }
+  if (special === undefined && treatment !== "delete") {
+    return;
+  }
   return {
     treatment,
     apply: special ?? deleteRowsOf(store),
