@@ -9,6 +9,7 @@ import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
+import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
 import { decodeForgetPlan, sameForgetScope } from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
@@ -132,30 +133,6 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     return counted?.total ?? 0;
   });
 
-  const keepOnlyPickedRows = Effect.fnUntraced(function* keepOnlyPickedRows(
-    byStore: Map<string, Set<number>>,
-    scope: ForgetScope
-  ) {
-    const picked = [
-      { store: "notes", column: "note_id", ids: scope.noteIds },
-      {
-        store: "profile_entries",
-        column: "entry_id",
-        ids: scope.profileEntryIds,
-      },
-      { store: "schedules", column: "schedule_id", ids: scope.scheduleIds },
-    ];
-    for (const { store, column, ids } of picked) {
-      const found = byStore.get(store);
-      if (found !== undefined) {
-        const kept = yield* database.all<{ rowId: number }>(
-          sql`SELECT rowid AS rowId FROM ${sql.raw(store)} WHERE ${sql.raw(column)} IN (SELECT value FROM json_each(${JSON.stringify(ids)})) AND rowid IN (SELECT value FROM json_each(${JSON.stringify([...found])}))`
-        );
-        byStore.set(store, new Set(kept.map(({ rowId }) => rowId)));
-      }
-    }
-  });
-
   const applyTreatments = Effect.fnUntraced(function* applyTreatments(
     plan: ForgetPlan,
     scope: ForgetScope,
@@ -247,6 +224,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`
       ),
     ];
+    yield* database.run(
+      sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`
+    );
     return removed.filter(({ rows }) => rows > 0);
   });
 

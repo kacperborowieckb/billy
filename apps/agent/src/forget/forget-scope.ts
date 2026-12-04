@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
+import type { PickedIds } from "./forget-picked-rows.ts";
 import { maxPlannedNotes, maxPlannedTurns } from "./forget-plan.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 import {
@@ -142,6 +144,22 @@ const storeRowsOf = (rows: readonly ScannedRow[]) => {
     }));
 };
 
+const pickedStoreRows = Effect.fnUntraced(function* pickedStoreRows(
+  rows: readonly ScannedRow[],
+  picked: PickedIds
+) {
+  const byStore = new Map(
+    storeRowsOf(rows).map(({ store, rowIds }) => [store, new Set(rowIds)])
+  );
+  yield* keepOnlyPickedRows(byStore, picked);
+  return [...byStore.entries()]
+    .filter(([, rowIds]) => rowIds.size > 0)
+    .map(([store, rowIds]) => ({
+      store,
+      rowIds: [...rowIds].toSorted((first, second) => first - second),
+    }));
+});
+
 const turnsOf = (sourceTurns: readonly string[], rows: readonly ScannedRow[]) =>
   sorted([
     ...sourceTurns,
@@ -226,6 +244,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     pendingApprovalIds: yield* openRowIdsOf(openApprovals, rows),
     pendingEventIds: yield* openRowIdsOf(openEvents, rows),
     turnEventIds,
-    storeRows: storeRowsOf(rows),
+    storeRows: yield* pickedStoreRows(rows, {
+      noteIds,
+      profileEntryIds,
+      scheduleIds,
+    }),
   } satisfies ForgetScope;
 });

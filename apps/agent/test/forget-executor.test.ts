@@ -221,6 +221,11 @@ describe("the Forget executor", () => {
     );
     expect(searchResult).toContain('"notes":[]');
     expect(searchResult).not.toContain(falconText);
+    const [indexed] = await rowsOf<{ total: number }>(
+      ownerId,
+      "SELECT count(*) AS total FROM notes_fts_data WHERE instr(lower(CAST(block AS TEXT)), 'falcon') > 0"
+    );
+    expect(indexed?.total).toBe(0);
     expect(await rowsOf(ownerId, "SELECT * FROM forget_guard")).toHaveLength(0);
     expect(await rowsOf(ownerId, "SELECT * FROM forget_plans")).toHaveLength(0);
     expect(await rowsOf(ownerId, "SELECT * FROM schedules")).toHaveLength(0);
@@ -307,6 +312,11 @@ describe("the Forget executor", () => {
     );
     expect(plans).toHaveLength(1);
     expect(plans[0]?.plan).toContain("turn-later");
+    const replyTools = fakeModel.doGenerateCalls
+      .at(-1)
+      ?.tools?.map((offered) => offered.name);
+    expect(replyTools).toContain("forget_preview");
+    expect(replyTools).not.toContain("forget_execute");
   });
 
   it("cancels an open Approval that holds a forgotten id", async () => {

@@ -3,23 +3,12 @@ import {
   fitsOneApprovalRow,
   shortenedTo,
 } from "../approval/approval-summary.ts";
-import { storageManifest } from "../storage-manifest/storage-manifest.ts";
 import type { ForgetScope } from "./forget-plan.ts";
+import { treatmentOfStore } from "./forget-treatments.ts";
 
 export const forgetPlanExpiryMinutes = 10;
 
 const titleLengths = [60, 30, 12, 6] as const;
-
-const treatmentOfStore = (store: string) => {
-  const entry = storageManifest.find(
-    ({ store: candidate }) =>
-      candidate.kind === "table" &&
-      candidate.database === "personal-agent" &&
-      candidate.name === store
-  );
-  const { treatment, thenRow } = entry?.forget ?? {};
-  return treatment === "cancel" ? thenRow : treatment;
-};
 
 const rowsWithTreatment = (
   storeRows: ForgetScope["storeRows"],

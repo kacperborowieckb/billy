@@ -264,7 +264,7 @@
     {
       "id": "forget-plan",
       "purpose": [
-        "The Forget executor of apps/agent runs when the Owner taps Approve on a forget_plan: it rescans, refuses with a new preview when the scope grew, and otherwise applies each treatment of the storage manifest and writes the Forgotten Tombstone in one transactionSync behind the Forget guard. Code writes the reply that names what stays.",
+        "The Forget executor of apps/agent runs when the Owner taps Approve on a forget_plan: it rescans, refuses with a new preview when the scope grew, and otherwise applies each treatment of the storage manifest and writes the Forgotten Tombstone in one transaction behind the Forget guard. Code writes the reply that names what stays.",
         "A step outside the Personal Agent is a ForgetStep. Its open run is a row of forget_runs, the alarm retries it, and ForgetStepDone closes it.",
         "The Forget Plan of apps/agent: forget_preview expands the Note and Profile entry ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in a Pending Approval of the kind forget_plan.",
         "The plan has a cap of 50 Notes and 200 Turns, expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",

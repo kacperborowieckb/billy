@@ -328,7 +328,7 @@ Forget is built ([storage and Forget](storage-and-forget.md)). Its contract is [
 
 - Forget deletes the Summary row and redacts the Conversation rows of the forgotten Turns in place to a Stub, also compacted rows. A Summary is never edited. The next Compaction writes a new Summary from what is left.
 - Forget deletes each Trace whose rows hold a forgotten id, at the time of the Forget: the Traces of the Turns that made or changed the content, and of later Turns that read it. It uses the guard of decision 0089, because the trigger of `turn_traces` aborts a DELETE of a row newer than the floor.
-- Forget deletes each stored version of the Owner Context Block that holds forgotten Profile content. A Trace that points to it replays with the part reported as removed by Forget.
+- Forget deletes each stored version of the Owner Context Block that holds forgotten Profile content. A Trace that points to it replays with the part reported as missing.
 
 ## Known limits
 

@@ -24,6 +24,9 @@ const inRows = (rowIds: readonly number[]) =>
 const stubOrNull = (column: string) =>
   sql`${sql.raw(column)} = CASE WHEN ${sql.raw(column)} IS NULL THEN NULL ELSE ${forgottenText} END`;
 
+const replacedIdColumn = (column: string, forgottenIds: readonly string[]) =>
+  sql`${sql.raw(column)} = CASE WHEN ${sql.raw(column)} IN (SELECT value FROM json_each(${JSON.stringify(forgottenIds)})) THEN 'forgotten-' || event_id ELSE ${sql.raw(column)} END`;
+
 const deleteRowsOf = (store: string) =>
   Effect.fnUntraced(function* deleteRows({ rowIds }: TreatedRows) {
     const { database } = yield* AgentStorage;
@@ -80,10 +83,11 @@ const redactConversation = Effect.fnUntraced(
 
 const redactInboxEvents = Effect.fnUntraced(function* redactInboxEventsEffect({
   rowIds,
+  forgottenIds,
 }: TreatedRows) {
   const { database } = yield* AgentStorage;
   yield* database.run(
-    sql`UPDATE inbox_events SET ${stubOrNull("text")}, forward_origin = NULL WHERE ${inRows(rowIds)}`
+    sql`UPDATE inbox_events SET ${stubOrNull("text")}, forward_origin = NULL, ${replacedIdColumn("schedule_id", forgottenIds)}, ${replacedIdColumn("pending_approval_id", forgottenIds)} WHERE ${inRows(rowIds)}`
   );
 });
 
@@ -120,7 +124,7 @@ const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   notes_fts: () => Effect.void,
 };
 
-const treatmentOfStore = (store: string): Treatment | undefined => {
+export const treatmentOfStore = (store: string): Treatment | undefined => {
   const entry = storageManifest.find(
     ({ store: candidate }) =>
       candidate.kind === "table" &&

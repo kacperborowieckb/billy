@@ -61,19 +61,12 @@ const mainConversationToolsWith = Effect.fnUntraced(
     burst: Option.Option<Burst>,
     eventId: string
   ) {
-    const services = yield* agentToolServices;
     return {
       ...tools,
       ...mainConversationTools(
         { burst, eventId, answeredBurst: Option.none() },
-        { ...services, behavior }
+        { ...(yield* agentToolServices), behavior }
       ),
-      [forgetExecuteToolName]: forgetExecuteTool({
-        forgetExecutor: services.forgetExecutor,
-        eventId,
-        progress: services.progress,
-        redactor: services.redactor,
-      }),
     } satisfies AgentTools;
   }
 );
@@ -101,10 +94,29 @@ export const toolsOfApproval = Effect.fnUntraced(function* toolsOfApproval(
   );
 });
 
-export const turnToolsOf = (
+export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
   settings: ApprovalAnswerSettings,
   approval: PendingApproval
-) => toolsOfApproval(settings, approval, approval.turnEventId);
+) {
+  const tools = yield* toolsOfApproval(
+    settings,
+    approval,
+    approval.turnEventId
+  );
+  if (Option.isNone(tools)) {
+    return tools;
+  }
+  const services = yield* agentToolServices;
+  return Option.some<AgentTools>({
+    ...tools.value,
+    [forgetExecuteToolName]: forgetExecuteTool({
+      forgetExecutor: services.forgetExecutor,
+      eventId: approval.turnEventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
+  });
+});
 
 export interface ApprovedRun {
   readonly answerEventId: string;
