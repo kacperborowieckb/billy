@@ -9,6 +9,8 @@ import {
   screenEdgeInset,
   singleLineBubbleHeight,
 } from "./metrics";
+import { OwnerProofLinkButton } from "./owner-proof-link-button";
+import type { OpenOwnerProofLink } from "./owner-proof-link-button";
 import { RichCard } from "./rich-card";
 import { SetCardButtons, SetCardFooter } from "./set-card";
 import type { PositionedMessage } from "./timeline";
@@ -82,13 +84,17 @@ const MessageBody = ({
 
 const avatarSlotWidth = singleLineBubbleHeight + tokens.space["space-1"];
 
-export const Bubble = ({ message, position }: PositionedMessage) => {
+export const Bubble = ({
+  message,
+  position,
+  onOpenOwnerProofLink,
+}: PositionedMessage & { onOpenOwnerProofLink?: OpenOwnerProofLink }) => {
   const colors = useColors();
   const { resolved, act, revert } = useSetItemOutcome();
   const isBilly = message.sender === "billy";
   const showsAvatar = isBilly && (position === "single" || position === "last");
   const startsGroup = position === "single" || position === "first";
-  const { setItem } = message;
+  const { setItem, ownerProofLink } = message;
   return (
     <View
       style={{
@@ -120,28 +126,35 @@ export const Bubble = ({ message, position }: PositionedMessage) => {
               <Avatar />
             </View>
           ) : null}
-          <View
-            accessible={!setItem}
-            accessibilityLabel={`${isBilly ? "Billy" : "You"}: ${message.text}`}
-            style={{
-              paddingVertical: bubblePaddingVertical,
-              paddingHorizontal: tokens.space["space-3"],
-              backgroundColor: isBilly
-                ? colors["bubble-billy"]
-                : colors["bubble-you"],
-              opacity: message.isPending ? pendingOpacity : 1,
-              ...cornersOf(isBilly, position),
-            }}
-          >
-            <MessageBody message={message} isBilly={isBilly} />
-            {setItem ? (
-              <SetCardFooter
-                item={setItem}
-                resolved={resolved}
-                onRevert={revert}
-              />
-            ) : null}
-          </View>
+          {ownerProofLink ? (
+            <OwnerProofLinkButton
+              link={ownerProofLink}
+              onOpen={onOpenOwnerProofLink}
+            />
+          ) : (
+            <View
+              accessible={!setItem}
+              accessibilityLabel={`${isBilly ? "Billy" : "You"}: ${message.text}`}
+              style={{
+                paddingVertical: bubblePaddingVertical,
+                paddingHorizontal: tokens.space["space-3"],
+                backgroundColor: isBilly
+                  ? colors["bubble-billy"]
+                  : colors["bubble-you"],
+                opacity: message.isPending ? pendingOpacity : 1,
+                ...cornersOf(isBilly, position),
+              }}
+            >
+              <MessageBody message={message} isBilly={isBilly} />
+              {setItem ? (
+                <SetCardFooter
+                  item={setItem}
+                  resolved={resolved}
+                  onRevert={revert}
+                />
+              ) : null}
+            </View>
+          )}
         </View>
         {message.rich ? (
           <View style={{ marginTop: tokens.space["space-1"] }}>

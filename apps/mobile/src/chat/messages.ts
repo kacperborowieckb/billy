@@ -1,3 +1,5 @@
+import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
+
 import type { ServiceName } from "./service-icons";
 
 export type Sender = "billy" | "you";
@@ -38,6 +40,11 @@ export type RichKind =
   | "memory"
   | "proactivity";
 
+export interface OwnerProofLink {
+  label: string;
+  edgePath: OwnerProofEdgePath;
+}
+
 export interface ChatMessage {
   kind: "message";
   id: string;
@@ -46,6 +53,7 @@ export interface ChatMessage {
   setItem?: SetItem;
   attachment?: Attachment;
   rich?: RichKind;
+  ownerProofLink?: OwnerProofLink;
   isPending?: boolean;
 }
 

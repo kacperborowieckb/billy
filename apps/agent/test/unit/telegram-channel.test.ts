@@ -1,3 +1,4 @@
+import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
 import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -376,7 +377,7 @@ describe("Telegram Owner proof link", () => {
             conversationId: "1",
             text: "Connect Notion",
             label: "Connect Notion",
-            edgePath: "/mcp/connect?c=notion",
+            edgePath: OwnerProofEdgePathSchema.make("/mcp/connect?c=notion"),
           })
         ),
         Effect.provide(
@@ -423,7 +424,7 @@ describe("Telegram Owner proof link", () => {
             conversationId: "1",
             text: "Connect Notion",
             label: "Connect Notion",
-            edgePath: "/mcp/connect?c=notion",
+            edgePath: OwnerProofEdgePathSchema.make("/mcp/connect?c=notion"),
           })
         ),
         Effect.provide(

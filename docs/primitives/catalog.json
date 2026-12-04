@@ -36,7 +36,9 @@
         "The Edge also serves the Operator route that lists the failed Turns of one Owner.",
         "It also serves the route that reads one Trace as a Trace skeleton, with no Owner text (decision 0045).",
         "It also serves the Mobile Channel routes of Pairing (decision 0092): the Operator route that makes a one-time pairing code, the public pair route that gives a Device its device secret, and the device socket route that checks the secret against its hash and forwards the WebSocket upgrade to the Personal Agent of the Owner, with Rate Limiting bindings for each IP address, code, and Device.",
-        "It also serves the Connect your phone page (/app/connect): it checks the Telegram login of an Owner proof link, and its POST makes one pairing code for each login and shows the pairing link as a QR code and an Open in Billy link, with rate limits for each IP address and each Owner."
+        "It also serves the Connect your phone page (/app/connect): it checks the Telegram login of an Owner proof link, and its POST makes one pairing code for each login and shows the pairing link as a QR code and an Open in Billy link, with rate limits for each IP address and each Owner.",
+        "It also serves the Owner proof token route (/app/owner-proof-token): it checks the device secret like the socket route and signs a token with OWNER_PROOF_TOKEN_KEY for the Device and one Owner proof page, valid for 2 minutes.",
+        "The Owner proof pages (/mcp/connect and /app/connect) take a Telegram login or an app Owner proof token, never both, through one Owner proof check (owner-proof.ts); a token is refused when it is expired, signed for another Device or page, or of a Device that is no longer in the Directory, and the page uses up the token like a login."
       ],
       "roots": [
         "apps/agent/src/index.ts",
@@ -840,7 +842,7 @@
         "The channels module holds every Telegram literal and text of the agent outside the Telegram Edge routes: the Telegram adapter with its Channel Identity (telegram-identity) and the text about the Telegram chat that Forget keeps (telegram-chat), the list of Channel names, and the wiring of the adapters.",
         "The send action takes an optional message to reply to; with none, the request has no reply parameters.",
         "A Telegram send is confirmed only with a Telegram message id.",
-        "showsOwnerProofLinks says whether a Channel can show an Owner proof link; the Turn offers connect_phone only in such a Channel (Telegram yes, app not yet).",
+        "showsOwnerProofLinks says whether a Channel can show an Owner proof link; the Turn offers connect_phone only in such a Channel (Telegram and the app both can).",
         "The send with Approval buttons (sendWithApprovals) sends the reply text, then Approval messages with the summaries (each with the reason line of Auto-review while it waits, when there is one) and a Telegram inline keyboard of one Approve, Reject, and Details row for each Pending Approval, as many rows in one message as fit in the Telegram text limit.",
         "It returns the Channel message id of the Approval message of each Pending Approval.",
         "It decodes a callback_query from a private chat whose data is approve:<id> or reject:<id> with a 12-character Pending Approval id into an ApprovalAnswered Event; data of the form details:<id> is not an Event and goes to the Personal Agent as a Details press; any other data is dropped.",
@@ -852,7 +854,8 @@
         "reactionChoices lists the allowed reactions for the prompt.",
         "The typing action (showTyping) sends Telegram sendChatAction with typing and fails with TypingNotShown when Telegram refuses it or cannot be reached; it is not a Delivery.",
         "A Proposal with Choices (decision 0058) is its own Approval message with no header: the code lines grouped under each Choice name, and one button for each Choice with the data choose<n>:<id>.",
-        "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details."
+        "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details.",
+        "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind."
       ],
       "roots": ["apps/agent/src/channels"],
       "docs": [
@@ -874,7 +877,8 @@
         "Each item has a cursor, an item id, a kind (OwnerText, BillyText, or BillyReaction), its Channel, a channel message id, its text, the Event id of its Turn when it has one, and the time it was stored.",
         "page reads the newest page, the page before a cursor, or the page after a cursor, at most 30 items in cursor order with hasMore.",
         "DeviceSockets sends a frame to every open device socket of the Owner; a send that fails is logged.",
-        "The table is in the storage manifest with delete by event_id and text, so a Forget of picked items deletes the items of its Turns and each item that holds a forgotten id."
+        "The table is in the storage manifest with delete by event_id and text, so a Forget of picked items deletes the items of its Turns and each item that holds a forgotten id.",
+        "It stores an Owner proof link as a BillyOwnerProofLink item with its label and edge path (edge_path, set only for that kind)."
       ],
       "roots": ["apps/agent/src/display-transcript"],
       "docs": [
@@ -1065,7 +1069,8 @@
         "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
         "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, sends it again after a reconnect when no TextStored came, hides Send while offline, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start, and shows 'Billy is typing…' after a Typing frame.",
         "The pair route takes a billy://pair link: with no pairing it opens Connect to Billy, which pairs with the link at once; a paired app ignores the link.",
-        "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check."
+        "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check.",
+        "The chat shows an Owner proof link item as a button: a tap asks the Edge for an Owner proof token with the device secret and opens the Edge page with the token in an auth session (expo-web-browser)."
       ],
       "roots": ["apps/mobile"],
       "docs": [
@@ -1093,7 +1098,8 @@
       "purpose": [
         "The protocol between the iOS app and the agent in Effect Schema (decision 0092), which both import.",
         "It defines the pairing link and code, the pair request and its answer, the device authorization, the socket URL, and the frames of the device socket.",
-        "The transcript contract defines the client message id (a UUID v7, with clientMessageIdOf), the items of the Display transcript, the SendText and read frames of the app, and the TextStored, TranscriptChanged, Typing, and Page frames of the server, with 30 items in a page."
+        "The transcript contract defines the client message id (a UUID v7, with clientMessageIdOf), the items of the Display transcript, the SendText and read frames of the app, and the TextStored, TranscriptChanged, Typing, and Page frames of the server, with 30 items in a page.",
+        "The owner-proof module holds the Owner proof token route, its request and answer, the edge path of an Owner proof link, and the page URL that carries the token."
       ],
       "roots": ["packages/contracts"],
       "docs": [

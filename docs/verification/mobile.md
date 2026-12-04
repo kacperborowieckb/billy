@@ -16,6 +16,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - An older read that a closed socket never answered is free again after the next connect.
   - Typing ends only for an app text from Billy after the cursor of the `Typing` frame.
   - A sync wanted while one runs waits and runs once after it.
+  - An Owner proof link item of either Channel shows as a Billy message with a button that opens its edge path.
 - The pairing store reads and writes the Keychain with the access `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, the pairing state saves through it, and no other source file uses a store (`expo-secure-store`, AsyncStorage, `localStorage`, `expo-sqlite`, `expo-file-system`).
 
 The tests use only the checked-in files and need no credentials or network access.
@@ -38,6 +39,13 @@ Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)
 - A text from Telegram to the same Owner gets its answer in Telegram, and the app shows both Turns in order, the Telegram Turn under the app Turn.
 - The top of the chat shows "Earlier messages are in Telegram" when the whole transcript is loaded. With more than 30 items, a scroll to the top loads the older page.
 - While the line shows "Offline, trying again", the Composer shows no Send button.
+
+Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#owner-proof-link-in-the-app)) with the same local Worker:
+
+- Ask Billy in the app to connect your phone (with the fake model, send `connect phone`). A "Connect your phone" button shows after the reply.
+- A tap opens the Connect your phone page of the Worker in a sheet of the app (an auth session), with no Telegram login. "Show the pairing code" shows a QR code.
+- An MCP Connect button (with the fake model, send `connect: test_server` to a Worker with `MCP_TEST_SERVER_URL`) opens the consent page in the same sheet. On a real Instance with Notion, the sign-in at Notion ends with the "Connected" page, and Billy writes "Connected Notion" in the chat.
+- With the Worker stopped, a tap shows "Billy did not answer" and opens nothing.
 
 ### Live check on a real Instance
 

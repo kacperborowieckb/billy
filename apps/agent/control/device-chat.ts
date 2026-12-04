@@ -204,10 +204,20 @@ const ownerTextOf = Effect.fnUntraced(function* ownerTextOf(
   return found;
 });
 
-const itemLine = (item: TranscriptItem) =>
-  item._tag === "BillyReaction"
-    ? `  ${item.cursor} ${item._tag} (${item.channel}): ${item.emoji} on ${item.reactsToChannelMessageId}`
-    : `  ${item.cursor} ${item._tag} (${item.channel}): "${item.text}"`;
+const itemLine = (item: TranscriptItem) => {
+  const head = `  ${item.cursor} ${item._tag} (${item.channel}):`;
+  switch (item._tag) {
+    case "BillyReaction": {
+      return `${head} ${item.emoji} on ${item.reactsToChannelMessageId}`;
+    }
+    case "BillyOwnerProofLink": {
+      return `${head} button "${item.label}" to ${item.edgePath}`;
+    }
+    default: {
+      return `${head} "${item.text}"`;
+    }
+  }
+};
 
 const newClientMessageId = Effect.map(Clock.currentTimeMillis, (now) =>
   clientMessageIdOf(now, randomBytes(10))

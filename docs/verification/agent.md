@@ -107,6 +107,16 @@
   6. In a development build of the app with no pairing, repeat steps 1 to 3 on the iPhone, and tap "Open in Billy".
   7. Expected result: the app opens, pairs, and shows "Connected".
 
+## Mobile Channel: Owner proof link in the app
+
+- `test/owner-proof-token.test.ts` proves the app Owner proof token through the real Edge, D1, the rate limit binding, and the MCP Hub ([Mobile Channel](../areas/mobile-channel.md#owner-proof-link-in-the-app)):
+  - A paired Device gets a token for an Owner proof page that ends after 2 minutes. A missing or wrong device secret answers 401, a page that takes no Owner proof answers 400 `not_an_owner_proof_page`, and an edge path to another origin answers 400 `invalid_request`.
+  - On `/app/connect`, a token shows the page on a GET (its form repeats only the token) and makes one code on the POST.
+  - A reused token, an expired token, the token of a revoked Device (its row deleted), a token whose Device id names another Device of the same Owner, and a token signed for `/mcp/connect` are refused with 403 and make no code.
+  - A token next to Telegram login fields, a token in the `hash` field of a Telegram login, and a Telegram `hash` in the token field are refused on the GET and the POST.
+  - On `/mcp/connect`, a token shows the consent page and starts the sign-in once; a second POST with it answers 403. The token of a Device of another Owner and a Telegram login that carries a token start nothing.
+- `test/display-transcript.test.ts` proves that the app adapter stores an Owner proof link as an item (see the next section).
+
 ## Mobile Channel: text chat and the Display transcript
 
 - `test/display-transcript.test.ts` proves the text chat through the real Edge, the device socket, the Personal Agent, the fake model, and the fake Telegram API, with the real app adapter ([Mobile Channel](../areas/mobile-channel.md#text-chat)):
@@ -120,8 +130,8 @@
   - With 65 items, reads of older pages from the newest page and reads of newer pages from the oldest item return each item once and in order.
   - A text with an id that is not a UUID v7 closes the socket with 1008 and stores no Event.
   - A Telegram send with Approval buttons and no text stores no item.
-  - The text of a Telegram Owner proof link is stored as a Billy text.
-  - An app Turn does not offer `connect_phone`, and its instructions say that the chat cannot show the Connect your phone button yet.
+  - A Telegram Owner proof link is stored as a `BillyOwnerProofLink` item with its label and edge path.
+  - An app Turn that calls `connect_phone` stores its reply and then a `BillyOwnerProofLink` item to `/app/connect`, and sends nothing to Telegram.
   - A Telegram text whose later part failed stores only the part that Telegram confirmed (`test/unit/telegram-channel.test.ts` checks that the adapter reports that part).
 - `test/unit/device-socket.test.ts`: a frame that the Personal Agent cannot answer (a failed transcript read) closes the socket with 1011 and sends no frame; a `Ping` still gets a `Pong`. After that close, the app connects again, resets its sync gate on `Connected`, and syncs (`apps/mobile/test/transcript-state.test.mjs` covers the gate).
 - `test/forget-executor.test.ts` reads every table after a Forget, so it fails when an item of a forgotten Turn stays in `display_transcript_items`.
@@ -2299,6 +2309,7 @@ The `ai` binding `AI` in `wrangler.jsonc` is the Workers AI binding of Web Searc
 - `AI_GATEWAY_TOKEN`: the Cloudflare API token for AI Gateway (Workers AI Read).
 - `OPERATOR_TOKEN`: the bearer token of the Operator route. See [Operator token](#operator-token).
 - `MCP_SEALING_KEYS`: the keys that seal the MCP OAuth tokens at rest, one or more `<key id>:<base64 of 32 random bytes>` separated by commas.
+- `OWNER_PROOF_TOKEN_KEY`: the key that signs the Owner proof tokens of the app, the base64 of 32 random bytes. Create it with `openssl rand -base64 32` and set it with `wrangler secret put OWNER_PROOF_TOKEN_KEY`. A token lives 2 minutes, so a new key refuses only the tokens of the last 2 minutes. Keep no copy.
 - Create one with `openssl rand -base64 32`, for example `key-1:<output>`, and set it with `wrangler secret put MCP_SEALING_KEYS`.
 - The first key seals new records and every listed key opens records.
 - To rotate, put a new key first and keep the old key listed until the Owners have connected again.

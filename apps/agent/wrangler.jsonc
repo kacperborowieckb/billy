@@ -105,6 +105,7 @@
       "AI_GATEWAY_TOKEN",
       "OPERATOR_TOKEN",
       "MCP_SEALING_KEYS",
+      "OWNER_PROOF_TOKEN_KEY",
     ],
   },
 }

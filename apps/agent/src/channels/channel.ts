@@ -1,3 +1,4 @@
+import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import { Context } from "effect";
 import type { Effect } from "effect";
 
@@ -91,7 +92,7 @@ export interface OutgoingOwnerProofLink {
   readonly conversationId: string;
   readonly text: string;
   readonly label: string;
-  readonly edgePath: string;
+  readonly edgePath: OwnerProofEdgePath;
 }
 
 export interface OutgoingReaction {

@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { OwnerProofEdgePathSchema } from "./owner-proof.ts";
+
 export const transcriptPageSize = 30;
 
 export const ownerTextMaxLength = 4096;
@@ -90,10 +92,21 @@ export const BillyReactionItemSchema = Schema.TaggedStruct("BillyReaction", {
   emoji: Schema.String,
 });
 
+export const BillyOwnerProofLinkItemSchema = Schema.TaggedStruct(
+  "BillyOwnerProofLink",
+  {
+    ...itemFields,
+    channelMessageId: Schema.String,
+    label: Schema.String,
+    edgePath: OwnerProofEdgePathSchema,
+  }
+);
+
 export const TranscriptItemSchema = Schema.Union([
   OwnerTextItemSchema,
   BillyTextItemSchema,
   BillyReactionItemSchema,
+  BillyOwnerProofLinkItemSchema,
 ]);
 
 export type TranscriptItem = typeof TranscriptItemSchema.Type;

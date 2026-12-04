@@ -12,6 +12,7 @@ export interface LocalWorkerSecrets {
   readonly AI_GATEWAY_TOKEN: string;
   readonly OPERATOR_TOKEN: string;
   readonly MCP_SEALING_KEYS: string;
+  readonly OWNER_PROOF_TOKEN_KEY: string;
   readonly MCP_OAUTH_CLIENTS?: string;
 }
 
@@ -21,6 +22,7 @@ export const temporarySecrets = (): LocalWorkerSecrets => ({
   AI_GATEWAY_TOKEN: `local-${randomUUID()}`,
   OPERATOR_TOKEN: randomUUID(),
   MCP_SEALING_KEYS: `local:${randomBytes(32).toString("base64")}`,
+  OWNER_PROOF_TOKEN_KEY: randomBytes(32).toString("base64"),
 });
 
 export interface LocalWorkerOptions {

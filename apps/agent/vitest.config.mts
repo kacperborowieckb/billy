@@ -13,6 +13,7 @@ const testSecrets = {
   MCP_SEALING_KEYS:
     "test-1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=,test-0:Hx4dHBsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA=",
   OPERATOR_TOKEN: "test-operator-token",
+  OWNER_PROOF_TOKEN_KEY: "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
   TELEGRAM_BOT_TOKEN: "test-telegram-bot-token",
   TELEGRAM_WEBHOOK_SECRET: "test-telegram-webhook-secret",
 };

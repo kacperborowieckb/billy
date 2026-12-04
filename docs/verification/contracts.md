@@ -16,4 +16,8 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
   - A `Page` frame carries items of each kind and refuses an unknown Channel.
   - A `Typing` frame carries an optional cursor of 1 or more.
 
+- `test/owner-proof.test.ts` checks the Owner proof contract:
+  - An edge path is a path on the Instance origin: a path that starts with `//`, a full URL, a relative path, a fragment, a backslash, or a space is refused.
+  - The page URL adds the token to the query of the edge path, with `?` or `&`.
+
 The tests need no network and no credentials. The agent tests (`test/device-pairing.test.ts` and `test/display-transcript.test.ts`) prove the same contract through the real Edge.

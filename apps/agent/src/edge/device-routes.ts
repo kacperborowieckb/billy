@@ -1,4 +1,3 @@
-import { deviceCredentialOfAuthorization } from "@repo/contracts/device-socket";
 import {
   pairingCodeLifetimeMinutes,
   PairRequestSchema,
@@ -12,6 +11,7 @@ import { deviceIdHeader } from "../personal-agent/device-socket.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { clientAddressOf, isOverLimit } from "./client-limits.ts";
+import { authorizeDevice } from "./device-authorization.ts";
 import { newDeviceCredential, newPairingCode } from "./device-credentials.ts";
 import { AddPairingCodeRequestSchema } from "./operator-contract.ts";
 import type { PairingCodeResponse } from "./operator-contract.ts";
@@ -110,43 +110,19 @@ export const handleDeviceSocket = Effect.fnUntraced(
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Open a WebSocket.", { status: 426 });
     }
-    const limiter = env.DEVICE_SOCKET_RATE_LIMIT;
-    if (
-      yield* isOverLimit(limiter, `ip:${clientAddressOf(request)}`, startedAt)
-    ) {
-      return new Response(null, { status: 429 });
-    }
-    const credential = deviceCredentialOfAuthorization(
-      request.headers.get("Authorization")
+    const device = yield* authorizeDevice(
+      request,
+      { limiter: env.DEVICE_SOCKET_RATE_LIMIT, keyPrefix: "" },
+      startedAt
     );
-    if (Option.isNone(credential)) {
-      yield* recordRefusal("bad_device_secret", undefined, startedAt);
-      return new Response(null, { status: 401 });
-    }
-    const { deviceId, deviceSecret } = credential.value;
-    const directory = yield* Directory;
-    const device = yield* directory.findDevice(deviceId);
-    const presentedHash = yield* sha256Hex(deviceSecret);
-    if (
-      Option.isNone(device) ||
-      !matchesSecret(presentedHash, device.value.secretHash)
-    ) {
-      yield* recordRefusal("bad_device_secret", undefined, startedAt);
-      return new Response(null, { status: 401 });
-    }
-    if (yield* isOverLimit(limiter, `device:${deviceId}`, startedAt)) {
-      return new Response(null, { status: 429 });
-    }
-    const { ownerId, status } = device.value;
-    if (status !== "active") {
-      yield* recordRefusal("owner_not_active", ownerId, startedAt);
-      return new Response(null, { status: 403 });
+    if (device._tag === "Refused") {
+      return new Response(null, { status: device.status });
     }
     const personalAgent = yield* Effect.tryPromise(() =>
-      personalAgentFor(env.PERSONAL_AGENT, ownerId)
+      personalAgentFor(env.PERSONAL_AGENT, device.ownerId)
     );
     return yield* Effect.tryPromise(() =>
-      personalAgent.fetch(withDeviceHeader(request, deviceId))
+      personalAgent.fetch(withDeviceHeader(request, device.deviceId))
     );
   }
 );

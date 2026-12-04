@@ -1,3 +1,5 @@
+import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
+import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import {
   transcriptPageSize,
   TranscriptCursorSchema,
@@ -18,6 +20,13 @@ interface NewItem {
   readonly channel: ChannelName;
   readonly channelMessageId?: string;
   readonly text: string;
+  readonly edgePath?: OwnerProofEdgePath;
+}
+
+export interface ShownOwnerProofLink {
+  readonly label: string;
+  readonly edgePath: OwnerProofEdgePath;
+  readonly channelMessageId?: string;
 }
 
 export const TranscriptTurnEvent = Context.Reference<Option.Option<string>>(
@@ -55,6 +64,15 @@ const itemOf = (row: ItemRow): TranscriptItem => {
         ...fields,
         reactsToChannelMessageId: row.channelMessageId,
         emoji: row.text,
+      };
+    }
+    case "BillyOwnerProofLink": {
+      return {
+        _tag: row.kind,
+        ...fields,
+        channelMessageId: row.channelMessageId,
+        label: row.text,
+        edgePath: OwnerProofEdgePathSchema.make(row.edgePath ?? ""),
       };
     }
     default: {
@@ -139,6 +157,20 @@ const makeDisplayTranscript = Effect.gen(
         text: emoji,
       });
 
+    const appendOwnerProofLink = (
+      channel: ChannelName,
+      link: ShownOwnerProofLink
+    ) =>
+      append({
+        kind: "BillyOwnerProofLink",
+        channel,
+        text: link.label,
+        edgePath: link.edgePath,
+        ...(link.channelMessageId === undefined
+          ? {}
+          : { channelMessageId: link.channelMessageId }),
+      });
+
     const olderPage = (before?: number) =>
       database
         .select()
@@ -211,6 +243,7 @@ const makeDisplayTranscript = Effect.gen(
       appendOwnerText,
       appendBillyText,
       appendBillyReaction,
+      appendOwnerProofLink,
       page,
       appTextOfTurn,
     };

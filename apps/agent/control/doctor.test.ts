@@ -22,6 +22,7 @@ const secretValues = {
   OPERATOR_TOKEN: "value-of-operator-token-2b6c",
   TELEGRAM_BOT_TOKEN: "value-of-telegram-bot-token-91c2",
   TELEGRAM_WEBHOOK_SECRET: "value-of-telegram-webhook-secret-4e8d",
+  OWNER_PROOF_TOKEN_KEY: "value-of-owner-proof-token-key-6a0f",
 };
 
 const instanceWith = ({
