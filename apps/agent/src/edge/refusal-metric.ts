@@ -9,18 +9,17 @@ export type RefusalResult = Extract<
   { kind: "refused" }
 >["result"];
 
-export const recordRefusal = (
+export const recordRefusal = Effect.fnUntraced(function* recordRefusal(
   result: RefusalResult,
   ownerId: OwnerId | undefined,
   startedAt: number
-) =>
-  Effect.gen(function* recordRefusalEffect() {
-    const metrics = yield* OperatorMetrics;
-    const now = yield* Clock.currentTimeMillis;
-    yield* metrics.record({
-      kind: "refused",
-      ownerId,
-      result,
-      latencyMillis: now - startedAt,
-    });
+) {
+  const metrics = yield* OperatorMetrics;
+  const now = yield* Clock.currentTimeMillis;
+  yield* metrics.record({
+    kind: "refused",
+    ownerId,
+    result,
+    latencyMillis: now - startedAt,
   });
+});

@@ -30,6 +30,11 @@ const unreachable: PairResult = {
   message: "Billy did not answer. Check the network and try again.",
 };
 
+const wasRedirected = (response: Response, requestedUrl: string) =>
+  response.redirected ||
+  (response.url !== "" &&
+    response.url.toLowerCase() !== requestedUrl.toLowerCase());
+
 const readAnswer = async (response: Response) => {
   const body: unknown = await response.json().catch(() => null);
   return Schema.decodeUnknownOption(PairAnswerSchema)(body);
@@ -39,12 +44,14 @@ export const pairDevice = async ({
   instanceUrl,
   code,
 }: PairingTarget): Promise<PairResult> => {
-  const response = await fetch(`${instanceUrl}${pairPath}`, {
+  const pairUrl = `${instanceUrl}${pairPath}`;
+  const response = await fetch(pairUrl, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, deviceName: deviceName() }),
   }).catch(() => null);
-  if (response === null) {
+  if (response === null || wasRedirected(response, pairUrl)) {
     return unreachable;
   }
   const answer = await readAnswer(response);

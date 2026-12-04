@@ -81,6 +81,9 @@ test("an http Instance URL is allowed only on this machine or a private network"
     "http://billy.example.com",
     "http://8.8.8.8",
     "http://172.32.0.1",
+    "http://10.999.0.5",
+    "https://billy.example.com:99999",
+    "https://1.2.3",
   ]) {
     assert.equal(Option.isNone(decode(remote)), true, remote);
   }

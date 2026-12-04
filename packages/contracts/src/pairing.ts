@@ -19,15 +19,45 @@ export const PairingCodeSchema = Schema.String.pipe(
 
 export type PairingCode = typeof PairingCodeSchema.Type;
 
-const secureOrigin = /^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/u;
+const originPattern =
+  /^(?<scheme>https?):\/\/(?<host>[A-Za-z0-9.-]+)(?::(?<port>\d{1,5}))?$/u;
 
-const localOrigin =
-  /^http:\/\/(?:localhost|127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|[A-Za-z0-9-]+\.local)(?::\d{1,5})?$/u;
+const privateAddress =
+  /^(?:127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/u;
+
+const localName = /^(?:localhost|[A-Za-z0-9-]+\.local)$/u;
+
+const dottedNumbers = /^[\d.]+$/u;
+
+const largestPort = 65_535;
+
+const largestOctet = 255;
+
+const isValidAddress = (host: string) =>
+  !dottedNumbers.test(host) ||
+  (host.split(".").length === 4 &&
+    host.split(".").every((octet) => Number(octet) <= largestOctet));
+
+const isLocalHost = (host: string) =>
+  localName.test(host) || privateAddress.test(host);
+
+const isInstanceOrigin = (url: string) => {
+  const groups = originPattern.exec(url)?.groups;
+  if (groups?.scheme === undefined || groups.host === undefined) {
+    return false;
+  }
+  const { scheme, host, port } = groups;
+  return (
+    isValidAddress(host) &&
+    (port === undefined || Number(port) <= largestPort) &&
+    (scheme === "https" || isLocalHost(host))
+  );
+};
 
 export const InstanceUrlSchema = Schema.String.pipe(
   Schema.check(
     Schema.makeFilter((url: string) =>
-      secureOrigin.test(url) || localOrigin.test(url)
+      isInstanceOrigin(url)
         ? undefined
         : "an https origin, or an http origin on this machine or a private network"
     )

@@ -45,24 +45,6 @@ const deviceIdentityPrefix = `${deviceChannel}:`;
 export const deviceIdentityOf = (deviceId: DeviceId) =>
   channelIdentityOf(deviceChannel, deviceId);
 
-const findDeviceIn = Effect.fnUntraced(function* findDeviceIn(
-  session: D1DatabaseSession,
-  deviceId: DeviceId
-) {
-  const db = yield* openDatabase(session);
-  const rows = yield* db
-    .select({
-      ownerId: devices.ownerId,
-      secretHash: devices.secretHash,
-      status: owners.status,
-    })
-    .from(devices)
-    .innerJoin(owners, eq(owners.ownerId, devices.ownerId))
-    .where(eq(devices.deviceId, deviceId))
-    .pipe(Effect.mapError(unavailable));
-  return rows.at(0);
-});
-
 export const deviceDirectory = (database: D1Database) => {
   const addPairingCode = Effect.fnUntraced(function* addPairingCode({
     ownerId,
@@ -128,11 +110,18 @@ export const deviceDirectory = (database: D1Database) => {
   const findDevice = Effect.fnUntraced(function* findDevice(
     deviceId: DeviceId
   ) {
-    const device: DeviceRecord | undefined = yield* findDeviceIn(
-      database.withSession("first-primary"),
-      deviceId
-    );
-    return Option.fromNullishOr(device);
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    const rows: readonly DeviceRecord[] = yield* db
+      .select({
+        ownerId: devices.ownerId,
+        secretHash: devices.secretHash,
+        status: owners.status,
+      })
+      .from(devices)
+      .innerJoin(owners, eq(owners.ownerId, devices.ownerId))
+      .where(eq(devices.deviceId, deviceId))
+      .pipe(Effect.mapError(unavailable));
+    return Option.fromNullishOr(rows.at(0));
   });
 
   const forgetDevices = Effect.fnUntraced(function* forgetDevices(
