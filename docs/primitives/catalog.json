@@ -271,6 +271,7 @@
       "roots": ["apps/agent/src/forget"],
       "docs": [
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
+        "docs/decisions/0091-forget-preview-stays-in-the-tool-set.md",
         "docs/areas/storage-and-forget.md",
         "docs/areas/approvals-and-trust.md"
       ]
