@@ -22,7 +22,8 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - A document shows as a file item with its item id.
   - The Owner can reply only to a message of the app, the `SendText` frame names the replied-to id, and the faded sent text shows the quote.
 - `test/approval-state.test.mjs` checks the approval cards: the buttons of an Approval, a Batch, a Server Question, and a Proposal match Telegram, with Details where Telegram shows it; the card header; the newest `ApprovalsEdited` item replaces the Approvals of its message and shows no row; a press disables the buttons until its status arrives, is sent again until `PressStored`, and shows the notice of `PressAnswered`; each button of an Approval has its own key, also when two Choices share a label.
-- `test/source.test.mjs` checks that an opened document is one temporary file in the cache folder, deleted by the next open and when the chat starts.
+- `test/source.test.mjs` checks that an opened document is one temporary file in the cache folder, deleted by the next open and when the chat starts, and that the app and `packages/contracts` use no `toSorted`, `toReversed`, or `toSpliced`, which Hermes in Expo Go lacks.
+- `test/mocked-attachments.test.mjs` checks that a mocked attachment and Billy's fixed answer show after the message that was newest when it was attached, or at the end when that message is not shown.
 - `test/phone-cache.test.mjs` runs the phone cache on `node:sqlite`:
   - A reopened app syncs after its stored cursor. It sends its outbox again with the same client message id.
   - A text with `TextStored` is not sent again after a restart.
@@ -52,8 +53,8 @@ With no pairing, the app opens the Connect to Billy screen. To pair with a local
 - A scan of the QR code pairs, and a paste of the link pairs.
 - A used or a wrong code shows its message, and "Try the scanned code again" shows after a failed scan.
 - In a development build, an "Open in Billy" link from the Connect your phone page opens the app and pairs. A used link shows its message and "Try the link again". A paired app opens the chat and ignores the link. Expo Go does not open `billy://` links.
-- The line under the navigation bar of the chat shows "Connected".
-- When the Worker stops, the line shows "Offline, trying again". When the Worker runs again, it shows "Connected".
+- The chat has no header, and its first message shows below the status bar, not under it. The status pill at the top hides once the socket is connected.
+- When the Worker stops, the pill shows "Offline, trying again". When the Worker runs again, the pill hides.
 - After the app restarts, it opens the chat with no new pairing.
 
 Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)) with the same local Worker (fake model):
@@ -68,7 +69,7 @@ Then check the text chat ([Mobile Channel](../areas/mobile-channel.md#text-chat)
 
 Then check device management ([Mobile Channel](../areas/mobile-channel.md#device-management)) with the same local Worker and two paired iPhones, or one iPhone and a Device of `pnpm control device chat --url http://127.0.0.1:8787 --owner <ownerId>`:
 
-- The iPhone button in the navigation bar opens Devices. "This iPhone" shows its name and date, and "Other devices" lists the other Device.
+- Devices in the ... menu at the top right opens Devices. "This iPhone" shows its name and date, and "Other devices" lists the other Device.
 - Revoke on the other Device asks to confirm, then removes it from the list. A second iPhone that was revoked goes back to Connect to Billy at once.
 - `pnpm control device revoke --owner <ownerId> --device <deviceId>` of this iPhone brings the app back to Connect to Billy. After a new pairing, the chat shows no history from before.
 - Revoke this iPhone while it is offline (airplane mode), then turn the network on: the app goes back to Connect to Billy at its next connect.
@@ -87,12 +88,12 @@ Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#own
 - A late answer of Billy, and an Owner reply in Telegram, show the quoted message; a quote of a message from before the deploy shows "Earlier message".
 - A tap on Details of an Approval in Telegram adds a file item in the app. A tap on the file opens it in Quick Look, and its share button shares the file. With VoiceOver, the file item is a button, and a message of the app has the action Reply.
 
-Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#approvals-in-the-app)) with the same local Worker: send `todo: buy milk`, then `offer drop: milk`. The card shows "Drop it" as a native button. A tap disables it, the card then shows `Selected "Drop it", done` with no buttons, and Billy's reply follows. With the same Owner in Telegram, a Telegram Approval shows only as Billy's text in the app.
+Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#approvals-in-the-app)) with the same local Worker: send `todo: buy milk`, then `offer drop: milk`. The card shows "Drop it" as a card button, the same button as the set cards of the prototypes. A tap disables it, the card then shows `Selected "Drop it", done` with no buttons, and Billy's reply follows. With the same Owner in Telegram, a Telegram Approval shows only as Billy's text in the app.
 
 ### Live check on a real Instance
 
 The same text chat checks with a real Instance need its Worker URL, an Owner on it, and `OPERATOR_TOKEN` for `pnpm control device pair --url <Worker URL> --owner <Owner Id>`. Each text makes a real model call, which costs money, and a pairing on a deployed Instance is a protected action: get the approval of the repository owner first ([decision 0037](../decisions/0037-agent-merge-and-automations.md)).
 
-Run `pnpm --filter @repo/mobile start`, scan the QR code with Expo Go on an iPhone, and check the chat in light and dark appearance: Billy's bubbles on the left with the avatar on the last bubble of a group, the person's bubble on the right, small corners where bubbles of one sender meet, time separators, and text that scales with Dynamic Type. Type in the field: the send button shows, the keyboard lifts the Composer, and Send adds your bubble. The live chat has no attach menu and no voice memo button. The sparkles button opens all prototypes on one screen (the Receipt, the Daily Brief, and the other future cards), and the waveform button opens the voice sheet. The simulator needs a Mac with Xcode and is not required.
+Run `pnpm --filter @repo/mobile start`, scan the QR code with Expo Go on an iPhone, and check the chat in light and dark appearance: Billy's bubbles on the left with the avatar on the last bubble of a group, the person's bubble on the right, small corners where bubbles of one sender meet, time separators, and text that scales with Dynamic Type. Type in the field: the send button shows, the keyboard lifts the Composer, and Send adds your bubble. The paperclip menu left of the field adds a photo from the camera or the library, or a file, and the microphone button records a voice memo. Each one shows as your bubble with Billy's answer that he cannot open it yet; none goes to the server, and all are gone after an app restart. The chat has no header and no talk button. Future ideas in the ... menu at the top right opens all prototypes on one screen (the Receipt, the Daily Brief, and the other future cards). The simulator needs a Mac with Xcode and is not required.
 
 Verification never builds with EAS, never signs, and never submits to the App Store.

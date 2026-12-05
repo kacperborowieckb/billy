@@ -97,13 +97,13 @@
   3. Run `pnpm control device pair --owner <ownerId> --instance-url http://<this machine's LAN address>:8787`.
   4. Start the app in Expo Go with `pnpm --filter @repo/mobile start`.
   5. Scan the QR code on the Connect to Billy screen.
-  6. Expected result: the line under the navigation bar of the chat shows "Connected".
+  6. Expected result: the chat opens, and the status pill at its top hides when the socket is connected.
 - Manual check of Pairing from Telegram on an iPhone. It needs a deployed Instance with an HTTPS Edge, `EDGE_PUBLIC_URL`, and the BotFather `/setdomain` for the Edge domain:
   1. In Telegram, ask Billy to connect your phone.
   2. Expected result: a "Connect your phone" button comes after the reply.
   3. On a computer with Telegram, tap the button, then tap "Show the pairing code".
   4. Scan the QR code on the Connect to Billy screen of the app.
-  5. Expected result: the line under the navigation bar of the chat shows "Connected".
+  5. Expected result: the chat opens, and the status pill at its top hides when the socket is connected.
   6. In a development build of the app with no pairing, repeat steps 1 to 3 on the iPhone, and tap "Open in Billy".
   7. Expected result: the app opens, pairs, and shows "Connected".
 

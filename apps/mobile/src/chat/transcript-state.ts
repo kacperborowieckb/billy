@@ -78,7 +78,7 @@ const mergedItems = (
   for (const item of incoming) {
     byCursor.set(item.cursor, item);
   }
-  return [...byCursor.values()].toSorted(
+  return [...byCursor.values()].sort(
     (first, second) => first.cursor - second.cursor
   );
 };

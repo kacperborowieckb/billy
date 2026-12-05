@@ -10,4 +10,3 @@
 | `/`        | `apps/mobile/app/index.tsx`   |
 | `/lab`     | `apps/mobile/app/lab.tsx`     |
 | `/pair`    | `apps/mobile/app/pair.tsx`    |
-| `/talk`    | `apps/mobile/app/talk.tsx`    |

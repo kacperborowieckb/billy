@@ -1,7 +1,6 @@
 import { ownerTextMaxLength } from "@repo/contracts/transcript";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import type { SFSymbol } from "expo-symbols";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
@@ -10,6 +9,7 @@ import type { CSSAnimationProperties } from "react-native-reanimated";
 import { tokens, useColors } from "../theme/theme";
 import { AttachMenu } from "./attach-menu";
 import { formatDuration } from "./format-duration";
+import { GlassButton } from "./glass-button";
 import { GlassSurface } from "./glass-surface";
 import { LiveWaveform } from "./live-waveform";
 import type { Attachment } from "./messages";
@@ -25,31 +25,6 @@ const pulse: CSSAnimationProperties = {
   animationIterationCount: "infinite",
   animationDirection: "alternate",
   animationTimingFunction: "ease-in-out",
-};
-
-interface RoundButtonProps {
-  label: string;
-  symbol: SFSymbol;
-  onPress?: () => void;
-}
-
-const GlassButton = ({ label, symbol, onPress }: RoundButtonProps) => {
-  const colors = useColors();
-  return (
-    <GlassSurface
-      isInteractive
-      style={{ width: touch, height: touch, borderRadius: touch / 2 }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-      >
-        <SymbolView name={symbol} tintColor={colors.ink} size={22} />
-      </Pressable>
-    </GlassSurface>
-  );
 };
 
 const SendButton = ({
@@ -146,13 +121,11 @@ export const Composer = ({
   const colors = useColors();
   const voice = useVoiceRecorder();
   const [draft, setDraft] = useState("");
-  const [sentCount, setSentCount] = useState(0);
   const canSend = draft.trim().length > 0;
 
   const send = () => {
     onSend(draft.trim());
     setDraft("");
-    setSentCount((count) => count + 1);
   };
 
   const sendVoiceMemo = async () => {
@@ -197,8 +170,6 @@ export const Composer = ({
           }}
         >
           <TextInput
-            key={sentCount}
-            autoFocus={sentCount > 0}
             accessibilityLabel="Message Billy"
             placeholder="Message Billy"
             placeholderTextColor={colors["ink-muted"]}
@@ -207,6 +178,7 @@ export const Composer = ({
             multiline
             maxLength={ownerTextMaxLength}
             style={{
+              height: draft === "" ? touch : undefined,
               maxHeight: maxInputHeight,
               minHeight: touch,
               paddingTop: inputVerticalPadding,

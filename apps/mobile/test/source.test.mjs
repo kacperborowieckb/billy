@@ -23,6 +23,24 @@ test("no color is written by hand in the app source", () => {
   }
 });
 
+const contractsFiles = readdirSync(
+  nodePath.join(root, "../../packages/contracts/src"),
+  { recursive: true }
+)
+  .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+  .map((file) => nodePath.join(root, "../../packages/contracts/src", file));
+
+test("the app uses no array method that Hermes in Expo Go lacks", () => {
+  for (const file of [...sourceFiles, ...contractsFiles]) {
+    const text = readFileSync(file, "utf-8");
+    assert.doesNotMatch(
+      text,
+      /\.(?:toSorted|toReversed|toSpliced)\(/u,
+      `${nodePath.relative(root, file)} uses an array method that Hermes lacks`
+    );
+  }
+});
+
 test("the Expo config names the app and its icon file exists", () => {
   const { expo } = JSON.parse(
     readFileSync(nodePath.join(root, "app.json"), "utf-8")

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { NativeButton } from "../blocks/native-button";
+import { CardButton } from "./card-button";
 import type { OwnerProofLink } from "./messages";
 
 export type OpenOwnerProofLink = (link: OwnerProofLink) => Promise<void>;
@@ -25,9 +25,10 @@ export const OwnerProofLinkButton = ({
     }
   };
   return (
-    <NativeButton
-      label={link.label}
-      prominent
+    <CardButton
+      text={link.label}
+      isPrimary
+      style={{ alignSelf: "flex-start" }}
       disabled={onOpen === undefined || isOpening}
       onPress={() => {
         void open();

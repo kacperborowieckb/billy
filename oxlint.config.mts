@@ -20,6 +20,10 @@ export default defineConfig({
       rules: { "unicorn/no-array-method-this-argument": "off" },
     },
     {
+      files: ["apps/mobile/**/*.{ts,tsx}", "packages/contracts/**/*.ts"],
+      rules: { "unicorn/no-array-sort": "off" },
+    },
+    {
       files: ["apps/**/src/**/*.ts", "apps/**/control/**/*.ts"],
       excludeFiles: ["**/*.test.ts"],
       rules: {
