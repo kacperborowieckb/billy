@@ -34,8 +34,9 @@ export const GlassSurface = ({
         style,
         {
           backgroundColor: colors["surface-raised"],
-          borderWidth: hairline,
-          borderColor: colors.line,
+          outlineWidth: hairline,
+          outlineOffset: -hairline,
+          outlineColor: colors.line,
         },
       ]}
     >
