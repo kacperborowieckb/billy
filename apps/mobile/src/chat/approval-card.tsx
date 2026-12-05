@@ -1,7 +1,6 @@
 import type { ShownApproval } from "@repo/contracts/transcript";
 import { Text, View } from "react-native";
 
-import { NativeButton } from "../blocks/native-button";
 import { tokens, useColors } from "../theme/theme";
 import {
   approvalCardHeader,
@@ -15,6 +14,7 @@ import type {
   ApprovalShownState,
   PressAction,
 } from "./approval-state";
+import { CardButton } from "./card-button";
 import type { ApprovalCardEntry } from "./messages";
 import { screenEdgeInset, singleLineBubbleHeight } from "./metrics";
 
@@ -106,10 +106,10 @@ const ApprovalRow = ({
           }}
         >
           {buttonsOf(approval).map((button) => (
-            <NativeButton
+            <CardButton
               key={buttonKeyOf(button)}
-              label={button.label}
-              prominent={button._tag === "Answer" && button.prominent}
+              text={button.label}
+              isPrimary={button._tag === "Answer" && button.prominent}
               disabled={state._tag === "Pressed"}
               onPress={() =>
                 button._tag === "Answer"

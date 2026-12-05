@@ -20,6 +20,7 @@ import {
   standardTimingFunction,
 } from "../theme/motion";
 import { tokens, useColors } from "../theme/theme";
+import { CardButton } from "./card-button";
 import { CheckMark } from "./check-mark";
 import type { SetAction, SetItem, SetKind } from "./messages";
 import { PressableScale } from "./pressable-scale";
@@ -240,31 +241,18 @@ const ActionButton = ({
   action: SetAction;
   isFirst: boolean;
   onAct: (action: SetAction) => void;
-}) => {
-  const { soft, accent, onAccent } = useCardColors();
-  return (
-    <PressableScale
-      label={action.label}
-      onPress={() => onAct(action)}
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        marginLeft: isFirst ? 0 : tokens.space["space-1"],
-        paddingVertical: tokens.space["space-2"],
-        borderRadius: tokens.radius["radius-md"],
-        backgroundColor: action.isPrimary ? accent : soft,
-      }}
-    >
-      <Text
-        numberOfLines={1}
-        style={labelText(action.isPrimary ? onAccent : accent, "700")}
-      >
-        {action.label}
-      </Text>
-    </PressableScale>
-  );
-};
+}) => (
+  <CardButton
+    text={action.label}
+    isPrimary={action.isPrimary}
+    onPress={() => onAct(action)}
+    style={{
+      flex: 1,
+      paddingHorizontal: 0,
+      marginLeft: isFirst ? 0 : tokens.space["space-1"],
+    }}
+  />
+);
 
 export const SetCardButtons = ({
   item,

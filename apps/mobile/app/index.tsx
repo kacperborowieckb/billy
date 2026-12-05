@@ -1,19 +1,35 @@
 import type { Pairing } from "@repo/contracts/device-socket";
 import type { DocumentFrame } from "@repo/contracts/transcript";
-import { Redirect } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentRef } from "react";
-import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
-import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { ActivityIndicator, Alert, Text, View } from "react-native";
+import type {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+} from "react-native";
+import {
+  KeyboardChatScrollView,
+  KeyboardStickyView,
+} from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApprovalCard } from "../src/chat/approval-card";
 import { Bubble } from "../src/chat/bubble";
 import { useChat } from "../src/chat/chat-provider";
 import { Composer } from "../src/chat/composer";
-import type { OwnerProofLink, ReplyTarget } from "../src/chat/messages";
+import { GlassMenu } from "../src/chat/glass-menu";
+import type {
+  Attachment,
+  OwnerProofLink,
+  ReplyTarget,
+} from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
+import {
+  useMockedAttachments,
+  withMockedAttachments,
+} from "../src/chat/mocked-attachments";
 import { clearOpenedDocuments, openDocument } from "../src/chat/open-document";
 import { ReplyBar } from "../src/chat/reply-bar";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
@@ -27,7 +43,7 @@ import { usePairing } from "../src/pairing/pairing-provider";
 import { tokens, useColors } from "../src/theme/theme";
 
 const composerGap = tokens.space["space-2"];
-const composerOverlap = tokens.size["size-touch"] + tokens.space["space-3"];
+const composerOverlap = tokens.size["size-touch"] + tokens.space["space-5"];
 const replyBarOverlap = tokens.size["size-touch"] + tokens.space["space-4"];
 
 const nearStartOffset = 80;
@@ -128,7 +144,11 @@ const ChatScreen = ({
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
   const restingBottom = Math.max(insets.bottom, composerGap);
-  const entries = chatEntriesOf(chat.transcript, new Date(), chat.unreadAfter);
+  const mockedAttachments = useMockedAttachments();
+  const entries = withMockedAttachments(
+    chatEntriesOf(chat.transcript, new Date(), chat.unreadAfter),
+    mockedAttachments.attachments
+  );
 
   const followNewMessage = () => {
     if (isNearEnd.current) {
@@ -161,17 +181,24 @@ const ChatScreen = ({
     setReplyTarget(undefined);
   };
 
+  const attach = (attachment: Attachment) => {
+    isNearEnd.current = true;
+    mockedAttachments.attach(attachment, entries);
+  };
+
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <KeyboardChatScrollView
         ref={scrollRef}
-        automaticallyAdjustKeyboardInsets
+        offset={restingBottom - composerGap}
         keyboardDismissMode="interactive"
         maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
         onContentSizeChange={followNewMessage}
         onScroll={trackPosition}
         scrollEventThrottle={100}
         contentContainerStyle={{
+          paddingTop:
+            insets.top + tokens.size["size-touch"] + tokens.space["space-3"],
           paddingBottom:
             composerOverlap +
             restingBottom +
@@ -219,7 +246,7 @@ const ChatScreen = ({
           }
         })}
         {chat.isTyping ? <TypingLine /> : null}
-      </ScrollView>
+      </KeyboardChatScrollView>
       <KeyboardStickyView
         offset={{ closed: 0, opened: restingBottom - composerGap }}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
@@ -231,9 +258,39 @@ const ChatScreen = ({
               onCancel={() => setReplyTarget(undefined)}
             />
           )}
-          <Composer onSend={send} />
+          <Composer onSend={send} onAttach={attach} />
         </View>
       </KeyboardStickyView>
+    </View>
+  );
+};
+
+const MoreMenu = () => {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        position: "absolute",
+        top: insets.top + tokens.space["space-2"],
+        right: screenEdgeInset,
+      }}
+    >
+      <GlassMenu
+        symbol="ellipsis"
+        items={[
+          {
+            label: "Devices",
+            systemImage: "iphone",
+            onPress: () => router.push("/devices"),
+          },
+          {
+            label: "Future ideas",
+            systemImage: "sparkles",
+            onPress: () => router.push("/lab"),
+          },
+        ]}
+      />
     </View>
   );
 };
@@ -246,8 +303,9 @@ const LiveChat = ({
   pairing: Pairing;
 }) => (
   <View style={{ flex: 1 }}>
-    <ConnectionStatus status={chat.status} />
     <ChatScreen chat={chat} pairing={pairing} />
+    <ConnectionStatus status={chat.status} />
+    <MoreMenu />
   </View>
 );
 

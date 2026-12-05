@@ -18,7 +18,6 @@ import { OpenLoops } from "../src/lab/open-loops";
 import { ProactivityControl } from "../src/lab/proactivity-control";
 import { ProposalTimeline } from "../src/lab/proposal-timeline";
 import { ReceiptCard } from "../src/lab/receipt-card";
-import { TalkOrb } from "../src/lab/talk-orb";
 import { tokens, useColors } from "../src/theme/theme";
 
 export default function LabScreen() {
@@ -40,7 +39,6 @@ export default function LabScreen() {
         <ReceiptCard />
         <MemoryChips />
         <ProactivityControl />
-        <TalkOrb />
         <ItemRowShowcase />
         <ChoiceShowcase />
         <SourceShowcase />

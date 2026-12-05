@@ -1,30 +1,45 @@
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { GlassSurface } from "../chat/glass-surface";
 import { labelStyle } from "../lab/lab-card";
 import { tokens, useColors } from "../theme/theme";
 import type { SocketStatus } from "./use-device-socket";
 
-const statusText: Record<SocketStatus, string> = {
+const statusText: Record<Exclude<SocketStatus, "connected">, string> = {
   connecting: "Connecting…",
-  connected: "Connected",
   offline: "Offline, trying again",
 };
 
 export const ConnectionStatus = ({ status }: { status: SocketStatus }) => {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  if (status === "connected") {
+    return null;
+  }
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ alignItems: "center", paddingVertical: tokens.space["space-1"] }}
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: insets.top + tokens.space["space-2"],
+        left: 0,
+        right: 0,
+        alignItems: "center",
+      }}
     >
-      <Text
-        style={labelStyle(
-          status === "connected" ? colors.forest : colors["ink-muted"],
-          "400"
-        )}
+      <GlassSurface
+        style={{
+          borderRadius: tokens.size["size-touch"] / 2,
+          paddingHorizontal: tokens.space["space-4"],
+          paddingVertical: tokens.space["space-2"],
+        }}
       >
-        {statusText[status]}
-      </Text>
+        <Text style={labelStyle(colors["ink-muted"], "400")}>
+          {statusText[status]}
+        </Text>
+      </GlassSurface>
     </View>
   );
 };
