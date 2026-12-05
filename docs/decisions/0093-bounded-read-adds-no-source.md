@@ -25,7 +25,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - The gate gives the tool call the fact that it runs as a bounded read. `call_mcp_tool` writes it in its output as `boundedRead: true`, and the declared result sources of `call_mcp_tool` give no Connection for such an output. Code reads the sources from the same output in the run, after a reset, and when it stores the rows. So the reply row, the Write-back, the Summary, and Turn progress hold no source from a bounded read. Later runs that send or quote them do not see one.
 - Code reads the sources from the tool outputs. For a stored model message, it reads the `json` or `text` value of the output.
 - So after only bounded reads of a Connection, each other call to it follows the destination rule of 0040. It asks the Owner in an Owner message Turn, and a Side Session denies it. A bounded read of it still runs.
-- A Connection can be a source for another reason: a result of a call that ran by its Risk Class, or an Approval of the Owner. It stays a source, as before.
+- A Connection can be a source for another reason, for example a call that ran by its Risk Class, or an Approval. It stays a source.
 - **Ids that code read in the same run.** `rememberResultIds` keeps the ids of a result. The MCP services of the run also add them to their own copy of the read ids. So a read by an id that the run read is bounded at once. Such an id also stays in the stored input of an `untrusted` Turn.
 
 ## Why
