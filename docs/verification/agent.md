@@ -1369,8 +1369,9 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
   - the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names no Source Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
   - a changed definition is denied
   - an `untrusted` Owner message Turn runs the read with no Approval
-  - after only bounded reads of a Connection, a read with a text to it is denied in the Brief and asks in an Owner message Turn, in the same run, in a later Owner message Turn that sends the earlier rows, and in a later Brief that quotes them, and the reply row holds no Source Connection
-  - a Connection that a read of an `owner` Turn made a source runs reads with a text in that run and in a later Brief
+  - after only bounded reads of a Connection, a read with a text to it is denied in the Brief and asks in an Owner message Turn, in the same run
+  - the same read asks in a later Owner message Turn that sends the earlier rows, and is denied in a later Brief that quotes them, and the reply row holds no Source Connection
+  - a read of an `owner` Turn makes its Connection a source, so reads with a text to it run in that run and in a later Brief
   - a call that runs without the rule has no `bounded_read` point, only the `risk_class` point of [Approval taps](#approval-taps)
   - a later Brief can fetch a page by an id that an earlier search gave and not by another id
   - a Brief can fetch a page by an id that its own bounded search gave

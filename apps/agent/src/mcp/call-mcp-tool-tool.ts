@@ -124,12 +124,11 @@ interface OutputSource {
   readonly boundedRead: boolean;
 }
 
-const outputOf = ({
+const outcomeOutputOf = ({
   entry,
   tool,
   outcome,
   limit,
-  boundedRead,
 }: OutputSource): McpCallOutput => {
   const status = statusOf(outcome);
   if (outcome._tag === "Failed") {
@@ -141,7 +140,6 @@ const outputOf = ({
       ...(reasonsOfCallsNotMade.has(outcome.reason)
         ? { notMade: true as const }
         : {}),
-      ...(boundedRead ? { boundedRead } : {}),
     };
   }
   const truncated = outcome.text.length > limit;
@@ -154,9 +152,13 @@ const outputOf = ({
     ),
     ...(truncated ? { truncated: true, notice: truncatedNotice(limit) } : {}),
     ...resultIdsOutput(mcpCatalogToolOf(entry, tool)?.resultIds, outcome.text),
-    ...(boundedRead ? { boundedRead } : {}),
   };
 };
+
+const outputOf = (source: OutputSource): McpCallOutput => ({
+  ...outcomeOutputOf(source),
+  ...(source.boundedRead ? { boundedRead: true as const } : {}),
+});
 
 const requestReconnect = (
   services: McpToolServices,
