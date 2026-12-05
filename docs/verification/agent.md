@@ -2114,8 +2114,8 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - The fake model answers a Scheduled Task Turn with `Scheduled task result: <prompt>`.
 - When the prompt starts with `propose page: <title>`, it calls `create_page` of the test-only MCP Connection instead, and answers `I can create the page <title>, tap Approve.`.
 - This needs `--mcp`.
-- When the prompt is `read the changes`, it calls `search` of the first test-only MCP Connection, then `search` of the second one, then `list_changes` of the second one with two dates, and answers `Bounded read result: <title or nothing>`.
-- When a call does not run as these steps need it, for example when the second search is not denied, it answers that the run proves nothing.
+- When the prompt is `read the changes`, it calls `search` of the first test-only MCP Connection, then `search` of the second one, then `list_changes` of the second one with two dates, then `search` of the second one again, and answers `Bounded read result: <title or nothing>`.
+- When a call does not run as these steps need it, for example when the second or the last search is not denied, it answers that the run proves nothing.
 - This needs `--mcp`.
 - With `--approve`, after the messages the command presses Approve, or the first Choice of a Proposal, on the newest message with such a button, waits for the next message, and prints the edit of the pressed message and the fake MCP server calls before and after the press.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "task: list my notes" --contains "Scheduled task result: list my notes" --wait-for-later-message`.

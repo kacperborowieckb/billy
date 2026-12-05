@@ -73,7 +73,19 @@ const replyToBoundedRead = (toolResult: string) =>
       ),
   });
 
-const nextStepAfter = ([first, second, third]: readonly string[]) => {
+const isSourceRuleDenial = (toolResult: string) =>
+  toolResult.includes(sourceRuleDenialPart);
+
+const stepAfterBoundedRead = (boundedRead: string, textReadAfter?: string) => {
+  if (textReadAfter === undefined) {
+    return textSearch("call-text-read-after-bounded", secondTestMcpCatalogId);
+  }
+  return isSourceRuleDenial(textReadAfter)
+    ? replyToBoundedRead(boundedRead)
+    : reply(unprovenReply);
+};
+
+const nextStepAfter = ([first, second, third, fourth]: readonly string[]) => {
   if (first === undefined) {
     return textSearch("call-first-read", testMcpCatalogId);
   }
@@ -83,7 +95,7 @@ const nextStepAfter = ([first, second, third]: readonly string[]) => {
   if (second === undefined) {
     return textSearch("call-text-read", secondTestMcpCatalogId);
   }
-  if (!second.includes(sourceRuleDenialPart)) {
+  if (!isSourceRuleDenial(second)) {
     return reply(unprovenReply);
   }
   return third === undefined
@@ -92,7 +104,7 @@ const nextStepAfter = ([first, second, third]: readonly string[]) => {
         tool: "list_changes",
         arguments: { since: "2026-12-01", until: "2026-12-07" },
       })
-    : replyToBoundedRead(third);
+    : stepAfterBoundedRead(third, fourth);
 };
 
 export const fakeBoundedReadAnswer = (
