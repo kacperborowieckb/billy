@@ -30,6 +30,18 @@ const drafting =
   (request: CallDraftRequest) =>
     pendingApprovals.draft(request).pipe(Effect.orDie);
 
+const keepReadIdsOfRun = (
+  readIds: Map<string, Set<string>>,
+  catalogId: string,
+  ids: readonly string[]
+) => {
+  const kept = readIds.get(catalogId) ?? new Set<string>();
+  readIds.set(catalogId, kept);
+  for (const id of ids) {
+    kept.add(id);
+  }
+};
+
 const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   const connections = yield* McpConnections;
   const removalServices = Context.empty().pipe(
@@ -52,13 +64,23 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
       yield* Effect.promise(() => fingerprintedMcpCopiesOf(tools))
     );
   }
+  const readIds = yield* connections.readIds;
   return {
     catalog: connections.catalog,
     isSetUp: connections.isSetUp,
     states,
     copies,
-    readIds: yield* connections.readIds,
-    rememberReadIds: connections.rememberReadIds,
+    readIds,
+    rememberReadIds: (catalogId: string, ids: readonly string[]) =>
+      connections.rememberReadIds(catalogId, ids).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            if (states.has(catalogId)) {
+              keepReadIdsOfRun(readIds, catalogId, ids);
+            }
+          })
+        )
+      ),
     hub: yield* McpHubPort,
     draftServerQuestion: drafting(yield* PendingApprovals),
     requestConnect: connections.requestConnect,
@@ -69,6 +91,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
           Effect.sync(() => {
             states.delete(catalogId);
             copies.delete(catalogId);
+            readIds.delete(catalogId);
           })
         )
       ),

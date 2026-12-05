@@ -1362,15 +1362,21 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 
 ### MCP Connections: a bounded read
 
-- Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455.
+- Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455, and decision [0093](../decisions/0093-bounded-read-adds-no-source.md), ticket #478.
 - `test/unit/mcp-bounded-arguments.test.ts` is a table over a pinned definition: each kind of Bounded value, each kind of value that is not bounded (a text, an array, an object, another format, a `$ref`, a combined schema, an argument that the schema does not declare, an id that code did not read), and a tool with no pin or with a changed definition.
 - `test/risk-class.test.ts` checks the gate: a bounded `read` call to a Connection that is not a source runs in each approval mode, and each other class is decided as before.
 - `test/mcp-bounded-read.test.ts` checks, through the Durable Objects, the fake calendar server, and the scripted model:
-  - the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names the Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
+  - the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names no Source Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
   - a changed definition is denied
   - an `untrusted` Owner message Turn runs the read with no Approval
+  - after only bounded reads of a Connection, the Brief denies a read with a text to it in the same run
+  - an Owner message Turn asks for that read in the same run, and its reply row holds no Source Connection
+  - a later Owner message Turn that sends the earlier rows asks for that read
+  - a later Brief that quotes the earlier rows denies that read
+  - after a read of an `owner` Turn, its Connection is a source, so reads with a text to it run
   - a call that runs without the rule has no `bounded_read` point, only the `risk_class` point of [Approval taps](#approval-taps)
   - a later Brief can fetch a page by an id that an earlier search gave and not by another id
+  - a Brief can fetch a page by an id that its own bounded search gave
   - no id is kept from a result that reports an error or from a call that runs as a change after its definition changed
   - a removal of the Connection forgets its ids
   - a Connection keeps only its newest ids.
@@ -2111,8 +2117,8 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - The fake model answers a Scheduled Task Turn with `Scheduled task result: <prompt>`.
 - When the prompt starts with `propose page: <title>`, it calls `create_page` of the test-only MCP Connection instead, and answers `I can create the page <title>, tap Approve.`.
 - This needs `--mcp`.
-- When the prompt is `read the changes`, it calls `search` of the first test-only MCP Connection, then `search` of the second one, then `list_changes` of the second one with two dates, and answers `Bounded read result: <title or nothing>`.
-- When a call does not run as these steps need it, for example when the second search is not denied, it answers that the run proves nothing.
+- When the prompt is `read the changes`, it calls `search` of the first test-only MCP Connection, then `search` of the second one, then `list_changes` of the second one with two dates, then `search` of the second one again, and answers `Bounded read result: <title or nothing>`.
+- When a call does not run as these steps need it, for example when the second or the last search is not denied, it answers that the run proves nothing.
 - This needs `--mcp`.
 - With `--approve`, after the messages the command presses Approve, or the first Choice of a Proposal, on the newest message with such a button, waits for the next message, and prints the edit of the pressed message and the fake MCP server calls before and after the press.
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "task: list my notes" --contains "Scheduled task result: list my notes" --wait-for-later-message`.

@@ -150,6 +150,30 @@ const readIdsOf = async (ownerId: string) => {
   );
 };
 
+const sayForwarded = async (telegramUserId: number) => {
+  const sentBefore = fakeTelegram.sent.length;
+  await telegramWebhook(
+    textUpdate({
+      fromUserId: telegramUserId,
+      text: forwardedText,
+      forwardOrigin: {
+        type: "hidden_user",
+        sender_user_name: "Ana",
+        date: 1_794_000_000,
+      },
+    })
+  );
+  await vi.waitFor(() =>
+    expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
+  );
+};
+
+const sourcesOfReplies = (ownerId: string) =>
+  rowsOf<{ source_connections: string }>(
+    ownerId,
+    "SELECT source_connections FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence"
+  );
+
 beforeEach(() => {
   resetFakes();
 });
@@ -187,7 +211,7 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     ).toEqual([
       {
         trust_level: "untrusted",
-        source_connections: JSON.stringify([calendarId]),
+        source_connections: JSON.stringify([]),
       },
     ]);
     await vi.waitFor(() =>
@@ -273,18 +297,10 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     const ownerId = await ownerWithConnection(100_083, calendarId);
     scriptModel([rangeRead, textRead, { say: "Two events" }]);
 
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_083,
-        text: forwardedText,
-        forwardOrigin: {
-          type: "hidden_user",
-          sender_user_name: "Ana",
-          date: 1_794_000_000,
-        },
-      })
+    await sayForwarded(100_083);
+    await vi.waitFor(async () =>
+      expect(await approvalsOf(ownerId)).toHaveLength(1)
     );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
 
     const rows = await rowsOf<{ message: string }>(
       ownerId,
@@ -323,6 +339,114 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     expect(pointsOfPath("bounded_read")).toEqual([]);
   });
 });
+
+describe(
+  "a Connection that is a source only from bounded reads",
+  multiTurnTimeout,
+  () => {
+    beforeEach(() => {
+      fakeMcpServer.useTools(fakeCalendarTools);
+      fakeMcpServer.answerWith(answerCalendarTool);
+    });
+
+    it("denies a read with a text after a bounded read in the same Brief", async () => {
+      const ownerId = await ownerInWarsawWith(478_001, calendarId);
+      await keepForwardedOpenLoop(ownerId);
+      scriptModel([rangeRead, textRead, { say: "Dentist today" }]);
+
+      await runBriefUntilSent(ownerId, 2);
+
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "list_events", arguments: range },
+      ]);
+      expect(toolOutputs()).toContainEqual(denied);
+      expect(await approvalsOf(ownerId)).toEqual([]);
+    });
+
+    it("asks for a read with a text after a bounded read in the same Owner message Turn", async () => {
+      const ownerId = await ownerWithConnection(478_002, calendarId);
+      scriptModel([rangeRead, textRead, { say: "Two events" }]);
+
+      await sayForwarded(478_002);
+
+      await vi.waitFor(async () =>
+        expect(await approvalsOf(ownerId)).toEqual([
+          expect.objectContaining({ tool_name: "call_mcp_tool" }),
+        ])
+      );
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "list_events", arguments: range },
+      ]);
+      expect(await sourcesOfReplies(ownerId)).toEqual([
+        { source_connections: JSON.stringify([]) },
+      ]);
+    });
+
+    it("asks for a read with a text in a later Owner message Turn that sends the earlier rows", async () => {
+      const ownerId = await ownerWithConnection(478_003, calendarId);
+      scriptModel([rangeRead, { say: "Two events" }]);
+      await sayForwarded(478_003);
+      scriptModel([textRead, { say: "I asked for your Approval" }]);
+
+      await say(
+        478_003,
+        "find the dinner in my calendar",
+        fakeTelegram.sent.length
+      );
+
+      await vi.waitFor(async () =>
+        expect(await approvalsOf(ownerId)).toEqual([
+          expect.objectContaining({ tool_name: "call_mcp_tool" }),
+        ])
+      );
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "list_events", arguments: range },
+      ]);
+    });
+
+    it("denies a read with a text in a later Brief that quotes the earlier rows", async () => {
+      const ownerId = await ownerInWarsawWith(478_004, calendarId);
+      scriptModel([rangeRead, { say: "Two events" }]);
+      await sayForwarded(478_004);
+      scriptModel([textRead, { say: "Nothing to report" }]);
+
+      await runBriefUntilSent(ownerId, 3);
+
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+      ).toContain("Two events");
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "list_events", arguments: range },
+      ]);
+      expect(toolOutputs()).toContainEqual(denied);
+      expect(await approvalsOf(ownerId)).toEqual([]);
+    });
+
+    it("opens reads with a text when a read of the Owner made it a source", async () => {
+      const ownerId = await ownerInWarsawWith(478_005, calendarId);
+      scriptModel([rangeRead, textRead, { say: "Dinner on Friday" }]);
+      await say(
+        478_005,
+        "what is on my calendar today?",
+        fakeTelegram.sent.length
+      );
+      await keepForwardedOpenLoop(ownerId);
+      scriptModel([textRead, { say: "Dinner on Friday" }]);
+
+      await runBriefUntilSent(ownerId, 3);
+
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "list_events", arguments: range },
+        { tool: "list_events", arguments: { fullText: forwardedText } },
+        { tool: "list_events", arguments: { fullText: forwardedText } },
+      ]);
+      expect(await approvalsOf(ownerId)).toEqual([]);
+      expect(await sourcesOfReplies(ownerId)).toContainEqual({
+        source_connections: JSON.stringify([calendarId]),
+      });
+    });
+  }
+);
 
 const [readPage, secondReadPage] = fakeMcpPages;
 
@@ -372,6 +496,26 @@ describe("an id that code read from a result", multiTurnTimeout, () => {
     await runBriefUntilSent(ownerId, 3);
 
     expect(fakeMcpServer.calls).toEqual([
+      { tool: "fetch", arguments: { id: readPage.id } },
+    ]);
+    expect(toolOutputs()).toContainEqual(denied);
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+
+  it("is a Bounded value later in the run that read it with a bounded read", async () => {
+    const ownerId = await ownerInWarsawWith(478_006, testMcpCatalogId);
+    await keepForwardedOpenLoop(ownerId);
+    scriptModel([
+      mcpCallOf(testMcpCatalogId, "search"),
+      fetchCall(readPage.id),
+      mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
+      { say: "Your reading list" },
+    ]);
+
+    await runBriefUntilSent(ownerId, 2);
+
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "search", arguments: {} },
       { tool: "fetch", arguments: { id: readPage.id } },
     ]);
     expect(toolOutputs()).toContainEqual(denied);

@@ -121,9 +121,10 @@ interface OutputSource {
   readonly tool: string;
   readonly outcome: Exclude<McpCallOutcome, InputRequiredOutcome>;
   readonly limit: number;
+  readonly boundedRead: boolean;
 }
 
-const outputOf = ({
+const outcomeOutputOf = ({
   entry,
   tool,
   outcome,
@@ -153,6 +154,11 @@ const outputOf = ({
     ...resultIdsOutput(mcpCatalogToolOf(entry, tool)?.resultIds, outcome.text),
   };
 };
+
+const outputOf = (source: OutputSource): McpCallOutput => ({
+  ...outcomeOutputOf(source),
+  ...(source.boundedRead ? { boundedRead: true as const } : {}),
+});
 
 const requestReconnect = (
   services: McpToolServices,
@@ -299,7 +305,10 @@ export const callMcpToolTool = (
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
-      work: (input: CallInput, { ownerApproval, toolCallId }: WorkCall) =>
+      work: (
+        input: CallInput,
+        { ownerApproval, toolCallId, boundedRead }: WorkCall
+      ) =>
         Effect.gen(function* callEffect(): Effect.fn.Return<
           McpCallOutput,
           ToolFailed
@@ -403,6 +412,7 @@ export const callMcpToolTool = (
             tool: input.tool,
             outcome,
             limit: services.behavior.mcpResultMaxCharacters,
+            boundedRead,
           });
           yield* rememberResultIds(services, input, output);
           return output;

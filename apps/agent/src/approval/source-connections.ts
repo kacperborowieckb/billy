@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import type { ModelMessage, ToolResultPart } from "ai";
 
 import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
 import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
@@ -12,6 +12,9 @@ export interface ToolResultOfTurn {
   readonly input: unknown;
   readonly output: unknown;
 }
+
+const toolOutputOf = (output: ToolResultPart["output"]) =>
+  output.type === "json" || output.type === "text" ? output.value : output;
 
 export const toolResultsOf = (
   messages: readonly ModelMessage[]
@@ -33,7 +36,7 @@ export const toolResultsOf = (
                   toolCallId: part.toolCallId,
                   toolName: part.toolName,
                   input: inputsOfLatestCalls.get(part.toolCallId),
-                  output: part.output,
+                  output: toolOutputOf(part.output),
                 },
               ]
             : []

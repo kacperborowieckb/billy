@@ -275,6 +275,7 @@ const executeApprovedOf =
               markedUntrusted:
                 ownerApproval.questionTurn.trustLevel === "untrusted" &&
                 inputCheckOf(definition.marksItsWorkUntrusted)(input),
+              boundedRead: false,
               ownerApproval,
             })
           )
@@ -316,6 +317,7 @@ const gatedRun = <Input, Output>(
     .execute(storedInputOf(definition, decision, input), {
       ...call,
       markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      boundedRead: decision._tag === "RunBoundedRead",
       ownerApproval: undefined,
       ...followUpFocusOf(decision),
     })

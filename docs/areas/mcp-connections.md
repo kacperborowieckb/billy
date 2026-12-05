@@ -131,6 +131,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - Each tool declares where a call sends data outside, from its checked input. `call_mcp_tool` names the Connection of the call. `search_web` names `web-search`. No other tool names a destination.
 - A call that code refuses before the server sends nothing, so it names no destination. `find_mcp_tools` and `connect_mcp_server` name no destination.
 - A destination becomes a source of a request when it gave Untrusted Content to it: a `call_mcp_tool` result inside the marker (also an error text of the server), a `find_mcp_tools` definition that is not pinned, or a `search_web` result. Code reads the id from the checked input of the call, never from text of the server or of the model.
+- A result of a bounded read makes no source ([approvals-and-trust.md](approvals-and-trust.md), [0093](../decisions/0093-bounded-read-adds-no-source.md)).
 - The sources of a Turn are the sources of the rows that its request sends or its Run block quotes, and of the tool results of the Turn. They only grow in a Turn.
 - **Stored.** Each Conversation row has the column `source_connections`. The reply of a run and a Write-back hold the sources of that run. The Summary of a Compaction holds the sources of each row that it read. Each other row holds none.
 - Turn progress keeps the sources of the request, so a Side Session that resumes after a reset keeps them.
@@ -142,7 +143,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
 - The rule comes before Auto-review. The reviewer never sees such a call. The reviewer of an `untrusted` Proposal is different: it also checks a Proposal to a destination that is not a source ([proposals.md](proposals.md)).
 - A call to a source runs by its Risk Class.
-- A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)).
+- A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
 - An `owner` Turn can call each Connection by its Risk Class until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
 - After the Owner approves a call to a destination, that destination is a source of the reply Turn and of the later Turns that send its rows.
 
