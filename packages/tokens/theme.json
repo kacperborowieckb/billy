@@ -462,6 +462,9 @@
     },
     "duration-word-beat": {
       "milliseconds": 800
+    },
+    "duration-typing": {
+      "milliseconds": 1200
     }
   }
 }

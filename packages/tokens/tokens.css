@@ -132,6 +132,7 @@
   --duration-word: 700ms;
   --duration-word-step: 60ms;
   --duration-word-beat: 800ms;
+  --duration-typing: 1200ms;
 }
 
 :root[data-theme="light"] {
@@ -235,6 +236,7 @@
     --duration-word: 0ms;
     --duration-word-step: 0ms;
     --duration-word-beat: 0ms;
+    --duration-typing: 0ms;
   }
 }
 

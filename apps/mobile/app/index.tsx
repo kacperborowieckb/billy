@@ -35,6 +35,7 @@ import { ReplyBar } from "../src/chat/reply-bar";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
 import { chatEntriesOf } from "../src/chat/transcript-state";
+import { TypingBubble } from "../src/chat/typing-bubble";
 import { UnreadLineRow } from "../src/chat/unread-line";
 import type { TranscriptChat } from "../src/chat/use-transcript-chat";
 import { ConnectionStatus } from "../src/pairing/connection-status";
@@ -73,24 +74,6 @@ const TranscriptStart = ({
       }}
     >
       Earlier messages are in Telegram
-    </Text>
-  );
-};
-
-const TypingLine = () => {
-  const colors = useColors();
-  return (
-    <Text
-      accessibilityLiveRegion="polite"
-      style={{
-        color: colors["ink-muted"],
-        fontSize: tokens.text.caption.size,
-        lineHeight: tokens.text.caption.lineHeight,
-        paddingTop: tokens.space["space-2"],
-        paddingHorizontal: screenEdgeInset,
-      }}
-    >
-      Billy is typing…
     </Text>
   );
 };
@@ -245,7 +228,7 @@ const ChatScreen = ({
             }
           }
         })}
-        {chat.isTyping ? <TypingLine /> : null}
+        {chat.isTyping ? <TypingBubble /> : null}
       </KeyboardChatScrollView>
       <KeyboardStickyView
         offset={{ closed: 0, opened: restingBottom - composerGap }}
