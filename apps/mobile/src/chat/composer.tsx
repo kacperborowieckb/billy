@@ -59,7 +59,7 @@ const SendButton = ({
   );
 };
 
-const inputVerticalPadding = 12;
+const inputVerticalPadding = (touch - bodyLarge.lineHeight) / 2;
 const maxInputHeight = 120;
 
 const RecordingPill = ({
@@ -178,13 +178,13 @@ export const Composer = ({
             multiline
             maxLength={ownerTextMaxLength}
             style={{
-              height: draft === "" ? touch : undefined,
               maxHeight: maxInputHeight,
               minHeight: touch,
               paddingTop: inputVerticalPadding,
               paddingBottom: inputVerticalPadding,
               color: colors.ink,
               fontSize: bodyLarge.size,
+              lineHeight: bodyLarge.lineHeight,
             }}
           />
         </GlassSurface>
