@@ -33,7 +33,11 @@ import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
   ToolCall,
-  "toolCallId" | "markedUntrusted" | "ownerApproval" | "followUpFocus"
+  | "toolCallId"
+  | "markedUntrusted"
+  | "boundedRead"
+  | "ownerApproval"
+  | "followUpFocus"
 >;
 
 export interface RecordedToolServices {

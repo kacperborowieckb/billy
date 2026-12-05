@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { resultSources } from "../approval/result-sources.ts";
+import { isBoundedReadOutput } from "./mcp-call-output.ts";
 import { callMcpToolToolName, findMcpToolsToolName } from "./mcp-tool-names.ts";
 import { connectionDescription } from "./mcp-tool-services.ts";
 
@@ -30,5 +31,6 @@ export const CallMcpToolInput = Schema.Struct({
 export const callMcpToolResultSources = resultSources({
   toolName: callMcpToolToolName,
   inputSchema: CallMcpToolInput,
-  sourcesOf: ({ connection }) => (connection === undefined ? [] : [connection]),
+  sourcesOf: ({ connection }, output) =>
+    connection === undefined || isBoundedReadOutput(output) ? [] : [connection],
 });

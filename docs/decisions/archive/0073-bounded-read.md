@@ -2,6 +2,8 @@
 
 Status: superseded by the [Approvals and trust area doc](../../areas/approvals-and-trust.md)
 
+Partly superseded: [0093](../0093-bounded-read-adds-no-source.md) removes the first known limit: a bounded read no longer makes its Connection a source.
+
 Date: 2026-12-01
 
 Issue [#455](https://github.com/kacperborowieckb/billy/issues/455), spec [#451](https://github.com/kacperborowieckb/billy/issues/451). The repository owner agreed the rule in the design of #451. This record extends [0040](0040-source-connections.md) and [0048](0048-reviewed-profile-data-files.md).

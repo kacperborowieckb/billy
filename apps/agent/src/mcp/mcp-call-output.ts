@@ -13,6 +13,7 @@ export const McpCallOutputSchema = Schema.Struct({
   notMade: Schema.optionalKey(Schema.Literal(true)),
   notSent: Schema.optionalKey(Schema.Literal(true)),
   pendingApprovalId: Schema.optionalKey(Schema.String),
+  boundedRead: Schema.optionalKey(Schema.Literal(true)),
   resultCount: Schema.optionalKey(Schema.Int),
   omittedIds: Schema.optionalKey(Schema.Int),
   resultIds: Schema.optionalKey(
@@ -28,6 +29,9 @@ export const McpCallOutputSchema = Schema.Struct({
 export type McpCallOutput = typeof McpCallOutputSchema.Type;
 
 const isMcpCallOutput = Schema.is(McpCallOutputSchema);
+
+export const isBoundedReadOutput = (output: unknown) =>
+  isMcpCallOutput(output) && output.boundedRead === true;
 
 export const mcpChangeResultOf = (output: unknown): ChangeResult => {
   if (!isMcpCallOutput(output)) {
