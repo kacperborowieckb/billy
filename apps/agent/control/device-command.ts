@@ -136,8 +136,14 @@ const deviceChat = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    progress: Flag.Boolean("progress").pipe(
+      Flag.withDescription(
+        "After each text and after the press, send ReadProgress as the Progress screen of the app does, and print each Routine with the windows of its pinned Metrics."
+      ),
+      Flag.withDefault(false)
+    ),
   },
-  ({ message, contains, sendTwice, approve, url, owner }) =>
+  ({ message, contains, sendTwice, approve, progress, url, owner }) =>
     Effect.gen(function* deviceChatCommand() {
       if (Option.isSome(url) !== Option.isSome(owner)) {
         return yield* new ChatTargetIncomplete({
@@ -150,6 +156,7 @@ const deviceChat = Command.make(
         contains: Option.getOrUndefined(contains),
         sendTwice,
         approve,
+        progress,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,
