@@ -41,11 +41,11 @@ import { muteProactiveMessageToolName } from "../proactive/mute-proactive-messag
 import type { ProfileEntry } from "../profile/profile.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import { routinesContextSection } from "../routine/routine-presentation.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
-} from "../routine/change-routine-tool-name.ts";
-import { routinesContextSection } from "../routine/routine-presentation.ts";
+} from "../routine/routine-tool-names.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";

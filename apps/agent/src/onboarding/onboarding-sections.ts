@@ -2,7 +2,7 @@ import { proactiveMessageBudgetToolName } from "../preferences/proactive-message
 import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
-import { changeRoutineToolName } from "../routine/change-routine-tool-name.ts";
+import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { endOnboardingTopicToolName } from "./end-onboarding-topic-tool.ts";
 import type { OnboardingTopic } from "./onboarding-topics.ts";

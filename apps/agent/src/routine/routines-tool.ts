@@ -2,9 +2,9 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { routinesToolName } from "./change-routine-tool-name.ts";
 import { addDays, localPeriodOf } from "./routine-period.ts";
 import { listedRoutineOf } from "./routine-presentation.ts";
+import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import type { StoredRoutine } from "./routines.ts";
 

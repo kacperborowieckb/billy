@@ -113,9 +113,8 @@ const isBriefDueWithinMergeWindow = Effect.fnUntraced(
   }
 );
 
-const budgetFold = Effect.fnUntraced(function* budgetFold(
+const sendsToday = Effect.fnUntraced(function* sendsToday(
   behavior: GateBehavior,
-  schedule: GatedSchedule,
   timeZone: Option.Option<DateTime.TimeZone>
 ) {
   const preferences = yield* OwnerPreferences;
@@ -127,7 +126,15 @@ const budgetFold = Effect.fnUntraced(function* budgetFold(
     yield* DateTime.now,
     Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0))
   );
-  const sentToday = yield* proactiveMessages.sentSince(dayStart);
+  return { sends, sentToday: yield* proactiveMessages.sentSince(dayStart) };
+});
+
+const budgetFold = Effect.fnUntraced(function* budgetFold(
+  behavior: GateBehavior,
+  schedule: GatedSchedule,
+  timeZone: Option.Option<DateTime.TimeZone>
+) {
+  const { sends, sentToday } = yield* sendsToday(behavior, timeZone);
   const costSpentUsd = yield* costSpentTodayUsd("proactive", behavior);
   const exceeded = budgetExceeded({
     sends,
@@ -167,16 +174,7 @@ const sendBudgetFold = Effect.fnUntraced(function* sendBudgetFold(
   behavior: GateBehavior,
   timeZone: Option.Option<DateTime.TimeZone>
 ) {
-  const preferences = yield* OwnerPreferences;
-  const proactiveMessages = yield* ProactiveMessages;
-  const { sends } = yield* preferences.proactiveMessageBudget(
-    behavior.proactiveMessageBudget
-  );
-  const dayStart = startOfLocalDay(
-    yield* DateTime.now,
-    Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0))
-  );
-  const sentToday = yield* proactiveMessages.sentSince(dayStart);
+  const { sends, sentToday } = yield* sendsToday(behavior, timeZone);
   return sentToday >= sends
     ? Option.some<ProactiveGateDecision>({
         _tag: "FoldIntoBrief",

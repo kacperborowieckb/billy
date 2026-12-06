@@ -63,6 +63,8 @@ This doc holds the first slice of 0094 (issue [#629](https://github.com/kacperbo
 
 - Only the yes or no habit with a daily Check-in exists. Pause, hold, resume, change, correction, delete of an entry, logs in words, other field types, units, targets, and coaching are later tickets of 0094.
 - The Manifest card does not exist yet. An `untrusted` setup asks with the Approval line of the call.
+- A Check-in that the send Budget folds is not sent and not listed in the Brief, so that day stays without an answer. An Owner with more Routines than the Budget allows loses some Check-ins until merged Check-ins exist.
+- The line after Skip names no streak, because a skipped day ends it.
 - A Check-in is a text message and a separate message with the buttons in Telegram.
 - A reset after the send started and before its confirmation leaves the Check-in Proposal as a draft, so its buttons do not answer.
 - Real-model Evals are deferred ([#463](https://github.com/kacperborowieckb/billy/issues/463)). No real model run shows when the model sets up a Routine or how it reads the numbers.

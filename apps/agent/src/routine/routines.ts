@@ -7,7 +7,7 @@ import { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { makeCheckInAnswers } from "./check-in-answers.ts";
 import {
-  DoneValuesJsonSchema,
+  decodeDoneValues,
   RoutineManifestJsonSchema,
   TrackerFieldsJsonSchema,
   yesOrNoHabitFields,
@@ -28,7 +28,6 @@ const encodeManifest = Schema.encodeSync(RoutineManifestJsonSchema);
 const decodeManifest = Schema.decodeUnknownSync(RoutineManifestJsonSchema);
 const encodeFields = Schema.encodeSync(TrackerFieldsJsonSchema);
 const decodeFields = Schema.decodeUnknownSync(TrackerFieldsJsonSchema);
-const decodeDoneValues = Schema.decodeUnknownOption(DoneValuesJsonSchema);
 
 export interface RoutineSetUpRequest {
   readonly name: string;
@@ -233,18 +232,24 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     return entry !== undefined;
   });
 
+  const isSetUpUnchanged = Effect.fnUntraced(function* isSetUpUnchanged(
+    routine: Option.Option<StoredRoutine>,
+    changedAt: string
+  ) {
+    return (
+      Option.isSome(routine) &&
+      routine.value.version === 1 &&
+      routine.value.changedAt === changedAt &&
+      !(yield* hasEntries(routine.value.routineId))
+    );
+  });
+
   const isUnchangedSinceSetUp = Effect.fnUntraced(
     function* isUnchangedSinceSetUp({
       routineId,
       changedAt,
     }: Pick<RoutineDeleteRequest, "routineId" | "changedAt">) {
-      const routine = yield* byId(routineId);
-      return (
-        Option.isSome(routine) &&
-        routine.value.version === 1 &&
-        routine.value.changedAt === changedAt &&
-        !(yield* hasEntries(routineId))
-      );
+      return yield* isSetUpUnchanged(yield* byId(routineId), changedAt);
     }
   );
 
@@ -269,7 +274,10 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     request: RoutineDeleteRequest
   ) {
     const routine = yield* byId(request.routineId);
-    if (Option.isNone(routine) || !(yield* isUnchangedSinceSetUp(request))) {
+    if (
+      Option.isNone(routine) ||
+      !(yield* isSetUpUnchanged(routine, request.changedAt))
+    ) {
       return Option.none<StoredRoutine>();
     }
     yield* schedules.cancel({

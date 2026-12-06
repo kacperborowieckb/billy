@@ -21,7 +21,7 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
 import { answerCheckInTool } from "../routine/answer-check-in-tool.ts";
-import { answerCheckInToolName } from "../routine/change-routine-tool-name.ts";
+import { answerCheckInToolName } from "../routine/routine-tool-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";

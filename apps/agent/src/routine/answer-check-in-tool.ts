@@ -4,8 +4,8 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { answerCheckInToolName } from "./change-routine-tool-name.ts";
 import { periodText } from "./routine-period.ts";
+import { answerCheckInToolName } from "./routine-tool-names.ts";
 import type { Routines } from "./routines.ts";
 
 export { answerCheckInToolName };

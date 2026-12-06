@@ -40,3 +40,8 @@ export const DoneValuesSchema = Schema.Struct({ done: Schema.Boolean });
 export type DoneValues = typeof DoneValuesSchema.Type;
 
 export const DoneValuesJsonSchema = Schema.fromJsonString(DoneValuesSchema);
+
+export const encodeDoneValues = Schema.encodeSync(DoneValuesJsonSchema);
+
+export const decodeDoneValues =
+  Schema.decodeUnknownOption(DoneValuesJsonSchema);

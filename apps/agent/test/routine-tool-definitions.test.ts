@@ -15,7 +15,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
-} from "../src/routine/change-routine-tool-name.ts";
+} from "../src/routine/routine-tool-names.ts";
 import { Routines } from "../src/routine/routines.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 

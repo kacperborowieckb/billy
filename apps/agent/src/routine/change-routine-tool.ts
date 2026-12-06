@@ -8,8 +8,8 @@ import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import { changeRoutineToolName } from "./change-routine-tool-name.ts";
 import { maxRoutineNameCharacters } from "./routine-manifest.ts";
+import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 
 export { changeRoutineToolName };
@@ -75,20 +75,18 @@ const changeResultOf = (output: unknown): ChangeResult =>
     ? "listed_as_saved"
     : changeResultOfRun(output);
 
-const resolveCall =
-  ({ ownerTimeZone }: RoutineToolServices) =>
-  ({ values }: ChangeRoutineCall) =>
-    Effect.gen(function* resolveCallEffect() {
-      const setUp = decodeSetUpValues(values);
-      if (Option.isNone(setUp)) {
-        return yield* new ToolFailed({ message: setUpValuesMessage });
-      }
-      const timeZone = yield* ownerTimeZone;
-      if (Option.isNone(timeZone)) {
-        return yield* new ToolFailed({ message: noTimeZoneForRoutineMessage });
-      }
-      return { ...setUp.value, timeZone: timeZone.value };
-    });
+const resolveCall = ({ ownerTimeZone }: RoutineToolServices) =>
+  Effect.fnUntraced(function* resolveCallEffect({ values }: ChangeRoutineCall) {
+    const setUp = decodeSetUpValues(values);
+    if (Option.isNone(setUp)) {
+      return yield* new ToolFailed({ message: setUpValuesMessage });
+    }
+    const timeZone = yield* ownerTimeZone;
+    if (Option.isNone(timeZone)) {
+      return yield* new ToolFailed({ message: noTimeZoneForRoutineMessage });
+    }
+    return { ...setUp.value, timeZone: timeZone.value };
+  });
 
 export const changeRoutineTool = (
   services: RoutineToolServices,

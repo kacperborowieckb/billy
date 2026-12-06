@@ -1,14 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { DoneValuesJsonSchema } from "./routine-manifest.ts";
+import { decodeDoneValues, encodeDoneValues } from "./routine-manifest.ts";
 import { checkInAnswers, trackerEntries } from "./routine-schema.ts";
 import type { StoredRoutine } from "./routines.ts";
-
-const encodeDoneValues = Schema.encodeSync(DoneValuesJsonSchema);
-const decodeDoneValues = Schema.decodeUnknownOption(DoneValuesJsonSchema);
 
 type Database = AgentStorage["Service"]["database"];
 

@@ -7,7 +7,7 @@ import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
 import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
-import { changeRoutineToolName } from "../routine/change-routine-tool-name.ts";
+import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
