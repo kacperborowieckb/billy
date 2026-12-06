@@ -65,6 +65,19 @@ const fromPeriodOf = (
     : localPeriodOf(at, timeZone);
 };
 
+export const startingOnFirstCheckIn = (
+  versions: readonly EffectiveVersion[]
+): readonly EffectiveVersion[] => {
+  const [first] = versions;
+  return first === undefined
+    ? versions
+    : versions.map((version) =>
+        version.fromPeriod < first.fromPeriod
+          ? { ...version, fromPeriod: first.fromPeriod }
+          : version
+      );
+};
+
 const effectiveOn = (
   versions: readonly EffectiveVersion[],
   period: string
@@ -126,7 +139,7 @@ export const makeRoutineDays = (database: Database, byId: RoutineById) => {
       .from(routineVersions)
       .where(eq(routineVersions.routineId, routine.routineId))
       .orderBy(asc(routineVersions.version));
-    return rows.map((row): EffectiveVersion => {
+    const versions = rows.map((row): EffectiveVersion => {
       const decoded = decodeManifest(row.manifest);
       return {
         fromPeriod: fromPeriodOf(row, decoded, timeZone),
@@ -136,6 +149,7 @@ export const makeRoutineDays = (database: Database, byId: RoutineById) => {
             : decoded,
       };
     });
+    return startingOnFirstCheckIn(versions);
   });
 
   const answersOf = Effect.fnUntraced(function* answersOf({

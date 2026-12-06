@@ -18,7 +18,7 @@ import {
   defaultCheckInConditions,
   maxRoutineNameCharacters,
 } from "./routine-manifest.ts";
-import type { CheckInSettings } from "./routine-manifest.ts";
+import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
   localPeriodOf,
   loggedPeriodOf,
@@ -31,7 +31,7 @@ import {
 } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
-import type { NewCheckIn, StoredRoutine } from "./routines.ts";
+import type { StoredRoutine } from "./routines.ts";
 import type { EntryToLog, StoredEntry } from "./tracker-entries.ts";
 import { fieldTypes, yesOrNoHabitFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";

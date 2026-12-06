@@ -1,5 +1,7 @@
 import { Schema, SchemaTransformation } from "effect";
 
+import { PeriodSchema } from "../routine/routine-period.ts";
+
 export const SendTextSchema = Schema.Struct({
   _tag: Schema.Literal("SendText"),
   text: Schema.String,
@@ -13,7 +15,7 @@ export const RunPromptSchema = Schema.Struct({
 export const CheckInSchema = Schema.Struct({
   _tag: Schema.Literal("CheckIn"),
   routineId: Schema.String,
-  period: Schema.optionalKey(Schema.String),
+  period: Schema.optionalKey(PeriodSchema),
 });
 
 export const ScheduleActionSchema = Schema.Union([

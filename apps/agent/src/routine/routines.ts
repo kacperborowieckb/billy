@@ -13,7 +13,11 @@ import {
   decodeManifest,
   encodeManifest,
 } from "./routine-manifest.ts";
-import type { CheckInSettings, RoutineManifest } from "./routine-manifest.ts";
+import type {
+  CheckInSettings,
+  NewCheckIn,
+  RoutineManifest,
+} from "./routine-manifest.ts";
 import { makeRoutineMetrics } from "./routine-metrics.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
 import type { MetricQuery } from "./routine-query.ts";
@@ -35,8 +39,6 @@ import {
   yesOrNoHabitFields,
 } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
-
-export type NewCheckIn = Omit<CheckInSettings, "scheduleId">;
 
 export interface RoutineSetUpRequest {
   readonly name: string;

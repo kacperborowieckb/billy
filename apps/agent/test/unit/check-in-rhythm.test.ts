@@ -11,6 +11,7 @@ import type { CheckInRhythm } from "../../src/routine/check-in-rhythm.ts";
 import {
   consecutiveMisses,
   dayStateOf,
+  startingOnFirstCheckIn,
 } from "../../src/routine/routine-days.ts";
 import type { RoutineManifest } from "../../src/routine/routine-manifest.ts";
 import type { RoutineStateOn } from "../../src/routine/routine-state.ts";
@@ -183,5 +184,18 @@ describe("the Tomorrow snooze", () => {
     expect(
       DateTime.formatIso(tomorrowAt("21:00", DateTime.makeUnsafe(now), warsaw))
     ).toBe(due);
+  });
+});
+
+describe("the first day of each version", () => {
+  it("is never before the first Check-in day of the Routine", () => {
+    const versions = [
+      { ...daily, fromPeriod: "2026-12-07" },
+      { ...daily, fromPeriod: "2026-12-06" },
+      { ...daily, fromPeriod: "2026-12-09" },
+    ];
+    expect(
+      startingOnFirstCheckIn(versions).map(({ fromPeriod }) => fromPeriod)
+    ).toEqual(["2026-12-07", "2026-12-07", "2026-12-09"]);
   });
 });

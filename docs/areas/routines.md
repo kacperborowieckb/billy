@@ -71,16 +71,16 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 
 ## Snooze
 
-- A tap of Later or Tomorrow runs `snooze_check_in`, a tool of a tap only, like `answer_check_in`. It writes a one-off `CheckIn` Schedule with `setBy: owner` and the period of the Check-in. The action is stored as `check_in` with the text `<routine id>/<period>`.
+- A tap of Later or Tomorrow runs `snooze_check_in`, a tool of a tap only, like `answer_check_in`. Each button is bound to the Routine version and the period: a tap of a Check-in of an older version moves nothing and code answers "I could not move this check-in: the Routine changed or is gone." It writes a one-off `CheckIn` Schedule with `setBy: owner` and the period of the Check-in. The action is stored as `check_in` with the text `<routine id>/<period>`.
 - Later asks again 2 hours after the tap. Tomorrow asks again on the next day at the check-in time of the Routine; before 04:00 local time, the next day is the day after the day before (the 04:00 rule), so a tap at 00:30 asks again the same calendar day.
 - The snoozed Check-in goes through the same gate, merge, and checks as each Check-in, except the rhythm, because the Owner asked for it. It asks about its own period, so a tap of Done logs that period.
-- After the tap, code sends one line and starts no model Turn: "Moved: <name>, <date>. I will ask again in 2 hours." or "... tomorrow at <time>." When the Routine is gone, the line is "I could not move this check-in: the Routine is gone."
+- After the tap, code sends one line and starts no model Turn: "Moved: <name>, <date>. I will ask again in 2 hours." or "... tomorrow at <time>." When the Routine is gone or changed, the line is "I could not move this check-in: the Routine changed or is gone."
 - A Forget of the Routine finds the snoozed Schedule, because its text holds the Routine id.
 
 ## Day states
 
 - Code gives each period of a Routine one state: `done` (a `confirmed` entry with `done: true`), `skipped` (only `confirmed` entries with `done: false`), `paused` (the Routine was paused, or held up to and including its date, in the version of that day), or `missing` (a due period of the rhythm before today with no `confirmed` entry). An ignored Check-in is `missing`, never failed.
-- The version of a day is the last version whose local creation day is on or before that day. The first version starts on the day of the first Check-in after the setup, so a setup after the check-in time gives that day no state. For the current version, code takes the state from the `routines` row.
+- The version of a day is the last version whose local creation day is on or before that day. The first version starts on the day of the first Check-in after the setup, and no later version starts before that day, so a setup after the check-in time gives that day no state, also with a change on the same day. For the current version, code takes the state from the `routines` row.
 - A day before the setup, a day that the rhythm skips with no entry, and today with no entry have no state.
 - `routines` op `describe` gives the states of the last 14 days. The nudge counts the `missing` states just before a period.
 

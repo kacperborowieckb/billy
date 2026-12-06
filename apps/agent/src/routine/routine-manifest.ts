@@ -43,6 +43,8 @@ export interface CheckInSettings {
   readonly nudge: boolean;
 }
 
+export type NewCheckIn = Omit<CheckInSettings, "scheduleId">;
+
 export interface RoutineManifest {
   readonly trackerIds: readonly string[];
   readonly checkIn: CheckInSettings;

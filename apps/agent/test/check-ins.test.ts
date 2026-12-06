@@ -293,6 +293,30 @@ describe("the snooze chips", multiTurnTimeout, () => {
   });
 });
 
+describe("a snooze chip of an older Routine version", multiTurnTimeout, () => {
+  it("moves nothing and says why", async () => {
+    const userId = 6522;
+    const ownerId = await ownerWithRoutine(userId);
+    const routineId = await routineIdNamed(ownerId, routineName);
+    await fireCheckIn(ownerId);
+    await callRoutineTool(userId, "rename it", {
+      op: "change",
+      values: { routineId, version: 1, name: "Read 30 minutes" },
+    });
+
+    await tapChoice(userId, ownerId, choices.later);
+
+    await vi.waitFor(
+      () =>
+        expect(lastSentText()).toBe(
+          "I could not move this check-in: the Routine changed or is gone."
+        ),
+      longWait
+    );
+    expect(await snoozedCheckInsOf(ownerId)).toEqual([]);
+  });
+});
+
 describe("the nudge after 2 missed check-ins", multiTurnTimeout, () => {
   it("is in the Check-in after exactly 2 missing days", async () => {
     const userId = 6531;

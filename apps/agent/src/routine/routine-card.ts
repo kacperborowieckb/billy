@@ -4,9 +4,10 @@ import { quoted } from "../approval/approval-summary.ts";
 import type { RoutineTarget } from "./change-routine-input.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import { changeLinesOf, checkInConditionsText } from "./routine-change.ts";
+import type { NewCheckIn } from "./routine-manifest.ts";
 import { periodText } from "./routine-period.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
-import type { NewCheckIn, StoredRoutine } from "./routines.ts";
+import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
 

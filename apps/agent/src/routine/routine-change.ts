@@ -10,7 +10,7 @@ import {
   maxRoutineNameCharacters,
   nudgeAfterMisses,
 } from "./routine-manifest.ts";
-import type { CheckInSettings } from "./routine-manifest.ts";
+import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
   fieldDescriptionOf,
   fieldLabelOf,
@@ -210,11 +210,9 @@ export const changedFieldsOf = (
   return problems.length > 0 ? Result.fail(problems) : Result.succeed(next);
 };
 
-type CheckInShape = Omit<CheckInSettings, "scheduleId">;
-
 interface ChangedRoutine {
   readonly name: string;
-  readonly checkIn: CheckInShape;
+  readonly checkIn: NewCheckIn;
   readonly fields: readonly TrackerField[];
 }
 
@@ -223,15 +221,15 @@ const onOff = (value: boolean) => (value ? "on" : "off");
 export const checkInConditionsText = ({
   onlyIfNotLogged,
   nudge,
-}: Pick<CheckInShape, "onlyIfNotLogged" | "nudge">) =>
+}: Pick<NewCheckIn, "onlyIfNotLogged" | "nudge">) =>
   [
-    ...(onlyIfNotLogged ? ["only if not logged that day"] : []),
+    ...(onlyIfNotLogged ? ["only if not logged today"] : []),
     ...(nudge
       ? [`a gentle nudge after ${nudgeAfterMisses} missed check-ins`]
       : []),
   ].join(", ");
 
-const checkInChangeLinesOf = (before: CheckInShape, after: CheckInShape) => [
+const checkInChangeLinesOf = (before: NewCheckIn, after: NewCheckIn) => [
   ...(checkInRhythmText(before.rhythm, before.time) ===
   checkInRhythmText(after.rhythm, after.time)
     ? []
@@ -240,7 +238,7 @@ const checkInChangeLinesOf = (before: CheckInShape, after: CheckInShape) => [
       ]),
   ...(before.onlyIfNotLogged === after.onlyIfNotLogged
     ? []
-    : [`~ only if not logged that day: ${onOff(after.onlyIfNotLogged)}`]),
+    : [`~ only if not logged today: ${onOff(after.onlyIfNotLogged)}`]),
   ...(before.nudge === after.nudge
     ? []
     : [

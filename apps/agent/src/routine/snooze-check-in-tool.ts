@@ -27,6 +27,7 @@ export const checkInLaterHours = 2;
 
 export const SnoozeCheckInInput = Schema.Struct({
   routineId: Schema.String,
+  routineVersion: Schema.Int,
   routineName: Schema.String,
   checkInTime: Schema.String,
   period: PeriodSchema,
@@ -89,18 +90,30 @@ export const snoozeCheckInTool = ({
     inputSchema: SnoozeCheckInInput,
     failureMessage: checkInNotSnoozedMessage,
     work: Effect.fnUntraced(function* snoozeCheckInEffect(
-      { routineId, period, snooze },
+      { routineId, routineVersion, period, snooze },
       { ownerApproval }
     ) {
       if (ownerApproval === undefined) {
         return yield* new ToolFailed({ message: onlyFromTapMessage });
       }
       const routine = yield* routines.byId(routineId);
-      const timeZone = yield* ownerTimeZone;
-      if (Option.isNone(routine) || Option.isNone(timeZone)) {
+      if (Option.isNone(routine)) {
         return yield* new ToolFailed({
           message: checkInNotSnoozedMessage,
           reasonForOwner: "The Routine is gone",
+        });
+      }
+      if (routine.value.version !== routineVersion) {
+        return yield* new ToolFailed({
+          message: checkInNotSnoozedMessage,
+          reasonForOwner: "The Routine changed after this check-in was sent",
+        });
+      }
+      const timeZone = yield* ownerTimeZone;
+      if (Option.isNone(timeZone)) {
+        return yield* new ToolFailed({
+          message: checkInNotSnoozedMessage,
+          reasonForOwner: "Your time zone is not known",
         });
       }
       const now = yield* DateTime.now;

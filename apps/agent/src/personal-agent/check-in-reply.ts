@@ -60,7 +60,7 @@ export const checkInTapOf = (
 };
 
 export const checkInNotMovedLine =
-  "I could not move this check-in: the Routine is gone.";
+  "I could not move this check-in: the Routine changed or is gone.";
 
 export const snoozedLineOf = (call: SnoozeCheckInCall) =>
   `Moved: ${call.routineName}, ${periodText(call.period)}. I will ask again ${snoozeWhenText(call)}.`;
@@ -102,7 +102,12 @@ const snoozeReplyText = Effect.fnUntraced(function* snoozeReplyText(
 ) {
   const routines = yield* Routines;
   const routine = yield* routines.byId(snooze.routineId);
-  return Option.isSome(routine) ? snoozedLineOf(snooze) : checkInNotMovedLine;
+  return Option.exists(
+    routine,
+    ({ version }) => version === snooze.routineVersion
+  )
+    ? snoozedLineOf(snooze)
+    : checkInNotMovedLine;
 });
 
 const checkInReplyText = (tap: CheckInTap) =>

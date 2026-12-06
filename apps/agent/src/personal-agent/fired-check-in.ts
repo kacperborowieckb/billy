@@ -115,6 +115,7 @@ export const checkInOfferOf = (
   const snoozeOf = (snooze: CheckInSnooze) =>
     snoozeActionOf({
       routineId: routine.routineId,
+      routineVersion: routine.version,
       routineName: routineLabelOf(routine),
       checkInTime: routine.checkIn.time,
       period,
