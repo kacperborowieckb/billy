@@ -17,7 +17,7 @@ export interface RoutineDays {
 interface Grouping {
   readonly ofRow: (row: MetricRow) => Option.Option<string>;
   readonly ofDay: ((day: string) => string) | undefined;
-  readonly rank: (group: string) => string;
+  readonly compare: (first: string, second: string) => number;
 }
 
 const weekdayLabels = [
@@ -34,10 +34,18 @@ const sundayIndex = 0;
 
 const saturdayIndex = 6;
 
+const byText = (first: string, second: string) => first.localeCompare(second);
+
+const byNumber = (first: string, second: string) =>
+  Number(first) - Number(second);
+
 const mondayFirstRank = (group: string) => {
   const labels: readonly string[] = weekdayLabels;
-  return String((labels.indexOf(group) + 6) % 7);
+  return (labels.indexOf(group) + 6) % 7;
 };
+
+const byWeekday = (first: string, second: string) =>
+  mondayFirstRank(first) - mondayFirstRank(second);
 
 export const periodGroupOf = (group: PeriodGroup, period: string): string => {
   switch (group) {
@@ -67,11 +75,11 @@ export const periodGroupOf = (group: PeriodGroup, period: string): string => {
 
 const byDay = (
   ofDay: (day: string) => string,
-  rank: (group: string) => string = (group) => group
+  compare: Grouping["compare"] = byText
 ): Grouping => ({
   ofRow: (row) => Option.some(ofDay(row.period)),
   ofDay,
-  rank,
+  compare,
 });
 
 const groupingOf = (
@@ -83,7 +91,7 @@ const groupingOf = (
     return Result.succeed(
       byDay(
         (day) => periodGroupOf(groupBy.period, day),
-        groupBy.period === "weekday" ? mondayFirstRank : undefined
+        groupBy.period === "weekday" ? byWeekday : byText
       )
     );
   }
@@ -101,7 +109,7 @@ const groupingOf = (
   return Result.map(columnNamed(columns, groupBy.field), (column) => ({
     ofRow: (row: MetricRow) => Option.map(column.cellOf(row), textKeyOf),
     ofDay: undefined,
-    rank: (group: string) => group,
+    compare: column.numeric ? byNumber : byText,
   }));
 };
 
@@ -144,16 +152,12 @@ export const groupedValues = (
         `the query makes ${groups.length} groups, more than ${maxGroups}; group by a longer period or give a shorter from..to`
       );
     }
-    return groups
-      .toSorted((first, second) =>
-        grouping.rank(first).localeCompare(grouping.rank(second))
-      )
-      .map((group) => ({
-        group,
-        ...aggregateOf({
-          ...scope,
-          rows: rowsByGroup.get(group) ?? [],
-          days: daysByGroup.get(group) ?? [],
-        }),
-      }));
+    return groups.toSorted(grouping.compare).map((group) => ({
+      group,
+      ...aggregateOf({
+        ...scope,
+        rows: rowsByGroup.get(group) ?? [],
+        days: daysByGroup.get(group) ?? [],
+      }),
+    }));
   });

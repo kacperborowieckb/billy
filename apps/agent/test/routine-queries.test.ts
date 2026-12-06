@@ -312,6 +312,43 @@ describe("limits and query misses", multiTurnTimeout, () => {
     expect(JSON.stringify(wrongField)).toContain("groupBy:");
   });
 
+  it("counts only the entries up to the end of the range toward the read limit", async () => {
+    const userId = 6607;
+    const { ownerId, gymId } = await ownerWithGym(userId);
+    const trackerId = await trackerIdOf(ownerId, gymId);
+    await sqlIn(
+      ownerId,
+      `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 10000)
+       INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, "values", origin, record_state, trust_level, source_event_id, created_at)
+       SELECT 'seed-' || i, ?, ?, 1, date('2030-01-01', '+' || (i % 365) || ' days'), '{"done":true}', 'words', 'confirmed', 'owner', 'seed', '2026-01-01T00:00:00.000Z' FROM n`,
+      gymId,
+      trackerId
+    );
+    await sqlIn(
+      ownerId,
+      `INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, "values", origin, record_state, trust_level, source_event_id, created_at)
+       VALUES ('seed-old', ?, ?, 1, '2025-03-02', '{"done":true}', 'words', 'confirmed', 'owner', 'seed', '2026-01-01T00:00:00.000Z')`,
+      gymId,
+      trackerId
+    );
+
+    const march = await askRoutines(userId, "gym days in March 2025?", {
+      op: "query",
+      routineId: gymId,
+      query: { aggregate: "count", from: "2025-03-01", to: "2025-03-31" },
+    });
+    expect(march).toMatchObject({ value: { result: { value: 1 } } });
+
+    const all = await askRoutines(userId, "gym days ever?", {
+      op: "query",
+      routineId: gymId,
+      query: { aggregate: "count", to: "2030-12-31" },
+    });
+    expect(all).toMatchObject({
+      value: { refused: expect.stringContaining("more than 10000 entries") },
+    });
+  });
+
   it("answers I cannot compute this yet and records only the miss kind", async () => {
     const userId = 6606;
     const { ownerId, gymId } = await ownerWithGym(userId);

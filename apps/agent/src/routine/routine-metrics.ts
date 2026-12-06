@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
@@ -7,7 +7,7 @@ import type { MetricOutcome } from "./metric-answer.ts";
 import type { MetricRow } from "./metric-columns.ts";
 import { runMetric } from "./metric-engine.ts";
 import type { RoutineDays } from "./metric-groups.ts";
-import { maxRowsRead } from "./metric.ts";
+import { maxRowsRead, overRowLimitReason } from "./metric.ts";
 import type { Metric } from "./metric.ts";
 import type { QueryMissKind } from "./query-miss-kinds.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
@@ -37,21 +37,30 @@ type OtherRoutineDays =
   | { readonly _tag: "OverLimit" }
   | { readonly _tag: "Found"; readonly days: RoutineDays };
 
-const overRowLimit: MetricOutcome = {
-  _tag: "OverLimit",
-  reason: `the query reads more than ${maxRowsRead} entries; give a shorter from..to`,
-};
+interface ReadRange {
+  readonly from: string | undefined;
+  readonly to: string;
+}
 
-const earliestOf = (periods: readonly (string | undefined)[]) =>
-  periods.includes(undefined) ? undefined : periods.toSorted()[0];
+const readRangeOf = (metric: Metric, today: string): ReadRange => {
+  const froms = [metric.from, metric.compareTo?.from];
+  const tos = [metric.to ?? today, metric.compareTo?.to ?? ""];
+  return {
+    from: froms.includes(undefined) ? undefined : froms.toSorted()[0],
+    to: tos.toSorted().at(-1) ?? today,
+  };
+};
 
 export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
   const rowsOf = Effect.fnUntraced(function* rowsOf(
     trackerId: string,
     metric: Metric,
-    from: string | undefined
+    { from, to }: ReadRange
   ) {
-    const filters: SQL[] = [eq(trackerEntries.trackerId, trackerId)];
+    const filters: SQL[] = [
+      eq(trackerEntries.trackerId, trackerId),
+      lte(trackerEntries.period, to),
+    ];
     if (metric.drafts !== true) {
       filters.push(eq(trackerEntries.recordState, "confirmed"));
     }
@@ -78,14 +87,14 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
   const routineDaysOf = Effect.fnUntraced(function* routineDaysOf(
     routineId: string,
     metric: Metric,
-    from: string | undefined
+    range: ReadRange
   ) {
     const routine = yield* byId(routineId);
     const tracker = Option.flatMap(routine, trackerOfRoutine);
     if (Option.isNone(routine) || Option.isNone(tracker)) {
       return { _tag: "Gone" } satisfies OtherRoutineDays;
     }
-    const rows = yield* rowsOf(tracker.value.trackerId, metric, from);
+    const rows = yield* rowsOf(tracker.value.trackerId, metric, range);
     if (rows.length > maxRowsRead) {
       return { _tag: "OverLimit" } satisfies OtherRoutineDays;
     }
@@ -124,14 +133,17 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
     if (Option.isNone(tracker)) {
       return { _tag: "RoutineGone" } satisfies MetricResult;
     }
-    const from = earliestOf([metric.from, metric.compareTo?.from]);
-    const rows = yield* rowsOf(tracker.value.trackerId, metric, from);
+    const range = readRangeOf(metric, today);
+    const rows = yield* rowsOf(tracker.value.trackerId, metric, range);
     const other: OtherRoutineDays =
       metric.groupBy !== undefined && "routineDays" in metric.groupBy
-        ? yield* routineDaysOf(metric.groupBy.routineDays, metric, from)
+        ? yield* routineDaysOf(metric.groupBy.routineDays, metric, range)
         : { _tag: "Gone" };
-    if (rows.length > maxRowsRead || other._tag === "OverLimit") {
-      return { _tag: "Ran", outcome: overRowLimit } satisfies MetricResult;
+    if (other._tag === "OverLimit") {
+      return {
+        _tag: "Ran",
+        outcome: { _tag: "OverLimit", reason: overRowLimitReason },
+      } satisfies MetricResult;
     }
     const outcome = runMetric({
       metric,

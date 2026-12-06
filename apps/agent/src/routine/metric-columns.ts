@@ -1,5 +1,6 @@
-import { Option, Result } from "effect";
+import { Option, Result, Schema } from "effect";
 
+import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import {
   evaluate,
   fieldKeysOf,
@@ -13,7 +14,7 @@ import type { Checked } from "./metric-answer.ts";
 import type { DerivedFieldRequest, MetricFilter } from "./metric.ts";
 import { fieldUnitOf } from "./tracker-fields.ts";
 import type { EntryValues, TrackerField } from "./tracker-fields.ts";
-import { convertedAmount } from "./units.ts";
+import { convertedAmount, roundedAmount } from "./units.ts";
 import { workoutDerivedFieldsOf } from "./workout-set.ts";
 
 export interface MetricRow {
@@ -127,8 +128,14 @@ export const columnNamed = (columns: Columns, key: string): Checked<Column> => {
     : Result.succeed(column);
 };
 
-export const textKeyOf = (cell: Cell) =>
-  typeof cell === "string" ? cell.trim().toLowerCase() : String(cell);
+export const textKeyOf = (cell: Cell) => {
+  if (typeof cell === "number") {
+    return String(roundedAmount(cell));
+  }
+  return typeof cell === "string" ? cell.trim().toLowerCase() : String(cell);
+};
+
+const isClockTime = Schema.is(LocalClockTimeSchema);
 
 const amountPattern =
   /^\s*(?<amount>-?\d+(?:\.\d+)?)\s*(?<unit>[a-zA-Z]+)\s*$/u;
@@ -194,6 +201,9 @@ const textTestOf = (column: Column, filter: MetricFilter): Checked<RowTest> => {
     return invalid(`${filter.field} compares with true or false`);
   }
   const ordered = column.field?.type === "time";
+  if (ordered && !isClockTime(filter.value)) {
+    return invalid(`${filter.field} compares with a time as HH:mm`);
+  }
   if (!(ordered || isEquality(filter.op))) {
     return invalid(`${filter.field} takes only = or !=`);
   }

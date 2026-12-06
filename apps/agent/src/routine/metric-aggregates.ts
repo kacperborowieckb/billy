@@ -222,11 +222,18 @@ const fieldAggregateOf =
       case "distinct_count": {
         return { value: distinctCountOf(rows, column), rows: rows.length };
       }
-      default: {
+      case "count": {
         return {
           value: rows.filter((row) => Option.isSome(column.cellOf(row))).length,
           rows: rows.length,
         };
+      }
+      case "streak":
+      case "done_rate": {
+        return { value: null, rows: rows.length };
+      }
+      default: {
+        return aggregate satisfies never;
       }
     }
   };
@@ -237,6 +244,9 @@ export const aggregateOfMetric = (
   key: string | undefined
 ): Checked<AggregateOf> => {
   if (aggregate === "streak" || aggregate === "done_rate") {
+    if (key !== undefined) {
+      return invalid(`${aggregate} counts done days and takes no field`);
+    }
     return Result.map(columnNamed(columns, doneFieldKey), (done): AggregateOf =>
       aggregate === "streak"
         ? (scope) => ({

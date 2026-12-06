@@ -548,6 +548,19 @@ describe("groups", () => {
     ]);
   });
 
+  it("labels and sorts number groups as rounded numbers", () => {
+    expect(
+      groupsOf(run({ aggregate: "count", groupBy: { field: "e1rm" } }))
+    ).toStrictEqual([
+      ["81.67", 1],
+      ["90", 1],
+      ["93.3", 1],
+      ["93.33", 1],
+      ["116.67", 1],
+      ["149.33", 1],
+    ]);
+  });
+
   it("refuses an unknown Routine for routineDays", () => {
     expect(
       run({ aggregate: "count", groupBy: { routineDays: "gone" } })._tag
@@ -603,6 +616,31 @@ describe("limits and refusals", () => {
     ).toBe("OverLimit");
   });
 
+  it("takes at most 10 filters and 5 derived fields", () => {
+    const filter = { field: "reps", op: ">", value: 0 } as const;
+    expect(
+      run({
+        aggregate: "count",
+        where: Array.from({ length: 10 }, () => filter),
+      })._tag
+    ).toBe("Answered");
+    expect(
+      run({
+        aggregate: "count",
+        where: Array.from({ length: 11 }, () => filter),
+      })
+    ).toMatchObject({ _tag: "OverLimit" });
+    expect(
+      run({
+        aggregate: "count",
+        derived: Array.from({ length: 6 }, (_, index) => ({
+          key: `d${index}`,
+          expression: "reps",
+        })),
+      })
+    ).toMatchObject({ _tag: "OverLimit" });
+  });
+
   it("allows 1 level of derived fields", () => {
     expect(
       run({
@@ -650,6 +688,10 @@ describe("limits and refusals", () => {
   it.each([
     { when: "sum of a text", metric: { aggregate: "sum", field: "exercise" } },
     { when: "best with no field", metric: { aggregate: "best" } },
+    {
+      when: "a streak with a field",
+      metric: { aggregate: "streak", field: "weight" },
+    },
     {
       when: "from after to",
       metric: { aggregate: "count", from: "2026-12-06", to: "2026-12-01" },

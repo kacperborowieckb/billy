@@ -13,7 +13,12 @@ import { columnsOf, filterTestOf } from "./metric-columns.ts";
 import type { Column, Columns, MetricRow } from "./metric-columns.ts";
 import { groupedValues } from "./metric-groups.ts";
 import type { RoutineDays } from "./metric-groups.ts";
-import { maxRowsRead } from "./metric.ts";
+import {
+  maxDerivedFields,
+  maxFilters,
+  maxRowsRead,
+  overRowLimitReason,
+} from "./metric.ts";
 import type { Metric } from "./metric.ts";
 import type { TrackerField } from "./tracker-fields.ts";
 import { roundedAmount } from "./units.ts";
@@ -95,6 +100,21 @@ const differenceOf = (first: AggregateValue, second: AggregateValue) =>
     ? roundedAmount(first.value - second.value)
     : null;
 
+const sizeCheck = ({ rows, metric }: MetricInput): Checked<void> => {
+  if (rows.length > maxRowsRead) {
+    return overLimit(overRowLimitReason);
+  }
+  if ((metric.where ?? []).length > maxFilters) {
+    return overLimit(`the query has more than ${maxFilters} filters`);
+  }
+  if ((metric.derived ?? []).length > maxDerivedFields) {
+    return overLimit(
+      `the query has more than ${maxDerivedFields} derived fields`
+    );
+  }
+  return Result.succeed(undefined);
+};
+
 interface Prepared {
   readonly columns: Columns;
   readonly aggregateOf: AggregateOf;
@@ -106,11 +126,7 @@ const prepared = (input: MetricInput): Checked<Prepared> =>
   Result.gen(function* prepare() {
     const { metric } = input;
     yield* supportCheck(metric);
-    if (input.rows.length > maxRowsRead) {
-      return yield* overLimit(
-        `the query reads more than ${maxRowsRead} entries; give a shorter from..to`
-      );
-    }
+    yield* sizeCheck(input);
     const columns = yield* columnsOf(input.fields, metric.derived ?? []);
     const aggregateOf = yield* aggregateOfMetric(
       columns,
@@ -127,10 +143,15 @@ const prepared = (input: MetricInput): Checked<Prepared> =>
     };
   });
 
+const unitlessAggregates: ReadonlySet<Metric["aggregate"]> = new Set([
+  "count",
+  "distinct_count",
+  "streak",
+  "done_rate",
+]);
+
 const unitOf = (metric: Metric, column: Column | undefined) =>
-  column?.numeric === true &&
-  metric.aggregate !== "count" &&
-  metric.aggregate !== "distinct_count"
+  column?.numeric === true && !unitlessAggregates.has(metric.aggregate)
     ? column.unit
     : undefined;
 

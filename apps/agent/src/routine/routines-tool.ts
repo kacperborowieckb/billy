@@ -147,10 +147,18 @@ const runQuery = Effect.fnUntraced(function* runQuery(
   }
 });
 
+const routineNamed = (
+  { routines }: RoutineToolServices,
+  routineId: string | undefined
+) =>
+  routineId === undefined
+    ? Effect.succeed(Option.none<StoredRoutine>())
+    : routines.byId(routineId);
+
 const isAskedMissKind = Schema.is(Schema.Literals(askedMissKinds));
 
 const recordCannotCompute = Effect.fnUntraced(function* recordCannotCompute(
-  { routines }: RoutineToolServices,
+  services: RoutineToolServices,
   { routineId, kind = "other" }: RoutinesCall
 ) {
   if (!isAskedMissKind(kind)) {
@@ -158,12 +166,9 @@ const recordCannotCompute = Effect.fnUntraced(function* recordCannotCompute(
       message: `kind is one of ${askedMissKinds.join(", ")}.`,
     });
   }
-  const routine =
-    routineId === undefined
-      ? Option.none<StoredRoutine>()
-      : yield* routines.byId(routineId);
+  const routine = yield* routineNamed(services, routineId);
   const tracker = Option.flatMap(routine, trackerOfRoutine);
-  yield* routines.recordMiss(
+  yield* services.routines.recordMiss(
     kind,
     Option.getOrUndefined(Option.map(tracker, ({ trackerId }) => trackerId))
   );
@@ -191,10 +196,7 @@ const describeRoutine = Effect.fnUntraced(function* describeRoutine(
   services: RoutineToolServices,
   { routineId }: RoutinesCall
 ) {
-  const routine =
-    routineId === undefined
-      ? Option.none<StoredRoutine>()
-      : yield* services.routines.byId(routineId);
+  const routine = yield* routineNamed(services, routineId);
   if (Option.isNone(routine)) {
     return yield* new ToolFailed({ message: unknownRoutineMessage });
   }

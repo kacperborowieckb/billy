@@ -41,6 +41,8 @@ export const maxDerivedFields = 5;
 
 export const maxFilters = 10;
 
+export const overRowLimitReason = `the query reads more than ${maxRowsRead} entries; give a shorter from..to`;
+
 const FilterSchema = Schema.Struct({
   field: Schema.String,
   op: Schema.Literals(filterOperators),
@@ -71,20 +73,12 @@ export type MetricRange = typeof RangeSchema.Type;
 export const MetricSchema = Schema.Struct({
   aggregate: Schema.Literals(aggregates),
   field: Schema.optionalKey(Schema.String),
-  where: Schema.optionalKey(
-    Schema.Array(FilterSchema).pipe(
-      Schema.check(Schema.isMaxLength(maxFilters))
-    )
-  ),
+  where: Schema.optionalKey(Schema.Array(FilterSchema)),
   from: Schema.optionalKey(PeriodSchema),
   to: Schema.optionalKey(PeriodSchema),
   groupBy: Schema.optionalKey(GroupBySchema),
   compareTo: Schema.optionalKey(RangeSchema),
-  derived: Schema.optionalKey(
-    Schema.Array(DerivedFieldSchema).pipe(
-      Schema.check(Schema.isMaxLength(maxDerivedFields))
-    )
-  ),
+  derived: Schema.optionalKey(Schema.Array(DerivedFieldSchema)),
   drafts: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -97,5 +91,5 @@ export const metricGrammar = [
   `groupBy: {period: ${periodGroups.join("|")}}, {field: key}, or {routineDays: routineId} (days with a done entry of that Routine against other days).`,
   "derived: an expression of + - * / of fields and numbers, and e1rm(weight, reps). A workout set Tracker also has volume (weight x reps x sets) and e1rm.",
   `A question outside this grammar: op cannot_compute with kind ${askedMissKinds.join(", ")}.`,
-  `Limits: ${maxRowsRead} entries read, ${maxGroups} groups, derived fields use only Tracker fields (1 level), 1 query for each call. Dates are YYYY-MM-DD.`,
+  `Limits: ${maxRowsRead} entries read, ${maxGroups} groups, derived fields use only Tracker fields (1 level), ${maxFilters} filters, ${maxDerivedFields} derived fields, 1 query for each call. Dates are YYYY-MM-DD.`,
 ].join(" ");
