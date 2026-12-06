@@ -1,4 +1,6 @@
 import type { DeviceId } from "@repo/contracts/pairing";
+import { RoutineProgressSchema } from "@repo/contracts/routine-progress";
+import type { RoutineProgress } from "@repo/contracts/routine-progress";
 import {
   ClientMessageIdSchema,
   TranscriptCursorSchema,
@@ -27,6 +29,10 @@ CREATE TABLE IF NOT EXISTS outbox (
   text TEXT NOT NULL,
   stored INTEGER NOT NULL,
   reply_target TEXT
+);
+CREATE TABLE IF NOT EXISTS routine_progress (
+  position INTEGER PRIMARY KEY NOT NULL,
+  routine TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cache_facts (
   name TEXT PRIMARY KEY NOT NULL,
@@ -58,6 +64,10 @@ interface ItemRow {
   readonly item: string;
 }
 
+interface RoutineRow {
+  readonly routine: string;
+}
+
 interface OutboxRow {
   readonly client_message_id: string;
   readonly text: string;
@@ -74,6 +84,11 @@ const ItemJsonSchema = Schema.fromJsonString(TranscriptItemSchema);
 
 const itemOfRow = ({ item }: ItemRow) =>
   Schema.decodeUnknownOption(ItemJsonSchema)(item);
+
+const RoutineJsonSchema = Schema.fromJsonString(RoutineProgressSchema);
+
+const routineOfRow = ({ routine }: RoutineRow) =>
+  Schema.decodeUnknownOption(RoutineJsonSchema)(routine);
 
 const ReplyTargetJsonSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -122,6 +137,7 @@ const cursorOfFact = (value: string | undefined) =>
 export interface OpenedCache {
   readonly transcript: CachedTranscript;
   readonly readCursor: TranscriptCursor | undefined;
+  readonly progress: readonly RoutineProgress[];
 }
 
 export interface PhoneCache {
@@ -131,6 +147,7 @@ export interface PhoneCache {
   readonly keepTranscriptStart: (cursor: TranscriptCursor) => void;
   readonly keepEarlierMessagesInTelegram: (shown: boolean) => void;
   readonly keepReadCursor: (cursor: TranscriptCursor) => void;
+  readonly keepProgress: (routines: readonly RoutineProgress[]) => void;
 }
 
 const emptyOpenedCache: OpenedCache = {
@@ -141,6 +158,7 @@ const emptyOpenedCache: OpenedCache = {
     earlierMessagesInTelegram: true,
   },
   readCursor: undefined,
+  progress: [],
 };
 
 const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
@@ -151,7 +169,7 @@ const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
   );
 
 const deleteEveryRow =
-  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM cache_facts;";
+  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM routine_progress; DELETE FROM cache_facts;";
 
 const clearedForDevice = async (
   database: CacheDatabase,
@@ -192,6 +210,9 @@ const readOpenedCache = async (
   const outboxRows = await database.getAllAsync<OutboxRow>(
     "SELECT client_message_id, text, stored, reply_target FROM outbox ORDER BY position"
   );
+  const routineRows = await database.getAllAsync<RoutineRow>(
+    "SELECT routine FROM routine_progress ORDER BY position"
+  );
   const items = itemRows.flatMap((row) => Option.toArray(itemOfRow(row)));
   const [oldest] = items;
   return {
@@ -205,6 +226,7 @@ const readOpenedCache = async (
         facts.get("earlierMessagesInTelegram") !== "false",
     },
     readCursor: cursorOfFact(facts.get("readCursor")),
+    progress: routineRows.flatMap((row) => Option.toArray(routineOfRow(row))),
   };
 };
 
@@ -294,6 +316,19 @@ const cacheOf = (
       write((transaction) =>
         writeFact(transaction, "readCursor", String(cursor))
       ),
+    keepProgress: (routines) =>
+      write(async (transaction) => {
+        await transaction.execAsync("DELETE FROM routine_progress");
+        await Promise.all(
+          routines.map((routine, position) =>
+            transaction.runAsync(
+              "INSERT INTO routine_progress (position, routine) VALUES (?, ?)",
+              position,
+              Schema.encodeSync(RoutineJsonSchema)(routine)
+            )
+          )
+        );
+      }),
   };
 };
 
@@ -306,6 +341,7 @@ const memoryOnlyCache: PhoneCache = {
   keepTranscriptStart: keepNothing,
   keepEarlierMessagesInTelegram: keepNothing,
   keepReadCursor: keepNothing,
+  keepProgress: keepNothing,
 };
 
 export const openPhoneCache = async (

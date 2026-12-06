@@ -116,6 +116,19 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 - A query that does not fit (an unknown field, a sum of a text, `from` after `to`) fails with the problems and the grammar, and writes nothing.
 - `routines` also lists the Routines with their version and state, describes one Routine with its fields and the numbers above, and lists the entries of one Routine (op `entries`, newest first, at most 50, with an optional date range). Amounts come in the current unit of each field and labels replace keys. `entries` reads only `confirmed` entries, unless it asks for drafts with `drafts: true`, and its result says `includesDrafts`.
 
+### Pinned Metrics
+
+- Code pins the Metrics of each Routine: **Done days** (`done_rate` grouped by period, its `doneDays`, unit "days") for every Routine, and **Volume** (`sum` of `volume`, in the weight unit) for a workout set Tracker. The Owner cannot pin or unpin a Metric yet, and the Routine version stores no pins (`src/routine/pinned-metrics.ts`).
+- Each pinned Metric has two windows that end today (the local day, with the 04:00 rule): **Week** (the 8 weeks from the Monday 7 weeks back, grouped by week) and **Month** (the 6 months from the first day of the month 5 months back, grouped by month). Each window is one query of the query engine. A period with no entries is 0 for Volume, because a sum of no entries is 0.
+- The delta line compares the last two periods: "+2 vs last week", "-1 vs last month", or "Same as last week". Code writes it from the numbers of the query.
+- A window whose query is refused (for example, over 10,000 entries) is left out, and a Metric with no window is left out.
+
+### The progress screen
+
+- The app sends `ReadProgress` over the device socket, and the Personal Agent answers `Progress` with each Routine (in setup order), its name, its state (`active`, `paused`, or `held` with `heldUntil`), and its pinned Metrics with their windows (`@repo/contracts/routine-progress`). Each window has at least 2 numbers. The app computes no numbers.
+- The Progress screen of the app opens from the ... menu. It shows each Routine as a section with its pinned Metrics as metric tiles (the Week and Month chips of the tile switch the window). With 2 or more Routines, choice chips pick All or one Routine. A paused or held Routine says so next to its name.
+- The phone cache keeps the newest list. The screen shows it at once, also offline, and the app reads a new list when the screen comes into focus, after each connect, and after each `TranscriptChanged`. Each new list replaces the cached one, so a forgotten Routine leaves the screen and the phone cache at the next read. An unpair clears it with the rest of the phone cache ([Mobile Channel](mobile-channel.md)).
+
 ## Tools and context
 
 - `routines` and `change_routine` are in the tool set of the Owner message Turn and the reply Turn after an answer. A Side Session does not get them as tools. `change_routine` can be an action of `make_proposal` in each Turn kind that offers Choices.
@@ -130,7 +143,7 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 
 ## Known limits
 
-- A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, pinned Metrics, and coaching are later tickets of 0094.
+- A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, a pin or unpin of a Metric by the Owner, and coaching are later tickets of 0094.
 - A query reads one Routine, and `routineDays` adds the done days of a second one. A percentile, a median, a correlation, a trend line, a forecast, and the time of day of a log are query misses.
 - `done_rate` counts each day of the range, also the paused and held days, because the store keeps no history of the states.
 - A group by field and a text filter compare text that the Owner gave ("bench" and "bench press" are two exercises).

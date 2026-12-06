@@ -13,6 +13,10 @@ import {
 } from "./pairing.ts";
 import type { InstanceUrl } from "./pairing.ts";
 import {
+  ProgressFrameSchema,
+  ReadProgressFrameSchema,
+} from "./routine-progress.ts";
+import {
   DocumentFrameSchema,
   NoDocumentFrameSchema,
   PageFrameSchema,
@@ -101,6 +105,7 @@ export const ServerFrameSchema = Schema.Union([
   NoDocumentFrameSchema,
   PressStoredFrameSchema,
   PressAnsweredFrameSchema,
+  ProgressFrameSchema,
 ]);
 
 export type ServerFrame = typeof ServerFrameSchema.Type;
@@ -116,6 +121,7 @@ export const ClientFrameSchema = Schema.Union([
   ReadDocumentFrameSchema,
   PressApprovalFrameSchema,
   ShowApprovalDetailsFrameSchema,
+  ReadProgressFrameSchema,
 ]);
 
 export type ClientFrame = typeof ClientFrameSchema.Type;

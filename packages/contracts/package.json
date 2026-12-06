@@ -8,7 +8,8 @@
     "./transcript": "./src/transcript.ts",
     "./owner-proof": "./src/owner-proof.ts",
     "./approval": "./src/approval.ts",
-    "./devices": "./src/devices.ts"
+    "./devices": "./src/devices.ts",
+    "./routine-progress": "./src/routine-progress.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",

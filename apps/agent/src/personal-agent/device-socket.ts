@@ -7,6 +7,7 @@ import {
 import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
 import { DeviceIdSchema } from "@repo/contracts/pairing";
 import type { DeviceId } from "@repo/contracts/pairing";
+import type { ProgressFrame } from "@repo/contracts/routine-progress";
 import type { PageRead, SendTextFrame } from "@repo/contracts/transcript";
 import type { Connection } from "agents";
 import { DateTime, Effect, Option, Schema } from "effect";
@@ -127,6 +128,7 @@ const documentFor = (itemId: string) =>
 export interface DeviceFrameHost {
   readonly receive: (event: Event) => Promise<unknown>;
   readonly showApprovalDetails: (press: ApprovalDetailsPress) => Promise<void>;
+  readonly readProgress: () => Promise<ProgressFrame>;
   readonly run: <A, E>(
     effect: Effect.Effect<A, E, DisplayTranscript>
   ) => Promise<A>;
@@ -164,6 +166,9 @@ export const answerDeviceFrame = async (
         pendingApprovalId: frame.pendingApprovalId,
       });
       return undefined;
+    }
+    case "ReadProgress": {
+      return await host.readProgress();
     }
     default: {
       return frame satisfies never;
