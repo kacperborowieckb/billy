@@ -64,3 +64,20 @@ export const coachingChangeOf = Effect.fnUntraced(function* coachingChangeOf(
     unmute,
   } satisfies CoachingChange;
 });
+
+export const setCoaching = Effect.fnUntraced(function* setCoaching(
+  preferences: RoutineCoachingServices["preferences"],
+  change: CoachingChange,
+  eventId: string
+) {
+  if (change.level !== undefined) {
+    yield* preferences.setCoachingLevel(change.level, eventId);
+  }
+  if (change.mute.length > 0 || change.unmute.length > 0) {
+    yield* preferences.changeCoachingMutes(change, eventId);
+  }
+  return {
+    coachingLevel: yield* preferences.coachingLevel,
+    mutedSignalKinds: yield* preferences.mutedCoachingKinds,
+  };
+});

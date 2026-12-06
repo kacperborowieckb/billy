@@ -18,7 +18,6 @@ import {
   defaultCheckInConditions,
   maxRoutineNameCharacters,
 } from "./routine-manifest.ts";
-import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
   localPeriodOf,
   loggedPeriodOf,

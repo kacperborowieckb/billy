@@ -25,6 +25,7 @@ import {
   staleRoutineReasonForOwner,
 } from "./change-routine-input.ts";
 import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
+import { setCoaching } from "./coaching-call.ts";
 import {
   checkInText,
   routineCallSummary,
@@ -340,22 +341,6 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     return { changed: listedRoutineOf(set.routine) };
   });
 
-  const setCoaching = Effect.fnUntraced(function* setCoaching(
-    target: Extract<RoutineTarget, { readonly op: "coaching" }>
-  ) {
-    const { preferences } = services.coaching;
-    if (target.level !== undefined) {
-      yield* preferences.setCoachingLevel(target.level, eventId);
-    }
-    if (target.mute.length > 0 || target.unmute.length > 0) {
-      yield* preferences.changeCoachingMutes(target, eventId);
-    }
-    return {
-      coachingLevel: yield* preferences.coachingLevel,
-      mutedSignalKinds: yield* preferences.mutedCoachingKinds,
-    };
-  });
-
   return (
     target: RoutineTarget,
     call: WorkCall
@@ -385,7 +370,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return setState(target, call);
       }
       case "coaching": {
-        return setCoaching(target);
+        return setCoaching(services.coaching.preferences, target, eventId);
       }
       default: {
         return target satisfies never;
