@@ -32,3 +32,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0091: forget_preview stays in the tool set of the main Conversation and refuses by itself](0091-forget-preview-stays-in-the-tool-set.md)
 - [0092: The mobile app is a second Channel next to Telegram for the same Owner](0092-mobile-channel.md)
 - [0093: A bounded read does not make its Connection a Source Connection](0093-bounded-read-adds-no-source.md)
+- [0094: Routines, Trackers, and coaching for repeated personal work](0094-routines-trackers-and-coaching.md)

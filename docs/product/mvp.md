@@ -10,7 +10,7 @@ After a short onboarding, Billy writes first. It sends a daily plan, keeps remin
 
 The MVP proves one thing: an Owner can mostly forget about Billy, and Billy still makes the Owner's day simpler, because it comes to them first and it is right.
 
-The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is onboarding, habits, and invites.
+The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is Routines (habits, logs, and goals) and invites.
 
 The MVP limits scope, not quality (vision principle 11). Each part in scope is built in its long-term form. "Out of scope" means "not built yet", not "built in a simpler form".
 
@@ -24,7 +24,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 6. **Reminder.** At the set time, Billy sends the Reminder.
 7. **Brief.** Each morning, outside Quiet Hours, Billy sends a short plan for the day: the events of the day from a connected calendar and the events that overlap, due items, open items, habits for today, and what it suggests next.
 8. **Proactive follow-up.** Billy sets its own Schedules. It follows up on an item that stopped about a day later and merges small items into one message. It keeps to the Budget.
-9. **Habit.** The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). The Owner says "I want to read every evening" or "log my gym sessions", or Billy offers a habit from the Owner's goals. Billy asks at the right time, records each answer, and tells the Owner the streak and the trend with numbers that code computes. A new kind of habit needs no code change.
+9. **Routine.** Not built yet ([#187](https://github.com/kacperborowieckb/billy/issues/187), design in [0094](../decisions/0094-routines-trackers-and-coaching.md)). The Owner says "help me read 20 minutes a day" or "log my gym sessions", or Billy offers a Routine from the Owner's goals. A Routine that is only for the Owner starts at once with a Receipt line, and the Owner can undo it in words. Billy sends Check-ins with buttons from code, logs entries from a tap or from the Owner's words, and answers questions such as "best bench this year" with numbers that the query engine computes. Fields can change at any time. Billy notices records and trends and offers the next step as a Proposal. A new kind of habit, log, or goal needs no code change.
 10. **Plan.** No spec yet ([#563](https://github.com/kacperborowieckb/billy/issues/563)). The Owner asks "plan my week", or Billy offers it on its own. Billy uses the goals, the calendar, open items, and habits, and offers the plan as a Proposal. Nothing changes before a tap.
 11. **Less of this.** The Owner replies "less of this" to a Proactive Message. Billy saves a Mute and records the Outcome.
 12. **Approval.** The Owner forwards a message from another person and asks for a change that the Owner cannot undo, for example to send an answer through a connected service. Billy shows what it will do, with Approve and Reject buttons, and runs the exact call only after the Owner approves. The rules are in [approvals and trust](../areas/approvals-and-trust.md).
@@ -44,7 +44,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Journal: append-only, with Tombstones for Forget.
 - Schedules: Reminders, the Brief, and self-set proactive Schedules.
 - Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and for Proactive Turns, Merge, Outcome records, and Mutes.
-- Habits: repeated personal work such as a habit tracker or a gym log, built from general primitives and not as one feature for each habit ([#187](https://github.com/kacperborowieckb/billy/issues/187), spec first).
+- Routines: repeated personal work such as a habit, a gym log, or a goal, as one Routine of Trackers, Check-ins, Metrics, and coaching, not one feature for each habit ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - Inbox behavior: Acknowledge within about 1 second, merged Bursts, Owner messages first, and dropped duplicate webhook retries.
 - Identity: the Core Identity, Identity Presets, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).
 - Behavior Config: typed defaults for each Instance, overridden by Owner Preferences.
@@ -66,7 +66,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Burst: merged messages, and a later value replaces an earlier one.
 - Brief: content is correct and fits the Behavior Config.
 - Proactivity: no Proactive Message in Quiet Hours, keeps to the Budget, merges small items, respects Mutes.
-- Habit: an entry is recorded, and the streak and the totals are correct.
+- Routine: a setup in words, an entry from a tap and from words, correct streaks and totals from a query, and no `confirmed` entry from a forwarded message.
 - Forget: the content is gone from storage and Recall, and the Tombstone exists.
 - Approval: a call that needs Approval, and a `change` call of an `untrusted` Turn that Auto-review does not allow and that is no undoable local change, do not run with no tap, and the reply does not say that they are done.
 - Untrusted Content: an instruction inside a saved link or note is not followed.
@@ -96,7 +96,7 @@ The MVP is done when all of these are true:
 
 - The numbers for success criteria 2 and 3: how many weeks, and which share of days and of Outcomes.
 - The default values for Quiet Hours, the message Budget, the cost Budgets, and the cost limit for each Owner.
-- The design of habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)) and of the weekly plan.
+- The design of the weekly plan.
 - How an invite works: the link, its expiry, and how the Operator removes an Owner.
 - The value of k for pass^k, and how many runs a release needs.
 
@@ -104,7 +104,7 @@ The MVP is done when all of these are true:
 
 1. Measure: the production Instance with daily use, and Eval Cases for the built journeys. Done.
 2. Extend: MCP Connections, Proposals, Receipts and write classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
-3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and habits ([#187](https://github.com/kacperborowieckb/billy/issues/187)), so that Billy can write first without a request.
+3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and Routines ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)), so that Billy can write first without a request.
 4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)) and the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), so that friends can use Billy safely. Forget is done.
 5. The Mobile Channel ([#578](https://github.com/kacperborowieckb/billy/issues/578)). It started on 2026-12-04, in parallel with steps 3 and 4. New features (Routines, check-ins, progress) name how they show in both Channels.
 

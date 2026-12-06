@@ -323,7 +323,8 @@
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     },
     {
@@ -368,7 +369,8 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/proposals.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     },
     {
@@ -467,7 +469,8 @@
         "docs/areas/proposals.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     },
     {
@@ -676,7 +679,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     },
     {

@@ -17,7 +17,7 @@ Billy helps the Owner to:
 - **Simplify.** Billy keeps track of what the Owner said, promised, and planned, so the Owner does not have to.
 - **Outsource.** Billy does the work in the Owner's connected services, such as the calendar, email, and notes.
 - **Plan.** Billy plans the day and the week from the Owner's goals, calendar, and open items.
-- **Build habits.** Billy helps the Owner start new habits, asks at the right time, records the answers, and shows the progress with correct numbers.
+- **Build habits and reach goals.** The Owner says in any words what to track or improve, for example "help me read more" or "log my gym sessions". Billy sets up a Routine, asks at the right time with buttons, records the answers, answers any question about the record with numbers that code computes, and suggests the next step. Nothing in the setup changes without a tap of the Owner.
 - **Improve.** Over time, Billy helps the Owner become the person they want to be, at the pace they choose.
 
 ## Problem
@@ -64,7 +64,7 @@ For the future hosted business:
 5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model.
 6. **Guardrails in code.** Risk Classes, Approvals, Auto-review, and blocked actions are code. Untrusted Content is never an instruction.
 7. **Memory the Owner controls.** Memory is a small knowledge base that Billy builds and the Owner can read, undo, and delete.
-8. **Few general primitives, not many features.** Channel, Event, Schedule, Note, Open Loop, Journal, MCP Connection, Pending Approval, and the Behavior Config. A new primitive (for example Document or Skill) comes only when a real use needs it. A habit tracker or a plan is built from primitives, not as its own feature. Build as little as possible, because each new model makes some of the harness unnecessary.
+8. **Few general primitives, not many features.** Channel, Event, Schedule, Note, Open Loop, Journal, MCP Connection, Pending Approval, and the Behavior Config. A new primitive comes only when a real use needs it. Repeated personal work is one Routine that composes Trackers, Check-ins, and Metrics ([0094](../decisions/0094-routines-trackers-and-coaching.md)), not one feature for each habit, log, or goal. Build as little as possible, because each new model makes some of the harness unnecessary.
 9. **Multi-owner by design.** Every operation runs for one Owner. Invited testers, self-hosting, and the hosted product use the same code.
 10. **Reliability from the first version.** Every Turn has a Trace. Every failure becomes an Eval.
 11. **The MVP limits scope, not quality.** The MVP builds fewer features. It does not take short paths. Each part it builds uses the design that the long-term product needs. A temporary solution is not permitted unless a decision record names it, gives the reason, and states when it is replaced.

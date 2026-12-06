@@ -69,6 +69,18 @@
 - `pnpm control request --message "keep: Project Falcon budget is 40k" --message "forget: Falcon" --approve` shows the path on the local Worker: the preview with its buttons, the press, the edit of the message, and the reply that code writes, with the counts and the lines of what stays.
 - A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)). The binding list also reads the names of the `ratelimits` entries.
 
+## Routines (not built)
+
+Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md) and not built. No test or control command proves them yet. Each ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) adds the checks of its part to this section:
+
+- Trust laundering: recorded-tool tests for a forwarded message, a tool result, and an `untrusted` Turn on each path (log, setup, change, suggestion), and the write class `routine_change`.
+- Measurement semantics: durable behavior tests for time zones with a DST change, the 04:00 rule, late and double taps, units, target dates, day states, and Tracker versions.
+- The query engine and the signal engine: unit tests and property tests with fixed series.
+- Check-ins: no model call, the proactive gate, and the conditions.
+- Forget: each new table in the storage manifest, and a Forget test of a Routine with all its rows.
+- Cache and tools: the same tool definition bytes between Turns, and at most 1,000 more tokens in the Owner message tool definitions.
+- Real Instance: control CLI proof of the tracer bullet.
+
 ## Mobile Channel: Pairing and the device socket
 
 - `test/device-pairing.test.ts` proves Pairing and the device socket through the real Edge, D1, the rate limit bindings, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md)):
