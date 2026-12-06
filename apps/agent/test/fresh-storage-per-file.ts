@@ -6,6 +6,12 @@ import {
 } from "cloudflare:test";
 import { afterEach, beforeAll, inject } from "vitest";
 
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  builtDurableObjectNames,
+  forgetBuiltObjects,
+} from "./built-durable-objects.ts";
 import { resetFakes, takeUndecodedToolCalls } from "./fakes.ts";
 
 const ownersInTheDirectory = async () => {
@@ -15,39 +21,30 @@ const ownersInTheDirectory = async () => {
   return row?.owners ?? 0;
 };
 
-const directoryHasOwnersTable = async () => {
-  const row = await env.DIRECTORY.prepare(
-    "SELECT count(*) AS tables FROM sqlite_master WHERE name = 'owners'"
-  ).first<{ tables: number }>();
-  return (row?.tables ?? 0) > 0;
-};
+const wakeTheDirectory = () => env.DIRECTORY.prepare("SELECT 1").first();
 
-const ownerIdsInTheDirectory = async () => {
-  if (!(await directoryHasOwnersTable())) {
-    return [];
-  }
-  const { results } = await env.DIRECTORY.prepare(
-    "SELECT owner_id FROM owners"
-  ).all<{ owner_id: string }>();
-  return results.map((row) => row.owner_id);
-};
-
-const durableObjectsOf = (ownerId: string) => [
-  env.PERSONAL_AGENT.getByName(ownerId),
-  env.MCP_HUB.getByName(ownerId),
-];
-
-const wakeTheObjectsOfEachOwner = async () => {
-  const ownerIds = await ownerIdsInTheDirectory();
-  await Promise.all(
-    ownerIds
-      .flatMap(durableObjectsOf)
-      .map((stub) => runInDurableObject(stub, (_, state) => state.id))
+const wakePersonalAgent = async (name: string) => {
+  const agent = await personalAgentFor(
+    env.PERSONAL_AGENT,
+    OwnerIdSchema.make(name)
   );
+  await runInDurableObject(agent, (_, state) => state.id);
 };
 
-await wakeTheObjectsOfEachOwner();
+const wakeMcpHub = (name: string) =>
+  runInDurableObject(env.MCP_HUB.getByName(name), (_, state) => state.id);
+
+const wakeEveryBuiltObject = async () => {
+  await wakeTheDirectory();
+  await Promise.all([
+    ...[...builtDurableObjectNames.personalAgents].map(wakePersonalAgent),
+    ...[...builtDurableObjectNames.mcpHubs].map(wakeMcpHub),
+  ]);
+};
+
+await wakeEveryBuiltObject();
 await reset();
+forgetBuiltObjects();
 resetFakes();
 await applyD1Migrations(env.DIRECTORY, inject("directoryMigrations"));
 

@@ -1,5 +1,9 @@
 import { McpHub as LiveMcpHub } from "../src/mcp/mcp-hub.ts";
 import {
+  builtDurableObjectNames,
+  recordBuiltObject,
+} from "./built-durable-objects.ts";
+import {
   fakeCatalogServer,
   fakeMcpServer,
   fakeOperatorClients,
@@ -19,6 +23,7 @@ export class McpHub extends LiveMcpHub {
         env.MCP_TEST_SERVER_URL) as Env["MCP_TEST_SERVER_URL"],
     });
     mcpHubWakes.count += 1;
+    recordBuiltObject(builtDurableObjectNames.mcpHubs, ctx);
   }
 
   protected override readonly send = sendToFakeMcpServer;

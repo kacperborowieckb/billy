@@ -26,6 +26,10 @@ import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/person
 import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
+import {
+  builtDurableObjectNames,
+  recordBuiltObject,
+} from "./built-durable-objects.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import {
   fakeBurstWait,
@@ -141,6 +145,13 @@ const useFakeTurnServices = (_env: Env, ownerId: OwnerId) =>
   fakeTurnServicesOf(ownerId);
 
 export class PersonalAgent extends LivePersonalAgent {
+  constructor(
+    ...[ctx, workerEnv]: ConstructorParameters<typeof LivePersonalAgent>
+  ) {
+    super(ctx, workerEnv);
+    recordBuiltObject(builtDurableObjectNames.personalAgents, ctx);
+  }
+
   override async receiveMcpConnected(
     ...args: Parameters<LivePersonalAgent["receiveMcpConnected"]>
   ) {

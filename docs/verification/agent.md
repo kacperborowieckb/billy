@@ -485,8 +485,10 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 Vitest runs three projects.
 
 - `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance and the module state of the fakes.
-- Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` deletes all Durable Object storage: the Directory rows, the Owners, their Personal Agents and MCP Hubs, and their alarms. It also stops each Durable Object and resets the fakes of `test/fakes.ts`. Reason: an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran, and the later file failed (#600).
-- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory, and wakes the Personal Agent and the MCP Hub of each Owner by the Owner id.
+- Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` calls `reset()` of `cloudflare:test`. It deletes the Directory database and the storage and alarms of each Personal Agent and MCP Hub, and it stops each Durable Object.
+- Fresh fakes for each file. After the reset, the setup resets the fakes of `test/fakes.ts`.
+- Why the storage is fresh. Before #600, an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran. The later file then failed.
+- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory and wakes each Personal Agent and MCP Hub by its name. The test classes in `test/worker.ts` and `test/test-mcp-hub.ts` record the name of each object that they build (`test/built-durable-objects.ts`), also when the name is not an Owner in the Directory.
 - Leftover check. A file that starts with an Owner in the Directory fails before its first test.
 - `unit`: tests in `test/unit/` run in Node.
 - They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper.
