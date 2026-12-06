@@ -20,8 +20,14 @@ import type {
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { answerCheckInTool } from "../routine/answer-check-in-tool.ts";
-import { answerCheckInToolName } from "../routine/routine-tool-names.ts";
+import {
+  answerCheckInToolName,
+  snoozeCheckInToolName,
+} from "../routine/routine-tool-names.ts";
+import { snoozeCheckInTool } from "../routine/snooze-check-in-tool.ts";
+import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
@@ -119,6 +125,17 @@ export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
     }),
     [answerCheckInToolName]: answerCheckInTool({
       routines: services.routines,
+      eventId: approval.turnEventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
+    [snoozeCheckInToolName]: snoozeCheckInTool({
+      routines: services.routines,
+      schedules: services.schedules,
+      ownerTimeZone: ownerTimeZone(settings.behavior).pipe(
+        Effect.provideService(OwnerPreferences, services.preferences),
+        Effect.orDie
+      ),
       eventId: approval.turnEventId,
       progress: services.progress,
       redactor: services.redactor,

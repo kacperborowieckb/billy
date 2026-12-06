@@ -13,6 +13,12 @@ import type { CheckInAnswerCall } from "../routine/answer-check-in-tool.ts";
 import { periodText } from "../routine/routine-period.ts";
 import { Routines } from "../routine/routines.ts";
 import type { WeekProgress } from "../routine/routines.ts";
+import {
+  snoozeCheckInToolName,
+  SnoozeCheckInInput,
+  snoozeWhenText,
+} from "../routine/snooze-check-in-tool.ts";
+import type { SnoozeCheckInCall } from "../routine/snooze-check-in-tool.ts";
 import { Conversation } from "./conversation.ts";
 import { deliveryStateOf, send } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
@@ -20,17 +26,44 @@ import type { ApprovalAnsweredEvent } from "./inbox.ts";
 
 const decodeAnswer = Schema.decodeUnknownOption(CheckInAnswerInput);
 
-export const checkInAnswerOf = (
+const decodeSnooze = Schema.decodeUnknownOption(SnoozeCheckInInput);
+
+export type CheckInTap =
+  | { readonly _tag: "Answer"; readonly call: CheckInAnswerCall }
+  | { readonly _tag: "Snooze"; readonly call: SnoozeCheckInCall };
+
+export const checkInTapOf = (
   approval: PendingApproval
-): Option.Option<CheckInAnswerCall> => {
+): Option.Option<CheckInTap> => {
   if (!isChoiceProposal(approval)) {
     return Option.none();
   }
   const [action, ...others] = selectedChoiceOf(approval)?.actions ?? [];
-  return action?.toolName === answerCheckInToolName && others.length === 0
-    ? decodeAnswer(action.frozenInput)
-    : Option.none();
+  if (action === undefined || others.length > 0) {
+    return Option.none();
+  }
+  switch (action.toolName) {
+    case answerCheckInToolName: {
+      return decodeAnswer(action.frozenInput).pipe(
+        Option.map((call): CheckInTap => ({ _tag: "Answer", call }))
+      );
+    }
+    case snoozeCheckInToolName: {
+      return decodeSnooze(action.frozenInput).pipe(
+        Option.map((call): CheckInTap => ({ _tag: "Snooze", call }))
+      );
+    }
+    default: {
+      return Option.none();
+    }
+  }
 };
+
+export const checkInNotMovedLine =
+  "I could not move this check-in: the Routine is gone.";
+
+export const snoozedLineOf = (call: SnoozeCheckInCall) =>
+  `Moved: ${call.routineName}, ${periodText(call.period)}. I will ask again ${snoozeWhenText(call)}.`;
 
 export const checkInNotLoggedLine =
   "I could not log this check-in: the Routine changed or is gone.";
@@ -47,7 +80,7 @@ export const loggedLineOf = (
     : `Skipped: ${day}. ${week}`;
 };
 
-const checkInReplyText = Effect.fnUntraced(function* checkInReplyText(
+const answerReplyText = Effect.fnUntraced(function* answerReplyText(
   answer: CheckInAnswerCall
 ) {
   const routines = yield* Routines;
@@ -64,6 +97,17 @@ const checkInReplyText = Effect.fnUntraced(function* checkInReplyText(
   );
 });
 
+const snoozeReplyText = Effect.fnUntraced(function* snoozeReplyText(
+  snooze: SnoozeCheckInCall
+) {
+  const routines = yield* Routines;
+  const routine = yield* routines.byId(snooze.routineId);
+  return Option.isSome(routine) ? snoozedLineOf(snooze) : checkInNotMovedLine;
+});
+
+const checkInReplyText = (tap: CheckInTap) =>
+  tap._tag === "Answer" ? answerReplyText(tap.call) : snoozeReplyText(tap.call);
+
 export interface CheckInReply {
   readonly event: ApprovalAnsweredEvent;
   readonly approval: PendingApproval;
@@ -71,8 +115,8 @@ export interface CheckInReply {
 
 export const answerWithCheckInReply = Effect.fnUntraced(
   function* answerWithCheckInReply({ event, approval }: CheckInReply) {
-    const answer = checkInAnswerOf(approval);
-    if (Option.isNone(answer)) {
+    const tap = checkInTapOf(approval);
+    if (Option.isNone(tap)) {
       return false;
     }
     const inbox = yield* Inbox;
@@ -85,7 +129,7 @@ export const answerWithCheckInReply = Effect.fnUntraced(
     const text =
       earlier._tag === "Sent" && earlier.text !== undefined
         ? earlier.text
-        : yield* checkInReplyText(answer.value);
+        : yield* checkInReplyText(tap.value);
     const delivery =
       earlier._tag === "Sent" ? earlier : yield* send(event, text);
     if (delivery._tag === "Failed") {

@@ -498,7 +498,7 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     expect(card).toContain("Routine card. Nothing changes before your tap.");
     expect(card).toContain('New Routine "Gym", version 1');
     expect(card).toContain("Tracker: done (done), distance (number, km)");
-    expect(card).toContain("Check-in: daily 07:00");
+    expect(card).toContain("Check-in: daily at 07:00");
     expect(await countOf(ownerId, "routines")).toBe(0);
 
     await approve(userId, ownerId);

@@ -39,10 +39,21 @@ const eventually = <Value>({ step, timeout, read }: AwaitedValue<Value>) =>
     )
   );
 
-const approveButtonOf = (message: FakeTelegramMessage) =>
-  message.buttons?.find(({ callback_data: data }) =>
-    allowingPressData.test(data ?? "")
-  );
+const buttonToPressOf =
+  (choiceLabel: string | undefined) => (message: FakeTelegramMessage) =>
+    message.buttons?.find(({ text, callback_data: data }) =>
+      choiceLabel === undefined
+        ? allowingPressData.test(data ?? "")
+        : text === choiceLabel
+    );
+
+const textBeforeButtonsOf = (
+  messages: readonly FakeTelegramMessage[],
+  pressed: FakeTelegramMessage
+) => {
+  const before = messages.slice(0, messages.indexOf(pressed));
+  return before.findLast(({ buttons }) => (buttons ?? []).length === 0);
+};
 
 const callsText = (calls: readonly string[]) =>
   calls.length === 0 ? "none" : calls.join(", ");
@@ -54,6 +65,7 @@ export interface ApproveRequest {
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly mcpCalls: () => readonly string[];
   readonly edits: () => readonly FakeTelegramEdit[];
+  readonly choiceLabel?: string | undefined;
 }
 
 export const approveNewestRequest = Effect.fnUntraced(
@@ -64,18 +76,24 @@ export const approveNewestRequest = Effect.fnUntraced(
     sentMessages,
     mcpCalls,
     edits,
+    choiceLabel,
   }: ApproveRequest) {
+    const buttonToPress = buttonToPressOf(choiceLabel);
     const request = yield* eventually({
       step: "a message with an Approve button or a Choice",
       timeout: scheduledRequestTimeout,
       read: () =>
         sentMessages().findLast(
-          (message) => approveButtonOf(message) !== undefined
+          (message) => buttonToPress(message) !== undefined
         ),
     });
     const sentBefore = sentMessages().length;
     const editsBefore = edits().length;
+    const textBefore = textBeforeButtonsOf(sentMessages(), request);
     const lines = [
+      ...(textBefore === undefined
+        ? []
+        : [`Telegram message before the buttons: "${textBefore.text}"`]),
       `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
       `Fake MCP server tool calls before Approve: ${callsText(mcpCalls())}`,
     ];
@@ -86,7 +104,7 @@ export const approveNewestRequest = Effect.fnUntraced(
         updateId: pressUpdateId,
         userId: telegramUserId,
         messageId: request.messageId ?? 0,
-        data: approveButtonOf(request)?.callback_data ?? "",
+        data: buttonToPress(request)?.callback_data ?? "",
       },
     });
     const answer = yield* eventually({

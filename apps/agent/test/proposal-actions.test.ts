@@ -472,7 +472,7 @@ const cases: readonly ActionCase[] = [
       op: "set_up",
       values: { name: "Reading", checkInTime: "21:00" },
     }),
-    line: 'Set up the Routine "Reading" with a daily check-in at 21:00',
+    line: 'Set up the Routine "Reading" with a check-in daily at 21:00',
     undoable: true,
     data: "SELECT name FROM routines",
     changedTo: [["Reading"]],

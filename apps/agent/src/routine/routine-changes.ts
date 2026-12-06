@@ -5,15 +5,22 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
-import { changedFieldsOf, changesTrackerFields } from "./routine-change.ts";
+import {
+  changedCheckInOf,
+  changedFieldsOf,
+  changesTrackerFields,
+} from "./routine-change.ts";
 import type { RoutineChange } from "./routine-change.ts";
 import { encodeManifest } from "./routine-manifest.ts";
+import type { CheckInSettings } from "./routine-manifest.ts";
+import { localPeriodOf } from "./routine-period.ts";
 import {
   routines,
   routineVersions,
   trackers,
   trackerVersions,
 } from "./routine-schema.ts";
+import type { RoutineStateOn } from "./routine-state.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine, StoredTracker } from "./routines.ts";
 import { encodeFields } from "./tracker-fields.ts";
@@ -76,7 +83,8 @@ interface TrackerFieldsWrite {
 
 interface NextVersion {
   readonly routine: StoredRoutine;
-  readonly checkInTime: string;
+  readonly checkIn: CheckInSettings;
+  readonly stateOn: RoutineStateOn;
   readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
   readonly nowText: string;
@@ -152,7 +160,8 @@ export const makeRoutineChanges = ({
 
   const writeNextVersion = Effect.fnUntraced(function* writeNextVersion({
     routine,
-    checkInTime,
+    checkIn,
+    stateOn,
     trustLevel,
     sourceEventId,
     nowText,
@@ -163,7 +172,8 @@ export const makeRoutineChanges = ({
       version,
       manifest: encodeManifest({
         trackerIds: routine.trackers.map(({ trackerId }) => trackerId),
-        checkIn: { ...routine.checkIn, time: checkInTime },
+        checkIn,
+        stateOn,
       }),
       sourceEventId,
       createdAt: nowText,
@@ -197,9 +207,14 @@ export const makeRoutineChanges = ({
         problems: fields.failure,
       } satisfies RoutineChanged;
     }
-    const nowText = DateTime.formatIso(yield* DateTime.now);
+    const now = yield* DateTime.now;
+    const nowText = DateTime.formatIso(now);
     const name = request.change.name ?? before.name;
-    const checkInTime = request.change.checkInTime ?? before.checkIn.time;
+    const checkIn = changedCheckInOf(
+      before.checkIn,
+      request.change,
+      localPeriodOf(now, request.timeZone)
+    );
     if (changesTrackerFields(request.change)) {
       yield* writeTrackerFields({
         routine: before,
@@ -208,8 +223,8 @@ export const makeRoutineChanges = ({
         nowText,
       });
     }
-    if (checkInTime !== before.checkIn.time) {
-      yield* moveCheckIn(before, checkInTime, request);
+    if (checkIn.time !== before.checkIn.time) {
+      yield* moveCheckIn(before, checkIn.time, request);
     }
     yield* database
       .update(trackers)
@@ -217,7 +232,8 @@ export const makeRoutineChanges = ({
       .where(eq(trackers.trackerId, tracker.trackerId));
     yield* writeNextVersion({
       routine: before,
-      checkInTime,
+      checkIn,
+      stateOn: before,
       trustLevel: request.trustLevel,
       sourceEventId: request.sourceEventId,
       nowText,
@@ -246,7 +262,11 @@ export const makeRoutineChanges = ({
     }
     yield* writeNextVersion({
       routine: current.routine,
-      checkInTime: current.routine.checkIn.time,
+      checkIn: current.routine.checkIn,
+      stateOn: {
+        state: next.state,
+        heldUntil: next.state === "held" ? next.until : undefined,
+      },
       trustLevel,
       sourceEventId,
       nowText: DateTime.formatIso(yield* DateTime.now),

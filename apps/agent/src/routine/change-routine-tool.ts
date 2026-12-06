@@ -28,7 +28,11 @@ import type {
   RoutineOp,
   RoutineTarget,
 } from "./change-routine-input.ts";
-import { routineCallSummary, routineCardOf } from "./routine-card.ts";
+import {
+  checkInText,
+  routineCallSummary,
+  routineCardOf,
+} from "./routine-card.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
 import {
   entryOutputOf,
@@ -64,7 +68,7 @@ const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
 const SetUpOutput = Schema.Struct({
   routineId: Schema.String,
   name: Schema.String,
-  checkInTime: Schema.String,
+  checkIn: Schema.String,
   alreadySet: Schema.Boolean,
 });
 
@@ -79,9 +83,9 @@ const newSetUpOf = (output: unknown) =>
 const savedItemsOf = (output: unknown): readonly SavedItem[] =>
   Option.match(newSetUpOf(output), {
     onNone: () => [],
-    onSome: ({ routineId, name, checkInTime }) => [
+    onSome: ({ routineId, name, checkIn }) => [
       {
-        ownerLine: `Routine set: ${quotedInLine(name)}, check-in daily ${checkInTime}`,
+        ownerLine: `Routine set: ${quotedInLine(name)}, check-in ${checkIn}`,
         savedAs: `Routine ${routineId}`,
       },
     ],
@@ -169,7 +173,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     return {
       routineId: routine.routineId,
       name: routineLabelOf(routine),
-      checkInTime: routine.checkIn.time,
+      checkIn: checkInText(routine.checkIn),
       alreadySet,
     };
   });

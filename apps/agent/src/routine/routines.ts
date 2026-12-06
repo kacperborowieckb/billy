@@ -7,12 +7,13 @@ import { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { makeCheckInAnswers } from "./check-in-answers.ts";
 import { makeRoutineChanges } from "./routine-changes.ts";
+import { makeRoutineDays } from "./routine-days.ts";
 import {
   decodeDoneValues,
   decodeManifest,
   encodeManifest,
 } from "./routine-manifest.ts";
-import type { RoutineManifest } from "./routine-manifest.ts";
+import type { CheckInSettings, RoutineManifest } from "./routine-manifest.ts";
 import { makeRoutineMetrics } from "./routine-metrics.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
 import type { MetricQuery } from "./routine-query.ts";
@@ -35,9 +36,11 @@ import {
 } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
 
+export type NewCheckIn = Omit<CheckInSettings, "scheduleId">;
+
 export interface RoutineSetUpRequest {
   readonly name: string;
-  readonly checkInTime: string;
+  readonly checkIn: NewCheckIn;
   readonly fields?: readonly TrackerField[] | undefined;
   readonly timeZone: DateTime.TimeZone.Named;
   readonly trustLevel: TrustLevel;
@@ -59,7 +62,7 @@ export interface StoredRoutine {
   readonly heldUntil: string | undefined;
   readonly trustLevel: TrustLevel;
   readonly changedAt: string;
-  readonly checkIn: RoutineManifest["checkIn"];
+  readonly checkIn: CheckInSettings;
   readonly trackers: readonly StoredTracker[];
 }
 
@@ -158,7 +161,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
 
   const setUpOnce = Effect.fnUntraced(function* setUpOnce({
     name,
-    checkInTime,
+    checkIn,
     fields = yesOrNoHabitFields,
     timeZone,
     trustLevel,
@@ -180,7 +183,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     const trackerId = crypto.randomUUID();
     const now = yield* DateTime.now;
     const nowText = DateTime.formatIso(now);
-    const rule = { _tag: "Daily" as const, time: checkInTime };
+    const rule = { _tag: "Daily" as const, time: checkIn.time };
     const { schedule } = yield* schedules.set({
       action: { _tag: "CheckIn", routineId },
       setBy: "owner",
@@ -190,7 +193,8 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     });
     const manifest: RoutineManifest = {
       trackerIds: [trackerId],
-      checkIn: { scheduleId: schedule.scheduleId, time: checkInTime },
+      checkIn: { ...checkIn, scheduleId: schedule.scheduleId },
+      stateOn: { state: "active", heldUntil: undefined },
     };
     yield* database.insert(routines).values({
       routineId,
@@ -356,6 +360,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   const answers = makeCheckInAnswers(database, byId);
   const metrics = makeRoutineMetrics(database, byId);
   const entries = makeTrackerEntries(database, byId);
+  const days = makeRoutineDays(database, byId);
   const { change, setState } = makeRoutineChanges({
     database,
     schedules,
@@ -375,6 +380,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     ...answers,
     ...entries,
     ...metrics,
+    ...days,
   };
 });
 

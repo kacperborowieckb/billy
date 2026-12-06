@@ -190,6 +190,21 @@ export const makeScheduleQueries = Effect.fnUntraced(
         .orderBy(asc(schedules.nextDueAt), asc(schedules.createdAt))
         .pipe(Effect.flatMap(withOpenLoops));
 
+    const activeCheckInsDueBy = (until: DateTime.Utc) =>
+      database
+        .select()
+        .from(schedules)
+        .where(
+          and(
+            eq(schedules.ownerId, ownerId),
+            eq(schedules.state, "active"),
+            eq(schedules.action, "check_in"),
+            lte(schedules.nextDueAt, DateTime.formatIso(until))
+          )
+        )
+        .orderBy(asc(schedules.nextDueAt), asc(schedules.createdAt))
+        .pipe(Effect.flatMap(withOpenLoops));
+
     const activeRepeatingOutsideZone = (zoneName: string) =>
       database
         .select()
@@ -253,6 +268,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       earliestAlarmAt,
       unfiredDueBy,
       activeAgentDueBy,
+      activeCheckInsDueBy,
       activeRepeatingOutsideZone,
       insert,
       updateActive,

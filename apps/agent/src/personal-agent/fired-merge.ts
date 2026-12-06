@@ -68,7 +68,8 @@ const recordedMerge = Effect.fnUntraced(function* recordedMerge(
 
 const isStillDue = ({ schedule, dueAt }: MergedSchedule) =>
   schedule.state === "active" &&
-  schedule.action._tag === "RunPrompt" &&
+  (schedule.action._tag === "RunPrompt" ||
+    schedule.action._tag === "CheckIn") &&
   DateTime.formatIso(schedule.nextDueAt) === dueAt;
 
 const loadRecorded = Effect.fnUntraced(function* loadRecorded(
@@ -91,34 +92,37 @@ const loadRecorded = Effect.fnUntraced(function* loadRecorded(
   );
 });
 
-export const mergedSchedulesFor = Effect.fnUntraced(
-  function* mergedSchedulesFor(
-    behavior: Pick<BehaviorConfig, "proactiveMergeWindowMillis">,
-    event: ScheduleFiredEvent,
-    lead: Schedule
-  ) {
-    const { wasPlanned, merged } = yield* recordedMerge(event.eventId);
-    if (merged !== undefined) {
-      return yield* loadRecorded(merged);
-    }
-    if (wasPlanned) {
-      return [];
-    }
-    const candidates = yield* candidatesFor(behavior, lead);
-    if (candidates.length > 0) {
-      const journal = yield* Journal;
-      yield* journal.append({
-        _tag: "ProactiveMessageMerged",
-        eventId: event.eventId,
-        merged: candidates.map(({ schedule, dueAt }) => ({
-          scheduleId: schedule.scheduleId,
-          dueAt,
-        })),
-      });
-    }
-    return candidates;
+export const mergeOnce = Effect.fnUntraced(function* mergeOnce<E, R>(
+  event: ScheduleFiredEvent,
+  findCandidates: Effect.Effect<readonly MergedSchedule[], E, R>
+) {
+  const { wasPlanned, merged } = yield* recordedMerge(event.eventId);
+  if (merged !== undefined) {
+    return yield* loadRecorded(merged);
   }
-);
+  if (wasPlanned) {
+    return [];
+  }
+  const candidates = yield* findCandidates;
+  if (candidates.length > 0) {
+    const journal = yield* Journal;
+    yield* journal.append({
+      _tag: "ProactiveMessageMerged",
+      eventId: event.eventId,
+      merged: candidates.map(({ schedule, dueAt }) => ({
+        scheduleId: schedule.scheduleId,
+        dueAt,
+      })),
+    });
+  }
+  return candidates;
+});
+
+export const mergedSchedulesFor = (
+  behavior: Pick<BehaviorConfig, "proactiveMergeWindowMillis">,
+  event: ScheduleFiredEvent,
+  lead: Schedule
+) => mergeOnce(event, candidatesFor(behavior, lead));
 
 export const completeMergedSchedules = Effect.fnUntraced(
   function* completeMergedSchedules(eventId: string) {

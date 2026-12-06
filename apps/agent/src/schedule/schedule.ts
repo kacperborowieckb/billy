@@ -114,7 +114,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
       return { prompt: action.prompt };
     }
     case "CheckIn": {
-      return { checkIn: action.routineId };
+      return action.period === undefined
+        ? { checkIn: action.routineId }
+        : { checkIn: action.routineId, period: action.period };
     }
     default: {
       return action satisfies never;

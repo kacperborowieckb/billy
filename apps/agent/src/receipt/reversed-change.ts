@@ -138,7 +138,7 @@ export const reversedChangeWordsOf = (
     case "DeleteRoutine": {
       return {
         tool: changeRoutineToolName,
-        change: "A Routine was set up with a daily check-in",
+        change: "A Routine was set up with a check-in",
         undo: "remove the Routine and cancel its check-in",
       };
     }
