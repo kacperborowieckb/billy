@@ -18,15 +18,21 @@ export const CheckInSchema = Schema.Struct({
   period: Schema.optionalKey(PeriodSchema),
 });
 
+export const CoachSchema = Schema.Struct({
+  _tag: Schema.Literal("Coach"),
+});
+
 export const ScheduleActionSchema = Schema.Union([
   SendTextSchema,
   RunPromptSchema,
   CheckInSchema,
+  CoachSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
 export type RunPrompt = typeof RunPromptSchema.Type;
 export type CheckIn = typeof CheckInSchema.Type;
+export type Coach = typeof CoachSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
 
@@ -86,10 +92,24 @@ const CheckInColumnsSchema = Schema.Struct({
   )
 );
 
+const CoachColumnsSchema = Schema.Struct({
+  action: Schema.Literal("coach"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    CoachSchema,
+    SchemaTransformation.transform({
+      decode: () => ({ _tag: "Coach" as const }),
+      encode: () => ({ action: "coach" as const, text: "" }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
   CheckInColumnsSchema,
+  CoachColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -102,6 +122,7 @@ const actionColumns = {
   SendText: "send_text",
   RunPrompt: "run_prompt",
   CheckIn: "check_in",
+  Coach: "coach",
 } as const satisfies Record<ScheduleActionTag, string>;
 
 export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
@@ -116,6 +137,9 @@ export const textOfAction = (action: ScheduleAction) => {
     }
     case "CheckIn": {
       return checkInTextOf(action);
+    }
+    case "Coach": {
+      return "";
     }
     default: {
       return action satisfies never;

@@ -60,6 +60,8 @@ const routineNamed = (name: string): StoredRoutine => ({
   trustLevel: "owner",
   changedAt: today,
   checkIn: daily.manifest.checkIn,
+  target: undefined,
+  coachingLevel: undefined,
   trackers: [],
 });
 

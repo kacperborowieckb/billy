@@ -58,6 +58,7 @@ export const writeBackKinds = [
   "Reminder",
   "Schedule",
   "Check-in",
+  "Coaching",
 ] as const;
 
 export type WriteBackKind = (typeof writeBackKinds)[number];
@@ -81,6 +82,8 @@ export const ownerPreferenceKeys = [
   "proactive_message_budget",
   "identity_preset",
   "primary_channel",
+  "coaching_level",
+  "muted_coaching_signals",
 ] as const;
 
 export const ownerPreferenceSources = ["owner"] as const;
@@ -104,7 +107,12 @@ export const outcomeKinds = ["reply", "reaction", "silent"] as const;
 
 export type OutcomeKind = (typeof outcomeKinds)[number];
 
-export const scheduleActions = ["send_text", "run_prompt", "check_in"] as const;
+export const scheduleActions = [
+  "send_text",
+  "run_prompt",
+  "check_in",
+  "coach",
+] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;
 

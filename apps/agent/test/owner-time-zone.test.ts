@@ -37,6 +37,10 @@ const preferencesWith = (timeZone: string | undefined) =>
       readRaw: () => Effect.die("not used"),
       isUnchangedSince: () => Effect.die("not used"),
       restoreIfUnchanged: () => Effect.die("not used"),
+      coachingLevel: Effect.die("not used"),
+      setCoachingLevel: () => Effect.die("not used"),
+      mutedCoachingKinds: Effect.die("not used"),
+      changeCoachingMutes: () => Effect.die("not used"),
     })
   );
 

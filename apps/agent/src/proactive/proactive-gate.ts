@@ -200,6 +200,30 @@ export const decideCheckIn = Effect.fnUntraced(function* decideCheckIn(
   }));
 });
 
+export const decideCoaching = Effect.fnUntraced(function* decideCoaching(
+  behavior: GateBehavior
+) {
+  const timeZone = yield* ownerTimeZone(behavior);
+  const hold = yield* quietHoursHold(behavior, timeZone);
+  if (Option.isSome(hold)) {
+    return hold.value;
+  }
+  const { sends, sentToday } = yield* sendsToday(behavior, timeZone);
+  const exceeded = budgetExceeded({
+    sends,
+    sentToday,
+    costBudgetUsd: behavior.proactiveDailyCostBudgetUsd,
+    costSpentUsd: yield* costSpentTodayUsd("proactive", behavior),
+  });
+  return exceeded === undefined
+    ? ({ _tag: "Send" } satisfies ProactiveGateDecision)
+    : ({
+        _tag: "FoldIntoBrief",
+        openLoopIds: [],
+        ...exceeded,
+      } satisfies ProactiveGateDecision);
+});
+
 export const decideProactiveMessage = Effect.fnUntraced(
   function* decideProactiveMessage(
     behavior: GateBehavior,

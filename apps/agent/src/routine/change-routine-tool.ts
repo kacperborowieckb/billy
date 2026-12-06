@@ -2,6 +2,7 @@ import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
+import { entryNewsOf } from "../coaching/entry-news.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -23,11 +24,7 @@ import {
   routineNotChangedMessage,
   staleRoutineReasonForOwner,
 } from "./change-routine-input.ts";
-import type {
-  ChangeRoutineCall,
-  RoutineOp,
-  RoutineTarget,
-} from "./change-routine-input.ts";
+import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
 import {
   checkInText,
   routineCallSummary,
@@ -40,6 +37,7 @@ import {
   routineLabelOf,
   valuesForModelOf,
 } from "./routine-presentation.ts";
+import type { RoutineTarget } from "./routine-target.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
@@ -63,6 +61,7 @@ const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
   "pause",
   "hold",
   "resume",
+  "coaching",
 ]);
 
 const SetUpOutput = Schema.Struct({
@@ -99,6 +98,9 @@ const changeResultOf = (output: unknown): ChangeResult =>
 const changeOfCall = ({ op }: ChangeRoutineCall): ToolChange => {
   if (op === "set_up") {
     return changing("new Routine");
+  }
+  if (op === "coaching") {
+    return changing("change to coaching");
   }
   return op === "log" || op === "confirm"
     ? changing("Routine log")
@@ -183,10 +185,22 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   ) {
     const routine = yield* routines.byId(entry.routineId);
     const tracker = Option.flatMap(routine, trackerOfRoutine);
-    if (Option.isNone(tracker)) {
+    if (Option.isNone(routine) || Option.isNone(tracker)) {
       return {};
     }
-    return yield* routines.weekProgress(tracker.value.trackerId, entry.period);
+    const { preferences } = services.coaching;
+    const news = yield* entryNewsOf({
+      routines,
+      routine: routine.value,
+      entryId: entry.entryId,
+      period: entry.period,
+      ownerLevel: yield* preferences.coachingLevel,
+      mutedKinds: yield* preferences.mutedCoachingKinds,
+    });
+    return {
+      ...(yield* routines.weekProgress(tracker.value.trackerId, entry.period)),
+      ...(news.length === 0 ? {} : { news }),
+    };
   });
 
   const log = Effect.fnUntraced(function* log(
@@ -326,6 +340,22 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     return { changed: listedRoutineOf(set.routine) };
   });
 
+  const setCoaching = Effect.fnUntraced(function* setCoaching(
+    target: Extract<RoutineTarget, { readonly op: "coaching" }>
+  ) {
+    const { preferences } = services.coaching;
+    if (target.level !== undefined) {
+      yield* preferences.setCoachingLevel(target.level, eventId);
+    }
+    if (target.mute.length > 0 || target.unmute.length > 0) {
+      yield* preferences.changeCoachingMutes(target, eventId);
+    }
+    return {
+      coachingLevel: yield* preferences.coachingLevel,
+      mutedSignalKinds: yield* preferences.mutedCoachingKinds,
+    };
+  });
+
   return (
     target: RoutineTarget,
     call: WorkCall
@@ -353,6 +383,9 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       case "hold":
       case "resume": {
         return setState(target, call);
+      }
+      case "coaching": {
+        return setCoaching(target);
       }
       default: {
         return target satisfies never;
@@ -389,7 +422,7 @@ export const changeRoutineTool = (
       savedItemsOf,
       changeResultOf,
       description:
-        'Set up, log, and change the Routines of the Owner, from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. Code adds a Receipt line for a setup; do not repeat it. Say what you did only after it succeeded.',
+        'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. Code adds a Receipt line for a setup; do not repeat it. Say what you did only after it succeeded.',
       inputSchema: ChangeRoutineInput,
       failureMessage: routineNotChangedMessage,
       work: workOf(services, eventId),

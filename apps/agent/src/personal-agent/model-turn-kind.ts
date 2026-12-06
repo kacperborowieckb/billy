@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import type { Effect, Option } from "effect";
 
+import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -30,6 +31,11 @@ export interface ModelTurnKind<Failure, Requirements> {
     restartsDone: number
   ) => Effect.Effect<Option.Option<Restart>, Failure, Requirements>;
   readonly prepare?: Effect.Effect<TurnPreparation, Failure, Requirements>;
+  readonly codeDrafts?: Effect.Effect<
+    readonly DraftApproval[],
+    Failure,
+    Requirements
+  >;
   readonly tracesSendFailure?: boolean;
 }
 

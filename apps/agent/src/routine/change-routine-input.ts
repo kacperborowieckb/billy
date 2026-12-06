@@ -4,6 +4,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import { rhythmOfInput, RhythmInputSchema } from "./check-in-rhythm.ts";
+import { coachingChangeOf } from "./coaching-call.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
@@ -13,7 +14,6 @@ import {
   RoutineChangeSchema,
   RoutineNameSchema,
 } from "./routine-change.ts";
-import type { RoutineChange } from "./routine-change.ts";
 import {
   defaultCheckInConditions,
   maxRoutineNameCharacters,
@@ -25,14 +25,14 @@ import {
   PeriodSchema,
 } from "./routine-period.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
+import type { NamedEntryToLog, RoutineTarget } from "./routine-target.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
 } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
-import type { StoredRoutine } from "./routines.ts";
-import type { EntryToLog, StoredEntry } from "./tracker-entries.ts";
+import type { EntryToLog } from "./tracker-entries.ts";
 import { fieldTypes, yesOrNoHabitFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
 import {
@@ -51,6 +51,7 @@ export const routineOps = [
   "pause",
   "hold",
   "resume",
+  "coaching",
 ] as const;
 
 export type RoutineOp = (typeof routineOps)[number];
@@ -58,7 +59,7 @@ export type RoutineOp = (typeof routineOps)[number];
 export const ChangeRoutineInput = Schema.Struct({
   op: Schema.Literals(routineOps),
   values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}]}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
+    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}], target, coachingLevel}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
   }),
 });
 
@@ -120,41 +121,6 @@ const HoldValues = Schema.Struct({
   ...VersionedValues.fields,
   until: PeriodSchema,
 });
-
-export interface NamedEntryToLog extends EntryToLog {
-  readonly routineName: string;
-}
-
-export type RoutineTarget =
-  | {
-      readonly op: "set_up";
-      readonly name: string;
-      readonly checkIn: NewCheckIn;
-      readonly fields: readonly TrackerField[];
-      readonly timeZone: DateTime.TimeZone.Named;
-    }
-  | { readonly op: "log"; readonly entries: readonly NamedEntryToLog[] }
-  | {
-      readonly op: "correct";
-      readonly entry: StoredEntry;
-      readonly values: Readonly<Record<string, unknown>>;
-    }
-  | { readonly op: "delete_entry"; readonly entry: StoredEntry }
-  | { readonly op: "confirm"; readonly entries: readonly StoredEntry[] }
-  | {
-      readonly op: "change";
-      readonly routine: StoredRoutine;
-      readonly change: RoutineChange;
-      readonly checkIn: CheckInSettings;
-      readonly fields: readonly TrackerField[];
-      readonly timeZone: DateTime.TimeZone.Named;
-    }
-  | { readonly op: "pause" | "resume"; readonly routine: StoredRoutine }
-  | {
-      readonly op: "hold";
-      readonly routine: StoredRoutine;
-      readonly until: string;
-    };
 
 export const routineNotChangedMessage =
   "The Routine was not changed. Tell the Owner that it did not work.";
@@ -374,6 +340,13 @@ const resolveHold = Effect.fnUntraced(function* resolveHold(
   } satisfies RoutineTarget;
 });
 
+const resolveCoaching = (services: RoutineToolServices, values: unknown) =>
+  coachingChangeOf(services.coaching.signals, values, (problems) =>
+    failWith("coaching", problems)
+  ).pipe(
+    Effect.map((change): RoutineTarget => ({ op: "coaching", ...change }))
+  );
+
 export const resolveRoutineCall =
   (services: RoutineToolServices) =>
   ({
@@ -424,6 +397,9 @@ export const resolveRoutineCall =
       }
       case "hold": {
         return resolveHold(services, values);
+      }
+      case "coaching": {
+        return resolveCoaching(services, values);
       }
       default: {
         return op satisfies never;

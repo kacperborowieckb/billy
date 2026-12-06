@@ -8,6 +8,7 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
 import {
@@ -114,6 +115,7 @@ export interface OwnerMessageToolServices
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly schedules: Schedules["Service"];
   readonly routines: Routines["Service"];
+  readonly coachingSignals: CoachingSignals["Service"];
   readonly behavior: BehaviorConfig;
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
@@ -178,6 +180,7 @@ const callToolsOf = (
     proactiveMessages,
     schedules,
     routines,
+    coachingSignals,
     behavior,
     mcp,
     styleLearning: _styleLearning,
@@ -283,6 +286,7 @@ const callToolsOf = (
     ...routineToolsOf(
       {
         routines,
+        coaching: { preferences, signals: coachingSignals },
         undos,
         progress,
         redactor,

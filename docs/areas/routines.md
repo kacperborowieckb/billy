@@ -2,11 +2,12 @@
 
 The current rules for Routines, Trackers, Check-ins, and the Metrics that code computes for them. Terms follow [CONTEXT.md](../../CONTEXT.md). The design and the later steps are in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md). The code is in `apps/agent/src/routine`.
 
-This doc holds four slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)), and the query language with the gym log (issue [#631](https://github.com/kacperborowieckb/billy/issues/631)), and smart Check-ins: rhythms, conditions, merged Check-ins, snooze, and day states (issue [#632](https://github.com/kacperborowieckb/billy/issues/632)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
+This doc holds five slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)), and the query language with the gym log (issue [#631](https://github.com/kacperborowieckb/billy/issues/631)), smart Check-ins: rhythms, conditions, merged Check-ins, snooze, and day states (issue [#632](https://github.com/kacperborowieckb/billy/issues/632)), and coaching: signals, suggestions, and the Sunday review (issue [#633](https://github.com/kacperborowieckb/billy/issues/633)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
 
 ## Parts
 
-- **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids, the Check-in (its Schedule id, local time, rhythm, and conditions), and the state of the Routine in that version. A manifest written before #632 has no rhythm, conditions, or state; code reads it as daily, with both conditions on, and `active`.
+- **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids, the Check-in (its Schedule id, local time, rhythm, and conditions), the state of the Routine in that version, the weekly target, and the Coaching Level of the Routine. A manifest written before #632 has no rhythm, conditions, or state; code reads it as daily, with both conditions on, and `active`.
+- **Weekly target.** Optional, in the manifest: `{perWeek, field?, effectiveFrom}`. With no field it counts the done days of a week (a whole number from 1 to 7). With a field it is the weekly sum of a `number`, `duration`, or `count` field, in the current unit of the field. `effectiveFrom` is the local day of the change, so a new target never rewrites a past week. A change that keeps the same `perWeek` and field keeps the earlier date.
 - **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with a `done` field (the yes or no habit preset), the fields of the preset that it names, and the fields that the setup names.
 - **Workout set preset.** `preset: "workout_set"` adds `exercise` (text), `weight` (number in `kg`, or `lb` with `unit: "lb"`), `reps` (count), and `sets` (count, optional). It is a composition of field types, not a new type. "Bench 80x5x3" is `{"exercise": "bench", "weight": 80, "reps": 5, "sets": 3}`.
 - **Field.** A key that never changes, a closed type (`done`, `number`, `count`, `duration`, `choice`, `scale` from 1 to 5, `text` of at most 200 characters, `time` as HH:mm), and optional: a label, a unit (`number` needs one; `duration` is in `min` unless it names a time unit), the options of a `choice`, and `optional`. The fields of a setup are required. A field that a change adds is optional, so old entries stay valid.
@@ -38,7 +39,7 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 
 ## Changes in words
 
-- **Versions.** `change` with `{"routineId", "version", "name"?, "checkInTime"?, "rhythm"?, "onlyIfNotLogged"?, "nudge"?, "addFields"?, "renameFields"?, "units"?}` makes a new Routine version. A field change also makes a new Tracker version. A rename changes the label of a field, and its key stays. A new check-in time moves the Check-in Schedule. Old entries keep their shape and their Tracker version.
+- **Versions.** `change` with `{"routineId", "version", "name"?, "checkInTime"?, "rhythm"?, "onlyIfNotLogged"?, "nudge"?, "addFields"?, "renameFields"?, "units"?, "target"?, "coachingLevel"?}` makes a new Routine version. `target` is `{perWeek, field?}`, or `null` to remove it; code refuses more than 7 days a week and a field that is not a number, duration, or count. `coachingLevel` is a level for this Routine, or `null` to follow the Owner's level. Each later version keeps the target and the level. A field change also makes a new Tracker version. A rename changes the label of a field, and its key stays. A new check-in time moves the Check-in Schedule. Old entries keep their shape and their Tracker version.
 - **Units.** A unit change converts at query time and never rewrites an entry. Known units convert inside their kind: `m`, `km`, `mi`; `g`, `kg`, `lb`; `s`, `min`, `h`; `ml`, `l`. Code refuses a unit of another kind. Another unit (for example `pages`) only matches itself.
 - **Pause, hold, resume.** `pause` and `resume` take `{"routineId", "version"}`; `hold` also takes `until` (a date, included). They change the state and make a new Routine version, so an older card or Check-in button fails as stale. A `hold` date before today fails. A paused Routine, and a held Routine up to and including its date, sends no Check-in: the Schedule stays active, and each occurrence completes with no send. After the date, a held Routine sends again with no call; its state stays `held` with the past date until a resume. Logs in words still work in each state.
 - **Stale calls.** Each change, pause, hold, and resume names the version that it expects. When the Routine has another version, the call changes nothing, the model gets the current version, and a tap of an older card or Choice fails with "The Routine changed after this was offered". A tap for a gone Routine fails with "The Routine is gone", and for a gone entry with "The logged entry is gone".
@@ -129,10 +130,64 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 - The Progress screen of the app opens from the ... menu. It shows each Routine as a section with its pinned Metrics as metric tiles (the Week and Month chips of the tile switch the window). With 2 or more Routines, choice chips pick All or one Routine. A paused or held Routine says so next to its name.
 - The phone cache keeps the newest list. The screen shows it at once, also offline, and the app reads a new list when the screen comes into focus, after each connect, and after each `TranscriptChanged`. Each new list replaces the cached one, so a forgotten Routine leaves the screen and the phone cache at the next read. An unpair clears it with the rest of the phone cache ([Mobile Channel](mobile-channel.md)).
 
+## Coaching
+
+The design is in [0094](../decisions/0094-routines-trackers-and-coaching.md) section 8. The code is in `apps/agent/src/coaching`.
+
+### Coaching Level and Mutes
+
+- The Owner Preference `coaching_level` is `off`, `light`, `active` (the default), or `strong`. A Routine version can hold its own `coachingLevel`, which wins for the signals of that Routine.
+- The daily allowance of suggestions: `off` 0, `light` 0 (the Sunday review only), `active` 1, `strong` 3. The news in the code line after an entry comes with `active` and `strong` only.
+- The Owner changes it in words with `change_routine` op `coaching` `{level?, mute?, unmute?}`: "coach me harder" is `strong`, "less tips" is `light`, "stop coaching" is `off`. "Less of this" is `mute: "last"`: code mutes the kind of the newest sent suggestion. `mute` and `unmute` also take a list of signal kinds. The Owner Preference `muted_coaching_signals` holds the muted kinds. A muted kind is never sent, also not in the code line.
+- In an `untrusted` run, op `coaching` is the write class `routine_change`, so the gate asks the Owner first.
+
+### Signals
+
+Code finds each signal from the `confirmed` entries of the last 84 days of each active Routine (a paused Routine, and a held one up to its date, gets none). Each signal has a kind, a stable key, its numbers, and, for a change of the setup, a frozen `change_routine` call. The thresholds are constants in the code of each kind.
+
+| Kind | Finds | Minimum sample and threshold |
+| --- | --- | --- |
+| `target_lower` | a target under half in each of the last 2 full weeks; suggests the mean of the 2 weeks, at least one step lower | 2 full weeks after `effectiveFrom` |
+| `target_raise` | a target hit in each of the last 3 full weeks; suggests at most +10% | 3 full weeks after `effectiveFrom`; no raise when +10% rounds to no step (a days-a-week target) |
+| `progression` | the same top weight of an exercise in the last 2 sessions with all reps of each set at it; suggests +2.5 kg (+5 lb), at most +10% | 2 sessions |
+| `log_time` | logs in words far from the check-in time; suggests the usual log time (to 30 minutes) | 8 logs in words in 28 days, 75% of them 2 hours or more away |
+| `missed_weekday` | a weekday missed in 6 or more of the last 8 full weeks, while the other days are done at least half the time | 8 full weeks of records |
+| `trend` | a rise or a fall of 20% or more (the mean of the last 3 full weeks against the 3 before), or a plateau of a summed field (under 3%) | 6 full weeks of records and 8 entries in them |
+| `pattern` | the done rate of a Routine on the days that another Routine is done against the other days | 10 days in each group, in the last 56 days, and a difference of 25 points; worded as "a pattern, not proof" |
+| `new_metric` | fields that allow a derived Metric: volume and estimated 1RM of a workout set, pace of a distance and a duration | 5 entries with both fields; offered once |
+
+The news kinds come only in the code line after an entry: `best` (a new best of a number field, or of the weight of an exercise, after 3 earlier values), `streak_milestone` (7, 14, 21, 30, 50, 100, 150, 200, 365 days in a row), and `count_milestone` (10, 25, 50, 100, 200, 300, 500, 1000 done days).
+
+### The rank, the cool-down, and the allowance
+
+- Code ranks the suggestions by kind in the order of the table above, then by key.
+- It skips a muted kind, a key in its cool-down, a `new_metric` key that was sent once, and a signal whose Routine level is `off`.
+- **Cool-down.** A sent key waits 4 weeks (`cool_down_until` = the send + 28 days) before code offers it again, whatever the Owner answered. A key names the numbers that it is about (for example the current target), so a new target makes a new key.
+- **Allowance.** Code picks at most the allowance of the level of each signal, less the suggestions sent since the start of the local day.
+- **State.** `coaching_signals` keeps each found key: `new`, then `sent` when its Proactive Message is sent, then `applied` (the Outcome `acted`), `rejected` (`replied` or `muted`), or `ignored`, read from the Outcome of the message at the next scan.
+
+### The coaching scan
+
+- The setup of the first Routine sets one Schedule with the Action `Coach`, daily at 19:00 in the Owner's time zone, with `setBy: owner`. The Schedule tools refuse to change or cancel it ([Schedules and proactivity](schedules-and-proactivity.md)).
+- When it fires, code settles the states of the sent signals, scans each active Routine, stores the signals, and picks. With nothing to send, the Schedule completes with no model call and no send.
+- Else the message goes through the proactive gate: Quiet Hours hold it, and a spent send Budget or cost Budget folds it with no Open Loops. Then the Owner Cost Limit: at the limit, code skips the run with no model call. A fold or a skip sends nothing, and the picked signals stay `new`.
+- Then one Proactive Turn writes the words. Its Write-back has the kind `Coaching`. Its input holds only the numbers that code computed, its only tool is `routines`, and its instructions forbid advice about calories, medicine, and pain. Code drafts the Choice Proposal (the model does not call `make_proposal`) and adds it to the message: one Choice for each suggestion that changes the setup, with its frozen `change_routine` call, and "Not now" with no action. Nothing changes before a tap; a tap runs the frozen call with its version check.
+
+### The Sunday review
+
+- On a Sunday, the scan sends the review instead of the daily suggestions, when at least one Routine has a level other than `off` (also `light`).
+- Code builds the numbers of each coached Routine for the week from Monday to Sunday: the done days, the streak, the main measure this week and last week, and the target with hit or missed.
+- The buttons ask about the Routine whose target is the most missed: Keep (no action), Lower the target (the done amount of this week, at least one step lower), and Pause. They come only when a target was missed. At most one other suggestion joins, the first that code picks, never a target change of the same Routine.
+- The review is a Proactive Message like each other, through the gate and the Owner Cost Limit.
+
+### The code line after an entry
+
+- After a Check-in tap, code adds the news of the entry to its line, for example "Logged: Read, Wed 9 Dec. Streak 7, 3 of 3 this week. 7 days in a row." With a weekly target it adds "Target 4 days a week: 3 so far." A log in words gives the same lines as `news` in the result of each confirmed entry.
+
 ## Tools and context
 
-- `routines` and `change_routine` are in the tool set of the Owner message Turn and the reply Turn after an answer. A Side Session does not get them as tools. `change_routine` can be an action of `make_proposal` in each Turn kind that offers Choices.
-- The tool definitions are the same bytes in each Turn. To stay under 1,000 tokens, the `values` line names the conditions only for `change` (a setup takes them too, with both on by default) and gives no grammar for `confirm`, whose call the draft log result writes out. The schema of a Tracker never enters them; the grammar of each op is one line of the `values` description, and a failed call gives the problems and the grammar again. `test/routine-tool-definitions.test.ts` keeps the two tools and their share of `make_proposal` under 1,000 tokens (3 characters a token).
+- `routines` and `change_routine` are in the tool set of the Owner message Turn and the reply Turn after an answer. The coaching Proactive Turn gets only `routines`. A Side Session does not get them as tools. `change_routine` can be an action of `make_proposal` in each Turn kind that offers Choices.
+- The tool definitions are the same bytes in each Turn. To stay under 1,000 tokens, the `values` line names the conditions only for `change` (a setup takes them too, with both on by default) and gives no grammar for `confirm`, whose call the draft log result writes out. The schema of a Tracker never enters them; the grammar of each op is one line of the `values` description, and a failed call gives the problems and the grammar again. `test/routine-tool-definitions.test.ts` keeps the two tools and their share of `make_proposal` under 1,000 tokens (3 characters a token). Coaching adds the op `coaching` and the change keys `target` and `coachingLevel`; the Coaching Level words, the shape of a target, and the health rules are in the system prompt.
 - The Owner Context Block lists each Routine: id and version, name, check-in time, field keys, and `paused` or `held until <date>`. A Routine with the Trust Level `untrusted` has its name inside the Untrusted Content marker. With no Routine, the block has no Routine section, so its bytes do not change.
 - **Onboarding.** The topic `goals_habits` tells the model to set up a Routine when the Owner names a habit to do each day.
 
@@ -143,7 +198,11 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 
 ## Known limits
 
-- A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, a pin or unpin of a Metric by the Owner, and coaching are later tickets of 0094.
+- A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets and a pin or unpin of a Metric by the Owner are later tickets of 0094.
+- The coaching scan runs at 19:00 local time, not at night, so the Sunday review comes on Sunday evening and a suggestion does not wait for the end of Quiet Hours. A coaching message never merges into the Brief or a Check-in reply.
+- A `target_raise` never comes for a days-a-week target, because one more day is over +10%. The +10% cap holds for suggestions; the Owner's own words can set any target.
+- `progression` and `missed_weekday`, `trend`, `pattern`, and `new_metric` are words only: they have no button, because no `change_routine` op fits them yet (a pin of a Metric by the Owner and a rhythm change by suggestion come later).
+- The state `applied` or `rejected` comes from the Outcome of the whole message, so a Sunday review that the Owner paused marks its extra suggestion `applied` too.
 - A query reads one Routine, and `routineDays` adds the done days of a second one. A percentile, a median, a correlation, a trend line, a forecast, and the time of day of a log are query misses.
 - `done_rate` counts each day of the range, also the paused and held days, because the store keeps no history of the states.
 - A group by field and a text filter compare text that the Owner gave ("bench" and "bench press" are two exercises).
@@ -174,3 +233,6 @@ This doc holds four slices of 0094: a daily habit from a chat message to a Check
 - Merged Check-ins, snooze, and conditions run in code with no model call, because a Check-in that costs a Turn would cost more than the habit is worth ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 9).
 - An ignored Check-in is `missing`, never failed, and the nudge comes once after 2 misses, so the Owner gets a gentle reminder and not a stream of them.
 - The rhythm runs in code on a Daily Schedule, so each rhythm uses the Schedule rules that exist, and the Schedule time never changes with the rhythm.
+- Code finds, ranks, and limits each coaching signal, and the model gets only its numbers, so a suggestion never holds a number that the model made, and a model Turn runs only for a message that code will send ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 8).
+- Code drafts the buttons of a suggestion with the frozen `change_routine` call, so the model cannot change what a tap does, and the version check makes an old button fail.
+- The cool-down starts at the send, so a suggestion that the Owner rejected or ignored waits 4 weeks with no separate answer path.

@@ -1,5 +1,7 @@
 import { Option, Result, Schema } from "effect";
 
+import { CoachingLevelSchema } from "../coaching/coaching-level.ts";
+import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import {
   checkInRhythmText,
@@ -65,6 +67,13 @@ const UnitChangeSchema = Schema.Struct({
   unit: Schema.String,
 });
 
+export const TargetChangeSchema = Schema.Struct({
+  perWeek: Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0))),
+  field: Schema.optionalKey(Schema.String),
+});
+
+export type TargetChange = typeof TargetChangeSchema.Type;
+
 export const RoutineChangeSchema = Schema.Struct({
   name: Schema.optionalKey(RoutineNameSchema),
   checkInTime: Schema.optionalKey(LocalClockTimeSchema),
@@ -74,6 +83,8 @@ export const RoutineChangeSchema = Schema.Struct({
   addFields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
   renameFields: Schema.optionalKey(Schema.Array(FieldRenameSchema)),
   units: Schema.optionalKey(Schema.Array(UnitChangeSchema)),
+  target: Schema.optionalKey(Schema.NullOr(TargetChangeSchema)),
+  coachingLevel: Schema.optionalKey(Schema.NullOr(CoachingLevelSchema)),
 });
 
 export type RoutineChange = typeof RoutineChangeSchema.Type;
@@ -93,6 +104,8 @@ export const changesCheckIn = (change: RoutineChange) =>
 export const changesAnything = (change: RoutineChange) =>
   change.name !== undefined ||
   changesCheckIn(change) ||
+  change.target !== undefined ||
+  change.coachingLevel !== undefined ||
   changesTrackerFields(change);
 
 export const changedCheckInOf = (
@@ -109,6 +122,35 @@ export const changedCheckInOf = (
   onlyIfNotLogged: change.onlyIfNotLogged ?? before.onlyIfNotLogged,
   nudge: change.nudge ?? before.nudge,
 });
+const daysInWeek = 7;
+
+const targetFieldTypes: ReadonlySet<TrackerField["type"]> = new Set([
+  "number",
+  "duration",
+  "count",
+]);
+
+export const targetProblemsOf = (
+  fields: readonly TrackerField[],
+  target: TargetChange | null | undefined
+): readonly string[] => {
+  if (target === null || target === undefined) {
+    return [];
+  }
+  if (target.field === undefined) {
+    return Number.isInteger(target.perWeek) && target.perWeek <= daysInWeek
+      ? []
+      : [
+          `target perWeek ${target.perWeek} is not a whole number of days from 1 to 7`,
+        ];
+  }
+  const field = fields.find(({ key }) => key === target.field);
+  return field !== undefined && targetFieldTypes.has(field.type)
+    ? []
+    : [
+        `target field ${target.field} is not a number, duration, or count field`,
+      ];
+};
 
 const newFieldProblemOf = (
   field: NewField,
@@ -210,10 +252,17 @@ export const changedFieldsOf = (
   return problems.length > 0 ? Result.fail(problems) : Result.succeed(next);
 };
 
+interface ShownTarget {
+  readonly perWeek: number;
+  readonly field?: string | undefined;
+}
+
 interface ChangedRoutine {
   readonly name: string;
   readonly checkIn: NewCheckIn;
   readonly fields: readonly TrackerField[];
+  readonly target?: ShownTarget | undefined;
+  readonly coachingLevel?: CoachingLevel | undefined;
 }
 
 const onOff = (value: boolean) => (value ? "on" : "off");
@@ -245,6 +294,24 @@ const checkInChangeLinesOf = (before: NewCheckIn, after: NewCheckIn) => [
         `~ nudge after ${nudgeAfterMisses} missed check-ins: ${onOff(after.nudge)}`,
       ]),
 ];
+export const weeklyTargetText = (target: ShownTarget | undefined) => {
+  if (target === undefined) {
+    return "none";
+  }
+  return target.field === undefined
+    ? `${target.perWeek} days a week`
+    : `${target.perWeek} ${target.field} a week`;
+};
+
+export const changedValue = <A>(
+  current: A | undefined,
+  change: A | null | undefined
+) => (change === undefined ? current : (change ?? undefined));
+
+const sameTarget = (
+  left: ShownTarget | undefined,
+  right: ShownTarget | undefined
+) => weeklyTargetText(left) === weeklyTargetText(right);
 
 const fieldChangeLinesOf = (
   before: readonly TrackerField[],
@@ -278,4 +345,14 @@ export const changeLinesOf = (
     : [`~ name: "${before.name}" to "${after.name}"`]),
   ...checkInChangeLinesOf(before.checkIn, after.checkIn),
   ...fieldChangeLinesOf(before.fields, after.fields),
+  ...(sameTarget(before.target, after.target)
+    ? []
+    : [
+        `~ weekly target: ${weeklyTargetText(before.target)} to ${weeklyTargetText(after.target)}`,
+      ]),
+  ...(before.coachingLevel === after.coachingLevel
+    ? []
+    : [
+        `~ coaching: ${before.coachingLevel ?? "as the Owner setting"} to ${after.coachingLevel ?? "as the Owner setting"}`,
+      ]),
 ];

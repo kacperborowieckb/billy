@@ -5,6 +5,8 @@ import {
   selectedChoiceOf,
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
+import { entryNewsOf } from "../coaching/entry-news.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   answerCheckInToolName,
   CheckInAnswerInput,
@@ -84,17 +86,34 @@ const answerReplyText = Effect.fnUntraced(function* answerReplyText(
   answer: CheckInAnswerCall
 ) {
   const routines = yield* Routines;
+  const preferences = yield* OwnerPreferences;
   const routine = yield* routines.byId(answer.routineId);
-  const done = yield* routines.answeredDone(answer.routineId, answer.period);
+  const answered = yield* routines.answeredEntry(
+    answer.routineId,
+    answer.period
+  );
   const [tracker] = Option.isSome(routine) ? routine.value.trackers : [];
-  if (Option.isNone(done) || tracker === undefined) {
+  if (
+    Option.isNone(answered) ||
+    Option.isNone(routine) ||
+    tracker === undefined
+  ) {
     return checkInNotLoggedLine;
   }
-  return loggedLineOf(
+  const line = loggedLineOf(
     answer,
-    done.value,
+    answered.value.done,
     yield* routines.weekProgress(tracker.trackerId, answer.period)
   );
+  const news = yield* entryNewsOf({
+    routines,
+    routine: routine.value,
+    entryId: answered.value.entryId,
+    period: answer.period,
+    ownerLevel: yield* preferences.coachingLevel,
+    mutedKinds: yield* preferences.mutedCoachingKinds,
+  });
+  return [line, ...news].join(" ");
 });
 
 const snoozeReplyText = Effect.fnUntraced(function* snoozeReplyText(

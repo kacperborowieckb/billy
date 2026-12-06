@@ -118,6 +118,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
         ? { checkIn: action.routineId }
         : { checkIn: action.routineId, period: action.period };
     }
+    case "Coach": {
+      return { coach: true };
+    }
     default: {
       return action satisfies never;
     }

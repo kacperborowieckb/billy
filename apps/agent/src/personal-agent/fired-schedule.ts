@@ -19,6 +19,7 @@ import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { deliverCheckIn } from "./fired-check-in.ts";
+import { runCoaching } from "./fired-coaching.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
 import { completeMergedSchedules } from "./fired-merge.ts";
@@ -55,7 +56,7 @@ const hasEndedSending = (state: DeliveryState) =>
   state._tag === "FailedNoticeUnconfirmed";
 
 const sendsProactiveMessage = ({ setBy, action }: Schedule) =>
-  setBy === "agent" || action._tag === "CheckIn";
+  setBy === "agent" || action._tag === "CheckIn" || action._tag === "Coach";
 
 const isStillDue = (schedule: Schedule, event: ScheduleFiredEvent) =>
   schedule.state === "active" &&
@@ -126,7 +127,11 @@ const turnKindOf = (schedule: Option.Option<Schedule>): FailedTurnKind => {
 
 const failureNoticeTextOf =
   (schedule: Option.Option<Schedule>) => (kind: FailureKind | undefined) => {
-    if (Option.isSome(schedule) && schedule.value.action._tag === "CheckIn") {
+    if (
+      Option.isSome(schedule) &&
+      (schedule.value.action._tag === "CheckIn" ||
+        schedule.value.action._tag === "Coach")
+    ) {
       return Effect.succeed<string | undefined>(undefined);
     }
     if (Option.isNone(schedule) || schedule.value.action._tag !== "RunPrompt") {
@@ -212,6 +217,16 @@ export const handleFiredSchedule = Effect.fnUntraced(
         action,
         schedule: schedule.value,
         session,
+      });
+    }
+    if (action._tag === "Coach") {
+      return yield* runCoaching({
+        ownerId,
+        behavior,
+        event,
+        schedule: schedule.value,
+        session,
+        progress,
       });
     }
     if (schedule.value.setBy === "agent") {
