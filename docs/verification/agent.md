@@ -773,7 +773,10 @@ What the tests prove now:
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
 - Capabilities in the system prompt (`test/capabilities.test.ts`): the system prompt of an Owner message Turn names every tool that the Turn gives the model (the test fails when a new tool is missing from the list), says to answer "what can you do" from the list and the tools and not from earlier replies, and says what the agent cannot do (open links, browse, send email).
-  - The system prompt states the Risk Class rules of an MCP call: the annotations, the Reviewed Profile, a changed pinned definition, the marks, the destination rule, and the rule of a scheduled or proactive run.
+  - It states how an MCP call gets its Risk Class: the annotations, the Reviewed Profile, a changed pinned definition, and the marks.
+  - It states when each class runs.
+  - It states the destination rule of an `untrusted` Turn, with the bounded read.
+  - It states that a scheduled or proactive run proposes or refuses in place of a wait.
 - It also names the Approve, Reject, and Details buttons.
 - It says that a scheduled or proactive run sends a Proposal only for a change in a connected service.
 - It says that a reply to the Owner can offer to close one Open Loop.

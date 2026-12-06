@@ -56,9 +56,15 @@ describe("Capabilities in the system prompt", () => {
       "can set a higher or a lower class for a tool, or for one value of an argument.",
       "the profile can only raise the class of the annotations.",
       "A call with a mark is at least needsApproval.",
+      "A read call runs at once.",
+      "A change call runs at once in an Owner Turn.",
       "A needsApproval call waits for the Owner to approve it.",
-      "a call to a service that is not a source waits for the Owner to approve it, also a read call.",
-      "There, each call that changes a connected service becomes a Proposal, and a read call that would wait is refused.",
+      "A service is a source when this Turn holds its text from outside, in a tool result or in an earlier message.",
+      "In an untrusted Turn, a call to a service that is not a source waits for the Owner to approve it, also a read call.",
+      "A read call of a pinned tool can run at once when each argument is a fixed value or an id from that service.",
+      "When only this rule lets it run, its result does not make the service a source.",
+      "There, a call that changes a connected service becomes a Proposal or is refused.",
+      "There, a read call that would wait is refused.",
     ]) {
       expect(prompt).toContain(riskClassRule);
     }
