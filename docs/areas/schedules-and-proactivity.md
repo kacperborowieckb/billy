@@ -8,7 +8,8 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - The `schedule` module owns the `schedules` table in the Personal Agent SQLite. The table is the only source of truth.
 - A Schedule has: Schedule id, Owner Id, set by (`owner` or `agent`), Action, Prompt Origin, optional Note id, linked Open Loop ids, next due instant (UTC), optional recurrence rule with its time zone, state (`active`, `done`, `cancelled`), and created and changed instants.
 - The table `schedule_open_loops` links a Schedule to at most 20 Open Loops.
-- **Action.** A closed union, `SendText { text }` or `RunPrompt { prompt }`, stored in the columns `action` (`send_text` or `run_prompt`) and `text`. Code reads the columns only through one Schema.
+- **Action.** A closed union, `SendText { text }`, `RunPrompt { prompt }`, or `CheckIn { routineId }`, stored in the columns `action` (`send_text`, `run_prompt`, or `check_in`) and `text`. Code reads the columns only through one Schema. The Schedule tools never set a `CheckIn` Action. A setup of a Routine sets it ([Routines](routines.md)).
+- A `CheckIn` Schedule is the Check-in of a Routine. Its message is a Proactive Message, also for a Routine that the Owner asked for ([Routines](routines.md)).
 - A `SendText` Schedule that the Owner sets is a Reminder. A `RunPrompt` Schedule that the Owner sets is a Scheduled Task. A `RunPrompt` Schedule with `setBy: agent` is the Brief or a follow-up, and its message is a Proactive Message.
 - Journal Entries with the Schedule id: `ScheduleSet`, `ScheduleChanged`, `ScheduleCancelled`, `ScheduleCompleted`, `ScheduleRescheduled`.
 - The table schema files of a store (`storage-schema.ts` and each file that its Drizzle config lists, for example `src/proactive/proactive-schema.ts`) are together its single source of truth. Each table is in exactly one of them.
@@ -17,7 +18,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 - The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the end of an Outcome window, a Pending Approval expiry, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
 - When the alarm runs, each active due Schedule with no Inbox Event for its due instant enters the Inbox as a `ScheduleFired` Event. The Inbox key is (Schedule id, due instant), so a repeated alarm writes no second Event. Owner messages go first.
-- **Fired Schedule.** One module handles a `ScheduleFired` Event. When the Schedule is not active or not due at the instant of the Event, it marks the Event done with no Turn. Else `SendText` goes to delivery by code, `RunPrompt` with `setBy: owner` to a Scheduled Task Turn, and `RunPrompt` with `setBy: agent` to the proactive gate and then a Proactive Turn.
+- **Fired Schedule.** One module handles a `ScheduleFired` Event. When the Schedule is not active or not due at the instant of the Event, it marks the Event done with no Turn. Else `CheckIn` goes to the Check-in rules of the proactive gate and then to a send by code with no model call ([Routines](routines.md)), `SendText` goes to delivery by code, `RunPrompt` with `setBy: owner` to a Scheduled Task Turn, and `RunPrompt` with `setBy: agent` to the proactive gate and then a Proactive Turn.
 - **Completion.** A one-time Schedule becomes `done`. A repeating Schedule gets the next occurrence after the later of its due instant and now, and appends `ScheduleRescheduled`. So a Schedule that missed several periods sends one message, not one for each period. Completion is keyed by the due instant, so a repeated completion changes nothing.
 - **Lateness.** More than `reminderGraceMillis` (5 minutes) after the due instant, code appends `ReminderLate` and the message starts with `This Reminder is late. It was due <local time> (<time zone>): `. A Scheduled Task says `This Scheduled Task is late. It was due`. A Proactive Message says `This message is late. It was planned for`. With no known time zone, the time is UTC. A failure notice has no late text.
 
@@ -39,6 +40,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - `list_schedules` lists the active Schedules, the earliest first, with id, Action, Note id, `setBy`, `openLoopIds`, the local due time, and the recurrence rule. A prompt with the origin `model_text` is inside the Untrusted Content marker.
 - `change_schedule` changes the Action, the time, or both. A local due time makes a repeating Schedule one-time. A rule makes a one-time Schedule repeating. It works only on an active Schedule.
 - `cancel_schedule` cancels an active Schedule. A cancelled Schedule never fires.
+- `change_schedule` and `cancel_schedule` refuse a `CheckIn` Schedule with a message for the model, and change nothing.
 - **Exactly once.** Tool calls follow the tool-call and step recording, so a repeated call after a reset writes nothing new. A stored Schedule has a request key, unique for each source Event. The key holds the text or prompt of the Action, the Note id, the due instant (or the rule and its time zone), the sorted, unique Open Loop ids, and `agent` for a Schedule with `setBy: agent`. A repeated call that finds its stored Schedule returns it before the open Open Loop check and the limit checks.
 - The Risk Classes, the undoable calls, and the Standing Instructions of these tools and of the preference tools below are in [approvals-and-trust.md](approvals-and-trust.md). Undo is in [receipts-and-undo.md](receipts-and-undo.md).
 - **Active limits.**
@@ -98,7 +100,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## The proactive gate
 
-One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`, before any model call. An Owner-set Schedule never reaches it. The result is `Send`, `Hold`, or `FoldIntoBrief`. Code checks in this order:
+One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`, before any model call. An Owner-set Schedule never reaches it, except a Check-in. A Check-in gets only two checks: Quiet Hours (`Hold`) and the send Budget (`FoldIntoBrief` with no Open Loops, reason `message_budget`). It makes no model call, so the cost Budget and the Owner Cost Limit do not apply to it ([Routines](routines.md)). The result is `Send`, `Hold`, or `FoldIntoBrief`. Code checks in this order:
 
 1. **Muted.** When every open linked Open Loop is muted, by id or by kind: `FoldIntoBrief`, reason `muted`.
 2. **Quiet Hours.** When the time zone is known and now is in Quiet Hours: `Hold`, reason `quiet_hours`. With no known time zone, code skips this check.
@@ -124,7 +126,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ### Merge
 
 - `proactiveMergeWindowMillis` is 30 minutes. The first fired agent Schedule that the gate sends is the lead.
-- The lead takes each other active agent `RunPrompt` Schedule due at most the merge window after now, except the Brief, and except a Schedule whose open linked Open Loops are all muted. A held Schedule is due at the end of Quiet Hours, so it is in the window then.
+- The lead takes each other active agent `RunPrompt` Schedule due at most the merge window after now (never a Check-in), except the Brief, and except a Schedule whose open linked Open Loops are all muted. A held Schedule is due at the end of Quiet Hours, so it is in the window then.
 - The lead runs one Proactive Turn. Its input lists all prompts and says to write one message that covers them.
 - Code appends `ProactiveMessageMerged` with the merged Schedules and their due instants before the Proactive Message row is planned. After a reset, the Turn reads the entry and does not choose again. It leaves out a merged Schedule that is no longer active, no longer `RunPrompt`, or no longer due at the recorded instant. An Event that was planned with no entry has no merge.
 - After a confirmed send, and also after a failed model call or send, code completes each merged Schedule at its recorded due instant. The own Event of a merged Schedule finds a Schedule that is not due and is marked done with no Turn.
@@ -151,7 +153,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ## Onboarding
 
 - Onboarding saves the first answers of the Owner, so that the Brief and the Proactive Messages can start. It adds no table. The answers go to the stores that already fit them: the time zone and Quiet Hours to Owner Preferences, the time of the Brief to its Schedule, goals, habits, wake time, and work hours to Profile facts, and how strict Billy should be to the Send Budget and a Profile fact. The voice stays with the Identity Preset offer ([identity-and-voice.md](identity-and-voice.md)).
-- **Topics.** A closed union: `rhythm` (time zone and Quiet Hours; the Brief runs at the end of the Quiet Hours, so they set its time, and the Owner moves it with the Schedule tools only for another time; wake time and work hours are optional Profile facts), `goals_habits` (goals, habits to start or stop, strictness), and `services` (Google Calendar, Gmail, Notion). `rhythm` is asked in the conversation. `goals_habits` and then `services` are asked by the Brief.
+- **Topics.** A closed union: `rhythm` (time zone and Quiet Hours; the Brief runs at the end of the Quiet Hours, so they set its time, and the Owner moves it with the Schedule tools only for another time; wake time and work hours are optional Profile facts), `goals_habits` (goals, habits to start or stop, strictness; a habit to do each day also becomes a Routine, [Routines](routines.md)), and `services` (Google Calendar, Gmail, Notion). `rhythm` is asked in the conversation. `goals_habits` and then `services` are asked by the Brief.
 - **State.** A topic is open until it ends. Code reads the state from the Journal and the stores, so there is no onboarding table. `rhythm` also counts as ended when the Owner has a stored time zone and stored Quiet Hours, so an Owner who set them earlier gets no question that repeats them.
 - **Journal Entries.** `OnboardingTopicEnded` (topic, outcome `answered` or `skipped`) and `OnboardingTopicAsked` (topic, the Brief event that asked).
 - **Tool `end_onboarding_topic`.** The model calls it with a topic and an outcome after it saved the answers or the Owner declined. Its Risk Class is `read`, because it appends only a Journal Entry. It is not offered as an action of a Choice. A skipped topic writes no other store and is never asked again.

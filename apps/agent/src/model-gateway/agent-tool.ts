@@ -204,6 +204,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly undoable?: InputCheck<Input>;
+    readonly routineChange?: InputCheck<Input>;
     readonly standingInstruction?: InputCheck<Input>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly execute: (
@@ -345,6 +346,7 @@ export const agentTool = <Input, Output>(
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
     storesStandingInstruction: inputCheckOf(definition.standingInstruction),
+    changesRoutine: inputCheckOf(definition.routineChange),
     storedInputOf: storedInputChoiceOf(
       definition.storedInput,
       () => asSchema(definition.inputSchema).jsonSchema

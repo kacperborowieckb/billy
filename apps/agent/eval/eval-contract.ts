@@ -163,7 +163,7 @@ export type ObservedUsage = typeof ObservedUsageSchema.Type;
 
 export const ObservedScheduleSchema = Schema.Struct({
   scheduleId: Schema.String,
-  action: Schema.Literals(["SendText", "RunPrompt"]),
+  action: Schema.Literals(["SendText", "RunPrompt", "CheckIn"]),
   text: Schema.String,
   repeat: Schema.optionalKey(RecurrenceRuleSchema),
   localTime: Schema.String,

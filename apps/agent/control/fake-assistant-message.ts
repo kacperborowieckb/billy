@@ -32,6 +32,7 @@ import {
 } from "./fake-open-loops.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
+import { fakeRoutineMessage, isFakeRoutineMessage } from "./fake-routine.ts";
 import {
   fakeCancelReminderMessage,
   fakeCancelReminderPrefix,
@@ -152,6 +153,18 @@ const fakeCancelOrUndoMessage = (
     ? fakeCancelReminderMessage(ownerText, toolResult)
     : fakeUndoMessage(toolResult, systemText);
 
+const isFakeRoutineRecallOrForget = (request: string) =>
+  isFakeRoutineMessage(request) || isFakeRecallOrForget(request);
+
+const fakeRoutineRecallOrForgetMessage = (
+  request: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  isFakeRoutineMessage(request)
+    ? fakeRoutineMessage(request, toolResult, systemText)
+    : fakeRecallOrForgetMessage(request, toolResult);
+
 export const fakeAssistantMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -200,8 +213,8 @@ export const fakeAssistantMessage = (
   if (request.startsWith(fakeWebSearchPrefix)) {
     return fakeWebSearchMessage(request, toolResult);
   }
-  if (isFakeRecallOrForget(request)) {
-    return fakeRecallOrForgetMessage(request, toolResult);
+  if (isFakeRoutineRecallOrForget(request)) {
+    return fakeRoutineRecallOrForgetMessage(request, toolResult, systemText);
   }
   if (isFakeNoteEdit(request)) {
     return fakeNoteEditMessage(request, toolResult);

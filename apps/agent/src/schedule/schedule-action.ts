@@ -10,13 +10,20 @@ export const RunPromptSchema = Schema.Struct({
   prompt: Schema.String,
 });
 
+export const CheckInSchema = Schema.Struct({
+  _tag: Schema.Literal("CheckIn"),
+  routineId: Schema.String,
+});
+
 export const ScheduleActionSchema = Schema.Union([
   SendTextSchema,
   RunPromptSchema,
+  CheckInSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
 export type RunPrompt = typeof RunPromptSchema.Type;
+export type CheckIn = typeof CheckInSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
 
@@ -46,9 +53,26 @@ const RunPromptColumnsSchema = Schema.Struct({
   )
 );
 
+const CheckInColumnsSchema = Schema.Struct({
+  action: Schema.Literal("check_in"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    CheckInSchema,
+    SchemaTransformation.transform({
+      decode: ({ text }) => ({ _tag: "CheckIn" as const, routineId: text }),
+      encode: ({ routineId }) => ({
+        action: "check_in" as const,
+        text: routineId,
+      }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
+  CheckInColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -57,8 +81,27 @@ export const actionOfColumns = Schema.decodeUnknownSync(
 
 export const columnsOfAction = Schema.encodeSync(ScheduleActionColumnsSchema);
 
-export const actionColumnOfTag = (tag: ScheduleActionTag) =>
-  tag === "SendText" ? ("send_text" as const) : ("run_prompt" as const);
+const actionColumns = {
+  SendText: "send_text",
+  RunPrompt: "run_prompt",
+  CheckIn: "check_in",
+} as const satisfies Record<ScheduleActionTag, string>;
 
-export const textOfAction = (action: ScheduleAction) =>
-  action._tag === "SendText" ? action.text : action.prompt;
+export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
+
+export const textOfAction = (action: ScheduleAction) => {
+  switch (action._tag) {
+    case "SendText": {
+      return action.text;
+    }
+    case "RunPrompt": {
+      return action.prompt;
+    }
+    case "CheckIn": {
+      return action.routineId;
+    }
+    default: {
+      return action satisfies never;
+    }
+  }
+};

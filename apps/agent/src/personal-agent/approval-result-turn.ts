@@ -35,6 +35,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { toolsOfApproval } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
+import { answerWithCheckInReply } from "./check-in-reply.ts";
 import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
@@ -346,6 +347,14 @@ export const answerWithApprovalResult = Effect.fnUntraced(
     );
     if (
       yield* answerWithForgetReply({
+        event: result.event,
+        approval: result.approval,
+      })
+    ) {
+      return;
+    }
+    if (
+      yield* answerWithCheckInReply({
         event: result.event,
         approval: result.approval,
       })

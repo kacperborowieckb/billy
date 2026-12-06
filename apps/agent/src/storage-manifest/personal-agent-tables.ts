@@ -85,6 +85,46 @@ const applicationTables: readonly StorageEntry[] = [
     forget: cancelThen("delete", "schedule_id", "note_id", "source_event_id"),
     export: exportRows,
   }),
+  personalAgentTable("routines", {
+    scope: perOwnerObject,
+    content: ownerContent("name"),
+    forget: deleteRows("routine_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("routine_versions", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "Tracker ids, the check-in Schedule id, and its local time"
+    ),
+    forget: deleteRows("routine_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("trackers", {
+    scope: perOwnerObject,
+    content: ownerContent("name"),
+    forget: deleteRows("routine_id", "tracker_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("tracker_versions", {
+    scope: perOwnerObject,
+    content: noOwnerContent("Field keys and types that code writes"),
+    forget: deleteRows("routine_id", "tracker_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("tracker_entries", {
+    scope: perOwnerObject,
+    content: ownerContent("values"),
+    forget: deleteRows("routine_id", "tracker_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("check_in_answers", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A Routine id and version, a period, and an entry id"
+    ),
+    forget: deleteRows("routine_id"),
+    export: exportRows,
+  }),
   personalAgentTable("schedule_open_loops", {
     scope: perOwnerObject,
     content: noOwnerContent("A Schedule id and a Note id"),

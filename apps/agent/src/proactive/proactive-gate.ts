@@ -113,9 +113,8 @@ const isBriefDueWithinMergeWindow = Effect.fnUntraced(
   }
 );
 
-const budgetFold = Effect.fnUntraced(function* budgetFold(
+const sendsToday = Effect.fnUntraced(function* sendsToday(
   behavior: GateBehavior,
-  schedule: GatedSchedule,
   timeZone: Option.Option<DateTime.TimeZone>
 ) {
   const preferences = yield* OwnerPreferences;
@@ -127,7 +126,15 @@ const budgetFold = Effect.fnUntraced(function* budgetFold(
     yield* DateTime.now,
     Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0))
   );
-  const sentToday = yield* proactiveMessages.sentSince(dayStart);
+  return { sends, sentToday: yield* proactiveMessages.sentSince(dayStart) };
+});
+
+const budgetFold = Effect.fnUntraced(function* budgetFold(
+  behavior: GateBehavior,
+  schedule: GatedSchedule,
+  timeZone: Option.Option<DateTime.TimeZone>
+) {
+  const { sends, sentToday } = yield* sendsToday(behavior, timeZone);
   const costSpentUsd = yield* costSpentTodayUsd("proactive", behavior);
   const exceeded = budgetExceeded({
     sends,
@@ -140,6 +147,57 @@ const budgetFold = Effect.fnUntraced(function* budgetFold(
   }
   const fold = yield* foldIntoBriefDecision(schedule, exceeded.reason);
   return Option.some({ ...fold, ...exceeded });
+});
+
+const quietHoursHold = Effect.fnUntraced(function* quietHoursHold(
+  behavior: GateBehavior,
+  timeZone: Option.Option<DateTime.TimeZone>
+) {
+  if (Option.isNone(timeZone)) {
+    return Option.none<ProactiveGateDecision>();
+  }
+  const preferences = yield* OwnerPreferences;
+  const { quietHours } = yield* preferences.quietHours(behavior.quietHours);
+  const until = endOfQuietHours(
+    quietHours,
+    yield* DateTime.now,
+    timeZone.value
+  );
+  return Option.map(until, (end): ProactiveGateDecision => ({
+    _tag: "Hold",
+    until: end,
+    reason: "quiet_hours",
+  }));
+});
+
+const sendBudgetFold = Effect.fnUntraced(function* sendBudgetFold(
+  behavior: GateBehavior,
+  timeZone: Option.Option<DateTime.TimeZone>
+) {
+  const { sends, sentToday } = yield* sendsToday(behavior, timeZone);
+  return sentToday >= sends
+    ? Option.some<ProactiveGateDecision>({
+        _tag: "FoldIntoBrief",
+        openLoopIds: [],
+        reason: "message_budget",
+        budget: sends,
+        used: sentToday,
+      })
+    : Option.none<ProactiveGateDecision>();
+});
+
+export const decideCheckIn = Effect.fnUntraced(function* decideCheckIn(
+  behavior: GateBehavior
+) {
+  const timeZone = yield* ownerTimeZone(behavior);
+  const hold = yield* quietHoursHold(behavior, timeZone);
+  if (Option.isSome(hold)) {
+    return hold.value;
+  }
+  const fold = yield* sendBudgetFold(behavior, timeZone);
+  return Option.getOrElse(fold, (): ProactiveGateDecision => ({
+    _tag: "Send",
+  }));
 });
 
 export const decideProactiveMessage = Effect.fnUntraced(
@@ -161,20 +219,9 @@ export const decideProactiveMessage = Effect.fnUntraced(
       } satisfies ProactiveGateDecision;
     }
     const timeZone = yield* ownerTimeZone(behavior);
-    if (Option.isSome(timeZone)) {
-      const { quietHours } = yield* preferences.quietHours(behavior.quietHours);
-      const until = endOfQuietHours(
-        quietHours,
-        yield* DateTime.now,
-        timeZone.value
-      );
-      if (Option.isSome(until)) {
-        return {
-          _tag: "Hold",
-          until: until.value,
-          reason: "quiet_hours",
-        } satisfies ProactiveGateDecision;
-      }
+    const hold = yield* quietHoursHold(behavior, timeZone);
+    if (Option.isSome(hold)) {
+      return hold.value;
     }
     const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
     if (Option.contains(briefId, schedule.scheduleId)) {

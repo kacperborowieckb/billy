@@ -94,6 +94,7 @@ const previewOf = async (
           plans.preview({
             noteIds: request.noteIds,
             profileEntryIds: request.profileEntryIds ?? [],
+            routineIds: [],
             turnEventId: request.turnEventId ?? "preview-turn",
             toolCallId: "call-forget",
             trustLevel: "owner",

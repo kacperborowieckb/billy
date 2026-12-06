@@ -31,8 +31,10 @@ const quotedTitles = (texts: readonly string[], titleCharacters: number) =>
 export interface PreviewTexts {
   readonly noteTexts: readonly string[];
   readonly profileTexts: readonly string[];
+  readonly routineNames: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
+  readonly checkInCount: number;
 }
 
 export const forgetStaysLines = [
@@ -43,10 +45,22 @@ export const forgetStaysLines = [
 ] as const;
 
 export const forgetCountsLine = (scope: ForgetScope) =>
-  `${countOf(scope.noteIds.length, "Note", "Notes")}, ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}, ${countOf(scope.turnEventIds.length, "Turn", "Turns")}`;
+  [
+    countOf(scope.noteIds.length, "Note", "Notes"),
+    countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries"),
+    ...(scope.routineIds.length === 0
+      ? []
+      : [countOf(scope.routineIds.length, "Routine", "Routines")]),
+    countOf(scope.turnEventIds.length, "Turn", "Turns"),
+  ].join(", ");
 
 export const forgetPlanSummary = (scope: ForgetScope) =>
   `Forget ${forgetCountsLine(scope)}`;
+
+const listText = (parts: readonly string[]) =>
+  parts.length <= 2
+    ? parts.join(" and ")
+    : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
 
 const scheduleListOf = (
   [one, many]: readonly [string, string],
@@ -66,7 +80,14 @@ export const forgetPreviewText = (scope: ForgetScope, texts: PreviewTexts) => {
 
 const previewWith = (
   scope: ForgetScope,
-  { noteTexts, profileTexts, reminderTexts, taskTexts }: PreviewTexts,
+  {
+    noteTexts,
+    profileTexts,
+    routineNames,
+    reminderTexts,
+    taskTexts,
+    checkInCount,
+  }: PreviewTexts,
   titleCharacters: number
 ) =>
   [
@@ -81,6 +102,11 @@ const previewWith = (
       : [
           `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, titleCharacters)}`,
         ]),
+    ...(scope.routineIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.routineIds.length, "Routine", "Routines")}: ${quotedTitles(routineNames, titleCharacters)}, with the Trackers, logged days, and check-ins.`,
+        ]),
     ...(scope.turnEventIds.length === 0
       ? []
       : [
@@ -89,7 +115,29 @@ const previewWith = (
     ...(scope.cancelledScheduleIds.length === 0
       ? []
       : [
-          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${scheduleListOf(["Reminder", "Reminders"], reminderTexts, titleCharacters)} and ${scheduleListOf(["follow-up or task", "follow-ups or tasks"], taskTexts, titleCharacters)}.`,
+          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${listText(
+            [
+              scheduleListOf(
+                ["Reminder", "Reminders"],
+                reminderTexts,
+                titleCharacters
+              ),
+              scheduleListOf(
+                ["follow-up or task", "follow-ups or tasks"],
+                taskTexts,
+                titleCharacters
+              ),
+              ...(checkInCount === 0
+                ? []
+                : [
+                    countOf(
+                      checkInCount,
+                      "Routine check-in",
+                      "Routine check-ins"
+                    ),
+                  ]),
+            ]
+          )}.`,
         ]),
     ...(scope.pendingApprovalIds.length + scope.pendingEventIds.length === 0
       ? []

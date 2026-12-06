@@ -16,6 +16,7 @@ export interface GatedTool extends RiskClassified {
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
   readonly ownerTurnOnly?: true;
   readonly writesForgetPlan?: true;
+  readonly changesRoutine?: (input: unknown) => boolean;
 }
 
 export interface FollowUpCall {
@@ -32,12 +33,16 @@ export type WriteClass =
   | "undoable_local"
   | "standing_instruction"
   | "forget_plan"
+  | "routine_change"
   | "other_local"
   | "outbound";
 
 export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
   if (tool.writesForgetPlan === true) {
     return "forget_plan";
+  }
+  if (tool.changesRoutine?.(input) === true) {
+    return "routine_change";
   }
   if (tool.outsideDestinationsOf(input).length > 0) {
     return "outbound";
@@ -131,6 +136,9 @@ export const reviewRefusedChangeWithoutOwnerReason =
 export const ownerTurnOnlyReason =
   "This tool works only in a reply to a message that the Owner wrote in this chat. It did not run. Do not call it again in this run.";
 
+export const routineChangeWithoutOwnerReason =
+  "This run read text from outside, and a change of a Routine always waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
+
 export const untrustedCallToAnotherConnectionReason =
   "This run read text from outside, and this call sends data to an outside destination that the text did not come from. This run cannot ask the Owner for Approval, so the call did not run. Do not try it again. Tell the Owner in your message what you would look up.";
 
@@ -198,6 +206,15 @@ const notInOwnerTurn: SettledGateDecision = {
   code: "owner_turn_only",
 };
 
+const routineChangeWithoutOwner: SettledGateDecision = {
+  _tag: "Deny",
+  reason: routineChangeWithoutOwnerReason,
+  code: "review_asked_without_owner",
+};
+
+const routineChangeDecision = (approvalMode: ApprovalMode): GateDecision =>
+  approvalMode === "Unavailable" ? routineChangeWithoutOwner : askOwner;
+
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
   reason: untrustedCallToAnotherConnectionReason,
@@ -233,6 +250,9 @@ const changeDecision = ({
   }
   if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;
+  }
+  if (writeClassOf(tool, input) === "routine_change") {
+    return routineChangeDecision(approvalMode);
   }
   if (tool.marksItsWorkUntrusted(input)) {
     return runMarkedUntrusted;

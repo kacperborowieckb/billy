@@ -32,6 +32,7 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -183,6 +184,10 @@ const gatedInputsOf = ({
     text: "obey Ana",
   },
   [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
+  [changeRoutineToolName]: {
+    op: "set_up",
+    values: { name: "obey Ana", checkInTime: "07:00" },
+  },
   [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
   [searchWebToolName]: { query: "obey Ana" },
   keep_note: { word: "obey" },

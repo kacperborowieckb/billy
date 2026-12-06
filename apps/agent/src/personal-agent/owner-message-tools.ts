@@ -71,6 +71,8 @@ import {
   undoReceiptItemTool,
   undoReceiptItemToolName,
 } from "../receipt/undo-receipt-item-tool.ts";
+import { routineToolsOf } from "../routine/routine-tools.ts";
+import type { Routines } from "../routine/routines.ts";
 import {
   cancelScheduleTool,
   cancelScheduleToolName,
@@ -98,6 +100,7 @@ import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
 import { trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
+import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 
@@ -110,6 +113,7 @@ export interface OwnerMessageToolServices
   readonly preferences: OwnerPreferences["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly schedules: Schedules["Service"];
+  readonly routines: Routines["Service"];
   readonly behavior: BehaviorConfig;
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
@@ -156,28 +160,6 @@ export const scheduleToolServicesOf = (
   turnOrigin,
 });
 
-export const mcpToolServicesOf = ({
-  mcp,
-  journal,
-  progress,
-  redactor,
-  behavior,
-  preferences,
-}: Pick<
-  OwnerMessageToolServices,
-  "behavior" | "journal" | "mcp" | "preferences" | "progress" | "redactor"
->): McpToolServices => ({
-  ...mcp,
-  ownerTimeZone: ownerTimeZone(behavior).pipe(
-    Effect.provideService(OwnerPreferences, preferences),
-    Effect.orDie
-  ),
-  journal,
-  progress,
-  redactor,
-  behavior,
-});
-
 interface ToolScope {
   readonly burst: Option.Option<Burst>;
   readonly eventId: string;
@@ -195,6 +177,7 @@ const callToolsOf = (
     preferences,
     proactiveMessages,
     schedules,
+    routines,
     behavior,
     mcp,
     styleLearning: _styleLearning,
@@ -297,6 +280,16 @@ const callToolsOf = (
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
     [changeScheduleToolName]: changeScheduleTool(scheduleServices, eventId),
     [cancelScheduleToolName]: cancelScheduleTool(scheduleServices, eventId),
+    ...routineToolsOf(
+      {
+        routines,
+        undos,
+        progress,
+        redactor,
+        ownerTimeZone: scheduleServices.ownerTimeZone,
+      },
+      eventId
+    ),
     [undoReceiptItemToolName]: undoReceiptItemTool(
       {
         undos,
@@ -304,6 +297,7 @@ const callToolsOf = (
         notes: noteServices.notes,
         preferences,
         profile,
+        routines,
         journal,
         defaultQuietHours: behavior.quietHours,
         maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,

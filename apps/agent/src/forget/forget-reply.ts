@@ -13,6 +13,7 @@ import type { ForgottenResult } from "./forget-result.ts";
 export const forgetReplyText = ({
   notes,
   profileEntries,
+  routines,
   cancelledSchedules,
   cancelledApprovals,
   cancelledEvents,
@@ -20,7 +21,9 @@ export const forgetReplyText = ({
   openSteps,
 }: ForgottenResult) =>
   [
-    `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`,
+    routines === 0
+      ? `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`
+      : `I deleted ${countOf(notes, "Note", "Notes")}, ${countOf(profileEntries, "Profile entry", "Profile entries")}, and ${countOf(routines, "Routine", "Routines")}, with the check-ins and logged days.`,
     ...(cancelledSchedules + cancelledApprovals + cancelledEvents === 0
       ? []
       : [

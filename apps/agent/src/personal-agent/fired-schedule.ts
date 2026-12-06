@@ -6,7 +6,10 @@ import {
   recordBriefFollowUpAsked,
 } from "../onboarding/onboarding-follow-up.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
+import {
+  decideCheckIn,
+  decideProactiveMessage,
+} from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
@@ -15,6 +18,7 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
+import { deliverCheckIn } from "./fired-check-in.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
 import { completeMergedSchedules } from "./fired-merge.ts";
@@ -50,6 +54,9 @@ const hasEndedSending = (state: DeliveryState) =>
   state._tag === "FailedNoticeRefused" ||
   state._tag === "FailedNoticeUnconfirmed";
 
+const sendsProactiveMessage = ({ setBy, action }: Schedule) =>
+  setBy === "agent" || action._tag === "CheckIn";
+
 const isStillDue = (schedule: Schedule, event: ScheduleFiredEvent) =>
   schedule.state === "active" &&
   DateTime.formatIso(schedule.nextDueAt) === event.dueAt;
@@ -72,7 +79,7 @@ const recover = Effect.fnUntraced(function* recover({
   if (Option.isNone(schedule)) {
     return;
   }
-  if (schedule.value.setBy === "agent" && state._tag === "Sent") {
+  if (sendsProactiveMessage(schedule.value) && state._tag === "Sent") {
     const proactiveMessages = yield* ProactiveMessages;
     yield* proactiveMessages.recordSent(
       event.eventId,
@@ -80,6 +87,8 @@ const recover = Effect.fnUntraced(function* recover({
       behavior.proactiveResponseWindowMillis
     );
     yield* recordProactiveMessageSent(ownerId, event.eventId, 0);
+  }
+  if (schedule.value.setBy === "agent" && state._tag === "Sent") {
     const { journal, preferences } = yield* agentToolServices;
     yield* recordBriefFollowUpAsked(journal, {
       eventId: event.eventId,
@@ -112,11 +121,14 @@ const turnKindOf = (schedule: Option.Option<Schedule>): FailedTurnKind => {
   if (schedule.value.action._tag === "SendText") {
     return "reminder";
   }
-  return schedule.value.setBy === "agent" ? "proactive" : "scheduled_task";
+  return sendsProactiveMessage(schedule.value) ? "proactive" : "scheduled_task";
 };
 
 const failureNoticeTextOf =
   (schedule: Option.Option<Schedule>) => (kind: FailureKind | undefined) => {
+    if (Option.isSome(schedule) && schedule.value.action._tag === "CheckIn") {
+      return Effect.succeed<string | undefined>(undefined);
+    }
     if (Option.isNone(schedule) || schedule.value.action._tag !== "RunPrompt") {
       return Effect.succeed<string | undefined>(failureNoticeText(kind));
     }
@@ -184,6 +196,24 @@ export const handleFiredSchedule = Effect.fnUntraced(
       yield* inbox.markDone([event]);
       return;
     }
+    const { action } = schedule.value;
+    if (action._tag === "CheckIn") {
+      const decision = yield* decideCheckIn(behavior);
+      if (decision._tag === "FoldIntoBrief") {
+        return yield* foldProactiveMessage({ ownerId, event, ...decision });
+      }
+      if (decision._tag === "Hold") {
+        return yield* holdProactiveMessage({ event, ...decision });
+      }
+      return yield* deliverCheckIn({
+        ownerId,
+        behavior,
+        event,
+        action,
+        schedule: schedule.value,
+        session,
+      });
+    }
     if (schedule.value.setBy === "agent") {
       const decision = yield* decideProactiveMessage(behavior, schedule.value);
       if (decision._tag === "FoldIntoBrief") {
@@ -206,7 +236,6 @@ export const handleFiredSchedule = Effect.fnUntraced(
         }
       }
     }
-    const { action } = schedule.value;
     switch (action._tag) {
       case "SendText": {
         return yield* deliverReminder({

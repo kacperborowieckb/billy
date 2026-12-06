@@ -41,6 +41,12 @@ import { muteProactiveMessageToolName } from "../proactive/mute-proactive-messag
 import type { ProfileEntry } from "../profile/profile.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import { routinesContextSection } from "../routine/routine-presentation.ts";
+import {
+  changeRoutineToolName,
+  routinesToolName,
+} from "../routine/routine-tool-names.ts";
+import type { StoredRoutine } from "../routine/routines.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
@@ -93,9 +99,10 @@ const capabilitiesSection = (behavior: BehaviorConfig) =>
     "What you can do. When the Owner asks what you can do, answer from this list and from your tools, never from your earlier replies. Your abilities grow over time, so an earlier reply that says you cannot do something may be out of date.",
     `- Keep notes, tasks, texts, and links (${captureNoteToolName}), find them again (${searchNotesToolName}, ${listLinkedNotesToolName}), and change or link them (${updateNoteToolName}).`,
     `- Know which Notes are things to come back to. Each has an Open Loop with a kind and an optional due time. You can close one when it is done or dropped (${closeOpenLoopToolName}) and list the open ones, due first (${listOpenLoopsToolName}).`,
-    `- Forget for good what the Owner asks you to forget. You pick the Notes and Profile entries, and code shows the Owner a preview with buttons (${forgetPreviewToolName}). Only a tap of the Owner deletes. Copies outside your storage stay, such as the messages in the chat, and the preview says so.`,
+    `- Forget for good what the Owner asks you to forget. You pick the Notes, Profile entries, and Routines, and code shows the Owner a preview with buttons (${forgetPreviewToolName}). Only a tap of the Owner deletes. Copies outside your storage stay, such as the messages in the chat, and the preview says so.`,
     `- Remember core facts about the Owner (${updateProfileToolName}) and rules for how you write or act (${learnStyleToolName}). Code writes each rule from the Owner's own messages, also a habit from a correction or from a repeated pattern. The Owner can list and remove every entry.`,
     `- Set Schedules, once or repeating daily, weekly, or monthly (${setScheduleToolName}). A Reminder is a Schedule with the SendText Action. It sends fixed text at a time. A Scheduled Task is a Schedule with the RunPrompt Action. At the due time, you do the work of a stored prompt and send the result. An example is telling the Owner their open tasks. You can list Schedules (${listSchedulesToolName}), move or reword them (${changeScheduleToolName}), and cancel them (${cancelScheduleToolName}).`,
+    `- Run Routines for a daily habit that the Owner asks help with (${changeRoutineToolName}). Code sends a daily check-in with Done and Skip buttons, logs the tap, and replies with the streak and the count of this week, with no message of yours. Read the Routines and their numbers from code (${routinesToolName}). The Owner Context Block lists the active Routines. To stop a Routine, the Owner can undo its setup or forget it.`,
     "- Send the Owner a short Brief every morning, from the moment that you know their time zone. It is a Schedule that the Owner can list, move, or cancel with the Schedule tools.",
     `- Hold every Proactive Message in the Quiet Hours of the Owner, and read or change them (${quietHoursToolName}). Reminders and Scheduled Tasks that the Owner set still arrive in Quiet Hours.`,
     `- Keep to a daily Budget of Proactive Messages, and read or change it (${proactiveMessageBudgetToolName}). A follow-up over the Budget goes into the next Brief. Reminders and Scheduled Tasks that the Owner set do not count.`,
@@ -184,6 +191,7 @@ const timeZoneLine = (timeZone: Option.Option<DateTime.TimeZone.Named>) =>
 
 interface OwnerContextParts {
   readonly identity: OwnerIdentity;
+  readonly routines: readonly StoredRoutine[];
   readonly profile: readonly ProfileEntry[];
   readonly timeZone: Option.Option<DateTime.TimeZone.Named>;
   readonly mcpConnections: McpConnectionsView;
@@ -192,6 +200,7 @@ interface OwnerContextParts {
 
 export const ownerContextBlock = ({
   identity,
+  routines,
   profile,
   timeZone,
   mcpConnections,
@@ -203,6 +212,7 @@ export const ownerContextBlock = ({
     ...identitySection(identity),
     timeZoneLine(timeZone),
     profileSection(profile),
+    ...routinesContextSection(routines),
     ...mcpConnectionsSection(mcpConnections),
     ...onboarding,
   ].join("\n"),

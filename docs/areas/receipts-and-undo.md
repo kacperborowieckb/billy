@@ -57,6 +57,7 @@ Only the refusal limit names them, as `unconfirmed`.
 A `saved` item holds in every run:
 
 - A habit line for a change of a Learned Style Rule that the style writer saved. Its forms and the changes that get one are in [identity-and-voice.md](identity-and-voice.md).
+- A Routine that Billy set up, because Billy chose details that the Owner did not state, such as the check-in time: "Routine set: <name>, check-in daily <HH:mm>". A repeated call that changed nothing gives no item ([routines.md](routines.md)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time>", for example "Follow-up set: Thu 09:00". A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 
 ### `undone`: a successful undo
@@ -86,6 +87,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `mute_proactive_message` | The whole input: action, scope, kind, and the set of Open Loops |
 | `quiet_hours`, `proactive_message_budget`, `set_identity_preset` | Always the same, because each has a single stored value |
+| `change_routine` | It creates something new, so any later success fixes a failed try |
 | `call_mcp_tool` | The Connection and the tool |
 
 - A tool also declares when a failure is a miss of its target:
@@ -172,6 +174,7 @@ The Owner undoes a change in words, for example "undo that". The model only find
 | A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Undone: Reminder put back", "Undone: Scheduled Task put back" | `ScheduleChanged` |
 | A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
+| A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
 | A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
 
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
@@ -221,6 +224,7 @@ Code refuses, with a reason for the model, and changes nothing:
   - A Schedule changed when it is no longer in the state that the change left, when its `changedAt` time is not the stored one, or when its next due time has passed. So a Schedule that fired is refused.
   - An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too.
   - A stored value changed when the value or its `changedAt` time is not the stored one. So any later write to the key refuses the undo, also a write of the same value.
+  - A Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
   - The style rules changed when their ids are not exactly the stored ids after the call. So any later change to a style rule refuses the undo, also of an unrelated rule, because a rule that is put back could then break the limits of the Profile.
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it.
 

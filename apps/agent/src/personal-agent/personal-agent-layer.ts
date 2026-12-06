@@ -22,6 +22,7 @@ import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
@@ -78,6 +79,7 @@ export const personalAgentLayer = (
   );
   return Layer.mergeAll(
     schedules,
+    Routines.layer.pipe(Layer.provide(schedules)),
     forgetSteppedLayer,
     forgetExecutor,
     Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),

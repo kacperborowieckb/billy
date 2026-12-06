@@ -4,6 +4,7 @@ import { DateTime } from "effect";
 import type { Notes } from "../notes/notes.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile } from "../profile/profile.ts";
+import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
@@ -12,6 +13,7 @@ export interface InverseServices {
   readonly notes: Notes["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly profile: Profile["Service"];
+  readonly routines: Routines["Service"];
 }
 
 const openLoopFieldsOf = ({
@@ -42,7 +44,7 @@ export const openOpenLoopOf = (
 ) => ({ _tag: "Open" as const, ...openLoopFieldsOf(inverse.earlier) });
 
 export const isInverseStillValid = (
-  { schedules, notes, preferences, profile }: InverseServices,
+  { schedules, notes, preferences, profile, routines }: InverseServices,
   inverse: UndoInverse
 ): Effect.Effect<boolean, unknown> => {
   switch (inverse._tag) {
@@ -60,6 +62,9 @@ export const isInverseStillValid = (
     }
     case "RestoreStyleRules": {
       return profile.areStyleRulesUnchanged(inverse.styleRuleIdsAfter);
+    }
+    case "DeleteRoutine": {
+      return routines.isUnchangedSinceSetUp(inverse);
     }
     default: {
       return inverse satisfies never;

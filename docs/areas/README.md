@@ -13,6 +13,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Proposals and Choices | [proposals.md](proposals.md) |
 | Receipts and undo | [receipts-and-undo.md](receipts-and-undo.md) |
 | Schedules, the Brief, follow-ups, Proactive Messages, Outcomes | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
+| Routines, Trackers, Check-ins, Metrics | [routines.md](routines.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |

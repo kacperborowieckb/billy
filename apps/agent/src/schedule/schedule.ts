@@ -105,6 +105,23 @@ export const recurrenceValuesOf = (repeat: Repeat | undefined) => ({
     repeat === undefined ? null : DateTime.zoneToString(repeat.timeZone),
 });
 
+const requestKeyActionOf = (action: ScheduleAction) => {
+  switch (action._tag) {
+    case "SendText": {
+      return action.text;
+    }
+    case "RunPrompt": {
+      return { prompt: action.prompt };
+    }
+    case "CheckIn": {
+      return { checkIn: action.routineId };
+    }
+    default: {
+      return action satisfies never;
+    }
+  }
+};
+
 export const requestKeyOf = ({
   action,
   dueAt,
@@ -114,7 +131,7 @@ export const requestKeyOf = ({
   setBy,
 }: SetScheduleRequest) =>
   JSON.stringify([
-    action._tag === "SendText" ? action.text : { prompt: action.prompt },
+    requestKeyActionOf(action),
     noteId ?? null,
     repeat === undefined
       ? [DateTime.formatIso(dueAt)]

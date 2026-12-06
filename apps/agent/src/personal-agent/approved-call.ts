@@ -20,6 +20,8 @@ import type {
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
+import { answerCheckInTool } from "../routine/answer-check-in-tool.ts";
+import { answerCheckInToolName } from "../routine/routine-tool-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
@@ -111,6 +113,12 @@ export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
     ...tools.value,
     [forgetExecuteToolName]: forgetExecuteTool({
       forgetExecutor: services.forgetExecutor,
+      eventId: approval.turnEventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
+    [answerCheckInToolName]: answerCheckInTool({
+      routines: services.routines,
       eventId: approval.turnEventId,
       progress: services.progress,
       redactor: services.redactor,

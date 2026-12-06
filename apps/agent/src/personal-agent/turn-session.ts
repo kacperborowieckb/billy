@@ -20,6 +20,7 @@ import {
 } from "../onboarding/onboarding-state.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
+import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {
   ownerCurrentTimeText,
@@ -97,6 +98,7 @@ const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   const connections = yield* McpConnections;
   return ownerContextBlock({
     identity,
+    routines: yield* (yield* Routines).listActive,
     profile: yield* profile.read,
     timeZone: yield* ownerTimeZone(behavior),
     mcpConnections: {
