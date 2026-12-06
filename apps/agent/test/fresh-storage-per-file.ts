@@ -9,7 +9,7 @@ import { afterEach, beforeAll, inject } from "vitest";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
-  builtDurableObjectNames,
+  builtObjectNames,
   forgetBuiltObjects,
 } from "./built-durable-objects.ts";
 import { resetFakes, takeUndecodedToolCalls } from "./fakes.ts";
@@ -36,9 +36,10 @@ const wakeMcpHub = (name: string) =>
 
 const wakeEveryBuiltObject = async () => {
   await wakeTheDirectory();
+  const { personalAgents, mcpHubs } = builtObjectNames();
   await Promise.all([
-    ...[...builtDurableObjectNames.personalAgents].map(wakePersonalAgent),
-    ...[...builtDurableObjectNames.mcpHubs].map(wakeMcpHub),
+    ...personalAgents.map(wakePersonalAgent),
+    ...mcpHubs.map(wakeMcpHub),
   ]);
 };
 

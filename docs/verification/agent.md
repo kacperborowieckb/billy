@@ -488,7 +488,7 @@ Vitest runs three projects.
 - Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` calls `reset()` of `cloudflare:test`. It deletes the Directory database and the storage and alarms of each Personal Agent and MCP Hub, and it stops each Durable Object.
 - Fresh fakes for each file. After the reset, the setup resets the fakes of `test/fakes.ts`.
 - Why the storage is fresh. Before #600, an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran. The later file then failed.
-- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory and wakes each Personal Agent and MCP Hub by its name. The test classes in `test/worker.ts` and `test/test-mcp-hub.ts` record the name of each object that they build (`test/built-durable-objects.ts`), also when the name is not an Owner in the Directory.
+- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory and wakes each Personal Agent and MCP Hub by its name. The test classes in `test/worker.ts` and `test/test-mcp-hub.ts` record the name of each object that they build (`test/built-durable-objects.ts`), also when the name is not the Owner Id of an Owner in the Directory.
 - Leftover check. A file that starts with an Owner in the Directory fails before its first test.
 - `unit`: tests in `test/unit/` run in Node.
 - They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper.
