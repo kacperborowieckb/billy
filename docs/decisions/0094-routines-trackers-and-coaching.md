@@ -27,7 +27,7 @@ Principle: **the model is the flexible layer, code is the exact layer.** The mod
 - **Metric**: a typed query that code runs, with origin `code`. A pinned Metric is a stored query of a Routine version. It is not an Operator metric.
 - **Check-in**: a Schedule with the new Action `CheckIn`, next to `SendText` and `RunPrompt`. It sends buttons that code builds from the Tracker fields, through the proactive gate, with no model Turn.
 - **Coaching Signal**: a finding of the signal engine, with its numbers, its key, and its state.
-- **Coaching Level**: how much Billy coaches. It is an Owner Preference for all Routines, and a Routine version can hold its own value, which wins for that Routine ("coach me harder on the gym").
+- **Coaching Level**: how much Billy coaches. It is an Owner Preference for all Routines. A Routine version can hold its own value, which wins for that Routine ("coach me harder on the gym").
 - There is no Goal, Project, View, or Workflow primitive. A goal is a Routine target. There is no Skill that the Owner or the model writes.
 
 ### 2. Field types and presets
@@ -54,8 +54,8 @@ Principle: **the model is the flexible layer, code is the exact layer.** The mod
 
 ### 5. Setup with no card for a Routine that is only for the Owner
 
-- A Routine needs no manifest card when all of these are true: it was set up or changed in an `owner` Turn, it uses no Connection, and it sends only to the Owner. Then the change runs as a `change` call. It gets a `saved` Receipt item, for example "Routine set: Reading", because Billy chose details that the Owner did not state (the time, the fields, the Check-in), as with a follow-up that Billy sets. The meaning of `saved` grows to "a change that Billy made by itself, or whose details Billy chose". The Owner can undo it in words with the undo that exists ([Receipts and undo](../areas/receipts-and-undo.md)). The undo deletes the Routine and cancels its Schedules. Code refuses the undo when the state changed after the setup, for example when an entry exists.
-- In each other case (an `untrusted` Turn, a Connection, a send to another person), code writes a **manifest card**: the resources, verbs, send slots, cost cap, expiry, version, and the diff to the earlier version. It is a Pending Approval of the new kind `routine_manifest`, and nothing changes before the Owner's tap. It is a Resource Grant: it confines what the Routine can reach. It is not a Standing Permission, which would give authority for later effects with no tap and needs its own decision record.
+- A Routine needs no Manifest card when all of these are true: it was set up or changed in an `owner` Turn, it uses no Connection, and it sends only to the Owner. Then the change runs as a `change` call. It gets a `saved` Receipt item, for example "Routine set: Reading". The reason: Billy chose details that the Owner did not state, for example the time and the fields. A follow-up that Billy sets gets a `saved` item for the same reason. The meaning of `saved` grows to "a change that Billy made by itself, or whose details Billy chose". The Owner can undo it in words with the undo that exists ([Receipts and undo](../areas/receipts-and-undo.md)). The undo deletes the Routine and cancels its Schedules. Code refuses the undo when the state changed after the setup, for example when an entry exists.
+- In each other case (an `untrusted` Turn, a Connection, a send to another person), code writes a **Manifest card**: the resources, verbs, send slots, cost cap, expiry, version, and the diff to the earlier version. It is a Pending Approval of the new kind `routine_manifest`, and nothing changes before the Owner's tap. It is a Resource Grant: it confines what the Routine can reach. It is not a Standing Permission, which would give authority for later effects with no tap and needs its own decision record.
 - Billy offers at most one new Routine a day and two in the first week of the Owner. The Owner's own requests have no such limit.
 
 ### 6. Query language (Metric)
@@ -76,7 +76,7 @@ Two tools (option C of the spec). Their definitions add about 700 tokens.
 - **Owner Context Block.** It lists the active Routines and Trackers: the name, the id, and a short field list, about 20 tokens each. Names and field names are short labels with a length cap. A Routine with the Trust Level `untrusted` has its labels inside the Untrusted Content marker. A change of the list is a planned miss (a changed Owner Context Block). The tool definitions stay the same bytes.
 - **A new write class `routine_change`.** In an `untrusted` run:
   - A log of new entries runs and writes only `draft` entries. The tool declares `marksItsWorkUntrusted` for this input.
-  - Each other op of `change_routine` is the write class `routine_change`. It always asks the Owner: a setup, a change, a pause, a hold, and a resume through the manifest card, and a correction and a delete through a Pending Approval with a code line. Auto-review never sees it.
+  - Each other op of `change_routine` is the write class `routine_change`. It always asks the Owner: a setup, a change, a pause, a hold, and a resume through the Manifest card, and a correction and a delete through a Pending Approval with a code line. Auto-review never sees it.
   - The gate gives this class after `forget_plan` and before `standing_instruction`. So an undoable setup never runs with no tap in an `untrusted` run.
 
 ### 8. Signal engine and coaching
@@ -103,7 +103,7 @@ Two tools (option C of the spec). Their definitions add about 700 tokens.
 
 - A `CheckIn` runs in code: any rhythm (daily, weekdays, every n days), conditions ("only if not logged today", a nudge after 2 missed periods), one merged message for Check-ins that are due together, snooze chips ([Later] [Tomorrow]), and holds ("I'm travelling until Sunday").
 - Each button is bound to the Routine version and the period.
-- A `CheckIn` Schedule goes through the proactive gate, also for a Routine that the Owner asked for. Its message is a Proactive Message with an Outcome, and it counts toward the Budget. Merge folds Check-ins that are due together into one message.
+- A `CheckIn` Schedule goes through the proactive gate, also for a Routine that the Owner asked for. Its message is a Proactive Message with an Outcome (the CONTEXT.md term now names Check-ins), and it counts toward the Budget. Merge folds Check-ins that are due together into one message.
 
 ### 10. Storage
 
@@ -132,14 +132,21 @@ New tables in the SQLite of the Personal Agent:
 
 ### 12. Changes against #565
 
-1. A Routine that is only for the Owner, set up in an `owner` Turn, needs no manifest card (section 5). #565 had a card for each Routine. The card stays for the other cases.
+1. A Routine that is only for the Owner, set up in an `owner` Turn, needs no Manifest card (section 5). #565 had a card for each Routine. The card stays for the other cases.
 2. Metric is a typed query language that code runs (section 6), not a fixed list of calculations. It is still sealed, with origin `code`, and has no scripts.
 3. Tracker fields can change at any time, with versions (section 3). #565 had a fixed typed form for each Routine version.
 
 ### 13. Area docs and order of the tickets
 
 - The tracer bullet ticket adds the area doc `docs/areas/routines.md` with the rules that it builds, and a line in the [area doc list](../areas/README.md). Each later ticket updates it.
-- Tickets that change an existing area update its doc in the same PR: the `CheckIn` Action in [Schedules and proactivity](../areas/schedules-and-proactivity.md), the write class `routine_change` and the `draft` log in [Approvals and trust](../areas/approvals-and-trust.md), the `saved` item and the undo of a setup in [Receipts and undo](../areas/receipts-and-undo.md), coaching Proposals and Check-in Choices in [Proposals and Choices](../areas/proposals.md), the tool sets and the Owner Context Block in [Conversation and Turns](../areas/conversation-and-turns.md) and in the CONTEXT.md term Owner Context Block, the Coaching Level in the Owner Preferences, and the new tables in [Storage and Forget](../areas/storage-and-forget.md).
+- Tickets that change an existing area update its doc in the same PR:
+  - [Schedules and proactivity](../areas/schedules-and-proactivity.md): the `CheckIn` Action, and Check-ins as Proactive Messages.
+  - [Approvals and trust](../areas/approvals-and-trust.md): the write class `routine_change` and the `draft` log.
+  - [Receipts and undo](../areas/receipts-and-undo.md): the wider `saved` case and the undo of a setup.
+  - [Proposals and Choices](../areas/proposals.md): coaching Proposals and Check-in Choices.
+  - [Conversation and Turns](../areas/conversation-and-turns.md) and the CONTEXT.md term Owner Context Block: the tool sets and the Routine list.
+  - The Owner Preferences: the Coaching Level.
+  - [Storage and Forget](../areas/storage-and-forget.md): the new tables.
 - Order: (1) this record; (2) the tracer bullet: a reading Routine set up in words, `CheckIn` with [Done] [Skip], a `confirmed` entry, streak and weekly count by query, the code line after the entry, correction, pause, and Forget; (3) gym: the workout set preset, units, a free-text log of several entries, backfill, derived fields; (4) the complete query language with limits and query misses; (5) Check-in conditions, merged Check-ins, snooze, and holds; (6) the signal engine, Coaching Level, Sunday review, cool-down, and Mutes; (7) the mobile progress screen with the existing metric tile and choice chips blocks ([#578](https://github.com/kacperborowieckb/billy/issues/578)).
 
 ## Why
