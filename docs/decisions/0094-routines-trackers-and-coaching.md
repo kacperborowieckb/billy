@@ -18,16 +18,16 @@ This record has no code. No code of #187 merges before it. Each later ticket of 
 
 ## Decision
 
-Principle: **the model is the flexible layer, code is the exact layer.** The model understands the Owner's words and writes typed drafts and typed queries from a small set of parts. Code checks each draft, stores each entry, computes each number, sends each check-in, and applies the trust rules.
+Principle: **the model is the flexible layer, code is the exact layer.** The model understands the Owner's words and writes typed drafts and typed queries from a small set of parts. Code checks each draft, stores each entry, computes each number, sends each Check-in, and applies the trust rules.
 
 ### 1. Parts
 
-- **Routine**: a typed composition with a lifecycle: set up, change, pause, hold, resume, list, and forget. Its members are Trackers, check-ins, targets, pinned queries, and a Coaching Level. The lifecycle names no member kind, so a later member kind uses it again. A new member kind needs a decision record.
+- **Routine**: a typed composition with a lifecycle: set up, change, pause, hold, resume, list, and forget. Its members are Trackers, Check-ins, targets, pinned Metrics, and a Coaching Level. The lifecycle names no member kind, so a later member kind uses it again. A new member kind needs a decision record.
 - **Tracker**: a kind of Document with typed entries and versions. It belongs to a Routine or stands alone.
 - **Metric**: a typed query that code runs, with origin `code`. A pinned Metric is a stored query of a Routine version. It is not an Operator metric.
 - **Check-in**: a Schedule with the new Action `CheckIn`, next to `SendText` and `RunPrompt`. It sends buttons that code builds from the Tracker fields, through the proactive gate, with no model Turn.
 - **Coaching Signal**: a finding of the signal engine, with its numbers, its key, and its state.
-- **Coaching Level**: an Owner Preference: how much Billy coaches.
+- **Coaching Level**: how much Billy coaches. It is an Owner Preference for all Routines, and a Routine version can hold its own value, which wins for that Routine ("coach me harder on the gym").
 - There is no Goal, Project, View, or Workflow primitive. A goal is a Routine target. There is no Skill that the Owner or the model writes.
 
 ### 2. Field types and presets
@@ -45,17 +45,17 @@ Principle: **the model is the flexible layer, code is the exact layer.** The mod
 ### 4. Entries, origin, and record state
 
 - An entry has a period (the local day in the Owner's time zone, or a week for a weekly Tracker), values that code checks against its Tracker version, an origin, a record state (`confirmed` or `draft`), the Trust Level of its source, and the source Event.
-- **`confirmed` comes only from code**: from a frozen check-in tap, or from a parse of the Owner's own words in an `owner` Turn that code checks against the Tracker schema. The model cannot set the record state.
+- **`confirmed` comes only from code**: from a frozen Check-in tap, or from a parse of the Owner's own words in an `owner` Turn that code checks against the Tracker schema. The model cannot set the record state.
 - Forwarded text, tool text, and each value of an `untrusted` Turn make a `draft`. Billy asks "Log this?" with a Choice, and the tap confirms it. A tap sets the record state. It never lowers or raises the Trust Level of the source.
 - A correction adds a revision and keeps the earlier values. A delete in words removes the entry and its revisions.
 - A free-text log writes with no question when exactly one Tracker fits and each required field parses. In each other case, Billy asks one chip question and writes nothing before the answer. When no Tracker fits, Billy offers a new one.
-- **Day states**: `done`, `skipped`, `missing`, and `paused`. An ignored check-in is `missing`, never failed. A paused or held Routine sends no check-in, and its days are `paused`.
-- **Periods**: a check-in tap binds the period of its check-in, also when it comes late, so a tap at 01:30 for the check-in of the day before counts for that day. A free-text log with no date that comes before 04:00 local time counts for the day before. A second tap for the same Routine version and period writes nothing.
+- **Day states**: `done`, `skipped`, `missing`, and `paused`. An ignored Check-in is `missing`, never failed. A paused or held Routine sends no Check-in, and its days are `paused`.
+- **Periods**: a Check-in tap binds the period of its Check-in, also when it comes late, so a tap at 01:30 for the Check-in of the day before counts for that day. A free-text log with no date that comes before 04:00 local time counts for the day before. A second tap for the same Routine version and period writes nothing.
 
 ### 5. Setup with no card for a Routine that is only for the Owner
 
-- A Routine needs no manifest card when all of these are true: it was set up or changed in an `owner` Turn, it uses no Connection, and it sends only to the Owner. Then the change runs as a `change` call. It gets a `saved` Receipt item, for example "Routine set: Reading", and the Owner can undo it in words with the undo that exists ([Receipts and undo](../areas/receipts-and-undo.md)). The undo deletes the Routine and cancels its Schedules. Code refuses the undo when the state changed after the setup, for example when an entry exists.
-- In each other case (an `untrusted` Turn, a Connection, a send to another person), code writes a **manifest card**: the resources, verbs, send slots, cost cap, expiry, version, and the diff to the earlier version. It is a Pending Approval of the new kind `routine_manifest`, and nothing changes before the Owner's tap. It is a Resource Grant, not a Standing Permission.
+- A Routine needs no manifest card when all of these are true: it was set up or changed in an `owner` Turn, it uses no Connection, and it sends only to the Owner. Then the change runs as a `change` call. It gets a `saved` Receipt item, for example "Routine set: Reading", because Billy chose details that the Owner did not state (the time, the fields, the Check-in), as with a follow-up that Billy sets. The meaning of `saved` grows to "a change that Billy made by itself, or whose details Billy chose". The Owner can undo it in words with the undo that exists ([Receipts and undo](../areas/receipts-and-undo.md)). The undo deletes the Routine and cancels its Schedules. Code refuses the undo when the state changed after the setup, for example when an entry exists.
+- In each other case (an `untrusted` Turn, a Connection, a send to another person), code writes a **manifest card**: the resources, verbs, send slots, cost cap, expiry, version, and the diff to the earlier version. It is a Pending Approval of the new kind `routine_manifest`, and nothing changes before the Owner's tap. It is a Resource Grant: it confines what the Routine can reach. It is not a Standing Permission, which would give authority for later effects with no tap and needs its own decision record.
 - Billy offers at most one new Routine a day and two in the first week of the Owner. The Owner's own requests have no such limit.
 
 ### 6. Query language (Metric)
@@ -86,12 +86,12 @@ Two tools (option C of the spec). Their definitions add about 700 tokens.
   - trends: a rise, a fall, or a plateau over a window, with a minimum sample;
   - target fit: the target hit in each period for 3 weeks (raise it?), or under half for 2 weeks (lower it?);
   - progression rules for each preset, for example all reps at a weight in 2 sessions: +2.5 kg;
-  - friction: a weekday that is often missed, or logs at another time than the check-in;
+  - friction: a weekday that is often missed, or logs at another time than the Check-in;
   - new Metrics: fields that allow a derived Metric, each offered once;
   - patterns across Trackers: only with a minimum sample and effect size, worded as "a pattern, not proof".
 - **Memory of suggestions.** Each signal has a stable key. A rejected or ignored suggestion waits 4 weeks before the same key is offered again. "Less of this" mutes the signal kind.
 - **Coaching Level**: `off`, `light` (the Brief and the Sunday review only), `active` (the default: at most 1 suggestion a local day, plus the code line after an entry), and `strong` (at most 3 a day). The Owner changes it in words ("coach me harder", "less tips").
-- **Model use.** Code ranks the signals and picks at most the daily allowance. A model Turn runs only for a signal that will be sent, merged into the Brief, a check-in reply, or the Sunday review when possible. The model gets the numbers of the signal and writes only words.
+- **Model use.** Code ranks the signals and picks at most the daily allowance. A model Turn runs only for a signal that will be sent, merged into the Brief, a Check-in reply, or the Sunday review when possible. The model gets the numbers of the signal and writes only words.
 - **The code line after an entry** ("Logged. Streak 5, 3 of 5 this week.") is code text, with no model Turn.
 - **Sunday review.** Code builds the summary, and the model writes the words. Its Proposal offers [Keep], [Lower the target], and [Pause], plus at most one other suggestion.
 - **A suggestion that changes the setup is a Proposal.** One tap applies it. Billy never changes a target, a time, or a Metric by itself.
@@ -101,8 +101,9 @@ Two tools (option C of the spec). Their definitions add about 700 tokens.
 
 ### 9. Check-ins
 
-- A `CheckIn` runs in code: any rhythm (daily, weekdays, every n days), conditions ("only if not logged today", a nudge after 2 missed periods), one merged message for check-ins that are due together, snooze chips ([Later] [Tomorrow]), and holds ("I'm travelling until Sunday").
+- A `CheckIn` runs in code: any rhythm (daily, weekdays, every n days), conditions ("only if not logged today", a nudge after 2 missed periods), one merged message for Check-ins that are due together, snooze chips ([Later] [Tomorrow]), and holds ("I'm travelling until Sunday").
 - Each button is bound to the Routine version and the period.
+- A `CheckIn` Schedule goes through the proactive gate, also for a Routine that the Owner asked for. Its message is a Proactive Message with an Outcome, and it counts toward the Budget. Merge folds Check-ins that are due together into one message.
 
 ### 10. Storage
 
@@ -111,7 +112,7 @@ New tables in the SQLite of the Personal Agent:
 | Table | Holds | Forget |
 | --- | --- | --- |
 | `routines` | id, name, state (active, paused, held until), current version, origin, Trust Level | `delete` |
-| `routine_versions` | the typed manifest: Trackers, check-ins, targets with effective-from dates, pinned queries, Coaching Level | `delete` |
+| `routine_versions` | the typed manifest: Trackers, Check-ins, targets with effective-from dates, pinned Metrics, the Coaching Level of the Routine | `delete` |
 | `trackers`, `tracker_versions` | the Document kind and the field list of each version | `delete` |
 | `tracker_entries` | period, values, Tracker version, origin, record state, Trust Level, source Event | `delete` |
 | `entry_revisions` | earlier values after a correction | `delete` |
@@ -119,8 +120,8 @@ New tables in the SQLite of the Personal Agent:
 | `coaching_signals` | kind, key, numbers, state (new, sent, applied, rejected, ignored), cool-down until | `delete` |
 | `query_misses` | miss kind and Tracker id, no Owner text | `redact` (the Tracker id) |
 
-- Each table has a storage manifest entry, the Owner scope "one Durable Object for each Owner", its `findBy` columns, and the export `rows`. Journal fields that hold Owner text or model text are marked `content`.
-- **Forget of a Routine** deletes its versions, the Trackers that only it uses, their entries, revisions, answers, and signals, and its `CheckIn` Schedules. It cancels the open Proposals and Pending Approvals that name them. The Tombstone keeps only ids and counts.
+- Each table has a storage manifest entry, the Owner scope "one Durable Object for each Owner", its `findBy` columns, and the export `rows`. Journal fields that hold Owner text or model text are `ContentText`.
+- **Forget of a Routine** deletes its versions, the Trackers that only it uses, their entries, revisions, answers, and signals, and its `CheckIn` Schedules, and redacts the Tracker ids of its rows in `query_misses`. It cancels the open Proposals and Pending Approvals that name them. The Tombstone keeps only ids and counts.
 - No new Cloudflare resource: no R2, no Vectorize, no Workflow.
 
 ### 11. Scale
@@ -138,8 +139,8 @@ New tables in the SQLite of the Personal Agent:
 ### 13. Area docs and order of the tickets
 
 - The tracer bullet ticket adds the area doc `docs/areas/routines.md` with the rules that it builds, and a line in the [area doc list](../areas/README.md). Each later ticket updates it.
-- Tickets that change an existing area update its doc in the same PR: the `CheckIn` Action in [Schedules and proactivity](../areas/schedules-and-proactivity.md), the write class `routine_change` and the `draft` log in [Approvals and trust](../areas/approvals-and-trust.md), the `saved` item and the undo of a setup in [Receipts and undo](../areas/receipts-and-undo.md), coaching Proposals and check-in Choices in [Proposals and Choices](../areas/proposals.md), the tool sets and the Owner Context Block in [Conversation and Turns](../areas/conversation-and-turns.md), and the new tables in [Storage and Forget](../areas/storage-and-forget.md).
-- Order: (1) this record; (2) the tracer bullet: a reading Routine set up in words, `CheckIn` with [Done] [Skip], a `confirmed` entry, streak and weekly count by query, the code line after the entry, correction, pause, and Forget; (3) gym: the workout set preset, units, a free-text log of several entries, backfill, derived fields; (4) the complete query language with limits and query misses; (5) check-in conditions, merged check-ins, snooze, and holds; (6) the signal engine, Coaching Level, Sunday review, cool-down, and Mutes; (7) the mobile progress screen with the existing metric tile and choice chips blocks ([#578](https://github.com/kacperborowieckb/billy/issues/578)).
+- Tickets that change an existing area update its doc in the same PR: the `CheckIn` Action in [Schedules and proactivity](../areas/schedules-and-proactivity.md), the write class `routine_change` and the `draft` log in [Approvals and trust](../areas/approvals-and-trust.md), the `saved` item and the undo of a setup in [Receipts and undo](../areas/receipts-and-undo.md), coaching Proposals and Check-in Choices in [Proposals and Choices](../areas/proposals.md), the tool sets and the Owner Context Block in [Conversation and Turns](../areas/conversation-and-turns.md) and in the CONTEXT.md term Owner Context Block, the Coaching Level in the Owner Preferences, and the new tables in [Storage and Forget](../areas/storage-and-forget.md).
+- Order: (1) this record; (2) the tracer bullet: a reading Routine set up in words, `CheckIn` with [Done] [Skip], a `confirmed` entry, streak and weekly count by query, the code line after the entry, correction, pause, and Forget; (3) gym: the workout set preset, units, a free-text log of several entries, backfill, derived fields; (4) the complete query language with limits and query misses; (5) Check-in conditions, merged Check-ins, snooze, and holds; (6) the signal engine, Coaching Level, Sunday review, cool-down, and Mutes; (7) the mobile progress screen with the existing metric tile and choice chips blocks ([#578](https://github.com/kacperborowieckb/billy/issues/578)).
 
 ## Why
 
@@ -179,13 +180,13 @@ Each ticket of #187 adds the checks of its part and runs `pnpm verify`:
 - **Check-in runner**: tests that a `CheckIn` makes no model call, goes through the proactive gate, and applies its conditions.
 - **Forget**: the storage manifest test, and a Forget test that makes a Routine with entries, revisions, answers, signals, and Proposals, then reads each table and Schedule after the Forget.
 - **Cache and tools**: the test that the tool definitions are the same bytes between Turns, and a check that the Owner message tool definitions grow by at most 1,000 tokens.
-- **Real Instance**: control CLI proof of the tracer bullet: setup, check-in tap, query, correction, pause, and Forget.
+- **Real Instance**: control CLI proof of the tracer bullet: setup, Check-in tap, query, correction, pause, and Forget.
 
 ## Revisit if
 
 - The query misses show a question kind that the language cannot answer and that Owners ask often.
 - The Owner message tool definitions grow by more than 1,000 tokens.
-- A Routine member kind other than Tracker, check-in, target, pinned query, or Coaching Level is needed.
+- A Routine member kind other than Tracker, Check-in, target, pinned Metric, or Coaching Level is needed.
 
 ## Rollback
 

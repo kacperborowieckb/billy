@@ -17,7 +17,7 @@ Billy helps the Owner to:
 - **Simplify.** Billy keeps track of what the Owner said, promised, and planned, so the Owner does not have to.
 - **Outsource.** Billy does the work in the Owner's connected services, such as the calendar, email, and notes.
 - **Plan.** Billy plans the day and the week from the Owner's goals, calendar, and open items.
-- **Build habits and reach goals.** The Owner says in any words what to track or improve, for example "help me read more" or "log my gym sessions". Billy sets up a Routine, asks at the right time with buttons, records the answers, answers any question about the record with numbers that code computes, and suggests the next step. Nothing in the setup changes without a tap of the Owner.
+- **Build habits and reach goals.** The Owner says in any words what to track or improve, for example "help me read more" or "log my gym sessions". Billy sets up a Routine and asks at the right time with buttons. It records the answers and answers each question about the record with numbers that code computes. It suggests the next step, and nothing in the setup changes without a tap of the Owner.
 - **Improve.** Over time, Billy helps the Owner become the person they want to be, at the pace they choose.
 
 ## Problem
