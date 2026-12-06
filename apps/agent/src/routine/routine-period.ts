@@ -1,6 +1,10 @@
-import { DateTime } from "effect";
+import { DateTime, Schema } from "effect";
 
 import { weekdayNames } from "../time/recurrence-rule.ts";
+
+export const PeriodSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
+);
 
 const monthNames = [
   "Jan",

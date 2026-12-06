@@ -25,7 +25,7 @@ export const knownUnits = Object.keys(unitScales);
 
 export const durationUnit = "min";
 
-export const unitKeyOf = (unit: string) => unit.trim().toLowerCase();
+const unitKeyOf = (unit: string) => unit.trim().toLowerCase();
 
 const scaleOf = (unit: string) =>
   Option.fromNullishOr(unitScales[unitKeyOf(unit)]);

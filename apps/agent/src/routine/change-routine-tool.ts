@@ -29,9 +29,10 @@ import type {
 } from "./change-routine-input.ts";
 import { routineCallSummary, routineCardOf } from "./routine-card.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
-import { listedRoutineOf } from "./routine-presentation.ts";
+import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
+import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 
 export {
@@ -94,14 +95,8 @@ const changeOfCall = ({ op }: ChangeRoutineCall): ToolChange => {
 const draftsNextStep = (entries: readonly StoredEntry[]) =>
   `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
 
-const entryOutputOf = (entry: StoredEntry) => ({
-  entryId: entry.entryId,
-  routineId: entry.routineId,
-  routine: entry.routineName,
-  period: entry.period,
-  values: entry.shownValues,
-  recordState: entry.recordState,
-});
+const sourceTrustOf = ({ ownerApproval }: WorkCall) =>
+  ownerApproval?.questionTurn.trustLevel ?? "owner";
 
 const sourceOfLog = ({ markedUntrusted, ownerApproval }: WorkCall) => {
   if (ownerApproval !== undefined) {
@@ -136,8 +131,6 @@ const entryGoneFailure = () =>
     message: routineNotChangedMessage,
     reasonForOwner: entryGoneReasonForOwner,
   });
-
-const routineOutputOf = listedRoutineOf;
 
 const workOf = (services: RoutineToolServices, eventId: string) => {
   const { routines, undos } = services;
@@ -176,9 +169,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     entry: StoredEntry
   ) {
     const routine = yield* routines.byId(entry.routineId);
-    const tracker = Option.flatMap(routine, ({ trackers }) =>
-      Option.fromNullishOr(trackers[0])
-    );
+    const tracker = Option.flatMap(routine, trackerOfRoutine);
     if (Option.isNone(tracker)) {
       return {};
     }
@@ -266,13 +257,15 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   });
 
   const change = Effect.fnUntraced(function* change(
-    target: Extract<RoutineTarget, { readonly op: "change" }>
+    target: Extract<RoutineTarget, { readonly op: "change" }>,
+    call: WorkCall
   ) {
     const changed = yield* routines.change({
       routineId: target.routine.routineId,
       expectedVersion: target.routine.version,
       change: target.change,
       timeZone: target.timeZone,
+      trustLevel: sourceTrustOf(call),
       sourceEventId: eventId,
     });
     switch (changed._tag) {
@@ -284,7 +277,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return yield* refusedFailure(changed.problems);
       }
       case "Changed": {
-        return { changed: routineOutputOf(changed.routine) };
+        return { changed: listedRoutineOf(changed.routine) };
       }
       default: {
         return changed satisfies never;
@@ -293,11 +286,17 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   });
 
   const setState = Effect.fnUntraced(function* setState(
-    target: Extract<RoutineTarget, { readonly op: "pause" | "hold" | "resume" }>
+    target: Extract<
+      RoutineTarget,
+      { readonly op: "pause" | "hold" | "resume" }
+    >,
+    call: WorkCall
   ) {
     const set = yield* routines.setState({
       routineId: target.routine.routineId,
       expectedVersion: target.routine.version,
+      trustLevel: sourceTrustOf(call),
+      sourceEventId: eventId,
       next:
         target.op === "hold"
           ? { state: "held", until: target.until }
@@ -306,7 +305,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     if (set._tag !== "StateSet") {
       return yield* notCurrentFailure(set);
     }
-    return { changed: routineOutputOf(set.routine) };
+    return { changed: listedRoutineOf(set.routine) };
   });
 
   return (
@@ -330,12 +329,12 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return confirm(target, call);
       }
       case "change": {
-        return change(target);
+        return change(target, call);
       }
       case "pause":
       case "hold":
       case "resume": {
-        return setState(target);
+        return setState(target, call);
       }
       default: {
         return target satisfies never;

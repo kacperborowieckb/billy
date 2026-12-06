@@ -1,5 +1,6 @@
 import { markUntrustedContent } from "../notes/note.ts";
 import type { StoredRoutine } from "./routines.ts";
+import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
 
 export const routineLabelOf = ({
@@ -24,7 +25,10 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   checkInTime: routine.checkIn.time,
   trackers: routine.trackers.map(({ trackerId, fields }) => ({
     trackerId,
-    fields: fields.map(fieldDescriptionOf),
+    fields:
+      routine.trustLevel === "untrusted"
+        ? [markUntrustedContent(fields.map(fieldDescriptionOf).join(", "))]
+        : fields.map(fieldDescriptionOf),
   })),
 });
 
@@ -47,3 +51,16 @@ export const routinesContextSection = (current: readonly StoredRoutine[]) =>
           ...current.map(routineContextLineOf),
         ].join("\n"),
       ];
+
+export const entryOutputOf = (entry: StoredEntry) => ({
+  entryId: entry.entryId,
+  routineId: entry.routineId,
+  routine: entry.routineName,
+  period: entry.period,
+  values:
+    entry.trustLevel === "untrusted"
+      ? markUntrustedContent(JSON.stringify(entry.shownValues))
+      : entry.shownValues,
+  recordState: entry.recordState,
+  trustLevel: entry.trustLevel,
+});

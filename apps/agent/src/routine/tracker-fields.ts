@@ -1,4 +1,4 @@
-import { Option, Result, Schema } from "effect";
+import { Option, Result, Schema, SchemaTransformation } from "effect";
 
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import {
@@ -65,7 +65,7 @@ const AmountSchema = Schema.Struct({
 
 export type Amount = typeof AmountSchema.Type;
 
-export const StoredValueSchema = Schema.Union([
+const StoredValueSchema = Schema.Union([
   Schema.Boolean,
   Schema.Finite,
   Schema.String,
@@ -86,13 +86,29 @@ export const decodeEntryValues = Schema.decodeUnknownSync(
   EntryValuesJsonSchema
 );
 
-const AmountTextSchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^\s*-?\d+(?:\.\d+)?\s*[a-zA-Z]+\s*$/u))
+const unitPattern = /[a-zA-Z]+$/u;
+
+const AmountFromTextSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isPattern(/^-?\d+(?:\.\d+)?\s*[a-zA-Z]+$/u)),
+  Schema.decodeTo(
+    AmountSchema,
+    SchemaTransformation.transform({
+      decode: (text) => {
+        const unit = unitPattern.exec(text)?.[0] ?? "";
+        return {
+          amount: Number(text.slice(0, -unit.length).trim()),
+          unit,
+        };
+      },
+      encode: ({ amount, unit }) => `${amount} ${unit}`,
+    })
+  )
 );
+
+const decodeAmountText = Schema.decodeUnknownOption(AmountFromTextSchema);
 
 const isAmount = Schema.is(AmountSchema);
 const isFinite = Schema.is(Schema.Finite);
-const isAmountText = Schema.is(AmountTextSchema);
 const isBoolean = Schema.is(Schema.Boolean);
 const isString = Schema.is(Schema.String);
 const isCount = Schema.is(
@@ -110,13 +126,6 @@ const isShortText = Schema.is(
   Schema.String.pipe(Schema.check(Schema.isMaxLength(maxTextValueCharacters)))
 );
 
-const amountOfText = (text: string): Amount => {
-  const { amount = "0", unit = "" } =
-    /^\s*(?<amount>-?\d+(?:\.\d+)?)\s*(?<unit>[a-zA-Z]+)\s*$/u.exec(text)
-      ?.groups ?? {};
-  return { amount: Number(amount), unit };
-};
-
 export const fieldUnitOf = (field: TrackerField) =>
   field.unit ?? (field.type === "duration" ? durationUnit : undefined);
 
@@ -129,7 +138,7 @@ const rawAmountOf = (raw: unknown, unit: string): Option.Option<Amount> => {
   if (isAmount(raw)) {
     return Option.some(raw);
   }
-  return isAmountText(raw) ? Option.some(amountOfText(raw)) : Option.none();
+  return decodeAmountText(raw);
 };
 
 const amountValueOf = (
@@ -214,7 +223,7 @@ export const fieldValueOf = (
   }
 };
 
-export const fieldListText = (fields: readonly TrackerField[]) =>
+const fieldListText = (fields: readonly TrackerField[]) =>
   fields.map(fieldDescriptionOf).join(", ");
 
 export const fieldDescriptionOf = (field: TrackerField) => {

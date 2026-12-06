@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { DateTime, Effect, Option, Result } from "effect";
 
+import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
@@ -13,6 +14,7 @@ import {
   trackers,
   trackerVersions,
 } from "./routine-schema.ts";
+import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine, StoredTracker } from "./routines.ts";
 import { encodeFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
@@ -27,6 +29,7 @@ export interface RoutineChangeRequest {
   readonly expectedVersion: number;
   readonly change: RoutineChange;
   readonly timeZone: DateTime.TimeZone.Named;
+  readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
 }
 
@@ -48,6 +51,8 @@ export interface RoutineStateRequest {
   readonly routineId: string;
   readonly expectedVersion: number;
   readonly next: RoutineStateChange;
+  readonly trustLevel: TrustLevel;
+  readonly sourceEventId: string;
 }
 
 export type RoutineStateSet =
@@ -69,12 +74,27 @@ interface TrackerFieldsWrite {
   readonly nowText: string;
 }
 
-const trackerOf = (routine: StoredRoutine) => {
-  const [tracker] = routine.trackers;
-  return tracker === undefined
-    ? Effect.die("A Routine has no Tracker")
-    : Effect.succeed(tracker);
-};
+interface NextVersion {
+  readonly routine: StoredRoutine;
+  readonly checkInTime: string;
+  readonly trustLevel: TrustLevel;
+  readonly sourceEventId: string;
+  readonly nowText: string;
+}
+
+const trustAfterChange = (
+  routine: StoredRoutine,
+  trustLevel: TrustLevel
+): TrustLevel =>
+  routine.trustLevel === "untrusted" || trustLevel === "untrusted"
+    ? "untrusted"
+    : "owner";
+
+const trackerOf = (routine: StoredRoutine) =>
+  Option.match(trackerOfRoutine(routine), {
+    onNone: () => Effect.die("A Routine has no Tracker"),
+    onSome: Effect.succeed,
+  });
 
 export const makeRoutineChanges = ({
   database,
@@ -130,6 +150,34 @@ export const makeRoutineChanges = ({
     });
   });
 
+  const writeNextVersion = Effect.fnUntraced(function* writeNextVersion({
+    routine,
+    checkInTime,
+    trustLevel,
+    sourceEventId,
+    nowText,
+  }: NextVersion) {
+    const version = routine.version + 1;
+    yield* database.insert(routineVersions).values({
+      routineId: routine.routineId,
+      version,
+      manifest: encodeManifest({
+        trackerIds: routine.trackers.map(({ trackerId }) => trackerId),
+        checkIn: { ...routine.checkIn, time: checkInTime },
+      }),
+      sourceEventId,
+      createdAt: nowText,
+    });
+    yield* database
+      .update(routines)
+      .set({
+        currentVersion: version,
+        trustLevel: trustAfterChange(routine, trustLevel),
+        changedAt: nowText,
+      })
+      .where(eq(routines.routineId, routine.routineId));
+  });
+
   const changeOnce = Effect.fnUntraced(function* changeOnce(
     request: RoutineChangeRequest
   ) {
@@ -167,20 +215,16 @@ export const makeRoutineChanges = ({
       .update(trackers)
       .set({ name })
       .where(eq(trackers.trackerId, tracker.trackerId));
-    const version = before.version + 1;
-    yield* database.insert(routineVersions).values({
-      routineId: before.routineId,
-      version,
-      manifest: encodeManifest({
-        trackerIds: before.trackers.map(({ trackerId }) => trackerId),
-        checkIn: { ...before.checkIn, time: checkInTime },
-      }),
+    yield* writeNextVersion({
+      routine: before,
+      checkInTime,
+      trustLevel: request.trustLevel,
       sourceEventId: request.sourceEventId,
-      createdAt: nowText,
+      nowText,
     });
     yield* database
       .update(routines)
-      .set({ name, currentVersion: version, changedAt: nowText })
+      .set({ name })
       .where(eq(routines.routineId, before.routineId));
     const routine = Option.getOrThrow(yield* byId(before.routineId));
     return { _tag: "Changed", before, routine } satisfies RoutineChanged;
@@ -193,17 +237,25 @@ export const makeRoutineChanges = ({
     routineId,
     expectedVersion,
     next,
+    trustLevel,
+    sourceEventId,
   }: RoutineStateRequest) {
     const current = yield* currentFor(routineId, expectedVersion);
     if (current._tag !== "Current") {
       return current;
     }
+    yield* writeNextVersion({
+      routine: current.routine,
+      checkInTime: current.routine.checkIn.time,
+      trustLevel,
+      sourceEventId,
+      nowText: DateTime.formatIso(yield* DateTime.now),
+    });
     yield* database
       .update(routines)
       .set({
         state: next.state,
         heldUntil: next.state === "held" ? next.until : null,
-        changedAt: DateTime.formatIso(yield* DateTime.now),
       })
       .where(eq(routines.routineId, routineId));
     return {

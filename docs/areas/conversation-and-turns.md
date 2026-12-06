@@ -195,7 +195,7 @@ The request of a session is append-only. Each request starts with the bytes of t
 1. System message          Core Identity and fixed instructions.
                            No time, no Profile, no situation, no Owner data.
 2. Tool definitions        the fixed tool set of the Turn kind, in a fixed order.
-3. Owner Context Block     Identity Preset, Profile, time zone, active Routines, MCP Connections
+3. Owner Context Block     Identity Preset, Profile, time zone, Routines, MCP Connections
                            with their states, and MCP Catalog entries that are
                            not connected.
 4. Summary                 the one Summary, when it exists.
@@ -205,7 +205,7 @@ The request of a session is append-only. Each request starts with the bytes of t
 ```
 
 - The system message is the same bytes for each Owner of an Instance and each Turn of one kind. The Core Identity is in it ([identity-and-voice.md](identity-and-voice.md)). The main Conversation and a Side Session each add their own instructions.
-- **Owner Context Block.** One `user`-role message that code writes, labelled `[Owner context]`. Code replaces it only when its content changes. Text from an MCP server never goes into it: the names come from the MCP Catalog. It lists the active Routines when the Owner has one ([routines.md](routines.md)), so a new or removed Routine is a planned cache miss of this block and never a change of the tool definitions. In an Owner message Turn it also holds the Onboarding line for the open conversation topics ([schedules-and-proactivity.md](schedules-and-proactivity.md)). A Side Session never gets that line.
+- **Owner Context Block.** One `user`-role message that code writes, labelled `[Owner context]`. Code replaces it only when its content changes. Text from an MCP server never goes into it: the names come from the MCP Catalog. It lists the Routines, with their version and a paused or held state, when the Owner has one ([routines.md](routines.md)), so a new, changed, paused, or removed Routine is a planned cache miss of this block and never a change of the tool definitions. In an Owner message Turn it also holds the Onboarding line for the open conversation topics ([schedules-and-proactivity.md](schedules-and-proactivity.md)). A Side Session never gets that line.
 - **Turn Context Block.** The `user`-role text at the start of the new input, from `[Turn context]` to its end label. It holds the current time and the situation: the Restart note, the open Pending Approvals, the undoable items of earlier Receipts, and the connected Proactive Message with its Open Loops. Code stores it in the Conversation as it was sent, so the next Turn sends the same bytes.
 
 ### Planned misses

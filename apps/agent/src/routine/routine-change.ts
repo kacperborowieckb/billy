@@ -46,12 +46,12 @@ export const NewFieldSchema = Schema.Struct({
 
 export type NewField = typeof NewFieldSchema.Type;
 
-export const FieldRenameSchema = Schema.Struct({
+const FieldRenameSchema = Schema.Struct({
   key: Schema.String,
   label: FieldLabelSchema,
 });
 
-export const UnitChangeSchema = Schema.Struct({
+const UnitChangeSchema = Schema.Struct({
   key: Schema.String,
   unit: Schema.String,
 });

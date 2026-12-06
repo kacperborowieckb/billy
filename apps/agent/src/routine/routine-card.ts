@@ -4,6 +4,7 @@ import { quoted } from "../approval/approval-summary.ts";
 import type { RoutineTarget } from "./change-routine-input.ts";
 import { changeLinesOf } from "./routine-change.ts";
 import { periodText } from "./routine-period.ts";
+import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
@@ -27,9 +28,6 @@ export const entryLineOf = (
   entry: Pick<StoredEntry, "routineName" | "period">
 ) => `${entry.routineName}, ${periodText(entry.period)}`;
 
-const routineFieldsOf = (routine: StoredRoutine) =>
-  routine.trackers[0]?.fields ?? [];
-
 const changeLinesOfTarget = ({
   routine,
   change,
@@ -39,7 +37,7 @@ const changeLinesOfTarget = ({
     {
       name: routine.name,
       checkInTime: routine.checkIn.time,
-      fields: routineFieldsOf(routine),
+      fields: fieldsOfRoutine(routine),
     },
     {
       name: change.name ?? routine.name,
@@ -92,7 +90,10 @@ export const routineCallSummary = (target: RoutineTarget): string => {
 const cardHeading = "Routine card. Nothing changes before your tap.";
 
 const reachLine =
-  "Reaches: only your Routine records. No Connection, sends only to you, check-ins make no model call.";
+  "Reaches: only your Routine records. No Connection, sends only to you.";
+
+const costLine =
+  "Cost: check-ins make no model call and count toward your daily message Budget.";
 
 const versionLine = (routine: StoredRoutine, next: string) =>
   `Routine ${quoted(routine.name)}, version ${routine.version}${next}`;
@@ -140,5 +141,5 @@ const cardBodyOf = (
 
 export const routineCardOf = (target: RoutineTarget) =>
   Option.map(cardBodyOf(target), (body) =>
-    [cardHeading, ...body, reachLine].join("\n")
+    [cardHeading, ...body, reachLine, costLine].join("\n")
   );

@@ -339,7 +339,16 @@ describe("a log from text outside", multiTurnTimeout, () => {
       drafts: true,
     });
     expect(withDrafts).toMatchObject({
-      value: { includesDrafts: true, entries: [{ recordState: "draft" }] },
+      value: {
+        includesDrafts: true,
+        entries: [
+          {
+            recordState: "draft",
+            trustLevel: "untrusted",
+            values: expect.stringContaining("[Untrusted Content"),
+          },
+        ],
+      },
     });
 
     const [proposal] = await sqlIn<{
@@ -443,7 +452,7 @@ describe("a paused or held Routine", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "I'm away until tomorrow", {
       op: "hold",
-      values: { routineId, version: 1, until: dayBefore(today(), -1) },
+      values: { routineId, version: 2, until: dayBefore(today(), -1) },
     });
     sentBefore = fakeTelegram.sent.length;
     await fireCheckIn(ownerId);
@@ -451,10 +460,11 @@ describe("a paused or held Routine", multiTurnTimeout, () => {
 
     await callRoutineTool(userId, "resume reading", {
       op: "resume",
-      values: { routineId, version: 1 },
+      values: { routineId, version: 3 },
     });
     expect(await routineRowOf(ownerId, routineId)).toMatchObject({
       state: "active",
+      current_version: 4,
     });
     sentBefore = fakeTelegram.sent.length;
     await fireCheckIn(ownerId);
@@ -497,6 +507,48 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
       async () => expect(await countOf(ownerId, "routines")).toBe(1),
       longWait
     );
+  });
+
+  it("marks the Routine untrusted after a tapped change from outside text", async () => {
+    const userId = 6443;
+    const { ownerId, runId } = await ownerWithRun(userId);
+    scriptModel([
+      {
+        callTool: changeRoutineToolName,
+        input: {
+          op: "change",
+          values: {
+            routineId: runId,
+            version: 1,
+            addFields: [{ key: "route", type: "choice", options: ["Park"] }],
+          },
+        },
+      },
+      { say: "It waits for your tap." },
+    ]);
+    await forwarded(userId, "track the route too");
+    await vi.waitFor(async () =>
+      expect(await pendingRoutineApproval(ownerId)).toBeDefined()
+    );
+    expect(fakeTelegram.sent.map(({ body }) => body.text).join("\n")).toContain(
+      "+ field route (choice, Park, optional)"
+    );
+
+    await approve(userId, ownerId);
+
+    await vi.waitFor(
+      async () =>
+        expect(
+          await sqlIn(
+            ownerId,
+            "SELECT current_version, trust_level FROM routines WHERE routine_id = ?",
+            runId
+          )
+        ).toEqual([{ current_version: 2, trust_level: "untrusted" }]),
+      longWait
+    );
+    const listed = await readRoutines(userId, { op: "list" });
+    expect(JSON.stringify(listed)).toContain("[Untrusted Content");
   });
 
   it("refuses the tap of a card for an older version with a clear reason", async () => {

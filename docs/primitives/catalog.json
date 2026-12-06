@@ -485,7 +485,7 @@
         "The Tracker fields module checks entry values against the closed field types and converts units when read; the entries store logs several entries all or nothing, keeps a revision for each correction, deletes, and confirms drafts.",
         "change_routine ops: set_up, log, correct, delete_entry, confirm (tap only), change, pause, hold, resume. Each op except log is the write class routine_change; log marks its work untrusted and writes drafts in an untrusted run. In an untrusted run code writes the Manifest card as the Owner Summary.",
         "The query engine computes Metrics from confirmed entries only: the streak of done periods and the count of done periods in a range, with weeks that start on Monday.",
-        "The routines tool (read) lists and describes Routines with their numbers from code, change_routine (change, write class routine_change) sets up a Routine with a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
+        "The routines tool (read) lists and describes Routines with their numbers from code and lists entries in the current units, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
         "The Owner Context Block lists the Routines with their version and state, so the tool definitions stay the same bytes between Turns."
       ],
       "roots": ["apps/agent/src/routine"],

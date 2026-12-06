@@ -10,8 +10,9 @@ import {
   entryRevisions,
   trackerEntries,
 } from "./routine-schema.ts";
+import { fieldsOfRoutine, trackerOfRoutine } from "./routine-tracker.ts";
 import type { EntryOrigin, RecordState } from "./routine-values.ts";
-import type { StoredRoutine, StoredTracker } from "./routines.ts";
+import type { StoredRoutine } from "./routines.ts";
 import {
   checkedValuesOf,
   decodeEntryValues,
@@ -26,7 +27,7 @@ type RoutineById = (
   routineId: string
 ) => Effect.Effect<Option.Option<StoredRoutine>, unknown>;
 
-export const maxListedEntries = 50;
+const maxListedEntries = 50;
 
 export interface EntryToLog {
   readonly routineId: string;
@@ -81,9 +82,6 @@ export interface EntryQuery {
 
 type EntryRow = typeof trackerEntries.$inferSelect;
 
-const trackerOf = (routine: StoredRoutine): Option.Option<StoredTracker> =>
-  Option.fromNullishOr(routine.trackers[0]);
-
 const storedEntryOf = (row: EntryRow, routine: StoredRoutine): StoredEntry => {
   const values = decodeEntryValues(row.values);
   return {
@@ -92,13 +90,7 @@ const storedEntryOf = (row: EntryRow, routine: StoredRoutine): StoredEntry => {
     routineName: routineLabelOf(routine),
     period: row.period,
     values,
-    shownValues: shownValuesOf(
-      Option.match(trackerOf(routine), {
-        onNone: () => [],
-        onSome: ({ fields }) => fields,
-      }),
-      values
-    ),
+    shownValues: shownValuesOf(fieldsOfRoutine(routine), values),
     recordState: row.recordState,
     trustLevel: row.trustLevel,
   };
@@ -109,7 +101,7 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
     entry: EntryToLog
   ) {
     const routine = yield* byId(entry.routineId);
-    const tracker = Option.flatMap(routine, trackerOf);
+    const tracker = Option.flatMap(routine, trackerOfRoutine);
     if (Option.isNone(routine) || Option.isNone(tracker)) {
       return Result.fail<readonly string[]>([
         `${entry.routineId} is not a Routine id`,
@@ -197,7 +189,9 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
     request: EntryCorrection
   ) {
     const found = yield* entryWithRoutine(request.entryId);
-    const tracker = Option.flatMap(found, ({ routine }) => trackerOf(routine));
+    const tracker = Option.flatMap(found, ({ routine }) =>
+      trackerOfRoutine(routine)
+    );
     if (Option.isNone(found) || Option.isNone(tracker)) {
       return { _tag: "EntryGone" } satisfies EntryCorrected;
     }
@@ -281,16 +275,6 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
   const confirm = (entryIds: readonly string[]) =>
     database.transaction(() => confirmOnce(entryIds));
 
-  const revisionCount = Effect.fnUntraced(function* revisionCount(
-    entryId: string
-  ) {
-    const rows = yield* database
-      .select({ revisionId: entryRevisions.revisionId })
-      .from(entryRevisions)
-      .where(eq(entryRevisions.entryId, entryId));
-    return rows.length;
-  });
-
   const entriesOf = Effect.fnUntraced(function* entriesOf(query: EntryQuery) {
     const routine = yield* byId(query.routineId);
     if (Option.isNone(routine)) {
@@ -321,7 +305,6 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
     correct,
     deleteEntry,
     confirm,
-    revisionCount,
     entriesOf,
   };
 };

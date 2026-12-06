@@ -13,13 +13,14 @@ import {
 } from "./routine-change.ts";
 import type { RoutineChange } from "./routine-change.ts";
 import { maxRoutineNameCharacters } from "./routine-manifest.ts";
-import { loggedPeriodOf } from "./routine-period.ts";
+import { loggedPeriodOf, PeriodSchema } from "./routine-period.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
 } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
+import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { EntryToLog, StoredEntry } from "./tracker-entries.ts";
 import { fieldTypes, yesOrNoHabitFields } from "./tracker-fields.ts";
@@ -47,10 +48,6 @@ export const ChangeRoutineInput = Schema.Struct({
 });
 
 export type ChangeRoutineCall = typeof ChangeRoutineInput.Type;
-
-const PeriodSchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
-);
 
 const ValuesSchema = Schema.Record(Schema.String, Schema.Json);
 
@@ -143,7 +140,7 @@ export const routineGoneReasonForOwner = "The Routine is gone";
 export const entryGoneReasonForOwner = "The logged entry is gone";
 
 const valuesMessageOf = (op: RoutineOp, problems: readonly string[]) =>
-  `The values do not fit ${op}, so nothing changed: ${problems.join("; ")}. Check the values against the description of ${changeRoutineToolName} and the fields from ${routinesToolName}, and call again. When the Owner's words do not say a required value, ask the Owner one question with ${changeRoutineToolName} calls as Choices, and write nothing before the answer.`;
+  `The values do not fit ${op}, so nothing changed: ${problems.join("; ")}. Check the values against the description of ${changeRoutineToolName} and the fields from ${routinesToolName}, and call again. When the Owner's words do not say a required value, ask the Owner one question with ${changeRoutineToolName} calls as Choices, and write nothing before the answer. When no Routine fits, offer to set one up with a ${changeRoutineToolName} set_up call as a Choice.`;
 
 export const failWith = (op: RoutineOp, problems: readonly string[]) =>
   new ToolFailed({ message: valuesMessageOf(op, problems) });
@@ -265,7 +262,9 @@ const resolveLog = Effect.fnUntraced(function* resolveLog(
   );
   const future = entries.flatMap(({ period }) =>
     period !== undefined && period > today
-      ? [`${period} is after today, ${today}`]
+      ? [
+          `${period} is after today, ${today}; before 04:00 local time today is still the day before, so leave out period for now`,
+        ]
       : []
   );
   if (future.length > 0) {
@@ -294,7 +293,7 @@ const resolveChange = Effect.fnUntraced(function* resolveChange(
     return yield* failWith("change", ["it names no change"]);
   }
   const routine = yield* currentRoutine(services, { routineId, version });
-  const fields = changedFieldsOf(routine.trackers[0]?.fields ?? [], change);
+  const fields = changedFieldsOf(fieldsOfRoutine(routine), change);
   if (Result.isFailure(fields)) {
     return yield* failWith("change", fields.failure);
   }
@@ -304,6 +303,25 @@ const resolveChange = Effect.fnUntraced(function* resolveChange(
     change,
     fields: fields.success,
     timeZone: yield* timeZoneOf(services),
+  } satisfies RoutineTarget;
+});
+
+const resolveHold = Effect.fnUntraced(function* resolveHold(
+  services: RoutineToolServices,
+  values: unknown
+) {
+  const { until, ...versioned } = yield* decoded("hold", HoldValues, values);
+  const today = loggedPeriodOf(
+    yield* DateTime.now,
+    yield* timeZoneOf(services)
+  );
+  if (until < today) {
+    return yield* failWith("hold", [`${until} is before today, ${today}`]);
+  }
+  return {
+    op: "hold",
+    routine: yield* currentRoutine(services, versioned),
+    until,
   } satisfies RoutineTarget;
 });
 
@@ -356,13 +374,7 @@ export const resolveRoutineCall =
         );
       }
       case "hold": {
-        return decoded(op, HoldValues, values).pipe(
-          Effect.flatMap(({ until, ...versioned }) =>
-            currentRoutine(services, versioned).pipe(
-              Effect.map((routine): RoutineTarget => ({ op, routine, until }))
-            )
-          )
-        );
+        return resolveHold(services, values);
       }
       default: {
         return op satisfies never;

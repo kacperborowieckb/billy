@@ -2,8 +2,8 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { addDays, localPeriodOf } from "./routine-period.ts";
-import { listedRoutineOf } from "./routine-presentation.ts";
+import { addDays, localPeriodOf, PeriodSchema } from "./routine-period.ts";
+import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import type { StoredRoutine } from "./routines.ts";
@@ -14,10 +14,6 @@ export const routinesNotReadMessage =
   "The Routines could not be read. Tell the Owner that you could not look at them.";
 
 export const unknownRoutineMessage = `No Routine has this id. Call ${routinesToolName} with op list and use an id that it returns.`;
-
-const PeriodSchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
-);
 
 const RoutinesInput = Schema.Struct({
   op: Schema.Literals(["list", "describe", "entries"]).annotate({
@@ -91,12 +87,7 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
           }
           return {
             includesDrafts: drafts,
-            entries: entries.value.map((entry) => ({
-              entryId: entry.entryId,
-              period: entry.period,
-              values: entry.shownValues,
-              recordState: entry.recordState,
-            })),
+            entries: entries.value.map(entryOutputOf),
           };
         }
         const routine =
