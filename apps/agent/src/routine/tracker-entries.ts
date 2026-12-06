@@ -4,6 +4,7 @@ import { DateTime, Effect, Option, Result } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { numberOfEntry } from "./entry-cells.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
 import {
   checkInAnswers,
@@ -20,6 +21,7 @@ import {
   shownValuesOf,
 } from "./tracker-fields.ts";
 import type { EntryValues } from "./tracker-fields.ts";
+import { workoutDerivedValuesOf } from "./workout-set.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -50,6 +52,7 @@ export interface StoredEntry {
   readonly period: string;
   readonly values: EntryValues;
   readonly shownValues: EntryValues;
+  readonly derivedValues: Readonly<Record<string, string>>;
   readonly recordState: RecordState;
   readonly trustLevel: TrustLevel;
   readonly holdsOutsideText: boolean;
@@ -86,13 +89,18 @@ type EntryRow = typeof trackerEntries.$inferSelect;
 
 const storedEntryOf = (row: EntryRow, routine: StoredRoutine): StoredEntry => {
   const values = decodeEntryValues(row.values);
+  const fields = fieldsOfRoutine(routine);
   return {
     entryId: row.entryId,
     routineId: row.routineId,
     routineName: routineLabelOf(routine),
     period: row.period,
     values,
-    shownValues: shownValuesOf(fieldsOfRoutine(routine), values),
+    shownValues: shownValuesOf(fields, values),
+    derivedValues: workoutDerivedValuesOf(
+      fields,
+      numberOfEntry(fields, values)
+    ),
     recordState: row.recordState,
     trustLevel: row.trustLevel,
     holdsOutsideText:

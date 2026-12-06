@@ -13,11 +13,13 @@ import {
   encodeManifest,
 } from "./routine-manifest.ts";
 import type { RoutineManifest } from "./routine-manifest.ts";
+import { makeRoutineMetrics } from "./routine-metrics.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
 import type { MetricQuery } from "./routine-query.ts";
 import {
   checkInAnswers,
   entryRevisions,
+  queryMisses,
   routines,
   routineVersions,
   trackerEntries,
@@ -264,6 +266,18 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
 
   const deleteRows = Effect.fnUntraced(function* deleteRows(routineId: string) {
     yield* database
+      .update(queryMisses)
+      .set({ trackerId: null })
+      .where(
+        inArray(
+          queryMisses.trackerId,
+          database
+            .select({ trackerId: trackers.trackerId })
+            .from(trackers)
+            .where(eq(trackers.routineId, routineId))
+        )
+      );
+    yield* database
       .delete(entryRevisions)
       .where(eq(entryRevisions.routineId, routineId));
     yield* database
@@ -340,6 +354,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   });
 
   const answers = makeCheckInAnswers(database, byId);
+  const metrics = makeRoutineMetrics(database, byId);
   const entries = makeTrackerEntries(database, byId);
   const { change, setState } = makeRoutineChanges({
     database,
@@ -359,6 +374,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     weekProgress,
     ...answers,
     ...entries,
+    ...metrics,
   };
 });
 

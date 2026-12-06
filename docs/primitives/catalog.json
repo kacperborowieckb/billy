@@ -480,12 +480,13 @@
     {
       "id": "routine",
       "purpose": [
-        "The Routine primitive of decision 0094: a typed composition of repeated personal work, with its Trackers, entries, revisions, Check-in answers, and Metrics, in the Personal Agent SQLite (routines, routine_versions, trackers, tracker_versions, tracker_entries, entry_revisions, check_in_answers).",
+        "The Routine primitive of decision 0094: a typed composition of repeated personal work, with its Trackers, entries, revisions, Check-in answers, and Metrics, in the Personal Agent SQLite (routines, routine_versions, trackers, tracker_versions, tracker_entries, entry_revisions, check_in_answers, query_misses).",
         "The Routines store sets up a daily Routine with its Tracker fields and its CheckIn Schedule in one transaction, makes new Routine and Tracker versions for a change, pauses, holds, and resumes, lists and describes Routines, deletes an unchanged Routine for an undo, and writes one entry for each Routine version and period from a Check-in tap.",
         "The Tracker fields module checks entry values against the closed field types and converts units when read; the entries store logs several entries all or nothing, keeps a revision for each correction, deletes, and confirms drafts.",
         "change_routine ops: set_up, log, correct, delete_entry, confirm (tap only), change, pause, hold, resume. Each op except log is the write class routine_change; log marks its work untrusted and writes drafts in an untrusted run. In an untrusted run code writes the Manifest card as the Owner Summary.",
-        "The query engine computes Metrics from confirmed entries only: the streak of done periods and the count of done periods in a range, with weeks that start on Monday.",
-        "The routines tool (read) lists and describes Routines with their numbers from code and lists entries in the current units, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
+        "The query engine computes Metrics from confirmed entries unless a query asks for drafts: a typed, closed query with filters, a date range, groups by period, field, or the days of another Routine, the aggregates count, sum, average, min, max, last, best, streak, distinct_count, and done_rate, a compare of two periods, and derived fields from + - * / and e1rm. Limits: 10,000 entries read, 50 groups, 1 level of derived fields, 1 query for each call. A query that the language cannot answer records only its miss kind and Tracker id in query_misses.",
+        "The workout set preset (exercise, weight, reps, sets) gives volume and estimated 1RM (Epley) from code in each log result and as derived fields in queries.",
+        "The routines tool (read) lists and describes Routines with their numbers from code and the query grammar, lists entries in the current units, runs one query, and records a question outside the grammar with cannot_compute, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
         "The Owner Context Block lists the Routines with their version and state, so the tool definitions stay the same bytes between Turns."
       ],
       "roots": ["apps/agent/src/routine"],

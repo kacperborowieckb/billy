@@ -109,6 +109,15 @@ const redactActionRuns = Effect.fnUntraced(function* redactActionRunsEffect({
   );
 });
 
+const redactQueryMisses = Effect.fnUntraced(function* redactQueryMissesEffect({
+  rowIds,
+}: TreatedRows) {
+  const { database } = yield* AgentStorage;
+  yield* database.run(
+    sql`UPDATE query_misses SET tracker_id = NULL WHERE ${inRows(rowIds)}`
+  );
+});
+
 type StoreTreatment = (
   rows: TreatedRows
 ) => Effect.Effect<void, unknown, AgentStorage>;
@@ -119,6 +128,7 @@ const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   inbox_events: redactInboxEvents,
   pending_approvals: redactApprovals,
   proposal_action_runs: redactActionRuns,
+  query_misses: redactQueryMisses,
   turn_traces: deleteTraceRows,
   trace_request_parts: deleteRequestParts,
   notes_fts: () => Effect.void,

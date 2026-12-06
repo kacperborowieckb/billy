@@ -20,7 +20,7 @@ export const RoutineNameSchema = Schema.Trim.pipe(
   )
 );
 
-const FieldKeySchema = Schema.String.pipe(
+export const FieldKeySchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,29}$/u))
 );
 
