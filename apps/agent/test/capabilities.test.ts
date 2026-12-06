@@ -50,10 +50,14 @@ describe("Capabilities in the system prompt", () => {
     expect(prompt).toContain("never from your earlier replies");
     expect(prompt).toContain("You cannot open links");
     for (const riskClassRule of [
-      "a tool that the server marks read only is read, a tool that the server marks not destructive is change, and each other tool, also a tool with no hints, is needsApproval.",
-      "The catalog can set a higher or a lower class for a tool. When the definition of a tool changed after the Operator pinned it, the catalog can only raise the class of the hints.",
-      "A call that the catalog marks as a delete, a send to other people, a permission change, or a payment is at least needsApproval.",
-      "A call of the class read runs at once. A call of the class change runs at once in an Owner Turn. A call of the class needsApproval waits for the Owner to approve it.",
+      "A tool with readOnlyHint true is read.",
+      "Each other tool with destructiveHint false is change.",
+      "Each other tool, also a tool with no hints, is needsApproval.",
+      "can set a higher or a lower class for a tool, or for one value of an argument.",
+      "the profile can only raise the class of the annotations.",
+      "A call with a mark is at least needsApproval.",
+      "A needsApproval call waits for the Owner to approve it.",
+      "a call to a service that is not a source waits for the Owner to approve it, also a read call.",
     ]) {
       expect(prompt).toContain(riskClassRule);
     }
