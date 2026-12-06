@@ -74,7 +74,7 @@ export default defineConfig({
           isolate: false,
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
-          setupFiles: ["./test/apply-migrations.ts"],
+          setupFiles: ["./test/fresh-storage-per-file.ts"],
           provide: { directoryMigrations, bindingNames },
           deps: {
             optimizer: {

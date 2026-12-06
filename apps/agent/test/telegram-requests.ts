@@ -109,7 +109,7 @@ export const addOwner = async (telegramUserId: number) => {
   const response = await addOwnerRequest(telegramUserId);
   if (response.status === 409) {
     throw new Error(
-      `Telegram user id ${telegramUserId} already belongs to an Owner. Give each test file its own Telegram user ids.`
+      `Telegram user id ${telegramUserId} already belongs to an Owner of this test file. Give each test its own Telegram user id.`
     );
   }
   const body = await response.json<{ ownerId: string }>();
