@@ -484,6 +484,8 @@ const replaceReadingList = updatePage({
   new_str: `Buy milk\n\nand ${"bread ".repeat(20)}`,
 });
 
+const readingListTitle = "Reading list";
+
 const replaceLineEnd = `"replace_content", text "Buy milk and ${"bread ".repeat(7)}bread..."`;
 
 describe("The Approval line of a Notion page edit", { timeout: 40_000 }, () => {
@@ -492,7 +494,7 @@ describe("The Approval line of a Notion page edit", { timeout: 40_000 }, () => {
 
     expect(shownLine()).toBe(
       waitingLine(
-        `Notion: update page "Reading list": ${replaceLineEnd} (name from Notion)`
+        `Notion: update page "${readingListTitle}": ${replaceLineEnd} (name from Notion)`
       )
     );
     expect(approval.summary).toBe(
@@ -501,8 +503,8 @@ describe("The Approval line of a Notion page edit", { timeout: 40_000 }, () => {
     expect(fakeMcpServer.calls).toEqual([
       { tool: "notion-fetch", arguments: { id: readingList } },
     ]);
-    expect(everyPrompt()).not.toContain("Reading list");
-    expect(await columnsHolding(ownerId, "Reading list")).toEqual([
+    expect(everyPrompt()).not.toContain(readingListTitle);
+    expect(await columnsHolding(ownerId, readingListTitle)).toEqual([
       "pending_approvals.owner_summary",
     ]);
   });

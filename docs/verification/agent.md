@@ -1570,7 +1570,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
   - `find_mcp_tools`
   - a search and a fetch with no Approval (the flow Worker pins the definitions of the fake server)
   - a page create and a text insert that run with no Approval after Auto-review (the flow scripts the reviewer answer `allow`)
-  - a page replace that waits with the template line
+  - a page replace that waits with the template line, and the page title that code read from the fake server in place of the page id, with `(name from Notion)`
   - Details (the file with the full arguments)
   - Approve (one call with the exact arguments, a text insert in the reply Turn that runs after Auto-review, and the answer message)
   - a comment that waits and that the Owner rejects
