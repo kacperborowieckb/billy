@@ -1,0 +1,144 @@
+import { Option } from "effect";
+
+import { quoted } from "../approval/approval-summary.ts";
+import type { RoutineTarget } from "./change-routine-input.ts";
+import { changeLinesOf } from "./routine-change.ts";
+import { periodText } from "./routine-period.ts";
+import type { StoredRoutine } from "./routines.ts";
+import type { StoredEntry } from "./tracker-entries.ts";
+import { fieldDescriptionOf } from "./tracker-fields.ts";
+
+const shownValueText = (value: unknown) => {
+  if (value === true) {
+    return "yes";
+  }
+  if (value === false) {
+    return "no";
+  }
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+};
+
+export const valuesText = (values: Readonly<Record<string, unknown>>) =>
+  Object.entries(values)
+    .map(([key, value]) => `${key} ${shownValueText(value)}`)
+    .join(", ");
+
+export const entryLineOf = (
+  entry: Pick<StoredEntry, "routineName" | "period">
+) => `${entry.routineName}, ${periodText(entry.period)}`;
+
+const routineFieldsOf = (routine: StoredRoutine) =>
+  routine.trackers[0]?.fields ?? [];
+
+const changeLinesOfTarget = ({
+  routine,
+  change,
+  fields,
+}: Extract<RoutineTarget, { readonly op: "change" }>) =>
+  changeLinesOf(
+    {
+      name: routine.name,
+      checkInTime: routine.checkIn.time,
+      fields: routineFieldsOf(routine),
+    },
+    {
+      name: change.name ?? routine.name,
+      checkInTime: change.checkInTime ?? routine.checkIn.time,
+      fields,
+    }
+  );
+
+export const routineCallSummary = (target: RoutineTarget): string => {
+  switch (target.op) {
+    case "set_up": {
+      return `Set up the Routine ${quoted(target.name)} with a daily check-in at ${target.checkInTime}`;
+    }
+    case "log": {
+      return `Log ${target.entries
+        .map((entry) => `${entryLineOf(entry)}: ${valuesText(entry.values)}`)
+        .join("; ")}`;
+    }
+    case "correct": {
+      return `Correct ${entryLineOf(target.entry)}: ${valuesText(target.values)}`;
+    }
+    case "delete_entry": {
+      return `Delete the entry ${entryLineOf(target.entry)}: ${valuesText(target.entry.shownValues)}`;
+    }
+    case "confirm": {
+      return `Log ${target.entries
+        .map(
+          (entry) => `${entryLineOf(entry)}: ${valuesText(entry.shownValues)}`
+        )
+        .join("; ")}`;
+    }
+    case "change": {
+      return `Change the Routine ${quoted(target.routine.name)}: ${changeLinesOfTarget(target).join("; ")}`;
+    }
+    case "pause": {
+      return `Pause the Routine ${quoted(target.routine.name)}`;
+    }
+    case "hold": {
+      return `Hold the Routine ${quoted(target.routine.name)} until ${periodText(target.until)}`;
+    }
+    case "resume": {
+      return `Resume the Routine ${quoted(target.routine.name)}`;
+    }
+    default: {
+      return target satisfies never;
+    }
+  }
+};
+
+const cardHeading = "Routine card. Nothing changes before your tap.";
+
+const reachLine =
+  "Reaches: only your Routine records. No Connection, sends only to you, check-ins make no model call.";
+
+const versionLine = (routine: StoredRoutine, next: string) =>
+  `Routine ${quoted(routine.name)}, version ${routine.version}${next}`;
+
+const cardBodyOf = (
+  target: RoutineTarget
+): Option.Option<readonly string[]> => {
+  switch (target.op) {
+    case "set_up": {
+      return Option.some([
+        `New Routine ${quoted(target.name)}, version 1`,
+        `Tracker: ${target.fields.map(fieldDescriptionOf).join(", ")}`,
+        `Check-in: daily ${target.checkInTime}, a message to you with buttons`,
+      ]);
+    }
+    case "change": {
+      return Option.some([
+        versionLine(target.routine, ` to ${target.routine.version + 1}`),
+        ...changeLinesOfTarget(target),
+      ]);
+    }
+    case "pause": {
+      return Option.some([
+        versionLine(target.routine, ": pause"),
+        "No check-ins until you resume it.",
+      ]);
+    }
+    case "hold": {
+      return Option.some([
+        versionLine(target.routine, `: hold until ${periodText(target.until)}`),
+        "No check-ins until then.",
+      ]);
+    }
+    case "resume": {
+      return Option.some([
+        versionLine(target.routine, ": resume"),
+        `Check-ins start again, daily ${target.routine.checkIn.time}.`,
+      ]);
+    }
+    default: {
+      return Option.none();
+    }
+  }
+};
+
+export const routineCardOf = (target: RoutineTarget) =>
+  Option.map(cardBodyOf(target), (body) =>
+    [cardHeading, ...body, reachLine].join("\n")
+  );

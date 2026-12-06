@@ -131,6 +131,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   }
   const ownerSummary = yield* tool
     .ownerSummaryOf(input, {
+      trustLevel,
       mayReachDestinations: !sendsUntrustedDataElsewhere({
         tool,
         input,

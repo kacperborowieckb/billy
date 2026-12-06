@@ -61,6 +61,17 @@ export const checkInPeriodOf = (
     : period;
 };
 
+const dayStartHour = 4;
+
+export const loggedPeriodOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => {
+  const period = localPeriodOf(instant, timeZone);
+  const { hour } = DateTime.toParts(DateTime.setZone(instant, timeZone));
+  return hour < dayStartHour ? addDays(period, -1) : period;
+};
+
 const mondayIndex = 1;
 
 export const weekStartOf = (period: string) => {

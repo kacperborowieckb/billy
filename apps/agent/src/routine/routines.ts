@@ -1,37 +1,42 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { makeCheckInAnswers } from "./check-in-answers.ts";
+import { makeRoutineChanges } from "./routine-changes.ts";
 import {
   decodeDoneValues,
-  RoutineManifestJsonSchema,
-  TrackerFieldsJsonSchema,
-  yesOrNoHabitFields,
+  decodeManifest,
+  encodeManifest,
 } from "./routine-manifest.ts";
-import type { RoutineManifest, TrackerField } from "./routine-manifest.ts";
+import type { RoutineManifest } from "./routine-manifest.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
 import type { MetricQuery } from "./routine-query.ts";
 import {
   checkInAnswers,
+  entryRevisions,
   routines,
   routineVersions,
   trackerEntries,
   trackers,
   trackerVersions,
 } from "./routine-schema.ts";
-
-const encodeManifest = Schema.encodeSync(RoutineManifestJsonSchema);
-const decodeManifest = Schema.decodeUnknownSync(RoutineManifestJsonSchema);
-const encodeFields = Schema.encodeSync(TrackerFieldsJsonSchema);
-const decodeFields = Schema.decodeUnknownSync(TrackerFieldsJsonSchema);
+import type { RoutineState } from "./routine-values.ts";
+import { makeTrackerEntries } from "./tracker-entries.ts";
+import {
+  decodeFields,
+  encodeFields,
+  yesOrNoHabitFields,
+} from "./tracker-fields.ts";
+import type { TrackerField } from "./tracker-fields.ts";
 
 export interface RoutineSetUpRequest {
   readonly name: string;
   readonly checkInTime: string;
+  readonly fields?: readonly TrackerField[] | undefined;
   readonly timeZone: DateTime.TimeZone.Named;
   readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
@@ -48,6 +53,8 @@ export interface StoredRoutine {
   readonly routineId: string;
   readonly name: string;
   readonly version: number;
+  readonly state: RoutineState;
+  readonly heldUntil: string | undefined;
   readonly trustLevel: TrustLevel;
   readonly changedAt: string;
   readonly checkIn: RoutineManifest["checkIn"];
@@ -120,6 +127,8 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       routineId: row.routineId,
       name: row.name,
       version: row.currentVersion,
+      state: row.state,
+      heldUntil: row.heldUntil ?? undefined,
       trustLevel: row.trustLevel,
       changedAt: row.changedAt,
       checkIn: manifest.checkIn,
@@ -137,11 +146,10 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       : Option.some(yield* storedOf(row));
   });
 
-  const listActive = Effect.gen(function* listActiveEffect() {
+  const list = Effect.gen(function* listEffect() {
     const rows = yield* database
       .select()
       .from(routines)
-      .where(eq(routines.state, "active"))
       .orderBy(asc(routines.createdAt), asc(routines.routineId));
     return yield* Effect.forEach(rows, storedOf);
   });
@@ -149,6 +157,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   const setUpOnce = Effect.fnUntraced(function* setUpOnce({
     name,
     checkInTime,
+    fields = yesOrNoHabitFields,
     timeZone,
     trustLevel,
     sourceEventId,
@@ -210,7 +219,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       trackerId,
       routineId,
       version: 1,
-      fields: encodeFields(yesOrNoHabitFields),
+      fields: encodeFields(fields),
       createdAt: nowText,
     });
     const stored = yield* byId(routineId);
@@ -254,6 +263,9 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   );
 
   const deleteRows = Effect.fnUntraced(function* deleteRows(routineId: string) {
+    yield* database
+      .delete(entryRevisions)
+      .where(eq(entryRevisions.routineId, routineId));
     yield* database
       .delete(checkInAnswers)
       .where(eq(checkInAnswers.routineId, routineId));
@@ -328,16 +340,25 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   });
 
   const answers = makeCheckInAnswers(database, byId);
+  const entries = makeTrackerEntries(database, byId);
+  const { change, setState } = makeRoutineChanges({
+    database,
+    schedules,
+    byId,
+  });
 
   return {
     byId,
-    listActive,
+    list,
     setUp,
+    change,
+    setState,
     isUnchangedSinceSetUp,
     deleteIfUnchanged,
     runMetric,
     weekProgress,
     ...answers,
+    ...entries,
   };
 });
 

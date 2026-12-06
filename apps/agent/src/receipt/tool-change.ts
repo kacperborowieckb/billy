@@ -14,6 +14,8 @@ export type ChangeWords =
   | "new Schedule"
   | "change to a Schedule"
   | "new Routine"
+  | "change to a Routine"
+  | "Routine log"
   | "check-in answer"
   | "undo of a change"
   | "change in a connected service"

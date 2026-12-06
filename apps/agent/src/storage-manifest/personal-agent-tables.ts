@@ -107,11 +107,17 @@ const applicationTables: readonly StorageEntry[] = [
   }),
   personalAgentTable("tracker_versions", {
     scope: perOwnerObject,
-    content: noOwnerContent("Field keys and types that code writes"),
+    content: ownerContent("fields"),
     forget: deleteRows("routine_id", "tracker_id"),
     export: exportRows,
   }),
   personalAgentTable("tracker_entries", {
+    scope: perOwnerObject,
+    content: ownerContent("values"),
+    forget: deleteRows("routine_id", "tracker_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("entry_revisions", {
     scope: perOwnerObject,
     content: ownerContent("values"),
     forget: deleteRows("routine_id", "tracker_id"),

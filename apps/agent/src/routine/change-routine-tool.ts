@@ -1,51 +1,58 @@
+import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
-import { quoted } from "../approval/approval-summary.ts";
+import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
-import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
-import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import { maxRoutineNameCharacters } from "./routine-manifest.ts";
+import type {
+  ChangeResult,
+  SavedItem,
+  ToolChange,
+} from "../receipt/tool-change.ts";
+import {
+  ChangeRoutineInput,
+  entryGoneReasonForOwner,
+  failWith,
+  noTimeZoneForRoutineMessage,
+  resolveRoutineCall,
+  routineGoneReasonForOwner,
+  routineNotChangedMessage,
+  staleRoutineReasonForOwner,
+} from "./change-routine-input.ts";
+import type {
+  ChangeRoutineCall,
+  RoutineOp,
+  RoutineTarget,
+} from "./change-routine-input.ts";
+import { routineCallSummary, routineCardOf } from "./routine-card.ts";
+import type { CurrentRoutine } from "./routine-changes.ts";
+import { listedRoutineOf } from "./routine-presentation.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
+import type { StoredEntry } from "./tracker-entries.ts";
 
-export { changeRoutineToolName };
+export {
+  changeRoutineToolName,
+  noTimeZoneForRoutineMessage,
+  routineNotChangedMessage,
+};
 
-export const routineNotSetUpMessage =
-  "The Routine was not set up. Tell the Owner that you could not set it up.";
+export const confirmOnlyFromTapMessage =
+  'confirm runs only from a tap of a "Log this?" Choice. Offer the drafts with a Proposal instead.';
 
-export const noTimeZoneForRoutineMessage = `The time zone of the Owner is not known, so no Routine was set up. Ask the Owner where they live or for their time zone, call ${setTimeZoneToolName}, and then set up the Routine.`;
-
-const routineOps = ["set_up"] as const;
-
-const ChangeRoutineInput = Schema.Struct({
-  op: Schema.Literals(routineOps).annotate({
-    description:
-      "set_up: make a new Routine with one yes or no Tracker and a daily check-in.",
-  }),
-  values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `The values of the op. set_up: {"name": the habit in a few words, at most ${maxRoutineNameCharacters} characters, "checkInTime": the local time of the daily check-in as HH:mm}.`,
-  }),
-});
-
-type ChangeRoutineCall = typeof ChangeRoutineInput.Type;
-
-const SetUpValues = Schema.Struct({
-  name: Schema.Trim.pipe(
-    Schema.check(
-      Schema.isMinLength(1),
-      Schema.isMaxLength(maxRoutineNameCharacters)
-    )
-  ),
-  checkInTime: LocalClockTimeSchema,
-});
-
-const decodeSetUpValues = Schema.decodeUnknownOption(SetUpValues);
-
-export const setUpValuesMessage = `The values do not fit set_up, so no Routine was set up. Give {"name": a short name of at most ${maxRoutineNameCharacters} characters, "checkInTime": "HH:mm"} and call ${changeRoutineToolName} again.`;
+const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
+  "set_up",
+  "correct",
+  "delete_entry",
+  "confirm",
+  "change",
+  "pause",
+  "hold",
+  "resume",
+]);
 
 const SetUpOutput = Schema.Struct({
   routineId: Schema.String,
@@ -75,73 +82,300 @@ const changeResultOf = (output: unknown): ChangeResult =>
     ? "listed_as_saved"
     : changeResultOfRun(output);
 
-const resolveCall = ({ ownerTimeZone }: RoutineToolServices) =>
-  Effect.fnUntraced(function* resolveCallEffect({ values }: ChangeRoutineCall) {
-    const setUp = decodeSetUpValues(values);
-    if (Option.isNone(setUp)) {
-      return yield* new ToolFailed({ message: setUpValuesMessage });
-    }
-    const timeZone = yield* ownerTimeZone;
-    if (Option.isNone(timeZone)) {
-      return yield* new ToolFailed({ message: noTimeZoneForRoutineMessage });
-    }
-    return { ...setUp.value, timeZone: timeZone.value };
+const changeOfCall = ({ op }: ChangeRoutineCall): ToolChange => {
+  if (op === "set_up") {
+    return changing("new Routine");
+  }
+  return op === "log" || op === "confirm"
+    ? changing("Routine log")
+    : changing("change to a Routine");
+};
+
+const draftsNextStep = (entries: readonly StoredEntry[]) =>
+  `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
+
+const entryOutputOf = (entry: StoredEntry) => ({
+  entryId: entry.entryId,
+  routineId: entry.routineId,
+  routine: entry.routineName,
+  period: entry.period,
+  values: entry.shownValues,
+  recordState: entry.recordState,
+});
+
+const sourceOfLog = ({ markedUntrusted, ownerApproval }: WorkCall) => {
+  if (ownerApproval !== undefined) {
+    return {
+      recordState: "confirmed",
+      trustLevel: ownerApproval.questionTurn.trustLevel,
+    } as const;
+  }
+  return markedUntrusted
+    ? ({ recordState: "draft", trustLevel: "untrusted" } as const)
+    : ({ recordState: "confirmed", trustLevel: "owner" } as const);
+};
+
+const notCurrentFailure = (
+  current: Exclude<CurrentRoutine, { readonly _tag: "Current" }>
+) =>
+  new ToolFailed({
+    message: routineNotChangedMessage,
+    reasonForOwner:
+      current._tag === "RoutineGone"
+        ? routineGoneReasonForOwner
+        : staleRoutineReasonForOwner,
   });
+
+const refusedFailure = (problems: readonly string[]) =>
+  new ToolFailed({
+    message: `${routineNotChangedMessage} ${problems.join("; ")}`,
+  });
+
+const entryGoneFailure = () =>
+  new ToolFailed({
+    message: routineNotChangedMessage,
+    reasonForOwner: entryGoneReasonForOwner,
+  });
+
+const routineOutputOf = listedRoutineOf;
+
+const workOf = (services: RoutineToolServices, eventId: string) => {
+  const { routines, undos } = services;
+
+  const setUp = Effect.fnUntraced(function* setUp(
+    target: Extract<RoutineTarget, { readonly op: "set_up" }>,
+    { toolCallId, ownerApproval }: WorkCall
+  ) {
+    const { routine, alreadySet } = yield* routines.setUp({
+      ...target,
+      trustLevel: ownerApproval?.questionTurn.trustLevel ?? "owner",
+      sourceEventId: eventId,
+    });
+    if (!alreadySet) {
+      yield* undos
+        .record({
+          eventId,
+          toolCallId,
+          inverse: {
+            _tag: "DeleteRoutine",
+            routineId: routine.routineId,
+            changedAt: routine.changedAt,
+          },
+        })
+        .pipe(Effect.orDie);
+    }
+    return {
+      routineId: routine.routineId,
+      name: routine.name,
+      checkInTime: routine.checkIn.time,
+      alreadySet,
+    };
+  });
+
+  const progressOf = Effect.fnUntraced(function* progressOf(
+    entry: StoredEntry
+  ) {
+    const routine = yield* routines.byId(entry.routineId);
+    const tracker = Option.flatMap(routine, ({ trackers }) =>
+      Option.fromNullishOr(trackers[0])
+    );
+    if (Option.isNone(tracker)) {
+      return {};
+    }
+    return yield* routines.weekProgress(tracker.value.trackerId, entry.period);
+  });
+
+  const log = Effect.fnUntraced(function* log(
+    target: Extract<RoutineTarget, { readonly op: "log" }>,
+    call: WorkCall
+  ) {
+    const logged = yield* routines.log({
+      entries: target.entries,
+      ...sourceOfLog(call),
+      origin: "words",
+      sourceEventId: eventId,
+    });
+    if (logged._tag === "Refused") {
+      return yield* failWith("log", logged.problems);
+    }
+    const drafts = logged.entries.filter(
+      ({ recordState }) => recordState === "draft"
+    );
+    const confirmed = logged.entries.filter(
+      ({ recordState }) => recordState === "confirmed"
+    );
+    return {
+      logged: yield* Effect.forEach(confirmed, (entry) =>
+        progressOf(entry).pipe(
+          Effect.map((progress) => ({ ...entryOutputOf(entry), ...progress }))
+        )
+      ),
+      drafts: drafts.map(entryOutputOf),
+      ...(drafts.length === 0 ? {} : { next: draftsNextStep(drafts) }),
+    };
+  });
+
+  const correct = Effect.fnUntraced(function* correct(
+    target: Extract<RoutineTarget, { readonly op: "correct" }>
+  ) {
+    const corrected = yield* routines.correct({
+      entryId: target.entry.entryId,
+      values: target.values,
+      sourceEventId: eventId,
+    });
+    switch (corrected._tag) {
+      case "EntryGone": {
+        return yield* entryGoneFailure();
+      }
+      case "Refused": {
+        return yield* refusedFailure(corrected.problems);
+      }
+      case "Corrected": {
+        return {
+          corrected: entryOutputOf(corrected.entry),
+          earlierValues: corrected.before.shownValues,
+        };
+      }
+      default: {
+        return corrected satisfies never;
+      }
+    }
+  });
+
+  const deleteEntry = Effect.fnUntraced(function* deleteEntry(
+    target: Extract<RoutineTarget, { readonly op: "delete_entry" }>
+  ) {
+    const deleted = yield* routines.deleteEntry(target.entry.entryId);
+    if (Option.isNone(deleted)) {
+      return yield* entryGoneFailure();
+    }
+    return { deleted: entryOutputOf(deleted.value) };
+  });
+
+  const confirm = Effect.fnUntraced(function* confirm(
+    target: Extract<RoutineTarget, { readonly op: "confirm" }>,
+    { ownerApproval }: WorkCall
+  ) {
+    if (ownerApproval === undefined) {
+      return yield* new ToolFailed({ message: confirmOnlyFromTapMessage });
+    }
+    const confirmed = yield* routines.confirm(
+      target.entries.map(({ entryId }) => entryId)
+    );
+    return { confirmed: confirmed.map(entryOutputOf) };
+  });
+
+  const change = Effect.fnUntraced(function* change(
+    target: Extract<RoutineTarget, { readonly op: "change" }>
+  ) {
+    const changed = yield* routines.change({
+      routineId: target.routine.routineId,
+      expectedVersion: target.routine.version,
+      change: target.change,
+      timeZone: target.timeZone,
+      sourceEventId: eventId,
+    });
+    switch (changed._tag) {
+      case "RoutineGone":
+      case "StaleVersion": {
+        return yield* notCurrentFailure(changed);
+      }
+      case "Refused": {
+        return yield* refusedFailure(changed.problems);
+      }
+      case "Changed": {
+        return { changed: routineOutputOf(changed.routine) };
+      }
+      default: {
+        return changed satisfies never;
+      }
+    }
+  });
+
+  const setState = Effect.fnUntraced(function* setState(
+    target: Extract<RoutineTarget, { readonly op: "pause" | "hold" | "resume" }>
+  ) {
+    const set = yield* routines.setState({
+      routineId: target.routine.routineId,
+      expectedVersion: target.routine.version,
+      next:
+        target.op === "hold"
+          ? { state: "held", until: target.until }
+          : { state: target.op === "pause" ? "paused" : "active" },
+    });
+    if (set._tag !== "StateSet") {
+      return yield* notCurrentFailure(set);
+    }
+    return { changed: routineOutputOf(set.routine) };
+  });
+
+  return (
+    target: RoutineTarget,
+    call: WorkCall
+  ): Effect.Effect<JSONValue, unknown> => {
+    switch (target.op) {
+      case "set_up": {
+        return setUp(target, call);
+      }
+      case "log": {
+        return log(target, call);
+      }
+      case "correct": {
+        return correct(target);
+      }
+      case "delete_entry": {
+        return deleteEntry(target);
+      }
+      case "confirm": {
+        return confirm(target, call);
+      }
+      case "change": {
+        return change(target);
+      }
+      case "pause":
+      case "hold":
+      case "resume": {
+        return setState(target);
+      }
+      default: {
+        return target satisfies never;
+      }
+    }
+  };
+};
 
 export const changeRoutineTool = (
   services: RoutineToolServices,
   eventId: string
 ) => {
-  const { routines, undos, progress, redactor } = services;
+  const { progress, redactor } = services;
+  const resolve = resolveRoutineCall(services);
   return recordedTool(
     { eventId, progress, redactor },
     {
       name: changeRoutineToolName,
       riskClass: "change",
-      change: changing("new Routine"),
-      resolve: resolveCall(services),
-      approvalSummary: ({ name, checkInTime }) =>
-        `Set up the Routine ${quoted(name)} with a daily check-in at ${checkInTime}`,
-      undoable: () => true,
-      changesRoutine: () => true,
+      change: changeOfCall,
+      resolve,
+      approvalSummary: routineCallSummary,
+      ownerSummaryOf: (input, { trustLevel }) =>
+        trustLevel === "owner"
+          ? Effect.succeedNone
+          : resolve(input).pipe(
+              Effect.map(routineCardOf),
+              Effect.orElseSucceed(() => Option.none<string>())
+            ),
+      undoable: ({ op }) => op === "set_up",
+      changesRoutine: ({ op }) => routineChangeOps.has(op),
+      marksItsWorkUntrusted: ({ op }) => op === "log",
       createsNew: true,
       savedItemsOf,
       changeResultOf,
       description:
-        'Set up a Routine for repeated personal work, such as a daily habit. Use it when the Owner asks for help with a habit in their own words, for example "help me read 20 minutes a day". Guess a good check-in time when the Owner gives none, usually 21:00, and ask nothing more. Code makes a yes or no Tracker and a daily check-in that code sends with Done and Skip buttons, with no message of yours. Code adds a Receipt line under your message, so do not repeat it; the Owner can undo it in words. Say what you set up only after it succeeded.',
+        'Set up, log, and change the Routines of the Owner, from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. Code adds a Receipt line for a setup; do not repeat it. Say what you did only after it succeeded.',
       inputSchema: ChangeRoutineInput,
-      failureMessage: routineNotSetUpMessage,
-      work: Effect.fnUntraced(function* setUpRoutineEffect(
-        { name, checkInTime, timeZone },
-        { toolCallId, ownerApproval }
-      ) {
-        const { routine, alreadySet } = yield* routines.setUp({
-          name,
-          checkInTime,
-          timeZone,
-          trustLevel: ownerApproval?.questionTurn.trustLevel ?? "owner",
-          sourceEventId: eventId,
-        });
-        if (!alreadySet) {
-          yield* undos
-            .record({
-              eventId,
-              toolCallId,
-              inverse: {
-                _tag: "DeleteRoutine",
-                routineId: routine.routineId,
-                changedAt: routine.changedAt,
-              },
-            })
-            .pipe(Effect.orDie);
-        }
-        return {
-          routineId: routine.routineId,
-          name: routine.name,
-          checkInTime: routine.checkIn.time,
-          alreadySet,
-        };
-      }),
+      failureMessage: routineNotChangedMessage,
+      work: workOf(services, eventId),
     }
   );
 };

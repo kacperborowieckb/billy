@@ -17,6 +17,7 @@ import {
 import type { CheckInAnswerCall } from "../routine/answer-check-in-tool.ts";
 import { checkInPeriodOf, periodText } from "../routine/routine-period.ts";
 import { routineLabelOf } from "../routine/routine-presentation.ts";
+import { isPausedOn } from "../routine/routine-state.ts";
 import { Routines } from "../routine/routines.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import type { CheckIn } from "../schedule/schedule-action.ts";
@@ -169,11 +170,12 @@ export const deliverCheckIn = Effect.fnUntraced(function* deliverCheckIn(
     schedule.repeat.timeZone
   );
   if (
-    yield* routines.isAnswered(
+    isPausedOn(routine.value, period) ||
+    (yield* routines.isAnswered(
       routine.value.routineId,
       routine.value.version,
       period
-    )
+    ))
   ) {
     return yield* endWithoutSend(event);
   }

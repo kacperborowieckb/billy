@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   check,
   index,
@@ -22,6 +23,7 @@ export const routines = sqliteTable(
     routineId: text("routine_id").primaryKey(),
     name: text("name").notNull(),
     state: text("state", { enum: routineStates }).notNull(),
+    heldUntil: text("held_until"),
     currentVersion: integer("current_version").notNull(),
     origin: text("origin", { enum: routineOrigins }).notNull(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
@@ -31,6 +33,10 @@ export const routines = sqliteTable(
   },
   (table) => [
     check("routines_state_check", valueIn(table.state, routineStates)),
+    check(
+      "routines_held_until_check",
+      sql`(${table.state} = 'held') = (${table.heldUntil} IS NOT NULL)`
+    ),
     check("routines_origin_check", valueIn(table.origin, routineOrigins)),
     check("routines_trust_level_check", valueIn(table.trustLevel, trustLevels)),
   ]
@@ -116,4 +122,18 @@ export const checkInAnswers = sqliteTable(
       columns: [table.routineId, table.routineVersion, table.period],
     }),
   ]
+);
+
+export const entryRevisions = sqliteTable(
+  "entry_revisions",
+  {
+    revisionId: text("revision_id").primaryKey(),
+    entryId: text("entry_id").notNull(),
+    routineId: text("routine_id").notNull(),
+    trackerId: text("tracker_id").notNull(),
+    values: text("values").notNull(),
+    sourceEventId: text("source_event_id").notNull(),
+    revisedAt: text("revised_at").notNull(),
+  },
+  (table) => [index("entry_revisions_entry").on(table.entryId)]
 );

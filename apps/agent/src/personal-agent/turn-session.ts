@@ -98,7 +98,7 @@ const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   const connections = yield* McpConnections;
   return ownerContextBlock({
     identity,
-    routines: yield* (yield* Routines).listActive,
+    routines: yield* (yield* Routines).list,
     profile: yield* profile.read,
     timeZone: yield* ownerTimeZone(behavior),
     mcpConnections: {

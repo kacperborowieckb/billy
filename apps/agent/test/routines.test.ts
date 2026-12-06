@@ -1,4 +1,3 @@
-import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,188 +6,31 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
-import { localPeriodOf, periodText } from "../src/routine/routine-period.ts";
+import { periodText } from "../src/routine/routine-period.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { agentOf, press, say } from "./mcp-approval-flow.ts";
+import { press, say } from "./mcp-approval-flow.ts";
+import {
+  checkInPeriod,
+  checkInScheduleOf,
+  checkInStateOf,
+  countOf,
+  dayBefore,
+  entriesOf,
+  fireCheckIn,
+  inAgent,
+  lastSentText,
+  localClockMinutesAgo,
+  longWait,
+  ownerWithRoutine,
+  routineName,
+  seedDoneDays,
+  setQuietHours,
+  sqlIn,
+  tapChoice,
+  timeZone,
+} from "./routine-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const timeZone = "Europe/Warsaw";
-const routineName = "Read 20 minutes";
-
-const zone = DateTime.zoneMakeNamedUnsafe(timeZone);
-
-const localClockMinutesAgo = (minutes: number) => {
-  const { hour, minute } = DateTime.toParts(
-    DateTime.setZone(DateTime.subtract(DateTime.nowUnsafe(), { minutes }), zone)
-  );
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-};
-
-const checkInPeriod = () =>
-  localPeriodOf(DateTime.subtract(DateTime.nowUnsafe(), { minutes: 1 }), zone);
-
-const longWait = { timeout: 10_000 };
-
-const sqlIn = async <Row extends Record<string, SqlStorageValue>>(
-  ownerId: string,
-  query: string,
-  ...bindings: SqlStorageValue[]
-) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql.exec<Row>(query, ...bindings).toArray()
-  );
-
-const inAgent = async <A, E>(
-  ownerId: string,
-  effect: Effect.Effect<A, E, OwnerPreferences>
-) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(effect)
-  );
-
-const setQuietHours = (ownerId: string, start: string, end: string) =>
-  inAgent(
-    ownerId,
-    OwnerPreferences.pipe(
-      Effect.flatMap((preferences) =>
-        preferences.setQuietHours(
-          { start, end },
-          defaultBehaviorConfig.quietHours,
-          "test-setup"
-        )
-      )
-    )
-  );
-
-const lastSentText = () => fakeTelegram.sent.at(-1)?.body.text ?? "";
-
-const ownerWithRoutine = async (userId: number) => {
-  const ownerId = await addOwner(userId);
-  scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone } },
-    { say: "Done" },
-  ]);
-  await say(userId, "I live in Warsaw", 0);
-  await setQuietHours(
-    ownerId,
-    localClockMinutesAgo(-120),
-    localClockMinutesAgo(-180)
-  );
-  scriptModel([
-    {
-      callTool: changeRoutineToolName,
-      input: {
-        op: "set_up",
-        values: { name: routineName, checkInTime: localClockMinutesAgo(1) },
-      },
-    },
-    { say: "I set it up." },
-  ]);
-  await say(userId, "help me read 20 minutes a day", fakeTelegram.sent.length);
-  return ownerId;
-};
-
-const countOf = async (ownerId: string, table: string) => {
-  const [row] = await sqlIn<{ total: number }>(
-    ownerId,
-    `SELECT count(*) AS total FROM ${table}`
-  );
-  return row?.total ?? 0;
-};
-
-const checkInStateOf = async (ownerId: string) => {
-  const schedule = await checkInScheduleOf(ownerId);
-  return schedule?.state;
-};
-
-const checkInScheduleOf = async (ownerId: string) => {
-  const [row] = await sqlIn<{
-    schedule_id: string;
-    state: string;
-    next_due_at: string;
-  }>(
-    ownerId,
-    "SELECT schedule_id, state, next_due_at FROM schedules WHERE action = 'check_in'"
-  );
-  return row;
-};
-
-const secondsAgo = (seconds: number) =>
-  DateTime.formatIso(DateTime.subtract(DateTime.nowUnsafe(), { seconds }));
-
-const fireCheckIn = async (ownerId: string) => {
-  await sqlIn(
-    ownerId,
-    "UPDATE schedules SET next_due_at = ? WHERE action = 'check_in'",
-    secondsAgo(5)
-  );
-  await runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.fireDueSchedules()
-  );
-  await vi.waitFor(
-    async () =>
-      expect(
-        await sqlIn(
-          ownerId,
-          "SELECT event_id FROM inbox_events WHERE kind = 'ScheduleFired' AND state = 'pending'"
-        )
-      ).toEqual([]),
-    longWait
-  );
-};
-
-const checkInApprovalOf = async (ownerId: string) => {
-  const [row] = await sqlIn<{
-    pending_approval_id: string;
-    channel_message_id: string | null;
-    state: string;
-  }>(
-    ownerId,
-    "SELECT pending_approval_id, channel_message_id, state FROM pending_approvals WHERE kind = 'choice_proposal' ORDER BY position DESC LIMIT 1"
-  );
-  return row;
-};
-
-const tapChoice = async (userId: number, ownerId: string, choice: number) => {
-  const approval = await checkInApprovalOf(ownerId);
-  await press(
-    userId,
-    `choose${choice}:${approval?.pending_approval_id ?? ""}`,
-    Number(approval?.channel_message_id)
-  );
-};
-
-const entriesOf = (ownerId: string) =>
-  sqlIn<{ period: string; values: string; record_state: string }>(
-    ownerId,
-    'SELECT period, "values", record_state FROM tracker_entries ORDER BY period'
-  );
-
-const seedDoneDays = async (ownerId: string, periods: readonly string[]) => {
-  const [routine] = await sqlIn<{ routine_id: string; tracker_id: string }>(
-    ownerId,
-    "SELECT routine_id, tracker_id FROM trackers"
-  );
-  await Promise.all(
-    periods.map((period) =>
-      sqlIn(
-        ownerId,
-        "INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, \"values\", origin, record_state, trust_level, source_event_id, created_at) VALUES (?, ?, ?, 1, ?, '{\"done\":true}', 'check_in', 'confirmed', 'owner', 'seed', ?)",
-        `seed-${period}`,
-        routine?.routine_id ?? "",
-        routine?.tracker_id ?? "",
-        period,
-        secondsAgo(60)
-      )
-    )
-  );
-};
-
-const dayBefore = (period: string, days: number) =>
-  DateTime.formatIsoDate(
-    DateTime.subtract(DateTime.makeUnsafe(`${period}T00:00:00Z`), { days })
-  );
 
 beforeEach(() => {
   resetFakes();
@@ -217,7 +59,7 @@ describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
     await say(userId, "hi", fakeTelegram.sent.length);
 
     const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
-    expect(prompt).toContain("The active Routines of the Owner");
+    expect(prompt).toContain("The Routines of the Owner");
     expect(prompt).toContain(routineName);
   });
 
