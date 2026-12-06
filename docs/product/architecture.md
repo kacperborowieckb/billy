@@ -40,7 +40,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Helpers | Durable workflows for long work. | Later |
 | Approval | Risk Class, Trust Level, the gate, Auto-review of `change` calls ([0039](../decisions/archive/0039-auto-review.md)), Pending Approvals, and Owner approval in the Channel. | MVP |
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
-| Habits | Repeated personal work from general primitives. The design is not decided ([#187](https://github.com/kacperborowieckb/billy/issues/187)). | MVP |
+| Routines | Repeated personal work: Routines, Trackers, Metrics (typed queries that code runs), Check-ins, and coaching signals in the Personal Agent ([0094](../decisions/0094-routines-trackers-and-coaching.md)). | MVP |
 | Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |
 | Mobile Channel | The iOS app as a second Channel next to Telegram for the same Owner. It has pairing, a WebSocket on the Personal Agent, the Display transcript, and push ([0092](../decisions/0092-mobile-channel.md)). The same functions as Telegram. | Phase 1, started |
 | Platform | Accounts, billing, open Registration, managed Model Credentials. | Later |
@@ -68,7 +68,7 @@ See [decision 0003](../decisions/0003-runtime-and-model-stack.md).
 A fork extends the agent through these interfaces, each one an Effect Layer:
 
 - **Channel:** receive and send.
-- **Skill:** tools, prompts, and an optional Schedule.
+- **Skill:** tools, prompts, and an optional Schedule. Not built; a Routine is not a Skill ([0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - **Behavior Config:** Quiet Hours, Budgets, proactivity limits.
 
 ## Workspace layout
