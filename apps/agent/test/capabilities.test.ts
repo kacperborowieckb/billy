@@ -49,9 +49,15 @@ describe("Capabilities in the system prompt", () => {
     }
     expect(prompt).toContain("never from your earlier replies");
     expect(prompt).toContain("You cannot open links");
-    expect(prompt).toContain(
-      "a tool that the catalog does not list, a tool whose definition is not pinned, and a tool that the server marks destructive wait for the Owner to approve them"
-    );
+    for (const riskClassRule of [
+      "a tool that the server marks read only is read, a tool that the server marks not destructive is change, and each other tool, also a tool with no hints, is needsApproval.",
+      "The catalog can set a higher or a lower class for a tool. When the definition of a tool changed after the Operator pinned it, the catalog can only raise the class of the hints.",
+      "A call that the catalog marks as a delete, a send to other people, a permission change, or a payment is at least needsApproval.",
+      "A call of the class read runs at once. A call of the class change runs at once in an Owner Turn. A call of the class needsApproval waits for the Owner to approve it.",
+    ]) {
+      expect(prompt).toContain(riskClassRule);
+    }
+    expect(prompt).not.toContain("a tool whose definition is not pinned");
     expect(prompt).not.toContain("Only reading tools run now");
   });
 

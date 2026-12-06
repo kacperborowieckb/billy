@@ -772,7 +772,7 @@ What the tests prove now:
   - The scripted and fake models always call the tool.
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
-- Capabilities in the system prompt (`test/capabilities.test.ts`): the system prompt of an Owner message Turn names every tool that the Turn gives the model (the test fails when a new tool is missing from the list), says to answer "what can you do" from the list and the tools and not from earlier replies, and says what the agent cannot do (open links, browse, send email).
+- Capabilities in the system prompt (`test/capabilities.test.ts`): the system prompt of an Owner message Turn names every tool that the Turn gives the model (the test fails when a new tool is missing from the list), says to answer "what can you do" from the list and the tools and not from earlier replies, says what the agent cannot do (open links, browse, send email), and states the Risk Class rules of an MCP call that code applies (the hints, the profile, a changed pinned definition, the marks that always ask, and when each class runs).
 - It also names the Approve, Reject, and Details buttons.
 - It says that a scheduled or proactive run sends a Proposal only for a change in a connected service.
 - It says that a reply to the Owner can offer to close one Open Loop.
