@@ -484,7 +484,12 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 
 Vitest runs three projects.
 
-- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance, so they share Durable Object storage, D1 rows, and Owners.
+- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance and the module state of the fakes.
+- Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` calls `reset()` of `cloudflare:test`. It deletes the Directory database and the storage and alarms of each Personal Agent and MCP Hub, and it stops each Durable Object.
+- Fresh fakes for each file. After the reset, the setup resets the fakes of `test/fakes.ts`.
+- Why the storage is fresh. Before #600, an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran. The later file then failed.
+- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory and wakes each Personal Agent and MCP Hub by its name. The test classes in `test/worker.ts` and `test/test-mcp-hub.ts` record the name of each object that they build (`test/built-durable-objects.ts`), also when the name is not the Owner Id of an Owner in the Directory.
+- Leftover check. A file that starts with an Owner in the Directory fails before its first test.
 - `unit`: tests in `test/unit/` run in Node.
 - They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper.
 - A `.sql` import loads as its text, as in the Worker.
@@ -505,10 +510,10 @@ Which project a test belongs to:
 - Two files that cover one area and share their helpers are one file.
 - Keep a file below about 1500 lines, so that the four CI shards stay balanced.
 - A test creates its own Owner and asserts only on the data of that Owner, never on global counts of rows. The `worker` project runs with `isolate: false`, which saves about 2.4 seconds of CPU for each file after the first in a Vitest worker (measured in #523: 8 files in one worker, 37.8 s of CPU and 41.5 s wall with isolation, 18.4 s and 23.8 s without).
-- Each Telegram user id is used by one test of one file. A second `addOwner` with the same id throws an error that names the id. Give a new test a new id, and take ids for tests that run in a table (`it.each`) from the table row. Use `newTelegramUserId()` of `test/mcp-oauth-flow.ts` when the number does not matter: it gives each test file its own block.
+- Each Telegram user id is used by one test of a file. A second `addOwner` with the same id in the same file throws an error that names the id. Two files can use the same id, because the storage is deleted between files. Give a new test a new id, and take ids for tests that run in a table (`it.each`) from the table row. Use `newTelegramUserId()` of `test/mcp-oauth-flow.ts` when the number does not matter: it gives each test file its own block.
 - The test log hides the Effect log records of the expected MCP messages (`expectedLogMessages` in `vitest.config.mts`). It still shows the other records, for example `Failed Turn`. A test that asserts a log line spies on `console.log` itself, as `test/mcp-oauth-callback.test.ts` does. The fake OAuth endpoints read a form body with `formOf` (`control/request-form.ts`), because `request.text()` on a form body makes workerd print a warning for each request.
 - A test that waits for a Quiet Gap, a retry delay, or a timeout uses the fake clock (`test/fake-clock.ts`) or a configured short value, never a real wait.
-- A tool call that the scripted model makes must decode. When the model gets a tool result that says `Invalid input for tool`, the scripted model notes the call, and a hook after each test (`test/apply-migrations.ts`) fails the test with the tool name. A test that scripts such a call on purpose sets `refusedInput: true` on that call or step (`test/capture-a-note.test.ts`, `describe("a scripted tool call whose input does not decode")`). The check reads the tool result in the next model request, so an invalid call at the step limit, which has no next request, is not seen. Before #421, a call with a wrong input failed with no error, the scripted model went on, and a test could pass for another reason.
+- A tool call that the scripted model makes must decode. When the model gets a tool result that says `Invalid input for tool`, the scripted model notes the call, and a hook after each test (`test/fresh-storage-per-file.ts`) fails the test with the tool name. A test that scripts such a call on purpose sets `refusedInput: true` on that call or step (`test/capture-a-note.test.ts`, `describe("a scripted tool call whose input does not decode")`). The check reads the tool result in the next model request, so an invalid call at the step limit, which has no next request, is not seen. Before #421, a call with a wrong input failed with no error, the scripted model went on, and a test could pass for another reason.
 - A check must still fail when its behavior is broken. Before you delete or move a test, name the test that still covers the behavior.
 
 Local fixtures:
@@ -519,7 +524,7 @@ Local fixtures:
 - A fake Analytics Engine dataset replaces the `OPERATOR_METRICS` binding for the Edge and the Turn.
 - The fakes are in `test/fakes.ts`, and they record each call.
 - The real Model Gateway, Inbox, Journal, and Usage code runs.
-- Directory migrations. `test/apply-migrations.ts` applies `src/directory/migrations/*/migration.sql` to the test D1 database before each test file.
+- Directory migrations. `test/fresh-storage-per-file.ts` applies `src/directory/migrations/*/migration.sql` to the test D1 database before each test file, after it deletes the storage of the earlier file.
 - Personal Agent migrations. Each Personal Agent applies `src/personal-agent/migrations` when it builds its storage layer. Drizzle Kit generates both sets from the table schemas (decision 0007).
 - No network. The test runtime answers every outbound `fetch` with status 503 and the text `Network is off in tests: <url>`. Remote bindings are off. A test proves this.
 - Test secrets. `vitest.config.mts` sets fixed fake values for the required secrets. Tests never read `.dev.vars`.
