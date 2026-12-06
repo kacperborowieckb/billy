@@ -56,8 +56,11 @@ const routineOpCallOf = (
 ) => {
   const routineId = listed["id"] ?? "";
   const version = Number(listed["version"]);
-  if (op === "entries") {
+  if (op === "entries" || op === "cannot_compute") {
     return toolCall("routines", { op, routineId, ...values });
+  }
+  if (op === "query") {
+    return toolCall("routines", { op, routineId, query: values });
   }
   if (op === "log") {
     return toolCall("change_routine", {
@@ -87,14 +90,19 @@ const fakeRoutineOpMessage = (
 };
 
 const fakeSetUpMessage = (
-  name: string,
+  command: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
+  const [name = "", json] = command.split("|");
   if (toolResult === undefined) {
     return toolCall("change_routine", {
       op: "set_up",
-      values: { name, checkInTime: nextMinuteOf(systemText) },
+      values: {
+        name,
+        checkInTime: nextMinuteOf(systemText),
+        ...decodedJsonObject(json),
+      },
     });
   }
   return {

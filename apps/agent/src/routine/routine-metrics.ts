@@ -1,0 +1,150 @@
+import { and, asc, eq, gte } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { DateTime, Effect, Option } from "effect";
+
+import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { MetricOutcome } from "./metric-answer.ts";
+import type { MetricRow } from "./metric-columns.ts";
+import { runMetric } from "./metric-engine.ts";
+import type { RoutineDays } from "./metric-groups.ts";
+import { maxRowsRead } from "./metric.ts";
+import type { Metric } from "./metric.ts";
+import type { QueryMissKind } from "./query-miss-kinds.ts";
+import { routineLabelOf } from "./routine-presentation.ts";
+import { queryMisses, trackerEntries } from "./routine-schema.ts";
+import { trackerOfRoutine } from "./routine-tracker.ts";
+import type { StoredRoutine } from "./routines.ts";
+import { decodeEntryValues, doneFieldKey } from "./tracker-fields.ts";
+
+type Database = AgentStorage["Service"]["database"];
+
+type RoutineById = (
+  routineId: string
+) => Effect.Effect<Option.Option<StoredRoutine>, unknown>;
+
+export interface MetricRequest {
+  readonly routineId: string;
+  readonly metric: Metric;
+  readonly today: string;
+}
+
+export type MetricResult =
+  | { readonly _tag: "RoutineGone" }
+  | { readonly _tag: "Ran"; readonly outcome: MetricOutcome };
+
+type OtherRoutineDays =
+  | { readonly _tag: "Gone" }
+  | { readonly _tag: "OverLimit" }
+  | { readonly _tag: "Found"; readonly days: RoutineDays };
+
+const overRowLimit: MetricOutcome = {
+  _tag: "OverLimit",
+  reason: `the query reads more than ${maxRowsRead} entries; give a shorter from..to`,
+};
+
+const earliestOf = (periods: readonly (string | undefined)[]) =>
+  periods.includes(undefined) ? undefined : periods.toSorted()[0];
+
+export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
+  const rowsOf = Effect.fnUntraced(function* rowsOf(
+    trackerId: string,
+    metric: Metric,
+    from: string | undefined
+  ) {
+    const filters: SQL[] = [eq(trackerEntries.trackerId, trackerId)];
+    if (metric.drafts !== true) {
+      filters.push(eq(trackerEntries.recordState, "confirmed"));
+    }
+    if (from !== undefined) {
+      filters.push(gte(trackerEntries.period, from));
+    }
+    const rows = yield* database
+      .select({
+        period: trackerEntries.period,
+        createdAt: trackerEntries.createdAt,
+        values: trackerEntries.values,
+      })
+      .from(trackerEntries)
+      .where(and(...filters))
+      .orderBy(asc(trackerEntries.period), asc(trackerEntries.createdAt))
+      .limit(maxRowsRead + 1);
+    return rows.map((row): MetricRow => ({
+      period: row.period,
+      createdAt: row.createdAt,
+      values: decodeEntryValues(row.values),
+    }));
+  });
+
+  const routineDaysOf = Effect.fnUntraced(function* routineDaysOf(
+    routineId: string,
+    metric: Metric,
+    from: string | undefined
+  ) {
+    const routine = yield* byId(routineId);
+    const tracker = Option.flatMap(routine, trackerOfRoutine);
+    if (Option.isNone(routine) || Option.isNone(tracker)) {
+      return { _tag: "Gone" } satisfies OtherRoutineDays;
+    }
+    const rows = yield* rowsOf(tracker.value.trackerId, metric, from);
+    if (rows.length > maxRowsRead) {
+      return { _tag: "OverLimit" } satisfies OtherRoutineDays;
+    }
+    return {
+      _tag: "Found",
+      days: {
+        name: routineLabelOf(routine.value),
+        days: new Set(
+          rows.flatMap(({ period, values }) =>
+            values[doneFieldKey] === true ? [period] : []
+          )
+        ),
+      },
+    } satisfies OtherRoutineDays;
+  });
+
+  const recordMiss = Effect.fnUntraced(function* recordMiss(
+    kind: QueryMissKind,
+    trackerId: string | undefined
+  ) {
+    yield* database.insert(queryMisses).values({
+      missId: crypto.randomUUID(),
+      kind,
+      trackerId: trackerId ?? null,
+      recordedAt: DateTime.formatIso(yield* DateTime.now),
+    });
+  });
+
+  const answerMetric = Effect.fnUntraced(function* answerMetric({
+    routineId,
+    metric,
+    today,
+  }: MetricRequest) {
+    const routine = yield* byId(routineId);
+    const tracker = Option.flatMap(routine, trackerOfRoutine);
+    if (Option.isNone(tracker)) {
+      return { _tag: "RoutineGone" } satisfies MetricResult;
+    }
+    const from = earliestOf([metric.from, metric.compareTo?.from]);
+    const rows = yield* rowsOf(tracker.value.trackerId, metric, from);
+    const other: OtherRoutineDays =
+      metric.groupBy !== undefined && "routineDays" in metric.groupBy
+        ? yield* routineDaysOf(metric.groupBy.routineDays, metric, from)
+        : { _tag: "Gone" };
+    if (rows.length > maxRowsRead || other._tag === "OverLimit") {
+      return { _tag: "Ran", outcome: overRowLimit } satisfies MetricResult;
+    }
+    const outcome = runMetric({
+      metric,
+      fields: tracker.value.fields,
+      rows,
+      today,
+      routineDays: other._tag === "Found" ? other.days : undefined,
+    });
+    if (outcome._tag === "Unsupported") {
+      yield* recordMiss(outcome.kind, tracker.value.trackerId);
+    }
+    return { _tag: "Ran", outcome } satisfies MetricResult;
+  });
+
+  return { answerMetric, recordMiss };
+};

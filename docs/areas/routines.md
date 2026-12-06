@@ -2,20 +2,22 @@
 
 The current rules for Routines, Trackers, Check-ins, and the Metrics that code computes for them. Terms follow [CONTEXT.md](../../CONTEXT.md). The design and the later steps are in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md). The code is in `apps/agent/src/routine`.
 
-This doc holds two slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), and logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
+This doc holds three slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)), and the query language with the gym log (issue [#631](https://github.com/kacperborowieckb/billy/issues/631)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
 
 ## Parts
 
 - **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids and the Check-in (its Schedule id and local time).
-- **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with a `done` field (the yes or no habit preset) and the fields that the setup names.
+- **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with a `done` field (the yes or no habit preset), the fields of the preset that it names, and the fields that the setup names.
+- **Workout set preset.** `preset: "workout_set"` adds `exercise` (text), `weight` (number in `kg`, or `lb` with `unit: "lb"`), `reps` (count), and `sets` (count, optional). It is a composition of field types, not a new type. "Bench 80x5x3" is `{"exercise": "bench", "weight": 80, "reps": 5, "sets": 3}`.
 - **Field.** A key that never changes, a closed type (`done`, `number`, `count`, `duration`, `choice`, `scale` from 1 to 5, `text` of at most 200 characters, `time` as HH:mm), and optional: a label, a unit (`number` needs one; `duration` is in `min` unless it names a time unit), the options of a `choice`, and `optional`. The fields of a setup are required. A field that a change adds is optional, so old entries stay valid.
 - **Entry.** A row of `tracker_entries`: the Routine id, the Tracker id and version, the period, the values, the origin (`check_in` or `words`), the record state (`confirmed` or `draft`), the Trust Level of its source, and the source Event. An amount is stored with the unit that the Owner gave (`{"amount": 5, "unit": "km"}`). A check-in tap stores `{"done": true}` or `{"done": false}`.
 - **Revision.** A row of `entry_revisions`: the earlier values of an entry after a correction, with the Event of the correction.
 - **Check-in answer.** A row of `check_in_answers`, keyed by the Routine id, the Routine version, and the period. It points to its entry.
+- **Query miss.** A row of `query_misses`: a miss kind from a closed list, the Tracker id (or NULL), and the time. It holds no Owner text. It is the input for [#192](https://github.com/kacperborowieckb/billy/issues/192).
 
 ## Setup
 
-- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime", "fields"?}`. The name is at most 40 characters. The time is a local `HH:mm`. Each field has a key (lowercase, at most 30 characters), a type other than `done`, and its unit or options. With no known time zone, the call fails and tells the model to ask for it.
+- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime", "preset"?, "unit"?, "fields"?}`. The name is at most 40 characters. The time is a local `HH:mm`. Each field has a key (lowercase, at most 30 characters), a type other than `done`, and its unit or options. With no known time zone, the call fails and tells the model to ask for it.
 - In one transaction, code writes the Routine (version 1), its manifest, the Tracker and its version, and a Daily `CheckIn` Schedule at the check-in time in the time zone of the Owner.
 - **Exactly once.** A repeated call with the same name in the same Event returns the stored Routine and changes nothing.
 - **No card in an `owner` Turn.** The call runs at once. Its output gives a `saved` Receipt item: "Routine set: <name>, check-in daily <time>" ([Receipts and undo](receipts-and-undo.md)).
@@ -32,6 +34,7 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 - **Correction.** `correct` with `{"entryId", "values"}` merges the new values into the entry, checks them against the current Tracker version, keeps the earlier values in `entry_revisions`, and changes the entry in place.
 - **Delete.** `delete_entry` with `{"entryId"}` deletes the entry, its revisions, and its Check-in answer.
 - The model finds entry ids in the log result and with `routines` op `entries`.
+- **Numbers of a set.** For a Tracker with a `weight` number and a `reps` count, each entry in a log result, a correction, and `entries` has `fromCode`: `volume` (weight × reps × sets, with 1 set when `sets` is empty) and `e1rm`, the estimated 1RM by the Epley formula (weight × (1 + reps / 30), and the weight itself for 1 rep), in the current weight unit and rounded to 2 decimals.
 
 ## Changes in words
 
@@ -70,11 +73,26 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 
 ## Metrics
 
-- A Metric is a typed query that code runs (origin `code`). This slice has two: `Streak` (the count of `done` periods that end at a period) and `DoneCount` (the `done` periods in a range, both ends included).
-- A query reads only `confirmed` entries.
-- The week starts on Monday. "<done> of <days> this week" counts the done days from Monday to the period, and the days so far in that week.
+- A Metric is a typed query that code runs (origin `code`). The model never computes a number: it reads each number from the `routines` tool.
+- **Code line and describe.** The code line after a tap and `describe` use `Streak` (the count of `done` periods that end at a period) and `DoneCount` (the `done` periods in a range, both ends included). The week starts on Monday. "<done> of <days> this week" counts the done days from Monday to the period, and the days so far in that week. `describe` gives the streak ending today, or yesterday when today has no done entry.
 - A period counts as done when it has a `confirmed` entry with `done: true`, from a tap or from a log in words.
-- `routines` (Risk Class `read`) lists the Routines with their version and state, describes one Routine with its fields, its streak (ending today, or yesterday when today has no done entry), and the done days of this week, and lists the entries of one Routine (op `entries`, newest first, at most 50, with an optional date range). Amounts come in the current unit of each field and labels replace keys. `entries` reads only `confirmed` entries, unless it asks for drafts with `drafts: true`, and its result says `includesDrafts`. The model takes each number from this tool and counts nothing by itself.
+
+### The query language
+
+`routines` with `op: "query"`, a `routineId`, and one `query` object runs one Metric over the entries of the Tracker of that Routine, in all Tracker versions, with the fields of the current version. The grammar comes back in the result of `describe` and of a query that does not fit it, not in the tool definitions.
+
+- **Shape.** `{aggregate, field?, where?, from?, to?, groupBy?, compareTo?, derived?, drafts?}`. `to` is today when it is not given (the local day, with the 04:00 rule). `from` is the first entry when it is not given.
+- **Filters.** `where` holds at most 10 `{field, op, value}`. `op` is `=`, `!=`, `>`, `>=`, `<`, or `<=`. A number field compares with a number in its current unit or with a text such as "80 kg", which converts. A text or choice compares with `=` and `!=` only, ignoring case and spaces at the ends. A `time` compares in order as HH:mm. `done` compares with `true` or `false`.
+- **Aggregates.** `count` (the entries, or the entries with the field), `sum`, `average`, `min`, `max`, `last` (the value of the newest entry and its day), `best` (the highest value and its day), `streak` (the done days in a row up to `to`, or up to the day before when `to` has no done entry), `distinct_count` (ignoring case), and `done_rate` (done days divided by all days from `from` to `to`, with the counts). Sum, average, min, max, and best need a number field.
+- **Groups.** `groupBy` is `{period: day | week | month | weekday | weekpart}`, `{field: key}`, or `{routineDays: routineId}` (the days with a done entry of that Routine, against the other days). A period group of `done_rate` counts each day of the range in its group, also a day with no entry.
+- **Compare.** `compareTo: {from, to}` runs the same Metric over a second range and gives both values and the difference.
+- **Derived fields.** `derived` holds at most 5 `{key, expression}`. An expression has `+`, `-`, `*` (or ×), `/` (or ÷), parentheses, numbers, number fields of the Tracker, and `e1rm(weight, reps)`. A Tracker with `weight` and `reps` also has `volume` and `e1rm`. A division by zero gives no value for that entry.
+- **Numbers.** Amounts come in the current unit of the field, and the answer names it. Each number is rounded to 2 decimals. The answer says `includesDrafts`.
+- **Drafts.** A query reads only `confirmed` entries unless it has `drafts: true`.
+- **Limits.** At most 10,000 entries read (also of the Routine of `routineDays`), 50 groups, 10,000 days in a range, 1 level of derived fields (a derived field uses only Tracker fields), and 1 query for each call. A query over a limit gets `refused` with the reason, and the model tells the Owner the reason or runs a narrower query.
+- **Not computable yet.** A question outside the language gets "I cannot compute this yet". When the model sees that the grammar cannot answer it, it calls `op: "cannot_compute"` with a `kind` (`percentile_or_median`, `correlation`, `forecast`, `trend`, `time_of_day`, `across_more_routines`, `text_search`, or `other`). When code finds a query that it cannot run (`compare_with_group`, `streak_by_group`, `done_rate_by_field`), it answers the same. Both write a query miss with the kind and the Tracker id, and nothing else. The tool stays Risk Class `read`, because the miss holds no Owner content ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 7).
+- A query that does not fit (an unknown field, a sum of a text, `from` after `to`) fails with the problems and the grammar, and writes nothing.
+- `routines` also lists the Routines with their version and state, describes one Routine with its fields and the numbers above, and lists the entries of one Routine (op `entries`, newest first, at most 50, with an optional date range). Amounts come in the current unit of each field and labels replace keys. `entries` reads only `confirmed` entries, unless it asks for drafts with `drafts: true`, and its result says `includesDrafts`.
 
 ## Tools and context
 
@@ -85,12 +103,15 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 
 ## Storage and Forget
 
-- Each Routine table has a storage manifest entry with the scope "one Durable Object for each Owner", the export `rows`, and the treatment `delete`, found by `routine_id` (and `tracker_id` for the Tracker tables, entries, and revisions) ([Storage and Forget](storage-and-forget.md)). `tracker_versions` holds Owner content (labels and choice options).
+- Each Routine table has a storage manifest entry with the scope "one Durable Object for each Owner", the export `rows`, and the treatment `delete`, found by `routine_id` (and `tracker_id` for the Tracker tables, entries, and revisions) ([Storage and Forget](storage-and-forget.md)). `tracker_versions` holds Owner content (labels and choice options). `query_misses` has no Owner content and the treatment `redact`, found by `tracker_id`: a Forget, and the undo of a setup, set its Tracker id to NULL and keep the kind.
 - `forget_preview` takes `routineIds`. A Forget of a Routine deletes the rows of the Routine in each Routine table, cancels and deletes its Check-in Schedule, cancels the open Pending Approvals that name the Routine (for example an unanswered Check-in), and empties the Turns that set it up. The Tombstone keeps the Routine ids and the counts.
 
 ## Known limits
 
-- A Routine has one Tracker and a daily Check-in with Done and Skip. Fields are logged in words; the Check-in asks only for `done`. Presets other than yes or no, targets, other rhythms, the query language, and coaching are later tickets of 0094.
+- A Routine has one Tracker and a daily Check-in with Done and Skip. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, pinned Metrics, other rhythms, and coaching are later tickets of 0094.
+- A query reads one Routine, and `routineDays` adds the done days of a second one. A percentile, a median, a correlation, a trend line, a forecast, and the time of day of a log are query misses.
+- `done_rate` counts each day of the range, also the paused and held days, because the store keeps no history of the states.
+- A group by field and a text filter compare text that the Owner gave ("bench" and "bench press" are two exercises).
 - The Manifest card is the Owner Summary of a Pending Approval of the kind `approval`, not a stored kind `routine_manifest`. It names no expiry line: the expiry is the one of each Approval.
 - A version change does not reach a Check-in that is already sent: its buttons fail as stale.
 - A `choice` value must be one of the options; a new option needs a change.
@@ -109,3 +130,4 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 - A log is all or nothing and checks the values in code, because a half-written log or a guessed value is a wrong number later.
 - Outside text writes only drafts, and a tap confirms them, so a forwarded message can never add to a streak with no Owner action ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 4).
 - A unit change converts when read, so old entries keep the unit that the Owner gave and stay exact.
+- The query language is typed and closed, with limits, so code answers questions that no fixed list covers and each query stays short. A query miss holds only a kind, so the record of what Owners ask needs no Owner text ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 6).

@@ -78,10 +78,20 @@ export const loggedPeriodOf = (
 
 const mondayIndex = 1;
 
-export const weekStartOf = (period: string) => {
-  const { weekDay } = DateTime.toParts(dayStartOf(period));
-  return addDays(period, -((weekDay - mondayIndex + 7) % 7));
-};
+export const weekdayIndexOf = (period: string) =>
+  DateTime.toParts(dayStartOf(period)).weekDay;
+
+export const weekStartOf = (period: string) =>
+  addDays(period, -((weekdayIndexOf(period) - mondayIndex + 7) % 7));
+
+const millisInDay = 86_400_000;
+
+export const daysFromTo = (from: string, to: string) =>
+  Math.round(
+    (DateTime.toEpochMillis(dayStartOf(to)) -
+      DateTime.toEpochMillis(dayStartOf(from))) /
+      millisInDay
+  ) + 1;
 
 export const periodText = (period: string) => {
   const { weekDay, day, month } = DateTime.toParts(dayStartOf(period));

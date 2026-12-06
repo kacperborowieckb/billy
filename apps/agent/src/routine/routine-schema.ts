@@ -10,6 +10,7 @@ import {
 
 import { valueIn } from "../check-values.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
+import { queryMissKinds } from "./query-miss-kinds.ts";
 import {
   entryOrigins,
   recordStates,
@@ -136,4 +137,18 @@ export const entryRevisions = sqliteTable(
     revisedAt: text("revised_at").notNull(),
   },
   (table) => [index("entry_revisions_entry").on(table.entryId)]
+);
+
+export const queryMisses = sqliteTable(
+  "query_misses",
+  {
+    missId: text("miss_id").primaryKey(),
+    kind: text("kind", { enum: queryMissKinds }).notNull(),
+    trackerId: text("tracker_id"),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (table) => [
+    index("query_misses_tracker").on(table.trackerId),
+    check("query_misses_kind_check", valueIn(table.kind, queryMissKinds)),
+  ]
 );

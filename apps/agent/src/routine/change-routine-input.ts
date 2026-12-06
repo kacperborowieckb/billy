@@ -25,6 +25,11 @@ import type { StoredRoutine } from "./routines.ts";
 import type { EntryToLog, StoredEntry } from "./tracker-entries.ts";
 import { fieldTypes, yesOrNoHabitFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
+import {
+  presets,
+  workoutSetFieldsOf,
+  workoutWeightUnits,
+} from "./workout-set.ts";
 
 export const routineOps = [
   "set_up",
@@ -43,7 +48,7 @@ export type RoutineOp = (typeof routineOps)[number];
 export const ChangeRoutineInput = Schema.Struct({
   op: Schema.Literals(routineOps),
   values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `set_up {name (at most ${maxRoutineNameCharacters} characters), checkInTime HH:mm, fields?: [{key, type, unit?, options?}]}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, name?, checkInTime?, addFields?, renameFields?: [{key, label}], units?: [{key, unit}]}. pause, resume {routineId, version}. hold {routineId, version, until}. confirm {entryIds}: only as the action of a "Log this?" Choice. Dates are YYYY-MM-DD.`,
+    description: `set_up {name (at most ${maxRoutineNameCharacters} characters), checkInTime HH:mm, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, name?, checkInTime?, addFields?, renameFields?: [{key, label}], units?: [{key, unit}]}. pause, resume {routineId, version}. hold {routineId, version, until}. confirm {entryIds}: only as the action of a "Log this?" Choice. Dates are YYYY-MM-DD.`,
   }),
 });
 
@@ -54,8 +59,18 @@ const ValuesSchema = Schema.Record(Schema.String, Schema.Json);
 const SetUpValues = Schema.Struct({
   name: RoutineNameSchema,
   checkInTime: LocalClockTimeSchema,
+  preset: Schema.optionalKey(Schema.Literals(presets)),
+  unit: Schema.optionalKey(Schema.Literals(workoutWeightUnits)),
   fields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
 });
+
+const presetFieldsOf = ({
+  preset = "yes_or_no",
+  unit = "kg",
+}: typeof SetUpValues.Type): readonly TrackerField[] =>
+  preset === "workout_set"
+    ? [...yesOrNoHabitFields, ...workoutSetFieldsOf(unit)]
+    : yesOrNoHabitFields;
 
 const LogValues = Schema.Struct({
   entries: Schema.NonEmptyArray(
@@ -203,7 +218,11 @@ const resolveSetUp = Effect.fnUntraced(function* resolveSetUp(
   values: unknown
 ) {
   const setUp = yield* decoded("set_up", SetUpValues, values);
-  const fields = fieldsWithNew(yesOrNoHabitFields, setUp.fields ?? [], false);
+  const fields = fieldsWithNew(
+    presetFieldsOf(setUp),
+    setUp.fields ?? [],
+    false
+  );
   if (Result.isFailure(fields)) {
     return yield* failWith("set_up", fields.failure);
   }

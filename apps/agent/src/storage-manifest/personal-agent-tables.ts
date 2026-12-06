@@ -123,6 +123,14 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("routine_id", "tracker_id"),
     export: exportRows,
   }),
+  personalAgentTable("query_misses", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A miss kind from a closed list and the Tracker id of a query that code could not answer"
+    ),
+    forget: redactRows("tracker_id"),
+    export: exportRows,
+  }),
   personalAgentTable("check_in_answers", {
     scope: perOwnerObject,
     content: noOwnerContent(

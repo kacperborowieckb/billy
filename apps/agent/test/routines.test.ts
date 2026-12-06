@@ -254,6 +254,10 @@ describe("a Forget of a Routine", multiTurnTimeout, () => {
       ownerId,
       "SELECT routine_id FROM routines"
     );
+    await sqlIn(
+      ownerId,
+      "INSERT INTO query_misses (miss_id, kind, tracker_id, recorded_at) SELECT 'miss-1', 'correlation', tracker_id, '2026-12-06T10:00:00.000Z' FROM trackers"
+    );
     scriptModel([
       {
         callTool: forgetPreviewToolName,
@@ -310,5 +314,8 @@ describe("a Forget of a Routine", multiTurnTimeout, () => {
       Object.fromEntries(tables.map((table) => [table, 0]))
     );
     expect(await checkInScheduleOf(ownerId)).toBeUndefined();
+    expect(
+      await sqlIn(ownerId, "SELECT kind, tracker_id FROM query_misses")
+    ).toStrictEqual([{ kind: "correlation", tracker_id: null }]);
   });
 });

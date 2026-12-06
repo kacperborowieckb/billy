@@ -1,11 +1,19 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Result, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { addDays, localPeriodOf, PeriodSchema } from "./routine-period.ts";
+import { metricGrammar, MetricSchema } from "./metric.ts";
+import { askedMissKinds, cannotComputeYet } from "./query-miss-kinds.ts";
+import {
+  addDays,
+  localPeriodOf,
+  loggedPeriodOf,
+  PeriodSchema,
+} from "./routine-period.ts";
 import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
+import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 
 export { routinesToolName };
@@ -16,17 +24,22 @@ export const routinesNotReadMessage =
 export const unknownRoutineMessage = `No Routine has this id. Call ${routinesToolName} with op list and use an id that it returns.`;
 
 const RoutinesInput = Schema.Struct({
-  op: Schema.Literals(["list", "describe", "entries"]).annotate({
-    description:
-      "list: the Routines. describe: one Routine with its fields and numbers. entries: the logged entries of one Routine, newest first.",
-  }),
+  op: Schema.Literals([
+    "list",
+    "describe",
+    "entries",
+    "query",
+    "cannot_compute",
+  ]),
   routineId: Schema.optionalKey(Schema.String),
   from: Schema.optionalKey(PeriodSchema),
   to: Schema.optionalKey(PeriodSchema),
-  drafts: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: "entries: also the drafts." })
-  ),
+  drafts: Schema.optionalKey(Schema.Boolean),
+  query: Schema.optionalKey(Schema.Json),
+  kind: Schema.optionalKey(Schema.String),
 });
+
+type RoutinesCall = typeof RoutinesInput.Type;
 
 const progressOf = Effect.fnUntraced(function* progressOf(
   { routines, ownerTimeZone }: RoutineToolServices,
@@ -51,6 +64,147 @@ const progressOf = Effect.fnUntraced(function* progressOf(
   };
 });
 
+const todayOf = Effect.fnUntraced(function* todayOf({
+  ownerTimeZone,
+}: RoutineToolServices) {
+  const now = yield* DateTime.now;
+  return Option.match(yield* ownerTimeZone, {
+    onNone: () => localPeriodOf(now, DateTime.zoneMakeOffset(0)),
+    onSome: (timeZone) => loggedPeriodOf(now, timeZone),
+  });
+});
+
+const queryProblemMessage = (problems: readonly string[]) =>
+  `The query does not fit the grammar, so it ran nothing: ${problems.join("; ")}. ${metricGrammar}`;
+
+const cannotComputeOutput = (reason: string | undefined) => ({
+  answer: cannotComputeYet,
+  ...(reason === undefined ? {} : { reason }),
+  next: `Tell the Owner "${cannotComputeYet}" and give no number of your own.`,
+});
+
+const decodeMetric = Schema.decodeUnknownResult(MetricSchema);
+
+const oneQueryForEachCall =
+  "the call has more than one query; send 1 query for each call";
+
+const metricOf = (query: unknown) =>
+  Array.isArray(query)
+    ? Result.fail(Option.none<string>())
+    : Result.mapError(decodeMetric(query), (issue) =>
+        Option.some(String(issue))
+      );
+
+const runQuery = Effect.fnUntraced(function* runQuery(
+  services: RoutineToolServices,
+  { routineId, query }: RoutinesCall
+) {
+  if (routineId === undefined) {
+    return yield* new ToolFailed({ message: unknownRoutineMessage });
+  }
+  const metric = metricOf(query);
+  if (Result.isFailure(metric)) {
+    if (Option.isNone(metric.failure)) {
+      return { refused: oneQueryForEachCall };
+    }
+    return yield* new ToolFailed({
+      message: queryProblemMessage([metric.failure.value]),
+    });
+  }
+  const result = yield* services.routines.answerMetric({
+    routineId,
+    metric: metric.success,
+    today: yield* todayOf(services),
+  });
+  if (result._tag === "RoutineGone") {
+    return yield* new ToolFailed({ message: unknownRoutineMessage });
+  }
+  const { outcome } = result;
+  switch (outcome._tag) {
+    case "Answered": {
+      return {
+        ...outcome.answer,
+        next: "Give these numbers as they are; compute no number yourself.",
+      };
+    }
+    case "Invalid": {
+      return yield* new ToolFailed({
+        message: queryProblemMessage(outcome.problems),
+      });
+    }
+    case "OverLimit": {
+      return {
+        refused: outcome.reason,
+        next: "Tell the Owner the reason, or run a narrower query.",
+      };
+    }
+    case "Unsupported": {
+      return cannotComputeOutput(outcome.reason);
+    }
+    default: {
+      return outcome satisfies never;
+    }
+  }
+});
+
+const isAskedMissKind = Schema.is(Schema.Literals(askedMissKinds));
+
+const recordCannotCompute = Effect.fnUntraced(function* recordCannotCompute(
+  { routines }: RoutineToolServices,
+  { routineId, kind = "other" }: RoutinesCall
+) {
+  if (!isAskedMissKind(kind)) {
+    return yield* new ToolFailed({
+      message: `kind is one of ${askedMissKinds.join(", ")}.`,
+    });
+  }
+  const routine =
+    routineId === undefined
+      ? Option.none<StoredRoutine>()
+      : yield* routines.byId(routineId);
+  const tracker = Option.flatMap(routine, trackerOfRoutine);
+  yield* routines.recordMiss(
+    kind,
+    Option.getOrUndefined(Option.map(tracker, ({ trackerId }) => trackerId))
+  );
+  return cannotComputeOutput(undefined);
+});
+
+const listEntries = Effect.fnUntraced(function* listEntries(
+  { routines }: RoutineToolServices,
+  { routineId, from, to, drafts = false }: RoutinesCall
+) {
+  const entries =
+    routineId === undefined
+      ? Option.none()
+      : yield* routines.entriesOf({ routineId, from, to, drafts });
+  if (Option.isNone(entries)) {
+    return yield* new ToolFailed({ message: unknownRoutineMessage });
+  }
+  return {
+    includesDrafts: drafts,
+    entries: entries.value.map(entryOutputOf),
+  };
+});
+
+const describeRoutine = Effect.fnUntraced(function* describeRoutine(
+  services: RoutineToolServices,
+  { routineId }: RoutinesCall
+) {
+  const routine =
+    routineId === undefined
+      ? Option.none<StoredRoutine>()
+      : yield* services.routines.byId(routineId);
+  if (Option.isNone(routine)) {
+    return yield* new ToolFailed({ message: unknownRoutineMessage });
+  }
+  return {
+    ...listedRoutineOf(routine.value),
+    ...(yield* progressOf(services, routine.value)),
+    queryGrammar: metricGrammar,
+  };
+});
+
 export const routinesTool = (services: RoutineToolServices, eventId: string) =>
   recordedTool(
     { eventId, progress: services.progress, redactor: services.redactor },
@@ -58,49 +212,31 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
       name: routinesToolName,
       riskClass: "read",
       description:
-        "Read the Routines of the Owner. list gives each Routine with its id, version, state, check-in time, and fields. describe gives one Routine with numbers from code: the streak of done days and the done days of this week. entries gives logged values in the current units; only confirmed entries unless drafts is true. Use these numbers and never count by yourself.",
+        "Exact numbers from code about the Routines of the Owner. op list: each Routine with id, version, state, check-in time, fields. describe {routineId}: streak, done days this week, and the query grammar. entries {routineId, from?, to?, drafts?}: logged values, newest first, confirmed only unless drafts. query {routineId, query}: one query of the grammar. cannot_compute {routineId?, kind}: a question outside the grammar. Never count or compute by yourself.",
       inputSchema: RoutinesInput,
       failureMessage: routinesNotReadMessage,
-      work: Effect.fnUntraced(function* routinesEffect({
-        op,
-        routineId,
-        from,
-        to,
-        drafts = false,
-      }) {
-        if (op === "list") {
-          const current = yield* services.routines.list;
-          return { routines: current.map(listedRoutineOf) };
-        }
-        if (op === "entries") {
-          const entries =
-            routineId === undefined
-              ? Option.none()
-              : yield* services.routines.entriesOf({
-                  routineId,
-                  from,
-                  to,
-                  drafts,
-                });
-          if (Option.isNone(entries)) {
-            return yield* new ToolFailed({ message: unknownRoutineMessage });
+      work: Effect.fnUntraced(function* routinesEffect(call) {
+        switch (call.op) {
+          case "list": {
+            const current = yield* services.routines.list;
+            return { routines: current.map(listedRoutineOf) };
           }
-          return {
-            includesDrafts: drafts,
-            entries: entries.value.map(entryOutputOf),
-          };
+          case "describe": {
+            return yield* describeRoutine(services, call);
+          }
+          case "entries": {
+            return yield* listEntries(services, call);
+          }
+          case "query": {
+            return yield* runQuery(services, call);
+          }
+          case "cannot_compute": {
+            return yield* recordCannotCompute(services, call);
+          }
+          default: {
+            return call.op satisfies never;
+          }
         }
-        const routine =
-          routineId === undefined
-            ? Option.none<StoredRoutine>()
-            : yield* services.routines.byId(routineId);
-        if (Option.isNone(routine)) {
-          return yield* new ToolFailed({ message: unknownRoutineMessage });
-        }
-        return {
-          ...listedRoutineOf(routine.value),
-          ...(yield* progressOf(services, routine.value)),
-        };
       }),
     }
   );

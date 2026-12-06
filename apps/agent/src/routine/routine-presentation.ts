@@ -72,6 +72,9 @@ export const entryOutputOf = (entry: StoredEntry) => ({
   routine: entry.routineName,
   period: entry.period,
   values: valuesForModelOf(entry, entry.shownValues),
+  ...(Object.keys(entry.derivedValues).length === 0
+    ? {}
+    : { fromCode: entry.derivedValues }),
   recordState: entry.recordState,
   trustLevel: entry.trustLevel,
 });
