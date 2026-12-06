@@ -484,7 +484,10 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 
 Vitest runs three projects.
 
-- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance, so they share the module state of the fakes. Before each file, `test/fresh-storage-per-file.ts` deletes all Durable Object storage, with the D1 rows, the Owners, and their alarms, and stops each Durable Object. It first wakes the Directory and each Personal Agent and MCP Hub, because `reset()` of `cloudflare:test` skips an object that workerd evicted after about 10 idle seconds. So work that an earlier file left due, for example an expired Pending Approval or a Turn that still runs, never sends into the next file (#600). A file that starts with an Owner in the Directory fails before its first test.
+- `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance and the module state of the fakes.
+- Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` deletes all Durable Object storage: the Directory rows, the Owners, their Personal Agents and MCP Hubs, and their alarms. It also stops each Durable Object and resets the fakes of `test/fakes.ts`. Reason: an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran, and the later file failed (#600).
+- Wake before the reset. `reset()` of `cloudflare:test` skips a Durable Object that workerd evicted after about 10 idle seconds. So the setup first queries the Directory, and wakes the Personal Agent and the MCP Hub of each Owner by the Owner id.
+- Leftover check. A file that starts with an Owner in the Directory fails before its first test.
 - `unit`: tests in `test/unit/` run in Node.
 - They import only `src` modules and need no workerd binding, Durable Object, or `cloudflare:test` helper.
 - A `.sql` import loads as its text, as in the Worker.

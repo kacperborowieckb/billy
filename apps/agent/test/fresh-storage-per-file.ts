@@ -1,13 +1,12 @@
 import {
   applyD1Migrations,
   env,
-  listDurableObjectIds,
   reset,
   runInDurableObject,
 } from "cloudflare:test";
 import { afterEach, beforeAll, inject } from "vitest";
 
-import { takeUndecodedToolCalls } from "./fakes.ts";
+import { resetFakes, takeUndecodedToolCalls } from "./fakes.ts";
 
 const ownersInTheDirectory = async () => {
   const row = await env.DIRECTORY.prepare(
@@ -16,30 +15,40 @@ const ownersInTheDirectory = async () => {
   return row?.owners ?? 0;
 };
 
-const directoryHasTables = async () => {
+const directoryHasOwnersTable = async () => {
   const row = await env.DIRECTORY.prepare(
-    "SELECT count(*) AS tables FROM sqlite_master WHERE type = 'table'"
+    "SELECT count(*) AS tables FROM sqlite_master WHERE name = 'owners'"
   ).first<{ tables: number }>();
   return (row?.tables ?? 0) > 0;
 };
 
-const wakeAll = async (namespace: DurableObjectNamespace) => {
-  const ids = await listDurableObjectIds(namespace);
-  await Promise.allSettled(
-    ids.map((id) =>
-      runInDurableObject(namespace.get(id), (_, state) => state.id)
-    )
+const ownerIdsInTheDirectory = async () => {
+  if (!(await directoryHasOwnersTable())) {
+    return [];
+  }
+  const { results } = await env.DIRECTORY.prepare(
+    "SELECT owner_id FROM owners"
+  ).all<{ owner_id: string }>();
+  return results.map((row) => row.owner_id);
+};
+
+const durableObjectsOf = (ownerId: string) => [
+  env.PERSONAL_AGENT.getByName(ownerId),
+  env.MCP_HUB.getByName(ownerId),
+];
+
+const wakeTheObjectsOfEachOwner = async () => {
+  const ownerIds = await ownerIdsInTheDirectory();
+  await Promise.all(
+    ownerIds
+      .flatMap(durableObjectsOf)
+      .map((stub) => runInDurableObject(stub, (_, state) => state.id))
   );
 };
 
-const wakeEveryDurableObject = async () => {
-  await directoryHasTables();
-  await wakeAll(env.PERSONAL_AGENT);
-  await wakeAll(env.MCP_HUB);
-};
-
-await wakeEveryDurableObject();
+await wakeTheObjectsOfEachOwner();
 await reset();
+resetFakes();
 await applyD1Migrations(env.DIRECTORY, inject("directoryMigrations"));
 
 beforeAll(async () => {
