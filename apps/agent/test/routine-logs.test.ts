@@ -549,6 +549,26 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     );
     const listed = await readRoutines(userId, { op: "list" });
     expect(JSON.stringify(listed)).toContain("[Untrusted Content");
+
+    await callRoutineTool(userId, "ran 4 km in the park", {
+      op: "log",
+      values: {
+        entries: [{ routineId: runId, values: { distance: 4, route: "Park" } }],
+      },
+    });
+    await sqlIn(
+      ownerId,
+      "UPDATE tracker_entries SET trust_level = 'owner', record_state = 'confirmed'"
+    );
+    const entries = await readRoutines(userId, {
+      op: "entries",
+      routineId: runId,
+    });
+    expect(entries).toMatchObject({
+      value: {
+        entries: [{ values: expect.stringContaining("[Untrusted Content") }],
+      },
+    });
   });
 
   it("refuses the tap of a card for an older version with a clear reason", async () => {

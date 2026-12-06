@@ -52,6 +52,7 @@ export interface StoredEntry {
   readonly shownValues: EntryValues;
   readonly recordState: RecordState;
   readonly trustLevel: TrustLevel;
+  readonly holdsOutsideText: boolean;
 }
 
 export type EntriesLogged =
@@ -61,6 +62,7 @@ export type EntriesLogged =
 export interface EntryCorrection {
   readonly entryId: string;
   readonly values: Readonly<Record<string, unknown>>;
+  readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
 }
 
@@ -93,6 +95,8 @@ const storedEntryOf = (row: EntryRow, routine: StoredRoutine): StoredEntry => {
     shownValues: shownValuesOf(fieldsOfRoutine(routine), values),
     recordState: row.recordState,
     trustLevel: row.trustLevel,
+    holdsOutsideText:
+      row.trustLevel === "untrusted" || routine.trustLevel === "untrusted",
   };
 };
 
@@ -214,10 +218,15 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
       sourceEventId: request.sourceEventId,
       revisedAt: now,
     });
-    const corrected = { ...row, values: encodeEntryValues(values.success) };
+    const corrected: EntryRow = {
+      ...row,
+      values: encodeEntryValues(values.success),
+      trustLevel:
+        request.trustLevel === "untrusted" ? "untrusted" : row.trustLevel,
+    };
     yield* database
       .update(trackerEntries)
-      .set({ values: corrected.values })
+      .set({ values: corrected.values, trustLevel: corrected.trustLevel })
       .where(eq(trackerEntries.entryId, row.entryId));
     return {
       _tag: "Corrected",

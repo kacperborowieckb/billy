@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from "effect";
 
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { holdsUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
@@ -29,7 +30,12 @@ import type {
 } from "./change-routine-input.ts";
 import { routineCallSummary, routineCardOf } from "./routine-card.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
-import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
+import {
+  entryOutputOf,
+  listedRoutineOf,
+  routineLabelOf,
+  valuesForModelOf,
+} from "./routine-presentation.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
@@ -65,7 +71,10 @@ const SetUpOutput = Schema.Struct({
 const decodeSetUpOutput = Schema.decodeUnknownOption(SetUpOutput);
 
 const newSetUpOf = (output: unknown) =>
-  Option.filter(decodeSetUpOutput(output), ({ alreadySet }) => !alreadySet);
+  Option.filter(
+    decodeSetUpOutput(output),
+    ({ alreadySet, name }) => !alreadySet && !holdsUntrustedContent(name)
+  );
 
 const savedItemsOf = (output: unknown): readonly SavedItem[] =>
   Option.match(newSetUpOf(output), {
@@ -95,7 +104,7 @@ const changeOfCall = ({ op }: ChangeRoutineCall): ToolChange => {
 const draftsNextStep = (entries: readonly StoredEntry[]) =>
   `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
 
-const sourceTrustOf = ({ ownerApproval }: WorkCall) =>
+const sourceTrustOf = ({ ownerApproval }: Pick<WorkCall, "ownerApproval">) =>
   ownerApproval?.questionTurn.trustLevel ?? "owner";
 
 const sourceOfLog = ({ markedUntrusted, ownerApproval }: WorkCall) => {
@@ -141,7 +150,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   ) {
     const { routine, alreadySet } = yield* routines.setUp({
       ...target,
-      trustLevel: ownerApproval?.questionTurn.trustLevel ?? "owner",
+      trustLevel: sourceTrustOf({ ownerApproval }),
       sourceEventId: eventId,
     });
     if (!alreadySet) {
@@ -159,7 +168,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     }
     return {
       routineId: routine.routineId,
-      name: routine.name,
+      name: routineLabelOf(routine),
       checkInTime: routine.checkIn.time,
       alreadySet,
     };
@@ -207,11 +216,13 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   });
 
   const correct = Effect.fnUntraced(function* correct(
-    target: Extract<RoutineTarget, { readonly op: "correct" }>
+    target: Extract<RoutineTarget, { readonly op: "correct" }>,
+    call: WorkCall
   ) {
     const corrected = yield* routines.correct({
       entryId: target.entry.entryId,
       values: target.values,
+      trustLevel: sourceTrustOf(call),
       sourceEventId: eventId,
     });
     switch (corrected._tag) {
@@ -224,7 +235,10 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       case "Corrected": {
         return {
           corrected: entryOutputOf(corrected.entry),
-          earlierValues: corrected.before.shownValues,
+          earlierValues: valuesForModelOf(
+            corrected.before,
+            corrected.before.shownValues
+          ),
         };
       }
       default: {
@@ -320,7 +334,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return log(target, call);
       }
       case "correct": {
-        return correct(target);
+        return correct(target, call);
       }
       case "delete_entry": {
         return deleteEntry(target);

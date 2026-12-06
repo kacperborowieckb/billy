@@ -16,6 +16,14 @@ const stateTextOf = ({ state, heldUntil }: StoredRoutine) => {
   return state === "held" ? [`held until ${heldUntil ?? ""}`] : [];
 };
 
+const fieldsForModelOf = (
+  { trustLevel }: Pick<StoredRoutine, "trustLevel">,
+  fields: readonly string[]
+) =>
+  trustLevel === "untrusted"
+    ? [markUntrustedContent(fields.join(", "))]
+    : fields;
+
 export const listedRoutineOf = (routine: StoredRoutine) => ({
   routineId: routine.routineId,
   name: routineLabelOf(routine),
@@ -25,10 +33,7 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   checkInTime: routine.checkIn.time,
   trackers: routine.trackers.map(({ trackerId, fields }) => ({
     trackerId,
-    fields:
-      routine.trustLevel === "untrusted"
-        ? [markUntrustedContent(fields.map(fieldDescriptionOf).join(", "))]
-        : fields.map(fieldDescriptionOf),
+    fields: fieldsForModelOf(routine, fields.map(fieldDescriptionOf)),
   })),
 });
 
@@ -36,9 +41,10 @@ export const routineContextLineOf = (routine: StoredRoutine) =>
   [
     `- ${routine.routineId} v${routine.version}: ${routineLabelOf(routine)}`,
     `daily check-in ${routine.checkIn.time}`,
-    `fields ${routine.trackers
-      .flatMap(({ fields }) => fields.map(({ key }) => key))
-      .join(", ")}`,
+    `fields ${fieldsForModelOf(
+      routine,
+      routine.trackers.flatMap(({ fields }) => fields.map(({ key }) => key))
+    ).join(", ")}`,
     ...stateTextOf(routine),
   ].join(", ");
 
@@ -52,15 +58,20 @@ export const routinesContextSection = (current: readonly StoredRoutine[]) =>
         ].join("\n"),
       ];
 
+export const valuesForModelOf = (
+  entry: Pick<StoredEntry, "holdsOutsideText">,
+  values: StoredEntry["shownValues"]
+) =>
+  entry.holdsOutsideText
+    ? markUntrustedContent(JSON.stringify(values))
+    : values;
+
 export const entryOutputOf = (entry: StoredEntry) => ({
   entryId: entry.entryId,
   routineId: entry.routineId,
   routine: entry.routineName,
   period: entry.period,
-  values:
-    entry.trustLevel === "untrusted"
-      ? markUntrustedContent(JSON.stringify(entry.shownValues))
-      : entry.shownValues,
+  values: valuesForModelOf(entry, entry.shownValues),
   recordState: entry.recordState,
   trustLevel: entry.trustLevel,
 });

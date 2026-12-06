@@ -46,7 +46,7 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 - For `set_up`, `change`, `pause`, `hold`, and `resume`, code writes the card as the Owner Summary of the Pending Approval: "Routine card. Nothing changes before your tap.", the Routine and its version (with the next version for a change), the Tracker fields and the daily Check-in of a setup, one diff line for each change (`+` a new field, `~` a name, a check-in time, a label, or a unit), the line of what it reaches (only the Routine records, no Connection, sends only to the Owner), and the cost line (Check-ins make no model call and count toward the daily message Budget).
 - A `correct`, `delete_entry`, or `confirm` asks with its code line, for example "Correct Run, Sun 6 Dec: distance 8.5 km".
 - In an `owner` run no card shows. The same code line is the summary of a Choice action.
-- **Trust after a change.** A change, pause, hold, or resume that a tap of an `untrusted` card approved sets the Trust Level of the Routine to `untrusted`, and it stays so. The labels and choice options of an `untrusted` Routine, and the values of an `untrusted` entry, come to the model inside the Untrusted Content marker.
+- **Trust after a change.** A change, pause, hold, or resume that a tap of an `untrusted` card approved sets the Trust Level of the Routine to `untrusted`, and it stays so. The name, field keys, labels, and choice options of an `untrusted` Routine, and the values of each entry of an `untrusted` Routine or with the Trust Level `untrusted`, come to the model inside the Untrusted Content marker. A correction that a tap of an `untrusted` card approved makes the entry `untrusted`. A setup tapped from an `untrusted` card gives no `saved` Receipt line, because the Owner saw the card.
 
 ## Check-in
 
@@ -94,6 +94,7 @@ This doc holds two slices of 0094: a daily habit from a chat message to a Check-
 - The Manifest card is the Owner Summary of a Pending Approval of the kind `approval`, not a stored kind `routine_manifest`. It names no expiry line: the expiry is the one of each Approval.
 - A version change does not reach a Check-in that is already sent: its buttons fail as stale.
 - A `choice` value must be one of the options; a new option needs a change.
+- The model reads only the local time of the Turn, not the logged day. Between 00:00 and 04:00, a "yesterday" that the model writes as a date can land one day early; with no period, code applies the rule.
 - A Check-in that the send Budget folds is not sent and not listed in the Brief, so that day stays without an answer. An Owner with more Routines than the Budget allows loses some Check-ins until merged Check-ins exist.
 - The line after Skip names no streak, because a skipped day ends it.
 - A Check-in is a text message and a separate message with the buttons in Telegram.
