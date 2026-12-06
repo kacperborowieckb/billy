@@ -147,6 +147,8 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       taskTexts: actions
         .filter(({ action }) => action === "run_prompt")
         .map(({ text }) => text),
+      checkInCount: actions.filter(({ action }) => action === "check_in")
+        .length,
     };
   });
 

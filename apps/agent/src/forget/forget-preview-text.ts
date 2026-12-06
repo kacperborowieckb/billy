@@ -34,6 +34,7 @@ export interface PreviewTexts {
   readonly routineNames: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
+  readonly checkInCount: number;
 }
 
 export const forgetStaysLines = [
@@ -55,6 +56,11 @@ export const forgetCountsLine = (scope: ForgetScope) =>
 
 export const forgetPlanSummary = (scope: ForgetScope) =>
   `Forget ${forgetCountsLine(scope)}`;
+
+const listText = (parts: readonly string[]) =>
+  parts.length <= 2
+    ? parts.join(" and ")
+    : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
 
 const scheduleListOf = (
   [one, many]: readonly [string, string],
@@ -80,6 +86,7 @@ const previewWith = (
     routineNames,
     reminderTexts,
     taskTexts,
+    checkInCount,
   }: PreviewTexts,
   titleCharacters: number
 ) =>
@@ -98,7 +105,7 @@ const previewWith = (
     ...(scope.routineIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.routineIds.length, "Routine", "Routines")}: ${quotedTitles(routineNames, titleCharacters)}. Their Trackers, logged days, and check-ins go with them.`,
+          `- ${countOf(scope.routineIds.length, "Routine", "Routines")}: ${quotedTitles(routineNames, titleCharacters)}, with the Trackers, logged days, and check-ins.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []
@@ -108,7 +115,29 @@ const previewWith = (
     ...(scope.cancelledScheduleIds.length === 0
       ? []
       : [
-          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${scheduleListOf(["Reminder", "Reminders"], reminderTexts, titleCharacters)} and ${scheduleListOf(["follow-up or task", "follow-ups or tasks"], taskTexts, titleCharacters)}.`,
+          `- I cancel ${countOf(scope.cancelledScheduleIds.length, "Schedule", "Schedules")}: ${listText(
+            [
+              scheduleListOf(
+                ["Reminder", "Reminders"],
+                reminderTexts,
+                titleCharacters
+              ),
+              scheduleListOf(
+                ["follow-up or task", "follow-ups or tasks"],
+                taskTexts,
+                titleCharacters
+              ),
+              ...(checkInCount === 0
+                ? []
+                : [
+                    countOf(
+                      checkInCount,
+                      "Routine check-in",
+                      "Routine check-ins"
+                    ),
+                  ]),
+            ]
+          )}.`,
         ]),
     ...(scope.pendingApprovalIds.length + scope.pendingEventIds.length === 0
       ? []

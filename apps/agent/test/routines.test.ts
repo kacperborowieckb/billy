@@ -432,6 +432,14 @@ describe("a Forget of a Routine", multiTurnTimeout, () => {
       "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
     );
 
+    const previewText = fakeTelegram.sent
+      .map(({ body }) => body.text)
+      .findLast((text) => text.includes("I will delete this for good"));
+    expect(previewText).toContain(
+      `- 1 Routine: "${routineName}", with the Trackers, logged days, and check-ins.`
+    );
+    expect(previewText).toContain("and 1 Routine check-in.");
+
     await press(
       userId,
       `approve:${preview?.pending_approval_id ?? ""}`,

@@ -48,6 +48,7 @@ import {
 } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
+import { changeRoutineToolName } from "../src/routine/change-routine-tool-name.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
@@ -462,6 +463,19 @@ const cases: readonly ActionCase[] = [
     undoable: true,
     data: ownerSchedules,
     changedTo: [["Call Ana", "cancelled", "2099-11-26T08:00:00.000Z"]],
+  },
+  {
+    name: "set up a Routine",
+    tool: changeRoutineToolName,
+    seed: [warsaw],
+    input: () => ({
+      op: "set_up",
+      values: { name: "Reading", checkInTime: "21:00" },
+    }),
+    line: 'Set up the Routine "Reading" with a daily check-in at 21:00',
+    undoable: true,
+    data: "SELECT name FROM routines",
+    changedTo: [["Reading"]],
   },
   {
     name: "disconnect a service",
