@@ -2,11 +2,11 @@
 
 The current rules for Routines, Trackers, Check-ins, and the Metrics that code computes for them. Terms follow [CONTEXT.md](../../CONTEXT.md). The design and the later steps are in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md). The code is in `apps/agent/src/routine`.
 
-This doc holds three slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)), and the query language with the gym log (issue [#631](https://github.com/kacperborowieckb/billy/issues/631)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
+This doc holds four slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)), and the query language with the gym log (issue [#631](https://github.com/kacperborowieckb/billy/issues/631)), and smart Check-ins: rhythms, conditions, merged Check-ins, snooze, and day states (issue [#632](https://github.com/kacperborowieckb/billy/issues/632)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
 
 ## Parts
 
-- **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids and the Check-in (its Schedule id and local time).
+- **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids, the Check-in (its Schedule id, local time, rhythm, and conditions), and the state of the Routine in that version. A manifest written before #632 has no rhythm, conditions, or state; code reads it as daily, with both conditions on, and `active`.
 - **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with a `done` field (the yes or no habit preset), the fields of the preset that it names, and the fields that the setup names.
 - **Workout set preset.** `preset: "workout_set"` adds `exercise` (text), `weight` (number in `kg`, or `lb` with `unit: "lb"`), `reps` (count), and `sets` (count, optional). It is a composition of field types, not a new type. "Bench 80x5x3" is `{"exercise": "bench", "weight": 80, "reps": 5, "sets": 3}`.
 - **Field.** A key that never changes, a closed type (`done`, `number`, `count`, `duration`, `choice`, `scale` from 1 to 5, `text` of at most 200 characters, `time` as HH:mm), and optional: a label, a unit (`number` needs one; `duration` is in `min` unless it names a time unit), the options of a `choice`, and `optional`. The fields of a setup are required. A field that a change adds is optional, so old entries stay valid.
@@ -17,10 +17,10 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 
 ## Setup
 
-- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime", "preset"?, "unit"?, "fields"?}`. The name is at most 40 characters. The time is a local `HH:mm`. Each field has a key (lowercase, at most 30 characters), a type other than `done`, and its unit or options. With no known time zone, the call fails and tells the model to ask for it.
-- In one transaction, code writes the Routine (version 1), its manifest, the Tracker and its version, and a Daily `CheckIn` Schedule at the check-in time in the time zone of the Owner.
+- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime", "rhythm"?, "onlyIfNotLogged"?, "nudge"?, "preset"?, "unit"?, "fields"?}`. The name is at most 40 characters. The time is a local `HH:mm`. Each field has a key (lowercase, at most 30 characters), a type other than `done`, and its unit or options. With no known time zone, the call fails and tells the model to ask for it.
+- In one transaction, code writes the Routine (version 1), its manifest, the Tracker and its version, and a Daily `CheckIn` Schedule at the check-in time in the time zone of the Owner. The Schedule is Daily for each rhythm; code skips the days that the rhythm does not ask ([Check-in rhythm and conditions](#check-in-rhythm-and-conditions)).
 - **Exactly once.** A repeated call with the same name in the same Event returns the stored Routine and changes nothing.
-- **No card in an `owner` Turn.** The call runs at once. Its output gives a `saved` Receipt item: "Routine set: <name>, check-in daily <time>" ([Receipts and undo](receipts-and-undo.md)).
+- **No card in an `owner` Turn.** The call runs at once. Its output gives a `saved` Receipt item: "Routine set: <name>, check-in <rhythm> at <time>", for example "check-in daily at 21:00" ([Receipts and undo](receipts-and-undo.md)).
 - **An `untrusted` Turn.** The call has the write class `routine_change`. The gate asks the Owner with the Manifest card, and nothing changes before the tap. A run that cannot ask the Owner refuses the call ([Approvals and trust](approvals-and-trust.md)).
 - **Undo.** The setup stores the inverse `DeleteRoutine` (the Routine id and its `changedAt`). An undo in words cancels the Check-in Schedule and deletes every row of the Routine. Code refuses the undo when the Routine has an entry, a later version, or another `changedAt` (a pause, a hold, or a resume changes it).
 
@@ -38,7 +38,7 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 
 ## Changes in words
 
-- **Versions.** `change` with `{"routineId", "version", "name"?, "checkInTime"?, "addFields"?, "renameFields"?, "units"?}` makes a new Routine version. A field change also makes a new Tracker version. A rename changes the label of a field, and its key stays. A new check-in time moves the Check-in Schedule. Old entries keep their shape and their Tracker version.
+- **Versions.** `change` with `{"routineId", "version", "name"?, "checkInTime"?, "rhythm"?, "onlyIfNotLogged"?, "nudge"?, "addFields"?, "renameFields"?, "units"?}` makes a new Routine version. A field change also makes a new Tracker version. A rename changes the label of a field, and its key stays. A new check-in time moves the Check-in Schedule. Old entries keep their shape and their Tracker version.
 - **Units.** A unit change converts at query time and never rewrites an entry. Known units convert inside their kind: `m`, `km`, `mi`; `g`, `kg`, `lb`; `s`, `min`, `h`; `ml`, `l`. Code refuses a unit of another kind. Another unit (for example `pages`) only matches itself.
 - **Pause, hold, resume.** `pause` and `resume` take `{"routineId", "version"}`; `hold` also takes `until` (a date, included). They change the state and make a new Routine version, so an older card or Check-in button fails as stale. A `hold` date before today fails. A paused Routine, and a held Routine up to and including its date, sends no Check-in: the Schedule stays active, and each occurrence completes with no send. After the date, a held Routine sends again with no call; its state stays `held` with the past date until a resume. Logs in words still work in each state.
 - **Stale calls.** Each change, pause, hold, and resume names the version that it expects. When the Routine has another version, the call changes nothing, the model gets the current version, and a tap of an older card or Choice fails with "The Routine changed after this was offered". A tap for a gone Routine fails with "The Routine is gone", and for a gone entry with "The logged entry is gone".
@@ -51,16 +51,38 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 - In an `owner` run no card shows. The same code line is the summary of a Choice action.
 - **Trust after a change.** A change, pause, hold, or resume that a tap of an `untrusted` card approved sets the Trust Level of the Routine to `untrusted`, and it stays so. The name, field keys, labels, and choice options of an `untrusted` Routine, and the values of each entry of an `untrusted` Routine or with the Trust Level `untrusted`, come to the model inside the Untrusted Content marker. A correction that a tap of an `untrusted` card approved makes the entry `untrusted`. A setup tapped from an `untrusted` card gives no `saved` Receipt line, because the Owner saw the card.
 
+## Check-in rhythm and conditions
+
+- **Rhythm.** `rhythm` is `"daily"` (the default), `"weekdays"` (Monday to Friday), `{"weekdays": ["Monday", ...]}`, or `{"everyDays": n}` with n from 2 to 30. Every n days counts from the local day of the setup or the change. Code checks the rhythm of the period when the Check-in fires, and a day that the rhythm skips completes the Schedule with no send.
+- **Only if not logged today.** `onlyIfNotLogged` (default on): code sends no Check-in for a period that has a `confirmed` entry, from a tap or from a log in words. A draft does not count.
+- **Nudge.** `nudge` (default on): when exactly the 2 due periods before the period of the Check-in are `missing`, the Check-in text adds "The last 2 check-ins had no answer, and that is fine." A third missing period gets no second nudge. The nudge is part of the Check-in, so it goes through the proactive gate and counts toward the send Budget like each Check-in.
+- A change of the rhythm or a condition makes a new Routine version, and the Manifest card shows a `~` line for it.
+
 ## Check-in
 
-- The Schedule Action `CheckIn { routineId }` is stored as `check_in` with the Routine id in the `text` column. Its `setBy` is `owner`, so it does not count toward `maxActiveAgentSchedules` or `maxActiveScheduledTasks`.
+- The Schedule Action `CheckIn { routineId, period? }` is stored as `check_in` with the Routine id in the `text` column, or `<routine id>/<period>` for a snoozed Check-in. Its `setBy` is `owner`, so it does not count toward `maxActiveAgentSchedules` or `maxActiveScheduledTasks`.
 - `change_schedule` and `cancel_schedule` refuse a Check-in Schedule with a message for the model. The Owner stops a Routine with the undo of its setup or a Forget.
 - **The gate.** A Check-in goes through the proactive gate, also for a Routine that the Owner asked for. Quiet Hours hold it to their end. When the Proactive Messages sent today are at or over the send Budget, code folds it: the Schedule completes, the Journal gets `ProactiveMessageFolded` (or `ProactiveMessageSkipped` with no active Brief) with no Open Loops, and nothing is sent. The cost Budget and the Owner Cost Limit do not apply, because a Check-in makes no model call.
-- **Merge.** A Check-in is never merged into a Proactive Turn, and a Proactive Turn never takes a Check-in. Several Check-ins that are due together are separate messages until the Check-in ticket of 0094 merges them.
-- **The send.** Code makes no model call. It plans a Proactive Message row, drafts a Choice Proposal with the Choices Done and Skip, and sends the text "Check-in: <name>, <date>. Did you do it?" with the buttons. Each Choice holds one frozen call of `answer_check_in` with the Routine id, the Routine version, the name, the period, and the answer. Both actions are quick, so the message has only the two buttons. The Proposal expires after `proactiveResponseWindowMillis` (24 hours).
+- **Merge.** A Check-in is never merged into a Proactive Turn, and a Proactive Turn never takes a Check-in. When a Check-in passes the gate, it takes each other active `CheckIn` Schedule due at most the merge window after now (`proactiveMergeWindowMillis`, 30 minutes), also a snoozed one. The Journal records the merged Schedules (`ProactiveMessageMerged`), so a retry sends the same set. Code completes each merged Schedule, checks each one as if it fired alone, and sends one Proactive Message: one text that names each Routine and its day ("Check-ins:" and one line each, "Did you do them?"), with the buttons of each Check-in. Two Check-ins of the same Routine and period become one. The merged message counts once toward the send Budget.
+- **The send.** Code makes no model call. It plans a Proactive Message row, drafts one Choice Proposal for each Check-in with the Choices Done, Skip, Later, and Tomorrow, and sends the text "Check-in: <name>, <date>. Did you do it?" with the buttons. Done and Skip each hold one frozen call of `answer_check_in` with the Routine id, the Routine version, the name, the period, and the answer. Later and Tomorrow each hold one frozen call of `snooze_check_in` ([Snooze](#snooze)). Each action is quick, so the message has only the four buttons. The Proposal expires after `proactiveResponseWindowMillis` (24 hours).
 - A confirmed send records the Proactive Message as sent (it counts toward the Budget), writes the Operator metric `proactive_message`, completes the Schedule, and appends a Write-back of the kind `Check-in`.
-- Code sends no Check-in when the Routine is gone, when it is paused or held for the period, or when an answer for the Routine version and the period exists. It completes the Schedule.
-- **The period.** The period of a Check-in is the local date of its occurrence: the local date of the fire, or the day before when the local time of the fire is earlier than the check-in time. So a Check-in that Quiet Hours held from 23:00 to 08:00 asks about the day before, and a late tap at 01:30 logs the day of its Check-in.
+- Code sends no Check-in when the Routine is gone, when it is paused or held for the period, when the rhythm skips the period, when an answer for the Routine version and the period exists, or when `onlyIfNotLogged` is on and the period has a `confirmed` entry. It completes the Schedule.
+- **The period.** A snoozed Check-in keeps the period that its action names. The period of each other Check-in is the local date of its occurrence: the local date of the fire, or the day before when the local time of the fire is earlier than the check-in time. So a Check-in that Quiet Hours held from 23:00 to 08:00 asks about the day before, and a late tap at 01:30 logs the day of its Check-in.
+
+## Snooze
+
+- A tap of Later or Tomorrow runs `snooze_check_in`, a tool of a tap only, like `answer_check_in`. Each button is bound to the Routine version and the period: a tap of a Check-in of an older version moves nothing and code answers "I could not move this check-in: the Routine changed or is gone." It writes a one-off `CheckIn` Schedule with `setBy: owner` and the period of the Check-in. The action is stored as `check_in` with the text `<routine id>/<period>`.
+- Later asks again 2 hours after the tap. Tomorrow asks again on the next day at the check-in time of the Routine; before 04:00 local time, the next day is the day after the day before (the 04:00 rule), so a tap at 00:30 asks again the same calendar day.
+- The snoozed Check-in goes through the same gate, merge, and checks as each Check-in, except the rhythm, because the Owner asked for it. It asks about its own period, so a tap of Done logs that period.
+- After the tap, code sends one line and starts no model Turn: "Moved: <name>, <date>. I will ask again in 2 hours." or "... tomorrow at <time>." When the Routine is gone or changed, the line is "I could not move this check-in: the Routine changed or is gone."
+- A Forget of the Routine finds the snoozed Schedule, because its text holds the Routine id.
+
+## Day states
+
+- Code gives each period of a Routine one state: `done` (a `confirmed` entry with `done: true`), `skipped` (only `confirmed` entries with `done: false`), `paused` (the Routine was paused, or held up to and including its date, in the version of that day), or `missing` (a due period of the rhythm before today with no `confirmed` entry). An ignored Check-in is `missing`, never failed.
+- The version of a day is the last version whose local creation day is on or before that day. The first version starts on the day of the first Check-in after the setup, and no later version starts before that day, so a setup after the check-in time gives that day no state, also with a change on the same day. For the current version, code takes the state from the `routines` row.
+- A day before the setup, a day that the rhythm skips with no entry, and today with no entry have no state.
+- `routines` op `describe` gives the states of the last 14 days. The nudge counts the `missing` states just before a period.
 
 ## A tap
 
@@ -97,7 +119,7 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 ## Tools and context
 
 - `routines` and `change_routine` are in the tool set of the Owner message Turn and the reply Turn after an answer. A Side Session does not get them as tools. `change_routine` can be an action of `make_proposal` in each Turn kind that offers Choices.
-- The tool definitions are the same bytes in each Turn. The schema of a Tracker never enters them; the grammar of each op is one line of the `values` description, and a failed call gives the problems and the grammar again. `test/routine-tool-definitions.test.ts` keeps the two tools and their share of `make_proposal` under 1,000 tokens (3 characters a token).
+- The tool definitions are the same bytes in each Turn. To stay under 1,000 tokens, the `values` line names the conditions only for `change` (a setup takes them too, with both on by default) and gives no grammar for `confirm`, whose call the draft log result writes out. The schema of a Tracker never enters them; the grammar of each op is one line of the `values` description, and a failed call gives the problems and the grammar again. `test/routine-tool-definitions.test.ts` keeps the two tools and their share of `make_proposal` under 1,000 tokens (3 characters a token).
 - The Owner Context Block lists each Routine: id and version, name, check-in time, field keys, and `paused` or `held until <date>`. A Routine with the Trust Level `untrusted` has its name inside the Untrusted Content marker. With no Routine, the block has no Routine section, so its bytes do not change.
 - **Onboarding.** The topic `goals_habits` tells the model to set up a Routine when the Owner names a habit to do each day.
 
@@ -108,15 +130,20 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 
 ## Known limits
 
-- A Routine has one Tracker and a daily Check-in with Done and Skip. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, pinned Metrics, other rhythms, and coaching are later tickets of 0094.
+- A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets, targets, pinned Metrics, and coaching are later tickets of 0094.
 - A query reads one Routine, and `routineDays` adds the done days of a second one. A percentile, a median, a correlation, a trend line, a forecast, and the time of day of a log are query misses.
 - `done_rate` counts each day of the range, also the paused and held days, because the store keeps no history of the states.
 - A group by field and a text filter compare text that the Owner gave ("bench" and "bench press" are two exercises).
+- The Check-in Schedule is Daily for each rhythm, so on a day that the rhythm skips it fires and completes with no send.
+- A version written before #632 has no state, so its days read as `active`: a pause before #632 shows as `missing`, not `paused`.
+- A Check-in that the send Budget folds gives `missing` for that day. A pause on the day of an unanswered Check-in makes that day `paused`.
+- In Telegram, merged Check-ins are one text and one message with buttons for each Check-in.
+- A Check-in time before 04:00 asks about the new local day, but a log in words before 04:00 counts for the day before, so such a log does not stop that Check-in.
 - The Manifest card is the Owner Summary of a Pending Approval of the kind `approval`, not a stored kind `routine_manifest`. It names no expiry line: the expiry is the one of each Approval.
-- A version change does not reach a Check-in that is already sent: its buttons fail as stale.
+- A version change does not reach a Check-in that is already sent: its buttons fail as stale. A snoozed Check-in takes the current version when it is sent.
 - A `choice` value must be one of the options; a new option needs a change.
 - The model reads only the local time of the Turn, not the logged day. Between 00:00 and 04:00, a "yesterday" that the model writes as a date can land one day early; with no period, code applies the rule.
-- A Check-in that the send Budget folds is not sent and not listed in the Brief, so that day stays without an answer. An Owner with more Routines than the Budget allows loses some Check-ins until merged Check-ins exist.
+- A Check-in that the send Budget folds is not sent and not listed in the Brief, so that day stays without an answer. Merged Check-ins count once, so Check-ins at the same time use one send of the Budget.
 - The line after Skip names no streak, because a skipped day ends it.
 - A Check-in is a text message and a separate message with the buttons in Telegram.
 - A reset after the send started and before its confirmation leaves the Check-in Proposal as a draft, so its buttons do not answer.
@@ -131,3 +158,6 @@ This doc holds three slices of 0094: a daily habit from a chat message to a Chec
 - Outside text writes only drafts, and a tap confirms them, so a forwarded message can never add to a streak with no Owner action ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 4).
 - A unit change converts when read, so old entries keep the unit that the Owner gave and stay exact.
 - The query language is typed and closed, with limits, so code answers questions that no fixed list covers and each query stays short. A query miss holds only a kind, so the record of what Owners ask needs no Owner text ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 6).
+- Merged Check-ins, snooze, and conditions run in code with no model call, because a Check-in that costs a Turn would cost more than the habit is worth ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 9).
+- An ignored Check-in is `missing`, never failed, and the nudge comes once after 2 misses, so the Owner gets a gentle reminder and not a stream of them.
+- The rhythm runs in code on a Daily Schedule, so each rhythm uses the Schedule rules that exist, and the Schedule time never changes with the rhythm.

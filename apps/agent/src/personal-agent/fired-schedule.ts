@@ -104,7 +104,7 @@ const recover = Effect.fnUntraced(function* recover({
     });
   }
   if (hasEndedSending(state)) {
-    if (schedule.value.setBy === "agent") {
+    if (sendsProactiveMessage(schedule.value)) {
       yield* completeMergedSchedules(event.eventId);
     }
     yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);

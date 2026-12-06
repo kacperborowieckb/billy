@@ -1,7 +1,16 @@
 import { Option, Result, Schema } from "effect";
 
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import { maxRoutineNameCharacters } from "./routine-manifest.ts";
+import {
+  checkInRhythmText,
+  rhythmOfInput,
+  RhythmInputSchema,
+} from "./check-in-rhythm.ts";
+import {
+  maxRoutineNameCharacters,
+  nudgeAfterMisses,
+} from "./routine-manifest.ts";
+import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
   fieldDescriptionOf,
   fieldLabelOf,
@@ -59,6 +68,9 @@ const UnitChangeSchema = Schema.Struct({
 export const RoutineChangeSchema = Schema.Struct({
   name: Schema.optionalKey(RoutineNameSchema),
   checkInTime: Schema.optionalKey(LocalClockTimeSchema),
+  rhythm: Schema.optionalKey(RhythmInputSchema),
+  onlyIfNotLogged: Schema.optionalKey(Schema.Boolean),
+  nudge: Schema.optionalKey(Schema.Boolean),
   addFields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
   renameFields: Schema.optionalKey(Schema.Array(FieldRenameSchema)),
   units: Schema.optionalKey(Schema.Array(UnitChangeSchema)),
@@ -72,10 +84,31 @@ export const changesTrackerFields = (change: RoutineChange) =>
     (change.units?.length ?? 0) >
   0;
 
+export const changesCheckIn = (change: RoutineChange) =>
+  change.checkInTime !== undefined ||
+  change.rhythm !== undefined ||
+  change.onlyIfNotLogged !== undefined ||
+  change.nudge !== undefined;
+
 export const changesAnything = (change: RoutineChange) =>
   change.name !== undefined ||
-  change.checkInTime !== undefined ||
+  changesCheckIn(change) ||
   changesTrackerFields(change);
+
+export const changedCheckInOf = (
+  before: CheckInSettings,
+  change: RoutineChange,
+  today: string
+): CheckInSettings => ({
+  scheduleId: before.scheduleId,
+  time: change.checkInTime ?? before.time,
+  rhythm:
+    change.rhythm === undefined
+      ? before.rhythm
+      : rhythmOfInput(change.rhythm, today),
+  onlyIfNotLogged: change.onlyIfNotLogged ?? before.onlyIfNotLogged,
+  nudge: change.nudge ?? before.nudge,
+});
 
 const newFieldProblemOf = (
   field: NewField,
@@ -179,9 +212,39 @@ export const changedFieldsOf = (
 
 interface ChangedRoutine {
   readonly name: string;
-  readonly checkInTime: string;
+  readonly checkIn: NewCheckIn;
   readonly fields: readonly TrackerField[];
 }
+
+const onOff = (value: boolean) => (value ? "on" : "off");
+
+export const checkInConditionsText = ({
+  onlyIfNotLogged,
+  nudge,
+}: Pick<NewCheckIn, "onlyIfNotLogged" | "nudge">) =>
+  [
+    ...(onlyIfNotLogged ? ["only if not logged today"] : []),
+    ...(nudge
+      ? [`a gentle nudge after ${nudgeAfterMisses} missed check-ins`]
+      : []),
+  ].join(", ");
+
+const checkInChangeLinesOf = (before: NewCheckIn, after: NewCheckIn) => [
+  ...(checkInRhythmText(before.rhythm, before.time) ===
+  checkInRhythmText(after.rhythm, after.time)
+    ? []
+    : [
+        `~ check-in: ${checkInRhythmText(before.rhythm, before.time)} to ${checkInRhythmText(after.rhythm, after.time)}`,
+      ]),
+  ...(before.onlyIfNotLogged === after.onlyIfNotLogged
+    ? []
+    : [`~ only if not logged today: ${onOff(after.onlyIfNotLogged)}`]),
+  ...(before.nudge === after.nudge
+    ? []
+    : [
+        `~ nudge after ${nudgeAfterMisses} missed check-ins: ${onOff(after.nudge)}`,
+      ]),
+];
 
 const fieldChangeLinesOf = (
   before: readonly TrackerField[],
@@ -213,8 +276,6 @@ export const changeLinesOf = (
   ...(before.name === after.name
     ? []
     : [`~ name: "${before.name}" to "${after.name}"`]),
-  ...(before.checkInTime === after.checkInTime
-    ? []
-    : [`~ check-in: daily ${before.checkInTime} to ${after.checkInTime}`]),
+  ...checkInChangeLinesOf(before.checkIn, after.checkIn),
   ...fieldChangeLinesOf(before.fields, after.fields),
 ];

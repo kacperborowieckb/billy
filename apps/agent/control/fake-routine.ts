@@ -24,7 +24,7 @@ const listedRoutineOf = (systemText: string, name: string) =>
       (line) =>
         /^- (?<id>\S+) v(?<version>\d+): (?<rest>.*)$/u.exec(line)?.groups
     )
-    .find((groups) => groups?.["rest"]?.startsWith(`${name}, daily check-in`));
+    .find((groups) => groups?.["rest"]?.startsWith(`${name}, check-in `));
 
 const routineIdOf = (systemText: string, name: string) =>
   listedRoutineOf(systemText, name)?.["id"];

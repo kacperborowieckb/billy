@@ -1,4 +1,5 @@
 import { DateTime, Effect, Option } from "effect";
+import type { NonEmptyReadonlyArray } from "effect/Array";
 
 import { approvalRequestOf } from "../approval/approval-request.ts";
 import {
@@ -15,16 +16,29 @@ import {
   checkInLineOf,
 } from "../routine/answer-check-in-tool.ts";
 import type { CheckInAnswerCall } from "../routine/answer-check-in-tool.ts";
+import { isDueOn } from "../routine/check-in-rhythm.ts";
+import { nudgeAfterMisses } from "../routine/routine-manifest.ts";
 import { checkInPeriodOf, periodText } from "../routine/routine-period.ts";
 import { routineLabelOf } from "../routine/routine-presentation.ts";
 import { isPausedOn } from "../routine/routine-state.ts";
 import { Routines } from "../routine/routines.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
+import {
+  snoozeCheckInToolName,
+  snoozeLineOf,
+} from "../routine/snooze-check-in-tool.ts";
+import type {
+  CheckInSnooze,
+  SnoozeCheckInCall,
+} from "../routine/snooze-check-in-tool.ts";
 import type { CheckIn } from "../schedule/schedule-action.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { sendWithApprovals } from "./delivery-send.ts";
 import { fail } from "./delivery.ts";
+import { completeMergedSchedules, mergeOnce } from "./fired-merge.ts";
+import type { MergedSchedule } from "./fired-merge.ts";
 import { recordProactiveMessageSent } from "./fired-proactive.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
@@ -32,10 +46,43 @@ import { replied } from "./stored-turn.ts";
 import { sendFailureOf } from "./turn-failure.ts";
 import type { TurnSession } from "./turn-session.ts";
 
-export const checkInChoiceNames = { done: "Done", skipped: "Skip" } as const;
+export const checkInChoiceNames = {
+  done: "Done",
+  skipped: "Skip",
+  later: "Later",
+  tomorrow: "Tomorrow",
+} as const;
 
-export const checkInTextOf = (routine: StoredRoutine, period: string) =>
-  `Check-in: ${routineLabelOf(routine)}, ${periodText(period)}. Did you do it?`;
+export interface DueCheckIn {
+  readonly scheduleId: string;
+  readonly routine: StoredRoutine;
+  readonly period: string;
+  readonly nudge: boolean;
+}
+
+const nudgeText = `The last ${nudgeAfterMisses} check-ins had no answer, and that is fine.`;
+
+const dueLineOf = ({ routine, period }: DueCheckIn) =>
+  `${routineLabelOf(routine)}, ${periodText(period)}`;
+
+export const checkInTextOf = (checkIns: NonEmptyReadonlyArray<DueCheckIn>) => {
+  const [first, ...others] = checkIns;
+  if (others.length === 0) {
+    return [
+      `Check-in: ${dueLineOf(first)}.`,
+      ...(first.nudge ? [nudgeText] : []),
+      "Did you do it?",
+    ].join(" ");
+  }
+  return [
+    "Check-ins:",
+    ...checkIns.map(
+      (checkIn) =>
+        `- ${dueLineOf(checkIn)}${checkIn.nudge ? `. ${nudgeText}` : ""}`
+    ),
+    "Did you do them?",
+  ].join("\n");
+};
 
 const answerActionOf = (call: CheckInAnswerCall): ProposedAction => ({
   toolName: answerCheckInToolName,
@@ -45,11 +92,19 @@ const answerActionOf = (call: CheckInAnswerCall): ProposedAction => ({
   quick: true,
 });
 
+const snoozeActionOf = (call: SnoozeCheckInCall): ProposedAction => ({
+  toolName: snoozeCheckInToolName,
+  frozenInput: call,
+  summary: snoozeLineOf(call),
+  riskClass: "change",
+  quick: true,
+});
+
 export const checkInOfferOf = (
   routine: StoredRoutine,
   period: string
 ): ProposalOffer => {
-  const callOf = (answer: CheckInAnswerCall["answer"]) =>
+  const answerOf = (answer: CheckInAnswerCall["answer"]) =>
     answerActionOf({
       routineId: routine.routineId,
       routineVersion: routine.version,
@@ -57,10 +112,21 @@ export const checkInOfferOf = (
       period,
       answer,
     });
+  const snoozeOf = (snooze: CheckInSnooze) =>
+    snoozeActionOf({
+      routineId: routine.routineId,
+      routineVersion: routine.version,
+      routineName: routineLabelOf(routine),
+      checkInTime: routine.checkIn.time,
+      period,
+      snooze,
+    });
   return {
     choices: [
-      { name: checkInChoiceNames.done, actions: [callOf("done")] },
-      { name: checkInChoiceNames.skipped, actions: [callOf("skipped")] },
+      { name: checkInChoiceNames.done, actions: [answerOf("done")] },
+      { name: checkInChoiceNames.skipped, actions: [answerOf("skipped")] },
+      { name: checkInChoiceNames.later, actions: [snoozeOf("later")] },
+      { name: checkInChoiceNames.tomorrow, actions: [snoozeOf("tomorrow")] },
     ],
   };
 };
@@ -68,18 +134,20 @@ export const checkInOfferOf = (
 const checkInDraftOf = Effect.fnUntraced(function* checkInDraftOf(
   behavior: BehaviorConfig,
   event: ScheduleFiredEvent,
-  proposal: ProposalOffer
+  checkIn: DueCheckIn
 ) {
   const pendingApprovals = yield* PendingApprovals;
+  const toolCallId = `${event.eventId}:check-in:${checkIn.scheduleId}`;
   const earlier = (yield* pendingApprovals.forTurn(event.eventId)).find(
-    ({ state }) => state === "draft"
+    (approval) =>
+      approval.state === "draft" && approval.toolCallId === toolCallId
   );
   if (earlier !== undefined) {
     return draftApprovalOf(earlier);
   }
   return yield* pendingApprovals.draftProposal({
     turnEventId: event.eventId,
-    toolCallId: `${event.eventId}:check-in`,
+    toolCallId,
     trustLevel: "owner",
     expiresAt: DateTime.add(yield* DateTime.now, {
       milliseconds: behavior.proactiveResponseWindowMillis,
@@ -89,7 +157,7 @@ const checkInDraftOf = Effect.fnUntraced(function* checkInDraftOf(
       runEventId: event.eventId,
       proactiveMessageEventId: event.eventId,
     },
-    proposal,
+    proposal: checkInOfferOf(checkIn.routine, checkIn.period),
   });
 });
 
@@ -102,38 +170,50 @@ interface CheckInDelivery {
   readonly session: TurnSession;
 }
 
-const endWithoutSend = Effect.fnUntraced(function* endWithoutSend(
+const completeAll = Effect.fnUntraced(function* completeAll(
   event: ScheduleFiredEvent
 ) {
   const schedules = yield* Schedules;
-  const inbox = yield* Inbox;
+  yield* completeMergedSchedules(event.eventId);
   yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
+});
+
+const endWithoutSend = Effect.fnUntraced(function* endWithoutSend(
+  event: ScheduleFiredEvent
+) {
+  const inbox = yield* Inbox;
+  yield* completeAll(event);
   yield* inbox.markDone([event]);
 });
 
-const sendCheckIn = Effect.fnUntraced(function* sendCheckIn(
+const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
   { ownerId, behavior, event, session }: CheckInDelivery,
-  routine: StoredRoutine,
-  period: string
+  checkIns: NonEmptyReadonlyArray<DueCheckIn>
 ) {
   const inbox = yield* Inbox;
-  const schedules = yield* Schedules;
   const pendingApprovals = yield* PendingApprovals;
   const proactiveMessages = yield* ProactiveMessages;
   yield* proactiveMessages.plan(event.eventId, []);
-  const draft: DraftApproval = yield* checkInDraftOf(
+  const [first, ...others] = checkIns;
+  const firstDraft: DraftApproval = yield* checkInDraftOf(
     behavior,
     event,
-    checkInOfferOf(routine, period)
+    first
   );
-  const text = checkInTextOf(routine, period);
+  const otherDrafts = yield* Effect.forEach(others, (checkIn) =>
+    checkInDraftOf(behavior, event, checkIn)
+  );
+  const text = checkInTextOf(checkIns);
   const delivery = yield* sendWithApprovals({
     event,
     text,
-    approvals: [approvalRequestOf(draft)],
+    approvals: [
+      approvalRequestOf(firstDraft),
+      ...otherDrafts.map((draft) => approvalRequestOf(draft)),
+    ],
     replyTo: event,
   });
-  yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
+  yield* completeAll(event);
   if (delivery._tag === "Failed") {
     yield* pendingApprovals.dropDrafts(event.eventId);
     yield* fail(event, "proactive", sendFailureOf(delivery));
@@ -155,29 +235,147 @@ const sendCheckIn = Effect.fnUntraced(function* sendCheckIn(
   yield* inbox.markDone([event]);
 });
 
+type FiredCheckIn = MergedSchedule;
+
+const checkInActionOf = ({ action }: Schedule) =>
+  action._tag === "CheckIn" ? Option.some(action) : Option.none<CheckIn>();
+
+const periodOf = (
+  { schedule, dueAt }: FiredCheckIn,
+  action: CheckIn,
+  routine: StoredRoutine
+) => {
+  if (action.period !== undefined) {
+    return Option.some(action.period);
+  }
+  return schedule.repeat === undefined
+    ? Option.none<string>()
+    : Option.some(
+        checkInPeriodOf(
+          DateTime.makeUnsafe(dueAt),
+          routine.checkIn.time,
+          schedule.repeat.timeZone
+        )
+      );
+};
+
+const asksOn = Effect.fnUntraced(function* asksOn(
+  routine: StoredRoutine,
+  period: string,
+  isSnoozed: boolean
+) {
+  const routines = yield* Routines;
+  if (isPausedOn(routine, period)) {
+    return false;
+  }
+  if (!isSnoozed && !isDueOn(routine.checkIn.rhythm, period)) {
+    return false;
+  }
+  if (yield* routines.isAnswered(routine.routineId, routine.version, period)) {
+    return false;
+  }
+  return !(
+    routine.checkIn.onlyIfNotLogged &&
+    (yield* routines.isLoggedOn(routine.routineId, period))
+  );
+});
+
+const nudgesOn = Effect.fnUntraced(function* nudgesOn(
+  behavior: BehaviorConfig,
+  routine: StoredRoutine,
+  period: string
+) {
+  const timeZone = yield* ownerTimeZone(behavior);
+  if (!routine.checkIn.nudge || Option.isNone(timeZone)) {
+    return false;
+  }
+  const routines = yield* Routines;
+  return (
+    (yield* routines.missesBefore(
+      routine.routineId,
+      period,
+      timeZone.value
+    )) === nudgeAfterMisses
+  );
+});
+
+const dueCheckInOf = Effect.fnUntraced(function* dueCheckInOf(
+  behavior: BehaviorConfig,
+  fired: FiredCheckIn
+) {
+  const routines = yield* Routines;
+  const action = checkInActionOf(fired.schedule);
+  if (Option.isNone(action)) {
+    return Option.none<DueCheckIn>();
+  }
+  const routine = yield* routines.byId(action.value.routineId);
+  if (Option.isNone(routine)) {
+    return Option.none<DueCheckIn>();
+  }
+  const period = periodOf(fired, action.value, routine.value);
+  if (
+    Option.isNone(period) ||
+    !(yield* asksOn(
+      routine.value,
+      period.value,
+      action.value.period !== undefined
+    ))
+  ) {
+    return Option.none<DueCheckIn>();
+  }
+  return Option.some<DueCheckIn>({
+    scheduleId: fired.schedule.scheduleId,
+    routine: routine.value,
+    period: period.value,
+    nudge: yield* nudgesOn(behavior, routine.value, period.value),
+  });
+});
+
+const checkInsDueWith = Effect.fnUntraced(function* checkInsDueWith(
+  behavior: Pick<BehaviorConfig, "proactiveMergeWindowMillis">,
+  lead: Schedule
+) {
+  const schedules = yield* Schedules;
+  const due = yield* schedules.activeCheckInsDueBy(
+    DateTime.add(yield* DateTime.now, {
+      milliseconds: behavior.proactiveMergeWindowMillis,
+    })
+  );
+  return due
+    .filter(({ scheduleId }) => scheduleId !== lead.scheduleId)
+    .map((schedule): MergedSchedule => ({
+      schedule,
+      dueAt: DateTime.formatIso(schedule.nextDueAt),
+    }));
+});
+
+const isNewPeriod = (
+  checkIn: DueCheckIn,
+  index: number,
+  checkIns: readonly DueCheckIn[]
+) =>
+  checkIns.findIndex(
+    ({ routine, period }) =>
+      routine.routineId === checkIn.routine.routineId &&
+      period === checkIn.period
+  ) === index;
+
 export const deliverCheckIn = Effect.fnUntraced(function* deliverCheckIn(
   delivery: CheckInDelivery
 ) {
-  const routines = yield* Routines;
-  const { action, schedule, event } = delivery;
-  const routine = yield* routines.byId(action.routineId);
-  if (Option.isNone(routine) || schedule.repeat === undefined) {
-    return yield* endWithoutSend(event);
-  }
-  const period = checkInPeriodOf(
-    DateTime.makeUnsafe(event.dueAt),
-    routine.value.checkIn.time,
-    schedule.repeat.timeZone
+  const { behavior, event, schedule } = delivery;
+  const merged = yield* mergeOnce(event, checkInsDueWith(behavior, schedule));
+  const fired: readonly FiredCheckIn[] = [
+    { schedule, dueAt: event.dueAt },
+    ...merged,
+  ];
+  const due = yield* Effect.forEach(fired, (checkIn) =>
+    dueCheckInOf(behavior, checkIn)
   );
-  if (
-    isPausedOn(routine.value, period) ||
-    (yield* routines.isAnswered(
-      routine.value.routineId,
-      routine.value.version,
-      period
-    ))
-  ) {
+  const checkIns = due.flatMap(Option.toArray).filter(isNewPeriod);
+  const [first, ...others] = checkIns;
+  if (first === undefined) {
     return yield* endWithoutSend(event);
   }
-  return yield* sendCheckIn(delivery, routine.value, period);
+  return yield* sendCheckIns(delivery, [first, ...others]);
 });

@@ -93,6 +93,17 @@ export const daysFromTo = (from: string, to: string) =>
       millisInDay
   ) + 1;
 
+export const daysBetween = (from: string, to: string) =>
+  daysFromTo(from, to) - 1;
+
+export const weekdayOf = (period: string) =>
+  weekdayNames[weekdayIndexOf(period)] ?? "Sunday";
+
+export const periodsFrom = (from: string, to: string) =>
+  Array.from({ length: Math.max(0, daysFromTo(from, to)) }, (_, index) =>
+    addDays(from, index)
+  );
+
 export const periodText = (period: string) => {
   const { weekDay, day, month } = DateTime.toParts(dayStartOf(period));
   return `${weekdayNames[weekDay]?.slice(0, 3)} ${day} ${monthNames[month - 1]}`;

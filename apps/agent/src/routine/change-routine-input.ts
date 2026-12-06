@@ -3,7 +3,9 @@ import { DateTime, Effect, Option, Result, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
+import { rhythmOfInput, RhythmInputSchema } from "./check-in-rhythm.ts";
 import {
+  changedCheckInOf,
   changedFieldsOf,
   changesAnything,
   fieldsWithNew,
@@ -12,8 +14,16 @@ import {
   RoutineNameSchema,
 } from "./routine-change.ts";
 import type { RoutineChange } from "./routine-change.ts";
-import { maxRoutineNameCharacters } from "./routine-manifest.ts";
-import { loggedPeriodOf, PeriodSchema } from "./routine-period.ts";
+import {
+  defaultCheckInConditions,
+  maxRoutineNameCharacters,
+} from "./routine-manifest.ts";
+import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
+import {
+  localPeriodOf,
+  loggedPeriodOf,
+  PeriodSchema,
+} from "./routine-period.ts";
 import { routineLabelOf } from "./routine-presentation.ts";
 import {
   changeRoutineToolName,
@@ -48,7 +58,7 @@ export type RoutineOp = (typeof routineOps)[number];
 export const ChangeRoutineInput = Schema.Struct({
   op: Schema.Literals(routineOps),
   values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `set_up {name (at most ${maxRoutineNameCharacters} characters), checkInTime HH:mm, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, name?, checkInTime?, addFields?, renameFields?: [{key, label}], units?: [{key, unit}]}. pause, resume {routineId, version}. hold {routineId, version, until}. confirm {entryIds}: only as the action of a "Log this?" Choice. Dates are YYYY-MM-DD.`,
+    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}]}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
   }),
 });
 
@@ -61,6 +71,9 @@ const SetUpValues = Schema.Struct({
   checkInTime: LocalClockTimeSchema,
   preset: Schema.optionalKey(Schema.Literals(presets)),
   unit: Schema.optionalKey(Schema.Literals(workoutWeightUnits)),
+  rhythm: Schema.optionalKey(RhythmInputSchema),
+  onlyIfNotLogged: Schema.optionalKey(Schema.Boolean),
+  nudge: Schema.optionalKey(Schema.Boolean),
   fields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
 });
 
@@ -116,7 +129,7 @@ export type RoutineTarget =
   | {
       readonly op: "set_up";
       readonly name: string;
-      readonly checkInTime: string;
+      readonly checkIn: NewCheckIn;
       readonly fields: readonly TrackerField[];
       readonly timeZone: DateTime.TimeZone.Named;
     }
@@ -132,6 +145,7 @@ export type RoutineTarget =
       readonly op: "change";
       readonly routine: StoredRoutine;
       readonly change: RoutineChange;
+      readonly checkIn: CheckInSettings;
       readonly fields: readonly TrackerField[];
       readonly timeZone: DateTime.TimeZone.Named;
     }
@@ -226,12 +240,22 @@ const resolveSetUp = Effect.fnUntraced(function* resolveSetUp(
   if (Result.isFailure(fields)) {
     return yield* failWith("set_up", fields.failure);
   }
+  const timeZone = yield* timeZoneOf(services);
   return {
     op: "set_up",
     name: setUp.name,
-    checkInTime: setUp.checkInTime,
+    checkIn: {
+      time: setUp.checkInTime,
+      rhythm: rhythmOfInput(
+        setUp.rhythm ?? "daily",
+        localPeriodOf(yield* DateTime.now, timeZone)
+      ),
+      onlyIfNotLogged:
+        setUp.onlyIfNotLogged ?? defaultCheckInConditions.onlyIfNotLogged,
+      nudge: setUp.nudge ?? defaultCheckInConditions.nudge,
+    },
     fields: fields.success,
-    timeZone: yield* timeZoneOf(services),
+    timeZone,
   } satisfies RoutineTarget;
 });
 
@@ -316,12 +340,18 @@ const resolveChange = Effect.fnUntraced(function* resolveChange(
   if (Result.isFailure(fields)) {
     return yield* failWith("change", fields.failure);
   }
+  const timeZone = yield* timeZoneOf(services);
   return {
     op: "change",
     routine,
     change,
+    checkIn: changedCheckInOf(
+      routine.checkIn,
+      change,
+      localPeriodOf(yield* DateTime.now, timeZone)
+    ),
     fields: fields.success,
-    timeZone: yield* timeZoneOf(services),
+    timeZone,
   } satisfies RoutineTarget;
 });
 

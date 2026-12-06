@@ -2,7 +2,9 @@ import { Option } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
 import type { RoutineTarget } from "./change-routine-input.ts";
-import { changeLinesOf } from "./routine-change.ts";
+import { checkInRhythmText } from "./check-in-rhythm.ts";
+import { changeLinesOf, checkInConditionsText } from "./routine-change.ts";
+import type { NewCheckIn } from "./routine-manifest.ts";
 import { periodText } from "./routine-period.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
@@ -28,28 +30,33 @@ export const entryLineOf = (
   entry: Pick<StoredEntry, "routineName" | "period">
 ) => `${entry.routineName}, ${periodText(entry.period)}`;
 
+export const checkInText = ({ rhythm, time }: NewCheckIn) =>
+  checkInRhythmText(rhythm, time);
+
 const changeLinesOfTarget = ({
   routine,
   change,
+  checkIn,
   fields,
 }: Extract<RoutineTarget, { readonly op: "change" }>) =>
   changeLinesOf(
     {
       name: routine.name,
-      checkInTime: routine.checkIn.time,
+      checkIn: routine.checkIn,
       fields: fieldsOfRoutine(routine),
     },
-    {
-      name: change.name ?? routine.name,
-      checkInTime: change.checkInTime ?? routine.checkIn.time,
-      fields,
-    }
+    { name: change.name ?? routine.name, checkIn, fields }
   );
+
+const conditionsLineOf = (checkIn: NewCheckIn) => {
+  const conditions = checkInConditionsText(checkIn);
+  return conditions === "" ? [] : [`Conditions: ${conditions}`];
+};
 
 export const routineCallSummary = (target: RoutineTarget): string => {
   switch (target.op) {
     case "set_up": {
-      return `Set up the Routine ${quoted(target.name)} with a daily check-in at ${target.checkInTime}`;
+      return `Set up the Routine ${quoted(target.name)} with a check-in ${checkInText(target.checkIn)}`;
     }
     case "log": {
       return `Log ${target.entries
@@ -106,7 +113,8 @@ const cardBodyOf = (
       return Option.some([
         `New Routine ${quoted(target.name)}, version 1`,
         `Tracker: ${target.fields.map(fieldDescriptionOf).join(", ")}`,
-        `Check-in: daily ${target.checkInTime}, a message to you with buttons`,
+        `Check-in: ${checkInText(target.checkIn)}, a message to you with buttons`,
+        ...conditionsLineOf(target.checkIn),
       ]);
     }
     case "change": {
@@ -130,7 +138,7 @@ const cardBodyOf = (
     case "resume": {
       return Option.some([
         versionLine(target.routine, ": resume"),
-        `Check-ins start again, daily ${target.routine.checkIn.time}.`,
+        `Check-ins start again, ${checkInText(target.routine.checkIn)}.`,
       ]);
     }
     default: {

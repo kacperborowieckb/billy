@@ -14,7 +14,7 @@ export const noActiveScheduleFailure = (scheduleId: string) =>
   });
 
 export const checkInScheduleMessage =
-  "This Schedule is the daily check-in of a Routine, so the Schedule tools do not change or cancel it, and nothing changed. To stop the Routine, the Owner can undo its setup or forget it.";
+  "This Schedule is a check-in of a Routine, so the Schedule tools do not change or cancel it, and nothing changed. To stop the Routine, the Owner can undo its setup or forget it.";
 
 const checkInScheduleFailure = new ToolFailed({
   message: checkInScheduleMessage,

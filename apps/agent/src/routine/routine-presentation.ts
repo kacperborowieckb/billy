@@ -1,4 +1,6 @@
 import { markUntrustedContent } from "../notes/note.ts";
+import { checkInRhythmText } from "./check-in-rhythm.ts";
+import { checkInConditionsText } from "./routine-change.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
@@ -31,6 +33,8 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   state: routine.state,
   ...(routine.heldUntil === undefined ? {} : { heldUntil: routine.heldUntil }),
   checkInTime: routine.checkIn.time,
+  checkIn: checkInRhythmText(routine.checkIn.rhythm, routine.checkIn.time),
+  checkInConditions: checkInConditionsText(routine.checkIn),
   trackers: routine.trackers.map(({ trackerId, fields }) => ({
     trackerId,
     fields: fieldsForModelOf(routine, fields.map(fieldDescriptionOf)),
@@ -40,7 +44,7 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
 export const routineContextLineOf = (routine: StoredRoutine) =>
   [
     `- ${routine.routineId} v${routine.version}: ${routineLabelOf(routine)}`,
-    `daily check-in ${routine.checkIn.time}`,
+    `check-in ${checkInRhythmText(routine.checkIn.rhythm, routine.checkIn.time)}`,
     `fields ${fieldsForModelOf(
       routine,
       routine.trackers.flatMap(({ fields }) => fields.map(({ key }) => key))

@@ -85,7 +85,12 @@ const setUpRoutine = async () =>
         Effect.flatMap((routines) =>
           routines.setUp({
             name: "Reading",
-            checkInTime: "21:00",
+            checkIn: {
+              time: "21:00",
+              rhythm: { _tag: "Daily" },
+              onlyIfNotLogged: true,
+              nudge: true,
+            },
             timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
             trustLevel: "owner",
             sourceEventId: "setup-event",

@@ -91,6 +91,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    choice: Flag.String("choice").pipe(
+      Flag.withDescription(
+        "Like --approve, but press the button with this label on the newest message that has it, for example Later or Tomorrow on a Check-in."
+      ),
+      Flag.optional
+    ),
     historyTokens: Flag.Int("history-tokens").pipe(
       Flag.withDescription(
         "The input tokens that the fake model reports for each Turn call. Above compactionHistoryTokenLimit (30000), the Turn after the first starts a Compaction after its Delivery, and the command waits for the Compaction call and prints it. It needs at least two messages and no --burst."
@@ -138,6 +144,7 @@ export const request = Command.make(
     mcp,
     mcpReworded,
     approve,
+    choice,
     pairPhone,
     pairPhonePage,
     expireApprovals,
@@ -158,6 +165,7 @@ export const request = Command.make(
       traces,
       reviewAnswers: review.map(scriptedReviewOf),
       approve,
+      choice: Option.getOrUndefined(choice),
       pairPhone,
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       expireApprovals,

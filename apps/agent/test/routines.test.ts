@@ -128,7 +128,7 @@ describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
 });
 
 describe("a Check-in", multiTurnTimeout, () => {
-  it("sends Done and Skip buttons with no model call, and a tap logs one confirmed entry with a code line from the query engine", async () => {
+  it("sends Done, Skip, Later, and Tomorrow buttons with no model call, and a tap logs one confirmed entry with a code line from the query engine", async () => {
     const userId = 6201;
     const ownerId = await ownerWithRoutine(userId);
     const period = checkInPeriod();
@@ -148,7 +148,7 @@ describe("a Check-in", multiTurnTimeout, () => {
           body.reply_markup?.inline_keyboard.flat().map(({ text }) => text) ??
           []
       )
-    ).toEqual(["Done", "Skip"]);
+    ).toEqual(["Done", "Skip", "Later", "Tomorrow"]);
 
     await tapChoice(userId, ownerId, 0);
 

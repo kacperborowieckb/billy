@@ -1,5 +1,7 @@
 import { Schema, SchemaTransformation } from "effect";
 
+import { PeriodSchema } from "../routine/routine-period.ts";
+
 export const SendTextSchema = Schema.Struct({
   _tag: Schema.Literal("SendText"),
   text: Schema.String,
@@ -13,6 +15,7 @@ export const RunPromptSchema = Schema.Struct({
 export const CheckInSchema = Schema.Struct({
   _tag: Schema.Literal("CheckIn"),
   routineId: Schema.String,
+  period: Schema.optionalKey(PeriodSchema),
 });
 
 export const ScheduleActionSchema = Schema.Union([
@@ -53,6 +56,20 @@ const RunPromptColumnsSchema = Schema.Struct({
   )
 );
 
+const snoozedPeriodSeparator = "/";
+
+const checkInTextOf = ({ routineId, period }: CheckIn) =>
+  period === undefined
+    ? routineId
+    : `${routineId}${snoozedPeriodSeparator}${period}`;
+
+const checkInOfText = (text: string): CheckIn => {
+  const [routineId = "", period] = text.split(snoozedPeriodSeparator);
+  return period === undefined
+    ? { _tag: "CheckIn", routineId }
+    : { _tag: "CheckIn", routineId, period };
+};
+
 const CheckInColumnsSchema = Schema.Struct({
   action: Schema.Literal("check_in"),
   text: Schema.String,
@@ -60,10 +77,10 @@ const CheckInColumnsSchema = Schema.Struct({
   Schema.decodeTo(
     CheckInSchema,
     SchemaTransformation.transform({
-      decode: ({ text }) => ({ _tag: "CheckIn" as const, routineId: text }),
-      encode: ({ routineId }) => ({
+      decode: ({ text }) => checkInOfText(text),
+      encode: (checkIn) => ({
         action: "check_in" as const,
-        text: routineId,
+        text: checkInTextOf(checkIn),
       }),
     })
   )
@@ -98,7 +115,7 @@ export const textOfAction = (action: ScheduleAction) => {
       return action.prompt;
     }
     case "CheckIn": {
-      return action.routineId;
+      return checkInTextOf(action);
     }
     default: {
       return action satisfies never;

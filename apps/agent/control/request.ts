@@ -127,7 +127,7 @@ const approvalLinesOf = ({
   approve,
   ...request
 }: ApproveRequest & { readonly approve: boolean }) =>
-  approve
+  approve || request.choiceLabel !== undefined
     ? approveNewestRequest(request)
     : Effect.succeed<readonly string[]>([]);
 
@@ -148,6 +148,7 @@ export const requestReply = ({
   mcp = false,
   mcpReworded = false,
   approve = false,
+  choice,
   pairPhone = false,
   pairPhonePage,
   expireApprovals,
@@ -169,6 +170,7 @@ export const requestReply = ({
   readonly mcp?: boolean;
   readonly mcpReworded?: boolean;
   readonly approve?: boolean;
+  readonly choice?: string | undefined;
   readonly pairPhone?: boolean;
   readonly pairPhonePage?: string | undefined;
   readonly expireApprovals?: boolean;
@@ -334,6 +336,7 @@ export const requestReply = ({
     }
     const approvalLines = approvalLinesOf({
       approve,
+      choiceLabel: choice,
       workerUrl: url,
       webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
       telegramUserId: sampleTelegramUserId,

@@ -41,6 +41,8 @@ const RoutinesInput = Schema.Struct({
 
 type RoutinesCall = typeof RoutinesInput.Type;
 
+export const shownDays = 14;
+
 const progressOf = Effect.fnUntraced(function* progressOf(
   { routines, ownerTimeZone }: RoutineToolServices,
   routine: StoredRoutine
@@ -56,11 +58,22 @@ const progressOf = Effect.fnUntraced(function* progressOf(
     tracker.trackerId,
     addDays(today, -1)
   );
+  const days = yield* routines.dayStatesOf({
+    routineId: routine.routineId,
+    from: addDays(today, 1 - shownDays),
+    to: today,
+    today,
+    timeZone: timeZone.value,
+  });
   return {
     today,
     streak: Math.max(ofToday.streak, ofYesterday.streak),
     doneThisWeek: ofToday.doneThisWeek,
     daysThisWeek: ofToday.daysThisWeek,
+    days: Option.getOrElse(days, () => []).map(({ period, state }) => ({
+      period,
+      state,
+    })),
   };
 });
 
