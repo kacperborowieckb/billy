@@ -474,3 +474,54 @@ describe(
     );
   }
 );
+
+const updatePage = (args: Readonly<Record<string, unknown>>) =>
+  mcpCallOf(notionCatalogEntry.catalogId, "notion-update-page", args);
+
+const replaceReadingList = updatePage({
+  page_id: readingList,
+  command: "replace_content",
+  new_str: `Buy milk\n\nand ${"bread ".repeat(20)}`,
+});
+
+const replaceLineEnd = `"replace_content", text "Buy milk and ${"bread ".repeat(7)}bread..."`;
+
+describe("The Approval line of a Notion page edit", { timeout: 40_000 }, () => {
+  it("names the page with the title that code read, and cuts the new text to one line", async () => {
+    const { ownerId, approval } = await askForCall(170_010, replaceReadingList);
+
+    expect(shownLine()).toBe(
+      waitingLine(
+        `Notion: update page "Reading list": ${replaceLineEnd} (name from Notion)`
+      )
+    );
+    expect(approval.summary).toBe(
+      `Notion: update page "${readingList}": ${replaceLineEnd}`
+    );
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "notion-fetch", arguments: { id: readingList } },
+    ]);
+    expect(everyPrompt()).not.toContain("Reading list");
+    expect(await columnsHolding(ownerId, "Reading list")).toEqual([
+      "pending_approvals.owner_summary",
+    ]);
+  });
+
+  it("shows the page id and says so when the read fails, and still asks", async () => {
+    const { ownerId } = await askForCall(
+      170_011,
+      updatePage({
+        page_id: "unknown-page",
+        command: "replace_content",
+        new_str: "Only milk",
+      })
+    );
+
+    expect(shownLine()).toBe(
+      waitingLine(
+        'Notion: update page "unknown-page": "replace_content", text "Only milk" (code could not read the page name)'
+      )
+    );
+    expect(await approvalsOf(ownerId)).toHaveLength(1);
+  });
+});

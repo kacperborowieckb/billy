@@ -203,7 +203,7 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   yield* expectText(
     "Approval request",
     approval,
-    `Notion: update page "${fakeNotionPageIds.readingList}": "replace_content", text "${replacementText}"`
+    `Notion: update page "Reading list": "replace_content", text "${replacementText}" (name from Notion)`
   );
   const waiting = yield* callsOf(run, "notion-update-page");
   yield* flowCheck(

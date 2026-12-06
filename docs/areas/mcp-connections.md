@@ -194,7 +194,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - There are three shapes:
   - `Titles`: one title for each id. `notion-delete-pages` and `notion-delete-databases` read titles with `notion-fetch`. Code reads at most 20 titles for one call, five at a time.
   - `Changes`: one list of changes. `notion-restore-version` reads the changes from the restore time to now with `notion-get-version-changes`.
-  - `Name`: the name of the one object that the call changes. `update_event`, `delete_event`, and `respond_to_event` read `get_event` with the `eventId` of the call, and with its `calendarId` only when the call has one.
+  - `Name`: the name of the one object that the call changes. `update_event`, `delete_event`, and `respond_to_event` read `get_event` with the `eventId` of the call, and with its `calendarId` only when the call has one. `notion-update-page` reads the page title with `notion-fetch` and the `page_id` of the call (#504).
 - **When code reads.** Code reads only when each of these holds: the live read tool is a Pinned Tool Definition, the server marks it read only, its class is `read`, its arguments match its input schema, and the gate would let this Turn send data to that Connection with no question.
 - A read changes no Trust Level and adds no Source Connection. The model makes no request and gets no result. The read writes a `McpToolCalled` Journal Entry with no argument and no result.
 - All reads of one call share one time limit, `mcpApprovalReadTimeoutMillis` (15 seconds).
