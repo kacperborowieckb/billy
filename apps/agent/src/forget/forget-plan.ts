@@ -12,6 +12,7 @@ const StoreRowsSchema = Schema.Struct({
 export const ForgetScopeSchema = Schema.Struct({
   noteIds: IdsSchema,
   profileEntryIds: IdsSchema,
+  routineIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   scheduleIds: IdsSchema,
   cancelledScheduleIds: IdsSchema,
   pendingApprovalIds: IdsSchema,

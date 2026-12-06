@@ -12,7 +12,7 @@ import {
   encodeForgetPlan,
   forgetScopeHashOf,
 } from "./forget-plan.ts";
-import type { ForgetPlan } from "./forget-plan.ts";
+import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import {
   forgetPlanExpiryMinutes,
   forgetPlanSummary,
@@ -29,6 +29,7 @@ export const forgetPlanExpiryMillis = Duration.toMillis(
 export interface ForgetPreviewRequest {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
+  readonly routineIds: readonly string[];
   readonly turnEventId: string;
   readonly toolCallId: string;
   readonly trustLevel: TrustLevel;
@@ -40,6 +41,7 @@ export interface ForgetPreviewed {
   readonly forgetId: string;
   readonly noteCount: number;
   readonly profileEntryCount: number;
+  readonly routineCount: number;
   readonly turnCount: number;
   readonly cancelledScheduleCount: number;
   readonly replacedEarlierPlan: boolean;
@@ -117,16 +119,20 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     });
   });
 
-  const previewTexts = Effect.fnUntraced(function* previewTexts(
-    noteIds: readonly string[],
-    profileEntryIds: readonly string[],
-    scheduleIds: readonly string[]
-  ) {
+  const previewTexts = Effect.fnUntraced(function* previewTexts({
+    noteIds,
+    profileEntryIds,
+    routineIds,
+    cancelledScheduleIds: scheduleIds,
+  }: ForgetScope) {
     const notes = yield* database.all<{ text: string }>(
       sql`SELECT text FROM notes WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})) ORDER BY captured_at, note_id`
     );
     const entries = yield* database.all<{ text: string }>(
       sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)})) ORDER BY added_at, entry_id`
+    );
+    const routineRows = yield* database.all<{ name: string }>(
+      sql`SELECT name FROM routines WHERE routine_id IN (SELECT value FROM json_each(${idList(routineIds)})) ORDER BY created_at, routine_id`
     );
     const actions = yield* database.all<{ action: string; text: string }>(
       sql`SELECT action, text FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
@@ -134,11 +140,12 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     return {
       noteTexts: notes.map(({ text }) => text),
       profileTexts: entries.map(({ text }) => text),
+      routineNames: routineRows.map(({ name }) => name),
       reminderTexts: actions
         .filter(({ action }) => action === "send_text")
         .map(({ text }) => text),
       taskTexts: actions
-        .filter(({ action }) => action !== "send_text")
+        .filter(({ action }) => action === "run_prompt")
         .map(({ text }) => text),
     };
   });
@@ -146,6 +153,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
   const preview = ({
     noteIds,
     profileEntryIds,
+    routineIds,
     turnEventId,
     toolCallId,
     trustLevel,
@@ -166,13 +174,10 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
         const scope = yield* forgetScopeOf({
           noteIds,
           profileEntryIds,
+          routineIds,
           previewEventIds,
         });
-        const texts = yield* previewTexts(
-          scope.noteIds,
-          scope.profileEntryIds,
-          scope.cancelledScheduleIds
-        );
+        const texts = yield* previewTexts(scope);
         if (open !== undefined) {
           yield* replaceOpenPlan(turnEventId, open);
         }
@@ -210,6 +215,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           forgetId,
           noteCount: scope.noteIds.length,
           profileEntryCount: scope.profileEntryIds.length,
+          routineCount: scope.routineIds.length,
           turnCount: scope.turnEventIds.length,
           cancelledScheduleCount: scope.cancelledScheduleIds.length,
           replacedEarlierPlan: open !== undefined,

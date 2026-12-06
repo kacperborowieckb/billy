@@ -14,6 +14,7 @@ import type { Note } from "../notes/notes.ts";
 import type { OpenLoopPage } from "../notes/open-loop-store.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
+import { scheduleKindOf } from "../schedule/schedule-summary.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { Schedule } from "../schedule/schedules.ts";
 import { recurrenceText } from "../time/local-time-text.ts";
@@ -61,7 +62,7 @@ const openLoopIdsText = (openLoopIds: readonly string[]) => {
 
 const scheduleLine = (schedule: Schedule, timeZone: OwnerTimeZone) =>
   [
-    `- ${schedule.scheduleId}: ${schedule.action._tag === "SendText" ? "Reminder" : "Scheduled Task"}`,
+    `- ${schedule.scheduleId}: ${scheduleKindOf(schedule.action)}`,
     `set by ${schedule.setBy}`,
     `next due ${timeText(
       schedule.nextDueAt,

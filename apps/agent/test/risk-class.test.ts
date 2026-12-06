@@ -47,6 +47,7 @@ const readTools = new Set([
   "list_linked_notes",
   "list_open_loops",
   "list_schedules",
+  "routines",
   "find_mcp_tools",
   "call_mcp_tool",
   "connect_mcp_server",
@@ -289,6 +290,7 @@ const writeToolOf = (
   isUndoable: () =>
     writeClass === "undoable_local" || writeClass === "standing_instruction",
   storesStandingInstruction: () => writeClass === "standing_instruction",
+  changesRoutine: () => writeClass === "routine_change",
   followUpOf: () => Option.none(),
   outsideDestinationsOf: () =>
     writeClass === "outbound" ? ["connection-a"] : [],
@@ -333,6 +335,11 @@ describe("The gate by write class", () => {
       writeClass: "other_local",
       owner: ["Run", "Run", "Run"],
       untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
+    },
+    {
+      writeClass: "routine_change",
+      owner: ["Run", "Run", "Run"],
+      untrusted: ["AskOwner", "AskOwner", "Deny"],
     },
     {
       writeClass: "outbound",
@@ -431,6 +438,7 @@ describe("The gate by write class", () => {
         entryId: "a",
       }),
       habit: classOf("learn_style", {}),
+      routine: classOf("change_routine", { op: "set_up", values: {} }),
     }).toEqual({
       close: "undoable_local",
       reminder: "undoable_local",
@@ -447,6 +455,7 @@ describe("The gate by write class", () => {
       timeZone: "other_local",
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",
+      routine: "routine_change",
     });
   });
 });

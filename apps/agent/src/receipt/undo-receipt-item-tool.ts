@@ -6,6 +6,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile } from "../profile/profile.ts";
+import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
@@ -33,6 +34,7 @@ export const undoPutBackWords = [
   "Identity Preset put back",
   "Mute put back",
   "Style rules put back",
+  "Routine removed",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
@@ -89,6 +91,7 @@ export interface UndoToolServices
   readonly notes: Notes["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly profile: Profile["Service"];
+  readonly routines: Routines["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
@@ -118,6 +121,9 @@ const putBackWordsOf = ({
     }
     case "RestoreStyleRules": {
       return "Style rules put back";
+    }
+    case "DeleteRoutine": {
+      return "Routine removed";
     }
     default: {
       return inverse satisfies never;
@@ -188,6 +194,15 @@ const runInverse = (
         styleRuleIdsAfter: inverse.styleRuleIdsAfter,
         eventId,
       });
+    }
+    case "DeleteRoutine": {
+      return services.routines
+        .deleteIfUnchanged({
+          routineId: inverse.routineId,
+          changedAt: inverse.changedAt,
+          eventId,
+        })
+        .pipe(Effect.map(Option.isSome));
     }
     default: {
       return inverse satisfies never;

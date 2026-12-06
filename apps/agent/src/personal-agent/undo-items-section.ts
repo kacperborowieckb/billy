@@ -8,6 +8,7 @@ import { ChangeUndos } from "../receipt/change-undos.ts";
 import type { RecordedUndo, UndoableItem } from "../receipt/change-undos.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { Burst } from "./burst.ts";
 
@@ -41,6 +42,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     notes: yield* Notes,
     preferences: yield* OwnerPreferences,
     profile: yield* Profile,
+    routines: yield* Routines,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(

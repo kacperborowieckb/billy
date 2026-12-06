@@ -29,6 +29,7 @@ import type {
   UndoneItem,
 } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
+import { inputChecksOf } from "./recorded-input-checks.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
@@ -96,6 +97,7 @@ export type RecordedToolDefinition<
   readonly followUp?: InputFollowUp<Input>;
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
+  readonly changesRoutine?: (input: Input) => boolean;
   readonly storesStandingInstruction?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly namesOnlyDeniedCalls?: true;
@@ -279,30 +281,7 @@ export const recordedTool = <
     ...(definition.undoneItemsOf === undefined
       ? {}
       : { undoneItemsOf: definition.undoneItemsOf }),
-    ...(definition.undoable === undefined
-      ? {}
-      : {
-          undoable: {
-            isInput: Schema.is(definition.inputSchema),
-            holds: definition.undoable,
-          },
-        }),
-    ...(definition.storesStandingInstruction === undefined
-      ? {}
-      : {
-          standingInstruction: {
-            isInput: Schema.is(definition.inputSchema),
-            holds: definition.storesStandingInstruction,
-          },
-        }),
-    ...(definition.marksItsWorkUntrusted === undefined
-      ? {}
-      : {
-          marksItsWorkUntrusted: {
-            isInput: Schema.is(definition.inputSchema),
-            holds: definition.marksItsWorkUntrusted,
-          },
-        }),
+    ...inputChecksOf(definition),
     ...(definition.outsideDestinationsOf === undefined
       ? {}
       : {

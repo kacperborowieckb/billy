@@ -1,0 +1,74 @@
+import { DateTime } from "effect";
+
+import { weekdayNames } from "../time/recurrence-rule.ts";
+
+const monthNames = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+const periodOfParts = ({
+  year,
+  month,
+  day,
+}: {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+}) => `${year}-${twoDigits(month)}-${twoDigits(day)}`;
+
+const dayStartOf = (period: string) =>
+  DateTime.makeUnsafe(`${period}T00:00:00Z`);
+
+export const addDays = (period: string, days: number) =>
+  periodOfParts(DateTime.toParts(DateTime.add(dayStartOf(period), { days })));
+
+export const localPeriodOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => periodOfParts(DateTime.toParts(DateTime.setZone(instant, timeZone)));
+
+const localClockTimeOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => {
+  const { hour, minute } = DateTime.toParts(
+    DateTime.setZone(instant, timeZone)
+  );
+  return `${twoDigits(hour)}:${twoDigits(minute)}`;
+};
+
+export const checkInPeriodOf = (
+  dueAt: DateTime.Utc,
+  checkInTime: string,
+  timeZone: DateTime.TimeZone
+) => {
+  const period = localPeriodOf(dueAt, timeZone);
+  return localClockTimeOf(dueAt, timeZone) < checkInTime
+    ? addDays(period, -1)
+    : period;
+};
+
+const mondayIndex = 1;
+
+export const weekStartOf = (period: string) => {
+  const { weekDay } = DateTime.toParts(dayStartOf(period));
+  return addDays(period, -((weekDay - mondayIndex + 7) % 7));
+};
+
+export const periodText = (period: string) => {
+  const { weekDay, day, month } = DateTime.toParts(dayStartOf(period));
+  return `${weekdayNames[weekDay]?.slice(0, 3)} ${day} ${monthNames[month - 1]}`;
+};

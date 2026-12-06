@@ -57,6 +57,7 @@ export const writeBackKinds = [
   "Scheduled Task",
   "Reminder",
   "Schedule",
+  "Check-in",
 ] as const;
 
 export type WriteBackKind = (typeof writeBackKinds)[number];
@@ -103,7 +104,7 @@ export const outcomeKinds = ["reply", "reaction", "silent"] as const;
 
 export type OutcomeKind = (typeof outcomeKinds)[number];
 
-export const scheduleActions = ["send_text", "run_prompt"] as const;
+export const scheduleActions = ["send_text", "run_prompt", "check_in"] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;
 

@@ -58,6 +58,10 @@ export const UndoInverseSchema = Schema.Union([
     }),
     briefMoved: Schema.optionalKey(Schema.Literal(true)),
   }),
+  Schema.TaggedStruct("DeleteRoutine", {
+    routineId: Schema.String,
+    changedAt: Schema.String,
+  }),
   Schema.TaggedStruct("RestoreStyleRules", {
     removedAgain: Schema.Array(Schema.String),
     putBack: Schema.Array(StoredStyleRuleSchema),

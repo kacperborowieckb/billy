@@ -31,6 +31,7 @@ const quotedTitles = (texts: readonly string[], titleCharacters: number) =>
 export interface PreviewTexts {
   readonly noteTexts: readonly string[];
   readonly profileTexts: readonly string[];
+  readonly routineNames: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
 }
@@ -43,7 +44,14 @@ export const forgetStaysLines = [
 ] as const;
 
 export const forgetCountsLine = (scope: ForgetScope) =>
-  `${countOf(scope.noteIds.length, "Note", "Notes")}, ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}, ${countOf(scope.turnEventIds.length, "Turn", "Turns")}`;
+  [
+    countOf(scope.noteIds.length, "Note", "Notes"),
+    countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries"),
+    ...(scope.routineIds.length === 0
+      ? []
+      : [countOf(scope.routineIds.length, "Routine", "Routines")]),
+    countOf(scope.turnEventIds.length, "Turn", "Turns"),
+  ].join(", ");
 
 export const forgetPlanSummary = (scope: ForgetScope) =>
   `Forget ${forgetCountsLine(scope)}`;
@@ -66,7 +74,13 @@ export const forgetPreviewText = (scope: ForgetScope, texts: PreviewTexts) => {
 
 const previewWith = (
   scope: ForgetScope,
-  { noteTexts, profileTexts, reminderTexts, taskTexts }: PreviewTexts,
+  {
+    noteTexts,
+    profileTexts,
+    routineNames,
+    reminderTexts,
+    taskTexts,
+  }: PreviewTexts,
   titleCharacters: number
 ) =>
   [
@@ -80,6 +94,11 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, titleCharacters)}`,
+        ]),
+    ...(scope.routineIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.routineIds.length, "Routine", "Routines")}: ${quotedTitles(routineNames, titleCharacters)}. Their Trackers, logged days, and check-ins go with them.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

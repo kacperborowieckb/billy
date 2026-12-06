@@ -50,6 +50,9 @@ export const writeBackKindOf = (
   if (action._tag === "SendText") {
     return "Reminder";
   }
+  if (action._tag === "CheckIn") {
+    return "Check-in";
+  }
   if (setBy === "owner") {
     return "Scheduled Task";
   }

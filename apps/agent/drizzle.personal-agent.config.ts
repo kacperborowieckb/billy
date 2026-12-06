@@ -19,6 +19,7 @@ export default defineConfig({
     "./src/personal-agent/forget-schema.ts",
     "./src/pairing/pairing-schema.ts",
     "./src/display-transcript/display-transcript-schema.ts",
+    "./src/routine/routine-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

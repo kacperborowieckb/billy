@@ -18,6 +18,7 @@ import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { styleLearning } from "../style-writer/style-learning.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -110,6 +111,7 @@ export const agentToolServices = Effect.gen(
       proactiveMessages: yield* ProactiveMessages,
       preferences: yield* OwnerPreferences,
       schedules: yield* Schedules,
+      routines: yield* Routines,
       undos: yield* ChangeUndos,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,

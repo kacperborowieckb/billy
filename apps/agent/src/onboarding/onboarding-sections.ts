@@ -2,13 +2,14 @@ import { proactiveMessageBudgetToolName } from "../preferences/proactive-message
 import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
+import { changeRoutineToolName } from "../routine/change-routine-tool-name.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { endOnboardingTopicToolName } from "./end-onboarding-topic-tool.ts";
 import type { OnboardingTopic } from "./onboarding-topics.ts";
 
 const topicQuestions: Record<OnboardingTopic, string> = {
   rhythm: `the daily rhythm of the Owner: the time zone (${setTimeZoneToolName}), the Quiet Hours (${quietHoursToolName}), and and, only when the Owner wants another time, the time of the Brief (${changeScheduleToolName} on the Brief). The Brief runs at the end of the Quiet Hours, so the Quiet Hours set its time. Wake time and work hours are optional: save them as Profile facts (${updateProfileToolName}) when the Owner gives them.`,
-  goals_habits: `the goals of the Owner, the habits to start or stop, and how strict you should be. Save goals and habits as Profile facts (${updateProfileToolName}). Strict means more messages: save it with ${proactiveMessageBudgetToolName} and as a Profile fact that states the wish.`,
+  goals_habits: `the goals of the Owner, the habits to start or stop, and how strict you should be. Save goals and habits as Profile facts (${updateProfileToolName}). When the Owner names a habit to do each day, also set it up as a Routine (${changeRoutineToolName}), so that code checks in each day. Strict means more messages: save it with ${proactiveMessageBudgetToolName} and as a Profile fact that states the wish.`,
   services:
     "the services to connect: Google Calendar, Gmail, and Notion. Offer the connect link of each that the Owner wants.",
 };

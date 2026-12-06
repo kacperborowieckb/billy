@@ -149,6 +149,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     const forgottenIds = [
       ...scope.noteIds,
       ...scope.profileEntryIds,
+      ...scope.routineIds,
       ...scope.scheduleIds,
       ...scope.pendingApprovalIds,
     ];
@@ -206,6 +207,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     const planIds = JSON.stringify([
       ...scope.noteIds,
       ...scope.profileEntryIds,
+      ...scope.routineIds,
       ...scope.scheduleIds,
     ]);
     const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
@@ -255,6 +257,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       storeCounts: counts,
       noteIds: scope.noteIds,
       profileEntryIds: scope.profileEntryIds,
+      routineIds: scope.routineIds,
       scheduleIds: scope.scheduleIds,
       openSteps,
     });
@@ -311,6 +314,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       .preview({
         noteIds: plan.scope.noteIds,
         profileEntryIds: plan.scope.profileEntryIds,
+        routineIds: plan.scope.routineIds,
         turnEventId: request.pressEventId,
         toolCallId: request.toolCallId,
         trustLevel: "owner",
@@ -347,6 +351,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
           const rescanned = yield* forgetScopeOf({
             noteIds: plan.scope.noteIds,
             profileEntryIds: plan.scope.profileEntryIds,
+            routineIds: plan.scope.routineIds,
             previewEventIds: plan.previewEventIds,
           }).pipe(
             Effect.catchTag(
@@ -369,6 +374,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
             status: "forgotten",
             notes: plan.scope.noteIds.length,
             profileEntries: plan.scope.profileEntryIds.length,
+            routines: plan.scope.routineIds.length,
             cancelledSchedules: plan.scope.cancelledScheduleIds.length,
             cancelledApprovals: plan.scope.pendingApprovalIds.length,
             cancelledEvents: plan.scope.pendingEventIds.length,

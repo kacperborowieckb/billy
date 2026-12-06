@@ -4,10 +4,39 @@ import type { RecurrenceRule } from "../time/recurrence-rule.ts";
 import type { ScheduleAction } from "./schedule-action.ts";
 import type { Schedule } from "./schedule.ts";
 
-export const scheduleActionText = (action: ScheduleAction) =>
-  action._tag === "SendText"
-    ? `Reminder ${quoted(action.text)}`
-    : `Scheduled Task ${quoted(action.prompt)}`;
+export const scheduleKindOf = ({ _tag }: ScheduleAction) => {
+  switch (_tag) {
+    case "SendText": {
+      return "Reminder";
+    }
+    case "RunPrompt": {
+      return "Scheduled Task";
+    }
+    case "CheckIn": {
+      return "Check-in";
+    }
+    default: {
+      return _tag satisfies never;
+    }
+  }
+};
+
+export const scheduleActionText = (action: ScheduleAction) => {
+  switch (action._tag) {
+    case "SendText": {
+      return `Reminder ${quoted(action.text)}`;
+    }
+    case "RunPrompt": {
+      return `Scheduled Task ${quoted(action.prompt)}`;
+    }
+    case "CheckIn": {
+      return `Check-in of Routine ${action.routineId}`;
+    }
+    default: {
+      return action satisfies never;
+    }
+  }
+};
 
 export interface ScheduleDueInput {
   readonly localDueTime?: string | undefined;

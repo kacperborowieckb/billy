@@ -325,7 +325,8 @@
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/areas/routines.md"
       ]
     },
     {
@@ -459,7 +460,8 @@
         "The Schedules store moves a due instant in two cases that code owns: a time zone change moves repeating Schedules, and a hold moves a Schedule of the agent to the end of Quiet Hours.",
         "After a tap, set_schedule counts a Schedule of the same Event as done only while it is active with the requested Action and due time or rule (decision 0062).",
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
-        "The set_schedule tool declares followUp for the gate and gives its saved item (Follow-up set: <weekday> <time>)."
+        "The set_schedule tool declares followUp for the gate and gives its saved item (Follow-up set: <weekday> <time>).",
+        "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it."
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
@@ -471,6 +473,22 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/areas/routines.md"
+      ]
+    },
+    {
+      "id": "routine",
+      "purpose": [
+        "The Routine primitive of decision 0094: a typed composition of repeated personal work, with its Trackers, entries, Check-in answers, and Metrics, in the Personal Agent SQLite (routines, routine_versions, trackers, tracker_versions, tracker_entries, check_in_answers).",
+        "The Routines store sets up a daily yes or no Routine with its Tracker and its CheckIn Schedule in one transaction, lists and describes Routines, deletes an unchanged Routine for an undo, and writes one entry for each Routine version and period from a Check-in tap.",
+        "The query engine computes Metrics from confirmed entries only: the streak of done periods and the count of done periods in a range, with weeks that start on Monday.",
+        "The routines tool (read) lists and describes Routines with their numbers from code, change_routine (change, write class routine_change) sets up a Routine with a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
+        "The Owner Context Block lists the active Routines, so the tool definitions stay the same bytes between Turns."
+      ],
+      "roots": ["apps/agent/src/routine"],
+      "docs": [
+        "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     },

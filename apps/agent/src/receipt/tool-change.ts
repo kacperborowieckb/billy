@@ -13,6 +13,8 @@ export type ChangeWords =
   | "change to a mute"
   | "new Schedule"
   | "change to a Schedule"
+  | "new Routine"
+  | "check-in answer"
   | "undo of a change"
   | "change in a connected service"
   | "disconnect of a service";
