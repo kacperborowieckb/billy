@@ -2,23 +2,51 @@
 
 The current rules for Routines, Trackers, Check-ins, and the Metrics that code computes for them. Terms follow [CONTEXT.md](../../CONTEXT.md). The design and the later steps are in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md). The code is in `apps/agent/src/routine`.
 
-This doc holds the first slice of 0094 (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)): a daily yes or no habit, from a chat message to a Check-in that code sends. Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
+This doc holds two slices of 0094: a daily habit from a chat message to a Check-in that code sends (issue [#629](https://github.com/kacperborowieckb/billy/issues/629)), and logs and changes in words, with drafts and the Manifest card (issue [#630](https://github.com/kacperborowieckb/billy/issues/630)). Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) updates this doc.
 
 ## Parts
 
-- **Routine.** A row of `routines` with a name, a state (`active`), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids and the Check-in (its Schedule id and local time).
-- **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with one `done` field (the yes or no habit preset).
-- **Entry.** A row of `tracker_entries`: the Routine id, the Tracker id and version, the period, the values (`{"done": true}` or `{"done": false}`), the origin (`check_in`), the record state, the Trust Level of the tap, and the source Event.
+- **Routine.** A row of `routines` with a name, a state (`active`, `paused`, or `held` with a `held_until` date), a current version, an origin (`owner_asked`), the Trust Level of the run that set it up, and the source Event. The table `routine_versions` holds the typed manifest of each version: the Tracker ids and the Check-in (its Schedule id and local time).
+- **Tracker.** A row of `trackers` with the Routine id, a name, and a current version. `tracker_versions` holds the field list of each version. A setup makes one Tracker with a `done` field (the yes or no habit preset) and the fields that the setup names.
+- **Field.** A key that never changes, a closed type (`done`, `number`, `count`, `duration`, `choice`, `scale` from 1 to 5, `text` of at most 200 characters, `time` as HH:mm), and optional: a label, a unit (`number` needs one; `duration` is in `min` unless it names a time unit), the options of a `choice`, and `optional`. The fields of a setup are required. A field that a change adds is optional, so old entries stay valid.
+- **Entry.** A row of `tracker_entries`: the Routine id, the Tracker id and version, the period, the values, the origin (`check_in` or `words`), the record state (`confirmed` or `draft`), the Trust Level of its source, and the source Event. An amount is stored with the unit that the Owner gave (`{"amount": 5, "unit": "km"}`). A check-in tap stores `{"done": true}` or `{"done": false}`.
+- **Revision.** A row of `entry_revisions`: the earlier values of an entry after a correction, with the Event of the correction.
 - **Check-in answer.** A row of `check_in_answers`, keyed by the Routine id, the Routine version, and the period. It points to its entry.
 
 ## Setup
 
-- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime"}`. The name is at most 40 characters. The time is a local `HH:mm`. With no known time zone, the call fails and tells the model to ask for it.
+- The model calls `change_routine` with `op: "set_up"` and `values: {"name", "checkInTime", "fields"?}`. The name is at most 40 characters. The time is a local `HH:mm`. Each field has a key (lowercase, at most 30 characters), a type other than `done`, and its unit or options. With no known time zone, the call fails and tells the model to ask for it.
 - In one transaction, code writes the Routine (version 1), its manifest, the Tracker and its version, and a Daily `CheckIn` Schedule at the check-in time in the time zone of the Owner.
 - **Exactly once.** A repeated call with the same name in the same Event returns the stored Routine and changes nothing.
 - **No card in an `owner` Turn.** The call runs at once. Its output gives a `saved` Receipt item: "Routine set: <name>, check-in daily <time>" ([Receipts and undo](receipts-and-undo.md)).
-- **An `untrusted` Turn.** The call has the write class `routine_change`. The gate asks the Owner with a Pending Approval of the call, and nothing changes before the tap. A run that cannot ask the Owner refuses the call ([Approvals and trust](approvals-and-trust.md)). The Manifest card of 0094 comes with a later ticket.
-- **Undo.** The setup stores the inverse `DeleteRoutine` (the Routine id and its `changedAt`). An undo in words cancels the Check-in Schedule and deletes every row of the Routine. Code refuses the undo when the Routine has an entry, a later version, or another `changedAt`.
+- **An `untrusted` Turn.** The call has the write class `routine_change`. The gate asks the Owner with the Manifest card, and nothing changes before the tap. A run that cannot ask the Owner refuses the call ([Approvals and trust](approvals-and-trust.md)).
+- **Undo.** The setup stores the inverse `DeleteRoutine` (the Routine id and its `changedAt`). An undo in words cancels the Check-in Schedule and deletes every row of the Routine. Code refuses the undo when the Routine has an entry, a later version, or another `changedAt` (a pause, a hold, or a resume changes it).
+
+## Logs in words
+
+- `change_routine` with `op: "log"` and `values: {"entries": [{"routineId", "values", "period"?}]}` writes each entry. One call logs several entries, also of several Routines ("ran 5k, read 30 min").
+- **One fit or one question.** Code checks each entry against the current Tracker version: each key is a field, each required field has a value, and each value parses for its type and unit. A log that omits `done` logs `done: true`. When one entry does not fit, code writes nothing and tells the model why, and the model asks the Owner one question with Choices of `log` calls. When no Routine fits, the model offers a `set_up` as a Choice. The model picks the Routine; it logs with no question only when exactly one Routine fits.
+- **Periods.** A log with a period (`YYYY-MM-DD`) backfills that day. A period after today fails. A log with no period counts for the local day, and before 04:00 local time for the day before (the 04:00 rule of 0094 section 4). Code reads the local clock, so the rule holds on the days the clocks change.
+- **Record state.** In an `owner` run a log writes `confirmed` entries with the Trust Level `owner`. In an `untrusted` run (forwarded text, tool text) the gate runs the log with its work marked untrusted, and code writes `draft` entries with the Trust Level `untrusted`. The model cannot set the record state. A `log` from a tap of a Choice writes `confirmed` entries with the Trust Level of the Choice's Turn.
+- **"Log this?"** The result of a draft log tells the model to offer the drafts with `make_proposal`: one Choice "Log this" with the action `change_routine` `confirm` and the entry ids. `confirm` runs only from a tap, and it fails as a direct call. The tap sets the record state to `confirmed` and keeps the Trust Level of the source.
+- **Correction.** `correct` with `{"entryId", "values"}` merges the new values into the entry, checks them against the current Tracker version, keeps the earlier values in `entry_revisions`, and changes the entry in place.
+- **Delete.** `delete_entry` with `{"entryId"}` deletes the entry, its revisions, and its Check-in answer.
+- The model finds entry ids in the log result and with `routines` op `entries`.
+
+## Changes in words
+
+- **Versions.** `change` with `{"routineId", "version", "name"?, "checkInTime"?, "addFields"?, "renameFields"?, "units"?}` makes a new Routine version. A field change also makes a new Tracker version. A rename changes the label of a field, and its key stays. A new check-in time moves the Check-in Schedule. Old entries keep their shape and their Tracker version.
+- **Units.** A unit change converts at query time and never rewrites an entry. Known units convert inside their kind: `m`, `km`, `mi`; `g`, `kg`, `lb`; `s`, `min`, `h`; `ml`, `l`. Code refuses a unit of another kind. Another unit (for example `pages`) only matches itself.
+- **Pause, hold, resume.** `pause` and `resume` take `{"routineId", "version"}`; `hold` also takes `until` (a date, included). They change the state and make a new Routine version, so an older card or Check-in button fails as stale. A `hold` date before today fails. A paused Routine, and a held Routine up to and including its date, sends no Check-in: the Schedule stays active, and each occurrence completes with no send. After the date, a held Routine sends again with no call; its state stays `held` with the past date until a resume. Logs in words still work in each state.
+- **Stale calls.** Each change, pause, hold, and resume names the version that it expects. When the Routine has another version, the call changes nothing, the model gets the current version, and a tap of an older card or Choice fails with "The Routine changed after this was offered". A tap for a gone Routine fails with "The Routine is gone", and for a gone entry with "The logged entry is gone".
+
+## The Manifest card
+
+- In an `untrusted` run each op except `log` is the write class `routine_change`, so the gate asks the Owner and nothing changes before the tap.
+- For `set_up`, `change`, `pause`, `hold`, and `resume`, code writes the card as the Owner Summary of the Pending Approval: "Routine card. Nothing changes before your tap.", the Routine and its version (with the next version for a change), the Tracker fields and the daily Check-in of a setup, one diff line for each change (`+` a new field, `~` a name, a check-in time, a label, or a unit), the line of what it reaches (only the Routine records, no Connection, sends only to the Owner), and the cost line (Check-ins make no model call and count toward the daily message Budget).
+- A `correct`, `delete_entry`, or `confirm` asks with its code line, for example "Correct Run, Sun 6 Dec: distance 8.5 km".
+- In an `owner` run no card shows. The same code line is the summary of a Choice action.
+- **Trust after a change.** A change, pause, hold, or resume that a tap of an `untrusted` card approved sets the Trust Level of the Routine to `untrusted`, and it stays so. The name, field keys, labels, and choice options of an `untrusted` Routine, and the values of each entry of an `untrusted` Routine or with the Trust Level `untrusted`, come to the model inside the Untrusted Content marker. A correction that a tap of an `untrusted` card approved makes the entry `untrusted`. A setup tapped from an `untrusted` card gives no `saved` Receipt line, because the Owner saw the card.
 
 ## Check-in
 
@@ -28,7 +56,7 @@ This doc holds the first slice of 0094 (issue [#629](https://github.com/kacperbo
 - **Merge.** A Check-in is never merged into a Proactive Turn, and a Proactive Turn never takes a Check-in. Several Check-ins that are due together are separate messages until the Check-in ticket of 0094 merges them.
 - **The send.** Code makes no model call. It plans a Proactive Message row, drafts a Choice Proposal with the Choices Done and Skip, and sends the text "Check-in: <name>, <date>. Did you do it?" with the buttons. Each Choice holds one frozen call of `answer_check_in` with the Routine id, the Routine version, the name, the period, and the answer. Both actions are quick, so the message has only the two buttons. The Proposal expires after `proactiveResponseWindowMillis` (24 hours).
 - A confirmed send records the Proactive Message as sent (it counts toward the Budget), writes the Operator metric `proactive_message`, completes the Schedule, and appends a Write-back of the kind `Check-in`.
-- Code sends no Check-in when the Routine is gone, or when an answer for the Routine version and the period exists. It completes the Schedule.
+- Code sends no Check-in when the Routine is gone, when it is paused or held for the period, or when an answer for the Routine version and the period exists. It completes the Schedule.
 - **The period.** The period of a Check-in is the local date of its occurrence: the local date of the fire, or the day before when the local time of the fire is earlier than the check-in time. So a Check-in that Quiet Hours held from 23:00 to 08:00 asks about the day before, and a late tap at 01:30 logs the day of its Check-in.
 
 ## A tap
@@ -45,24 +73,28 @@ This doc holds the first slice of 0094 (issue [#629](https://github.com/kacperbo
 - A Metric is a typed query that code runs (origin `code`). This slice has two: `Streak` (the count of `done` periods that end at a period) and `DoneCount` (the `done` periods in a range, both ends included).
 - A query reads only `confirmed` entries.
 - The week starts on Monday. "<done> of <days> this week" counts the done days from Monday to the period, and the days so far in that week.
-- `routines` (Risk Class `read`) lists the active Routines, and describes one Routine with its fields, its streak (ending today, or yesterday when today has no done entry), and the done days of this week. The model takes each number from this tool and counts nothing by itself.
+- A period counts as done when it has a `confirmed` entry with `done: true`, from a tap or from a log in words.
+- `routines` (Risk Class `read`) lists the Routines with their version and state, describes one Routine with its fields, its streak (ending today, or yesterday when today has no done entry), and the done days of this week, and lists the entries of one Routine (op `entries`, newest first, at most 50, with an optional date range). Amounts come in the current unit of each field and labels replace keys. `entries` reads only `confirmed` entries, unless it asks for drafts with `drafts: true`, and its result says `includesDrafts`. The model takes each number from this tool and counts nothing by itself.
 
 ## Tools and context
 
 - `routines` and `change_routine` are in the tool set of the Owner message Turn and the reply Turn after an answer. A Side Session does not get them as tools. `change_routine` can be an action of `make_proposal` in each Turn kind that offers Choices.
-- The tool definitions are the same bytes in each Turn. The schema of a Tracker never enters them. The two tools and their share of `make_proposal` add about 1,900 characters (about 640 tokens at 3 characters a token).
-- The Owner Context Block lists the active Routines: id, name, check-in time, and field keys. A Routine with the Trust Level `untrusted` has its name inside the Untrusted Content marker. With no active Routine, the block has no Routine section, so its bytes do not change.
+- The tool definitions are the same bytes in each Turn. The schema of a Tracker never enters them; the grammar of each op is one line of the `values` description, and a failed call gives the problems and the grammar again. `test/routine-tool-definitions.test.ts` keeps the two tools and their share of `make_proposal` under 1,000 tokens (3 characters a token).
+- The Owner Context Block lists each Routine: id and version, name, check-in time, field keys, and `paused` or `held until <date>`. A Routine with the Trust Level `untrusted` has its name inside the Untrusted Content marker. With no Routine, the block has no Routine section, so its bytes do not change.
 - **Onboarding.** The topic `goals_habits` tells the model to set up a Routine when the Owner names a habit to do each day.
 
 ## Storage and Forget
 
-- Each new table has a storage manifest entry with the scope "one Durable Object for each Owner", the export `rows`, and the treatment `delete`, found by `routine_id` (and `tracker_id` for the Tracker tables) ([Storage and Forget](storage-and-forget.md)).
+- Each Routine table has a storage manifest entry with the scope "one Durable Object for each Owner", the export `rows`, and the treatment `delete`, found by `routine_id` (and `tracker_id` for the Tracker tables, entries, and revisions) ([Storage and Forget](storage-and-forget.md)). `tracker_versions` holds Owner content (labels and choice options).
 - `forget_preview` takes `routineIds`. A Forget of a Routine deletes the rows of the Routine in each Routine table, cancels and deletes its Check-in Schedule, cancels the open Pending Approvals that name the Routine (for example an unanswered Check-in), and empties the Turns that set it up. The Tombstone keeps the Routine ids and the counts.
 
 ## Known limits
 
-- Only the yes or no habit with a daily Check-in exists. Pause, hold, resume, change, correction, delete of an entry, logs in words, other field types, units, targets, and coaching are later tickets of 0094.
-- The Manifest card does not exist yet. An `untrusted` setup asks with the Approval line of the call.
+- A Routine has one Tracker and a daily Check-in with Done and Skip. Fields are logged in words; the Check-in asks only for `done`. Presets other than yes or no, targets, other rhythms, the query language, and coaching are later tickets of 0094.
+- The Manifest card is the Owner Summary of a Pending Approval of the kind `approval`, not a stored kind `routine_manifest`. It names no expiry line: the expiry is the one of each Approval.
+- A version change does not reach a Check-in that is already sent: its buttons fail as stale.
+- A `choice` value must be one of the options; a new option needs a change.
+- The model reads only the local time of the Turn, not the logged day. Between 00:00 and 04:00, a "yesterday" that the model writes as a date can land one day early; with no period, code applies the rule.
 - A Check-in that the send Budget folds is not sent and not listed in the Brief, so that day stays without an answer. An Owner with more Routines than the Budget allows loses some Check-ins until merged Check-ins exist.
 - The line after Skip names no streak, because a skipped day ends it.
 - A Check-in is a text message and a separate message with the buttons in Telegram.
@@ -73,4 +105,7 @@ This doc holds the first slice of 0094 (issue [#629](https://github.com/kacperbo
 
 - Code sends each Check-in, writes each entry, and computes each number, because a number that the model counts is not reliable and a send that the model makes costs a Turn ([0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - The Check-in uses the Choice Proposal, so it gets the buttons of each Channel, the expiry, the one-answer rule, and the Outcome with no new path.
-- An answer of a tap is a tool that the model does not have, so only a tap writes a `confirmed` entry.
+- An answer of a tap is a tool that the model does not have, so only a tap writes a `confirmed` entry from a Check-in.
+- A log is all or nothing and checks the values in code, because a half-written log or a guessed value is a wrong number later.
+- Outside text writes only drafts, and a tap confirms them, so a forwarded message can never add to a streak with no Owner action ([0094](../decisions/0094-routines-trackers-and-coaching.md) section 4).
+- A unit change converts when read, so old entries keep the unit that the Owner gave and stay exact.

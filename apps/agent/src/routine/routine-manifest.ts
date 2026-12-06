@@ -4,23 +4,6 @@ import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 
 export const maxRoutineNameCharacters = 40;
 
-export const doneFieldKey = "done";
-
-export const TrackerFieldSchema = Schema.Struct({
-  key: Schema.String,
-  type: Schema.Literal("done"),
-});
-
-export type TrackerField = typeof TrackerFieldSchema.Type;
-
-export const TrackerFieldsJsonSchema = Schema.fromJsonString(
-  Schema.Array(TrackerFieldSchema)
-);
-
-export const yesOrNoHabitFields: readonly TrackerField[] = [
-  { key: doneFieldKey, type: "done" },
-];
-
 export const RoutineManifestSchema = Schema.Struct({
   trackerIds: Schema.Array(Schema.String),
   checkIn: Schema.Struct({
@@ -33,6 +16,12 @@ export type RoutineManifest = typeof RoutineManifestSchema.Type;
 
 export const RoutineManifestJsonSchema = Schema.fromJsonString(
   RoutineManifestSchema
+);
+
+export const encodeManifest = Schema.encodeSync(RoutineManifestJsonSchema);
+
+export const decodeManifest = Schema.decodeUnknownSync(
+  RoutineManifestJsonSchema
 );
 
 export const DoneValuesSchema = Schema.Struct({ done: Schema.Boolean });

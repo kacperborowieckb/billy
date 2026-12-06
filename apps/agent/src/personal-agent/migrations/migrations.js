@@ -79,6 +79,7 @@ import m0077 from "./20261204225744_display_transcript_approvals/migration.sql";
 import m0078 from "./20261204231703_devices_button_requests/migration.sql";
 import m0079 from "./20261206213050_routines/migration.sql";
 import m0080 from "./20261206213134_check_in_write_back/migration.sql";
+import m0081 from "./20261206221457_routine_states_and_revisions/migration.sql";
 
 export default {
   migrations: {
@@ -163,5 +164,6 @@ export default {
     "20261204231703_devices_button_requests": m0078,
     "20261206213050_routines": m0079,
     "20261206213134_check_in_write_back": m0080,
+    "20261206221457_routine_states_and_revisions": m0081,
   },
 };

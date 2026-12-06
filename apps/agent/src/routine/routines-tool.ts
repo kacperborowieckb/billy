@@ -2,8 +2,8 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { addDays, localPeriodOf } from "./routine-period.ts";
-import { listedRoutineOf } from "./routine-presentation.ts";
+import { addDays, localPeriodOf, PeriodSchema } from "./routine-period.ts";
+import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import type { StoredRoutine } from "./routines.ts";
@@ -13,15 +13,18 @@ export { routinesToolName };
 export const routinesNotReadMessage =
   "The Routines could not be read. Tell the Owner that you could not look at them.";
 
-export const unknownRoutineMessage = `No active Routine has this id. Call ${routinesToolName} with op list and use an id that it returns.`;
+export const unknownRoutineMessage = `No Routine has this id. Call ${routinesToolName} with op list and use an id that it returns.`;
 
 const RoutinesInput = Schema.Struct({
-  op: Schema.Literals(["list", "describe"]).annotate({
+  op: Schema.Literals(["list", "describe", "entries"]).annotate({
     description:
-      "list: the active Routines. describe: one Routine with its Tracker fields and its current numbers.",
+      "list: the Routines. describe: one Routine with its fields and numbers. entries: the logged entries of one Routine, newest first.",
   }),
-  routineId: Schema.optionalKey(
-    Schema.String.annotate({ description: "The Routine id, for describe." })
+  routineId: Schema.optionalKey(Schema.String),
+  from: Schema.optionalKey(PeriodSchema),
+  to: Schema.optionalKey(PeriodSchema),
+  drafts: Schema.optionalKey(
+    Schema.Boolean.annotate({ description: "entries: also the drafts." })
   ),
 });
 
@@ -55,13 +58,37 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
       name: routinesToolName,
       riskClass: "read",
       description:
-        "Read the Routines of the Owner. list gives each active Routine with its id, name, check-in time, and Tracker fields. describe gives one Routine with its numbers from code: the streak of done days and the done days of this week. Use these numbers when the Owner asks about progress, and never count by yourself.",
+        "Read the Routines of the Owner. list gives each Routine with its id, version, state, check-in time, and fields. describe gives one Routine with numbers from code: the streak of done days and the done days of this week. entries gives logged values in the current units; only confirmed entries unless drafts is true. Use these numbers and never count by yourself.",
       inputSchema: RoutinesInput,
       failureMessage: routinesNotReadMessage,
-      work: Effect.fnUntraced(function* routinesEffect({ op, routineId }) {
+      work: Effect.fnUntraced(function* routinesEffect({
+        op,
+        routineId,
+        from,
+        to,
+        drafts = false,
+      }) {
         if (op === "list") {
-          const active = yield* services.routines.listActive;
-          return { routines: active.map(listedRoutineOf) };
+          const current = yield* services.routines.list;
+          return { routines: current.map(listedRoutineOf) };
+        }
+        if (op === "entries") {
+          const entries =
+            routineId === undefined
+              ? Option.none()
+              : yield* services.routines.entriesOf({
+                  routineId,
+                  from,
+                  to,
+                  drafts,
+                });
+          if (Option.isNone(entries)) {
+            return yield* new ToolFailed({ message: unknownRoutineMessage });
+          }
+          return {
+            includesDrafts: drafts,
+            entries: entries.value.map(entryOutputOf),
+          };
         }
         const routine =
           routineId === undefined

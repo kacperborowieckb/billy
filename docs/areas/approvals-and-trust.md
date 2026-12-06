@@ -91,13 +91,15 @@ The gate gives each `change` call one write class, in this order:
 | --- | --- | --- |
 | `outbound` | The call sends data to an outside destination | Source rule, then Auto-review or a Proposal |
 | `forget_plan` | The call writes a Forget Plan ([storage-and-forget.md](storage-and-forget.md)) | Always asks the Owner. Auto-review never sees it |
-| `routine_change` | The call sets up or changes a Routine ([routines.md](routines.md)) | Asks the Owner with a Pending Approval. A run that cannot ask refuses it. Auto-review never sees it |
+| `routine_change` | The call sets up, changes, pauses, holds, or resumes a Routine, or corrects, deletes, or confirms an entry ([routines.md](routines.md)) | Asks the Owner with a Pending Approval (the Manifest card for a setup or a change). A run that cannot ask refuses it. Auto-review never sees it |
 | `standing_instruction` | The call stores a Standing Instruction | Auto-review |
 | `undoable_local` | The tool declares the input undoable | It runs |
 | `other_local` | Each other call | Auto-review |
 
 - A tool that declares `writesForgetPlan` is the class `forget_plan`. It is never undoable, and a `change` call of this class always asks the Owner, so Auto-review never allows it.
-- A tool that declares `changesRoutine` for an input is the class `routine_change` for that input. `change_routine` declares it for `set_up`. In an `owner` run the call runs at once. In an `untrusted` run the gate asks the Owner, also for a setup that the Owner can undo, so text from outside never sets up a Routine with no tap ([decision 0094](../decisions/0094-routines-trackers-and-coaching.md)).
+- A tool that declares `changesRoutine` for an input is the class `routine_change` for that input. `change_routine` declares it for each op except `log`. In an `owner` run the call runs at once. In an `untrusted` run the gate asks the Owner, also for a setup that the Owner can undo, so text from outside never sets up or changes a Routine with no tap ([decision 0094](../decisions/0094-routines-trackers-and-coaching.md)). The Owner Summary of a setup, change, pause, hold, or resume is the Manifest card that code writes; it shows only in a run that is not `owner` ([routines.md](routines.md)).
+- `change_routine` declares `marksItsWorkUntrusted` for `log`. In an `untrusted` run a log runs and writes only `draft` entries; a tap of "Log this?" confirms them and keeps their Trust Level.
+- The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction. The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
 - The **undoable calls**: `close_open_loop`, `set_schedule`, `cancel_schedule`, `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.

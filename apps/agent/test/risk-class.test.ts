@@ -439,6 +439,13 @@ describe("The gate by write class", () => {
       }),
       habit: classOf("learn_style", {}),
       routine: classOf("change_routine", { op: "set_up", values: {} }),
+      routineLog: classOf("change_routine", { op: "log", values: {} }),
+      routinePause: classOf("change_routine", { op: "pause", values: {} }),
+      routineCorrection: classOf("change_routine", {
+        op: "correct",
+        values: {},
+      }),
+      routineConfirm: classOf("change_routine", { op: "confirm", values: {} }),
     }).toEqual({
       close: "undoable_local",
       reminder: "undoable_local",
@@ -456,6 +463,10 @@ describe("The gate by write class", () => {
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",
       routine: "routine_change",
+      routineLog: "other_local",
+      routinePause: "routine_change",
+      routineCorrection: "routine_change",
+      routineConfirm: "routine_change",
     });
   });
 });

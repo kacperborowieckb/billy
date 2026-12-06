@@ -1,5 +1,7 @@
 import { markUntrustedContent } from "../notes/note.ts";
 import type { StoredRoutine } from "./routines.ts";
+import type { StoredEntry } from "./tracker-entries.ts";
+import { fieldDescriptionOf } from "./tracker-fields.ts";
 
 export const routineLabelOf = ({
   name,
@@ -7,28 +9,69 @@ export const routineLabelOf = ({
 }: Pick<StoredRoutine, "name" | "trustLevel">) =>
   trustLevel === "untrusted" ? markUntrustedContent(name) : name;
 
+const stateTextOf = ({ state, heldUntil }: StoredRoutine) => {
+  if (state === "paused") {
+    return ["paused"];
+  }
+  return state === "held" ? [`held until ${heldUntil ?? ""}`] : [];
+};
+
+const fieldsForModelOf = (
+  { trustLevel }: Pick<StoredRoutine, "trustLevel">,
+  fields: readonly string[]
+) =>
+  trustLevel === "untrusted"
+    ? [markUntrustedContent(fields.join(", "))]
+    : fields;
+
 export const listedRoutineOf = (routine: StoredRoutine) => ({
   routineId: routine.routineId,
   name: routineLabelOf(routine),
   version: routine.version,
+  state: routine.state,
+  ...(routine.heldUntil === undefined ? {} : { heldUntil: routine.heldUntil }),
   checkInTime: routine.checkIn.time,
   trackers: routine.trackers.map(({ trackerId, fields }) => ({
     trackerId,
-    fields: fields.map(({ key, type }) => `${key} (${type})`),
+    fields: fieldsForModelOf(routine, fields.map(fieldDescriptionOf)),
   })),
 });
 
 export const routineContextLineOf = (routine: StoredRoutine) =>
-  `- ${routine.routineId}: ${routineLabelOf(routine)}, daily check-in ${routine.checkIn.time}, fields ${routine.trackers
-    .flatMap(({ fields }) => fields.map(({ key }) => key))
-    .join(", ")}`;
+  [
+    `- ${routine.routineId} v${routine.version}: ${routineLabelOf(routine)}`,
+    `daily check-in ${routine.checkIn.time}`,
+    `fields ${fieldsForModelOf(
+      routine,
+      routine.trackers.flatMap(({ fields }) => fields.map(({ key }) => key))
+    ).join(", ")}`,
+    ...stateTextOf(routine),
+  ].join(", ");
 
-export const routinesContextSection = (active: readonly StoredRoutine[]) =>
-  active.length === 0
+export const routinesContextSection = (current: readonly StoredRoutine[]) =>
+  current.length === 0
     ? []
     : [
         [
-          "The active Routines of the Owner (id, name, check-in time, fields). Code sends each check-in with buttons and logs the tap:",
-          ...active.map(routineContextLineOf),
+          "The Routines of the Owner (id and version, name, check-in time, fields). Code sends each check-in with buttons and logs the tap:",
+          ...current.map(routineContextLineOf),
         ].join("\n"),
       ];
+
+export const valuesForModelOf = (
+  entry: Pick<StoredEntry, "holdsOutsideText">,
+  values: StoredEntry["shownValues"]
+) =>
+  entry.holdsOutsideText
+    ? markUntrustedContent(JSON.stringify(values))
+    : values;
+
+export const entryOutputOf = (entry: StoredEntry) => ({
+  entryId: entry.entryId,
+  routineId: entry.routineId,
+  routine: entry.routineName,
+  period: entry.period,
+  values: valuesForModelOf(entry, entry.shownValues),
+  recordState: entry.recordState,
+  trustLevel: entry.trustLevel,
+});

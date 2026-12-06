@@ -1,5 +1,6 @@
 export const fakeRoutinePrefix = "routine: ";
 export const fakeForgetRoutinePrefix = "forget routine: ";
+export const fakeRoutineOpPrefix = "routine op: ";
 
 const localClockPattern =
   /Current local time of the Owner: [^,]+, (?<hour>\d{2}):(?<minute>\d{2}) /u;
@@ -16,13 +17,17 @@ const nextMinuteOf = (systemText: string) => {
   return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 };
 
-const routineIdOf = (systemText: string, name: string) =>
+const listedRoutineOf = (systemText: string, name: string) =>
   systemText
     .split("\n")
-    .map((line) => /^- (?<id>[^:]+): (?<rest>.*)$/u.exec(line)?.groups)
-    .find((groups) =>
-      groups?.["rest"]?.startsWith(`${name}, daily check-in`)
-    )?.["id"];
+    .map(
+      (line) =>
+        /^- (?<id>\S+) v(?<version>\d+): (?<rest>.*)$/u.exec(line)?.groups
+    )
+    .find((groups) => groups?.["rest"]?.startsWith(`${name}, daily check-in`));
+
+const routineIdOf = (systemText: string, name: string) =>
+  listedRoutineOf(systemText, name)?.["id"];
 
 const toolCall = (name: string, input: Record<string, unknown>) => ({
   role: "assistant",
@@ -38,7 +43,48 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
 
 export const isFakeRoutineMessage = (ownerText: string) =>
   ownerText.startsWith(fakeRoutinePrefix) ||
-  ownerText.startsWith(fakeForgetRoutinePrefix);
+  ownerText.startsWith(fakeForgetRoutinePrefix) ||
+  ownerText.startsWith(fakeRoutineOpPrefix);
+
+const decodedJsonObject = (text: string | undefined): Record<string, unknown> =>
+  text === undefined || text === "" ? {} : JSON.parse(text);
+
+const routineOpCallOf = (
+  op: string,
+  listed: Record<string, string>,
+  values: Record<string, unknown>
+) => {
+  const routineId = listed["id"] ?? "";
+  const version = Number(listed["version"]);
+  if (op === "entries") {
+    return toolCall("routines", { op, routineId, ...values });
+  }
+  if (op === "log") {
+    return toolCall("change_routine", {
+      op,
+      values: { entries: [{ routineId, values }] },
+    });
+  }
+  return toolCall("change_routine", {
+    op,
+    values: { routineId, version, ...values },
+  });
+};
+
+const fakeRoutineOpMessage = (
+  command: string,
+  toolResult: string | undefined,
+  systemText: string
+) => {
+  if (toolResult !== undefined) {
+    return { role: "assistant", content: `Result: ${toolResult}` };
+  }
+  const [op = "", name = "", json] = command.split("|");
+  const listed = listedRoutineOf(systemText, name);
+  return listed === undefined
+    ? { role: "assistant", content: "I do not know this Routine." }
+    : routineOpCallOf(op, listed, decodedJsonObject(json));
+};
 
 const fakeSetUpMessage = (
   name: string,
@@ -86,8 +132,15 @@ export const fakeRoutineMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
-) =>
-  ownerText.startsWith(fakeForgetRoutinePrefix)
+) => {
+  if (ownerText.startsWith(fakeRoutineOpPrefix)) {
+    return fakeRoutineOpMessage(
+      ownerText.slice(fakeRoutineOpPrefix.length),
+      toolResult,
+      systemText
+    );
+  }
+  return ownerText.startsWith(fakeForgetRoutinePrefix)
     ? fakeForgetRoutineMessage(
         ownerText.slice(fakeForgetRoutinePrefix.length),
         toolResult,
@@ -98,3 +151,4 @@ export const fakeRoutineMessage = (
         toolResult,
         systemText
       );
+};

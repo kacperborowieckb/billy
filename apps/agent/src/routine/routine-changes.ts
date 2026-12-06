@@ -1,0 +1,271 @@
+import { eq } from "drizzle-orm";
+import { DateTime, Effect, Option, Result } from "effect";
+
+import type { TrustLevel } from "../notes/note.ts";
+import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { Schedules } from "../schedule/schedules.ts";
+import { nextOccurrence } from "../time/next-occurrence.ts";
+import { changedFieldsOf, changesTrackerFields } from "./routine-change.ts";
+import type { RoutineChange } from "./routine-change.ts";
+import { encodeManifest } from "./routine-manifest.ts";
+import {
+  routines,
+  routineVersions,
+  trackers,
+  trackerVersions,
+} from "./routine-schema.ts";
+import { trackerOfRoutine } from "./routine-tracker.ts";
+import type { StoredRoutine, StoredTracker } from "./routines.ts";
+import { encodeFields } from "./tracker-fields.ts";
+import type { TrackerField } from "./tracker-fields.ts";
+
+export type CurrentRoutine =
+  | { readonly _tag: "RoutineGone" }
+  | { readonly _tag: "StaleVersion"; readonly currentVersion: number }
+  | { readonly _tag: "Current"; readonly routine: StoredRoutine };
+
+export interface RoutineChangeRequest {
+  readonly routineId: string;
+  readonly expectedVersion: number;
+  readonly change: RoutineChange;
+  readonly timeZone: DateTime.TimeZone.Named;
+  readonly trustLevel: TrustLevel;
+  readonly sourceEventId: string;
+}
+
+export type RoutineChanged =
+  | Exclude<CurrentRoutine, { readonly _tag: "Current" }>
+  | { readonly _tag: "Refused"; readonly problems: readonly string[] }
+  | {
+      readonly _tag: "Changed";
+      readonly before: StoredRoutine;
+      readonly routine: StoredRoutine;
+    };
+
+export type RoutineStateChange =
+  | { readonly state: "active" }
+  | { readonly state: "paused" }
+  | { readonly state: "held"; readonly until: string };
+
+export interface RoutineStateRequest {
+  readonly routineId: string;
+  readonly expectedVersion: number;
+  readonly next: RoutineStateChange;
+  readonly trustLevel: TrustLevel;
+  readonly sourceEventId: string;
+}
+
+export type RoutineStateSet =
+  | Exclude<CurrentRoutine, { readonly _tag: "Current" }>
+  | { readonly _tag: "StateSet"; readonly routine: StoredRoutine };
+
+interface RoutineChangeStores {
+  readonly database: AgentStorage["Service"]["database"];
+  readonly schedules: Schedules["Service"];
+  readonly byId: (
+    routineId: string
+  ) => Effect.Effect<Option.Option<StoredRoutine>, unknown>;
+}
+
+interface TrackerFieldsWrite {
+  readonly routine: StoredRoutine;
+  readonly tracker: StoredTracker;
+  readonly fields: readonly TrackerField[];
+  readonly nowText: string;
+}
+
+interface NextVersion {
+  readonly routine: StoredRoutine;
+  readonly checkInTime: string;
+  readonly trustLevel: TrustLevel;
+  readonly sourceEventId: string;
+  readonly nowText: string;
+}
+
+const trustAfterChange = (
+  routine: StoredRoutine,
+  trustLevel: TrustLevel
+): TrustLevel =>
+  routine.trustLevel === "untrusted" || trustLevel === "untrusted"
+    ? "untrusted"
+    : "owner";
+
+const trackerOf = (routine: StoredRoutine) =>
+  Option.match(trackerOfRoutine(routine), {
+    onNone: () => Effect.die("A Routine has no Tracker"),
+    onSome: Effect.succeed,
+  });
+
+export const makeRoutineChanges = ({
+  database,
+  schedules,
+  byId,
+}: RoutineChangeStores) => {
+  const currentFor = Effect.fnUntraced(function* currentFor(
+    routineId: string,
+    expectedVersion: number
+  ) {
+    const routine = yield* byId(routineId);
+    if (Option.isNone(routine)) {
+      return { _tag: "RoutineGone" } satisfies CurrentRoutine;
+    }
+    return routine.value.version === expectedVersion
+      ? ({ _tag: "Current", routine: routine.value } satisfies CurrentRoutine)
+      : ({
+          _tag: "StaleVersion",
+          currentVersion: routine.value.version,
+        } satisfies CurrentRoutine);
+  });
+
+  const writeTrackerFields = Effect.fnUntraced(function* writeTrackerFields({
+    routine,
+    tracker,
+    fields,
+    nowText,
+  }: TrackerFieldsWrite) {
+    yield* database.insert(trackerVersions).values({
+      trackerId: tracker.trackerId,
+      routineId: routine.routineId,
+      version: tracker.version + 1,
+      fields: encodeFields(fields),
+      createdAt: nowText,
+    });
+    yield* database
+      .update(trackers)
+      .set({ currentVersion: tracker.version + 1 })
+      .where(eq(trackers.trackerId, tracker.trackerId));
+  });
+
+  const moveCheckIn = Effect.fnUntraced(function* moveCheckIn(
+    routine: StoredRoutine,
+    time: string,
+    request: RoutineChangeRequest
+  ) {
+    const rule = { _tag: "Daily" as const, time };
+    yield* schedules.change({
+      scheduleId: routine.checkIn.scheduleId,
+      dueAt: nextOccurrence(rule, yield* DateTime.now, request.timeZone),
+      repeat: { rule, timeZone: request.timeZone },
+      eventId: request.sourceEventId,
+    });
+  });
+
+  const writeNextVersion = Effect.fnUntraced(function* writeNextVersion({
+    routine,
+    checkInTime,
+    trustLevel,
+    sourceEventId,
+    nowText,
+  }: NextVersion) {
+    const version = routine.version + 1;
+    yield* database.insert(routineVersions).values({
+      routineId: routine.routineId,
+      version,
+      manifest: encodeManifest({
+        trackerIds: routine.trackers.map(({ trackerId }) => trackerId),
+        checkIn: { ...routine.checkIn, time: checkInTime },
+      }),
+      sourceEventId,
+      createdAt: nowText,
+    });
+    yield* database
+      .update(routines)
+      .set({
+        currentVersion: version,
+        trustLevel: trustAfterChange(routine, trustLevel),
+        changedAt: nowText,
+      })
+      .where(eq(routines.routineId, routine.routineId));
+  });
+
+  const changeOnce = Effect.fnUntraced(function* changeOnce(
+    request: RoutineChangeRequest
+  ) {
+    const current = yield* currentFor(
+      request.routineId,
+      request.expectedVersion
+    );
+    if (current._tag !== "Current") {
+      return current;
+    }
+    const before = current.routine;
+    const tracker = yield* trackerOf(before);
+    const fields = changedFieldsOf(tracker.fields, request.change);
+    if (Result.isFailure(fields)) {
+      return {
+        _tag: "Refused",
+        problems: fields.failure,
+      } satisfies RoutineChanged;
+    }
+    const nowText = DateTime.formatIso(yield* DateTime.now);
+    const name = request.change.name ?? before.name;
+    const checkInTime = request.change.checkInTime ?? before.checkIn.time;
+    if (changesTrackerFields(request.change)) {
+      yield* writeTrackerFields({
+        routine: before,
+        tracker,
+        fields: fields.success,
+        nowText,
+      });
+    }
+    if (checkInTime !== before.checkIn.time) {
+      yield* moveCheckIn(before, checkInTime, request);
+    }
+    yield* database
+      .update(trackers)
+      .set({ name })
+      .where(eq(trackers.trackerId, tracker.trackerId));
+    yield* writeNextVersion({
+      routine: before,
+      checkInTime,
+      trustLevel: request.trustLevel,
+      sourceEventId: request.sourceEventId,
+      nowText,
+    });
+    yield* database
+      .update(routines)
+      .set({ name })
+      .where(eq(routines.routineId, before.routineId));
+    const routine = Option.getOrThrow(yield* byId(before.routineId));
+    return { _tag: "Changed", before, routine } satisfies RoutineChanged;
+  });
+
+  const change = (request: RoutineChangeRequest) =>
+    database.transaction(() => changeOnce(request));
+
+  const setStateOnce = Effect.fnUntraced(function* setStateOnce({
+    routineId,
+    expectedVersion,
+    next,
+    trustLevel,
+    sourceEventId,
+  }: RoutineStateRequest) {
+    const current = yield* currentFor(routineId, expectedVersion);
+    if (current._tag !== "Current") {
+      return current;
+    }
+    yield* writeNextVersion({
+      routine: current.routine,
+      checkInTime: current.routine.checkIn.time,
+      trustLevel,
+      sourceEventId,
+      nowText: DateTime.formatIso(yield* DateTime.now),
+    });
+    yield* database
+      .update(routines)
+      .set({
+        state: next.state,
+        heldUntil: next.state === "held" ? next.until : null,
+      })
+      .where(eq(routines.routineId, routineId));
+    return {
+      _tag: "StateSet",
+      routine: Option.getOrThrow(yield* byId(routineId)),
+    } satisfies RoutineStateSet;
+  });
+
+  const setState = (request: RoutineStateRequest) =>
+    database.transaction(() => setStateOnce(request));
+
+  return { currentFor, change, setState };
+};

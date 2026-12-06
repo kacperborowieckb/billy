@@ -1,6 +1,10 @@
-import { DateTime } from "effect";
+import { DateTime, Schema } from "effect";
 
 import { weekdayNames } from "../time/recurrence-rule.ts";
+
+export const PeriodSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
+);
 
 const monthNames = [
   "Jan",
@@ -59,6 +63,17 @@ export const checkInPeriodOf = (
   return localClockTimeOf(dueAt, timeZone) < checkInTime
     ? addDays(period, -1)
     : period;
+};
+
+const dayStartHour = 4;
+
+export const loggedPeriodOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => {
+  const period = localPeriodOf(instant, timeZone);
+  const { hour } = DateTime.toParts(DateTime.setZone(instant, timeZone));
+  return hour < dayStartHour ? addDays(period, -1) : period;
 };
 
 const mondayIndex = 1;

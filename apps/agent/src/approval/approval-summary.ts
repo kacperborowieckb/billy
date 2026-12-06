@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { TrustLevel } from "../notes/note.ts";
 
 export interface InputApprovalSummary<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -22,6 +23,7 @@ export const approvalSummaryOf =
 
 export interface OwnerSummaryAccess {
   readonly mayReachDestinations: boolean;
+  readonly trustLevel: TrustLevel;
 }
 
 export interface InputOwnerSummary<Input> {
