@@ -58,6 +58,7 @@ describe("Capabilities in the system prompt", () => {
       "A call with a mark is at least needsApproval.",
       "A needsApproval call waits for the Owner to approve it.",
       "a call to a service that is not a source waits for the Owner to approve it, also a read call.",
+      "There, each call that changes a connected service becomes a Proposal, and a read call that would wait is refused.",
     ]) {
       expect(prompt).toContain(riskClassRule);
     }
