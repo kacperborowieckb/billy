@@ -1570,7 +1570,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
   - `find_mcp_tools`
   - a search and a fetch with no Approval (the flow Worker pins the definitions of the fake server)
   - a page create and a text insert that run with no Approval after Auto-review (the flow scripts the reviewer answer `allow`)
-  - a page replace that waits with the template line
+  - a page replace that waits with the template line, and the page title that code read from the fake server in place of the page id, with `(name from Notion)`
   - Details (the file with the full arguments)
   - Approve (one call with the exact arguments, a text insert in the reply Turn that runs after Auto-review, and the answer message)
   - a comment that waits and that the Owner rejects
@@ -1607,6 +1607,7 @@ Decision [0049](../decisions/archive/0049-owner-summary-from-service-reads.md), 
 - The title is in no model request and in no stored value but `pending_approvals.owner_summary`, after a later Turn, the Approve press, and the edit of the message. The reads leave an `owner` Turn `owner`.
 - A hostile title shows on one line, in quotes, with no hidden character and no second quotation mark, and a long one is cut. At most 20 titles are read, and the line counts the others.
 - A failed read, a reply of another shape, a time limit, an unpinned read definition, a read tool that the server does not mark read only, and an `untrusted` Turn that read nothing from Notion give a line with the ids that says that code could not read the title. The call still asks. An `untrusted` Turn that read from Notion gets the titles.
+- The Approval message of a page edit names the page in quotes with the mark "(name from Notion)" and keeps the new text cut to one line. The read runs before the Approve press, and the model and storage other than `pending_approvals.owner_summary` get no title. A failed read shows the page id and says that code could not read the page name (#504).
 - A version restore reads the changes from the restore time, and the line lists them with their contributors and cuts a long list with "and N more". A failed read, an unknown or too deeply nested reply, and an empty list give a line that says that code could not read the changes.
 
 `test/unit/mcp-approval-line-text.test.ts` checks the cleaning of text from a service, the reading of a change list, and that a shortened line of an answered Approval holds no text from a service. `test/mcp-catalog.test.ts` checks that an approval read names a pinned read tool.

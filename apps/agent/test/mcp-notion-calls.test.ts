@@ -217,6 +217,7 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
     expect(fakeMcpServer.calls.map((call) => call.arguments)).toEqual([
       { id: "page-1" },
       insertion,
+      { id: "page-1" },
     ]);
   });
 });

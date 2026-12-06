@@ -73,6 +73,17 @@
           "insert_content": "change"
         }
       },
+      "approvalRead": {
+        "_tag": "Name",
+        "readTool": "notion-fetch",
+        "readArgumentOf": {
+          "page_id": "id"
+        },
+        "optionalReadArgumentOf": {},
+        "nameField": "title",
+        "targetArgument": "page_id",
+        "one": "page"
+      },
       "argumentRequirement": {
         "selector": "command",
         "requiredFor": {

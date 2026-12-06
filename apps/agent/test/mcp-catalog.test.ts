@@ -340,7 +340,7 @@ describe("the MCP Catalog", () => {
     }
   );
 
-  it("reads the titles of a Notion delete and the changes of a version restore", () => {
+  it("reads the name of a Notion page edit, the titles of a Notion delete, and the changes of a version restore", () => {
     expect(
       notionCatalogEntry.tools.flatMap(({ name, approvalRead }) =>
         approvalRead === undefined
@@ -348,6 +348,7 @@ describe("the MCP Catalog", () => {
           : [[name, approvalRead._tag, approvalRead.readTool]]
       )
     ).toEqual([
+      ["notion-update-page", "Name", "notion-fetch"],
       ["notion-delete-pages", "Titles", "notion-fetch"],
       ["notion-delete-databases", "Titles", "notion-fetch"],
       ["notion-restore-version", "Changes", "notion-get-version-changes"],
