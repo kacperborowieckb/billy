@@ -81,7 +81,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `needsApproval` by itself.
 - A call that code refuses before the server is classed `read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
 - The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `blocked` call never runs, and the model gets the reason of the gate.
-- The system text of the main Conversation gives a short form of these rules. It also gives the destination rule, the bounded read, and when each class runs. `test/capabilities.test.ts` reads the text.
+- The system text of the main Conversation gives a short form of these rules. It also says when each class runs. It also gives the destination rule with the bounded read. `test/capabilities.test.ts` reads the text.
 
 ## find_mcp_tools
 
