@@ -263,6 +263,11 @@ const MoreMenu = () => {
         symbol="ellipsis"
         items={[
           {
+            label: "Progress",
+            systemImage: "chart.bar",
+            onPress: () => router.push("/progress"),
+          },
+          {
             label: "Devices",
             systemImage: "iphone",
             onPress: () => router.push("/devices"),

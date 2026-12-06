@@ -36,6 +36,7 @@ import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { OperatorMetrics } from "../tracing/operator-metrics.ts";
@@ -192,6 +193,7 @@ export class PersonalAgent extends Agent<Env> {
     await answerOrClose(connection, frame.value, {
       receive: (event) => this.receive(event),
       showApprovalDetails: (press) => this.showApprovalDetails(press),
+      readProgress: () => this.runtime.runPromise(progressFrame(this.behavior)),
       run: (effect) => this.runtime.runPromise(effect),
     });
   }

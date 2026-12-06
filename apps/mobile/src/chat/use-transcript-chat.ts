@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
+import { useRoutineProgress } from "../progress/use-routine-progress";
 import {
   noPresses,
   unstoredPresses,
@@ -283,10 +284,16 @@ export const useTranscriptChat = (
         requestSync();
         sendUnstoredTexts();
         sendUnstoredPresses();
+        routineProgress.read();
         break;
       }
       case "TranscriptChanged": {
         requestSync();
+        routineProgress.read();
+        break;
+      }
+      case "Progress": {
+        routineProgress.take(frame.routines);
         break;
       }
       case "Page": {
@@ -336,6 +343,8 @@ export const useTranscriptChat = (
     answerFrame,
     onRevoked
   );
+
+  const routineProgress = useRoutineProgress(cache, socket.send);
 
   const openChat = useEffectEvent(() => {
     readMarker.update(withChatOpened);
@@ -420,6 +429,8 @@ export const useTranscriptChat = (
     showApprovalDetails,
     readOlder,
     readDocument,
+    progress: routineProgress.progress,
+    readProgress: routineProgress.read,
   };
 };
 

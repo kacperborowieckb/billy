@@ -36,6 +36,10 @@ export default function RootLayout() {
             />
             <Stack.Screen name="devices" options={{ headerTitle: "Devices" }} />
             <Stack.Screen
+              name="progress"
+              options={{ headerTitle: "Progress" }}
+            />
+            <Stack.Screen
               name="detail"
               options={{
                 presentation: "formSheet",

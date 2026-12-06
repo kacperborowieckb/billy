@@ -10,6 +10,7 @@ import { Effect, Option, Schema } from "effect";
 import { itemLine, pressNewestApproval } from "./device-approval.ts";
 import { DeviceNotPaired } from "./device-not-paired.ts";
 import { instanceUrlOf, makePairingCode } from "./device-pairing.ts";
+import { progressLines } from "./device-progress.ts";
 import {
   isPage,
   newClientMessageId,
@@ -214,12 +215,14 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   contains,
   sendTwice,
   approve,
+  progress,
   target,
 }: {
   readonly messages: readonly string[];
   readonly contains: string | undefined;
   readonly sendTwice: boolean;
   readonly approve: boolean;
+  readonly progress: boolean;
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
@@ -239,9 +242,15 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
     const exchanged = yield* exchange(socket, message, sendTwice ? 2 : 1);
     lines.push(...exchanged.lines);
     ({ replyText } = exchanged);
+    if (progress) {
+      lines.push(...(yield* progressLines(socket, `after "${message}"`)));
+    }
   }
   if (approve) {
     lines.push(...(yield* pressNewestApproval(socket, sendTwice ? 2 : 1)));
+    if (progress) {
+      lines.push(...(yield* progressLines(socket, "after the press")));
+    }
   }
   lines.push(...(yield* transcriptLines(socket)), ...chatTarget.closingLines());
   if (contains !== undefined) {

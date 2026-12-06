@@ -35,6 +35,24 @@ const billyText = (cursor, recordedAt) => ({
   text: `text ${cursor}`,
 });
 
+const routineProgress = (routineId, name) => ({
+  routineId,
+  name,
+  state: "active",
+  metrics: [
+    {
+      metricId: "done-days",
+      name: "Done days",
+      unit: "days",
+      windows: [{ label: "Week", values: [3, 5], delta: "+2 vs last week" }],
+    },
+  ],
+});
+
+const reading = routineProgress("r1", "Read");
+
+const gym = routineProgress("r2", "Gym");
+
 const nodeDatabase = (database) => {
   const adapter = {
     execAsync: (source) => {
@@ -317,20 +335,52 @@ test("the end of a pairing clears the cache, and a late write of the old cache k
   const cache = await open("device-1");
   cache.keepItems([billyText(4, daysAgo(1))]);
   cache.keepReadCursor(4);
+  cache.keepProgress([reading]);
   await writesDone();
 
   await clearPhoneCache(openDatabase);
   cache.keepItems([billyText(5, daysAgo(0))]);
   cache.keepTranscriptStart(4);
+  cache.keepProgress([reading]);
   await writesDone();
 
   const database = await openDatabase();
-  const tables = ["transcript_items", "outbox", "cache_facts"];
+  const tables = [
+    "transcript_items",
+    "outbox",
+    "routine_progress",
+    "cache_facts",
+  ];
   const rows = await Promise.all(
     tables.map((table) => database.getAllAsync(`SELECT * FROM ${table}`))
   );
-  assert.deepEqual(rows, [[], [], []]);
+  assert.deepEqual(rows, [[], [], [], []]);
   const reopened = await open("device-1");
   assert.deepEqual(reopened.opened.transcript.items, []);
   assert.equal(reopened.opened.readCursor, undefined);
+});
+
+test("the progress of the Routines stays in the cache, and a new list drops a forgotten Routine", async () => {
+  const openDatabase = phoneDatabase();
+  const open = phone(openDatabase);
+  const cache = await open("device-1");
+  assert.deepEqual(cache.opened.progress, []);
+  cache.keepProgress([reading, gym]);
+  await writesDone();
+  const reopened = await open("device-1");
+  assert.deepEqual(reopened.opened.progress, [reading, gym]);
+
+  cache.keepProgress([gym]);
+  await writesDone();
+
+  const afterForget = await open("device-1");
+  assert.deepEqual(afterForget.opened.progress, [gym]);
+  const database = await openDatabase();
+  const rows = await database.getAllAsync(
+    "SELECT routine FROM routine_progress"
+  );
+  assert.equal(
+    rows.some(({ routine }) => routine.includes("r1")),
+    false
+  );
 });
