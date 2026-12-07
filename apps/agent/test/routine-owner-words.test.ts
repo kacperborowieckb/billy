@@ -455,5 +455,46 @@ describe(
       expect(lastSentText()).toContain("Undone: Coaching put back");
       expect(await preferencesNow()).toEqual(before);
     });
+
+    it("asks with one card for a delete whose values the Owner's words do not name, and the tap deletes the entry", async () => {
+      const userId = 6460;
+      const ownerId = await withUntrustedHistory(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      await logIn(userId, "ran 8 km", {
+        routineId: runId,
+        values: { distance: 8 },
+      });
+      const [entry] = await sqlIn<{ entry_id: string }>(
+        ownerId,
+        "SELECT entry_id FROM tracker_entries"
+      );
+
+      await callRoutineTool(userId, "delete that", {
+        op: "delete_entry",
+        values: { entryId: entry?.entry_id ?? "" },
+      });
+
+      const [approval] = await sqlIn<{
+        pending_approval_id: string;
+        channel_message_id: string;
+      }>(
+        ownerId,
+        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
+      );
+      expect(approval).toBeDefined();
+      expect(await countOf(ownerId, "tracker_entries")).toBe(1);
+
+      scriptModel([{ say: "Deleted." }]);
+      await press(
+        userId,
+        `approve:${approval?.pending_approval_id ?? ""}`,
+        Number(approval?.channel_message_id)
+      );
+      await vi.waitFor(
+        async () => expect(await countOf(ownerId, "tracker_entries")).toBe(0),
+        longWait
+      );
+    });
   }
 );

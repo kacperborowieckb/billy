@@ -45,6 +45,14 @@ It supersedes these rules. All other rules of the named record stay in force.
 - **Store a Routine of such a run with the Trust Level `owner`.** The model wrote its name and fields in a run that read untrusted text, so `owner` would launder that text into labels that later Turns read with no marker.
 - **A full manifest in the card message.** It hides the question.
 
+## Accepted trade-offs
+
+The owner decided these on 2026-12-07, in the review of #645:
+
+- **An unrelated Owner message counts.** Any message of the Owner gives the Turn Owner words, also one that asks for something else, for example "thanks". Untrusted text in the history can then start an Owner-only Routine change in that Turn. The bound is the Receipt line, the undo in words, the send Budget of Check-ins, and the reach of the Routine, which is only the Owner's records and messages. Code does not check the intent of the message.
+- **The value check runs only after untrusted history.** In a clean `owner` Turn, a log is `confirmed` with no check, and a correction or a delete runs with no check, as 0094 says. The check applies only in a Turn that is `untrusted` because of its history.
+- **A delete whose values the words do not name asks with a card.** "Delete that" after untrusted history gets one short Pending Approval with the code line of the entry, and the tap deletes it.
+
 ## Known limits
 
 - Untrusted text in the history can steer a setup or a change of a Routine that the Owner's message starts. The bound is the Owner's own message, the Receipt line, the undo in words, the send Budget of Check-ins, and the reach of the Routine.
