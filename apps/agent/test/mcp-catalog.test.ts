@@ -29,6 +29,11 @@ import { fakeMcpServerUrl } from "./fakes.ts";
 
 const entry = testMcpCatalogEntry(fakeMcpServerUrl);
 
+const withTimeArguments = (timeArguments: unknown) => ({
+  ...entry,
+  tools: [{ name: "list_events", timeArguments }],
+});
+
 const serverCopies = await fingerprintedMcpCopiesOf(
   fakeMcpTools.map(toolCopyOf)
 );
@@ -369,6 +374,18 @@ describe("the MCP Catalog", () => {
 
     expect(mcpCatalogProblems([writeWithIds])).not.toEqual([]);
     expect(mcpCatalogProblems([entry, entry])).not.toEqual([]);
+  });
+
+  it("fails for time arguments on a tool with no pin, and refuses an empty mark and another format", () => {
+    expect(
+      mcpCatalogProblems([withTimeArguments({ startTime: "date-time" })])
+    ).toEqual([
+      "test_server declares time arguments for list_events, which has no pin",
+    ]);
+    expect(mcpCatalogProblems([withTimeArguments({})])).not.toEqual([]);
+    expect(
+      mcpCatalogProblems([withTimeArguments({ link: "uri" })])
+    ).not.toEqual([]);
   });
 });
 

@@ -1394,11 +1394,11 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 
 ### MCP Connections: a bounded read
 
-- Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455, and decision [0093](../decisions/0093-bounded-read-adds-no-source.md), ticket #478.
-- `test/unit/mcp-bounded-arguments.test.ts` is a table over a pinned definition: each kind of Bounded value, each kind of value that is not bounded (a text, an array, an object, another format, a `$ref`, a combined schema, an argument that the schema does not declare, an id that code did not read), and a tool with no pin or with a changed definition.
+- Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455, decision [0093](../decisions/0093-bounded-read-adds-no-source.md), ticket #478, and decision [0096](../decisions/0096-reviewed-profile-marks-time-arguments.md), ticket #477.
+- `test/unit/mcp-bounded-arguments.test.ts` is a table over a pinned definition: each kind of Bounded value, each kind of value that is not bounded (a text, an array, an object, another format, a `$ref`, a combined schema, an argument that the schema does not declare, an id that code did not read), a plain string that the profile marks as a date, a date and time, or a time (bounded with a valid value; not bounded with a text, an impossible date, a value of another format, a type that is not `string`, or a `$ref`), an unmarked plain string, and a tool with no pin or with a changed definition. `test/mcp-catalog.test.ts` refuses `timeArguments` on a tool with no pin, an empty map, and another format.
 - `test/risk-class.test.ts` checks the gate: a bounded `read` call to a Connection that is not a source runs in each approval mode, and each other class is decided as before.
 - `test/mcp-bounded-read.test.ts` checks, through the Durable Objects, the fake calendar server, and the scripted model:
-  - the Brief with a forwarded Note in reach runs a read of a date range and replies, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names no Source Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
+  - the Brief with a forwarded Note in reach runs a read of a time range and replies, where the fake server declares `startTime` and `endTime` as plain strings with no `format`, as the real server does, and the Google Calendar profile marks them, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names no Source Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
   - a changed definition is denied
   - an `untrusted` Owner message Turn runs the read with no Approval
   - after only bounded reads of a Connection, the Brief denies a read with a text to it in the same run
@@ -1413,7 +1413,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
   - a removal of the Connection forgets its ids
   - a Connection keeps only its newest ids.
 - The [control CLI](#control-cli) command with the prompt `read the changes` shows the rule on the local Worker.
-- Known limit: the real Google Calendar server declares its start and end times as plain strings, so no read of a time range of that server is bounded.
+- The real Google Calendar server declares its start and end times as plain strings. The profile marks those of `list_events` (decision 0096). `suggest_time` has no mark, because its `attendeeEmails` is an array.
 - No real model and no real server ran a bounded read.
 
 ### MCP Connections: Risk Classes from annotations

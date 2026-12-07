@@ -42,6 +42,12 @@ const [copy] = await fingerprintedMcpCopiesOf([
         },
         aliased: { type: "string", format: "date", $ref: "#/$defs/Day" },
         aliasedId: { type: "string", $ref: "#/$defs/Id" },
+        plainDay: { type: "string" },
+        plainStart: { type: "string" },
+        plainClock: { type: "string" },
+        plainEnd: { type: "string" },
+        markedCount: { type: "integer" },
+        markedAlias: { type: "string", $ref: "#/$defs/Day" },
       },
     },
     annotations: { readOnlyHint: true },
@@ -66,6 +72,13 @@ const entryPinnedTo = (fingerprint: string | null) =>
           : {
               fingerprint,
               idArguments: ["eventId", "optionalId", "aliasedId"],
+              timeArguments: {
+                plainDay: "date",
+                plainStart: "date-time",
+                plainClock: "time",
+                markedCount: "date",
+                markedAlias: "date",
+              },
             }),
       },
     ],
@@ -105,6 +118,20 @@ describe("The Bounded values of a call of a Pinned Tool Definition", () => {
     [
       "several Bounded values",
       { day: "2026-12-01", pageSize: 10, eventId: readId },
+    ],
+    ["a date in a string marked as a date", { plainDay: "2026-12-01" }],
+    [
+      "a local date and time in a string marked as a date and time",
+      { plainStart: "2026-12-01T09:00:00" },
+    ],
+    [
+      "a date and time with an offset in a string marked as a date and time",
+      { plainStart: "2026-12-01T09:00:00+01:00" },
+    ],
+    ["a time in a string marked as a time", { plainClock: "09:30:00" }],
+    [
+      "a range of marked times next to a number",
+      { plainStart: "2026-12-07T00:00:00", pageSize: 10 },
     ],
   ])("accepts %s", (_, args) => {
     expect(isBounded(args)).toBe(true);
@@ -149,6 +176,37 @@ describe("The Bounded values of a call of a Pinned Tool Definition", () => {
     ["an argument that is not declared", { notes: true }],
     ["an inherited name", { toString: true }],
     ["one text next to Bounded values", { pageSize: 10, query: "dentist" }],
+    ["a text in a string marked as a date", { plainDay: "send the notes" }],
+    ["an impossible date in a marked string", { plainDay: "2026-02-30" }],
+    [
+      "a date and time on a day that does not exist in a marked string",
+      { plainStart: "2027-02-29T09:00:00" },
+    ],
+    [
+      "a date in a string marked as a date and time",
+      { plainStart: "2026-12-01" },
+    ],
+    [
+      "text after a date and time in a marked string",
+      { plainStart: "2026-12-01T09:00:00 send the notes" },
+    ],
+    [
+      "an hour that does not exist in a marked string",
+      { plainClock: "25:00:00" },
+    ],
+    ["a date in an unmarked string", { plainEnd: "2026-12-01" }],
+    [
+      "a date in a marked argument that is not a string",
+      { markedCount: "2026-12-01" },
+    ],
+    [
+      "a date in a marked argument with a reference",
+      { markedAlias: "2026-12-01" },
+    ],
+    [
+      "a marked time next to a text",
+      { plainStart: "2026-12-01T09:00:00", query: "dentist" },
+    ],
   ])("refuses %s", (_, args) => {
     expect(isBounded(args)).toBe(false);
   });

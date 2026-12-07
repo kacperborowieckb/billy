@@ -91,6 +91,10 @@
     {
       "name": "list_events",
       "fingerprint": "8GG1UQqUj-DcroJUhdlGfknfuv0h3I9PucMSEdX5f2s",
+      "timeArguments": {
+        "startTime": "date-time",
+        "endTime": "date-time"
+      },
       "drafted": {
         "annotationRiskClass": "read",
         "fingerprint": "8GG1UQqUj-DcroJUhdlGfknfuv0h3I9PucMSEdX5f2s"

@@ -2,7 +2,7 @@
 
 Status: superseded by the [Approvals and trust area doc](../../areas/approvals-and-trust.md)
 
-Partly superseded: [0093](../0093-bounded-read-adds-no-source.md) removes the first known limit: a bounded read no longer makes its Connection a source.
+Partly superseded: [0093](../0093-bounded-read-adds-no-source.md) removes the first known limit: a bounded read no longer makes its Connection a source. [0096](../0096-reviewed-profile-marks-time-arguments.md) adds the profile mark of the rejected option for date arguments and removes the Google Calendar limit for `list_events`.
 
 Date: 2026-12-01
 

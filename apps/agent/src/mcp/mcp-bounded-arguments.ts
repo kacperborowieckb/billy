@@ -1,8 +1,12 @@
 import { Predicate } from "effect";
 
-import { isBoundedByDeclaration, refersOrCombines } from "../bounded-value.ts";
+import {
+  isBoundedByDeclaration,
+  isTimeOfFormat,
+  refersOrCombines,
+} from "../bounded-value.ts";
 import { isPinnedMcpTool, mcpCatalogToolOf } from "./mcp-catalog.ts";
-import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 
 const declarationOf = (
@@ -26,23 +30,44 @@ export interface BoundedMcpCall {
   readonly isReadId: (id: string) => boolean;
 }
 
+const markedTimeFormatOf = (
+  tool: McpCatalogTool | undefined,
+  argument: string
+) => {
+  const { timeArguments = {} } = tool ?? {};
+  return Object.hasOwn(timeArguments, argument)
+    ? timeArguments[argument]
+    : undefined;
+};
+
+const isMarkedTime = (
+  tool: McpCatalogTool | undefined,
+  argument: string,
+  value: unknown
+) => {
+  const format = markedTimeFormatOf(tool, argument);
+  return format !== undefined && isTimeOfFormat(format, value);
+};
+
 const isBoundedArgument = (
   { entry, copy, isReadId }: BoundedMcpCall,
   argument: string,
   value: unknown
 ) => {
-  const idArguments: readonly string[] =
-    mcpCatalogToolOf(entry, copy.name)?.idArguments ?? [];
+  const tool = mcpCatalogToolOf(entry, copy.name);
+  const idArguments: readonly string[] = tool?.idArguments ?? [];
   const declared = declarationOf(copy.inputSchema, argument);
   if (declared === undefined || refersOrCombines(declared)) {
     return false;
   }
+  if (isBoundedByDeclaration(declared, value)) {
+    return true;
+  }
   return (
-    isBoundedByDeclaration(declared, value) ||
-    (idArguments.includes(argument) &&
-      declared["type"] === "string" &&
-      Predicate.isString(value) &&
-      isReadId(value))
+    declared["type"] === "string" &&
+    Predicate.isString(value) &&
+    ((idArguments.includes(argument) && isReadId(value)) ||
+      isMarkedTime(tool, argument, value))
   );
 };
 
