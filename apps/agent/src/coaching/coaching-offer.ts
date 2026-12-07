@@ -5,6 +5,7 @@ import type {
   ProposalOffer,
   ProposedAction,
 } from "../approval/proposal.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import type { CoachingPlan } from "./coaching-plan.ts";
 import type { CoachingSignal, SuggestedChange } from "./coaching-signal.ts";
@@ -24,6 +25,7 @@ const changeAction = (
   toolName: changeRoutineToolName,
   frozenInput: { op, values },
   summary: line,
+  shortLine: unmarkUntrustedContent(line),
   riskClass: "change",
   quick: false,
 });

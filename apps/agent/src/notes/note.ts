@@ -56,6 +56,11 @@ const withoutMarkers = (text: string) =>
 export const markUntrustedContent = (text: string) =>
   `${untrustedContentOpening}\n${withoutMarkers(text)}\n${untrustedContentClosing}`;
 
+export const unmarkUntrustedContent = (text: string) =>
+  text
+    .replaceAll(`${untrustedContentOpening}\n`, "")
+    .replaceAll(`\n${untrustedContentClosing}`, "");
+
 export const holdsUntrustedContent = (value: unknown): boolean => {
   if (typeof value === "string") {
     return value.includes(untrustedContentOpening);

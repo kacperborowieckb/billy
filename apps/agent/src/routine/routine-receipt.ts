@@ -1,8 +1,8 @@
 import { Option, Schema } from "effect";
 
 import {
-  untrustedContentClosing,
-  untrustedContentOpening,
+  holdsUntrustedContent,
+  unmarkUntrustedContent,
 } from "../notes/note.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
@@ -40,15 +40,6 @@ export const changeResultOf = (output: unknown): ChangeResult =>
     ? "listed_as_saved"
     : changeResultOfRun(output);
 
-const markedPrefix = `${untrustedContentOpening}\n`;
-
-const markedSuffix = `\n${untrustedContentClosing}`;
-
-const unmarkedLabel = (label: string) =>
-  label.startsWith(markedPrefix) && label.endsWith(markedSuffix)
-    ? label.slice(markedPrefix.length, -markedSuffix.length)
-    : label;
-
 interface SavedLine {
   readonly what: string;
   readonly routine?: string;
@@ -58,17 +49,15 @@ interface SavedLine {
 
 const savedOf = (saved: SavedLine) => ({ saved });
 
-const isMarkedLabel = (label: string) => unmarkedLabel(label) !== label;
-
 const listedAsOf = ({ what, routine, details }: SavedLine) =>
-  routine !== undefined && isMarkedLabel(routine)
+  routine !== undefined && holdsUntrustedContent(routine)
     ? { listedAs: `${what}: a Routine${details}` }
     : {};
 
 const ownerLineOf = ({ what, routine, details }: SavedLine) =>
   routine === undefined
     ? `${what}: ${details}`
-    : `${what}: ${quotedInLine(unmarkedLabel(routine))}${details}`;
+    : `${what}: ${quotedInLine(unmarkUntrustedContent(routine))}${details}`;
 
 export const setUpSavedOf = (
   { ownerApproval }: Pick<WorkCall, "ownerApproval">,

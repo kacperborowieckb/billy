@@ -6,6 +6,7 @@ import {
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   answerCheckInToolName,
@@ -150,12 +151,11 @@ export const answerWithCheckInReply = Effect.fnUntraced(
       yield* inbox.markDone([event]);
       return true;
     }
-    const text =
-      earlier._tag === "Sent" && earlier.text !== undefined
-        ? earlier.text
-        : yield* checkInReplyText(tap.value);
+    const text = yield* checkInReplyText(tap.value);
     const delivery =
-      earlier._tag === "Sent" ? earlier : yield* send(event, text);
+      earlier._tag === "Sent"
+        ? earlier
+        : yield* send(event, unmarkUntrustedContent(text));
     if (delivery._tag === "Failed") {
       yield* inbox.markFailed([event]);
       return true;

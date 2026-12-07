@@ -1,9 +1,14 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { coachingOfferOf } from "../src/coaching/coaching-offer.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
+import {
+  markUntrustedContent,
+  untrustedContentOpening,
+} from "../src/notes/note.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -547,5 +552,28 @@ describe("a weekly target in words", () => {
     });
     const refused = await currentManifest(ownerId);
     expect(refused.version).toBe(2);
+  });
+});
+
+describe("a coaching button of an untrusted Routine", () => {
+  it("shows the Owner the plain name and keeps the marked name in the summary for the model", () => {
+    const line = `${markUntrustedContent("Run")}: weekly target 4 days to 3 days`;
+    const offer = coachingOfferOf({
+      today: "2026-12-07",
+      suggestions: [
+        {
+          kind: "target_lower",
+          key: "target_lower:r1",
+          routineId: "r1",
+          numbers: {},
+          change: { choiceName: "Lower to 3", line, values: {} },
+        },
+      ],
+      review: undefined,
+    });
+
+    const [action] = Option.getOrThrow(offer).choices[0]?.actions ?? [];
+    expect(action?.summary).toContain(untrustedContentOpening);
+    expect(action?.shortLine).toBe("Run: weekly target 4 days to 3 days");
   });
 });

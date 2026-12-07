@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
+import { untrustedContentOpening } from "../src/notes/note.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { codeStatusOpening } from "../src/personal-agent/approval-status-row.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
@@ -16,13 +17,16 @@ import { press, say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   countOf,
+  fireCheckIn,
   lastSentText,
   lastToolResult,
+  localClockMinutesAgo,
   longWait,
   ownerInWarsaw,
   routineIdNamed,
   setUpRoutine,
   sqlIn,
+  tapChoice,
 } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -82,6 +86,19 @@ const run = {
   name: "Run",
   checkInTime: "07:00",
   fields: [{ key: "distance", type: "number", unit: "km" }],
+};
+
+const markedRun = `${untrustedContentOpening}\nRun`;
+
+const sentTextsFrom = (from: number) =>
+  fakeTelegram.sent.slice(from).map(({ body }) => body.text);
+
+const storedMessagesOf = async (ownerId: string) => {
+  const rows = await sqlIn<{ message: string }>(
+    ownerId,
+    "SELECT message FROM conversation_messages ORDER BY sequence"
+  );
+  return rows.map(({ message }) => message);
 };
 
 const logIn = (
@@ -462,6 +479,45 @@ describe(
       expect(await preferencesNow()).toEqual(before);
     });
 
+    it("sends the check-in and its reply of an untrusted Routine with the plain name, and keeps the marked name for the model", async () => {
+      const userId = 6465;
+      const ownerId = await withUntrustedHistory(userId);
+      await setUpRoutine(userId, {
+        name: "Run",
+        checkInTime: localClockMinutesAgo(1),
+      });
+
+      const sentBefore = fakeTelegram.sent.length;
+      await fireCheckIn(ownerId);
+      const [checkIn] = sentTextsFrom(sentBefore);
+      expect(checkIn).toMatch(/^Check-in: Run, .*\. Did you do it\?$/u);
+      const [actions] = await sqlIn<{ proposal: string }>(
+        ownerId,
+        "SELECT proposal FROM pending_approvals WHERE kind = 'choice_proposal'"
+      );
+      const [done] = JSON.parse(actions?.proposal ?? "{}").choices[0].actions;
+      expect(done.summary).toContain(markedRun);
+      expect(done.shortLine).toMatch(/^Run, .*: done$/u);
+
+      await tapChoice(userId, ownerId, 0);
+      await vi.waitFor(
+        () => expect(lastSentText()).toMatch(/^Logged: Run, /u),
+        longWait
+      );
+
+      const ownerTexts = sentTextsFrom(sentBefore).join("\n");
+      expect(ownerTexts).not.toContain(untrustedContentOpening);
+      const stored = await storedMessagesOf(ownerId);
+      expect(
+        stored.filter((message) => message.includes("Check-in: "))
+      ).toEqual([
+        expect.stringContaining(JSON.stringify(markedRun).slice(1, -1)),
+      ]);
+      expect(stored.filter((message) => message.includes("Logged: "))).toEqual([
+        expect.stringContaining(JSON.stringify(markedRun).slice(1, -1)),
+      ]);
+    });
+
     it("asks with one card for a delete after untrusted history, also when the words name its values, and the tap deletes the entry", async () => {
       const userId = 6460;
       const ownerId = await withUntrustedHistory(userId);
@@ -490,6 +546,19 @@ describe(
       );
       expect(approval).toBeDefined();
       expect(await countOf(ownerId, "tracker_entries")).toBe(1);
+      const card = sentTextsFrom(0).find((text) =>
+        text.includes("Delete the entry")
+      );
+      expect(card).toMatch(
+        /Delete the entry Run, .*: done yes, distance 8 km/u
+      );
+      expect(card).not.toContain(untrustedContentOpening);
+      const [lines] = await sqlIn<{ summary: string; short_line: string }>(
+        ownerId,
+        "SELECT summary, short_line FROM pending_approvals WHERE state = 'pending'"
+      );
+      expect(lines?.summary).toContain(`Delete the entry ${markedRun}`);
+      expect(lines?.short_line).toMatch(/^Delete the entry Run, /u);
 
       scriptModel([{ say: "Deleted." }]);
       await press(
