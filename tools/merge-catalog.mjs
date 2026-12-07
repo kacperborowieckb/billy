@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +40,8 @@ const insertAfterItsPredecessor = (merged, { item, theirs }) => {
   return [...merged.slice(0, position), item, ...merged.slice(position)];
 };
 
+const hasRepeatedItem = (list) => new Set(list).size !== list.length;
+
 const mergeList = (versions, where) => {
   const { base, ours, theirs } = versions;
   if (
@@ -49,6 +50,13 @@ const mergeList = (versions, where) => {
     sameJson(ours, base)
   ) {
     return mergeValue(versions, where);
+  }
+  if ([base, ours, theirs].some(hasRepeatedItem)) {
+    return conflict({
+      ours,
+      theirs,
+      reason: `Both sides changed ${where}, and it repeats an item`,
+    });
   }
   const changedItems = base.filter(
     (item) => !(ours.includes(item) && theirs.includes(item))
@@ -132,15 +140,6 @@ const conflictsIn = (catalog) =>
       : Object.values(primitive).filter(isConflict)
   );
 
-const conflictToken = `catalog-conflict-${randomUUID()}`;
-
-const conflictPlaceholder = (index) => `${conflictToken}-${index}`;
-
-const conflictPlaceholderLine = new RegExp(
-  `^(?<indent> *)(?<key>"[^"\\n]+": )?"${conflictToken}-(?<index>\\d+)"(?<comma>,?)\\n`,
-  "gmu"
-);
-
 const formatCatalog = (catalog) =>
   execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
     cwd: repository,
@@ -151,37 +150,41 @@ const formatCatalog = (catalog) =>
 const conflictBlock = (oursText, theirsText) =>
   `<<<<<<< ours\n${oursText}=======\n${theirsText}>>>>>>> theirs\n`;
 
-const renderSide = ({ indent, key = "", value, comma }) => {
-  if (value === undefined) {
-    return "";
-  }
-  const json = JSON.stringify(value, null, 2).replaceAll("\n", `\n${indent}`);
-  return `${indent}${key}${json}${comma}\n`;
-};
+const isPlainObject = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-const renderCatalogWithConflicts = (catalog, conflicts) => {
-  const withPlaceholders = `${JSON.stringify(
-    catalog,
-    (_key, value) =>
-      isConflict(value) ? conflictPlaceholder(conflicts.indexOf(value)) : value,
-    2
-  )}\n`;
-  const rendered = withPlaceholders.replaceAll(
-    conflictPlaceholderLine,
-    (_line, ...captures) => {
-      const { indent, key, index, comma } = captures.at(-1);
-      const { ours, theirs } = conflicts[Number(index)];
-      return conflictBlock(
-        renderSide({ indent, key, value: ours, comma }),
-        renderSide({ indent, key, value: theirs, comma })
-      );
-    }
-  );
-  assert.ok(
-    !rendered.includes(conflictToken),
-    "A conflict is not on a line of its own"
-  );
-  return rendered;
+const entriesOf = (value) =>
+  Array.isArray(value)
+    ? value.map((item) => ({ key: "", value: item }))
+    : Object.entries(value).map(([key, item]) => ({
+        key: `${JSON.stringify(key)}: `,
+        value: item,
+      }));
+
+const renderJsonWithConflicts = (value, indent) => {
+  if (!(Array.isArray(value) || isPlainObject(value))) {
+    return JSON.stringify(value);
+  }
+  const [open, close] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+  const entries = entriesOf(value).filter((entry) => entry.value !== undefined);
+  if (entries.length === 0) {
+    return `${open}${close}`;
+  }
+  const innerIndent = `${indent}  `;
+  const renderEntry = (key, item, comma) =>
+    item === undefined
+      ? ""
+      : `${innerIndent}${key}${renderJsonWithConflicts(item, innerIndent)}${comma}\n`;
+  const lines = entries.map(({ key, value: item }, index) => {
+    const comma = index < entries.length - 1 ? "," : "";
+    return isConflict(item)
+      ? conflictBlock(
+          renderEntry(key, item.ours, comma),
+          renderEntry(key, item.theirs, comma)
+        )
+      : renderEntry(key, item, comma);
+  });
+  return `${open}\n${lines.join("")}${indent}${close}`;
 };
 
 const readText = (path) => readFileSync(path, "utf-8");
@@ -210,7 +213,7 @@ const mergeCatalogFiles = ({ basePath, oursPath, theirsPath }) => {
     oursPath,
     conflicts.length === 0
       ? formatCatalog(merged)
-      : renderCatalogWithConflicts(merged, conflicts)
+      : `${renderJsonWithConflicts(merged, "")}\n`
   );
   for (const { reason } of conflicts) {
     reportConflict(reason);

@@ -161,6 +161,23 @@ test("a rebase onto the removal of the only primitive, which the branch changed,
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
+test("a rebase with a repeated item in a list that both sides changed marks that list", (context) => {
+  const feature = [channel(["Sends messages.", "Logs.", "Logs."])];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages.", "Logs.", "Sends messages."])],
+    feature,
+    main: [channel(["Sends messages.", "Logs.", "Retries."])],
+  });
+
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed purpose of channel, and it repeats an item/u
+  );
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
 test("a rebase with items that both sides added merges with no conflict", (context) => {
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages."])],
