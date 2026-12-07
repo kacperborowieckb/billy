@@ -326,7 +326,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -372,7 +373,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -556,7 +558,8 @@
       "docs": [
         "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
-        "docs/areas/conversation-and-turns.md"
+        "docs/areas/conversation-and-turns.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -921,7 +924,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -940,7 +944,8 @@
       "docs": [
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/storage-and-forget.md"
+        "docs/areas/storage-and-forget.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
