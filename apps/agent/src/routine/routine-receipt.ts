@@ -30,6 +30,7 @@ export const savedItemsOf = (output: unknown): readonly SavedItem[] =>
       {
         ownerLine: ownerLineOf(saved),
         savedAs: saved.savedAs,
+        ...listedAsOf(saved),
       },
     ],
   });
@@ -56,6 +57,13 @@ interface SavedLine {
 }
 
 const savedOf = (saved: SavedLine) => ({ saved });
+
+const isMarkedLabel = (label: string) => unmarkedLabel(label) !== label;
+
+const listedAsOf = ({ what, routine, details }: SavedLine) =>
+  routine !== undefined && isMarkedLabel(routine)
+    ? { listedAs: `${what}: a Routine${details}` }
+    : {};
 
 const ownerLineOf = ({ what, routine, details }: SavedLine) =>
   routine === undefined

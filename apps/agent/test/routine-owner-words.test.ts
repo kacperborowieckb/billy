@@ -134,6 +134,12 @@ describe(
       ]);
       await say(userId, "undo", fakeTelegram.sent.length);
 
+      const undoTurnContext = JSON.stringify(
+        fakeModel.doGenerateCalls.at(-2)?.prompt ?? []
+      );
+      expect(undoTurnContext).toContain(
+        "Routine set: a Routine, check-in daily at 21:00"
+      );
       expect(lastSentText()).toContain("Undone: Routine removed");
       expect(await countOf(ownerId, "routines")).toBe(0);
     });
@@ -456,7 +462,7 @@ describe(
       expect(await preferencesNow()).toEqual(before);
     });
 
-    it("asks with one card for a delete whose values the Owner's words do not name, and the tap deletes the entry", async () => {
+    it("asks with one card for a delete after untrusted history, also when the words name its values, and the tap deletes the entry", async () => {
       const userId = 6460;
       const ownerId = await withUntrustedHistory(userId);
       await setUpRoutine(userId, run);
@@ -470,7 +476,7 @@ describe(
         "SELECT entry_id FROM tracker_entries"
       );
 
-      await callRoutineTool(userId, "delete that", {
+      await callRoutineTool(userId, "delete the 8 km run", {
         op: "delete_entry",
         values: { entryId: entry?.entry_id ?? "" },
       });

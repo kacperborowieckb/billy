@@ -48,7 +48,6 @@ const opsThatRunInOwnerWords: ReadonlySet<RoutineOp> = new Set([
 
 const opsThatRunWhenValuesAreInOwnerWords: ReadonlySet<RoutineOp> = new Set([
   "correct",
-  "delete_entry",
 ]);
 
 export const ownerWordsRuleOf = ({ op }: ChangeRoutineCall): OwnerWordsRule => {
@@ -68,19 +67,20 @@ export const entryValuesFoundIn = (
   target: RoutineTarget,
   ownerWords: string
 ) => {
-  if (target.op !== "correct" && target.op !== "delete_entry") {
+  if (target.op !== "correct") {
     return Effect.succeed(false);
   }
-  const { entry } = target;
+  const { entry, values } = target;
   return routines.byId(entry.routineId).pipe(
-    Effect.map((routine) => {
-      const fields = Option.match(Option.flatMap(routine, trackerOfRoutine), {
-        onNone: () => [],
-        onSome: (tracker) => tracker.fields,
-      });
-      return target.op === "correct"
-        ? rawValuesFoundInWords(fields, target.values, ownerWords)
-        : valuesFoundInWords(fields, entry.values, ownerWords);
-    })
+    Effect.map((routine) =>
+      rawValuesFoundInWords(
+        Option.match(Option.flatMap(routine, trackerOfRoutine), {
+          onNone: () => [],
+          onSome: (tracker) => tracker.fields,
+        }),
+        values,
+        ownerWords
+      )
+    )
   );
 };
