@@ -75,7 +75,7 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunCodeWrittenInput" }
   | { readonly _tag: "RunMarkedUntrusted"; readonly ownerWords?: string }
-  | { readonly _tag: "RunInOwnerWords" }
+  | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
   | { readonly _tag: "RunUndoableChange" }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
@@ -247,7 +247,9 @@ const routineChangeDecision = (call: GatedCall): GateDecision => {
   const rule = ownerWordsRuleOfCall(call);
   switch (rule) {
     case "RunsAtOnce": {
-      return runInOwnerWords;
+      return call.ownerWords === undefined
+        ? runInOwnerWords
+        : { _tag: "RunInOwnerWords", ownerWords: call.ownerWords };
     }
     case "RunsWhenValuesInWords": {
       return checkOwnerWords;

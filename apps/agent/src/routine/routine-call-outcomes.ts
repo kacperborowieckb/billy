@@ -10,15 +10,26 @@ import {
 } from "./change-routine-input.ts";
 import type { ChangeRoutineCall } from "./change-routine-input.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
+import { labelsFoundInWords } from "./routine-labels.ts";
 import type { RoutineChangeKind } from "./routine-receipt.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 
-export const sourceTrustOf = ({
-  ownerApproval,
-  markedUntrusted,
-}: Pick<WorkCall, "ownerApproval" | "markedUntrusted">) =>
-  ownerApproval?.questionTurn.trustLevel ??
-  (markedUntrusted ? "untrusted" : "owner");
+const labelsAreTheOwners = (
+  {
+    markedUntrusted,
+    ownerWords,
+  }: Pick<WorkCall, "markedUntrusted" | "ownerWords">,
+  target: RoutineTarget
+) =>
+  !markedUntrusted ||
+  (ownerWords !== undefined && labelsFoundInWords(target, ownerWords));
+
+export const sourceTrustOf = (
+  call: Pick<WorkCall, "ownerApproval" | "markedUntrusted" | "ownerWords">,
+  target: RoutineTarget
+) =>
+  call.ownerApproval?.questionTurn.trustLevel ??
+  (labelsAreTheOwners(call, target) ? "owner" : "untrusted");
 
 export const checkedValuesTrustOf = ({
   ownerApproval,

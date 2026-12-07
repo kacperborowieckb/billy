@@ -2,7 +2,7 @@ import type { DateTime } from "effect";
 
 import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import type { CoachingSignalKind } from "../coaching/coaching-signal.ts";
-import type { RoutineChange } from "./routine-change.ts";
+import type { NewField, RoutineChange } from "./routine-change.ts";
 import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { EntryToLog, StoredEntry } from "./tracker-entries.ts";
@@ -16,6 +16,7 @@ export type RoutineTarget =
   | {
       readonly op: "set_up";
       readonly name: string;
+      readonly writtenFields: readonly NewField[];
       readonly checkIn: NewCheckIn;
       readonly fields: readonly TrackerField[];
       readonly timeZone: DateTime.TimeZone.Named;

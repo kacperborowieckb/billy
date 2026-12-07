@@ -117,7 +117,7 @@ describe(
       expect(await countOf(ownerId, "routines")).toBe(1);
       expect(await pendingRoutineApprovals(ownerId)).toEqual([]);
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "untrusted" },
+        { trust_level: "owner" },
       ]);
 
       const [undo] = await sqlIn<{ sequence: number }>(
@@ -138,7 +138,7 @@ describe(
         fakeModel.doGenerateCalls.at(-2)?.prompt ?? []
       );
       expect(undoTurnContext).toContain(
-        "Routine set: a Routine, check-in daily at 21:00"
+        "Routine set: Read 20 minutes, check-in daily at 21:00"
       );
       expect(lastSentText()).toContain("Undone: Routine removed");
       expect(await countOf(ownerId, "routines")).toBe(0);
@@ -501,6 +501,51 @@ describe(
         async () => expect(await countOf(ownerId, "tracker_entries")).toBe(0),
         longWait
       );
+    });
+
+    it("stores a Routine named from the Owner's words as owner, so the next Turn gets no marker from it", async () => {
+      const userId = 6461;
+      const ownerId = await withUntrustedHistory(userId);
+
+      await callRoutineTool(userId, "help me track gym", {
+        op: "set_up",
+        values: { name: "Gym", checkInTime: "21:00" },
+      });
+      scriptModel([{ say: "Sure." }]);
+      await say(userId, "hi", fakeTelegram.sent.length);
+
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "owner" },
+      ]);
+      const ownerContext = JSON.stringify(
+        fakeModel.doGenerateCalls.at(-1)?.prompt.at(1) ?? {}
+      );
+      expect(ownerContext).toContain("The Routines of the Owner");
+      expect(ownerContext).toContain(": Gym, check-in");
+      expect(ownerContext).not.toContain("[Untrusted Content");
+    });
+
+    it("stores a Routine as untrusted when a label is not in the Owner's words, and the undo list names it a Routine", async () => {
+      const userId = 6462;
+      const ownerId = await withUntrustedHistory(userId);
+
+      await callRoutineTool(userId, "help me track gym", {
+        op: "set_up",
+        values: {
+          name: "Gym",
+          checkInTime: "21:00",
+          fields: [{ key: "sessions", type: "count" }],
+        },
+      });
+      scriptModel([{ say: "Sure." }]);
+      await say(userId, "hi", fakeTelegram.sent.length);
+
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+      ).toContain("Routine set: a Routine, check-in daily at 21:00");
     });
   }
 );
