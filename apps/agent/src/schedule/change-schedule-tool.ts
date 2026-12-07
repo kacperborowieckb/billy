@@ -24,6 +24,7 @@ import {
   scheduleDueText,
   storedScheduleText,
 } from "./schedule-summary.ts";
+import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
 export const changeScheduleToolName = "change_schedule";
@@ -143,6 +144,7 @@ export const changeScheduleTool = (
       recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
       storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
       resolve: resolveChange(services),
+      targetState: ({ schedule }) => scheduleTargetState(schedule),
       approvalSummary: ({ schedule, action, dueText }) => {
         const changes = [
           ...(action === undefined ? [] : [`to ${scheduleActionText(action)}`]),

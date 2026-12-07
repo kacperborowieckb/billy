@@ -9,6 +9,7 @@ import type {
   ShownLineDefinitions,
 } from "../approval/approval-summary.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
+import { fingerprintOfOptionalState } from "../approval/target-fingerprint.ts";
 import {
   agentTool,
   effectInputSchema,
@@ -58,6 +59,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
+      readonly targetState?: undefined;
       readonly change?: undefined;
       readonly work: (
         input: Input,
@@ -70,6 +72,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
       readonly approvalSummary: (target: Target) => string;
       readonly actionSummary?: (target: Target) => string;
+      readonly targetState?: (target: Target) => JSONValue | undefined;
       readonly change: DeclaredChange<Input>;
       readonly work: (
         target: Target,
@@ -179,7 +182,7 @@ const approvalOf = <
   if (definition.approvalSummary === undefined) {
     return { riskClass: definition.riskClass };
   }
-  const { resolve, approvalSummary, actionSummary } = definition;
+  const { resolve, approvalSummary, actionSummary, targetState } = definition;
   const summaryOf = (textOf: (target: Target) => string) => ({
     isInput,
     of: (input: Input) => resolve(input).pipe(Effect.map(textOf)),
@@ -195,6 +198,19 @@ const approvalOf = <
     ...(actionSummary === undefined
       ? {}
       : { actionSummary: summaryOf(actionSummary) }),
+    ...(targetState === undefined
+      ? {}
+      : {
+          targetFingerprint: {
+            isInput,
+            of: (input: Input) =>
+              resolve(input).pipe(
+                Effect.flatMap((target) =>
+                  fingerprintOfOptionalState(targetState(target))
+                )
+              ),
+          },
+        }),
   };
 };
 

@@ -8,6 +8,7 @@ import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf, noteDoesNotExistReasonForOwner } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteListText, noteText, openLoopText } from "./note-summary.ts";
+import { noteTargetState } from "./note-target-state.ts";
 import {
   noteToolFailureMessage,
   unknownNotesMessage,
@@ -127,6 +128,12 @@ export const updateNoteTool = (
       recordsOf: ({ noteId, openLoop }) =>
         openLoop === undefined ? [] : [openLoopRecordKey(noteId)],
       resolve: resolveUpdate({ notes, ownerTimeZone }),
+      targetState: ({ knownNotes }) =>
+        knownNotes
+          .toSorted((first, second) =>
+            first.noteId.localeCompare(second.noteId)
+          )
+          .map(noteTargetState),
       approvalSummary: ({
         note,
         text,

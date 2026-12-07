@@ -14,7 +14,8 @@ export interface ApprovalPathStep {
     | "message_has_nothing_to_edit"
     | "result_turn_without_tools"
     | "press_does_not_answer_this_kind"
-    | "press_acknowledged_at_once";
+    | "press_acknowledged_at_once"
+    | "target_changed_before_run";
   readonly toolName?: string;
   readonly result?: ApprovalRunOutcome["result"];
   readonly reason?: string;

@@ -20,6 +20,11 @@ import type {
   RiskClass,
   RiskClassified,
 } from "../approval/risk-class.ts";
+import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
+import type {
+  InputTargetFingerprint,
+  TargetFingerprintOf,
+} from "../approval/target-fingerprint.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
@@ -74,6 +79,7 @@ export interface AgentTool
   ) => Effect.Effect<unknown, ToolFailed>;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
   readonly expectedFingerprintOf: (input: unknown) => string | undefined;
+  readonly targetFingerprintOf: TargetFingerprintOf;
   readonly chosenInputOf?: (
     input: unknown
   ) => Effect.Effect<unknown, ToolFailed>;
@@ -123,6 +129,7 @@ export type ToolApproval<Input> =
       readonly riskClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
+      readonly targetFingerprint?: undefined;
       readonly approvalExpiryMillis?: undefined;
       readonly offeredActionTools?: undefined;
     }
@@ -132,6 +139,7 @@ export type ToolApproval<Input> =
       readonly riskClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
+      readonly targetFingerprint?: undefined;
       readonly approvalExpiryMillis?: undefined;
     }
   | {
@@ -140,6 +148,7 @@ export type ToolApproval<Input> =
       readonly riskClassOfInput?: InputRiskClass<Input>;
       readonly approvalSummary: InputApprovalSummary<Input>;
       readonly actionSummary?: InputApprovalSummary<Input>;
+      readonly targetFingerprint?: InputTargetFingerprint<Input>;
       readonly approvalExpiryMillis?: number;
     };
 
@@ -372,6 +381,7 @@ export const agentTool = <Input, Output>(
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
+    targetFingerprintOf: targetFingerprintOfInput(definition.targetFingerprint),
     ...(definition.chosenInput === undefined
       ? {}
       : { chosenInputOf: replacedInputOf(definition.chosenInput) }),

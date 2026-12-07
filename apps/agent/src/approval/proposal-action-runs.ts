@@ -74,6 +74,24 @@ const makeProposalActionRuns = Effect.gen(
       );
     });
 
+    const settleUnstarted = Effect.fnUntraced(function* settleUnstarted({
+      eventId,
+      pendingApprovalId,
+      actionIndex,
+      outcome,
+    }: ActionRunRecord) {
+      yield* database.insert(proposalActionRuns).values({
+        pendingApprovalId,
+        actionIndex,
+        state: outcome.result,
+        result: outcomeResultText(outcome),
+        startedAt: DateTime.formatIso(yield* DateTime.now),
+      });
+      yield* journal.append(
+        runRecordOf({ eventId, pendingApprovalId, outcome }, actionIndex)
+      );
+    });
+
     const endedRunOf = Effect.fnUntraced(function* endedRunOf(
       approval: PendingApproval
     ) {
@@ -103,7 +121,7 @@ const makeProposalActionRuns = Effect.gen(
       } satisfies ProposalRun;
     });
 
-    return { start, startedIndexOf, settle, endedRunOf };
+    return { start, startedIndexOf, settle, settleUnstarted, endedRunOf };
   }
 );
 

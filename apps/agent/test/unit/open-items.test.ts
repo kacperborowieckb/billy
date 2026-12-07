@@ -71,6 +71,7 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   result: null,
   reviewerReason: null,
   expectedFingerprint: null,
+  targetFingerprint: null,
   riskClass: "change",
   origin: ownerMessageBurstOrigin,
 });

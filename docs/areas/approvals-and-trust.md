@@ -269,6 +269,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - **Short line.** A tool can also give a short line that code builds for the Owner, with no server text ([mcp-connections.md](mcp-connections.md)). It is stored in `short_line`. The model keeps the summary. A summary that names an `untrusted` Routine has the Untrusted Content marker around the name, and its Short line has the plain name ([routines.md](routines.md#the-manifest-card)).
 - **Owner Summary.** A tool can also give a line with facts that code read from a service ([mcp-connections.md](mcp-connections.md)). Only the Owner sees it.
 - An MCP call also stores its Call Fingerprint and its Risk Class.
+- **Target Fingerprint.** A tool that changes a local record (a Schedule, a Note and its Open Loop, a Routine, or Routine entries) gives the stored data that its line names. Code stores its hash with the draft: the column `target_fingerprint`, and the `targetFingerprint` of each call of a Batch.
 - **Forget Plan.** A tool can draft its own Pending Approval during its run, as a Server Question does. `forget_preview` drafts the kind `forget_plan` (a call kind, with the tool name `forget_execute`, the frozen input `forgetId` and `planHash`, the Risk Class `needsApproval`, and an expiry of 10 minutes). The Turn adopts such drafts, so they go out with the reply with an Approve and a Reject button. A `forget_plan` never joins a Batch. The Owner Summary holds the preview text and the summary holds only counts, so the model never reads a Note title through its list of open Approvals. What a tap on Approve does is in [storage-and-forget.md](storage-and-forget.md).
 - **Expiry.** Each tool can set its own. The default is `pendingApprovalExpiryMillis` of the Behavior Config (24 hours).
 - **Origin.** Each Pending Approval keeps its origin: the Owner message Burst that started the request, or a Side Session run. A Pending Approval that an approved call or its reply Turn makes has the origin of the answered one.
@@ -288,7 +289,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - **Details.** One Details answer holds every call of the Batch with its full input and the reason of Auto-review.
 - **Reply rules.** The shared system text tells the model: a reply after a tap does not repeat a line whose state the Approval message shows, and says what the result means or what is next; in a run in which calls wait for an Approval, the reply does not list those calls; the model does not report a check that found nothing wrong ([0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md)).
 - **Withdrawal.** `withdraw_proposal` can withdraw a `pending` Batch that the main Conversation drafted, in words of the Owner such as "skip lunch": the model does what the Owner asked with its own tools and then withdraws the Batch, so its buttons close and a later tap runs nothing ([proposals.md](proposals.md)). It cannot withdraw a Server Question or a single Approval.
-- **Known limit.** A tap does not check that the data that a line names is unchanged ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
+- **Changed data.** Before the first call of Approve all runs, code checks the Target Fingerprint of every call, as a tap on a Choice does ([proposals.md](proposals.md)). When one differs, no call runs.
 
 ### Delivery of the drafts
 
@@ -328,6 +329,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 ## Running an approved call
 
 - Code runs the frozen input once, through the execute function of the tool. It checks the input against the input schema again. A call that is `blocked` for that input fails.
+- Before the call runs, code reads its Target Fingerprint again. When it differs, the call does not run and fails with the reason "The data that this line names changed after the offer, so nothing ran". When its record cannot be read, the call does not run and fails with the reason of its tool ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
 - The tool resolves the input again. When the target changed so that the call cannot run, the call fails with the reason and changes nothing.
 - The recorded tool call uses the Pending Approval id as its key. After a reset during the run, code recovers from that record and does not run the call again.
 - **Exactly once.** For a tool with an external effect (`hasExternalEffect`), code commits the `approved` state first, runs the call outside the transaction, and then commits the result. When the Personal Agent stops during the call, recovery finds an `approved` row with no result and sets it to `unconfirmed`. The call never runs again. A local tool runs in one transaction, so a rollback gives a clean retry.

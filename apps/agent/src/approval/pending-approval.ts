@@ -52,6 +52,7 @@ export const CallApprovalSchema = Schema.Struct({
   ownerDetails: Schema.NullOr(Schema.String),
   answerLabels: Schema.NullOr(Schema.fromJsonString(AnswerLabelsSchema)),
   expectedFingerprint: Schema.NullOr(Schema.String),
+  targetFingerprint: Schema.NullOr(Schema.String),
   riskClass: Schema.NullOr(Schema.Literals(riskClasses)),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
   serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
@@ -165,6 +166,7 @@ export interface ApprovedToolCall {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly expectedFingerprint: string | undefined;
+  readonly targetFingerprint: string | undefined;
   readonly ownerSummary: string | undefined;
 }
 
@@ -179,6 +181,7 @@ export const approvedCallsOf = (
         toolName,
         frozenInput,
         expectedFingerprint: approval.expectedFingerprint ?? undefined,
+        targetFingerprint: approval.targetFingerprint ?? undefined,
         ownerSummary: approval.ownerSummary ?? undefined,
       },
     ];
@@ -189,6 +192,7 @@ export const approvedCallsOf = (
     toolName: action.toolName,
     frozenInput: action.frozenInput,
     expectedFingerprint: action.expectedFingerprint,
+    targetFingerprint: action.targetFingerprint,
     ownerSummary: action.ownerSummary,
   }));
 };

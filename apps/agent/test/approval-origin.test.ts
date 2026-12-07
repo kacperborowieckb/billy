@@ -283,6 +283,7 @@ describe("the Pending Approval origin migration", () => {
         channel: "telegram",
         owner_details: null,
         answer_labels: null,
+        target_fingerprint: null,
       },
     ]);
   });

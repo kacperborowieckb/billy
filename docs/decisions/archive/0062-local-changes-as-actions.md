@@ -45,7 +45,7 @@ The Owner expects a button for each change that Billy can offer. One list and on
 
 ## Known limits
 
-- A line shows the stored data at the draft, such as the text of a Note. The tap runs the stored input on the data at the tap.
+- Removed by [#417](https://github.com/kacperborowieckb/billy/issues/417): before the first action of a tap runs, code compares the Target Fingerprint of every action with the data at the tap, and runs nothing when one changed ([proposals.md](../../areas/proposals.md)).
 - When an action of a Proposal sends data outside, such as a disconnect, each action of its run records its result after its work (0060, "Run"). A reset between the two gives `unconfirmed`.
 - A due time in a line is a local time. A tap reads it in the time zone of the Owner at the tap, as an Approve of a direct call does.
 - No real model run checked the schema with all action tools, or its size.
