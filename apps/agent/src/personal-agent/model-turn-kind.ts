@@ -23,6 +23,7 @@ export interface ModelTurnKind<Failure, Requirements> {
   readonly instructions?: readonly string[];
   readonly tools: AgentTools;
   readonly trustLevel: TrustLevel;
+  readonly ownerWords?: string | undefined;
   readonly approvals?: TurnApprovals;
   readonly needsTextReply?: boolean;
   readonly traceOf: (model: ModelTraceInput) => ModelTurnTrace;

@@ -41,10 +41,11 @@ export const approvalRequestOf = (
       proposal: shownProposalOf(draft.proposal),
     };
   }
-  const { serverQuestion } = draft;
+  const { serverQuestion, answerLabels } = draft;
   return {
     ...shared,
     ...shownSummaryOf(draft),
+    ...(answerLabels === undefined ? {} : { answerLabels }),
     ...(serverQuestion === undefined
       ? {}
       : { serverQuestion: shownServerQuestionOf(serverQuestion) }),

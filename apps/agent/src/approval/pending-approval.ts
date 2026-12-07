@@ -15,6 +15,7 @@ import {
   ApprovalOriginSchema,
   sideSessionRunThatDrafted,
 } from "./approval-origin.ts";
+import { AnswerLabelsSchema } from "./approval-summary.ts";
 import {
   actionCallIdOf,
   batchSummaryOf,
@@ -48,6 +49,8 @@ export const CallApprovalSchema = Schema.Struct({
   summary: Schema.String,
   shortLine: Schema.NullOr(Schema.String),
   ownerSummary: Schema.NullOr(Schema.String),
+  ownerDetails: Schema.NullOr(Schema.String),
+  answerLabels: Schema.NullOr(Schema.fromJsonString(AnswerLabelsSchema)),
   expectedFingerprint: Schema.NullOr(Schema.String),
   riskClass: Schema.NullOr(Schema.Literals(riskClasses)),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),

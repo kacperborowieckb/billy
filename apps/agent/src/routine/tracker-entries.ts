@@ -20,7 +20,7 @@ import {
   encodeEntryValues,
   shownValuesOf,
 } from "./tracker-fields.ts";
-import type { EntryValues } from "./tracker-fields.ts";
+import type { EntryValues, TrackerField } from "./tracker-fields.ts";
 import { workoutDerivedValuesOf } from "./workout-set.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -37,10 +37,19 @@ export interface EntryToLog {
   readonly values: Readonly<Record<string, unknown>>;
 }
 
-export interface LogRequest {
-  readonly entries: readonly EntryToLog[];
+export interface EntrySource {
   readonly recordState: RecordState;
   readonly trustLevel: TrustLevel;
+}
+
+export interface CheckedEntry {
+  readonly fields: readonly TrackerField[];
+  readonly values: EntryValues;
+}
+
+export interface LogRequest {
+  readonly entries: readonly EntryToLog[];
+  readonly sourceOf: (entry: CheckedEntry) => EntrySource;
   readonly origin: EntryOrigin;
   readonly sourceEventId: string;
 }
@@ -147,6 +156,7 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
     for (const result of checked) {
       if (Result.isSuccess(result)) {
         const { entry, routine, tracker, values } = result.success;
+        const source = request.sourceOf({ fields: tracker.fields, values });
         const row: EntryRow = {
           entryId: crypto.randomUUID(),
           routineId: routine.routineId,
@@ -155,8 +165,8 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
           period: entry.period,
           values: encodeEntryValues(values),
           origin: request.origin,
-          recordState: request.recordState,
-          trustLevel: request.trustLevel,
+          recordState: source.recordState,
+          trustLevel: source.trustLevel,
           sourceEventId: request.sourceEventId,
           createdAt: now,
         };

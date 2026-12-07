@@ -33,16 +33,18 @@ import {
   storedInputOf,
 } from "./input-follow-up.ts";
 import type { InputFollowUp } from "./input-follow-up.ts";
+import {
+  ownerWordsCheckOf,
+  ownerWordsOfDecision,
+} from "./input-owner-words.ts";
+import type { OwnerWordsCheck, OwnerWordsChecks } from "./input-owner-words.ts";
+import type { RunToolEffect } from "./run-tool-effect.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
 import type { UntappedRunObserver } from "./untapped-run.ts";
-
-export type RunToolEffect = <Output>(
-  effect: Effect.Effect<Output, ToolFailed>
-) => Promise<Output>;
 
 export type ToolInputGate = (
   input: unknown,
@@ -56,7 +58,8 @@ export interface RunObservers {
   readonly denied: DeniedRunObserver | undefined;
 }
 
-export interface AgentTool extends GatedTool, ChangeReport, ShownLines {
+export interface AgentTool
+  extends GatedTool, ChangeReport, ShownLines, OwnerWordsChecks {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
@@ -178,6 +181,8 @@ const replacedInputOf =
       : Effect.succeed(input);
 
 export { ToolFailed, unexpectedToolFailureMessage };
+export { runToolEffect } from "./run-tool-effect.ts";
+export type { RunToolEffect } from "./run-tool-effect.ts";
 
 export type {
   AnsweredServerQuestion,
@@ -205,6 +210,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly hasExternalEffect?: true;
     readonly undoable?: InputCheck<Input>;
     readonly routineChange?: InputCheck<Input>;
+    readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
     readonly standingInstruction?: InputCheck<Input>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly execute: (
@@ -318,6 +324,7 @@ const gatedRun = <Input, Output>(
     .execute(storedInputOf(definition, decision, input), {
       ...call,
       markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      ...ownerWordsOfDecision(decision),
       boundedRead: decision._tag === "RunBoundedRead",
       ownerApproval: undefined,
       ...followUpFocusOf(decision),
@@ -347,6 +354,7 @@ export const agentTool = <Input, Output>(
     isUndoable: inputCheckOf(definition.undoable),
     storesStandingInstruction: inputCheckOf(definition.standingInstruction),
     changesRoutine: inputCheckOf(definition.routineChange),
+    ...ownerWordsCheckOf(definition.ownerWordsCheck),
     storedInputOf: storedInputChoiceOf(
       definition.storedInput,
       () => asSchema(definition.inputSchema).jsonSchema
@@ -407,28 +415,3 @@ export const agentTool = <Input, Output>(
           }),
   };
 };
-
-export const runToolEffect =
-  (
-    runPromise: <Output>(effect: Effect.Effect<Output>) => Promise<Output>
-  ): RunToolEffect =>
-  async (effect) => {
-    const outcome = await runPromise(
-      effect.pipe(
-        Effect.map((value) => ({ _tag: "Succeeded", value }) as const),
-        Effect.catchTag("ToolFailed", (failure) =>
-          Effect.succeed({ _tag: "Failed", message: failure.message } as const)
-        ),
-        Effect.catchCause(() =>
-          Effect.succeed({
-            _tag: "Failed",
-            message: unexpectedToolFailureMessage,
-          } as const)
-        )
-      )
-    );
-    if (outcome._tag === "Failed") {
-      throw new Error(outcome.message);
-    }
-    return outcome.value;
-  };

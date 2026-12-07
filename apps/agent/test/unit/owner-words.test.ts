@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  rawValuesFoundInWords,
+  valuesFoundInWords,
+} from "../../src/routine/owner-words.ts";
+import { yesOrNoHabitFields } from "../../src/routine/tracker-fields.ts";
+import type { TrackerField } from "../../src/routine/tracker-fields.ts";
+
+const runFields: readonly TrackerField[] = [
+  ...yesOrNoHabitFields,
+  { key: "distance", type: "number", unit: "km" },
+  { key: "minutes", type: "duration" },
+  { key: "route", type: "choice", options: ["Park", "River"] },
+  { key: "feeling", type: "scale" },
+  { key: "note", type: "text" },
+  { key: "start", type: "time" },
+];
+
+const found = (values: Record<string, unknown>, words: string) =>
+  rawValuesFoundInWords(runFields, values, words);
+
+describe("A logged value in the Owner's words", () => {
+  it.each([
+    [{ distance: "5 km" }, "ran 5k"],
+    [{ distance: 5 }, "ran 5 km today"],
+    [{ distance: 8.05 }, "ran 5 miles"],
+    [{ distance: 8.5 }, "it was 8,5"],
+    [{ minutes: 30 }, "read 30 min"],
+    [{ minutes: 90 }, "1.5 hours of running"],
+    [{ route: "Park" }, "ran in the park"],
+    [{ feeling: 4 }, "felt like a 4"],
+    [{ note: "legs tired" }, "Legs tired after the hill"],
+    [{ start: "07:30" }, "started at 7:30"],
+    [{ start: "19:00" }, "went at 7pm"],
+    [{ done: false }, "skipped the run"],
+    [{ done: false }, "didn't run"],
+  ])("finds %j in %j", (values, words) => {
+    expect(found(values, words)).toBe(true);
+  });
+
+  it.each([
+    [{ distance: 10 }, "went for a run"],
+    [{ distance: 5 }, "ran 5 miles"],
+    [{ route: "River" }, "ran in the park"],
+    [{ feeling: 4 }, "felt great"],
+    [{ start: "07:30" }, "started early"],
+    [{ done: false }, "ran 5k"],
+    [{ note: "" }, "anything"],
+    [{ unknown: 1 }, "1"],
+  ])("does not find %j in %j", (values, words) => {
+    expect(found(values, words)).toBe(false);
+  });
+
+  it("finds done in a done word, or in another value of the entry that the words hold", () => {
+    expect(valuesFoundInWords(runFields, { done: true }, "did gym today")).toBe(
+      true
+    );
+    expect(
+      valuesFoundInWords(
+        runFields,
+        { done: true, distance: { amount: 5, unit: "km" } },
+        "ran 5k"
+      )
+    ).toBe(true);
+    expect(valuesFoundInWords(runFields, { done: true }, "gym was fun")).toBe(
+      false
+    );
+  });
+});

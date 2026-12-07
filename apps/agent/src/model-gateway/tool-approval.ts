@@ -7,6 +7,7 @@ import {
   gateDecisionOf,
   reviewStoppedReason,
   runFollowUp,
+  runInOwnerWords,
   unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
 import type {
@@ -98,6 +99,7 @@ const gateOf = (
         trustLevel: turnGate.trust.current(),
         sourceConnections: turnGate.trust.sourceConnections(),
         approvalMode: turnGate.approvalMode,
+        ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
       });
 
 export const focusNotReviewedReason =
@@ -142,6 +144,17 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskFocusReviewer" &&
   tool.riskClassOf(input) === "change";
 
+const ownerWordsDecisionOf = Effect.fnUntraced(function* ownerWordsDecisionOf(
+  tool: AgentTool,
+  input: unknown,
+  ownerWords: Option.Option<string>
+) {
+  const found =
+    Option.isSome(ownerWords) &&
+    (yield* tool.valuesInOwnerWords(input, ownerWords.value));
+  return found ? runInOwnerWords : ({ _tag: "AskOwner" } as const);
+});
+
 interface DecidedCall {
   readonly tool: AgentTool;
   readonly call: ReviewedCall;
@@ -176,6 +189,13 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
             focus: focus.value,
             openLoopCount: followUp.value.openLoopCount,
           })
+    );
+  }
+  if (decision._tag === "CheckOwnerWords") {
+    return yield* ownerWordsDecisionOf(
+      tool,
+      call.input,
+      turnGate.trust.ownerWords()
     );
   }
   if (decision._tag === "AskReviewer") {

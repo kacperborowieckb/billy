@@ -10,6 +10,7 @@ import {
   expiredStatus,
 } from "../src/approval/approval-status.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { codeStatusTextOf } from "../src/personal-agent/approval-status-row.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -212,7 +213,9 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     ]);
     expect(await lastConversationEntry(ownerId)).toEqual({
       role: "assistant",
-      content: `Approval ${id} (${setScheduleToolName}): expired`,
+      content: codeStatusTextOf(
+        `Approval ${id} (${setScheduleToolName}): expired`
+      ),
     });
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
     expect(await countOf(ownerId, "turn_traces")).toBe(traces);

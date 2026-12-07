@@ -11,6 +11,8 @@ import {
   ownerMessageBurstOrigin,
 } from "./approval-origin.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
+import { encodeAnswerLabels } from "./approval-summary.ts";
+import type { AnswerLabels } from "./approval-summary.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { encodeProposalOffer } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
@@ -38,6 +40,8 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly riskClass: RiskClass;
   readonly shortLine?: string | undefined;
   readonly ownerSummary?: string | undefined;
+  readonly ownerDetails?: string | undefined;
+  readonly answerLabels?: AnswerLabels | undefined;
   readonly expectedFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
   readonly forgetPlan?: true | undefined;
@@ -110,6 +114,11 @@ const kindColumnsOf = (request: DraftRequest) => {
     summary: request.summary,
     shortLine: request.shortLine ?? null,
     ownerSummary: request.ownerSummary ?? null,
+    ownerDetails: request.ownerDetails ?? null,
+    answerLabels:
+      request.answerLabels === undefined
+        ? null
+        : encodeAnswerLabels(request.answerLabels),
     expectedFingerprint: request.expectedFingerprint ?? null,
     riskClass: request.riskClass,
   } as const;

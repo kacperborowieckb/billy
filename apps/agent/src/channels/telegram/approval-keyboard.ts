@@ -116,7 +116,7 @@ const proposalRowsOf = (
 };
 
 const rowsOf = (
-  { pendingApprovalId, serverQuestion }: ApprovalRequest,
+  { pendingApprovalId, serverQuestion, answerLabels }: ApprovalRequest,
   index: number,
   approvals: readonly ApprovalRequest[]
 ): KeyboardRows => {
@@ -125,13 +125,14 @@ const rowsOf = (
   if (serverQuestion !== undefined) {
     return serverQuestionRowsOf(serverQuestion, pendingApprovalId, label);
   }
+  const { approve, reject } = answerLabels ?? codeButtonLabels;
   return [
     [
       {
-        text: label(codeButtonLabels.approve),
+        text: label(approve),
         callback_data: approvalCallbackData("approve", pendingApprovalId),
       },
-      rejectButton(label(codeButtonLabels.reject), pendingApprovalId),
+      rejectButton(label(reject), pendingApprovalId),
       detailsButton(label(codeButtonLabels.details), pendingApprovalId),
     ],
   ];

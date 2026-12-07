@@ -492,13 +492,33 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     await vi.waitFor(async () =>
       expect(await pendingRoutineApproval(ownerId)).toBeDefined()
     );
-    const card = fakeTelegram.sent
-      .map(({ body }) => body.text)
-      .find((text) => text.includes("Routine card."));
-    expect(card).toContain("Routine card. Nothing changes before your tap.");
-    expect(card).toContain('New Routine "Gym", version 1');
-    expect(card).toContain("Tracker: done (done), distance (number, km)");
-    expect(card).toContain("Check-in: daily at 07:00");
+    const card = fakeTelegram.sent.find(({ body }) =>
+      body.text.includes('Start "Gym"')
+    );
+    expect(card?.body.text.split("\n")).toEqual([
+      "This waits for your Approval:",
+      'Start "Gym": check-in daily at 07:00?',
+    ]);
+    expect(
+      card?.body.reply_markup?.inline_keyboard.flat().map(({ text }) => text)
+    ).toEqual(["Start", "No", "Details"]);
+    expect(await countOf(ownerId, "routines")).toBe(0);
+
+    const approval = await pendingRoutineApproval(ownerId);
+    await press(
+      userId,
+      `details:${approval?.pending_approval_id ?? ""}`,
+      Number(approval?.channel_message_id)
+    );
+    await vi.waitFor(() => expect(fakeTelegram.documents).toHaveLength(1));
+    const details = fakeTelegram.documents[0]?.text ?? "";
+    expect(details).toContain("Routine card. Nothing changes before your tap.");
+    expect(details).toContain('New Routine "Gym", version 1');
+    expect(details).toContain("Tracker: done (done), distance (number, km)");
+    expect(details).toContain("Check-in: daily at 07:00");
+    expect(details).toContain(
+      "Reaches: only your Routine records. No Connection, sends only to you."
+    );
     expect(await countOf(ownerId, "routines")).toBe(0);
 
     await approve(userId, ownerId);
@@ -586,7 +606,7 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
       expect(await pendingRoutineApproval(ownerId)).toBeDefined()
     );
     expect(fakeTelegram.sent.map(({ body }) => body.text).join("\n")).toContain(
-      'Routine "Run", version 1: pause'
+      'Pause "Run"?'
     );
     await sqlIn(
       ownerId,

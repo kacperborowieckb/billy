@@ -46,6 +46,14 @@ const detailsOf = (approval: PendingApproval) => {
     : approval.frozenInput;
 };
 
+const ownerDetailsOf = (approval: PendingApproval) =>
+  isBatch(approval) || isChoiceProposal(approval)
+    ? null
+    : approval.ownerDetails;
+
+const detailsTextOf = (approval: PendingApproval) =>
+  ownerDetailsOf(approval) ?? JSON.stringify(detailsOf(approval), null, 2);
+
 export const showApprovalDetails = Effect.fnUntraced(
   function* showApprovalDetails(press: ApprovalDetailsPress) {
     const pendingApprovals = yield* PendingApprovals;
@@ -67,7 +75,7 @@ export const showApprovalDetails = Effect.fnUntraced(
     const delivery = yield* channel.sendDocument({
       conversationId: press.conversationId,
       filename: detailsFilenameOf(press.pendingApprovalId),
-      text: redactor.redact(JSON.stringify(detailsOf(approval.value), null, 2)),
+      text: redactor.redact(detailsTextOf(approval.value)),
     });
     if (delivery._tag === "Failed") {
       yield* channel.send({

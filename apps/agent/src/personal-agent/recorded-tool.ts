@@ -3,6 +3,7 @@ import { Cause, Effect, Option, Schema } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import type {
+  InputCodeCard,
   InputOwnerSummary,
   InputShortLine,
   ShownLineDefinitions,
@@ -30,12 +31,15 @@ import type {
 } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
+import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
+import type { RecordedOwnerWords } from "./recorded-owner-words.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
   ToolCall,
   | "toolCallId"
   | "markedUntrusted"
+  | "ownerWords"
   | "boundedRead"
   | "ownerApproval"
   | "followUpFocus"
@@ -93,11 +97,13 @@ export type RecordedToolDefinition<
   readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
   readonly shortLineOf?: InputShortLine<Input>["of"];
+  readonly codeCardOf?: InputCodeCard<Input>["of"];
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly followUp?: InputFollowUp<Input>;
   readonly hasExternalEffect?: true;
   readonly undoable?: (input: Input) => boolean;
   readonly changesRoutine?: (input: Input) => boolean;
+  readonly ownerWords?: RecordedOwnerWords<Input, Target>;
   readonly storesStandingInstruction?: (input: Input) => boolean;
   readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
   readonly namesOnlyDeniedCalls?: true;
@@ -212,11 +218,16 @@ const shownLineDefinitionsOf = <Input extends JSONValue>({
   inputSchema,
   ownerSummaryOf,
   shortLineOf,
+  codeCardOf,
 }: {
   readonly inputSchema: Schema.Codec<Input, unknown>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"] | undefined;
   readonly shortLineOf?: InputShortLine<Input>["of"] | undefined;
+  readonly codeCardOf?: InputCodeCard<Input>["of"] | undefined;
 }): ShownLineDefinitions<Input> => ({
+  ...(codeCardOf === undefined
+    ? {}
+    : { codeCard: { isInput: Schema.is(inputSchema), of: codeCardOf } }),
   ...(ownerSummaryOf === undefined
     ? {}
     : {
@@ -282,6 +293,7 @@ export const recordedTool = <
       ? {}
       : { undoneItemsOf: definition.undoneItemsOf }),
     ...inputChecksOf(definition),
+    ...recordedOwnerWordsCheckOf(definition),
     ...(definition.outsideDestinationsOf === undefined
       ? {}
       : {

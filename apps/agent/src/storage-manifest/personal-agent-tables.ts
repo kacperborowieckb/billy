@@ -206,6 +206,7 @@ const applicationTables: readonly StorageEntry[] = [
       "summary",
       "short_line",
       "owner_summary",
+      "owner_details",
       "server_question",
       "server_answer",
       "proposal",

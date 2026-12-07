@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -44,6 +44,43 @@ export const ownerSummaryOf =
   (input, access) =>
     summary !== undefined && summary.isInput(input)
       ? summary.of(input, access)
+      : Effect.succeedNone;
+
+export const AnswerLabelsSchema = Schema.Struct({
+  approve: Schema.String,
+  reject: Schema.String,
+});
+
+export type AnswerLabels = typeof AnswerLabelsSchema.Type;
+
+export const encodeAnswerLabels = Schema.encodeSync(
+  Schema.fromJsonString(AnswerLabelsSchema)
+);
+
+export interface CodeCard {
+  readonly line: string;
+  readonly details: string;
+  readonly answerLabels: AnswerLabels;
+}
+
+export interface InputCodeCard<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (
+    input: Input,
+    access: OwnerSummaryAccess
+  ) => Effect.Effect<Option.Option<CodeCard>>;
+}
+
+export type CodeCardOf = (
+  input: unknown,
+  access: OwnerSummaryAccess
+) => Effect.Effect<Option.Option<CodeCard>>;
+
+export const codeCardOf =
+  <Input>(card: InputCodeCard<Input> | undefined): CodeCardOf =>
+  (input, access) =>
+    card !== undefined && card.isInput(input)
+      ? card.of(input, access)
       : Effect.succeedNone;
 
 export interface InputShortLine<Input> {
@@ -101,11 +138,13 @@ export const countOf = (count: number, one: string, many: string) =>
 export interface ShownLines {
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly shortLineOf: ShortLineOf;
+  readonly codeCardOf: CodeCardOf;
 }
 
 export interface ShownLineDefinitions<Input> {
   readonly ownerSummary?: InputOwnerSummary<Input>;
   readonly shortLine?: InputShortLine<Input>;
+  readonly codeCard?: InputCodeCard<Input>;
 }
 
 export const shownLinesOf = <Input>(
@@ -113,4 +152,5 @@ export const shownLinesOf = <Input>(
 ): ShownLines => ({
   ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
   shortLineOf: shortLineOf(definition.shortLine),
+  codeCardOf: codeCardOf(definition.codeCard),
 });

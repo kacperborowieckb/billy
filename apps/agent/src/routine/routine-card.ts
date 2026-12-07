@@ -1,6 +1,7 @@
 import { Option } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import type { AnswerLabels, CodeCard } from "../approval/approval-summary.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import {
   changedValue,
@@ -176,4 +177,58 @@ const cardBodyOf = (
 export const routineCardOf = (target: RoutineTarget) =>
   Option.map(cardBodyOf(target), (body) =>
     [cardHeading, ...body, reachLine, costLine].join("\n")
+  );
+
+const answerLabelsOf = (verb: string): AnswerLabels => ({
+  approve: verb,
+  reject: "No",
+});
+
+const cardQuestionOf = (
+  target: RoutineTarget
+): Option.Option<{ readonly verb: string; readonly line: string }> => {
+  switch (target.op) {
+    case "set_up": {
+      return Option.some({
+        verb: "Start",
+        line: `Start ${quoted(target.name)}: check-in ${checkInText(target.checkIn)}?`,
+      });
+    }
+    case "change": {
+      return Option.some({
+        verb: "Change",
+        line: `Change ${quoted(target.routine.name)}: ${changeLinesOfTarget(target).join("; ")}?`,
+      });
+    }
+    case "pause":
+    case "resume": {
+      const verb = target.op === "pause" ? "Pause" : "Resume";
+      return Option.some({
+        verb,
+        line: `${verb} ${quoted(target.routine.name)}?`,
+      });
+    }
+    case "hold": {
+      return Option.some({
+        verb: "Hold",
+        line: `Hold ${quoted(target.routine.name)} until ${periodText(target.until)}?`,
+      });
+    }
+    default: {
+      return Option.none();
+    }
+  }
+};
+
+export const routineCodeCardOf = (
+  target: RoutineTarget
+): Option.Option<CodeCard> =>
+  Option.zipWith(
+    cardQuestionOf(target),
+    routineCardOf(target),
+    ({ verb, line }, details) => ({
+      line,
+      details,
+      answerLabels: answerLabelsOf(verb),
+    })
   );

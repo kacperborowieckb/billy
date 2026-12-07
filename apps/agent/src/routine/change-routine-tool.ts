@@ -1,6 +1,7 @@
 import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
+import type { CodeCard } from "../approval/approval-summary.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -30,8 +31,14 @@ import {
   checkInText,
   routineCallSummary,
   routineCardOf,
+  routineCodeCardOf,
 } from "./routine-card.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
+import {
+  entrySourceOf,
+  entryValuesFoundIn,
+  ownerWordsRuleOf,
+} from "./routine-owner-words.ts";
 import {
   entryOutputOf,
   listedRoutineOf,
@@ -113,18 +120,6 @@ const draftsNextStep = (entries: readonly StoredEntry[]) =>
 
 const sourceTrustOf = ({ ownerApproval }: Pick<WorkCall, "ownerApproval">) =>
   ownerApproval?.questionTurn.trustLevel ?? "owner";
-
-const sourceOfLog = ({ markedUntrusted, ownerApproval }: WorkCall) => {
-  if (ownerApproval !== undefined) {
-    return {
-      recordState: "confirmed",
-      trustLevel: ownerApproval.questionTurn.trustLevel,
-    } as const;
-  }
-  return markedUntrusted
-    ? ({ recordState: "draft", trustLevel: "untrusted" } as const)
-    : ({ recordState: "confirmed", trustLevel: "owner" } as const);
-};
 
 const notCurrentFailure = (
   current: Exclude<CurrentRoutine, { readonly _tag: "Current" }>
@@ -210,7 +205,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   ) {
     const logged = yield* routines.log({
       entries: target.entries,
-      ...sourceOfLog(call),
+      sourceOf: entrySourceOf(call),
       origin: "words",
       sourceEventId: eventId,
     });
@@ -400,8 +395,18 @@ export const changeRoutineTool = (
               Effect.map(routineCardOf),
               Effect.orElseSucceed(() => Option.none<string>())
             ),
+      codeCardOf: (input) =>
+        resolve(input).pipe(
+          Effect.map(routineCodeCardOf),
+          Effect.orElseSucceed(() => Option.none<CodeCard>())
+        ),
       undoable: ({ op }) => op === "set_up",
       changesRoutine: ({ op }) => routineChangeOps.has(op),
+      ownerWords: {
+        ruleOf: ownerWordsRuleOf,
+        valuesFoundIn: (target, ownerWords) =>
+          entryValuesFoundIn(services, target, ownerWords),
+      },
       marksItsWorkUntrusted: ({ op }) => op === "log",
       createsNew: true,
       savedItemsOf,

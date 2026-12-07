@@ -63,6 +63,14 @@ test("each kind of Pending Approval gets the buttons that Telegram shows", () =>
     ["Details", undefined],
   ]);
   assert.deepEqual(
+    labelsOf({ ...gate, answerLabels: { approve: "Start", reject: "No" } }),
+    [
+      ["Start", { answer: "approve" }],
+      ["No", { answer: "reject" }],
+      ["Details", undefined],
+    ]
+  );
+  assert.deepEqual(
     labelsOf({ ...gate, isBatch: true }).map(([label]) => label),
     ["Approve all", "Reject all", "Details"]
   );

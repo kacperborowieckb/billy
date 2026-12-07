@@ -119,9 +119,10 @@ export const buttonsOf = (
       detailsButton,
     ];
   }
+  const { approve, reject } = approval.answerLabels ?? approvalButtonLabels;
   return [
-    answerButton(approvalButtonLabels.approve, "approve", true),
-    answerButton(approvalButtonLabels.reject, "reject"),
+    answerButton(approve, "approve", true),
+    answerButton(reject, "reject"),
     detailsButton,
   ];
 };

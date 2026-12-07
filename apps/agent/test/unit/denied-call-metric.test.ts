@@ -58,6 +58,7 @@ describe("the denied call data point", () => {
         current: () => "owner",
         change: () => Option.none(),
         sourceConnections: () => [],
+        ownerWords: () => Option.none(),
         readToolResults: () => {},
       },
       approvalMode: "AskOwner",

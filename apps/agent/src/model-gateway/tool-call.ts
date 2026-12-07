@@ -31,6 +31,7 @@ export interface ToolCall {
   readonly toolCallId: string;
   readonly modelStepKey: number;
   readonly markedUntrusted: boolean;
+  readonly ownerWords?: string;
   readonly boundedRead: boolean;
   readonly ownerApproval: OwnerApproval | undefined;
 }
