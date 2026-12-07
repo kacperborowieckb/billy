@@ -1,7 +1,6 @@
 import type { JSONValue } from "ai";
 import { DateTime, Effect, Option } from "effect";
 
-import type { CodeCard } from "../approval/approval-summary.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -14,7 +13,7 @@ import {
   resolveRoutineCall,
   routineNotChangedMessage,
 } from "./change-routine-input.ts";
-import type { RoutineOp } from "./change-routine-input.ts";
+import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
 import { setCoaching } from "./coaching-call.ts";
 import { withCoachingUndo } from "./coaching-undo.ts";
 import {
@@ -373,6 +372,13 @@ export const changeRoutineTool = (
 ) => {
   const { progress, redactor } = services;
   const resolve = resolveRoutineCall(services);
+  const shownOf =
+    <Shown>(shown: (target: RoutineTarget) => Option.Option<Shown>) =>
+    (input: ChangeRoutineCall) =>
+      resolve(input).pipe(
+        Effect.map(shown),
+        Effect.orElseSucceed(() => Option.none<Shown>())
+      );
   return recordedTool(
     { eventId, progress, redactor },
     {
@@ -384,20 +390,9 @@ export const changeRoutineTool = (
       ownerSummaryOf: (input, { trustLevel }) =>
         trustLevel === "owner"
           ? Effect.succeedNone
-          : resolve(input).pipe(
-              Effect.map(routineCardOf),
-              Effect.orElseSucceed(() => Option.none<string>())
-            ),
-      shortLineOf: (input) =>
-        resolve(input).pipe(
-          Effect.map((target) => Option.some(ownerCallLineOf(target))),
-          Effect.orElseSucceed(() => Option.none<string>())
-        ),
-      codeCardOf: (input) =>
-        resolve(input).pipe(
-          Effect.map(routineCodeCardOf),
-          Effect.orElseSucceed(() => Option.none<CodeCard>())
-        ),
+          : shownOf(routineCardOf)(input),
+      shortLineOf: shownOf((target) => Option.some(ownerCallLineOf(target))),
+      codeCardOf: shownOf(routineCodeCardOf),
       undoable: ({ op }) => op === "set_up",
       changesRoutine: ({ op }) => routineChangeOps.has(op),
       ownerWords: {
