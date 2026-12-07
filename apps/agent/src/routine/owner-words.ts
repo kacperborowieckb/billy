@@ -7,7 +7,7 @@ import type {
   TrackerField,
 } from "./tracker-fields.ts";
 import { doneFieldKey, fieldValueOf } from "./tracker-fields.ts";
-import { convertedAmount, roundedAmount } from "./units.ts";
+import { convertedAmount } from "./units.ts";
 
 interface NumberInWords {
   readonly amount: number;
@@ -92,7 +92,7 @@ const unitOfWord: Readonly<Record<string, string>> = {
 
 const wordPattern = /[\p{L}\p{N}']+/gu;
 
-const numberPattern = /(?<amount>-?\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
+const numberPattern = /(?<amount>[-−]?\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
 
 const clockPattern =
   /\b(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<half>am|pm)?\b/gu;
@@ -103,7 +103,9 @@ const wordsOf = (words: string) => new Set(lowered(words).match(wordPattern));
 
 const numbersOf = (words: string): readonly NumberInWords[] =>
   [...lowered(words).matchAll(numberPattern)].map(({ groups }) => ({
-    amount: Number((groups?.["amount"] ?? "").replace(",", ".")),
+    amount: Number(
+      (groups?.["amount"] ?? "").replace("−", "-").replace(",", ".")
+    ),
     unitWord: groups?.["unit"],
   }));
 
@@ -129,8 +131,10 @@ const clockTimesOf = (words: string): readonly ClockTime[] =>
 
 const conversionTolerance = 0.005;
 
+const exactTolerance = 1e-9;
+
 const isExact = (found: number, logged: number) =>
-  roundedAmount(found) === roundedAmount(logged);
+  Math.abs(found - logged) <= exactTolerance;
 
 const isConvertedClose = (found: number, logged: number) =>
   Math.abs(found - logged) <= Math.abs(logged) * conversionTolerance;
@@ -139,8 +143,7 @@ const isInUnit = (unitWord: string | undefined, unit: string) => {
   if (unitWord === undefined || unitWord === lowered(unit)) {
     return true;
   }
-  const knownUnit = unitOfWord[unitWord];
-  return knownUnit === undefined || knownUnit === lowered(unit);
+  return unitOfWord[unitWord] === lowered(unit);
 };
 
 const amountMatches = (
@@ -150,10 +153,12 @@ const amountMatches = (
   if (isInUnit(unitWord, value.unit)) {
     return isExact(amount, value.amount);
   }
-  const knownUnit = unitOfWord[unitWord ?? ""] ?? "";
-  return Option.exists(
-    convertedAmount(amount, knownUnit, value.unit),
-    (converted) => isConvertedClose(converted, value.amount)
+  const knownUnit = unitOfWord[unitWord ?? ""];
+  return (
+    knownUnit !== undefined &&
+    Option.exists(convertedAmount(amount, knownUnit, value.unit), (converted) =>
+      isConvertedClose(converted, value.amount)
+    )
   );
 };
 
@@ -216,7 +221,9 @@ const doneFound = (
   fields: readonly TrackerField[],
   values: EntryValues,
   words: string
-) => anyWordIn(doneWords, words) || otherValueFound(fields, values, words);
+) =>
+  !anyWordIn(skipWords, words) &&
+  (anyWordIn(doneWords, words) || otherValueFound(fields, values, words));
 
 interface LoggedEntry {
   readonly fields: readonly TrackerField[];

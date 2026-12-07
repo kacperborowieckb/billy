@@ -23,6 +23,7 @@ export interface GatedTool extends RiskClassified {
 export type OwnerWordsRule =
   | "RunsAtOnce"
   | "RunsWhenValuesInWords"
+  | "LogsValuesInWords"
   | "AsksOwner";
 
 export interface FollowUpCall {
@@ -251,6 +252,7 @@ const routineChangeDecision = (call: GatedCall): GateDecision => {
     case "RunsWhenValuesInWords": {
       return checkOwnerWords;
     }
+    case "LogsValuesInWords":
     case "AsksOwner": {
       return call.approvalMode === "Unavailable"
         ? routineChangeWithoutOwner
@@ -279,6 +281,10 @@ export const sendsUntrustedDataElsewhere = ({
     .outsideDestinationsOf(input)
     .some((destination) => !sourceConnections.includes(destination));
 
+const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
+  ownerWords === undefined &&
+  tool.ownerWordsRuleOf?.(input) === "LogsValuesInWords";
+
 const runsInOwnerTurn = ({ trustLevel, ownerWords }: GatedCall) =>
   trustLevel === "owner" && ownerWords !== undefined;
 
@@ -299,6 +305,9 @@ const changeDecision = (call: GatedCall): GateDecision => {
     !runsInOwnerTurn(call)
   ) {
     return routineChangeDecision(call);
+  }
+  if (logsWithoutOwnerWords(call)) {
+    return runMarkedUntrustedIn(call);
   }
   if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;

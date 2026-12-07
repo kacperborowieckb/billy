@@ -5,7 +5,7 @@ import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
-import { nextOccurrence } from "../time/next-occurrence.ts";
+import { moveCheckIn } from "./check-in-move.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
@@ -168,20 +168,6 @@ export const makeRoutineChanges = ({
       .where(eq(trackers.trackerId, tracker.trackerId));
   });
 
-  const moveCheckIn = Effect.fnUntraced(function* moveCheckIn(
-    routine: StoredRoutine,
-    time: string,
-    request: RoutineChangeRequest
-  ) {
-    const rule = { _tag: "Daily" as const, time };
-    yield* schedules.change({
-      scheduleId: routine.checkIn.scheduleId,
-      dueAt: nextOccurrence(rule, yield* DateTime.now, request.timeZone),
-      repeat: { rule, timeZone: request.timeZone },
-      eventId: request.sourceEventId,
-    });
-  });
-
   const writeNextVersion = Effect.fnUntraced(function* writeNextVersion({
     routine,
     checkIn,
@@ -262,7 +248,12 @@ export const makeRoutineChanges = ({
       });
     }
     if (checkIn.time !== before.checkIn.time) {
-      yield* moveCheckIn(before, checkIn.time, request);
+      yield* moveCheckIn(schedules, {
+        scheduleId: before.checkIn.scheduleId,
+        time: checkIn.time,
+        timeZone: request.timeZone,
+        eventId: request.sourceEventId,
+      });
     }
     yield* database
       .update(trackers)

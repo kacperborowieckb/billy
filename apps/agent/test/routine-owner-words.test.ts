@@ -409,5 +409,47 @@ describe(
         await sqlIn(ownerId, "SELECT name FROM routines ORDER BY name")
       ).toEqual([{ name: "Gym" }]);
     });
+
+    it("sets coaching at once in the Owner's words, and one undo in words puts back both the level and the mutes", async () => {
+      const userId = 6459;
+      const ownerId = await withUntrustedHistory(userId);
+      const preferencesNow = () =>
+        sqlIn(
+          ownerId,
+          "SELECT key, value FROM owner_preferences WHERE key IN ('coaching_level', 'muted_coaching_signals') ORDER BY key"
+        );
+      const before = await preferencesNow();
+
+      await callRoutineTool(
+        userId,
+        "coach me harder, and no more record news",
+        {
+          op: "coaching",
+          values: { level: "strong", mute: ["best"] },
+        }
+      );
+
+      expect(lastSentText()).toContain(
+        "Coaching set: Coaching level: strong; Mute coaching: best"
+      );
+      expect(await preferencesNow()).not.toEqual(before);
+
+      const [undo] = await sqlIn<{ sequence: number }>(
+        ownerId,
+        "SELECT sequence FROM receipt_undos WHERE listed = 1 ORDER BY sequence DESC LIMIT 1"
+      );
+      scriptReviewer([{ answer: "allow" }]);
+      scriptModel([
+        {
+          callTool: undoReceiptItemToolName,
+          input: { itemId: `u${undo?.sequence ?? 0}` },
+        },
+        { say: "Back as it was." },
+      ]);
+      await say(userId, "undo", fakeTelegram.sent.length);
+
+      expect(lastSentText()).toContain("Undone: Coaching put back");
+      expect(await preferencesNow()).toEqual(before);
+    });
   }
 );

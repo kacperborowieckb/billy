@@ -21,6 +21,7 @@ import { changing } from "./tool-change.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
+import type { UndoInverse } from "./undo-inverse.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
 
@@ -36,8 +37,7 @@ export const undoPutBackWords = [
   "Style rules put back",
   "Routine removed",
   "Routine put back",
-  "Coaching level put back",
-  "Coaching mutes put back",
+  "Coaching put back",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
@@ -104,8 +104,6 @@ const putBackWordsOfPreference = {
   proactive_message_budget: "Budget put back",
   identity_preset: "Identity Preset put back",
   muted_proactive_messages: "Mute put back",
-  coaching_level: "Coaching level put back",
-  muted_coaching_signals: "Coaching mutes put back",
 } as const;
 
 const putBackWordsOf = ({
@@ -133,6 +131,9 @@ const putBackWordsOf = ({
     case "RestoreRoutine": {
       return "Routine put back";
     }
+    case "RestoreCoaching": {
+      return "Coaching put back";
+    }
     default: {
       return inverse satisfies never;
     }
@@ -142,6 +143,31 @@ const putBackWordsOf = ({
 const putBackOf = (recorded: RecordedUndo) => ({
   putBack: putBackWordsOf(recorded),
   undoneTool: reversedChangeWordsOf(recorded.inverse).tool,
+});
+
+const restoreCoaching = Effect.fnUntraced(function* restoreCoaching(
+  { preferences }: InverseServices,
+  { restores }: Extract<UndoInverse, { _tag: "RestoreCoaching" }>,
+  eventId: string
+) {
+  const unchanged = yield* Effect.forEach(restores, (restore) =>
+    preferences.isUnchangedSince(restore)
+  );
+  if (!unchanged.every(Boolean)) {
+    return false;
+  }
+  yield* Effect.forEach(
+    restores,
+    ({ key, earlier, after }) =>
+      preferences.restoreIfUnchanged({
+        key,
+        earlier: Option.fromUndefinedOr(earlier),
+        after,
+        eventId,
+      }),
+    { discard: true }
+  );
+  return true;
 });
 
 const runInverse = (
@@ -214,6 +240,9 @@ const runInverse = (
     }
     case "RestoreRoutine": {
       return services.routines.restoreIfUnchanged({ ...inverse, eventId });
+    }
+    case "RestoreCoaching": {
+      return restoreCoaching(services, inverse, eventId);
     }
     default: {
       return inverse satisfies never;

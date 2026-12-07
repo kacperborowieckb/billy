@@ -58,7 +58,7 @@ A `saved` item holds in every run:
 
 - A habit line for a change of a Learned Style Rule that the style writer saved. Its forms and the changes that get one are in [identity-and-voice.md](identity-and-voice.md).
 - A Routine that Billy set up, because Billy chose details that the Owner did not state, such as the check-in time: "Routine set: <name>, check-in daily <HH:mm>". A repeated call that changed nothing gives no item ([routines.md](routines.md)).
-- A Routine change, pause, hold, resume, or coaching op that ran in the Owner's words in a run that is `untrusted` because of its history: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
+- A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time>", for example "Follow-up set: Thu 09:00". A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 
 ### `undone`: a successful undo
@@ -177,7 +177,7 @@ The Owner undoes a change in words, for example "undo that". The model only find
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
 | A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Undone: Routine put back" | `ScheduleChanged` when the check-in time moves back |
-| A coaching op (`change_routine` with `coaching`) | `RestorePreference` of `coaching_level` or `muted_coaching_signals` | "Undone: Coaching level put back", "Undone: Coaching mutes put back" | `OwnerPreferenceChanged` with the value `restored` |
+| A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Undone: Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
 
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.

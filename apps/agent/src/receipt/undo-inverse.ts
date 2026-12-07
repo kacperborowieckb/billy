@@ -16,6 +16,9 @@ export const restorablePreferenceKeys = [
   "muted_proactive_messages",
   "proactive_message_budget",
   "identity_preset",
+] as const;
+
+export const coachingPreferenceKeys = [
   "coaching_level",
   "muted_coaching_signals",
 ] as const;
@@ -63,6 +66,18 @@ export const UndoInverseSchema = Schema.Union([
   Schema.TaggedStruct("DeleteRoutine", {
     routineId: Schema.String,
     changedAt: Schema.String,
+  }),
+  Schema.TaggedStruct("RestoreCoaching", {
+    restores: Schema.Array(
+      Schema.Struct({
+        key: Schema.Literals(coachingPreferenceKeys),
+        earlier: Schema.optionalKey(StoredPreferenceSchema),
+        after: Schema.Struct({
+          value: Schema.String,
+          changedAt: Schema.String,
+        }),
+      })
+    ),
   }),
   Schema.TaggedStruct("RestoreRoutine", {
     routineId: Schema.String,

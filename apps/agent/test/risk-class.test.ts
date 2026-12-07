@@ -402,6 +402,27 @@ describe("The gate by write class", () => {
     expect(tagsOf(tool, "untrusted")).toEqual(["AskOwner", "AskOwner", "Deny"]);
   });
 
+  it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
+    const tool = {
+      ...writeToolOf("other_local"),
+      marksItsWorkUntrusted: () => true,
+      ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
+    };
+    const call = {
+      tool,
+      input: {},
+      sourceConnections: [],
+      approvalMode: "AskOwner",
+    } as const;
+
+    expect(gateDecisionOf({ ...call, trustLevel: "owner" })).toEqual({
+      _tag: "RunMarkedUntrusted",
+    });
+    expect(
+      gateDecisionOf({ ...call, trustLevel: "owner", ownerWords: "ran 5k" })
+    ).toEqual({ _tag: "Run" });
+  });
+
   it("passes the Owner's words to a call that marks its work untrusted, and only in a Turn with Owner words", () => {
     const tool = {
       ...writeToolOf("other_local"),

@@ -15,6 +15,7 @@ import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
+import type { TrackerField } from "./tracker-fields.ts";
 
 const shownValueText = (value: unknown) => {
   if (value === true) {
@@ -135,6 +136,18 @@ const costLine =
 const versionLine = (routine: StoredRoutine, next: string) =>
   `Routine ${quoted(routine.name)}, version ${routine.version}${next}`;
 
+const resourceLinesOf = (
+  fields: readonly TrackerField[],
+  checkIn: NewCheckIn
+) => [
+  `Tracker: ${fields.map(fieldDescriptionOf).join(", ")}`,
+  `Check-in: ${checkInText(checkIn)}, a message to you with buttons`,
+  ...conditionsLineOf(checkIn),
+];
+
+const currentResourceLinesOf = (routine: StoredRoutine) =>
+  resourceLinesOf(fieldsOfRoutine(routine), routine.checkIn);
+
 const cardBodyOf = (
   target: RoutineTarget
 ): Option.Option<readonly string[]> => {
@@ -142,33 +155,35 @@ const cardBodyOf = (
     case "set_up": {
       return Option.some([
         `New Routine ${quoted(target.name)}, version 1`,
-        `Tracker: ${target.fields.map(fieldDescriptionOf).join(", ")}`,
-        `Check-in: ${checkInText(target.checkIn)}, a message to you with buttons`,
-        ...conditionsLineOf(target.checkIn),
+        ...resourceLinesOf(target.fields, target.checkIn),
       ]);
     }
     case "change": {
       return Option.some([
         versionLine(target.routine, ` to ${target.routine.version + 1}`),
         ...changeLinesOfTarget(target),
+        ...resourceLinesOf(target.fields, target.checkIn),
       ]);
     }
     case "pause": {
       return Option.some([
         versionLine(target.routine, ": pause"),
         "No check-ins until you resume it.",
+        ...currentResourceLinesOf(target.routine),
       ]);
     }
     case "hold": {
       return Option.some([
         versionLine(target.routine, `: hold until ${periodText(target.until)}`),
         "No check-ins until then.",
+        ...currentResourceLinesOf(target.routine),
       ]);
     }
     case "resume": {
       return Option.some([
         versionLine(target.routine, ": resume"),
         `Check-ins start again, ${checkInText(target.routine.checkIn)}.`,
+        ...currentResourceLinesOf(target.routine),
       ]);
     }
     case "coaching": {

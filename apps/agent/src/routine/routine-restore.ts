@@ -3,8 +3,8 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
-import { nextOccurrence } from "../time/next-occurrence.ts";
 import { namedTimeZone } from "../time/time-zone.ts";
+import { moveCheckIn } from "./check-in-move.ts";
 import { decodeManifest } from "./routine-manifest.ts";
 import {
   routines,
@@ -133,11 +133,10 @@ export const makeRoutineRestore = ({
     if (time === routine.checkIn.time || Option.isNone(zone)) {
       return;
     }
-    const rule = { _tag: "Daily" as const, time };
-    yield* schedules.change({
+    yield* moveCheckIn(schedules, {
       scheduleId: routine.checkIn.scheduleId,
-      dueAt: nextOccurrence(rule, yield* DateTime.now, zone.value),
-      repeat: { rule, timeZone: zone.value },
+      time,
+      timeZone: zone.value,
       eventId,
     });
   });

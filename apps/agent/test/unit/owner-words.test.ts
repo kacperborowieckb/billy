@@ -52,6 +52,9 @@ describe("A logged value in the Owner's words", () => {
     [{ distance: 101 }, "ran 100 km"],
     [{ distance: 5 }, "it was -5"],
     [{ distance: 8.2 }, "ran 5 miles"],
+    [{ distance: 5.004 }, "ran 5.001 km"],
+    [{ distance: 5 }, "ran 5 oz"],
+    [{ distance: 5 }, "ran −5 km"],
   ])("does not find %j in %j", (values, words) => {
     expect(found(values, words)).toBe(false);
   });
@@ -67,6 +70,13 @@ describe("A logged value in the Owner's words", () => {
         "ran 5k"
       )
     ).toBe(true);
+    expect(
+      valuesFoundInWords(
+        runFields,
+        { done: true, distance: { amount: 5, unit: "km" } },
+        "skip 5k"
+      )
+    ).toBe(false);
     expect(valuesFoundInWords(runFields, { done: true }, "gym was fun")).toBe(
       false
     );

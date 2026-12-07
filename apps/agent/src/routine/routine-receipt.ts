@@ -40,12 +40,6 @@ export const setUpSavedOf = (
         `Routine ${routine.routineId}`
       );
 
-export const ranInOwnerWordsAfterOutsideText = ({
-  markedUntrusted,
-  ownerApproval,
-}: Pick<WorkCall, "markedUntrusted" | "ownerApproval">) =>
-  markedUntrusted && ownerApproval === undefined;
-
 export type RoutineChangeKind =
   | { readonly _tag: "Changed" }
   | { readonly _tag: "Paused" }
@@ -73,11 +67,11 @@ const changeWordsOf = (kind: RoutineChangeKind) => {
 };
 
 export const changeSavedOf = (
-  call: Pick<WorkCall, "markedUntrusted" | "ownerApproval">,
+  { ownerApproval }: Pick<WorkCall, "ownerApproval">,
   routine: StoredRoutine,
   kind: RoutineChangeKind
 ) =>
-  ranInOwnerWordsAfterOutsideText(call)
+  ownerApproval === undefined
     ? savedOf(
         `${changeWordsOf(kind)}: ${quotedInLine(routine.name)}, version ${routine.version}`,
         `Routine ${routine.routineId}`
@@ -85,9 +79,9 @@ export const changeSavedOf = (
     : {};
 
 export const coachingSavedOf = (
-  call: Pick<WorkCall, "markedUntrusted" | "ownerApproval">,
+  { ownerApproval }: Pick<WorkCall, "ownerApproval">,
   coachingLine: string
 ) =>
-  ranInOwnerWordsAfterOutsideText(call)
+  ownerApproval === undefined
     ? savedOf(`Coaching set: ${coachingLine}`, "Coaching")
     : {};

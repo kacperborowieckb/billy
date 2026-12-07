@@ -55,6 +55,9 @@ export const ownerWordsRuleOf = ({ op }: ChangeRoutineCall): OwnerWordsRule => {
   if (opsThatRunInOwnerWords.has(op)) {
     return "RunsAtOnce";
   }
+  if (op === "log") {
+    return "LogsValuesInWords";
+  }
   return opsThatRunWhenValuesAreInOwnerWords.has(op)
     ? "RunsWhenValuesInWords"
     : "AsksOwner";
