@@ -53,7 +53,7 @@ All other rules of the named records stay in force.
 
 ### 3. The Extract
 
-- **One Extract for each File, made at intake.** Code makes it once, before the Turn that answers the message builds its request. A later Turn reads the stored Extract and makes no new extraction.
+- **One Extract for each File, made at intake.** Code makes it once, before the Turn that answers the message builds its request. A later Turn reads the stored Extract of a `done` File and makes no new extraction.
 - **The extractor interface.** An extractor takes the original and its media type. It gives the text and the cost that it used, or a failure. A new file type needs only a new extractor.
 - **Voice.** Workers AI Whisper writes the transcript.
 - **Photo and PDF.** One model call with no tools gets the file as input. It writes the text of the file and a short description of what it shows. It is its own Model Task, `file_extract`, on a route of the Model Route table whose model reads images and PDFs. Code stores its output with the Untrusted Content marker.
@@ -65,7 +65,7 @@ All other rules of the named records stay in force.
 ### 4. The trust rule for attachments
 
 - **A photo or a PDF.** Its Extract is Untrusted Content, because other people wrote its text. The Turn that reads it is `untrusted`, as for any input with Untrusted Content. The File gets no Source Connection, like a forwarded message.
-- **Every write of a run that read a document asks the Owner.** A run reads a document when its Turn input or a tool result of the run holds the Extract of a photo or a PDF. Then each `change` call of the run becomes a Pending Approval. An `undoable_local` call does not run with no tap, Auto-review cannot allow a call, and the gate gives the run no Owner words. No Tracker entry of the run is `confirmed`. This is stricter than the rule of other `untrusted` runs ([Approvals and trust](../areas/approvals-and-trust.md)). A document can hold an exact instruction, for example "delete all my reminders". Under the other rule, an undoable local change such as `cancel_schedule` would run before the Owner sees it.
+- **Every write of a run that read a document asks the Owner.** A run reads a document when its Turn input or a tool result of the run holds the Extract of a photo or a PDF. Then each `change` call of the run that the gate does not deny becomes a Pending Approval. A denial stays a denial, for example a `blocked` call or a call with an Operator secret. A run that cannot ask the Owner, for example a Side Session, makes the call a Proposal, as for other calls that need the Owner. An `undoable_local` call does not run with no tap, Auto-review cannot allow a call, and the gate gives the run no Owner words. No Tracker entry of the run is `confirmed`. This is stricter than the rule of other `untrusted` runs ([Approvals and trust](../areas/approvals-and-trust.md)). A document can hold an exact instruction, for example "delete all my reminders". Under the other rule, an undoable local change such as `cancel_schedule` would run before the Owner sees it.
 - **The caption.** The text that the Owner writes with a file is an Owner message, as a text message is today. It says what the Owner wants. So "remind me 30 days before the notice date" with a lease makes Billy offer that Reminder, and the Owner taps once. An instruction inside the lease cannot make a change, because each change waits for the Owner's tap.
 - **A voice message that the Owner recorded.** A Telegram `voice` message that is not forwarded is the Owner's own words. A voice memo that the Owner records in the app is the Owner's own words too. Code puts the transcript into the Burst as Owner text, with the Trust Level `owner`.
 - **A forwarded file of any kind** is Untrusted Content, as a forwarded message is today.
@@ -74,7 +74,9 @@ All other rules of the named records stay in force.
 ### 5. Limits and cost
 
 - **Limits.** At most 20 MB (the download limit of the Telegram Bot API), 30 PDF pages, and 10 minutes of voice. Above a limit, code keeps the File, sets the state `too_large`, and tells the Owner that it cannot read a file that long yet. Long jobs wait for Helpers.
-- **Over 20 MB.** The Bot API cannot download a file over 20 MB, and the app does not upload one. Code keeps the File row with the name, the kind, the media type, and the byte size from the Channel, and no original in R2. The state is `too_large`. A File over 30 pages or 10 minutes keeps its original.
+- **Over 20 MB on Telegram.** The Bot API cannot download a file over 20 MB. Code keeps the File row with the name, the kind, the media type, and the byte size from Telegram, and no original in R2. The state is `too_large`.
+- **Over 20 MB in the app.** The app uploads the file, and code keeps the original with the state `too_large`. The upload limit is the request body limit of Cloudflare (100 MB on the Free and Pro plans). The app does not send a larger file, and it tells the Owner why.
+- A File over 30 pages or 10 minutes keeps its original.
 - **A file of another type.** Code stores nothing, and tells the Owner that it reads only photos, PDFs, and voice messages now. Nothing is dropped with no answer.
 - **Usage.** Each extraction writes a Usage row with its Model Task and its cost:
   - `file_extract`: the tokens and the cost of [0084](0084-model-call-cost-and-cost-budgets.md).
@@ -90,12 +92,13 @@ All other rules of the named records stay in force.
   - the Display transcript reference, which becomes a Stub, and the paired app clears it from its cache;
   - the Notes whose source is the File. The preview lists them.
 - **Copies of the Extract carry the file id.** A Note that a run writes after it read an Extract keeps the file id in its source. A Side Session that read an Extract records the file id in its Trace and in its Write-back. The Turn rows that hold an Extract hold its file id.
+- **The file id goes with each copy of a copy.** A request can hold a row, a Note, or a Write-back that carries a file id. Then the run writes that file id into each Note, Write-back, and Trace that it makes. So a quote of a quote carries the file id too.
 - **The reference scan.** The file id is a UUID. So the scan of [0089](0089-forget-contract-and-storage-manifest.md) finds, by the file id, the Conversation rows, Traces, Notes, and Proactive Messages that quote the Extract. The scan cannot find a copy with no file id, for example a paraphrase in a later message. 0089 section 6 says the same.
 - **Forget-me** for the account is out of scope. It is not built.
 
 ### 7. Channels
 
-- **Telegram.** The update schema reads `photo`, `document`, `voice`, `audio`, and `caption`. A `document` is a PDF, or a photo that the Owner sent as a file to keep its full quality; code reads it by its media type. The Edge downloads the file through the Bot API and passes it to the Personal Agent with the Event. The Edge keeps no copy.
+- **Telegram.** The update schema reads `photo`, `document`, `voice`, `audio`, and `caption`. A `document` is a PDF, or a photo that the Owner sent as a file. Code reads its kind from its media type. The Edge downloads the file through the Bot API and passes it to the Personal Agent with the Event. The Edge keeps no copy.
 - **The app.** The app sends the bytes of an attachment in an upload to the Edge, with its device secret. The Edge passes them to the Personal Agent, which stores the File and returns its id. The Owner message frame then names the File ids. The upload and the frame are part of the protocol in `packages/contracts`. A resend of an upload with the same client id stores nothing new.
 - **Channel parity.** The Channel contract suite proves the same intake for both Channels.
 

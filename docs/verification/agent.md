@@ -96,7 +96,7 @@ Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 00
 
 File intake is decided in [decision 0097](../decisions/0097-file-intake.md). Nothing of it is built yet. Each later ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
 
-- Trust laundering: a Worker test with a recorded extractor and a recorded model, where the Extract of a PDF holds an instruction. The Turn is `untrusted`, every write needs a tap, and no Routine entry is `confirmed`. A second test proves that a forwarded voice message is untrusted, and that a recorded voice message is Owner words.
+- Trust laundering: a Worker test with a recorded extractor and a recorded model, where the Extract of a PDF holds an instruction. The Turn is `untrusted`, every write needs a tap, and no Tracker entry is `confirmed`. A second test proves that a forwarded voice message is untrusted, and that a recorded voice message is Owner words.
 - Forget across R2: a Worker test with a fake R2 that fails the first delete. The step stays open in `forget_runs`, the Tombstone lists it, and the alarm finishes it.
 - Storage manifest: the test of unregistered stores fails for an R2 binding or prefix with no entry, and passes with the File entries.
 - Limits and cost: table tests for the size, page, and duration limits, a Usage row for each extraction, and no extraction at the Owner Cost Limit.
