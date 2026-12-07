@@ -80,8 +80,39 @@ const keepSide = (text, side) =>
 
 const conflictBlockCount = (text) => text.match(/^<{7} ours$/gmu)?.length ?? 0;
 
+const keepSides = (text, sides) => {
+  let blockIndex = 0;
+  return text.replaceAll(
+    /^<{7} ours\n(?<ours>[^]*?)^={7}\n(?<theirs>[^]*?)^>{7} theirs\n/gmu,
+    (...captures) => {
+      const side = sides[blockIndex];
+      blockIndex += 1;
+      return captures.at(-1)[side];
+    }
+  );
+};
+
+const everySideChoice = (blockCount) =>
+  Array.from({ length: 2 ** blockCount }, (_, choice) =>
+    Array.from({ length: blockCount }, (_unused, block) =>
+      Math.floor(choice / 2 ** block) % 2 === 0 ? "ours" : "theirs"
+    )
+  );
+
+const assertEveryResolutionParses = (text) => {
+  for (const sides of everySideChoice(conflictBlockCount(text))) {
+    assert.doesNotThrow(
+      () => JSON.parse(keepSides(text, sides)),
+      `Resolution ${sides.join(", ")} is not valid JSON`
+    );
+  }
+};
+
 const channel = (purpose) => ({ id: "channel", purpose });
 const newPrimitive = { id: "new-primitive", purpose: ["Does a new job."] };
+const shared = { id: "shared", purpose: ["Stays."] };
+const first = (purpose) => ({ id: "first", purpose });
+const last = (purpose) => ({ id: "last", purpose });
 const other = (firstItem) => ({
   id: "other",
   purpose: [firstItem, "Writes.", "Sorts.", "Counts."],
@@ -142,6 +173,7 @@ test("a rebase with several catalog conflicts marks each of them", (context) => 
   assert.equal(conflictBlockCount(text), 2);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+  assertEveryResolutionParses(text);
 });
 
 test("a rebase onto the removal of the only primitive, which the branch changed, marks that primitive", (context) => {
@@ -160,6 +192,32 @@ test("a rebase onto the removal of the only primitive, which the branch changed,
   assert.equal(conflictBlockCount(text), 1);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, []);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
+test("a rebase with conflicts next to each other gives valid JSON for every choice of sides", (context) => {
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [shared, first(["One."]), last(["One."])],
+    feature: [shared, last(["One.", "Two."])],
+    main: [shared, first(["One.", "Two."])],
+  });
+
+  assert.notEqual(result.status, 0);
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  assertEveryResolutionParses(text);
+});
+
+test("a rebase with conflicts on both sides of a fixed primitive gives valid JSON for every choice of sides", (context) => {
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [first(["One."]), shared, last(["One."])],
+    feature: [shared, last(["One.", "Two."])],
+    main: [first(["One.", "Two."]), shared],
+  });
+
+  assert.notEqual(result.status, 0);
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 2);
+  assertEveryResolutionParses(text);
 });
 
 test("a rebase with a repeated item in a list that both sides changed marks that list", (context) => {

@@ -180,29 +180,19 @@ const entriesOf = (value) =>
         value: item,
       }));
 
-const valueOnSide = (item, side) => (isConflict(item) ? item[side] : item);
-
-const isKeptOnSide = (entry, side) =>
-  valueOnSide(entry.value, side) !== undefined;
-
-const separatorOnSide = (entries, index, side) =>
-  entries.slice(index + 1).some((entry) => isKeptOnSide(entry, side))
-    ? ","
-    : "";
-
-const separatorDiffers = (entries, index) =>
-  separatorOnSide(entries, index, "ours") !==
-  separatorOnSide(entries, index, "theirs");
-
-const owesSeparator = (entries, index, side) => {
-  const previousIndex = entries.findLastIndex(
-    (entry, entryIndex) => entryIndex < index && isKeptOnSide(entry, side)
-  );
-  return (
-    previousIndex !== -1 &&
-    !isConflict(entries[previousIndex].value) &&
-    separatorDiffers(entries, previousIndex)
-  );
+const segmentsOf = (entries) => {
+  const segments = [];
+  for (const entry of entries) {
+    const previous = segments.at(-1);
+    if (!isConflict(entry.value)) {
+      segments.push({ fixed: entry });
+    } else if (previous?.conflicts) {
+      previous.conflicts.push(entry);
+    } else {
+      segments.push({ conflicts: [entry] });
+    }
+  }
+  return segments;
 };
 
 const renderJsonWithConflicts = (value, indent) => {
@@ -215,30 +205,37 @@ const renderJsonWithConflicts = (value, indent) => {
     return `${open}${close}`;
   }
   const innerIndent = `${indent}  `;
-  const renderEntry = (key, item, separator) =>
+  const renderEntry = ({ key, value: item }, separator) =>
     `${innerIndent}${key}${renderJsonWithConflicts(item, innerIndent)}${separator}\n`;
-  const renderSide = (index, side) => {
-    const { key, value: item } = entries[index];
-    const sideValue = valueOnSide(item, side);
-    if (sideValue === undefined) {
-      return "";
+  const segments = segmentsOf(entries);
+  const lines = segments.map((segment, index) => {
+    const hasFixedBefore = segments
+      .slice(0, index)
+      .some((other) => other.fixed);
+    const hasFixedAfter = segments
+      .slice(index + 1)
+      .some((other) => other.fixed);
+    if (segment.fixed) {
+      return renderEntry(segment.fixed, hasFixedAfter ? "," : "");
     }
-    const owedSeparator = owesSeparator(entries, index, side)
-      ? `${innerIndent},\n`
-      : "";
-    return `${owedSeparator}${renderEntry(key, sideValue, separatorOnSide(entries, index, side))}`;
-  };
-  const lines = entries.map(({ key, value: item }, index) => {
-    if (isConflict(item)) {
-      return conflictBlock(
-        renderSide(index, "ours"),
-        renderSide(index, "theirs")
+    const renderSide = (side) => {
+      const kept = segment.conflicts
+        .map(({ key, value: item }) => ({ key, value: item[side] }))
+        .filter((entry) => entry.value !== undefined);
+      if (kept.length === 0) {
+        return "";
+      }
+      const leadingSeparator =
+        hasFixedBefore && !hasFixedAfter ? `${innerIndent},\n` : "";
+      const renderedEntries = kept.map((entry, keptIndex) =>
+        renderEntry(
+          entry,
+          keptIndex < kept.length - 1 || hasFixedAfter ? "," : ""
+        )
       );
-    }
-    const separator = separatorDiffers(entries, index)
-      ? ""
-      : separatorOnSide(entries, index, "ours");
-    return renderEntry(key, item, separator);
+      return `${leadingSeparator}${renderedEntries.join("")}`;
+    };
+    return conflictBlock(renderSide("ours"), renderSide("theirs"));
   });
   return `${open}\n${lines.join("")}${indent}${close}`;
 };
