@@ -9,6 +9,7 @@ import {
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalOffer, ProposedAction } from "../approval/proposal.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import {
@@ -88,6 +89,7 @@ const answerActionOf = (call: CheckInAnswerCall): ProposedAction => ({
   toolName: answerCheckInToolName,
   frozenInput: call,
   summary: checkInLineOf(call),
+  shortLine: unmarkUntrustedContent(checkInLineOf(call)),
   riskClass: "change",
   quick: true,
 });
@@ -96,6 +98,7 @@ const snoozeActionOf = (call: SnoozeCheckInCall): ProposedAction => ({
   toolName: snoozeCheckInToolName,
   frozenInput: call,
   summary: snoozeLineOf(call),
+  shortLine: unmarkUntrustedContent(snoozeLineOf(call)),
   riskClass: "change",
   quick: true,
 });
@@ -206,7 +209,7 @@ const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
   const text = checkInTextOf(checkIns);
   const delivery = yield* sendWithApprovals({
     event,
-    text,
+    text: unmarkUntrustedContent(text),
     approvals: [
       approvalRequestOf(firstDraft),
       ...otherDrafts.map((draft) => approvalRequestOf(draft)),

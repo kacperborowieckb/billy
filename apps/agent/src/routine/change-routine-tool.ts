@@ -29,6 +29,7 @@ import {
 import {
   checkInText,
   coachingLineOf,
+  ownerCallLineOf,
   routineCallSummary,
   routineCardOf,
   routineCodeCardOf,
@@ -387,6 +388,11 @@ export const changeRoutineTool = (
               Effect.map(routineCardOf),
               Effect.orElseSucceed(() => Option.none<string>())
             ),
+      shortLineOf: (input) =>
+        resolve(input).pipe(
+          Effect.map((target) => Option.some(ownerCallLineOf(target))),
+          Effect.orElseSucceed(() => Option.none<string>())
+        ),
       codeCardOf: (input) =>
         resolve(input).pipe(
           Effect.map(routineCodeCardOf),

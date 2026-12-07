@@ -2,6 +2,7 @@ import { Option } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
 import type { AnswerLabels, CodeCard } from "../approval/approval-summary.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import {
   changedValue,
@@ -110,6 +111,9 @@ export const routineCallSummary = (target: RoutineTarget): string => {
     }
   }
 };
+
+export const ownerCallLineOf = (target: RoutineTarget) =>
+  unmarkUntrustedContent(routineCallSummary(target));
 
 export const coachingLineOf = ({
   level,
