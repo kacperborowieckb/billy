@@ -58,7 +58,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -309,7 +310,8 @@
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/decisions/0091-forget-preview-stays-in-the-tool-set.md",
         "docs/areas/storage-and-forget.md",
-        "docs/areas/approvals-and-trust.md"
+        "docs/areas/approvals-and-trust.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
@@ -1178,7 +1180,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0097-file-intake.md"
       ]
     },
     {
