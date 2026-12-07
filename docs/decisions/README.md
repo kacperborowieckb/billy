@@ -34,3 +34,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0093: A bounded read does not make its Connection a Source Connection](0093-bounded-read-adds-no-source.md)
 - [0094: Routines, Trackers, and coaching for repeated personal work](0094-routines-trackers-and-coaching.md)
 - [0095: A Routine change in the Owner's own words runs with no card, also after untrusted history](0095-routine-changes-in-the-owners-own-words.md)
+- [0096: A Reviewed Profile can mark a plain string argument as a date or a time](0096-reviewed-profile-marks-time-arguments.md)

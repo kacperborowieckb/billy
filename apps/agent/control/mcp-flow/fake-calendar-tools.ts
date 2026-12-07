@@ -4,8 +4,6 @@ const text = { type: "string" };
 
 const texts = { type: "array", items: text };
 
-const instant = { type: "string", format: "date-time" };
-
 const eventSchema = (
   properties: Record<string, unknown>,
   required: readonly string[]
@@ -24,8 +22,8 @@ export const fakeCalendarTools: readonly FakeMcpTool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        startTime: instant,
-        endTime: instant,
+        startTime: text,
+        endTime: text,
         pageSize: { type: "integer", format: "int32" },
         fullText: text,
       },

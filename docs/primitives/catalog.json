@@ -1070,7 +1070,7 @@
         "No production code uses it (docs/research/2026-11-28-mcp-library-oauth-flow.md).",
         "The hub supports MCP form elicitation of the 2026-07-28 era only (decision 0050): on a modern-era connection each call declares elicitation form in the per-request _meta, a 2025-era server sees no capability, the SDK hands back an input_required result (inputRequired autoFulfill false, allowInputRequired), and the hub returns it as InputRequired when it has one form request with one single-select enum or boolean field, else as input_unsupported.",
         "retryTool sends the frozen sent call again with the one input response and the byte-exact requestState, through the same state and Call Fingerprint checks.",
-        "Code decides from the Pinned Tool Definition and the Reviewed Profile if a call sends only Bounded values (mcp-bounded-arguments): an enum value, a literal, a boolean, a number, a date or a time with a declared and checked format, or an id in an argument that the profile lists in idArguments and that code read from a result of the same Connection.",
+        "Code decides from the Pinned Tool Definition and the Reviewed Profile if a call sends only Bounded values (mcp-bounded-arguments): an enum value, a literal, a boolean, a number, a date or a time with a declared and checked format, a date or a time with a checked format in a plain string argument that the profile marks in timeArguments (decision 0096), or an id in an argument that the profile lists in idArguments and that code read from a result of the same Connection.",
         "The Personal Agent keeps the newest ids of each Connection for this check and forgets them when the Connection is removed (decision 0073); the MCP services of a run also count the ids that the run read (decision 0093).",
         "call_mcp_tool makes a Server Question from an InputRequired outcome and gives the model only a code line, and a Server Question after an approved call shows the Owner Summary of that Approval, with no id (decision 0081); a read call in a Side Session makes none and its Write-back names the tool.",
         "The fake MCP server has a modern-era mode that answers server/discover and records the params of each call.",
@@ -1093,6 +1093,7 @@
       "docs": [
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
         "docs/decisions/0086-short-lines.md",
+        "docs/decisions/0096-reviewed-profile-marks-time-arguments.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/mcp-connections.md",
         "docs/areas/conversation-and-turns.md",

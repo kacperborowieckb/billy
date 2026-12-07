@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
+import { timeFormats } from "../bounded-value.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
 import { mcpAnnotationRiskClasses } from "./mcp-annotation-risk-class.ts";
 import { McpApprovalReadSchema } from "./mcp-approval-read.ts";
@@ -130,6 +131,11 @@ const McpCatalogToolSchema = Schema.Struct({
     })
   ),
   idArguments: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
+  timeArguments: Schema.optionalKey(
+    Schema.Record(McpFieldNameSchema, Schema.Literals(timeFormats)).pipe(
+      Schema.check(Schema.isMinProperties(1))
+    )
+  ),
 });
 
 export const McpCatalogEntrySchema = Schema.Struct({
@@ -343,6 +349,11 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(
           `${catalogId} declares id arguments for ${tool.name}, which has no pin`
+        );
+      }
+      if (tool.timeArguments !== undefined && tool.fingerprint === undefined) {
+        problems.push(
+          `${catalogId} declares time arguments for ${tool.name}, which has no pin`
         );
       }
       if (tool.resultIds !== undefined && tool.riskClass !== "read") {

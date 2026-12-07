@@ -18,20 +18,24 @@ const startsWithCalendarDay = (value: string) => {
   );
 };
 
-const timeFormatChecks: ReadonlyMap<unknown, (value: string) => boolean> =
-  new Map([
-    [
-      "date",
-      (value: string) =>
-        datePattern.test(value) && startsWithCalendarDay(value),
-    ],
-    [
-      "date-time",
-      (value: string) =>
-        dateTimePattern.test(value) && startsWithCalendarDay(value),
-    ],
-    ["time", (value: string) => timePattern.test(value)],
-  ]);
+export const timeFormats = ["date", "date-time", "time"] as const;
+
+export type TimeFormat = (typeof timeFormats)[number];
+
+const timeFormatChecks: Readonly<
+  Record<TimeFormat, (value: string) => boolean>
+> = {
+  date: (value) => datePattern.test(value) && startsWithCalendarDay(value),
+  "date-time": (value) =>
+    dateTimePattern.test(value) && startsWithCalendarDay(value),
+  time: (value) => timePattern.test(value),
+};
+
+const isTimeFormat = (format: unknown): format is TimeFormat =>
+  timeFormats.includes(format as TimeFormat);
+
+export const isTimeOfFormat = (format: TimeFormat, value: unknown) =>
+  Predicate.isString(value) && timeFormatChecks[format](value);
 
 const combiningKeywords = [
   "$ref",
@@ -79,10 +83,8 @@ export const isBoundedByDeclaration = (
       return Number.isFinite(value);
     }
     case "string": {
-      return (
-        Predicate.isString(value) &&
-        timeFormatChecks.get(declared["format"])?.(value) === true
-      );
+      const { format } = declared;
+      return isTimeFormat(format) && isTimeOfFormat(format, value);
     }
     default: {
       return false;
