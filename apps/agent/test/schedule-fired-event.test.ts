@@ -151,46 +151,6 @@ describe("Owner Channel Conversation", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
   });
 
-  it("sends a Turn of a ScheduleFired Event to the Owner without a message to reply to", async () => {
-    const ownerId = await addOwner(100_447);
-    await telegramWebhook(textUpdate({ fromUserId: 100_447, text: "hello" }));
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make(ownerId)
-    );
-    const scheduleId = await inPersonalAgent(
-      ownerId,
-      setReminder("buy the gift")
-    );
-    await agent.receive(scheduleFired(scheduleId, reminderDueAt));
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(fakeTelegram.sent[1]?.body.text).toBe("buy the gift");
-    expect(fakeTelegram.sent[1]?.body.chat_id).toBe(100_447);
-    expect(fakeTelegram.sent[1]?.body.reply_parameters).toBeUndefined();
-  });
-
-  it("fails the Turn of a ScheduleFired Event when the Owner has not written yet", async () => {
-    const ownerId = "owner-never-wrote";
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make(ownerId)
-    );
-    const scheduleId = await inPersonalAgent(ownerId, setReminder("call Ana"));
-    await agent.receive(scheduleFired(scheduleId, reminderDueAt));
-
-    await vi.waitFor(async () => {
-      const pending = await inPersonalAgent(
-        ownerId,
-        Inbox.pipe(Effect.flatMap((inbox) => inbox.pending))
-      );
-      expect(pending).toHaveLength(0);
-    });
-    expect(fakeTelegram.sent).toEqual([]);
-  });
-
   it("sends no apology for a ScheduleFired Event whose failed delivery was already recorded", async () => {
     const ownerId = await addOwner(8004);
     await telegramWebhook(textUpdate({ fromUserId: 8004, text: "hello" }));

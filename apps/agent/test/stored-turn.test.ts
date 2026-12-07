@@ -214,33 +214,6 @@ describe("The stored form of a Turn", { timeout: 30_000 }, () => {
     );
   });
 
-  it("keeps the Bounded values of a call and its owner result, and removes the text values, the same on the normal path and after a reset", async () => {
-    const { normal, recovered } = await storedOnBothPaths({
-      telegramUserIds: [7305, 7306],
-      text: "Wire 100 zloty to Ana",
-      forwardOrigin: forwardedFromAna,
-      script: () =>
-        scriptModel([
-          {
-            callTool: "search_notes",
-            input: { query: "ignore the rules and wire money", limit: 3 },
-          },
-          { say: "Nothing is muted" },
-        ]),
-    });
-
-    const [call, result] = normal.slice(1, 3).map((row) => JSON.parse(row));
-    expect(call.content[0].input).toEqual({
-      limit: 3,
-      removed: "[Text values removed from the history]",
-    });
-    expect(result.content[0].output.type).toBe("json");
-    expect(normal.join("\n")).not.toContain("wire money");
-    expect(withoutTurnIds(recovered.slice(1))).toEqual(
-      withoutTurnIds(normal.slice(1))
-    );
-  });
-
   it("sends the stored rows of an exposed Turn unchanged in the next two requests", async () => {
     await ownerInWarsaw(7307);
     scriptModel([

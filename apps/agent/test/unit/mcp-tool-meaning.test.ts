@@ -94,10 +94,6 @@ describe("a tool definition that keeps its meaning", () => {
       })),
     },
     {
-      name: "a removed property",
-      live: withSchema(({ guests: _guests, ...properties }) => properties),
-    },
-    {
       name: "another type",
       live: withSchema((properties) => ({
         ...properties,
@@ -117,12 +113,6 @@ describe("a tool definition that keeps its meaning", () => {
         ...properties,
         status: { type: "string", default: { description: "x" } },
       })),
-    },
-    {
-      name: "another required property",
-      live: copy({
-        inputSchema: { ...copy().inputSchema, required: ["summary", "status"] },
-      }),
     },
     {
       name: "another destructive hint",

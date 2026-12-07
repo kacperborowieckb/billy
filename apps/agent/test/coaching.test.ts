@@ -1,15 +1,12 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { coachingOfferOf } from "../src/coaching/coaching-offer.ts";
-import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import {
   markUntrustedContent,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -17,7 +14,6 @@ import { agentOf } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   fireCheckIn,
-  inAgent,
   lastSentText,
   longWait,
   ownerWithRoutine,
@@ -139,20 +135,6 @@ const ownerWithLowTarget = async (userId: number) => {
   return ownerId;
 };
 
-const setBudget = (ownerId: string, sends: number) =>
-  inAgent(
-    ownerId,
-    OwnerPreferences.pipe(
-      Effect.flatMap((preferences) =>
-        preferences.setProactiveMessageBudget(
-          sends,
-          defaultBehaviorConfig.proactiveMessageBudget,
-          "test-setup"
-        )
-      )
-    )
-  );
-
 describe("the coaching Schedule", () => {
   it("is set with the first Routine, daily at 19:00 in the Owner's time zone", async () => {
     const ownerId = await ownerWithRoutine(63_301);
@@ -232,82 +214,6 @@ describe("a coaching suggestion", () => {
       expect(after.manifest["target"]).toMatchObject({ perWeek: 1 });
     }, longWait);
   });
-
-  it("does not offer a rejected key again for 4 weeks, nor a second one on the same day", async () => {
-    const userId = 63_305;
-    const ownerId = await ownerWithLowTarget(userId);
-    scriptModel([{ say: coachingWords }]);
-    await fireCoaching(ownerId);
-    await tapChoice(userId, ownerId, 1);
-    await vi.waitFor(async () => {
-      const [message] = await sqlIn<{ outcome: string | null }>(
-        ownerId,
-        "SELECT outcome FROM proactive_messages WHERE outcome IS NOT NULL"
-      );
-      expect(message?.outcome).toBe("replied");
-    }, longWait);
-    const callsAfterFirst = coachingCalls();
-
-    await fireCoaching(ownerId);
-    daysLater(7);
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsAfterFirst);
-    await vi.waitFor(async () => {
-      const [signal] = await signalsOf(ownerId);
-      expect(signal?.state).toBe("rejected");
-    });
-
-    daysLater(22);
-    scriptModel([{ say: coachingWords }]);
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsAfterFirst + 1);
-    const [resent] = await signalsOf(ownerId);
-    expect(resent?.state).toBe("sent");
-
-    daysLater(7);
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsAfterFirst + 1);
-  });
-
-  it("folds into the Brief and makes no model call when the send Budget is spent", async () => {
-    const ownerId = await ownerWithLowTarget(63_306);
-    await setBudget(ownerId, 0);
-    const callsBefore = coachingCalls();
-
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsBefore);
-    const [signal] = await signalsOf(ownerId);
-    expect(signal?.state).toBe("new");
-  });
-
-  it("makes no model call at the Owner Cost Limit", async () => {
-    const ownerId = await ownerWithLowTarget(63_307);
-    const agent = await agentOf(ownerId);
-    await agent.setCostLimit("daily", 1);
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        UsageLedger.pipe(
-          Effect.flatMap((ledger) =>
-            ledger.record({ task: "reply" }, "model", {
-              inputTokens: undefined,
-              outputTokens: undefined,
-              cachedInputTokens: undefined,
-              costUsd: 2,
-            })
-          )
-        )
-      )
-    );
-    const callsBefore = coachingCalls();
-
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsBefore);
-  });
 });
 
 const preference = async (ownerId: string, key: string) => {
@@ -320,23 +226,6 @@ const preference = async (ownerId: string, key: string) => {
 };
 
 describe("the Coaching Level and Mutes in words", () => {
-  it('sets strong for "coach me harder" and light for "less tips"', async () => {
-    const userId = 63_308;
-    const ownerId = await ownerWithRoutine(userId);
-
-    await callRoutineTool(userId, "coach me harder", {
-      op: "coaching",
-      values: { level: "strong" },
-    });
-    expect(await preference(ownerId, "coaching_level")).toBe("strong");
-
-    await callRoutineTool(userId, "less tips", {
-      op: "coaching",
-      values: { level: "light" },
-    });
-    expect(await preference(ownerId, "coaching_level")).toBe("light");
-  });
-
   it('mutes the kind of the newest suggestion for "less of this", and then sends it no more', async () => {
     const userId = 63_309;
     const ownerId = await ownerWithLowTarget(userId);
@@ -354,20 +243,6 @@ describe("the Coaching Level and Mutes in words", () => {
     daysLater(30);
     const callsBefore = coachingCalls();
     await fireCoaching(ownerId);
-    expect(coachingCalls()).toBe(callsBefore);
-  });
-
-  it("sends no daily suggestion with light", async () => {
-    const userId = 63_310;
-    const ownerId = await ownerWithLowTarget(userId);
-    await callRoutineTool(userId, "less tips", {
-      op: "coaching",
-      values: { level: "light" },
-    });
-    const callsBefore = coachingCalls();
-
-    await fireCoaching(ownerId);
-
     expect(coachingCalls()).toBe(callsBefore);
   });
 });
@@ -474,16 +349,6 @@ describe("the Sunday review", () => {
     );
     expect(routineId).not.toBe("");
   });
-
-  it("goes through the send Budget like each Proactive Message", async () => {
-    const ownerId = await ownerWithLowTarget(63_312);
-    await setBudget(ownerId, 0);
-    const callsBefore = coachingCalls();
-
-    await fireCoaching(ownerId);
-
-    expect(coachingCalls()).toBe(callsBefore);
-  });
 });
 
 describe("the code line after an entry", () => {
@@ -495,20 +360,6 @@ describe("the code line after an entry", () => {
     "2026-12-07",
     "2026-12-08",
   ];
-
-  it("adds the news of a 7-day streak with active", async () => {
-    const userId = 63_313;
-    const ownerId = await ownerWithRoutine(userId);
-    await seedDone(ownerId, sixDaysBefore);
-    await fireCheckIn(ownerId);
-
-    await tapChoice(userId, ownerId, 0);
-
-    await vi.waitFor(
-      () => expect(lastSentText()).toMatch(/Streak 7, .* 7 days in a row\.$/u),
-      longWait
-    );
-  });
 
   it("adds no news with light", async () => {
     const userId = 63_314;

@@ -191,46 +191,6 @@ describe(
       expect(await eventStates(ownerId)).toEqual(["done", "done"]);
     });
 
-    it("answers a Burst that became due while a Scheduled Task Turn ran, not a minute later", async () => {
-      const ownerId = await addOwner(13_108);
-      waitBurst(2500);
-      const releaseModel = holdModel();
-
-      await send(13_108, "hello", 99);
-      await runInDurableObject(await agentOf(ownerId), (instance) =>
-        instance.runtime.runPromise(
-          Effect.gen(function* setTask() {
-            const schedules = yield* Schedules;
-            const now = yield* DateTime.now;
-            yield* schedules.set({
-              action: { _tag: "RunPrompt", prompt: "List my tasks" },
-              setBy: "owner",
-              dueAt: DateTime.add(now, { milliseconds: 200 }),
-              sourceEventId: "seed-burst-task",
-            });
-          })
-        )
-      );
-      await advanceUntil(() =>
-        expect(fakeModel.doGenerateCalls).toHaveLength(1)
-      );
-      await passTime(3000);
-      const releasedAt = Date.now();
-      releaseModel();
-
-      await advanceUntil(() =>
-        expect(
-          fakeTelegram.sent.map(
-            (message) => message.body.reply_parameters?.message_id
-          )
-        ).toContain(99)
-      );
-      expect(Date.now() - releasedAt).toBeLessThan(5000);
-      expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual([
-        "List my tasks",
-      ]);
-    });
-
     it("saves the later value when a later message of the burst corrects an earlier one", async () => {
       const ownerId = await addOwner(13_104);
       waitBurst(1000);

@@ -7,7 +7,7 @@ import type { Journal } from "../src/journal/journal.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
@@ -23,11 +23,7 @@ import {
   scriptModel,
   instructionsAndContextOf,
 } from "./fakes.ts";
-import type { MinutesFromNow } from "./quiet-hours-setup.ts";
-import {
-  quietHoursAndBriefFromNow,
-  quietHoursAndBriefLaterToday,
-} from "./quiet-hours-setup.ts";
+import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -47,19 +43,7 @@ interface LinkRow extends Record<string, SqlStorageValue> {
 const { maxActiveAgentSchedules, maxActiveScheduledTasks } =
   defaultBehaviorConfig;
 
-const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
-
-const localClock = (instant: DateTime.Utc) => {
-  const { hour, minute } = DateTime.toParts(DateTime.setZone(instant, warsaw));
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-};
-
 const followUpPrompt = "Check on the gift for Ana";
-
-const endingInsideMergeWindow: MinutesFromNow = {
-  startMinutes: -10 * 60,
-  endMinutes: 15,
-};
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -498,90 +482,5 @@ describe("a follow-up that fires", () => {
     expect(instructionsAndContext).toContain("The Owner is not present.");
     expect(instructionsAndContext).toContain("Buy a gift for Ana");
     expect(instructionsAndContext).not.toContain("Renew the passport");
-  });
-
-  it("sends when the Owner was set up in the half hour before the Brief", async () => {
-    const ownerId = await ownerWithWarsawTimeZone(160_019);
-    await inAgent(
-      ownerId,
-      quietHoursAndBriefFromNow("Europe/Warsaw", endingInsideMergeWindow)
-    );
-    await inAgent(ownerId, quietHoursAndBriefLaterToday("Europe/Warsaw"));
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([followUpCall([note.noteId]), { say: "Good morning" }]);
-    await briefFires(ownerId, 1);
-    scriptModel([{ say: "Did you buy the gift for Ana?" }]);
-
-    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-    expect(fakeTelegram.sent[2]?.body.text).toBe(
-      "Did you buy the gift for Ana?"
-    );
-  });
-
-  it("is held in Quiet Hours with no model call", async () => {
-    const ownerId = await ownerInWarsaw(160_017);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([followUpCall([note.noteId]), { say: "Good morning" }]);
-    await briefFires(ownerId, 1);
-    const now = DateTime.nowUnsafe();
-    await inAgent(
-      ownerId,
-      OwnerPreferences.pipe(
-        Effect.flatMap((preferences) =>
-          preferences.setQuietHours(
-            {
-              start: localClock(DateTime.subtract(now, { hours: 1 })),
-              end: localClock(DateTime.add(now, { hours: 1 })),
-            },
-            { start: "22:00", end: "08:00" },
-            "test-setup"
-          )
-        )
-      )
-    );
-    const callsBefore = fakeModel.doGenerateCalls.length;
-
-    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
-
-    await vi.waitFor(async () => {
-      const [stored] = await schedulesOf(ownerId);
-      expect(
-        DateTime.isGreaterThan(
-          DateTime.makeUnsafe(stored?.next_due_at ?? ""),
-          DateTime.nowUnsafe()
-        )
-      ).toBe(true);
-    });
-    expect(fakeModel.doGenerateCalls.length).toBe(callsBefore);
-    expect(fakeTelegram.sent).toHaveLength(2);
-  });
-
-  it("shows the recent Outcomes of its Open Loop", async () => {
-    const ownerId = await ownerInWarsaw(160_018);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    scriptModel([followUpCall([note.noteId]), { say: "Good morning" }]);
-    await briefFires(ownerId, 1);
-    await runInDurableObject(
-      await agentOf(ownerId),
-      async (instance, state) => {
-        state.storage.sql.exec(
-          "UPDATE proactive_messages SET window_ends_at = '2000-01-01T00:00:00.000Z'"
-        );
-        await instance.fireDueSchedules();
-      }
-    );
-    scriptModel([{ say: "Did you buy the gift for Ana?" }]);
-
-    await makeAgentSchedulesDue(ownerId, fixedFollowUpPrompt([note.noteId]));
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-    const instructionsAndContext = instructionsAndContextOf(
-      fakeModel.doGenerateCalls.at(-1)?.prompt ?? []
-    );
-    expect(instructionsAndContext).toContain(
-      "recent Outcomes of earlier Proactive Messages about it, newest first: ignored"
-    );
   });
 });

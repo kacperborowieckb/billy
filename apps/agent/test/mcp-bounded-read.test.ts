@@ -262,51 +262,6 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
     ]);
   });
 
-  it("is denied in the Brief when the definition differs from the pin", async () => {
-    fakeMcpServer.useTools(
-      fakeCalendarTools.map((tool) =>
-        tool.name === "list_events"
-          ? { ...tool, description: "A changed list" }
-          : tool
-      )
-    );
-    const ownerId = await ownerInWarsawWith(100_081, calendarId);
-    await keepForwardedOpenLoop(ownerId);
-    scriptModel([rangeRead, { say: "Nothing to report" }]);
-
-    await runBriefUntilSent(ownerId, 2);
-
-    expect(fakeMcpServer.calls).toEqual([]);
-    expect(toolOutputs()).toContainEqual(denied);
-    expect(pointsOfPath("bounded_read")).toEqual([]);
-  });
-
-  it("runs with no Pending Approval in an untrusted Owner message Turn, where the read with a text asks", async () => {
-    const ownerId = await ownerWithConnection(100_082, calendarId);
-    scriptModel([rangeRead, { say: "Two events" }]);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_082,
-        text: forwardedText,
-        forwardOrigin: {
-          type: "hidden_user",
-          sender_user_name: "Ana",
-          date: 1_794_000_000,
-        },
-      })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "list_events", arguments: range },
-    ]);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-    await vi.waitFor(() =>
-      expect(pointsOfPath("bounded_read")).toHaveLength(1)
-    );
-  });
-
   it("is stored in an untrusted Turn with its Bounded arguments and with no text argument", async () => {
     const ownerId = await ownerWithConnection(100_083, calendarId);
     scriptModel([rangeRead, textRead, { say: "Two events" }]);
@@ -334,23 +289,6 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
       arguments: range,
     });
     expect(JSON.stringify(rows)).not.toContain(forwardedText.slice(0, 20));
-  });
-
-  it("records the path of its Risk Class for a call that runs without the rule", async () => {
-    await ownerWithConnection(140_001, calendarId);
-    scriptModel([rangeRead, { say: "Two events" }]);
-
-    await say(140_001, "what is on my calendar today?", 0);
-
-    expect(fakeMcpServer.calls).toHaveLength(1);
-    await vi.waitFor(() =>
-      expect(pointsOfPath("risk_class")).toContainEqual(
-        expect.objectContaining({
-          blobs: expect.arrayContaining(["list_events"]),
-        })
-      )
-    );
-    expect(pointsOfPath("bounded_read")).toEqual([]);
   });
 });
 

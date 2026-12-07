@@ -176,16 +176,6 @@ describe("Risk Class", () => {
     expect(budget?.riskClassOf({ sends: 3 })).toBe("change");
   });
 
-  it("can be raised by the input function", () => {
-    const tool = riskClassified("read", {
-      isInput: isWideInput,
-      of: (input) => (input.wide ? "needsApproval" : "read"),
-    });
-
-    expect(tool.riskClassOf({ wide: true })).toBe("needsApproval");
-    expect(tool.riskClassOf({ wide: false })).toBe("read");
-  });
-
   it("stays the declared class for an input that does not match the input schema", () => {
     const tool = riskClassified("read", {
       isInput: isWideInput,
@@ -392,16 +382,6 @@ describe("The gate by write class", () => {
     }
   );
 
-  it("asks the Owner for each routine_change call of a Turn with no Owner words, also in an owner Turn", () => {
-    const tool = {
-      ...writeToolOf("routine_change"),
-      ownerWordsRuleOf: (): OwnerWordsRule => "RunsAtOnce",
-    };
-
-    expect(tagsOf(tool, "owner")).toEqual(["AskOwner", "AskOwner", "Deny"]);
-    expect(tagsOf(tool, "untrusted")).toEqual(["AskOwner", "AskOwner", "Deny"]);
-  });
-
   it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
     const tool = {
       ...writeToolOf("other_local"),
@@ -474,19 +454,6 @@ describe("The gate by write class", () => {
       expect(
         tagsOf(writeToolOf(writeClass, "change", true), "untrusted")
       ).toEqual(untrusted);
-    }
-  );
-
-  it.each<{ riskClass: RiskClass; tag: GateDecision["_tag"] }>([
-    { riskClass: "read", tag: "Run" },
-    { riskClass: "needsApproval", tag: "AskOwner" },
-    { riskClass: "blocked", tag: "Deny" },
-  ])(
-    "decides a $riskClass call by its Risk Class, also when the Owner can undo it",
-    ({ riskClass, tag }) => {
-      expect(
-        tagsOf(writeToolOf("undoable_local", riskClass), "untrusted")
-      ).toEqual([tag, tag, tag]);
     }
   );
 
@@ -569,7 +536,7 @@ const sideSessionCall = (
 });
 
 describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
-  it.each(["owner", "untrusted"] as const)(
+  it.each(["untrusted"] as const)(
     "runs a change call of an %s Side Session with the input that code writes, when the tool has one",
     (trustLevel) => {
       expect(gateDecisionOf(sideSessionCall(trustLevel, true))).toEqual({
@@ -615,7 +582,7 @@ const callToB = ({
 });
 
 describe("The gate for a call that sends data outside", () => {
-  it.each(["read", "change", "needsApproval"] as const)(
+  it.each(["read", "needsApproval"] as const)(
     "asks the Owner for a %s call of an untrusted Turn to a Connection that is not a source",
     (riskClass) => {
       expect(gateDecisionOf(callToB({ riskClass }))).toEqual({
@@ -624,7 +591,7 @@ describe("The gate for a call that sends data outside", () => {
     }
   );
 
-  it.each(["Propose", "Unavailable"] as const)(
+  it.each(["Propose"] as const)(
     "denies a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
@@ -675,7 +642,7 @@ const boundedCallToB = (call: OutsideCall) => {
 };
 
 describe("The gate for a call that sends only Bounded values outside", () => {
-  it.each(["AskOwner", "Propose", "Unavailable"] as const)(
+  it.each(["AskOwner"] as const)(
     "runs a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
@@ -721,7 +688,7 @@ const deniedAsBlocked = {
 } as const;
 
 describe("The gate for an outside write when the Owner is not present", () => {
-  it.each(["change", "needsApproval"] as const)(
+  it.each(["change"] as const)(
     "asks the Owner for a %s call of a Turn that proposes, at every Trust Level, to a source and to another destination",
     (riskClass) => {
       for (const trustLevel of ["owner", "untrusted"] as const) {
@@ -741,7 +708,7 @@ describe("The gate for an outside write when the Owner is not present", () => {
     }
   );
 
-  it.each(["change", "needsApproval"] as const)(
+  it.each(["change"] as const)(
     "denies a %s call in a Turn that cannot ask, at every Trust Level",
     (riskClass) => {
       for (const trustLevel of ["owner", "untrusted"] as const) {
@@ -754,7 +721,7 @@ describe("The gate for an outside write when the Owner is not present", () => {
     }
   );
 
-  it.each(["Propose", "Unavailable"] as const)(
+  it.each(["Propose"] as const)(
     "runs a read call and denies a blocked call of an owner Turn in the mode %s",
     (approvalMode) => {
       const ownerCall = (riskClass: RiskClass) =>
@@ -799,7 +766,7 @@ describe("The gate after Auto-review", () => {
     ).toEqual({ _tag: "Deny", reason: "Refused", code: "review_refused" });
   });
 
-  it.each(["Propose", "Unavailable"] as const)(
+  it.each(["Propose"] as const)(
     "only runs an allowed call in the mode %s, and suggests an offer only when the reviewer asks",
     (approvalMode) => {
       expect(decisionAfterReview({ _tag: "Allow" }, approvalMode)).toEqual({

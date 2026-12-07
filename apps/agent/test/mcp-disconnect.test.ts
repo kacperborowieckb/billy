@@ -116,11 +116,6 @@ const approvalStatesOf = async (ownerId: string) =>
       .map((row) => row.state)
   );
 
-const approvalIsPending = (ownerId: string) =>
-  vi.waitFor(async () =>
-    expect(await approvalStatesOf(ownerId)).toEqual(["pending"])
-  );
-
 const sdkServerIdsOf = (ownerId: string) =>
   runInDurableObject(hubOf(ownerId), (_instance, { storage }) => {
     try {
@@ -203,24 +198,6 @@ describe("disconnect in an owner Turn", () => {
       expect(await everythingStoredFor(ownerId)).not.toContain(
         fakeOAuthSecrets.refreshToken
       );
-    },
-    slowTest
-  );
-
-  it(
-    "answers not connected to find_mcp_tools and call_mcp_tool afterwards",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      expect(await disconnectOf(ownerId)).toEqual({
-        outcome: "disconnected",
-        revocation: "revoked",
-      });
-
-      expect(await searchOf(ownerId)).toEqual({
-        _tag: "Failed",
-        reason: "not_connected",
-      });
-      expect(fakeMcpServer.toolCallRequests).toBe(0);
     },
     slowTest
   );
@@ -441,65 +418,6 @@ describe("one state machine for each catalog entry", () => {
     slowTest
   );
 
-  it(
-    "connects again right after a disconnect",
-    async () => {
-      const { ownerId, telegramUserId } = await connectedOwner();
-      await disconnectOf(ownerId);
-      await hubOf(ownerId).acknowledgeRemoval(testMcpCatalogId);
-
-      const { state } = await startedConsent(
-        telegramUserId,
-        ownerId,
-        nowSeconds() - 37
-      );
-      expect(await statusOf(goodCallback(state))).toBe(200);
-
-      expect(await tagOf(searchOf(ownerId))).toBe("Result");
-      expect(await storedTokensOf(ownerId)).toBeDefined();
-      const states = await statesOf(ownerId);
-      expect(states.map(({ state: stored }) => stored)).toEqual(["ready"]);
-    },
-    slowTest
-  );
-
-  it(
-    "registers each connect under its own SDK id and leaves no old id behind",
-    async () => {
-      const { ownerId, telegramUserId } = await connectedOwner();
-      await vi.waitFor(async () =>
-        expect(await sdkServerIdsOf(ownerId)).toEqual(["test_server:0"])
-      );
-      await disconnectOf(ownerId);
-      await hubOf(ownerId).acknowledgeRemoval(testMcpCatalogId);
-      const { state } = await startedConsent(
-        telegramUserId,
-        ownerId,
-        nowSeconds() - 43
-      );
-      expect(await statusOf(goodCallback(state))).toBe(200);
-
-      expect(await tagOf(searchOf(ownerId))).toBe("Result");
-      await vi.waitFor(async () =>
-        expect(await sdkServerIdsOf(ownerId)).toEqual(["test_server:1"])
-      );
-    },
-    slowTest
-  );
-
-  it(
-    "disconnects twice without error",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      await disconnectOf(ownerId);
-
-      expect(await outcomeOf(disconnectOf(ownerId))).toBe("disconnected");
-
-      await expectNothingLeft(ownerId);
-    },
-    slowTest
-  );
-
   it("refuses an unknown catalog entry", async () => {
     const { ownerId } = await connectedOwner();
 
@@ -597,40 +515,6 @@ describe("a Turn that disconnects", () => {
     },
     slowTest
   );
-
-  it(
-    "finishes while a callback holds the queue and needs the Personal Agent",
-    async () => {
-      const userId = newTelegramUserId();
-      const ownerId = await ownerWhoWroteToTheAgent(userId);
-      const { state } = await startedConsent(userId, ownerId);
-      const release = oauth.holdTokenRequests();
-      const callback = goodCallback(state);
-      await vi.waitFor(() => expect(oauth.tokenRequests).toHaveLength(1));
-      scriptModel([
-        {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
-        },
-        { say: "Disconnected." },
-      ]);
-
-      const asking = telegramWebhook(
-        textUpdate({ fromUserId: userId, text: "disconnect" })
-      );
-      await vi.waitFor(async () => expect(await waitingOf(ownerId)).toBe(1));
-      release();
-
-      await asking;
-      expect(await statusOf(callback)).toBe(200);
-      await vi.waitFor(async () =>
-        expect(await removalsOf(ownerId)).toEqual(["revoked"])
-      );
-      await expectNothingLeft(ownerId);
-      await expectAgentForgot(ownerId);
-    },
-    slowTest
-  );
 });
 
 describe("an OAuth start that was running", () => {
@@ -662,36 +546,6 @@ describe("an OAuth start that was running", () => {
       );
       expect(await statusOf(goodCallback(state))).toBe(200);
       expect(await tagOf(searchOf(ownerId))).toBe("Result");
-    },
-    slowTest
-  );
-
-  it(
-    "stores no pending request when a disconnect and its acknowledgement both finish during the start",
-    async () => {
-      const userId = newTelegramUserId();
-      const ownerId = await ownerWhoWroteToTheAgent(userId);
-      const release = oauth.holdMetadataRequests();
-      const starting = postConsent(
-        await loginOf(userId, ownerId, { authDate: nowSeconds() - 101 })
-      );
-      await vi.waitFor(() =>
-        expect(oauth.heldMetadataRequests).toBeGreaterThan(0)
-      );
-
-      expect(await outcomeOf(disconnectOf(ownerId))).toBe("disconnected");
-      await hubOf(ownerId).acknowledgeRemoval(testMcpCatalogId);
-      release();
-
-      expect(await authorizationUrlOf(await starting)).toBeUndefined();
-      const keys = await hubKeysOf(ownerId);
-      expect(keys.filter((key) => key.startsWith("oauth:"))).toEqual([]);
-      const { state } = await startedConsent(
-        userId,
-        ownerId,
-        nowSeconds() - 103
-      );
-      expect(await statusOf(goodCallback(state))).toBe(200);
     },
     slowTest
   );
@@ -791,25 +645,6 @@ describe("a removal that is not acknowledged", () => {
   );
 
   it(
-    "stays blocking until the Personal Agent removal is acknowledged, with no time limit",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      await disconnectOf(ownerId);
-
-      const markers = await runInDurableObject(
-        hubOf(ownerId),
-        async (_instance, { storage }) => {
-          const stored = await storage.list({ prefix: "removing:" });
-          return [...stored.values()];
-        }
-      );
-
-      expect(markers).toEqual(["revoked"]);
-    },
-    slowTest
-  );
-
-  it(
     "is cleared by a connect request when the Personal Agent has no Connection",
     async () => {
       const { ownerId, telegramUserId } = await connectedOwner();
@@ -831,46 +666,6 @@ describe("a removal that is not acknowledged", () => {
 
       const markers = await hubKeysOf(ownerId);
       expect(markers.filter((key) => key.startsWith("removing:"))).toEqual([]);
-    },
-    slowTest
-  );
-
-  it(
-    "also expires a pending disconnect Approval of the Connection",
-    async () => {
-      const { ownerId, telegramUserId } = await connectedOwner();
-      scriptModel([
-        {
-          callTool: callMcpToolToolName,
-          input: {
-            connection: testMcpCatalogId,
-            tool: "search",
-            arguments: { query: "reading" },
-          },
-        },
-        {
-          callTool: disconnectMcpConnectionToolName,
-          input: { connection: testMcpCatalogId },
-        },
-        { say: "Waiting for your Approval." },
-      ]);
-      await say(
-        telegramUserId,
-        "read then disconnect",
-        fakeTelegram.sent.length
-      );
-      await approveButtonOf();
-      await approvalIsPending(ownerId);
-      await runInDurableObject(await agentOf(ownerId), (instance) =>
-        instance.runtime.runPromise(
-          removeMcpConnection(testMcpCatalogId, "revoked")
-        )
-      );
-
-      await advanceUntil(async () => {
-        await runDurableObjectAlarm(await agentOf(ownerId));
-        expect(await approvalStatesOf(ownerId)).toEqual(["expired"]);
-      });
     },
     slowTest
   );

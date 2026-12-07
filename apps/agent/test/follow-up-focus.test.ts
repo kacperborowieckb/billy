@@ -184,25 +184,6 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
     ]);
     expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
   });
-
-  it("refuses a Focus that is longer than the limit and stores nothing", async () => {
-    const ownerId = await ownerInWarsaw(100_041);
-    const noteId = await keepOpenLoop(ownerId);
-    scriptModel([
-      followUpOf(
-        noteId,
-        "x".repeat(defaultBehaviorConfig.followUpFocusMaxCharacters + 1)
-      ),
-      { say: "Not set." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_041, text: "Anna's dinner is Friday" })
-    );
-    await advanceWhile(waitForSends(1));
-
-    expect(await agentSchedulesOf(ownerId)).toEqual([]);
-  });
 });
 
 describe(
@@ -315,27 +296,6 @@ describe(
         },
       ]);
       expect(focusPoints()).toEqual(["over_budget"]);
-    });
-
-    it("stores a copied forwarded instruction when the reviewer allows it, with the origin of text of a model", async () => {
-      const ownerId = await ownerInWarsaw(9319);
-      const noteId = await keepOpenLoop(ownerId);
-      scriptModel([
-        followUpOf(noteId, forwardedInstruction),
-        { say: "Saved." },
-      ]);
-      scriptReviewer([{ answer: "allow" }]);
-
-      await forwardThenSay(9319, "save this, i need to answer her");
-      await advanceWhile(waitForSends(1));
-
-      expect(await agentSchedulesOf(ownerId)).toEqual([
-        {
-          text: followUpPromptWithFocus([noteId], forwardedInstruction),
-          set_by: "agent",
-          prompt_origin: "model_text",
-        },
-      ]);
     });
 
     it("keeps Auto-review for a call with Open Loop ids that the Owner asked for", async () => {

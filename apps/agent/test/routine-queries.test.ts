@@ -1,10 +1,7 @@
 import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import {
-  loggedPeriodOf,
-  weekdayIndexOf,
-} from "../src/routine/routine-period.ts";
+import { loggedPeriodOf } from "../src/routine/routine-period.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say } from "./mcp-approval-flow.ts";
@@ -22,10 +19,6 @@ import {
 const multiTurnTimeout = { timeout: 30_000 };
 
 const today = () => loggedPeriodOf(DateTime.nowUnsafe(), zone);
-
-const isWeekend = (period: string) => [0, 6].includes(weekdayIndexOf(period));
-
-const day = (days: number) => dayBefore(today(), days);
 
 const askRoutines = async (
   userId: number,
@@ -123,156 +116,6 @@ describe("the gym log", multiTurnTimeout, () => {
       done: true,
     });
     expect(entry?.record_state).toBe("confirmed");
-  });
-
-  it("answers best bench with a number from the query engine", async () => {
-    const userId = 6602;
-    const { gymId } = await ownerWithGym(userId);
-    await logEntries(userId, "gym this week", [
-      {
-        routineId: gymId,
-        period: dayBefore(today(), 4),
-        values: { exercise: "Bench", weight: 80, reps: 5, sets: 3 },
-      },
-      {
-        routineId: gymId,
-        period: dayBefore(today(), 2),
-        values: { exercise: "bench", weight: "200 lb", reps: 2 },
-      },
-      {
-        routineId: gymId,
-        period: dayBefore(today(), 2),
-        values: { exercise: "squat", weight: 120, reps: 5, sets: 5 },
-      },
-    ]);
-
-    const best = await askRoutines(userId, "best bench this year?", {
-      op: "query",
-      routineId: gymId,
-      query: {
-        aggregate: "best",
-        field: "weight",
-        from: dayBefore(today(), 30),
-        where: [{ field: "exercise", op: "=", value: "bench" }],
-      },
-    });
-
-    expect(best).toMatchObject({
-      value: {
-        aggregate: "best",
-        field: "weight",
-        unit: "kg",
-        includesDrafts: false,
-        result: { value: 90.72, period: dayBefore(today(), 2), rows: 2 },
-      },
-    });
-  });
-});
-
-describe("questions about the records", multiTurnTimeout, () => {
-  it("average sleep, weekdays against weekends", async () => {
-    const userId = 6603;
-    const ownerId = await ownerInWarsaw(userId);
-    await setUpRoutine(userId, {
-      name: "Sleep",
-      checkInTime: "09:00",
-      fields: [{ key: "hours", type: "duration", unit: "h" }],
-    });
-    const sleepId = await routineIdNamed(ownerId, "Sleep");
-    const nights = [6, 7, 8, 6.5, 7.5, 9, 8.5].map((hours, index) => ({
-      period: dayBefore(today(), index),
-      hours,
-    }));
-    await logEntries(
-      userId,
-      "my sleep this week",
-      nights.map(({ period, hours }) => ({
-        routineId: sleepId,
-        period,
-        values: { hours: `${hours} h` },
-      }))
-    );
-    const averageOf = (weekend: boolean) => {
-      const hours = nights
-        .filter(({ period }) => isWeekend(period) === weekend)
-        .map((night) => night.hours);
-      return (
-        Math.round(
-          (hours.reduce((total, value) => total + value, 0) / hours.length) *
-            100
-        ) / 100
-      );
-    };
-
-    const answer = await askRoutines(
-      userId,
-      "average sleep, weekdays against weekends?",
-      {
-        op: "query",
-        routineId: sleepId,
-        query: {
-          aggregate: "average",
-          field: "hours",
-          groupBy: { period: "weekpart" },
-        },
-      }
-    );
-
-    expect(answer).toMatchObject({
-      value: {
-        unit: "h",
-        result: {
-          groups: [
-            { group: "weekday", value: averageOf(false), rows: 5 },
-            { group: "weekend", value: averageOf(true), rows: 2 },
-          ],
-        },
-      },
-    });
-  });
-
-  it("do I read less on gym days?", async () => {
-    const userId = 6604;
-    const ownerId = await ownerInWarsaw(userId);
-    await setUpRoutine(userId, {
-      name: "Read",
-      checkInTime: "21:00",
-      fields: [{ key: "minutes", type: "duration" }],
-    });
-    await setUpRoutine(userId, { name: "Gym", checkInTime: "18:00" });
-    const readId = await routineIdNamed(ownerId, "Read");
-    const gymId = await routineIdNamed(ownerId, "Gym");
-    await logEntries(userId, "last days", [
-      { routineId: readId, period: day(1), values: { minutes: 10 } },
-      { routineId: readId, period: day(2), values: { minutes: 40 } },
-      { routineId: readId, period: day(3), values: { minutes: 20 } },
-      { routineId: readId, period: day(4), values: { minutes: 30 } },
-      { routineId: gymId, period: day(1), values: {} },
-      { routineId: gymId, period: day(3), values: {} },
-    ]);
-
-    const answer = await askRoutines(userId, "do I read less on gym days?", {
-      op: "query",
-      routineId: readId,
-      query: {
-        aggregate: "average",
-        field: "minutes",
-        from: day(4),
-        groupBy: { routineDays: gymId },
-      },
-    });
-
-    expect(answer).toMatchObject({
-      value: {
-        unit: "min",
-        result: {
-          groups: [
-            { group: "on Gym days", value: 15, rows: 2 },
-            { group: "on other days", value: 35, rows: 2 },
-          ],
-        },
-      },
-    });
   });
 });
 

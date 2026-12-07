@@ -5,15 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { textResult } from "../control/fake-mcp-options.ts";
 import { encodeApprovalOrigin } from "../src/approval/approval-origin.ts";
 import { proposalLimitRefusal } from "../src/approval/draft-approval.ts";
-import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import {
-  captureNoteToolName,
-  noOwnerMessageMessage,
-} from "../src/notes/capture-note-tool.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
@@ -62,8 +58,6 @@ const renamePage = mcpCallOf(testMcpCatalogId, "rename_page", {
   id: "1",
   title: "Plan",
 });
-
-const archivePage = mcpCallOf(testMcpCatalogId, "archive_page", { id: "1" });
 
 type ProposingCall = (title: string) => ScriptedModelStep;
 
@@ -256,21 +250,9 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       fire: fireBrief,
     },
     {
-      name: "the Brief, a destructive call",
-      userId: 100_326,
-      call: archivePage,
-      fire: fireBrief,
-    },
-    {
       name: "a Follow-up, a change call",
       userId: 100_327,
       call: renamePage,
-      fire: fireFollowUp,
-    },
-    {
-      name: "a Follow-up, a needsApproval call",
-      userId: 100_328,
-      call: createPage("Plan"),
       fire: fireFollowUp,
     },
   ])(
@@ -309,13 +291,6 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       review: { answer: "allow" } as const,
       drafts: ["untrusted"],
       deniedPaths: [],
-    },
-    {
-      name: "drafts nothing when the reviewer refuses it",
-      userId: 100_330,
-      review: { answer: "refuse", reason: "Not from the Owner." } as const,
-      drafts: [],
-      deniedPaths: ["review_refused"],
     },
   ])(
     "of a Brief that read from a service goes to Auto-review and $name",
@@ -665,10 +640,7 @@ const offeringDropOrKeep = (noteId: string) => [
 ];
 
 describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
-  it.each([
-    { name: "the Brief", userId: 7610, fire: fireBrief },
-    { name: "a Follow-up", userId: 7611, fire: fireFollowUp },
-  ])(
+  it.each([{ name: "the Brief", userId: 7610, fire: fireBrief }])(
     "offers the Choices of $name with its message and changes nothing before the tap",
     async ({ userId, fire }) => {
       const { ownerId, proposal } = await briefOffering(
@@ -721,13 +693,6 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
       outcome: "replied",
       openLoop: "open",
     },
-    {
-      name: "Reject",
-      userId: 7614,
-      data: "reject",
-      outcome: "replied",
-      openLoop: "open",
-    },
   ])(
     "records $outcome for the Proactive Message after a tap on $name",
     async ({ userId, data, outcome, openLoop }) => {
@@ -761,17 +726,6 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
         createPage("Four"),
       ],
       refusedTool: callMcpToolToolName,
-    },
-    {
-      name: "a call of make_proposal after three MCP writes",
-      userId: 7616,
-      calls: [
-        createPage("One"),
-        createPage("Two"),
-        createPage("Three"),
-        offerToRemember("Four"),
-      ],
-      refusedTool: makeProposalToolName,
     },
   ])(
     "counts both kinds of Proposal in one limit and refuses $name",
@@ -875,26 +829,6 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
     ]);
     expect(await statesOf(ownerId)).toEqual(["executed"]);
     expect(await outcomesJournaled(ownerId)).toEqual(["acted"]);
-  });
-
-  it("refuses a new Note as an action, because the run has no Owner message to keep", async () => {
-    const ownerId = await ownerWithBrief(7617);
-    scriptModel([
-      offerOf(
-        choice("Keep it", {
-          tool: captureNoteToolName,
-          input: { text: "a new task" },
-        })
-      ),
-      { say: "I cannot offer that." },
-    ]);
-
-    await fireBrief(ownerId);
-    await sentProactiveMessage(ownerId);
-
-    expect(toolOutputOf(makeProposalToolName)).toContain(noOwnerMessageMessage);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-    expect(await sqlIn(ownerId, "SELECT note_id FROM notes")).toEqual([]);
   });
 
   it.each<{

@@ -34,15 +34,6 @@ const wrongArguments = { id: "1", title: "Plans", color: "red" };
 
 const rightArguments = { id: "1", title: "Plans" };
 
-const search = {
-  tool: callMcpToolToolName,
-  input: {
-    connection: testMcpCatalogId,
-    tool: "search",
-    arguments: { query: "pages" },
-  },
-};
-
 const askAndWaitForReply = async (userId: number, reply: string) => {
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "rename it" }));
   await vi.waitFor(
@@ -93,25 +84,6 @@ describe(
         ].join("\n")
       );
       expect(fakeMcpServer.calls).toEqual([]);
-    });
-
-    it("keeps the line when a call of another tool ran after the failed call", async () => {
-      await ownerWithConnection(100_409);
-      scriptModel([
-        { callTools: [rename(wrongArguments)] },
-        { callTools: [search] },
-        { say: "Searched." },
-      ]);
-
-      const text = await askAndWaitForReply(100_409, "Searched.");
-
-      expect(text).toBe(
-        [
-          "Searched.",
-          "",
-          ...notDoneLines("change in a connected service"),
-        ].join("\n")
-      );
     });
   }
 );

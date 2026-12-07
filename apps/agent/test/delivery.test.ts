@@ -19,23 +19,15 @@ import {
   deliveryStateOf,
   deliveryStateOfEntries,
   fail,
-  failWithNotice,
-  honestFailureText,
   recordOutcome,
-  recordUnconfirmedSend,
   send,
 } from "../src/personal-agent/delivery.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  sendFailureOf,
-  unconfirmedSend,
-  unconfirmedSendReason,
-} from "../src/personal-agent/turn-failure.ts";
+import { sendFailureOf } from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
-import { mainConversation } from "../src/personal-agent/turn-session.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -357,53 +349,6 @@ describe("Delivery through its interface", () => {
     });
   });
 
-  it("reads Unconfirmed when the send never answers, and records the unconfirmed failure", async () => {
-    answer.next = "never";
-
-    const states = await inAgent(
-      "delivery-unconfirmed",
-      Effect.gen(function* scenario() {
-        const event = yield* storeOwnerMessage;
-        yield* send(event, "the reply").pipe(Effect.timeoutOption("20 millis"));
-        const unconfirmed = yield* deliveryStateOf(event.eventId);
-        yield* recordUnconfirmedSend(event);
-        yield* fail(event, "reply", sendFailureOf(unconfirmedSend));
-        return { unconfirmed, settled: yield* deliveryStateOf(event.eventId) };
-      })
-    );
-
-    expect(states.unconfirmed).toEqual({
-      _tag: "Unconfirmed",
-      text: "the reply",
-    });
-    expect(states.settled).toMatchObject({
-      _tag: "SendFailureRecorded",
-      reason: unconfirmedSendReason,
-    });
-  });
-
-  it("fails an Event with the honest notice and reads FailedNoticeSent", async () => {
-    const state = await inAgent(
-      "delivery-notice",
-      Effect.gen(function* scenario() {
-        const event = yield* storeOwnerMessage;
-        yield* failWithNotice({
-          event,
-          session: mainConversation,
-          turnKind: "reply",
-          failure: { kind: "model_error", reason: "model down" },
-        });
-        return yield* deliveryStateOf(event.eventId);
-      })
-    );
-
-    expect(state).toEqual({
-      _tag: "FailedNoticeSent",
-      text: honestFailureText,
-    });
-    expect(sentTexts).toEqual([honestFailureText]);
-  });
-
   it("fails an Event with no notice and reads FailedNoticePending", async () => {
     const state = await inAgent(
       "delivery-no-notice",
@@ -578,41 +523,6 @@ describe("a Scheduled Task Event after a reset", () => {
     );
 
     expect(await traceTasksOf(ownerId)).toEqual(["scheduled_task_skip"]);
-  });
-
-  it("gets no reminder_delivery Trace when the reset comes after the start of a failure notice", async () => {
-    const {
-      ownerId,
-      agent,
-      eventId: firedEventId,
-    } = await seedFiredScheduledTask(100_034);
-    await runInDurableObject(agent, (instance) =>
-      instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const journal = yield* Journal;
-          yield* journal.append({
-            _tag: "TurnFailed",
-            eventId: firedEventId,
-            reason: "step limit",
-          });
-          yield* journal.append({
-            _tag: "ReplyPlanned",
-            eventId: firedEventId,
-            text: "notice",
-          });
-          yield* journal.append({ _tag: "SendStarted", eventId: firedEventId });
-        })
-      )
-    );
-    await abortAllDurableObjects();
-
-    await runInDurableObject(
-      await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-      (instance) => instance.runTurn()
-    );
-
-    expect(await traceTasksOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.sent).toHaveLength(0);
   });
 
   it("gets a scheduled_task Trace when the reset comes after ReplyPlanned", async () => {

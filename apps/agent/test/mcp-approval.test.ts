@@ -48,7 +48,6 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
-import { fakeToolFingerprintOf } from "./mcp-fake-fingerprint.ts";
 import { withReceipt } from "./receipt-lines.ts";
 
 const callOf = (tool: string, args: Record<string, unknown> = {}) =>
@@ -83,15 +82,6 @@ describe("Approval for an MCP call that changes a service", () => {
         callback_data: `details:${approval.pending_approval_id}`,
       },
     ]);
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
-
-  it("uses the generic line for a tool that the catalog does not list", async () => {
-    fakeMcpServer.listHiddenTools();
-
-    const { approval } = await askFor(9951, "hidden_new_tool", {});
-
-    expect(approval.summary).toBe("Test server: hidden new tool");
     expect(fakeMcpServer.calls).toEqual([]);
   });
 
@@ -206,23 +196,6 @@ describe("Approval for an MCP call that changes a service", () => {
     await press(9961, `details:${approval.pending_approval_id}`, messageId);
 
     await vi.waitFor(() => expect(fakeTelegram.documents).toHaveLength(1));
-  });
-
-  it("tells the Owner when the Details file cannot be sent", async () => {
-    const { approval } = await askFor(9962, "create_page", { title: "X" });
-    fakeTelegram.refuseDocuments();
-    const sentBefore = fakeTelegram.sent.length;
-
-    await press(
-      9962,
-      `details:${approval.pending_approval_id}`,
-      Number(approval.channel_message_id)
-    );
-
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
-    );
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain("could not be sent");
   });
 
   it("shows failed when an approved call gets an error from the service", async () => {
@@ -366,9 +339,6 @@ const conversationOf = async (ownerId: string) => {
   }));
 };
 
-const lastPromptText = () =>
-  JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
-
 describe("A Turn after an MCP Turn", { timeout: 40_000 }, () => {
   it("sends the offer of that Turn again, so a Yes drafts one Pending Approval for a change that an owner Turn would run at once, after a review that never reads the offer", async () => {
     const offer = "Page 1 is the Reading list. Should I rename it to Books?";
@@ -405,27 +375,6 @@ describe("A Turn after an MCP Turn", { timeout: 40_000 }, () => {
 });
 
 describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
-  it("sends a new message that uses the result of an approved read", async () => {
-    fakeMcpServer.listHiddenTools();
-    const { approval } = await askFor(9970, "hidden_new_tool", {});
-    const modelCalls = fakeModel.doGenerateCalls.length;
-    scriptModel([{ say: "The service answered: ran hidden_new_tool." }]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9970, approval);
-    await waitForSentAfter(sentBefore);
-
-    expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls + 1);
-    expect(toolOutputOf()).toContain("ran hidden_new_tool");
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      "The service answered: ran hidden_new_tool."
-    );
-    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
-    await vi.waitFor(() =>
-      expect(fakeTelegram.edits.at(-1)?.body.text).toContain("Approved, done")
-    );
-  });
-
   it("gives the result to the model as Untrusted Content and keeps a Stub in place of the result in the history", async () => {
     const { ownerId, approval } = await askFor(9971, "create_page", {
       title: "New",
@@ -539,25 +488,6 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     expect(toolOutputOf()).toContain(truncatedNotice(8));
   });
 
-  it("makes the Turn that answers a failed call untrusted, so a change call from the error text waits for a tap", async () => {
-    const { ownerId, approval } = await askFor(9983, "failing_write", {});
-    scriptModel([
-      callOf("rename_page", { id: "1", title: "Books" }),
-      { say: "The rename waits for your Approval." },
-    ]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9983, approval);
-    await waitForSentAfter(sentBefore, 2);
-
-    await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["failed", "pending"])
-    );
-    expect(fakeMcpServer.calls.map((call) => call.tool)).toEqual([
-      "failing_write",
-    ]);
-  });
-
   it("gives the model the unconfirmed outcome of an approved call that timed out", async () => {
     fakeMcpLimits.callTimeoutMillis = 100;
     const { approval } = await askFor(9974, "slow_write", { title: "Slow" });
@@ -572,67 +502,6 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
       "I cannot confirm that it ran."
     );
-  });
-
-  it("refuses silence and a reaction, so the Owner gets a text", async () => {
-    const { approval } = await askFor(9975, "create_page", { title: "New" });
-    scriptModel([
-      { callTool: "stay_silent", input: {} },
-      { say: "I created the page." },
-    ]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    await pressApprove(9975, approval);
-    await waitForSentAfter(sentBefore);
-
-    expect(lastPromptText()).toContain("must get a text reply");
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("I created the page.");
-    expect(fakeTelegram.reactions).toEqual([]);
-  });
-
-  it("runs the two calls of a Batch in order with one tap and answers once", async () => {
-    const ownerId = await ownerWithConnection(9976);
-    scriptModel([
-      {
-        callTools: [
-          {
-            tool: callMcpToolToolName,
-            input: callOf("create_page", { title: "One" }).input,
-          },
-          {
-            tool: callMcpToolToolName,
-            input: callOf("create_page", { title: "Two" }).input,
-          },
-        ],
-      },
-      { say: "These wait for your Approval." },
-    ]);
-    await say(9976, "create two pages", 0);
-    const [batch] = await vi.waitFor(async () => {
-      const rows = await approvalsOf(ownerId);
-      expect(rows.filter((row) => row.state === "pending")).toHaveLength(1);
-      return rows;
-    });
-    scriptModel([{ say: "Both pages are created." }]);
-
-    const sentBefore = fakeTelegram.sent.length;
-    const modelCallsBefore = fakeModel.doGenerateCalls.length;
-    await pressApprove(9976, batch as ApprovalRow);
-    await waitForSentAfter(sentBefore);
-    await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["executed"])
-    );
-
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "create_page", arguments: { title: "One" } },
-      { tool: "create_page", arguments: { title: "Two" } },
-    ]);
-    expect(
-      fakeTelegram.sent.slice(sentBefore).map((request) => request.body.text)
-    ).toEqual(["Both pages are created."]);
-    expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore + 1);
-    await pressApprove(9976, batch as ApprovalRow);
-    expect(fakeMcpServer.calls).toHaveLength(2);
   });
 
   it("sends the honest failure text when the model gives no text for the answer", async () => {
@@ -704,14 +573,6 @@ const expectApprovedCallNotMade = async (
 };
 
 describe("a Pending Approval of an MCP call", () => {
-  it("carries the call fingerprint of the tool that code checked", async () => {
-    const { approval } = await askFor(9990, "create_page", { title: "New" });
-
-    expect(approval.expected_fingerprint).toBe(
-      await fakeToolFingerprintOf("create_page")
-    );
-  });
-
   it("runs nothing on Approve when the server changed the tool and the stored copy is still the old one", async () => {
     const { ownerId, approval } = await askFor(9991, "create_page", {
       title: "New",

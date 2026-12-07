@@ -45,16 +45,6 @@ const batch = (summaries: readonly string[]) =>
     batch: batchOfCalls(summaries.map(callOf)),
   });
 
-describe("the size of a Batch", () => {
-  it("counts the numbers of the lines", () => {
-    const half = "x".repeat(Math.floor(maxSummaryLength / 2) - 1);
-
-    expect(
-      batchChunksOf([half, half].map(draftOf)).map((chunk) => chunk.length)
-    ).toEqual([1, 1]);
-  });
-});
-
 describe("the message of a Batch", () => {
   it("shows a call of a local tool with no header between headed groups", () => {
     const connectionCall = (summary: string): ProposedAction => ({

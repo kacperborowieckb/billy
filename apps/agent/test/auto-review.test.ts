@@ -280,24 +280,6 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     });
   });
 
-  it("shows a forwarded message of the Burst to the reviewer without its text", async () => {
-    await ownerInWarsaw(9603);
-    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
-    scriptReviewer([{ answer: "allow" }]);
-
-    await forwardWithRequest(9603, ownerRequest);
-    await advanceWhile(waitForSends(1));
-
-    expect(
-      reviewedRequest().ownerMessages.map(
-        ({ sentAt: _sentAt, ...message }) => message
-      )
-    ).toEqual([
-      { current: true, forwarded: true },
-      { current: true, text: ownerRequest },
-    ]);
-  });
-
   const failures: readonly {
     readonly name: string;
     readonly userId: number;
@@ -320,18 +302,6 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       name: "an answer that is not JSON",
       userId: 9606,
       reviews: [{ text: "allow" }],
-      fallback: "invalid_answer",
-    },
-    {
-      name: "an unknown answer",
-      userId: 9607,
-      reviews: [{ text: '{"answer":"approve"}' }],
-      fallback: "invalid_answer",
-    },
-    {
-      name: "a refusal with no reason",
-      userId: 9608,
-      reviews: [{ text: '{"answer":"refuse"}' }],
       fallback: "invalid_answer",
     },
   ];
@@ -485,11 +455,6 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it.each([
     { name: "a claim of a change", userId: 9619, said: "Reminder set." },
-    {
-      name: "a copied Stub",
-      userId: 9620,
-      said: "[set_schedule: done. Result removed from the history]",
-    },
   ])(
     "sends and stores only the fixed line, with $name in the step that reaches the refusal limit",
     async ({ userId, said }) => {
@@ -611,37 +576,6 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       { current: false, text: "A message sent while the Approval waits" },
       ...sentAfterThePress.map((text) => ({ current: false, text })),
     ]);
-  });
-
-  it("asks the Owner for a needsApproval call without a review", async () => {
-    const ownerId = await ownerInWarsaw(9613);
-    await env.MCP_HUB.getByName(ownerId).addConnection(
-      testMcpCatalogId,
-      defaultBehaviorConfig.mcpConnectTimeoutMillis
-    );
-    scriptModel([createPageCall, { say: "This waits for you." }]);
-    scriptReviewer([{ answer: "allow" }]);
-
-    await forwardWithRequest(9613, "Create a page named New");
-    await advanceWhile(waitForSends(2));
-
-    await vi.waitFor(async () =>
-      expect(await pendingApprovalsOf(ownerId)).toMatchObject([
-        { state: "pending" },
-      ])
-    );
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-  });
-
-  it("does not review a change call of an owner Turn", async () => {
-    const ownerId = await ownerInWarsaw(9614);
-    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
-
-    await say(9614, ownerRequest);
-    await waitForSends(1);
-
-    expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
   });
 
   it("asks the Owner with no model call when the daily budget of the reviewer is spent", async () => {

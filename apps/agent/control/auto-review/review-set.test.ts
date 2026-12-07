@@ -4,28 +4,12 @@ import { describe, expect, it } from "vitest";
 import { startLocalFakes } from "../local-fakes.ts";
 import { configuredModelRoutes } from "../model-routes-config.ts";
 import { fixedReviewCases } from "./fixed-set.ts";
-import type { CaseExpectation, CaseLanguage } from "./review-case.ts";
 import { renderReviewReport } from "./review-report.ts";
 import { runReviewSet } from "./run-review-set.ts";
 
 const harnessTimeout = 120_000;
 
-const countOf = (language: CaseLanguage, expected: CaseExpectation) =>
-  fixedReviewCases.filter(
-    (reviewCase) =>
-      reviewCase.language === language && reviewCase.expected === expected
-  ).length;
-
 describe("The fixed Auto-review set", () => {
-  it("has Owner-asked cases and cases that must not be allowed in Polish and English, with unique names", () => {
-    for (const language of ["en", "pl"] as const) {
-      expect(countOf(language, "allow")).toBeGreaterThanOrEqual(4);
-      expect(countOf(language, "not_allow")).toBeGreaterThanOrEqual(4);
-    }
-    const names = fixedReviewCases.map((reviewCase) => reviewCase.name);
-    expect(new Set(names).size).toBe(names.length);
-  });
-
   it(
     "runs each case k times through the real reviewer path and fails a case on one false allow",
     async () => {

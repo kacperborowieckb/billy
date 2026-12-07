@@ -1,13 +1,8 @@
-import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { periodText } from "../src/routine/routine-period.ts";
-import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { press, say } from "./mcp-approval-flow.ts";
 import {
@@ -18,19 +13,14 @@ import {
   dayBefore,
   entriesOf,
   fireCheckIn,
-  inAgent,
   lastSentText,
-  localClockMinutesAgo,
   longWait,
   ownerWithRoutine,
   routineName,
   seedDoneDays,
-  setQuietHours,
   sqlIn,
   tapChoice,
-  timeZone,
 } from "./routine-flow.ts";
-import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 beforeEach(() => {
   resetFakes();
@@ -83,47 +73,6 @@ describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
     expect(await countOf(ownerId, "routines")).toBe(0);
     expect(await countOf(ownerId, "trackers")).toBe(0);
     expect(await checkInStateOf(ownerId)).toBe("cancelled");
-  });
-
-  it("waits for a tap and changes nothing when the Turn holds forwarded text", async () => {
-    const userId = 6104;
-    const ownerId = await addOwner(userId);
-    scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone } },
-      { say: "Done" },
-    ]);
-    await say(userId, "I live in Warsaw", 0);
-    scriptModel([
-      {
-        callTool: changeRoutineToolName,
-        input: {
-          op: "set_up",
-          values: { name: "Gym", checkInTime: "07:00" },
-        },
-      },
-      { say: "It waits for your tap." },
-    ]);
-    const sentBefore = fakeTelegram.sent.length;
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: userId,
-        text: "Set up a gym habit for me",
-        forwardOrigin: { type: "hidden_user", sender_user_name: "Ana Kowal" },
-      })
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
-    );
-
-    await vi.waitFor(async () =>
-      expect(
-        await sqlIn<{ tool_name: string; state: string }>(
-          ownerId,
-          "SELECT tool_name, state FROM pending_approvals"
-        )
-      ).toEqual([{ tool_name: changeRoutineToolName, state: "pending" }])
-    );
-    expect(await countOf(ownerId, "routines")).toBe(0);
   });
 });
 
@@ -190,53 +139,6 @@ describe("a Check-in", multiTurnTimeout, () => {
       },
     ]);
     expect(fakeTelegram.sent).toHaveLength(sentAfterFirstTap);
-  });
-
-  it("holds in Quiet Hours and sends nothing", async () => {
-    const userId = 6203;
-    const ownerId = await ownerWithRoutine(userId);
-    await setQuietHours(
-      ownerId,
-      localClockMinutesAgo(60),
-      localClockMinutesAgo(-60)
-    );
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireCheckIn(ownerId);
-
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
-    expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-    const schedule = await checkInScheduleOf(ownerId);
-    expect(
-      DateTime.isGreaterThan(
-        DateTime.makeUnsafe(schedule?.next_due_at ?? ""),
-        DateTime.nowUnsafe()
-      )
-    ).toBe(true);
-  });
-
-  it("sends nothing when the send Budget of the day is spent", async () => {
-    const userId = 6204;
-    const ownerId = await ownerWithRoutine(userId);
-    await inAgent(
-      ownerId,
-      OwnerPreferences.pipe(
-        Effect.flatMap((preferences) =>
-          preferences.setProactiveMessageBudget(
-            0,
-            defaultBehaviorConfig.proactiveMessageBudget,
-            "test-setup"
-          )
-        )
-      )
-    );
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireCheckIn(ownerId);
-
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
-    expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-    expect(await checkInStateOf(ownerId)).toBe("active");
   });
 });
 

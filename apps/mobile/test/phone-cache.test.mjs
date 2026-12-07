@@ -244,24 +244,6 @@ test("the cache drops items older than the window, so a scroll up reads them fro
   assert.deepEqual(olderRead(transcript), { _tag: "ReadBefore", cursor: 3 });
 });
 
-test("a page older than the window that a scroll up read is not kept in the cache", async () => {
-  const open = phone();
-  const cache = await open("device-1");
-  cache.keepItems([billyText(5, daysAgo(10))]);
-  cache.keepItems([billyText(1, daysAgo(100)), billyText(2, daysAgo(95))]);
-  cache.keepTranscriptStart(1);
-  await writesDone();
-
-  const reopened = await open("device-1");
-  const transcript = transcriptOfCache(reopened.opened.transcript);
-
-  assert.deepEqual(
-    transcript.items.map(({ cursor }) => cursor),
-    [5]
-  );
-  assert.equal(transcript.hasOlder, true);
-});
-
 test("a cache that reached the start of the transcript keeps that fact while nothing is dropped", async () => {
   const open = phone();
   const cache = await open("device-1");

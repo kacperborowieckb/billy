@@ -195,7 +195,6 @@ Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 00
   - A Details press answers the press; for an unknown Pending Approval it answers "This was already answered".
   - Recovery from a seeded state that a reset leaves (the Approval message is stored, and the Journal has `SendStarted` with no `ReplySent`) opens the Pending Approval with the item id and makes no model call.
   - The adapter stores a Batch and a Server Question with all their fields and edits only the Approvals of the edited item; an edit of an item that is not an Approval message fails.
-- `test/app-mcp-approvals.test.ts` proves service Approvals in an app Turn with the fake MCP server: a Batch shows as one Approval with the Batch flag, one press sent twice runs each call once, and the item shows its status; a Server Question shows its two Choices, a press on a Choice answers the service once, and the item shows its status. Telegram gets no message in either test.
 - Control CLI proof: `pnpm control device chat --message "todo: buy milk" --message "offer drop: milk" --approve --send-twice` pairs a Device with a local Worker, presses the first Choice of the newest Approval message twice with one press id, and prints the `PressStored` answers, the edit with its status, and the newest page.
 
 ### Live check on a real Instance
@@ -526,6 +525,7 @@ Vitest runs three projects.
 Which project a test belongs to:
 
 - A `worker` test is for behavior that crosses the Edge, the Personal Agent, and storage: Owner isolation, the Approval and Trust Level gates, Delivery, recovery after a restart or a reset, alarms, and current migrations.
+- A migration test stays while its migration can still change. After the migration is deployed, its SQL is frozen, so the test gives no more signal and can be deleted. The tests of the migrations before 2026-12-01 were deleted on 2026-12-07.
 - Text and format rules, Risk Classes, and input variants are `unit` tests on the pure function. A table of inputs (`it.each`) runs in the `unit` project, not as a full Turn for each row.
 - A new `worker` test file costs about 4 seconds of CPU before its first test (measured in #300: about 1.6 seconds to load about 650 modules in workerd, about 0.9 seconds of setup, the rest Vitest and Miniflare start).
 - So a behavior gets a new `describe` in the file of its area.
@@ -630,12 +630,10 @@ What the tests prove now:
 - On the alarm, the retention step deletes a Trace recorded 31 days ago and a row compacted 31 days ago, keeps a Trace recorded 29 days ago, keeps a row created 45 days ago that was compacted 2 days ago (and the Trace that points to it replays), deletes a stored version that is not current and that no Trace points to, keeps the current one, and changes no Journal Entry.
 - After a Turn, the alarm is armed at the instant when its Trace expires.
 - A retention value below the floor is refused.
-- The migration moves the copied prompt of an earlier Trace into `request` with the kind `copy` and keeps the update trigger (`test/trace-retention-migration.test.ts`).
 - Each Turn writes one Analytics Engine data point with the Owner Id, the result, latency, tokens, and cache hits. A refused request (missing or wrong secret token, unknown sender, or an Owner who is not active) writes one data point with the reason. A non-text update writes none. No data point holds message text. A throwing dataset changes no Edge status and does not stop the Turn.
 - Event union (`test/schedule-fired-event.test.ts`, `test/unit/telegram-channel.test.ts`): the Inbox keeps one `ScheduleFired` Event when it stores the same Schedule id and due instant twice.
 - Pending Owner messages come before a pending `ScheduleFired` Event, also when the `ScheduleFired` Event arrived first.
 - After an Owner message, the Personal Agent keeps the Owner Channel Conversation (Channel and conversation id), and a later `ScheduleFired` Event is sent there with no reply parameters.
-- The migration copies the Owner Channel Conversation from the latest stored Owner message, so an Owner who wrote before the upgrade keeps their destination (`test/agent-storage.test.ts`).
 - With no Owner Channel Conversation, the Turn of a `ScheduleFired` Event writes `ReplyFailed`, sends nothing, and fails the Event.
 - When the Turn runs again after a reset with `ReplyFailed` and `TurnFailed` already written and no `SendStarted`, it only marks the Event failed and sends no apology, also when the Owner has written since.
 - The Telegram Channel sends a message with no message to reply to as a request with no `reply_parameters`.
@@ -672,7 +670,7 @@ What the tests prove now:
   - An update that names the same Note in `linkedNoteIds` and `unlinkedNoteIds` gives a tool error and writes nothing, so a repeat cannot add a link and then remove it.
   - The tests cannot prove that a real model finds the right Note for a follow-up
   - an Eval Case measures that when it exists (see [Eval](#eval)).
-- Open Loops on Notes (`test/open-loops.test.ts`, `test/open-loops-migration.test.ts`):
+- Open Loops on Notes (`test/open-loops.test.ts`):
   - with the time zone `Europe/Warsaw`, a scripted `capture_note` call with `openLoop` (kind `task`, local due time 18:00 in January) creates one Note with an open Open Loop due at 17:00Z, one `OpenLoopOpened` Journal Entry with the kind and the due instant, and a tool result with the local due time.
   - A fact gets no Open Loop and no Open Loop Journal Entry.
   - A due time with no known time zone gives a tool error and keeps no Note.
@@ -687,8 +685,7 @@ What the tests prove now:
   - that Turn gets every tool, also `close_open_loop` and `update_note`, and the gate decides each call (see Approval requests below).
   - `patches/@cloudflare__vitest-plugin@1.8.2.patch` makes the test pool answer `fetchWarmModules` with no snapshot: without it, `@cloudflare/vitest-plugin` puts every warm module into one WebSocket reply, which passes the 1 MiB message limit of workerd and stops the pool at the second test file of each worker.
   - Vitest then fetches each module alone.
-  - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade)
-  - Notes from before it keep no Open Loop, their links, and their search, and `update_note` can open one on them. Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
+  - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade). Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
 - Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted `set_time_zone` call creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
 - A second time zone change creates no second Brief and moves the first to the new zone.
 - After `cancel_schedule` on the Brief, a time zone change does not create it again.
@@ -817,14 +814,9 @@ What the tests prove now:
 - Each change, and no repeat of the same value, appends one `OwnerPreferenceChanged` Journal Entry.
 - An invalid name changes nothing, appends no Journal Entry, and returns a message to the model.
 - A Turn for a forwarded message (Trust Level `untrusted`) gets the `set_time_zone` tool too, and the gate decides each call (see Approval requests below).
-- Schedule Action migration (`test/schedule-actions-migration.test.ts`, decision [0014](../decisions/archive/0014-schedule-actions.md)): a Durable Object that has only the migrations before the Action migration gets one-time, repeating, done, and cancelled Reminder rows.
-- After the migration, each row is a `send_text` Schedule with the same text, due time, rule, and state, there is no `kind` column, and the one-time Reminder is sent once when its alarm runs.
-- The Action is read only through the Schema, so the existing Reminder tests cover the `SendText` handler without change in behavior.
-- Pending Approval position migration (`test/pending-approval-position-migration.test.ts`, decision [0007](../decisions/0007-typed-queries-and-migrations.md)): a Durable Object that has only the migrations before the position migration keeps three Pending Approvals, inserted with ids that do not sort in insertion order.
-- After the migration, ordering by `position` returns them in insertion order.
-- Storage modules order Pending Approvals by the `position` column, and no storage module uses `rowid`.
+- Schedule Action (decision [0014](../decisions/archive/0014-schedule-actions.md)): the Action is read only through the Schema, so the existing Reminder tests cover the `SendText` handler without change in behavior.
+- Pending Approval position (decision [0007](../decisions/0007-typed-queries-and-migrations.md)): storage modules order Pending Approvals by the `position` column, and no storage module uses `rowid`.
 - Pending Approval origin (`test/approval-origin.test.ts`, issue [#373](https://github.com/kacperborowieckb/billy/issues/373)): a draft of an Owner message Turn stores the origin `OwnerMessageBurst`.
-- A Durable Object that has only the migrations before the origin migration keeps a Pending Approval, and after the migration the row has every old value and the origin `OwnerMessageBurst`.
 - A test inserts a Pending Approval with a `SideSessionRun` origin, because nothing drafts one yet, for each stored Trust Level.
 - Approve runs the stored `create_page` call once on the fake MCP server, a second press runs nothing, and the reply Turn answers in the main conversation: its request has an earlier message of the main chat and the result of the call, and its Trace records a Trust Level change only when the stored level is `owner`.
 - A Server Question of that approved call keeps the `SideSessionRun` origin, and after the answer code sends the call again.
@@ -1174,9 +1166,9 @@ What the tests prove now:
   - Recovery after a reset stores the same rows for a forward Turn as the normal path, also the same stored inputs (`test/stored-turn.test.ts`, which also checks that the next two requests send the stored rows of an exposed Turn unchanged, and `test/unit/bounded-value.test.ts` for each kind of Bounded value of an input schema; `test/mcp-bounded-read.test.ts` for the Bounded arguments of an MCP call).
   - Known limit: the prefix cache effect of the new stored form needs a measurement on a deployed Instance
   - no real model ran with it. The Conversation line of an Approval names the summary when the Pending Approval is `owner`, and only the id, the tool, and the status when it is `untrusted` (Approve, Reject, and expiry)
-  - a failure then has no reason, because the reason can hold text from the tool input. The Journal and the Trace keep the text that the Owner got. The migration `20261124225450_conversation_stubs` deletes the Conversation rows and recorded Event keys stored before Stubs, so no later Turn reads their Untrusted Content (`test/conversation-stubs-migration.test.ts`)
-  - The migration `20261128093446_conversation_stub_steps` removes the Stubs that the next request would send as model text: in the rows that Compaction did not replace, it deletes each `step` and `reply` row in which each line with text is one Stub, removes such text parts from a `step` row, keeps a text that holds a Stub and other words, and keeps the other rows and the reply Stub (same test, decision 0038).
-  - The migration `20261128110721_conversation_row_trust` adds the column `trust_level`: in the rows that Compaction did not replace, it deletes each reply Stub and each `write_back_stub` row, it makes a compacted `write_back_stub` row an `untrusted` `write_back` row, marks the other rows `owner`, and gives a new row a position that no earlier row had, also when the newest row was deleted before the migration (same test, decision 0038).
+  - a failure then has no reason, because the reason can hold text from the tool input. The Journal and the Trace keep the text that the Owner got. The migration `20261124225450_conversation_stubs` deletes the Conversation rows and recorded Event keys stored before Stubs, so no later Turn reads their Untrusted Content
+  - The migration `20261128093446_conversation_stub_steps` removes the Stubs that the next request would send as model text: in the rows that Compaction did not replace, it deletes each `step` and `reply` row in which each line with text is one Stub, removes such text parts from a `step` row, keeps a text that holds a Stub and other words, and keeps the other rows and the reply Stub (decision 0038).
+  - The migration `20261128110721_conversation_row_trust` adds the column `trust_level`: in the rows that Compaction did not replace, it deletes each reply Stub and each `write_back_stub` row, it makes a compacted `write_back_stub` row an `untrusted` `write_back` row, marks the other rows `owner`, and gives a new row a position that no earlier row had, also when the newest row was deleted before the migration (decision 0038).
 - Stub reply guard (`test/stub-replies.test.ts`, the reply cases in `test/unit/conversation-stubs.test.ts`, decision [0038](../decisions/archive/0038-conversation-tool-history.md)): through the Durable Object with the scripted model and the fake Telegram API, a reply that holds only Stubs is not sent and not stored, the model step runs again with the same request, the tool calls that ran stay and run once, and the Trace records the refused text in `rejectedStubReplies`.
 - After `maxStubReplyRetries` retries (2 in the Behavior Config) the Owner gets the honest failure text and the Trace records the failed model call.
 - Side Sessions and the Write-back (`test/side-sessions.test.ts`, `test/untrusted-context.test.ts`, `test/scheduled-tasks.test.ts`, decision [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), issue [#197](https://github.com/kacperborowieckb/billy/issues/197)): through the Durable Object with the scripted model and the fake Telegram API.
@@ -1420,7 +1412,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 
 - Decision [0046](../decisions/archive/0046-annotation-risk-classes.md), issue #287.
 - `test/mcp-catalog.test.ts` checks each rule of the class of an MCP call: the class from each set of annotations; a profile class that raises or lowers it; the class of a profile after a changed pinned definition, which can only raise; each of the marks `send`, `permissionChange`, `payment`, and `deletion`, also when only one argument sets it; a Notion page write that mentions a person or a group, or that sets an id in a page property; a class for one argument value; and the class of each known Notion tool, with the annotations that `control/mcp-flow/fake-notion-tools.ts` takes from the reviewed workspace.
-- `test/unit/stored-allow-rule-entries.test.ts` checks that the Journal still reads the Entries of the removed allow rule, and `test/allow-rule-removal-migration.test.ts` checks that the migration keeps a waiting Pending Approval and drops the rule storage.
+- `test/unit/stored-allow-rule-entries.test.ts` checks that the Journal still reads the Entries of the removed allow rule.
 - `pnpm control mcp-flow` shows on the local Worker a page create and a text insert that run after Auto-review, and a page replace, a comment, and a move to Trash that wait for Approval.
 - The MCP cases of the [Auto-review set](#auto-review-set) did not run on the real model.
 
@@ -1749,7 +1741,7 @@ Decisions [0058](../decisions/archive/0058-choice-proposals.md), [0059](../decis
 
 `test/choice-proposal-runs.test.ts` offers three calls of the fake MCP server with `make_proposal` and checks the second call: an error, a changed live definition, a time limit, and a Server Question each stop the run, and a reset during it (a Restart) makes it `unconfirmed`. The fake server gets no call before the tap, and each sent call one time. The third call is never sent, and the message and the reply Turn name it as not run. A call with a changed definition is not sent. A Server Question sends its buttons.
 
-`test/choice-proposal-migration.test.ts` checks that the migration keeps every stored Pending Approval and that storage refuses a Proposal with no offer. `test/unit/proposal-keyboard.test.ts` checks the button layouts, that a Proposal keeps its own message, that the largest menu fits the Telegram limits with its longest states and status, the names that look like a button of code, the names with a word of two alphabets, that the reason lines of the largest menu fit the Telegram limit, and the Conversation line of an `untrusted` Proposal. `test/unit/open-items.test.ts` checks the Summary line.
+`test/unit/proposal-keyboard.test.ts` checks the button layouts, that a Proposal keeps its own message, that the largest menu fits the Telegram limits with its longest states and status, the names that look like a button of code, the names with a word of two alphabets, that the reason lines of the largest menu fit the Telegram limit, and the Conversation line of an `untrusted` Proposal. `test/unit/open-items.test.ts` checks the Summary line.
 
 - Known limits: the scripted model decides to offer (decision 0058).
 - The real model Eval cases `proposal-*` measure when a real model offers and how it fills the actions (decision [0069](../decisions/archive/0069-short-action-forms.md)).
@@ -1932,7 +1924,6 @@ Decision [0071](../decisions/archive/0071-receipts.md), issues #453 and #456. `t
 - `test/proposals.test.ts` checks a Scheduled Task Turn.
 - `test/mcp-approval.test.ts` and `test/choice-proposals.test.ts` check the reply Turn after an answer.
 - `test/auto-review.test.ts` checks the lines after the fixed line of the refusal limit.
-- The row-position test in `test/conversation-stubs-migration.test.ts` runs through the `receipts` migration.
 
 `pnpm control request --message "keep: buy milk" --message "search web: ferry" --message "change: milk => oat milk" --review refuse --contains "Not done: 1 change to a Note"` shows a refused change on the local Worker: the third reply ends with that line.
 
@@ -1994,7 +1985,7 @@ Issue #515, live test 3.
 - Fix 2: `test/approval-answers.test.ts` holds the model of a running Turn, presses Approve, and checks that the press is answered at once with "Got it, working on it", only once, and that the call runs after the Turn; a closed Approval gets its own notice at once.
 - The control CLI has no slow Turn, so it does not reach this.
 - Fix 3: `test/mcp-calendar-approval-lines.test.ts` and the `mcp-flow` calendar flow check the line `Google Calendar: delete event "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)` with no id, and the id with "code could not read the event name" when the read fails.
-- Fix 4: `test/receipt-cancel.test.ts` and `test/unit/quoted-in-line.test.ts`; `pnpm control request --message "zone: Europe/Warsaw" --message "remind: buy the gift." --message "search web: ferry to Hel" --message "cancel reminder: gift"` ends with "Reminder cancelled: buy the gift, <time>" with no period.
+- Fix 4: `test/receipt-cancel.test.ts`; `pnpm control request --message "zone: Europe/Warsaw" --message "remind: buy the gift." --message "search web: ferry to Hel" --message "cancel reminder: gift"` ends with "Reminder cancelled: buy the gift, <time>" with no period.
 - Fix 5: `test/unit/system-prompt.test.ts` checks the prompt rule.
 - Only a real model run can show that the model follows it; none ran (decision 0037).
 

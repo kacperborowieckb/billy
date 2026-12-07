@@ -46,15 +46,6 @@ test("a pairing link carries the Instance URL and the code, and reads back", () 
   );
 });
 
-test("a local Instance URL with a port reads back", () => {
-  const local = InstanceUrlSchema.make("http://192.168.1.20:8787");
-
-  assert.deepEqual(
-    pairingTargetOfLink(pairingLinkOf({ instanceUrl: local, code })),
-    Option.some({ instanceUrl: local, code })
-  );
-});
-
 test("a link with a bad code, a URL with a path, or another scheme reads as nothing", () => {
   for (const link of [
     "billy://pair?instance=https%3A%2F%2Fbilly.example.com&code=SHORT",

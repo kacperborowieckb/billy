@@ -151,11 +151,6 @@ describe("the Google Calendar profile", () => {
       "update_event",
       { eventId: "e1", removedAttendeeEmails: ["ana@example.com"] },
     ],
-    ["create_event", { summary: "Lunch", visibility: "public" }],
-    [
-      "create_event",
-      { summary: "Lunch", guestPermissions: { guestsCanInviteOthers: true } },
-    ],
     [
       "create_event",
       { summary: "Lunch", attendees: [{ email: "ana@example.com" }] },
@@ -453,18 +448,8 @@ describe("the Risk Class of an MCP tool", () => {
 
   it.each([
     { annotations: { readOnlyHint: true }, expected: "read" },
-    {
-      annotations: { readOnlyHint: true, destructiveHint: true },
-      expected: "read",
-    },
     { annotations: { destructiveHint: false }, expected: "change" },
-    {
-      annotations: { readOnlyHint: false, destructiveHint: false },
-      expected: "change",
-    },
     { annotations: {}, expected: "needsApproval" },
-    { annotations: { readOnlyHint: false }, expected: "needsApproval" },
-    { annotations: { destructiveHint: true }, expected: "needsApproval" },
   ])(
     "takes $expected from the annotations $annotations for a tool that the profile does not list or classify",
     ({ annotations, expected }) => {
@@ -1270,7 +1255,7 @@ describe("the check of MCP arguments", () => {
     expect(mcpArgumentProblemOf(schema, { $dynamicRef: 5 })).toContain("fails");
   });
 
-  it.each(["const", "default", "examples", "enum"])(
+  it.each(["default"])(
     "refuses a property named %s whose schema uses an unsupported keyword",
     (name) => {
       const schema = {

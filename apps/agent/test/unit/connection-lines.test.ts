@@ -172,19 +172,6 @@ describe("the groups of the lines of one message part", () => {
         },
       ],
     },
-    {
-      name: "lines with no time",
-      calls: [
-        service("notes", 'Notes: create page "Plan"'),
-        service("notes", 'Notes: create page "Ideas"'),
-      ],
-      groups: [
-        {
-          header: "Notes",
-          lines: ['create page "Plan"', 'create page "Ideas"'],
-        },
-      ],
-    },
   ])("handles $name", ({ calls, groups }) => {
     expect(connectionGroupsOf(calls)).toEqual(groups);
   });

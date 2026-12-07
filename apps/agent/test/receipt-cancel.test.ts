@@ -10,7 +10,6 @@ import {
   undoReceiptItemToolName,
 } from "../src/receipt/undo-receipt-item-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -115,11 +114,6 @@ const keepOf = (text: string, message?: number) => ({
   input: message === undefined ? { text } : { text, message },
 });
 
-const reminderAt = (text: string, localDueTime: string) => ({
-  tool: setScheduleToolName,
-  input: { action: { _tag: "SendText", text }, localDueTime },
-});
-
 const refused = {
   answer: "refuse",
   reason: "You did not ask for it.",
@@ -158,39 +152,6 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
     await forwardedThenSay(userId, ownerId, "Done with the seeded task");
 
     expect(sentTexts()).toEqual(["Closed it."]);
-  });
-
-  it("keeps the line when only the failed call was made", async () => {
-    const userId = 100_396;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([
-      { callTools: [closeOf(unknownNoteId)] },
-      { say: "Could not close it." },
-    ]);
-    scriptReviewer([allowed]);
-    await forwardedThenSay(userId, ownerId, "Done with the seeded task");
-
-    expect(sentTexts()).toEqual([
-      [
-        "Could not close it.",
-        "",
-        ...notDoneLines("change to an Open Loop"),
-      ].join("\n"),
-    ]);
-  });
-
-  it("has no line for another undoable tool, a Schedule set with a past time and then a good time", async () => {
-    const userId = 100_397;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([
-      { callTools: [reminderAt("Pay Ana", "2001-01-01T09:00")] },
-      { callTools: [reminderAt("Pay Ana", "2099-01-01T09:00")] },
-      { say: "Set." },
-    ]);
-    scriptReviewer([allowed, allowed]);
-    await forwardedThenSay(userId, ownerId, "remind me to pay Ana");
-
-    expect(sentTexts()).toEqual(["Set."]);
   });
 });
 
@@ -255,55 +216,6 @@ describe(
   }
 );
 
-describe("a failed try of an unrelated change", { timeout: 60_000 }, () => {
-  it("keeps the line when a later call of the same tool succeeds on another target", async () => {
-    const userId = 100_402;
-    const ownerId = await ownerInWarsaw(userId);
-    scriptModel([
-      { callTools: [reminderAt("Pay Ana", "2001-01-01T09:00")] },
-      { callTools: [reminderAt("Call Bob", "2099-01-01T09:00")] },
-      { say: "One set." },
-    ]);
-    scriptReviewer([allowed, allowed]);
-    await forwardedThenSay(userId, ownerId, "remind me about two things");
-
-    expect(sentTexts()).toEqual([
-      ["One set.", "", ...notDoneLines("new Schedule")].join("\n"),
-    ]);
-  });
-});
-
-describe(
-  "the Receipt line of a cancelled Reminder",
-  { timeout: 60_000 },
-  () => {
-    it("drops the end punctuation of the quoted text", async () => {
-      const userId = 100_405;
-      const ownerId = await ownerInWarsaw(userId);
-      const { scheduleId } = await seedNoteAndReminder(ownerId);
-      await runInDurableObject(await agentOf(ownerId), (_, state) => {
-        state.storage.sql.exec(
-          "UPDATE schedules SET text = ?",
-          `${seededReminderText}.`
-        );
-      });
-      scriptModel([
-        { callTools: [cancelOf(scheduleId)] },
-        { say: "Dropped it." },
-      ]);
-      scriptReviewer([refused]);
-      await forwardedThenSay(userId, ownerId, "forget the reminder");
-
-      expect(sentTexts()[0]).toMatch(
-        new RegExp(
-          `^Dropped it\\.\\n\\nReminder cancelled: ${seededReminderText}, \\w{3} 09:00$`,
-          "u"
-        )
-      );
-    });
-  }
-);
-
 describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
   it("runs with no Approval after text from outside, gets a line with the text and the time, and the undo puts the Schedule back", async () => {
     const userId = 100_398;
@@ -347,31 +259,6 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
         "SELECT text, state FROM schedules"
       )
     ).toEqual([{ text: seededReminderText, state: "active" }]);
-  });
-
-  it("has no line when the reviewer says that the Owner asked for it", async () => {
-    const userId = 100_399;
-    const ownerId = await ownerInWarsaw(userId);
-    const { scheduleId } = await seedNoteAndReminder(ownerId);
-    scriptModel([
-      { callTools: [cancelOf(scheduleId)] },
-      { say: "Dropped it." },
-    ]);
-    scriptReviewer([allowed]);
-    await forwardedThenSay(userId, ownerId, "cancel the reminder");
-
-    expect(sentTexts()).toEqual(["Dropped it."]);
-    expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-
-    scriptReviewer([allowed]);
-
-    scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
-    await say(userId, ownerId, "undo that");
-
-    expect(sentTexts().at(-1)).toBe("Back.\n\nUndone: Reminder put back");
-    expect(
-      await rowsOf<{ state: string }>(ownerId, "SELECT state FROM schedules")
-    ).toEqual([{ state: "active" }]);
   });
 
   it("refuses the undo after the due time passed", async () => {

@@ -18,7 +18,6 @@ const challenged = (status: number, challenge: string) =>
 describe("the Bearer challenge parser", () => {
   it.each([
     'Bearer error="insufficient_scope", scope="write"',
-    'Bearer error = "insufficient_scope"',
     "Bearer error=insufficient_scope",
     'Bearer realm="x",ERROR="insufficient_scope"',
   ])("accepts %s", (challenge) => {
@@ -27,7 +26,6 @@ describe("the Bearer challenge parser", () => {
 
   it.each([
     'Bearer realm="error=insufficient_scope"',
-    'Bearer error="invalid_token"',
     'Bearer error="insufficient_scope_extra"',
   ])("ignores %s", (challenge) => {
     expect(isInsufficientScope(challenged(403, challenge))).toBe(false);

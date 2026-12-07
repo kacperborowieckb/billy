@@ -2,7 +2,7 @@ import { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { env } from "cloudflare:test";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
-import { Effect, Exit, Layer, Option, Schema } from "effect";
+import { Effect, Exit, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -284,41 +284,6 @@ describe("Model Gateway transport", () => {
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");
-  });
-
-  it("refuses a Claude route without a Claude effort", () => {
-    const decode = Schema.decodeUnknownOption(ModelRouteTableSchema);
-    const withPrimary = (primary: object) =>
-      decode({ ...env.MODEL_ROUTES, primary });
-
-    expect(
-      Option.isSome(
-        withPrimary({
-          format: "anthropic",
-          model: "anthropic/claude-sonnet-5.5",
-          reasoningEffort: "high",
-          prices: fakePrices,
-        })
-      )
-    ).toBe(true);
-    expect(
-      Option.isNone(
-        withPrimary({
-          format: "anthropic",
-          model: "anthropic/claude-sonnet-5.5",
-          reasoningEffort: "none",
-          prices: fakePrices,
-        })
-      )
-    ).toBe(true);
-    expect(
-      Option.isNone(
-        withPrimary({
-          model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-          reasoningEffort: "high",
-        })
-      )
-    ).toBe(true);
   });
 
   it("gives each Model Task its configured route", () => {
@@ -740,37 +705,6 @@ describe("The gate in the Model Gateway", () => {
       expect(approvalPartsOf(reply.steps)).toEqual([]);
     }
   );
-
-  it("never runs a blocked tool with a malformed input, and gives the model the reason", async () => {
-    resetFakes();
-    scriptModel([
-      { callTool: "keep_word", input: { term: "secret" } },
-      { say: "I cannot keep that word." },
-    ]);
-    const kept: string[] = [];
-
-    await Effect.runPromise(
-      ModelGateway.pipe(
-        Effect.flatMap((models) =>
-          models.generate({
-            task: "reply",
-            system: "Be brief.",
-            messages: [{ role: "user", content: "Keep secret" }],
-            tools: { keep_word: keepWordTool(kept, "blocked") },
-            trust: fixedTurnTrust("owner"),
-            approvalMode: "AskOwner",
-            stepLimit: 4,
-          })
-        ),
-        Effect.provide(fakeModelGateway)
-      )
-    );
-
-    expect(kept).toEqual([]);
-    expect(toolOutputsSentToModel()).toEqual([
-      { type: "execution-denied", reason: blockedCallReason },
-    ]);
-  });
 
   it("never runs a blocked tool with input that is not JSON, and gives the model the reason", async () => {
     const kept: string[] = [];

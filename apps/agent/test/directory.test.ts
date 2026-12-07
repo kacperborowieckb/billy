@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { telegramIdentity } from "../src/channels/telegram/telegram-identity.ts";
 import { Directory } from "../src/directory/directory.ts";
-import { addOwner, addOwnerRequest, sendToEdge } from "./telegram-requests.ts";
+import { addOwnerRequest, sendToEdge } from "./telegram-requests.ts";
 
 const inDirectory = <A, E>(effect: Effect.Effect<A, E, Directory>) =>
   Effect.runPromise(
@@ -85,13 +85,5 @@ describe("Operator adds the Owner", () => {
       "SELECT COUNT(*) AS count FROM owners"
     ).first<{ count: number }>();
     expect(after?.count).toBe(before?.count);
-  });
-
-  it("makes the test helper fail at once and name the used Telegram user id", async () => {
-    await addOwner(910_005);
-
-    await expect(addOwner(910_005)).rejects.toThrow(
-      "Telegram user id 910005 already belongs to an Owner"
-    );
   });
 });

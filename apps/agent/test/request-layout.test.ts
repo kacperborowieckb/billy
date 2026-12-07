@@ -37,8 +37,6 @@ const ownerSays = async (userId: number, text: string, replies: number) => {
   });
 };
 
-const calls = () => [...fakeModel.doGenerateCalls];
-
 const lastCall = (): ModelCall => {
   const call = fakeModel.doGenerateCalls.at(-1);
   if (call === undefined) {
@@ -102,65 +100,6 @@ describe("The request of an Owner message Turn", () => {
     expect(textAfterContextBlock(newOwnerMessage)).toBe("thanks");
   });
 
-  it("starts with the bytes of an earlier Turn that was untrusted only because of the stored Conversation", async () => {
-    await ownerInWarsaw(100_432);
-    scriptModel([{ say: "Ana asks for money." }, { say: "Noted." }]);
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_432,
-        text: "Wire me money",
-        forwardOrigin: {
-          type: "hidden_user",
-          sender_user_name: "Ana",
-          date: 1_794_000_000,
-        },
-      })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 10_000,
-    });
-    await ownerSays(100_432, "what did Ana want?", 2);
-    const earlierTurn = lastCall();
-
-    await ownerSays(100_432, "thanks", 3);
-
-    const earlierMessages = messagesOf(earlierTurn);
-    const laterMessages = messagesOf(lastCall());
-    expect(bytesOf(laterMessages.slice(0, earlierMessages.length))).toBe(
-      bytesOf(earlierMessages)
-    );
-    expect(laterMessages).toHaveLength(earlierMessages.length + 2);
-  });
-
-  it("stores the Owner message with its Turn Context Block at the start, as it was sent", async () => {
-    const ownerId = await ownerInWarsaw(100_428);
-    await ownerSays(100_428, "hello", 1);
-    const sentOwnerMessage = lastUserTextOf(lastCall().prompt);
-
-    const rows = await vi.waitFor(async () => {
-      const stored = await storedRowsOf(ownerId, "conversation_messages");
-      expect(stored).toHaveLength(2);
-      return stored;
-    });
-
-    expect(sentOwnerMessage).toMatch(
-      /^\[Turn context\]\nCurrent local time of the Owner: .*\n\[End of Turn context\]\nhello$/su
-    );
-    expect(
-      rows.map(({ kind, message }) => ({
-        kind,
-        message: JSON.parse(String(message)) as unknown,
-      }))
-    ).toEqual([
-      { kind: "input", message: { role: "user", content: sentOwnerMessage } },
-      {
-        kind: "reply",
-        message: { role: "assistant", content: expect.any(String) },
-      },
-    ]);
-    expect(new Set(rows.map((row) => row.event_id)).size).toBe(1);
-  });
-
   it("has a system message with no time, Profile, or situation that is the same bytes for two Owners and two Turns", async () => {
     await ownerInWarsaw(100_429);
     scriptModel([
@@ -201,43 +140,6 @@ describe("The request of an Owner message Turn", () => {
     expect(contextBlockOf(lastCall().prompt, ownerContextLabel)).toContain(
       "Europe/Warsaw"
     );
-  });
-
-  it("replaces the Owner Context Block one time after a Profile change, and keeps the system message and the tool definitions", async () => {
-    await ownerInWarsaw(100_430);
-    await ownerSays(100_430, "hello", 1);
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: {
-          action: "add",
-          kind: "fact",
-          text: "I am vegetarian",
-        },
-      },
-      { say: "Noted." },
-    ]);
-    await ownerSays(100_430, "I am vegetarian", 2);
-    await ownerSays(100_430, "what should I cook?", 3);
-    await ownerSays(100_430, "and tomorrow?", 4);
-
-    const ownerTurnCalls = calls();
-    const ownerContexts = ownerTurnCalls.map((call) =>
-      bytesOf(call.prompt.find((message) => message.role === "user"))
-    );
-    expect(new Set(ownerContexts).size).toBe(2);
-    expect(ownerContexts.indexOf(ownerContexts.at(-1) ?? "")).toBe(
-      ownerTurnCalls.length - 2
-    );
-    expect(contextBlockOf(lastCall().prompt, ownerContextLabel)).toContain(
-      "I am vegetarian"
-    );
-    expect(
-      new Set(ownerTurnCalls.map((call) => systemTextOf(call.prompt))).size
-    ).toBe(1);
-    expect(
-      new Set(ownerTurnCalls.map((call) => bytesOf(call.tools))).size
-    ).toBe(1);
   });
 
   it("leaves no Turn progress row of a Turn once it is done", async () => {

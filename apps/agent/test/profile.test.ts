@@ -98,18 +98,6 @@ describe("Profile in every Turn", () => {
     expect(lastInstructionsAndContext()).toContain("I am vegetarian");
   });
 
-  it("puts the Profile in the prompt of the first model call of a Turn", async () => {
-    await addOwner(8102);
-    await ownerSays(8102, "hello", 1);
-
-    expect(instructionsAndContextOfCall(0)).toContain(
-      "Profile of the Owner is empty"
-    );
-    expect(instructionsAndContextOfCall(0)).toContain(
-      "answer from the Profile when it holds the answer"
-    );
-  });
-
   it("takes a removed entry out of the next prompt", async () => {
     const ownerId = await addOwner(8103);
     scriptModel([

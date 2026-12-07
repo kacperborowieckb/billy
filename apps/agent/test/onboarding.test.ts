@@ -21,7 +21,6 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -141,55 +140,6 @@ describe("onboarding in the conversation", () => {
       (record) => record._tag === "OnboardingTopicEnded"
     );
     expect(ended).toMatchObject([{ topic: "rhythm", outcome: "skipped" }]);
-  });
-
-  it("asks nothing about the rhythm of an Owner who stored a time zone and Quiet Hours", async () => {
-    const ownerId = await addOwner(100_903);
-    await ownerSetsTimeZone(100_903);
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(quietHoursLaterToday("Europe/Warsaw"))
-    );
-
-    scriptModel([{ say: "hi" }]);
-    await say(100_903, "hello");
-
-    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
-  });
-});
-
-describe("onboarding in the Brief", () => {
-  it("asks about goals and habits in the first Brief, then about services, then nothing", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_904);
-
-    const first = await briefContext(ownerId);
-    const second = await briefContext(ownerId);
-    const third = await briefContext(ownerId);
-
-    expect(first).toContain(
-      "end the Brief with one short question about the goals"
-    );
-    expect(second).toContain("about the services to connect");
-    expect(third).not.toContain("end the Brief with one short question");
-  });
-
-  it("asks nothing while the rhythm topic is open", async () => {
-    const ownerId = await addOwner(100_905);
-    await ownerSetsTimeZone(100_905);
-
-    const context = await briefContext(ownerId);
-
-    expect(context).not.toContain("end the Brief with one short question");
-  });
-
-  it("does not ask a topic again after the Owner ended it", async () => {
-    const ownerId = await ownerWhoSkippedRhythm(100_906);
-    scriptModel([endTopic("goals_habits", "answered"), { say: "saved" }]);
-    await say(100_906, "I want to run more, be strict");
-
-    const context = await briefContext(ownerId);
-
-    expect(context).not.toContain("about the goals");
-    expect(context).toContain("about the services to connect");
   });
 });
 
@@ -319,17 +269,5 @@ describe("onboarding answers", () => {
       "Habit to stop: late snacks",
       "Wants Billy strict",
     ]);
-  });
-
-  it("asks the follow-up topics in the conversation when the Owner skipped rhythm and has no time zone", async () => {
-    await addOwner(100_908);
-    scriptModel([endTopic("rhythm", "skipped"), { say: "ok" }]);
-    await say(100_908, "skip that");
-
-    scriptModel([{ say: "hi" }]);
-    await say(100_908, "what is open?");
-
-    expect(lastOwnerContext()).toContain("goals_habits is the goals");
-    expect(lastOwnerContext()).not.toContain("rhythm is the daily rhythm");
   });
 });

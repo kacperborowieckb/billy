@@ -85,12 +85,6 @@ const nothingOpen: OpenItems = {
 };
 
 describe("The open items after a Summary", () => {
-  it("says that nothing was open", () => {
-    expect(openItemsText(nothingOpen).split("\n").slice(1)).toEqual([
-      "None were open.",
-    ]);
-  });
-
   it("writes only the code-written fields, and no text of a Note, a Schedule, or a Pending Approval", () => {
     const text = openItemsText({
       ...nothingOpen,

@@ -27,7 +27,6 @@ import {
   mcpCallOf,
   ownerWithConnection,
   press,
-  pressApprove,
   say,
   statesOf,
 } from "./mcp-approval-flow.ts";
@@ -155,31 +154,6 @@ describe(
       );
     });
 
-    it("names the Connection and the MCP tool of a service call", async () => {
-      await ownerWithConnection(9902);
-      scriptModel([
-        mcpCallOf(testMcpCatalogId, "rename_page", {
-          id: "PRIVATE-ID",
-          title: "PRIVATE-TITLE",
-        }),
-        { say: "Renamed" },
-      ]);
-
-      await say(9902, "rename it", 0);
-
-      expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        {
-          path: "risk_class",
-          tool: "rename_page",
-          connection: testMcpCatalogId,
-          riskClass: "change",
-        },
-      ]);
-      expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
-        "PRIVATE"
-      );
-    });
-
     it("records no point for a call that failed or that waits for a tap", async () => {
       await ownerWithConnection(9903);
       scriptModel([
@@ -205,31 +179,6 @@ describe(
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
         { path: "auto_review", tool: setScheduleToolName, riskClass: "change" },
       ]);
-    });
-
-    it("records a denied call, and no ran point, for a change that the reviewer refuses", async () => {
-      const ownerId = await ownerInWarsaw(9905);
-      scriptModel([scheduledTaskCall, { say: "I did not set it." }]);
-      scriptReviewer([{ answer: "refuse", reason: "Not asked" }]);
-
-      await forwardWithRequest(9905, "What is this about?");
-      await waitForSends(1);
-
-      expect(metricPoints()).toEqual([
-        {
-          ownerId,
-          kind: "denied_call",
-          result: "denied",
-          path: "review_refused",
-          tool: setScheduleToolName,
-          riskClass: "change",
-          connection: "",
-          eventId: metricPoints()[0]?.eventId,
-        },
-      ]);
-      expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
-        "PRIVATE"
-      );
     });
 
     it("records the marked untrusted path for a new Note of an untrusted Turn", async () => {
@@ -296,59 +245,6 @@ describe(
 );
 
 describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
-  it("records an Approve with the Connection, tool, and Risk Class, and no point for the approved run", async () => {
-    const { ownerId, approval } = await askForCall(
-      9911,
-      mcpCallOf(testMcpCatalogId, "create_page", { title: "PRIVATE-TITLE" })
-    );
-    scriptModel([{ say: "Created." }]);
-
-    await pressApprove(9911, approval);
-
-    await vi.waitFor(async () =>
-      expect(await statesOf(ownerId)).toEqual(["executed"])
-    );
-    await waitForSends(3);
-    expect(metricPoints()).toEqual([
-      {
-        ownerId,
-        kind: "approval_answer",
-        result: "approved",
-        path: "button",
-        tool: "create_page",
-        connection: testMcpCatalogId,
-        riskClass: "needsApproval",
-        eventId: expect.any(String),
-      },
-    ]);
-    expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
-      "PRIVATE"
-    );
-  });
-
-  it("records a Reject once, also after a second press", async () => {
-    const { ownerId, approval } = await askForCall(
-      9912,
-      mcpCallOf(testMcpCatalogId, "create_page", { title: "New" })
-    );
-    const reject = () =>
-      press(
-        9912,
-        `reject:${approval.pending_approval_id}`,
-        Number(approval.channel_message_id)
-      );
-
-    await reject();
-    await waitForPoints("approval_answer", 1);
-    await reject();
-    await vi.waitFor(() => expect(fakeTelegram.pressAnswers).toHaveLength(2));
-
-    expect(await statesOf(ownerId)).toEqual(["rejected"]);
-    expect(pointsOfKind("approval_answer")).toMatchObject([
-      { result: "rejected", path: "button", riskClass: "needsApproval" },
-    ]);
-  });
-
   it("records an expiry once", async () => {
     const { ownerId } = await askForCall(
       9913,

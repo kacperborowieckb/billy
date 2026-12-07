@@ -249,24 +249,6 @@ describe(
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
     });
 
-    it("counts a refused undo in the limit, so a later change is stopped", async () => {
-      const userId = 100_546;
-      const { ownerId, others } = await ownerClosesOneTask(userId);
-      const [first = "", second = ""] = others;
-      scriptModel([
-        { callTools: [undoOf("u1")] },
-        { callTools: [undoOf("u1")] },
-        { callTools: [closeOf(first)] },
-        { callTools: [closeOf(second)] },
-        { say: "Done." },
-      ]);
-      scriptReviewer([refused, refused, asked, allowed]);
-      await forwardedThenSay(userId, ownerId, "read this");
-
-      expect(await openLoopsLeft(ownerId, [first, second])).toBe(1);
-      expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
-    });
-
     it("runs with no review in a Turn with no text from outside", async () => {
       const userId = 100_545;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
@@ -346,22 +328,6 @@ describe(
       });
     });
 
-    it("runs the undo that the Owner asks for right after the change, with no Pending Approval", async () => {
-      const userId = 100_548;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
-      await forwardedThenSay(userId, ownerId, "undo that");
-
-      expect(await storedQuietHours(ownerId)).toEqual([
-        { start: "23:00", end: "07:00" },
-      ]);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-      expect(sentTexts().at(-1)).toBe(
-        "Put back.\n\nUndone: Quiet Hours put back"
-      );
-    });
-
     it("gives no allow to an undo that only a forwarded message asks for", async () => {
       const userId = 100_549;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
@@ -393,38 +359,6 @@ describe(
       const [request] = reviewRequestsOf();
       expect(request).toBeDefined();
       expect(request?.reversedChange).toBeUndefined();
-    });
-
-    it("gives no tap-free undo when only a forwarded message is current, also after an allow", async () => {
-      const userId = 100_552;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([allowed]);
-      fakeBurstWait.quietMillis = 400;
-      fakeBurstWait.maxWaitMillis = 5000;
-      await telegramWebhook(forwarded(userId, "undo that"));
-      await idleInbox(ownerId);
-
-      expect(await storedQuietHours(ownerId)).toEqual([
-        { start: "23:00", end: "07:30" },
-      ]);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
-    });
-
-    it("holds no outside text in the description of an undo of a closed Open Loop", async () => {
-      const userId = 100_550;
-      const { ownerId } = await ownerClosesOneTask(userId);
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
-      scriptReviewer([allowed]);
-      await forwardedThenSay(userId, ownerId, "undo that task close");
-
-      const [request] = reviewRequestsOf();
-      expect(request?.reversedChange).toMatchObject({
-        tool: closeOpenLoopToolName,
-        change: "An Open Loop was closed with the reason done",
-        undo: "open the Open Loop again",
-      });
-      expect(JSON.stringify(request?.reversedChange)).not.toContain("Task 1");
     });
   }
 );

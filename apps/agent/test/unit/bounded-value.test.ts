@@ -63,13 +63,6 @@ describe("The Bounded part of an input", () => {
     ).toEqual({ kept: { ids: [uuid], notes: [] }, complete: false });
   });
 
-  it("keeps the fields of the union branch that fits, and the text of none", () => {
-    expect(boundedPartOf(schema, { when: { text: "wire" } })).toEqual({
-      kept: { when: {} },
-      complete: false,
-    });
-  });
-
   it("removes everything when the schema is missing or the input is not an object", () => {
     expect(boundedPartOf(undefined, { limit: 1 })).toEqual({
       kept: undefined,

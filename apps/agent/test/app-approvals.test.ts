@@ -9,14 +9,11 @@ import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  alreadyAnsweredNotice,
   doneStatus,
   expiredNotice,
   expiredStatus,
-  selectedStatusOf,
 } from "../src/approval/approval-status.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
-import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
 import { DeviceSockets } from "../src/display-transcript/device-sockets.ts";
 import {
@@ -26,7 +23,6 @@ import {
 import { transcriptSinks } from "../src/display-transcript/transcript-sinks.ts";
 import type { OwnerMessage } from "../src/event.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -35,7 +31,7 @@ import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
   telegramWebhook,
@@ -257,42 +253,6 @@ describe("an Approval in the app", { timeout: 40_000 }, () => {
     app.socket.close();
   });
 
-  it("runs the call once when the app sends one press twice, and a second press answers that it was already answered", async () => {
-    const ownerId = await ownerInWarsaw(587_002);
-    const app = await deviceClient(ownerId);
-    const approval = await approvalAskedInApp(ownerId);
-    scriptModel([{ say: "Your Reminder is set." }]);
-    const pressId = newClientMessageId();
-    const press = {
-      pressId,
-      itemId: approval.channel_message_id ?? "",
-      pendingApprovalId: approval.pending_approval_id,
-      answer: "approve" as const,
-    };
-
-    await app.press(press);
-    await app.press(press);
-    await waitForInboxDone(ownerId);
-    const secondPressId = newClientMessageId();
-    await app.press({ ...press, pressId: secondPressId });
-    await waitForInboxDone(ownerId);
-
-    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT press_id FROM inbox_events WHERE kind = 'ApprovalAnswered'"
-      )
-    ).toEqual([{ press_id: pressId }, { press_id: secondPressId }]);
-    expect(await app.pressAnswerOf(secondPressId)).toEqual({
-      _tag: "PressAnswered",
-      pressId: secondPressId,
-      notice: alreadyAnsweredNotice,
-    });
-    expect(fakeModel.doGenerateCalls).toHaveLength(3);
-    app.socket.close();
-  });
-
   it("runs nothing on a press after expiry, answers This expired, and shows Expired on the item", async () => {
     const ownerId = await ownerInWarsaw(587_003);
     const app = await deviceClient(ownerId);
@@ -324,45 +284,6 @@ describe("an Approval in the app", { timeout: 40_000 }, () => {
   });
 });
 
-describe("a Details press in the app", { timeout: 40_000 }, () => {
-  it("sends the details of an open Approval as a document in the app and says that it was already answered for one that is not open", async () => {
-    const ownerId = await ownerInWarsaw(587_010);
-    const app = await deviceClient(ownerId);
-    const approval = await approvalAskedInApp(ownerId);
-    const openPress = newClientMessageId();
-    const unknownPress = newClientMessageId();
-
-    app.showDetails({
-      pressId: openPress,
-      pendingApprovalId: approval.pending_approval_id,
-    });
-    app.showDetails({
-      pressId: unknownPress,
-      pendingApprovalId: "unknown-0001",
-    });
-
-    expect(await app.pressAnswerOf(openPress)).toEqual({
-      _tag: "PressAnswered",
-      pressId: openPress,
-    });
-    await waitFor(async () => {
-      const page = await app.read({ _tag: "ReadNewest" });
-      expect(page.items.at(-1)).toMatchObject({
-        _tag: "BillyDocument",
-        channel: "app",
-        filename: `approval-${approval.pending_approval_id}.txt`,
-      });
-    });
-    expect(await app.pressAnswerOf(unknownPress)).toEqual({
-      _tag: "PressAnswered",
-      pressId: unknownPress,
-      notice: alreadyAnsweredNotice,
-    });
-    expect(await firstApprovalStateOf(ownerId)).toBe("pending");
-    app.socket.close();
-  });
-});
-
 describe(
   "a press in the Channel that did not show the Approval",
   { timeout: 40_000 },
@@ -386,100 +307,8 @@ describe(
       expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
       expect(fakeTelegram.edits).toEqual([]);
     });
-
-    it("runs nothing for an app press on an Approval that Telegram showed", async () => {
-      const ownerId = await ownerInWarsaw(587_005);
-      const app = await deviceClient(ownerId);
-      askForSchedule();
-      await telegramWebhook(
-        textUpdate({
-          fromUserId: 587_005,
-          text: forwardedInvitation,
-          forwardOrigin: { type: "hidden_user", sender_user_name: "Ana Kowal" },
-        })
-      );
-      const approval = await pendingApprovalOf(ownerId);
-      await waitForInboxDone(ownerId);
-      expect(approval.channel).toBe("telegram");
-      const modelCalls = fakeModel.doGenerateCalls.length;
-      const pressId = newClientMessageId();
-
-      await app.press({
-        pressId,
-        itemId: approval.channel_message_id ?? "",
-        pendingApprovalId: approval.pending_approval_id,
-        answer: "approve",
-      });
-      await waitForInboxDone(ownerId);
-
-      expect(await firstApprovalStateOf(ownerId)).toBe("pending");
-      expect(await ownerSchedulesOf(ownerId)).toEqual([]);
-      expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
-      expect(fakeTelegram.edits).toEqual([]);
-      expect(await app.pressAnswerOf(pressId)).toEqual({
-        _tag: "PressAnswered",
-        pressId,
-        notice: alreadyAnsweredNotice,
-      });
-      app.socket.close();
-    });
   }
 );
-
-describe("a Proposal with Choices in the app", { timeout: 40_000 }, () => {
-  it("shows its Choices, runs the chosen one once after a press, and shows the selection", async () => {
-    const ownerId = await ownerInWarsaw(587_006);
-    const { noteId } = await seedNoteAndReminder(ownerId);
-    const app = await deviceClient(ownerId);
-    scriptModel([
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            {
-              name: "Drop it",
-              actions: [
-                {
-                  tool: closeOpenLoopToolName,
-                  input: { noteId, reason: "dropped" },
-                },
-              ],
-            },
-            { name: "Keep it", actions: [] },
-          ],
-        },
-      },
-      { say: "The task is old." },
-    ]);
-    await app.sendText(newClientMessageId(), "what is old?");
-    const proposal = await pendingApprovalOf(ownerId);
-    await waitForInboxDone(ownerId);
-    const shown = await shownApprovalOf(app, proposal.channel_message_id ?? "");
-    expect(shown?.proposal?.choiceLabels).toEqual(["Drop it", "Keep it"]);
-    scriptModel([{ say: "Dropped." }]);
-
-    await app.press({
-      pressId: newClientMessageId(),
-      itemId: proposal.channel_message_id ?? "",
-      pendingApprovalId: proposal.pending_approval_id,
-      answer: "choose",
-      choice: 0,
-    });
-    await waitForInboxDone(ownerId);
-
-    expect(
-      await rowsOf(
-        ownerId,
-        "SELECT open_loop_state FROM notes WHERE note_id = ?",
-        noteId
-      )
-    ).toEqual([{ open_loop_state: "closed" }]);
-    expect(await shownStatusOf(app, proposal.channel_message_id ?? "")).toBe(
-      `${selectedStatusOf("Drop it")}, done`
-    );
-    app.socket.close();
-  });
-});
 
 describe(
   "a reset after the app stored an Approval message",

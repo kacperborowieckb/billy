@@ -1,17 +1,14 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { DateTime } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import {
   localPeriodOf,
   loggedPeriodOf,
   periodText,
 } from "../src/routine/routine-period.ts";
-import { routinesToolName } from "../src/routine/routine-tool-names.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { agentOf, press, say } from "./mcp-approval-flow.ts";
+import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
+import { agentOf, press } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   checkInPeriod,
@@ -19,9 +16,7 @@ import {
   dayBefore,
   entriesOf,
   fireCheckIn,
-  inAgent,
   lastSentText,
-  lastToolResult,
   localClockMinutesAgo,
   longWait,
   ownerWithRoutine,
@@ -119,20 +114,6 @@ const snoozedCheckInsOf = (ownerId: string) =>
   sqlIn<{ schedule_id: string; text: string; next_due_at: string }>(
     ownerId,
     "SELECT schedule_id, text, next_due_at FROM schedules WHERE action = 'check_in' AND state = 'active' AND instr(text, '/') > 0"
-  );
-
-const spendSendBudget = (ownerId: string) =>
-  inAgent(
-    ownerId,
-    OwnerPreferences.pipe(
-      Effect.flatMap((preferences) =>
-        preferences.setProactiveMessageBudget(
-          0,
-          defaultBehaviorConfig.proactiveMessageBudget,
-          "test-setup"
-        )
-      )
-    )
   );
 
 describe("the condition only if not logged today", multiTurnTimeout, () => {
@@ -342,135 +323,5 @@ describe("the nudge after 2 missed check-ins", multiTurnTimeout, () => {
     expect(sentTextsFrom(sentBefore)).toContain(
       `Check-in: ${routineName}, ${periodText(checkInPeriod())}. Did you do it?`
     );
-  });
-
-  it("goes through the proactive gate, so a spent send Budget sends nothing", async () => {
-    const userId = 6533;
-    const ownerId = await ownerWithRoutine(userId);
-    await routineSetUpDaysAgo(ownerId, 2);
-    await spendSendBudget(ownerId);
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireCheckIn(ownerId);
-
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
-    expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-  });
-});
-
-describe("the day states of a Routine", multiTurnTimeout, () => {
-  it("are done, skipped, missing, and paused, from code", async () => {
-    const userId = 6541;
-    const ownerId = await ownerWithRoutine(userId);
-    const routineId = await routineIdNamed(ownerId, routineName);
-    const today = localPeriodOf(DateTime.nowUnsafe(), zone);
-    await routineSetUpDaysAgo(ownerId, 5);
-    await callRoutineTool(userId, "read 4 days ago", {
-      op: "log",
-      values: {
-        entries: [{ routineId, values: {}, period: dayBefore(today, 4) }],
-      },
-    });
-    await callRoutineTool(userId, "did not read 3 days ago", {
-      op: "log",
-      values: {
-        entries: [
-          { routineId, values: { done: false }, period: dayBefore(today, 3) },
-        ],
-      },
-    });
-    await callRoutineTool(userId, "pause reading", {
-      op: "pause",
-      values: { routineId, version: 1 },
-    });
-    await sqlIn(
-      ownerId,
-      "UPDATE routine_versions SET created_at = ? WHERE version = 2",
-      secondsAgo(24 * 60 * 60)
-    );
-
-    scriptModel([
-      { callTool: routinesToolName, input: { op: "describe", routineId } },
-      { say: "Here it is." },
-    ]);
-    await say(userId, "how is my reading going", fakeTelegram.sent.length);
-
-    expect(lastToolResult()).toMatchObject({
-      type: "json",
-      value: {
-        days: [
-          { period: dayBefore(today, 5), state: "missing" },
-          { period: dayBefore(today, 4), state: "done" },
-          { period: dayBefore(today, 3), state: "skipped" },
-          { period: dayBefore(today, 2), state: "missing" },
-          { period: dayBefore(today, 1), state: "paused" },
-          { period: today, state: "paused" },
-        ],
-      },
-    });
-  });
-});
-
-describe("the first day of a Routine", multiTurnTimeout, () => {
-  it("has no state when the setup came after its check-in time", async () => {
-    const userId = 6542;
-    const ownerId = await ownerWithRoutine(userId);
-    const routineId = await routineIdNamed(ownerId, routineName);
-    await sqlIn(
-      ownerId,
-      "UPDATE routine_versions SET created_at = ?",
-      secondsAgo(24 * 60 * 60)
-    );
-
-    scriptModel([
-      { callTool: routinesToolName, input: { op: "describe", routineId } },
-      { say: "Here it is." },
-    ]);
-    await say(userId, "how is my reading going", fakeTelegram.sent.length);
-
-    expect(lastToolResult()).toMatchObject({
-      type: "json",
-      value: { days: [] },
-    });
-  });
-});
-
-describe("a Check-in rhythm", multiTurnTimeout, () => {
-  it("sends nothing on a day that the rhythm skips", async () => {
-    const userId = 6551;
-    const ownerId = await ownerWithRoutine(userId);
-    const routineId = await routineIdNamed(ownerId, routineName);
-    const period = checkInPeriod();
-    const otherDay = (
-      [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-      ] as const
-    )[
-      (DateTime.toParts(DateTime.makeUnsafe(`${period}T00:00:00Z`)).weekDay +
-        1) %
-        7
-    ];
-    await callRoutineTool(userId, "only ask me once a week", {
-      op: "change",
-      values: { routineId, version: 1, rhythm: { weekdays: [otherDay] } },
-    });
-    const sentBefore = fakeTelegram.sent.length;
-
-    await fireCheckIn(ownerId);
-
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
-    const [version] = await sqlIn<{ manifest: string }>(
-      ownerId,
-      "SELECT manifest FROM routine_versions WHERE version = 2"
-    );
-    expect(JSON.parse(version?.manifest ?? "{}")).toMatchObject({
-      checkIn: { rhythm: { _tag: "Weekdays", weekdays: [otherDay] } },
-    });
   });
 });

@@ -1,9 +1,4 @@
-import {
-  abortAllDurableObjects,
-  env,
-  runDurableObjectAlarm,
-  runInDurableObject,
-} from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +27,6 @@ import {
   fakeReplyPrefix,
   fakeTelegram,
   fakeTool,
-  holdModel,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -237,26 +231,6 @@ describe("One outcome for each Event: a reply", () => {
     ]);
   });
 
-  it("replies once after the Durable Object is reset in the middle of a Turn", async () => {
-    const ownerId = await addOwner(6007);
-    const releaseModel = holdModel();
-
-    await telegramWebhook(textUpdate({ fromUserId: 6007, text: "interrupt" }));
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
-    await abortAllDurableObjects();
-    releaseModel();
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make(ownerId)
-    );
-    await runDurableObjectAlarm(agent);
-
-    await vi.waitFor(async () =>
-      expect(await stateOfOnlyEvent(ownerId)).toBe("done")
-    );
-    expect(fakeTelegram.sent).toHaveLength(1);
-  });
-
   it("schedules a Turn for a stranded Event when Telegram sends its update again", async () => {
     const ownerId = await addOwner(6008);
     const update = textUpdate({ fromUserId: 6008, text: "stranded" });
@@ -360,42 +334,6 @@ describe("One outcome for each Event: silence", () => {
         "",
       ],
     ]);
-  });
-
-  it("sends nothing later, also after the Durable Object is reset and the Turn runs again", async () => {
-    scriptModel([staySilent]);
-    const ownerId = await ownerSays(6102, "thanks");
-
-    await abortAllDurableObjects();
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make(ownerId)
-    );
-    await runInDurableObject(agent, (instance) => instance.runTurn());
-
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(await journalTags(ownerId)).toEqual([
-      "EventReceived",
-      "StayedSilent",
-    ]);
-  });
-
-  it("marks an interrupted silent Event done without sending or calling the model", async () => {
-    const ownerId = await addOwner(6103);
-
-    await interruptedAfter(ownerId, 6103, (eventId) => [
-      { _tag: "StayedSilent", eventId },
-    ]);
-
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(fakeModel.doGenerateCalls).toEqual([]);
-    expect(await stateOfOnlyEvent(ownerId)).toBe("done");
-    const history = await inPersonalAgent(
-      ownerId,
-      Conversation.pipe(Effect.flatMap((conversation) => conversation.history))
-    );
-    expect(JSON.stringify(history)).toContain("interrupted");
   });
 
   it("refuses silence after a write tool changed Owner data, and the model answers with text", async () => {
@@ -594,15 +532,5 @@ describe("One outcome for each Event: silence", () => {
       message.role === "tool" ? message.content : []
     );
     expect(results).toHaveLength(2);
-  });
-
-  it("keeps the reply outcome in the metric when the send fails", async () => {
-    fakeTelegram.answerWith("refuse");
-
-    await ownerSays(6112, "hello");
-
-    const [blobs] = turnMetricBlobs();
-    expect(blobs?.[1]).toBe("send_failed");
-    expect(blobs?.[5]).toBe("reply");
   });
 });

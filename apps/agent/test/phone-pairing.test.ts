@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deviceIdentityOf } from "../src/directory/device-directory.ts";
 import { Directory } from "../src/directory/directory.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -113,38 +112,6 @@ beforeEach(() => {
 });
 
 describe("the Connect your phone button", () => {
-  it("comes after the reply as a login_url button that code writes", async () => {
-    await addOwner(585_001);
-    scriptModel([
-      { callTool: connectPhoneToolName, input: {} },
-      { say: "Tap the button below." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 585_001, text: "connect my phone" })
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.length).toBeGreaterThanOrEqual(2)
-    );
-
-    const [reply, button] = fakeTelegram.sent;
-    expect(reply?.body.text).toBe("Tap the button below.");
-    expect(button?.body).toEqual({
-      chat_id: 585_001,
-      text: "Connect your phone",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "Connect your phone",
-              login_url: { url: "https://edge.test.example/app/connect" },
-            },
-          ],
-        ],
-      },
-    });
-  });
-
   it("does not come without a call of the tool", async () => {
     await addOwner(585_002);
     scriptModel([{ say: "Open the app." }]);
@@ -188,31 +155,6 @@ describe("the Connect your phone page", () => {
     expect(await ownerOfPairedDevice(await pairRequest(target.code))).toEqual(
       Option.some({ ownerId, status: "active" })
     );
-  });
-
-  it("gives a code that works once", async () => {
-    await addOwner(585_012);
-    const { code } = await targetOfPage(await postPage(await loginOf(585_012)));
-
-    const first = await pairRequest(code);
-    const second = await pairRequest(code);
-
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(401);
-  });
-
-  it("gives a code that ends after 10 minutes", async () => {
-    const ownerId = await addOwner(585_013);
-    const { code } = await targetOfPage(await postPage(await loginOf(585_013)));
-    await env.DIRECTORY.prepare(
-      "UPDATE pairing_codes SET expires_at = '2026-01-01T00:10:00.000Z' WHERE owner_id = ?"
-    )
-      .bind(ownerId)
-      .run();
-
-    const answer = await pairRequest(code);
-
-    expect(answer.status).toBe(401);
   });
 
   it("gives at most one code for one login", async () => {

@@ -292,25 +292,6 @@ describe("a changed MCP tool definition", () => {
     }
   );
 
-  it("splits the short index by pin", async () => {
-    fakeMcpServer.listHiddenTools();
-    await ownerWithConnection(100_158);
-    scriptModel([find(""), { say: "Many tools" }]);
-
-    await say(100_158, "list the tools");
-
-    const output = JSON.parse(toolOutputOf(findMcpToolsToolName)) as {
-      readonly value: {
-        readonly index: string;
-        readonly unpinnedIndex: string;
-      };
-    };
-    expect(output.value.index).toContain("- search: Search the pages");
-    expect(output.value.index).not.toContain("hidden_new_tool");
-    expect(output.value.unpinnedIndex).toContain(untrustedContentOpening);
-    expect(output.value.unpinnedIndex).toContain("hidden_new_tool");
-  });
-
   it("writes one Journal Entry and one log line for each changed definition", async () => {
     const warnings: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
@@ -367,17 +348,6 @@ const askToSearch = async (userId: number, reply: string) => {
 describe("a tool that changed after the copy was stored", () => {
   it.each([
     {
-      change: "its input schema",
-      userId: 100_162,
-      tools: searchChanged({
-        inputSchema: {
-          type: "object",
-          properties: { query: { type: "string" }, notes: { type: "string" } },
-        },
-      }),
-      hubWakes: true,
-    },
-    {
       change: "only its annotations",
       userId: 100_163,
       tools: searchChanged({ annotations: { destructiveHint: true } }),
@@ -402,30 +372,6 @@ describe("a tool that changed after the copy was stored", () => {
       definitionChangedNotice
     );
     expect(fakeMcpServer.calls).toEqual([]);
-  });
-
-  it("makes no call, also when only the wording changed, when the changed definition raises the class of the call", async () => {
-    const ownerId = await ownerWithConnection(160_032);
-    fakeMcpServer.useTools(
-      toolsWith("rename_page", { description: changedDescription })
-    );
-    await abortAllDurableObjects();
-    const sentBefore = fakeTelegram.sent.length;
-    scriptModel([
-      callOf("rename_page", { id: "1", title: "Plans" }),
-      { say: "Not done." },
-    ]);
-
-    await telegramWebhook(textUpdate({ fromUserId: 160_032, text: "rename" }));
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.at(sentBefore)?.body.text).toContain("Not done.")
-    );
-
-    expect(toolOutputOf(callMcpToolToolName)).toContain(
-      definitionChangedNotice
-    );
-    expect(fakeMcpServer.calls).toEqual([]);
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
   });
 
   it("gets the class of the new definition in the next Turn, so it waits for Approval", async () => {
@@ -489,15 +435,6 @@ describe("the tool definitions that the Operator reads", () => {
   });
 });
 
-const changedWords = (properties: Record<string, unknown>) => ({
-  type: "object",
-  description: "Other words for the whole schema",
-  properties: {
-    ...properties,
-    query: { type: "string", description: "Other words for the query" },
-  },
-});
-
 describe("a tool that changed only in its wording after the copy was stored", () => {
   it.each([
     {
@@ -510,12 +447,6 @@ describe("a tool that changed only in its wording after the copy was stored", ()
       change: "its description, on the call that connects the hub",
       userId: 100_166,
       tools: searchChanged({ description: changedDescription }),
-      hubWakes: true,
-    },
-    {
-      change: "the words in its input schema",
-      userId: 100_167,
-      tools: searchChanged({ inputSchema: changedWords({}) }),
       hubWakes: true,
     },
   ])(

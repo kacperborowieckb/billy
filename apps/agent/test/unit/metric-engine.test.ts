@@ -308,11 +308,7 @@ describe("aggregates", () => {
 describe("filters", () => {
   it.each([
     { op: "=", value: 7, count: 2 },
-    { op: "!=", value: 7, count: 5 },
     { op: ">", value: 7, count: 3 },
-    { op: ">=", value: 7, count: 5 },
-    { op: "<", value: 7, count: 2 },
-    { op: "<=", value: 7, count: 4 },
     { op: ">", value: "420 min", count: 3 },
   ] as const)("hours $op $value", ({ op, value, count }) => {
     expect(

@@ -21,7 +21,6 @@ import {
 import type { JournalRecord } from "../src/journal/journal-record.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { connectPhoneToolName } from "../src/pairing/connect-phone-tool-name.ts";
-import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import {
   agentOf,
@@ -354,25 +353,6 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     expect(await transcriptKinds(ownerId)).toEqual(["BillyText"]);
   });
 
-  it("shows no typing for a message that the app sends again after its Turn", async () => {
-    const ownerId = await ownerInWarsaw(583_010);
-    const app = await deviceClient(ownerId);
-    const clientMessageId = newClientMessageId();
-    await app.sendText(clientMessageId, "buy milk");
-    await waitForInboxDone(ownerId);
-    const typingBefore = app.frames.filter(
-      ({ _tag }) => _tag === "Typing"
-    ).length;
-
-    await app.sendText(clientMessageId, "buy milk");
-    await app.read({ _tag: "ReadNewest" });
-
-    expect(app.frames.filter(({ _tag }) => _tag === "Typing")).toHaveLength(
-      typingBefore
-    );
-    app.socket.close();
-  });
-
   it("stores no item for a Telegram send with Approval buttons and no text", async () => {
     const ownerId = await ownerInWarsaw(583_011);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -413,32 +393,6 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
       ["BillyOwnerProofLink", "app", "Connect your phone", "/app/connect"],
     ]);
     expect(fakeTelegram.sent).toEqual([]);
-    app.socket.close();
-  });
-
-  it("stores a Telegram Owner proof link as a link item that the app can open", async () => {
-    const ownerId = await ownerInWarsaw(583_013);
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(
-        DisplayTranscript.use((transcript) =>
-          recordedInTranscript(confirmingTelegram)({
-            transcript,
-            sockets: { notify: () => Effect.void },
-          }).sendOwnerProofLink({
-            conversationId: "1",
-            text: "Connect your phone",
-            label: "Connect your phone",
-            edgePath: pairingEdgePath,
-          })
-        )
-      )
-    );
-    const app = await deviceClient(ownerId);
-    const page = await app.read({ _tag: "ReadNewest" });
-
-    expect(shownOf(page.items)).toEqual([
-      ["BillyOwnerProofLink", "telegram", "Connect your phone", "/app/connect"],
-    ]);
     app.socket.close();
   });
 

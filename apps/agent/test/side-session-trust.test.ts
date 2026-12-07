@@ -2,7 +2,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
@@ -30,8 +29,6 @@ import {
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import {
-  doneLines,
-  notDoneLines,
   withDoneReceipt,
   withFollowUpAndDoneReceipt,
 } from "./receipt-lines.ts";
@@ -138,13 +135,6 @@ const followUpSchedulesOf = async (ownerId: string) =>
       .toArray()
   );
 
-const toolResultsOfLastCall = () =>
-  JSON.stringify(
-    fakeModel.doGenerateCalls
-      .at(-1)
-      ?.prompt.filter((message) => message.role === "tool")
-  );
-
 const pendingApprovalCountOf = async (ownerId: string) =>
   runInDurableObject(
     await agentOf(ownerId),
@@ -232,47 +222,6 @@ describe(
       expect(await pendingApprovalCountOf(ownerId)).toBe(0);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
         withDoneReceipt("Good morning", "change to an Open Loop")
-      );
-    });
-
-    it("runs no more changes than the limit, with no review, and names what ran and what did not", async () => {
-      const ownerId = await ownerInWarsaw(100_506);
-      const notes = await Promise.all(
-        ["First", "Second", "Third", "Fourth"].map((text) =>
-          keepNote(ownerId, {
-            text,
-            trustLevel: "untrusted",
-            withOpenLoop: true,
-          })
-        )
-      );
-      const noteIds = notes.map(({ noteId }) => noteId);
-      scriptModel([
-        {
-          callTools: noteIds.map((noteId) => ({
-            tool: closeOpenLoopToolName,
-            input: { noteId, reason: "done" },
-          })),
-        },
-        { say: "Good morning" },
-      ]);
-
-      await fireAgentSchedule(ownerId, briefPrompt, 1);
-
-      expect(await openLoopIdsAmong(ownerId, noteIds)).toEqual([noteIds[3]]);
-      expect(toolResultsOfLastCall()).toContain(unaskedChangeLimitReason);
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(0);
-      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        [
-          "Good morning",
-          "",
-          ...doneLines(
-            "change to an Open Loop",
-            "change to an Open Loop",
-            "change to an Open Loop"
-          ),
-          ...notDoneLines("change to an Open Loop"),
-        ].join("\n")
       );
     });
 

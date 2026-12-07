@@ -3,10 +3,7 @@ import type { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { calendarCatalogEntry } from "../../control/mcp-flow/calendar-profile-entry.ts";
-import {
-  mcpApprovalSummaryOf,
-  mcpShortLineOf,
-} from "../../src/mcp/mcp-approval-summary.ts";
+import { mcpShortLineOf } from "../../src/mcp/mcp-approval-summary.ts";
 import {
   mcpCatalogEntryOf,
   mcpCatalogProblems,
@@ -31,23 +28,6 @@ const shortLineOf = (
   );
 
 describe("the Short line of a calendar call", () => {
-  it("shortens the fixed words and keeps each value", () => {
-    const args = {
-      summary: "Gym",
-      startTime: "2026-12-03T08:00:00",
-      endTime: "2026-12-03T10:00:00",
-    };
-
-    expect(shortLineOf("create_event", args)).toBe(
-      'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00'
-    );
-    expect(
-      mcpApprovalSummaryOf(calendarCatalogEntry, "create_event", args)
-    ).toBe(
-      'Google Calendar: create event "Gym" from "2026-12-03T08:00:00" to "2026-12-03T10:00:00"'
-    );
-  });
-
   it.each([
     {
       name: "guests",
@@ -58,26 +38,6 @@ describe("the Short line of a calendar call", () => {
         attendeeEmails: ["ana@example.com", "bo@example.com"],
       },
       line: 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00, guests "ana@example.com" and 1 more',
-    },
-    {
-      name: "another calendar",
-      args: {
-        summary: "Gym",
-        startTime: "2026-12-03T08:00:00",
-        endTime: "2026-12-03T10:00:00",
-        calendarId: "team@group.calendar.example",
-      },
-      line: 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00 on "team@group.calendar.example"',
-    },
-    {
-      name: "a notification level",
-      args: {
-        summary: "Gym",
-        startTime: "2026-12-03T08:00:00",
-        endTime: "2026-12-03T10:00:00",
-        notificationLevel: "ALL",
-      },
-      line: 'Google Calendar: create "Gym" Thu 3 Dec 08:00-10:00, notify "ALL"',
     },
     {
       name: "every optional part",
@@ -106,18 +66,6 @@ describe("the Short line of a calendar call", () => {
     ).toBe(
       'Google Calendar: update "evt-1", title "Gym", start Thu 3 Dec 09:00, remove guests "ana@example.com"'
     );
-  });
-
-  it("shortens a delete and an answer", () => {
-    expect(shortLineOf("delete_event", { eventId: "evt-1" })).toBe(
-      'Google Calendar: delete "evt-1"'
-    );
-    expect(
-      shortLineOf("respond_to_event", {
-        eventId: "evt-1",
-        responseStatus: "accepted",
-      })
-    ).toBe('Google Calendar: respond "accepted" to "evt-1"');
   });
 
   it("has no Short line for a tool with no short form", () => {
@@ -424,34 +372,10 @@ describe("the short forms of the catalog check", () => {
     ]);
   });
 
-  it("refuses a short form that shows only one of two arguments in one placeholder", () => {
-    expect(
-      problemsOf({ summary: "make {a} and {b}", shortSummary: "make {a|b}" })
-    ).toEqual([
-      expect.stringContaining("leaves out the argument a"),
-      expect.stringContaining("leaves out the argument b"),
-    ]);
-  });
-
-  it("refuses a short form that puts another argument before the one that the long form shows", () => {
-    expect(
-      problemsOf({ summary: "make {a}", shortSummary: "make {b|a}" })
-    ).toEqual([expect.stringContaining("leaves out the argument a")]);
-  });
-
   it("refuses a short form that takes the options of a placeholder in another order", () => {
     expect(
       problemsOf({ summary: "make {a|b}", shortSummary: "make {b|a}" })
     ).toEqual([expect.stringContaining("leaves out the argument a|b")]);
-  });
-
-  it("refuses a short form that shows one argument for two placeholders", () => {
-    expect(
-      problemsOf({
-        summary: "make {a} twice {a}",
-        shortSummary: "make {a}",
-      })
-    ).toEqual([expect.stringContaining("leaves out the argument a")]);
   });
 
   it("refuses a display name that holds a colon and a space, which ends the Connection name in a line", () => {

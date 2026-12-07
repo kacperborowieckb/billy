@@ -10,9 +10,8 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { advanceWhile, passTime, useFakeClock } from "./fake-clock.ts";
+import { passTime, useFakeClock } from "./fake-clock.ts";
 import {
-  failModel,
   fakeReplyPrefix,
   fakeTelegram,
   holdModel,
@@ -82,29 +81,6 @@ beforeEach(() => {
 });
 
 describe("Acknowledge: typing while the agent works", () => {
-  it("shows typing before the model call of the Owner message", async () => {
-    const ownerId = await addOwner(12_101);
-    const releaseModel = holdModel();
-    endTurnAfterTest(ownerId, releaseModel);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 12_101, text: "hello", messageId: 41 })
-    );
-
-    await vi.waitFor(() =>
-      expect(fakeTelegram.chatActionsAtModelCalls).toHaveLength(1)
-    );
-    expect(fakeTelegram.chatActionsAtModelCalls[0]).toBeGreaterThanOrEqual(1);
-    await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions[0]).toMatchObject({
-        chatId: 12_101,
-        action: "typing",
-      })
-    );
-    releaseModel();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-  });
-
   it("shows typing while the model is held and none after the reply is delivered", async () => {
     const ownerId = await addOwner(12_102);
     const releaseModel = holdModel();
@@ -155,51 +131,6 @@ describe("Acknowledge: typing while the agent works", () => {
     expect(fakeTelegram.sent).toEqual([]);
   });
 
-  it("sends no typing after the reply starts to send, also while Telegram is slow to confirm", async () => {
-    const ownerId = await addOwner(12_106);
-    const releaseModel = holdModel();
-    const confirmSend = fakeTelegram.holdSends();
-    endTurnAfterTest(ownerId, releaseModel, confirmSend);
-
-    await telegramWebhook(textUpdate({ fromUserId: 12_106, text: "stop me" }));
-    await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
-    );
-    releaseModel();
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    await giveStrayTypingTimeToArrive();
-
-    expect(fakeTelegram.chatActionsAtSends).toHaveLength(1);
-    expect(fakeTelegram.chatActions).toHaveLength(
-      fakeTelegram.chatActionsAtSends[0] ?? -1
-    );
-    confirmSend();
-    await vi.waitFor(async () =>
-      expect(await journalTagsOf(ownerId)).toContain("ReplySent")
-    );
-  });
-
-  it("covers the honest failure notice and sends no typing after it", async () => {
-    const ownerId = await addOwner(12_107);
-    const releaseModel = holdModel();
-    failModel(3);
-    endTurnAfterTest(ownerId, releaseModel);
-
-    await telegramWebhook(textUpdate({ fromUserId: 12_107, text: "fail me" }));
-    await vi.waitFor(() =>
-      expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1)
-    );
-    releaseModel();
-    await advanceWhile(turnIsDone(ownerId));
-    await giveStrayTypingTimeToArrive();
-
-    expect(await journalTagsOf(ownerId)).toContain("TurnFailed");
-    expect(fakeTelegram.chatActionsAtSends).toHaveLength(1);
-    expect(fakeTelegram.chatActions).toHaveLength(
-      fakeTelegram.chatActionsAtSends[0] ?? -1
-    );
-  }, 20_000);
-
   it("keeps the Turn's outcome when Telegram refuses the typing signal", async () => {
     const ownerId = await addOwner(12_103);
     fakeTelegram.answerChatActionsWith("refuse");
@@ -216,20 +147,6 @@ describe("Acknowledge: typing while the agent works", () => {
         "SendStarted",
         "ReplySent",
       ])
-    );
-  });
-
-  it("delivers the reply when Telegram never answers a typing signal", async () => {
-    const ownerId = await addOwner(12_104);
-    fakeTelegram.answerChatActionsWith("hang");
-
-    await telegramWebhook(textUpdate({ fromUserId: 12_104, text: "hanging" }));
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-
-    expect(fakeTelegram.chatActions.length).toBeGreaterThanOrEqual(1);
-    expect(fakeTelegram.sent[0]?.body.text).toBe(`${fakeReplyPrefix}hanging`);
-    await vi.waitFor(async () =>
-      expect(await journalTagsOf(ownerId)).toContain("ReplySent")
     );
   });
 

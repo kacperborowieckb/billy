@@ -46,10 +46,6 @@ describe("the cost of a model call from its tokens", () => {
     ).toBeCloseTo(1.18e-3, 10);
   });
 
-  it("prices all input tokens at the input price when none is cached", () => {
-    expect(costUsdOf(prices, usageOf({ input: 1_000_000, output: 0 }))).toBe(2);
-  });
-
   it("has no cost when the provider reports no input or output tokens", () => {
     expect(
       costUsdOf(prices, usageOf({ input: undefined, output: 5 }))

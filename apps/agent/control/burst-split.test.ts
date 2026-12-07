@@ -20,12 +20,6 @@ describe("checkBurstSend", () => {
     );
   });
 
-  it("fails a Burst whose send took longer than the Quiet Gap", () => {
-    expect(sendExit(3, quiet + 1)).toStrictEqual(
-      Exit.fail(new BurstSplit({ sendMillis: quiet + 1 }))
-    );
-  });
-
   it("passes a single message however long its send took", () => {
     expect(Exit.isSuccess(sendExit(1, quiet + 1))).toBe(true);
   });

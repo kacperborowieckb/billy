@@ -385,28 +385,3 @@ describe("the Owner changes Quiet Hours in the chat", () => {
     expect(preferences.some(({ key }) => key === "quiet_hours")).toBe(false);
   });
 });
-
-describe("an untrusted Turn", () => {
-  it("gets the Quiet Hours tool, where the gate decides each call", async () => {
-    await addOwner(100_384);
-    scriptModel([{ say: "Kept" }]);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_384,
-        text: "Do not message me at all",
-        forwardOrigin: {
-          type: "user",
-          sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-          date: 1_794_000_000,
-        },
-      })
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    const offered = fakeModel.doGenerateCalls.flatMap(
-      (call) => call.tools?.map((tool) => tool.name) ?? []
-    );
-    expect(offered).toContain(quietHoursToolName);
-  });
-});

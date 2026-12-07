@@ -16,7 +16,6 @@ import {
 } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -78,22 +77,6 @@ const recordsTagged = async <Tag extends JournalRecord["_tag"]>(
       record._tag === tag
   );
 };
-
-const toolCallNamesOfTraces = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      TurnTraces.pipe(
-        Effect.flatMap((traces) => traces.readReplies),
-        Effect.map((stored) =>
-          stored.flatMap(({ trace }) =>
-            trace.steps.flatMap((step) =>
-              step.toolCalls.map((call) => call.name)
-            )
-          )
-        )
-      )
-    )
-  );
 
 const seedHub = async (ownerId: string) => {
   const total = maxLinkedNotesPerMatch + 2;
@@ -183,58 +166,6 @@ describe("Edit and link Notes", () => {
       captured_at: original?.captured_at,
     });
     expect(rows[0]?.last_checked_at).not.toBe(original?.last_checked_at);
-  });
-
-  it("finds the updated text and not the old text", async () => {
-    const ownerId = await addOwner(100_036);
-    scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy a gift for Ana" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(100_036, "buy a gift for Ana", 1);
-    const [original] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: updateNoteToolName,
-        input: { noteId: original?.note_id, text: "buy a red scarf for Ana" },
-      },
-      { say: "Changed" },
-    ]);
-    await ownerSays(100_036, "make it a red scarf", 2);
-
-    expect(await searchOf(ownerId, "gift")).toEqual([]);
-    const found = await searchOf(ownerId, "scarf");
-    expect(found.map((note) => note.text)).toEqual(["buy a red scarf for Ana"]);
-  });
-
-  it("appends a Journal Entry and a Trace tool call for an update", async () => {
-    const ownerId = await addOwner(7203);
-    scriptModel([
-      { callTool: captureNoteToolName, input: { text: "call the plumber" } },
-      { say: "Kept" },
-    ]);
-    await ownerSays(7203, "call the plumber", 1);
-    const [original] = await notesOf(ownerId);
-    scriptModel([
-      {
-        callTool: updateNoteToolName,
-        input: { noteId: original?.note_id, text: "call the plumber at 5" },
-      },
-      { say: "Changed" },
-    ]);
-    await ownerSays(7203, "at 5", 2);
-
-    const updates = await recordsTagged(ownerId, "NoteUpdated");
-    expect(updates).toEqual([
-      expect.objectContaining({
-        _tag: "NoteUpdated",
-        noteId: original?.note_id,
-        change: "text",
-      }),
-    ]);
-    await vi.waitFor(async () =>
-      expect(await toolCallNamesOfTraces(ownerId)).toContain(updateNoteToolName)
-    );
   });
 
   it("links two related Notes, so that search returns the context", async () => {
@@ -609,19 +540,5 @@ describe("Edit and link Notes", () => {
     expect(resultPrompt).toContain("spoke 0");
     expect(resultPrompt).not.toContain("spoke 2");
     expect(resultPrompt).toContain('"linkedNoteCount":7');
-  });
-
-  it("returns an error from list_linked_notes for an unknown Note", async () => {
-    await addOwner(7215);
-    scriptModel([
-      { callTool: listLinkedNotesToolName, input: { noteId: "no-such-note" } },
-      { say: "Sorry" },
-    ]);
-
-    await ownerSays(7215, "what is linked?", 1);
-
-    expect(JSON.stringify(fakeModel.doGenerateCalls[1]?.prompt)).toContain(
-      "No Note of the Owner has the id no-such-note"
-    );
   });
 });

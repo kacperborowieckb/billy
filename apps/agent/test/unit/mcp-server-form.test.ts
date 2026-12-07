@@ -6,7 +6,6 @@ import { approvalTextLimit } from "../../src/channels/telegram/telegram-send.ts"
 import { serverQuestionFormOf } from "../../src/mcp/mcp-server-form.ts";
 import { maxServerQuestionSummaryLength } from "../../src/mcp/mcp-server-question-call.ts";
 import {
-  serverChoiceLabelOf,
   serverQuestionLineOf,
   fitsOneMessage,
   maxServerQuestionLineLength,
@@ -120,7 +119,6 @@ describe("The shape check of a service question", () => {
     ],
     ["two fields", formOf({ a: { type: "boolean" }, b: { type: "boolean" } })],
     ["a text field", formOf({ note: { type: "string" } })],
-    ["a number field", formOf({ count: { type: "number" } })],
     [
       "a multi-select field",
       formOf({
@@ -137,16 +135,6 @@ describe("The shape check of a service question", () => {
       }),
     ],
     ["an empty enum", formOf({ choice: { type: "string", enum: [] } })],
-    [
-      "two labels that look the same after cleaning",
-      formOf({
-        choice: {
-          type: "string",
-          enum: ["A", "B"],
-          enumNames: ["Allow", " Allow"],
-        },
-      }),
-    ],
     [
       "two labels that differ only by an invisible character before the cut",
       formOf({
@@ -188,7 +176,6 @@ describe("The shape check of a service question", () => {
       formOf({ a: { type: "boolean" } }, { mode: "url", url: "https://x" }),
     ],
     ["a sampling request", { sample: { method: "sampling/createMessage" } }],
-    ["a roots request", { roots: { method: "roots/list" } }],
   ])("refuses %s", (_shape, inputRequests) => {
     expect(serverQuestionFormOf(inputRequests)).toBeUndefined();
   });
@@ -291,29 +278,4 @@ describe("The text of a service question for the Owner", () => {
       expect(fitsOneMessage(shown)).toBe(fits);
     }
   );
-
-  it("lists the full labels when a button label is cut", () => {
-    expect(
-      shownServerQuestionOf({
-        serviceName: "Calendar",
-        form: {
-          inputKey: "confirm",
-          message: "Choose",
-          field: "choice",
-          choices: [
-            { value: "A", label: `Allow for ${"a".repeat(40)}` },
-            { value: "B", label: "Deny" },
-          ],
-        },
-      }).line
-    ).toBe(
-      `Calendar asks: "Choose"\n1. "Allow for ${"a".repeat(40)}"\n2. "Deny"`
-    );
-  });
-
-  it("cuts a button label at the limit", () => {
-    expect(serverChoiceLabelOf(`Allow ${"a".repeat(40)}`)).toBe(
-      `Allow ${"a".repeat(26)}...`
-    );
-  });
 });

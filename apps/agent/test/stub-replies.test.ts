@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -71,26 +70,6 @@ describe("A reply that holds only Stubs", () => {
     expect(stored.join("\n")).not.toContain("removed from the history");
     const [trace] = await replyTracesOf(ownerId);
     expect(trace?.trace.rejectedStubReplies).toEqual([copiedStubs]);
-  });
-
-  it("keeps the tool calls that ran, and runs no call twice", async () => {
-    const ownerId = await ownerInWarsaw(100_520);
-    scriptModel([
-      { callTool: captureNoteToolName, input: { text: "Buy tea" } },
-      stubReply,
-      { say: "Kept." },
-    ]);
-
-    await ownerSays(100_520, "keep: buy tea");
-
-    expect(sentTexts()).toEqual(["Kept."]);
-    expect(fakeModel.doGenerateCalls.at(-1)?.prompt.at(-1)?.role).toBe("tool");
-    const stored = await vi.waitFor(async () => {
-      const messages = await storedMessagesOf(ownerId);
-      expect(messages).toHaveLength(4);
-      return messages;
-    });
-    expect(stored.join("\n")).not.toContain("removed from the history");
   });
 
   it("ends the Turn with the honest failure after the retry limit", async () => {

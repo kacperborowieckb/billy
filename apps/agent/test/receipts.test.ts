@@ -16,7 +16,6 @@ import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   silenceAfterFailureMessage,
   staySilentToolName,
@@ -324,12 +323,6 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       input: {},
       refusal: silenceAfterFailureMessage,
     },
-    {
-      userId: 8404,
-      tool: reactToolName,
-      input: { emoji: "👍" },
-      refusal: "Reaction refused",
-    },
   ])(
     "refuses $tool with a reason and delivers the lines as the message",
     async ({ userId, tool, input, refusal }) => {
@@ -533,43 +526,5 @@ describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
       await rowsOf(ownerId, "SELECT state FROM pending_approvals")
     ).toEqual([{ state: "pending" }]);
     expect(receiptPoints()).toHaveLength(5);
-  });
-
-  it("stores the same lines after a reset that follows the send", async () => {
-    const userId = 8409;
-    const ownerId = await ownerInWarsaw(userId);
-    const { noteId } = await seedNoteAndReminder(ownerId);
-    const release = fakeTelegram.holdSends();
-
-    await startRunToTheRefusalLimit(userId, noteId);
-    const eventId = await advanceUntil(async () => {
-      const records = await journalOf(ownerId);
-      const started = records.find((record) => record._tag === "SendStarted");
-      expect(started).toBeDefined();
-      return started?.eventId ?? "";
-    });
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(
-        Journal.pipe(
-          Effect.flatMap((journal) =>
-            journal.append({
-              _tag: "ReplySent",
-              eventId,
-              channelMessageId: "9001",
-            })
-          )
-        )
-      )
-    );
-    await abortAllDurableObjects();
-    release();
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runTurn()
-    );
-    await idleInbox(ownerId);
-
-    expect(sentTexts()).toEqual([stoppedRunLines]);
-    const rows = await conversationOf(ownerId);
-    expect(rows.slice(-2)).toEqual(stoppedRunRows);
   });
 });

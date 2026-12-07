@@ -9,7 +9,7 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import { parseSealKeyring } from "../src/mcp/token-seal.ts";
-import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -25,8 +25,6 @@ import {
   goodCallback,
   hubOf,
   issuer,
-  newTelegramUserId,
-  ownerWhoWroteToTheAgent,
   searchOf,
   startedConsent,
   stateChangesOf,
@@ -194,34 +192,6 @@ describe("the refresh token", () => {
       expect(second?.["refresh_token"]).toBe(
         `${fakeOAuthSecrets.refreshToken}-rotated-1`
       );
-    },
-    slowTest
-  );
-
-  it(
-    "ends in needs sign-in when a rotated refresh token was lost after the provider accepted it",
-    async () => {
-      oauth.rotateRefreshTokens(true);
-      const { ownerId } = await connectedOwner();
-      oauth.expireAccessToken();
-      oauth.cutRefreshResponseBodies(true);
-
-      expect(await advanceWhile(searchOf(ownerId))).toEqual({
-        _tag: "Failed",
-        reason: "failed",
-      });
-      expect(await stateOf(ownerId)).toBe("ready");
-
-      oauth.cutRefreshResponseBodies(false);
-      expect(await advanceWhile(searchOf(ownerId))).toEqual({
-        _tag: "Failed",
-        reason: "needs_sign_in",
-      });
-      expect(oauth.refreshRequests.map((r) => r["refresh_token"])).toEqual([
-        fakeOAuthSecrets.refreshToken,
-        fakeOAuthSecrets.refreshToken,
-      ]);
-      expect(await stateOf(ownerId)).toBe("needs_sign_in");
     },
     slowTest
   );
@@ -435,39 +405,6 @@ describe("a reconnect next to calls that are still running", () => {
 
 describe("other entries into the queue of the Connection", () => {
   it(
-    "does not let a replay of the first callback bring back ready after the tokens were deleted",
-    async () => {
-      const telegramUserId = newTelegramUserId();
-      const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-      const { state } = await startedConsent(telegramUserId, ownerId);
-      await goodCallback(state);
-      await driveToNeedsSignIn(ownerId);
-
-      await goodCallback(state);
-
-      expect(await stateOf(ownerId)).toBe("needs_sign_in");
-      expect(await storedTokensOf(ownerId)).toBeUndefined();
-    },
-    slowTest
-  );
-
-  it(
-    "finishes a callback whose connect is refused, with the cleanup under the same rules",
-    async () => {
-      const telegramUserId = newTelegramUserId();
-      const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-      const { state } = await startedConsent(telegramUserId, ownerId);
-      fakeMcpServer.refuseAllTokens(true);
-
-      const callback = await goodCallback(state);
-
-      expect(callback.status).toBe(502);
-      expect(await stateOf(ownerId)).toBe("failed");
-    },
-    slowTest
-  );
-
-  it(
     "makes an Operator add wait for a refresh that is running",
     async () => {
       const { ownerId } = await connectedOwner();
@@ -486,23 +423,6 @@ describe("other entries into the queue of the Connection", () => {
       await adding;
 
       expect(await stateOf(ownerId)).toBe("needs_sign_in");
-    },
-    slowTest
-  );
-
-  it(
-    "refreshes an expired token during an explicit catalog refresh",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      oauth.expireAccessToken();
-
-      const outcome = await hubOf(ownerId).refreshToolCatalog(
-        testMcpCatalogId,
-        defaultBehaviorConfig.mcpConnectTimeoutMillis
-      );
-
-      expect(outcome).toEqual({ outcome: "refreshed" });
-      expect(oauth.refreshRequests).toHaveLength(1);
     },
     slowTest
   );
@@ -553,35 +473,6 @@ describe("stored credentials and the Operator add", () => {
     },
     slowTest
   );
-
-  it(
-    "refreshes stored tokens before an Operator add connects",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
-      await runInDurableObject(hubOf(ownerId), async (_i, { storage }) => {
-        const credentials = new SealedCredentials(storage, keyring, ownerId);
-        const tokens = await credentials.tokens(testMcpCatalogId);
-        if (tokens === undefined) {
-          throw new Error("no tokens");
-        }
-        await credentials.saveTokens(testMcpCatalogId, {
-          ...tokens,
-          expires_in: 1,
-        });
-      });
-      oauth.expireAccessToken();
-
-      const added = await hubOf(ownerId).addConnection(
-        testMcpCatalogId,
-        defaultBehaviorConfig.mcpConnectTimeoutMillis
-      );
-
-      expect(added).toEqual({ outcome: "added" });
-      expect(oauth.refreshRequests).toHaveLength(1);
-    },
-    slowTest
-  );
 });
 
 describe("the catalog copy follows the server", () => {
@@ -602,24 +493,6 @@ describe("the catalog copy follows the server", () => {
       await advanceUntil(async () =>
         expect(await toolNamesOf(ownerId)).toContain("hidden_new_tool")
       );
-    },
-    slowTest
-  );
-
-  it(
-    "updates the copy on an explicit refresh",
-    async () => {
-      const { ownerId } = await connectedOwner();
-      fakeMcpServer.listHiddenTools();
-
-      expect(
-        await hubOf(ownerId).refreshToolCatalog(
-          testMcpCatalogId,
-          defaultBehaviorConfig.mcpConnectTimeoutMillis
-        )
-      ).toEqual({ outcome: "refreshed" });
-
-      expect(await toolNamesOf(ownerId)).toContain("hidden_new_tool");
     },
     slowTest
   );

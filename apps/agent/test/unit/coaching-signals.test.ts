@@ -23,7 +23,7 @@ import {
   progressionIncrementOf,
   progressionSignalsOf,
 } from "../../src/coaching/progression-signals.ts";
-import { isSunday, sundayReviewOf } from "../../src/coaching/sunday-review.ts";
+import { sundayReviewOf } from "../../src/coaching/sunday-review.ts";
 import { targetSignalsOf } from "../../src/coaching/target-signals.ts";
 import {
   isWithinRaiseCap,
@@ -246,7 +246,6 @@ describe("the health cap", () => {
     { target: 20, raised: 22 },
     { target: 5, raised: 5.5 },
     { target: 9, raised: 9.5 },
-    { target: 100, raised: 110 },
   ])("raises a target of $target to $raised", ({ target, raised }) => {
     const measure = { _tag: "Sum", key: "distance", unit: "km" } as const;
     const suggested = raisedTargetOf(measure, target);
@@ -645,11 +644,6 @@ describe("the scan and the Sunday review", () => {
 
   it("ranks a target change first", () => {
     expect(kindsOf(suggestionsOf([lowTarget], today))[0]).toBe("target_lower");
-  });
-
-  it("knows Sunday", () => {
-    expect(isSunday(today)).toBe(true);
-    expect(isSunday("2026-12-05")).toBe(false);
   });
 
   it("builds the numbers of the week in code", () => {

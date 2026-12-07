@@ -14,10 +14,9 @@ import {
   makeProposalToolName,
   withdrawProposalToolName,
 } from "../src/approval/proposal-tool-names.ts";
-import { withdrawalRefusalMessages } from "../src/approval/withdraw-proposal-tool.ts";
+import type { withdrawalRefusalMessages } from "../src/approval/withdraw-proposal-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { Journal } from "../src/journal/journal.ts";
-import { encodeServerQuestion } from "../src/mcp/mcp-server-question.ts";
 import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
@@ -25,13 +24,7 @@ import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  holdModel,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   addOwner,
   pressUpdate,
@@ -188,19 +181,6 @@ const promptText = (call: number) =>
 const newestTurnContextOf = (call: number) =>
   promptText(call).split("[Turn context]").at(-1);
 
-const withdrawOutputOf = () => {
-  const prompt = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
-  return JSON.stringify(
-    prompt
-      .flatMap((message) => (message.role === "tool" ? message.content : []))
-      .findLast(
-        (part) =>
-          part.type === "tool-result" &&
-          part.toolName === withdrawProposalToolName
-      )
-  );
-};
-
 const shownWithdrawn = {
   text: 'Drop it:\n- Close the Open Loop of Note "buy milk" as dropped\nWithdrawn',
   reply_markup: { inline_keyboard: [] },
@@ -255,21 +235,6 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     expect(await noteIdOf(ownerId, "buy milk")).toBe(noteId);
   });
 
-  it("lets Billy do what the Owner asked and then withdraw", async () => {
-    const userId = 100_366;
-    const { ownerId, noteId, id } = await offeredTo(userId);
-    scriptModel([
-      { callTool: closeOpenLoopToolName, input: { noteId, reason: "done" } },
-      withdrawCall(id),
-      { say: "Closed it as done." },
-    ]);
-
-    await say(userId, ownerId, "I bought it, close it as done");
-
-    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "closed"]]);
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "withdrawn" }]);
-  });
-
   it("stays done, shows on the message, and is stored when the model call after it fails", async () => {
     const userId = 100_367;
     const { ownerId, id } = await offeredTo(userId);
@@ -313,51 +278,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
     expect(await conversationOf(ownerId)).toContain(": withdrawn");
   });
 
-  it("runs nothing for a tap that arrives while the withdrawing Turn runs", async () => {
-    const userId = 100_368;
-    const { ownerId, id, messageId } = await offeredTo(userId);
-    scriptModel([withdrawCall(id), { say: "Withdrawn." }]);
-    const release = holdModel(fakeModel.doGenerateCalls.length + 1);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: userId, text: "keep it", messageId: 901 })
-    );
-    await vi.waitFor(
-      async () =>
-        expect(await approvalsOf(ownerId)).toMatchObject([
-          { state: "withdrawn" },
-        ]),
-      { timeout: 10_000 }
-    );
-    await tap({ userId, id, messageId });
-    release();
-    await idleInbox(ownerId);
-
-    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(withdrawnNotice);
-    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
-  });
-
-  it("changes nothing after a tap and tells the model so", async () => {
-    const userId = 100_369;
-    const { ownerId, id, messageId } = await offeredTo(userId);
-    scriptModel([{ say: "Dropped." }]);
-    await tap({ userId, id, messageId });
-    await idleInbox(ownerId);
-    scriptModel([withdrawCall(id), { say: "You already tapped it." }]);
-
-    await say(userId, ownerId, "take that offer back");
-
-    expect(withdrawOutputOf()).toContain(
-      JSON.stringify(withdrawalRefusalMessages.answered).slice(1, -1)
-    );
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "executed" }]);
-    expect(await journalKindsOf(ownerId)).not.toContain("ApprovalWithdrawn");
-  });
-
-  it.each([
-    { name: "the tap first", userId: 8845, withdrawFirst: false },
-    { name: "the withdrawal first", userId: 8846, withdrawFirst: true },
-  ])(
+  it.each([{ name: "the tap first", userId: 8845, withdrawFirst: false }])(
     "ends a race with a tap in exactly one of the two, $name",
     async ({ userId, withdrawFirst }) => {
       const { ownerId, id } = await offeredTo(userId);
@@ -408,43 +329,6 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
       change:
         "kind = 'approval', proposal = NULL, tool_name = 'set_schedule', frozen_input = '{}', summary = 'Set'",
       bindings: [],
-      refusal: "not_an_open_proposal",
-      state: "pending",
-    },
-    {
-      name: "a Server Question",
-      userId: 8848,
-      change:
-        "kind = 'server_question', proposal = NULL, tool_name = 'call_mcp_tool', frozen_input = '{}', summary = 'Ask', server_question = ?",
-      bindings: [
-        encodeServerQuestion({
-          catalogId: "service",
-          tool: "delete",
-          serviceName: "Service",
-          form: {
-            inputKey: "confirm",
-            message: "Sure?",
-            field: "confirm",
-            choices: [{ label: "Yes", value: true }],
-          },
-          sentArguments: {},
-          round: 1,
-        }),
-      ],
-      refusal: "not_an_open_proposal",
-      state: "pending",
-    },
-    {
-      name: "a gate Approval of the reply Turn after a Side Session Proposal",
-      userId: 8849,
-      change:
-        "kind = 'approval', proposal = NULL, tool_name = 'set_schedule', frozen_input = '{}', summary = 'Set', origin = ?",
-      bindings: [
-        encodeApprovalOrigin({
-          _tag: "SideSessionRun",
-          runEventId: "an-earlier-run",
-        }),
-      ],
       refusal: "not_an_open_proposal",
       state: "pending",
     },

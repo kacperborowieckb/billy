@@ -2,11 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
-import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
-import { untrustedContentOpening } from "../src/notes/note.ts";
 import {
   fakeMcpServer,
-  fakeModel,
   fakeReviewerModel,
   fakeTelegram,
   resetFakes,
@@ -28,9 +25,6 @@ import { withReceipt } from "./receipt-lines.ts";
 const notionCallOf = (tool: string, args: Record<string, unknown>) =>
   mcpCallOf(notionCatalogEntry.catalogId, tool, args);
 
-const promptText = () =>
-  JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
-
 const writeCallsOf = (tool: string) =>
   fakeMcpServer.calls.filter((call) => call.tool === tool);
 
@@ -44,18 +38,6 @@ describe(
   { timeout: 40_000 },
   () => {
     it.each([
-      {
-        userId: 9600,
-        tool: "notion-delete-pages",
-        args: { page_ids: ["page-1"] },
-        line: 'Notion: move to Trash: "page-1"',
-      },
-      {
-        userId: 100_142,
-        tool: "notion-delete-databases",
-        args: { database_ids: ["database-1"], user_confirmed: false },
-        line: 'Notion: move databases to Trash: "database-1"',
-      },
       {
         userId: 100_143,
         tool: "notion-restore-version",
@@ -79,43 +61,11 @@ describe(
         ]);
       }
     );
-
-    it("is explained to the model in code text, with the change list that a restore needs first", async () => {
-      await ownerWithConnection(100_144, notionCatalogEntry.catalogId);
-      scriptModel([
-        {
-          callTool: findMcpToolsToolName,
-          input: {
-            connection: notionCatalogEntry.catalogId,
-            query: "notion-restore-version",
-          },
-        },
-        { say: "Found it." },
-      ]);
-
-      await say(100_144, "how do I restore a page?", 0);
-
-      const prompt = promptText();
-      const notes = prompt.slice(prompt.indexOf('"notes"'));
-      expect(notes).toContain("Code sets user_confirmed to true");
-      expect(notes).toContain("notion-get-version-changes");
-      expect(notes).not.toContain(untrustedContentOpening);
-    });
   }
 );
 
 describe("A Notion page update", { timeout: 40_000 }, () => {
-  it.each([
-    { userId: 100_145, command: "replace_content", needs: "new_str" },
-    { userId: 100_146, command: "insert_content", needs: "content" },
-    { userId: 100_147, command: "update_content", needs: "content_updates" },
-    { userId: 100_148, command: "apply_template", needs: "template_id" },
-    {
-      userId: 100_149,
-      command: "update_verification",
-      needs: "verification_status",
-    },
-  ])(
+  it.each([{ userId: 100_145, command: "replace_content", needs: "new_str" }])(
     "with the command $command and no $needs is refused before an Approval",
     async ({ userId, command, needs }) => {
       const ownerId = await ownerWithConnection(

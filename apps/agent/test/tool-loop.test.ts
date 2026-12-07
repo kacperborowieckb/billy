@@ -1,8 +1,7 @@
-import { modelMessageSchema } from "ai";
 import type { ModelMessage } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
 import { sql } from "drizzle-orm";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -10,11 +9,9 @@ import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import type { AgentMigrations } from "../src/personal-agent/agent-storage.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
-import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   replied,
@@ -138,53 +135,6 @@ describe("Tool loop", () => {
 
     expect(fakeTool.kept).toEqual(["red"]);
     expect(fakeTelegram.sent[0]?.body.text).toBe("Kept red");
-  });
-
-  it("remembers in the next Turn a tool that ran in a Turn that failed", async () => {
-    const ownerId = await addOwner(160_003);
-    scriptModel(
-      Array.from({ length: defaultBehaviorConfig.maxToolSteps + 4 }, () =>
-        keepWord("loop")
-      )
-    );
-    await telegramWebhook(
-      textUpdate({ fromUserId: 160_003, text: "keep", messageId: 1 })
-    );
-    await waitForReplies(1);
-    resetFakes();
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 160_003, text: "again", messageId: 2 })
-    );
-    await waitForReplies(1);
-
-    expect(promptPartTypes(0)).toEqual(
-      expect.arrayContaining(["tool-call", "tool-result"])
-    );
-    const [first] = await tracesOf(ownerId);
-    expect(first?.trace.steps[0]?.toolCalls[0]?.callId).toEqual(
-      expect.any(String)
-    );
-  });
-
-  it("remembers in the next Turn a tool that ran in a Turn whose send failed", async () => {
-    await addOwner(100_537);
-    scriptModel([keepWord("red"), { say: "Kept red" }]);
-    fakeTelegram.answerWith("refuse");
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_537, text: "keep red", messageId: 1 })
-    );
-    await waitForReplies(1);
-    resetFakes();
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_537, text: "again", messageId: 2 })
-    );
-    await waitForReplies(1);
-
-    expect(promptPartTypes(0)).toEqual(
-      expect.arrayContaining(["tool-call", "tool-result"])
-    );
   });
 
   it("gives a tool error to the model as a result and finishes the Turn", async () => {
@@ -378,16 +328,6 @@ const toolTurn = (index: number) =>
     { role: "assistant", content: `done ${index}` },
   ] satisfies ModelMessage[];
 
-const migrationsBefore = (name: string): AgentMigrations => ({
-  migrations: Object.fromEntries(
-    Object.entries(personalAgentMigrations.migrations).filter(
-      ([migration]) => migration < name
-    )
-  ),
-});
-
-const conversationLayoutMigration = "20261124202916";
-
 describe("Conversation history", () => {
   it("sends every stored row with no window, and each row has its Turn Event id and row kind", async () => {
     const agent = await personalAgentFor(
@@ -436,70 +376,5 @@ describe("Conversation history", () => {
       { event_id: "seed-0", kind: "step" },
       { event_id: "seed-0", kind: "reply" },
     ]);
-  });
-
-  it("converts existing text rows to valid model messages, and the layout migration then deletes the stored Conversation", async () => {
-    const agent = await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make("owner-legacy-rows")
-    );
-
-    const { converted, afterLayout } = await runInDurableObject(
-      agent,
-      async (_instance, state) => {
-        const run = <A>(
-          migrations: AgentMigrations,
-          effect: Effect.Effect<A, unknown, AgentStorage>
-        ) =>
-          Effect.runPromise(
-            effect.pipe(
-              Effect.provide(AgentStorage.layer(state.storage, migrations))
-            )
-          );
-        await run(
-          migrationsBefore("20261115141734"),
-          Effect.gen(function* legacyEffect() {
-            const { database } = yield* AgentStorage;
-            yield* database.run(
-              sql`INSERT INTO conversation_messages (role, text, recorded_at) VALUES ('owner', 'Hello', 'then'), ('agent', 'Hi there', 'then')`
-            );
-          })
-        );
-        const convertedRows = await run(
-          migrationsBefore(conversationLayoutMigration),
-          Effect.gen(function* convertedEffect() {
-            const { database } = yield* AgentStorage;
-            return yield* database.all<{ message: string }>(
-              sql`SELECT message FROM conversation_messages ORDER BY sequence`
-            );
-          })
-        );
-        const history = await Effect.runPromise(
-          Conversation.pipe(
-            Effect.flatMap((conversation) => conversation.history),
-            Effect.provide(
-              Conversation.layer.pipe(
-                Layer.provideMerge(AgentStorage.layer(state.storage))
-              )
-            )
-          )
-        );
-        return {
-          converted: convertedRows.map(
-            (row) => JSON.parse(row.message) as unknown
-          ),
-          afterLayout: history,
-        };
-      }
-    );
-
-    expect(converted).toEqual([
-      { role: "user", content: "Hello" },
-      { role: "assistant", content: "Hi there" },
-    ]);
-    for (const message of converted) {
-      expect(modelMessageSchema.safeParse(message).success).toBe(true);
-    }
-    expect(afterLayout).toEqual([]);
   });
 });

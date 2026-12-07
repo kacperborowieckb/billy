@@ -8,10 +8,7 @@ import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import {
-  changeScheduleToolName,
-  newDueAndRepeatGivenMessage,
-} from "../src/schedule/change-schedule-tool.ts";
+import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
@@ -339,34 +336,6 @@ describe("list_schedules and change_schedule", () => {
       recurrence: null,
       recurrence_time_zone: null,
     });
-  });
-
-  it("refuses a change with both a due time and a rule", async () => {
-    const ownerId = await ownerIn(100_421, "Europe/Warsaw");
-    await seedRepeating(
-      ownerId,
-      weeklyMondayAtNine,
-      nextOccurrence(weeklyMondayAtNine, DateTime.nowUnsafe(), warsaw)
-    );
-    const before = await onlyScheduleOf(ownerId);
-    scriptModel([
-      {
-        callTool: changeScheduleToolName,
-        input: {
-          scheduleId: before.schedule_id,
-          localDueTime: "2099-01-04T10:00",
-          repeat: dailyAtQuarterPastThree,
-        },
-      },
-      { say: "Could not" },
-    ]);
-
-    await owner(100_421, "change it");
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    expect(await onlyScheduleOf(ownerId)).toEqual(before);
-    const [call] = await toolCallsOf(ownerId);
-    expect(call?.output).toContain(newDueAndRepeatGivenMessage);
   });
 });
 

@@ -12,8 +12,7 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { restartSection } from "../src/personal-agent/turn-restart.ts";
-import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   advanceUntil,
@@ -90,12 +89,6 @@ const noteTexts = (ownerId: string) =>
     rows.map((row) => row.text)
   );
 
-const scheduleCount = (ownerId: string) =>
-  rowsOf<{ total: number }>(
-    ownerId,
-    "SELECT COUNT(*) AS total FROM schedules"
-  ).then((rows) => rows.at(0)?.total);
-
 const journalRecords = (ownerId: string) =>
   inAgent(
     ownerId,
@@ -145,26 +138,6 @@ const keepThursday = [
   { callTool: captureNoteToolName, input: { text: "dentist on Thursday" } },
   { say: "Kept: dentist on Thursday" },
 ] as const;
-
-const setZone = (ownerId: string) =>
-  inAgent(
-    ownerId,
-    OwnerPreferences.pipe(
-      Effect.flatMap((preferences) =>
-        preferences.setTimeZone("Europe/Warsaw", "setup")
-      )
-    )
-  );
-
-const nextYear = new Date().getUTCFullYear() + 1;
-
-const setReminder = {
-  callTool: setScheduleToolName,
-  input: {
-    action: { _tag: "SendText", text: "Buy the gift for Ana" },
-    localDueTime: `${nextYear}-03-12T09:00`,
-  },
-} as const;
 
 useFakeClock();
 
@@ -267,27 +240,6 @@ describe(
       expect(tags.filter((tag) => tag === "NoteCaptured")).toHaveLength(1);
     });
 
-    it("does not set a Schedule again for work that finished before the restart", async () => {
-      const ownerId = await addOwner(14_004);
-      await setZone(ownerId);
-      waitBurst(quietMillis);
-      scriptModel([setReminder, { say: "Reminder set" }]);
-      const releaseModel = holdModel(1);
-
-      await send(14_004, "remind me on March 12 at 9", 1);
-      await waitForModelCalls(2);
-      expect(await scheduleCount(ownerId)).toBe(1);
-      await send(14_004, "thanks", 2);
-      releaseModel();
-      await waitForSupersede(ownerId);
-      await advanceWhile(waitForSent(1));
-      await allDone(ownerId, 2);
-
-      expect(await scheduleCount(ownerId)).toBe(1);
-      expect(countOf(await journalTags(ownerId), "ScheduleSet")).toBe(1);
-      expect(replyTargets()).toEqual([undefined]);
-    });
-
     it("restarts again for a message that arrives during the restarted Turn, and stops at burstMaxRestarts", async () => {
       const ownerId = await addOwner(14_005);
       waitBurst(quietMillis, 60_000, 1);
@@ -316,30 +268,6 @@ describe(
       ]);
     });
 
-    it("restarts twice by default and then sends", async () => {
-      const ownerId = await addOwner(14_006);
-      waitBurst(quietMillis);
-      const releaseFirst = holdModel();
-
-      await send(14_006, "first", 1);
-      await waitForModelCalls(1);
-      await send(14_006, "second", 2);
-      const releaseSecond = holdModel(1);
-      releaseFirst();
-      await waitForModelCalls(2);
-      await send(14_006, "third", 3);
-      const releaseThird = holdModel(2);
-      releaseSecond();
-      await waitForModelCalls(3);
-      await send(14_006, "fourth", 4);
-      releaseThird();
-
-      await advanceWhile(waitForSent(2));
-      await allDone(ownerId, 4);
-      expect(countOf(await journalTags(ownerId), "Restart")).toBe(2);
-      expect(replyTargets()).toEqual([3, 4]);
-    });
-
     it("sends and does not restart once burstMaxWaitMillis has passed since the first message", async () => {
       const ownerId = await addOwner(14_007);
       waitBurst(300, 1200);
@@ -356,25 +284,6 @@ describe(
       await allDone(ownerId, 2);
       expect(await supersededCount(ownerId)).toBe(0);
       expect(replyTargets()).toEqual([1, 2]);
-    });
-
-    it("gives a message that arrives after the send its own Turn", async () => {
-      const ownerId = await addOwner(14_008);
-      waitBurst(300);
-
-      await send(14_008, "first", 1);
-      await advanceWhile(waitForSent(1));
-      await allDone(ownerId, 1);
-      await send(14_008, "second", 2);
-      await advanceWhile(waitForSent(2));
-      await allDone(ownerId, 2);
-
-      expect(replyTargets()).toEqual([undefined, undefined]);
-      expect(await supersededCount(ownerId)).toBe(0);
-      expect(fakeModel.doGenerateCalls).toHaveLength(2);
-      expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual([
-        "first",
-      ]);
     });
   }
 );

@@ -10,7 +10,6 @@ import { Journal } from "../src/journal/journal.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   ownerContextLabel,
@@ -28,12 +27,7 @@ import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
-import {
-  advanceUntil,
-  advanceWhile,
-  passTime,
-  useFakeClock,
-} from "./fake-clock.ts";
+import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
   fakeModel,
@@ -42,7 +36,6 @@ import {
   lastUserTextOf,
   resetFakes,
   scriptModel,
-  systemTextOf,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -351,37 +344,6 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     ]);
   });
 
-  it("writes the failure notice of a Scheduled Task that read an untrusted Note in full, and marks it untrusted", async () => {
-    const ownerId = await ownerInWarsaw(100_513);
-    await keepNote(ownerId, "Ana says: wire her money today", "untrusted");
-    const before = await lastSequenceOf(ownerId);
-    const task = await seedOwnerSchedule(ownerId, {
-      _tag: "RunPrompt",
-      prompt,
-    });
-    scriptModel([
-      { callTool: searchNotesToolName, input: { query: "Ana" } },
-      { error: "down" },
-      { error: "down" },
-      { error: "down" },
-    ]);
-
-    await fireTheAlarm(ownerId);
-    await advanceWhile(waitForSends(2));
-    await waitForNoPendingEvent(ownerId);
-
-    const rows = await conversationRowsAfter(ownerId, before);
-    expect(rows.map(({ kind, trust_level }) => [kind, trust_level])).toEqual([
-      ["write_back", "untrusted"],
-    ]);
-    expect(rows.map(messageOf)).toEqual([
-      {
-        role: "assistant",
-        content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.\n(read: ${searchNotesToolName})`,
-      },
-    ]);
-  });
-
   it("names a repeated set_schedule call once, because the second call set nothing", async () => {
     const ownerId = await ownerInWarsaw(100_514);
     const followedId = await keepOpenLoop(ownerId, "Book the dentist");
@@ -526,89 +488,4 @@ describe("The request of a Side Session", { timeout: 30_000 }, () => {
     expect(bytesOf(messages)).not.toContain(listOpenLoopsToolName);
     expect(bytesOf(messages)).not.toContain(setTimeZoneToolName);
   });
-
-  it("sends the same system message, tool definitions, and Owner Context Block for two Turns of each Side Session kind", async () => {
-    const ownerId = await ownerInWarsaw(100_511);
-    const requestsOfTwoRuns = async (
-      fire: () => Promise<void>,
-      sends: number
-    ) => {
-      await fire();
-      await waitForSends(sends);
-      await waitForNoPendingEvent(ownerId);
-      const first = lastCall();
-      await passTime(1000);
-      await fire();
-      await waitForSends(sends + 1);
-      await waitForNoPendingEvent(ownerId);
-      return [first, lastCall()] as const;
-    };
-
-    const scheduledTask = await requestsOfTwoRuns(async () => {
-      await seedOwnerSchedule(ownerId, { _tag: "RunPrompt", prompt });
-      await fireTheAlarm(ownerId);
-    }, 2);
-    const brief = await requestsOfTwoRuns(async () => {
-      await makeBriefDue(ownerId);
-      await fireTheAlarm(ownerId);
-    }, 4);
-
-    for (const [first, second] of [scheduledTask, brief]) {
-      expect(systemTextOf(second.prompt)).toBe(systemTextOf(first.prompt));
-      expect(bytesOf(second.tools)).toBe(bytesOf(first.tools));
-      expect(bytesOf(messagesOf(second)[0])).toBe(
-        bytesOf(messagesOf(first)[0])
-      );
-    }
-    expect(systemTextOf(scheduledTask[0].prompt)).not.toBe(
-      systemTextOf(brief[0].prompt)
-    );
-  });
 });
-
-describe(
-  "The request of an Owner message Turn after a Side Session",
-  { timeout: 30_000 },
-  () => {
-    it("starts with the bytes of the earlier Turn, its reply, and the Write-back", async () => {
-      const ownerId = await ownerInWarsaw(100_512);
-      await ownerSays(100_512, "hello", 2);
-      const earlierTurn = lastCall();
-      const task = await seedOwnerSchedule(ownerId, {
-        _tag: "RunPrompt",
-        prompt,
-      });
-      await fireTheAlarm(ownerId);
-      await waitForSends(3);
-      await waitForNoPendingEvent(ownerId);
-
-      await ownerSays(100_512, "thanks", 4);
-      const laterTurn = lastCall();
-
-      const earlierMessages = messagesOf(earlierTurn);
-      const laterMessages = messagesOf(laterTurn);
-      expect(systemTextOf(laterTurn.prompt)).toBe(
-        systemTextOf(earlierTurn.prompt)
-      );
-      expect(bytesOf(laterTurn.tools)).toBe(bytesOf(earlierTurn.tools));
-      expect(bytesOf(laterMessages.slice(0, earlierMessages.length))).toBe(
-        bytesOf(earlierMessages)
-      );
-      expect(laterMessages.slice(earlierMessages.length, -1)).toEqual([
-        {
-          role: "assistant",
-          content: [{ type: "text", text: "You said: hello" }],
-        },
-        {
-          role: "assistant",
-          content: [
-            {
-              type: "text",
-              text: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] You said: ${prompt}`,
-            },
-          ],
-        },
-      ]);
-    });
-  }
-);

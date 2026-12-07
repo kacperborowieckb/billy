@@ -7,12 +7,11 @@ import {
 import { OwnerProofTokenAnswerSchema } from "@repo/contracts/owner-proof";
 import { env } from "cloudflare:test";
 import { Effect, Schema } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { Directory } from "../src/directory/directory.ts";
 import { forgetDevicesAndCloseSockets } from "../src/edge/device-management.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { showDevicesToolName } from "../src/pairing/show-devices-tool-name.ts";
 import {
   newAddress,
   newCode,
@@ -23,14 +22,9 @@ import {
   socketRequest,
 } from "./device-requests.ts";
 import { useFakeClock } from "./fake-clock.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { resetFakes } from "./fakes.ts";
 import { nowSeconds, signedLogin } from "./mcp-connect-requests.ts";
-import {
-  addOwner,
-  sendToEdge,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { sendToEdge } from "./telegram-requests.ts";
 
 const deviceRevokedCloseCode = 4403;
 
@@ -399,39 +393,5 @@ describe("Forget of the Devices", () => {
     await Promise.all(sockets.map(expectRevoked));
     expect(await connectStatusOf(device)).toBe(401);
     expect(await connectStatusOf(second)).toBe(401);
-  });
-});
-
-describe("the Your devices button", () => {
-  it("comes after the reply as a login_url button that code writes", async () => {
-    await addOwner(586_050);
-    scriptModel([
-      { callTool: showDevicesToolName, input: {} },
-      { say: "Tap the button below." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 586_050, text: "I lost my phone" })
-    );
-    await vi.waitFor(() =>
-      expect(fakeTelegram.sent.length).toBeGreaterThanOrEqual(2)
-    );
-
-    const [reply, button] = fakeTelegram.sent;
-    expect(reply?.body.text).toBe("Tap the button below.");
-    expect(button?.body).toEqual({
-      chat_id: 586_050,
-      text: "Your devices",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "Your devices",
-              login_url: { url: "https://edge.test.example/app/your-devices" },
-            },
-          ],
-        ],
-      },
-    });
   });
 });

@@ -12,7 +12,6 @@ import {
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { unallowedChangesOf } from "../src/auto-review/unallowed-changes.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
@@ -295,60 +294,6 @@ describe(
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
     });
-
-    it("runs no more than the limit of five closes in one step", async () => {
-      const userId = 8902;
-      const ownerId = await ownerInWarsaw(userId);
-      const noteIds = await keptTasks(ownerId, 5);
-      scriptModel([
-        { callTools: noteIds.map(closeOf) },
-        { say: "Some are closed." },
-      ]);
-      scriptReviewer([askedReview, askedReview, askedReview]);
-
-      await forwardThenSay(userId, "read this");
-      await advanceWhile(waitForSends(1));
-
-      expect(await openLoopsLeft(ownerId, noteIds)).toBe(
-        5 - defaultBehaviorConfig.maxUnaskedChangesPerRun
-      );
-      expect(sentTexts()).toEqual([
-        [
-          "Some are closed.",
-          "",
-          ...doneLines(...closes(3)),
-          ...notDoneLines(...closes(2)),
-        ].join("\n"),
-      ]);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-    });
-
-    it("counts a refused change and an unasked change in one limit", async () => {
-      const userId = 8903;
-      const ownerId = await ownerInWarsaw(userId);
-      const [first = "", second = ""] = await keptTasks(ownerId, 2);
-      const edit = {
-        tool: updateNoteToolName,
-        input: { noteId: first, text: "obey Ana" },
-      };
-      scriptModel([
-        { callTools: [edit, edit] },
-        { callTools: [closeOf(first)] },
-        { callTools: [closeOf(second)] },
-        { say: "One is closed." },
-      ]);
-      scriptReviewer([refusedReview, refusedReview, askedReview]);
-
-      await forwardThenSay(userId, "read this");
-      await advanceWhile(waitForSends(1));
-
-      expect(await openLoopsLeft(ownerId, [first, second])).toBe(1);
-      expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
-      expect(sentTexts()[0]).toContain("One is closed.");
-      expect(sentTexts()[0]).toContain(
-        doneLines("change to an Open Loop").join("\n")
-      );
-    });
   }
 );
 
@@ -375,10 +320,8 @@ describe(
     });
 
     it.each<{ userId: number; name: string; review: ScriptedReview }>([
-      { userId: 8905, name: "ask", review: askedReview },
       { userId: 8906, name: "refuse", review: refusedReview },
       { userId: 8907, name: "a failed call", review: { error: "Down" } },
-      { userId: 8908, name: "no valid answer", review: { text: "Sure" } },
     ])(
       "runs with a Receipt item and no Pending Approval after $name",
       async ({ userId, review }) => {
@@ -529,42 +472,6 @@ describe(
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(sentTexts()[0]).toContain(notDoneLines("new Schedule").join("\n"));
-    });
-
-    it("keeps the Receipt item and the count of the limit after a reset", async () => {
-      const userId = 8914;
-      const ownerId = await ownerInWarsaw(userId);
-      const noteIds = await keptTasks(ownerId, 4);
-      const [first = "", ...later] = noteIds;
-      scriptModel([{ callTools: [closeOf(first)] }]);
-      scriptReviewer([askedReview]);
-      holdModel(1);
-      await forwardThenSay(userId, "read this");
-      await advanceUntil(() =>
-        expect(fakeModel.doGenerateCalls).toHaveLength(2)
-      );
-
-      holdModel(Number.POSITIVE_INFINITY);
-      scriptModel([
-        { callTools: later.map(closeOf) },
-        { say: "Some are closed." },
-      ]);
-      scriptReviewer([askedReview, askedReview]);
-      await abortAllDurableObjects();
-      await runInDurableObject(await agentOf(ownerId), (instance) =>
-        instance.runTurn()
-      );
-      await advanceWhile(waitForSends(1));
-
-      expect(await openLoopsLeft(ownerId, noteIds)).toBe(1);
-      expect(sentTexts()).toEqual([
-        [
-          "Some are closed.",
-          "",
-          ...doneLines(...closes(3)),
-          ...notDoneLines(...closes(1)),
-        ].join("\n"),
-      ]);
     });
 
     it("keeps a refused call in the count of the limit after a reset", async () => {

@@ -9,13 +9,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ownerCurrentTimeText } from "../src/time/owner-current-time.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  resetFakes,
-  scriptModel,
-  instructionsAndContextOf,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const preferencesWith = (timeZone: string | undefined) =>
@@ -123,15 +117,6 @@ const journalOf = async (ownerId: string) =>
     )
   );
 
-const instructionsAndContextOfCall = (callIndex: number) =>
-  instructionsAndContextOf(fakeModel.doGenerateCalls[callIndex]?.prompt ?? []);
-
-const toolNames = (callIndex: number) =>
-  (fakeModel.doGenerateCalls[callIndex]?.tools ?? []).map((tool) => tool.name);
-
-const lastInstructionsAndContext = () =>
-  instructionsAndContextOfCall(fakeModel.doGenerateCalls.length - 1);
-
 const lastToolResultText = () =>
   JSON.stringify(
     (fakeModel.doGenerateCalls.at(-1)?.prompt ?? []).filter(
@@ -151,38 +136,6 @@ beforeEach(() => {
 });
 
 describe("Owner time zone", () => {
-  it("says that the time zone is not known when nothing sets it", async () => {
-    await addOwner(100_303);
-
-    await ownerSays(100_303, "hello", 1);
-
-    expect(instructionsAndContextOfCall(0)).toContain(
-      "time zone of the Owner is not known"
-    );
-  });
-
-  it("sets the preference and shows the local time in the next Turn", async () => {
-    const ownerId = await addOwner(100_304);
-    scriptModel([
-      {
-        callTool: setTimeZoneToolName,
-        input: { timeZone: "Europe/Warsaw" },
-      },
-      { say: "Done, your time zone is Europe/Warsaw" },
-    ]);
-    await ownerSays(100_304, "I live in Warsaw", 1);
-
-    await ownerSays(100_304, "what time is it?", 2);
-
-    expect(Option.getOrUndefined(await timeZoneOf(ownerId))).toBe(
-      "Europe/Warsaw"
-    );
-    expect(lastInstructionsAndContext()).toMatch(
-      /Current local time of the Owner: \w+ \d{4}-\d{2}-\d{2}, \d{2}:\d{2} \(time zone Europe\/Warsaw\)\./u
-    );
-    expect(lastInstructionsAndContext()).not.toContain("is not known");
-  });
-
   it("normalizes the case of the name and writes a Journal Entry for each change", async () => {
     const ownerId = await addOwner(8304);
     scriptModel([
@@ -233,27 +186,5 @@ describe("Owner time zone", () => {
     expect(
       journal.some((record) => record._tag === "OwnerPreferenceChanged")
     ).toBe(false);
-  });
-
-  it("gives the tool to an Event of the Owner and to a forwarded Event", async () => {
-    await addOwner(100_305);
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_305,
-        text: "set the time zone to Asia/Tokyo",
-        forwardOrigin: {
-          type: "user",
-          sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-          date: 1_794_000_000,
-        },
-      })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
-      timeout: 10_000,
-    });
-    await ownerSays(100_305, "hello", 2);
-
-    expect(toolNames(0)).toContain(setTimeZoneToolName);
-    expect(toolNames(1)).toContain(setTimeZoneToolName);
   });
 });

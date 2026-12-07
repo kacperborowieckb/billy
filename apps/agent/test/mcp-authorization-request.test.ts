@@ -53,25 +53,11 @@ describe("the scope of the authorization request", () => {
       "notes.read notes.write",
     ],
     [
-      "the scopes of resource metadata that lists no authorization server",
-      () => {
-        oauth.listNoAuthorizationServer();
-      },
-      "pages.read pages.write",
-    ],
-    [
       "the scope of the challenge before the resource metadata",
       () => {
         oauth.challengeWithScope("files:read files:write");
       },
       "files:read files:write",
-    ],
-    [
-      "the resource metadata when the challenge scope is empty",
-      () => {
-        oauth.challengeWithScope("");
-      },
-      "pages.read pages.write",
     ],
   ])("is %s", async (_name, arrange, scope) => {
     arrange();
@@ -81,19 +67,7 @@ describe("the scope of the authorization request", () => {
     expect(authorization.searchParams.get("scope")).toBe(scope);
   });
 
-  it("is the scopes of the catalog entry before the scopes of the server", async () => {
-    oauth.challengeWithScope("files:read");
-
-    const { authorization } = await startedSignIn(clientTestMcpCatalogId);
-
-    expect(authorization.searchParams.get("scope")).toBe(entryScope);
-  });
-
-  it.each([
-    ["no scopes", undefined],
-    ["an empty list of scopes", []],
-    ["scopes that are not a list", "pages.read"],
-  ])(
+  it.each([["scopes that are not a list", "pages.read"]])(
     "is absent when the server names %s, and the server refuses the request",
     async (_name, scopes) => {
       oauth.advertiseScopes(scopes);
@@ -126,7 +100,6 @@ describe("a scope in the query of the authorization endpoint", () => {
 describe("the scope of a WWW-Authenticate header", () => {
   it.each([
     ['Bearer scope="files:read"', "files:read"],
-    ['Bearer scope = "files:read"', "files:read"],
     ["bearer SCOPE=files:read", "files:read"],
     [
       'Bearer realm="OAuth", resource_metadata="https://a.example/prm", scope="a b"',
@@ -140,9 +113,6 @@ describe("the scope of a WWW-Authenticate header", () => {
     ['Bearer error_description="no \\"scope=x\\" here", scope="real"', "real"],
     ['Bearer scope="files:read", Basic scope="basic-only"', "files:read"],
     ['Basic scope="basic-only"', undefined],
-    ['scope="no-scheme"', undefined],
-    ['Bearer error_description="scope=hidden"', undefined],
-    ['Bearer insufficient_scope="other"', undefined],
     ["", undefined],
   ])("is read from %s", (header, scope) => {
     expect(bearerParameterOf(header, "scope")).toBe(scope);

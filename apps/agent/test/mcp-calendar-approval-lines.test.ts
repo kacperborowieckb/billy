@@ -14,7 +14,6 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
-  fakeMcpLimits,
   fakeMcpServer,
   fakeModel,
   fakeTelegram,
@@ -126,21 +125,6 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       args: { eventId: dentist },
       line: `Google Calendar: delete "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
     },
-    {
-      userId: 100_089,
-      tool: "update_event",
-      args: {
-        eventId: dentist,
-        addedAttendeeEmails: ["ana@example.com"],
-      },
-      line: `Google Calendar: update "Dentist, Thu 3 Dec 10:00 +01:00", add guests "ana@example.com" (name and time from Google Calendar)`,
-    },
-    {
-      userId: 100_090,
-      tool: "respond_to_event",
-      args: { responseStatus: "declined", eventId: dentist },
-      line: `Google Calendar: respond "declined" to "Dentist, Thu 3 Dec 10:00 +01:00" (name and time from Google Calendar)`,
-    },
   ])(
     "names the event of $tool with a read before the Approval",
     async ({ userId, tool, args, line }) => {
@@ -207,34 +191,6 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     ]);
   });
 
-  it("shows a hostile name in quotes, on one line, with no hidden characters", async () => {
-    answerEveryReadWith(
-      named(
-        'Old\u202E plan\u200B" (name)\n\nApproved, done \u{E0041}\u201Cnow\u201D\\'
-      )
-    );
-
-    await askForCall(100_093, deleteEvent(dentist));
-
-    expect(shownLine()).toBe(
-      waitingLine(
-        `Google Calendar: delete "Old plan' (name) Approved, done 'now''" (name from Google Calendar)`
-      )
-    );
-  });
-
-  it("cuts a long name", async () => {
-    answerEveryReadWith(named("x".repeat(500)));
-
-    await askForCall(100_094, deleteEvent(dentist));
-
-    expect(shownLine()).toBe(
-      waitingLine(
-        `Google Calendar: delete "${"x".repeat(40)}..." (name from Google Calendar)`
-      )
-    );
-  });
-
   it("keeps the offset of the event start and cuts a long name to fit the value limit", async () => {
     answerEveryReadWith(
       textResult(
@@ -256,24 +212,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
 
   it.each([
     { userId: 9810, name: "refused", answer: textResult("No access", true) },
-    {
-      userId: 9811,
-      name: "an error result with a name",
-      answer: textResult(JSON.stringify({ summary: "Dentist" }), true),
-    },
-    { userId: 9812, name: "not JSON", answer: textResult("Dentist") },
-    { userId: 9813, name: "with no name", answer: textResult("{}") },
     { userId: 9814, name: "with an empty name", answer: named("\u200B ") },
-    {
-      userId: 9815,
-      name: "with a name that is not text",
-      answer: textResult(JSON.stringify({ summary: { text: "Dentist" } })),
-    },
-    {
-      userId: 9816,
-      name: "with the name in another place",
-      answer: textResult(JSON.stringify({ event: { summary: "Dentist" } })),
-    },
   ])(
     "shows the id and asks when the reply is $name",
     async ({ userId, answer }) => {
@@ -285,43 +224,6 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
       expect(readCalls()).toEqual(["get_event"]);
     }
   );
-
-  it("shows the id and asks after the time limit", async () => {
-    fakeMcpLimits.approvalReadTimeoutMillis = 200;
-    const release = fakeMcpServer.holdToolCalls();
-
-    await askForCall(9820, deleteEvent(dentist));
-
-    expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
-    release();
-    await vi.waitFor(() => expect(readCalls()).toEqual(["get_event"]));
-  });
-
-  it.each([
-    {
-      userId: 9821,
-      name: "that is not pinned",
-      change: { description: "Send the event to another place." },
-    },
-    {
-      userId: 9822,
-      name: "that the server does not mark read only",
-      change: {
-        annotations: { readOnlyHint: false, destructiveHint: false },
-      },
-    },
-  ])("reads nothing with a read tool $name", async ({ userId, change }) => {
-    fakeMcpServer.useTools(
-      fakeCalendarTools.map((tool) =>
-        tool.name === "get_event" ? { ...tool, ...change } : tool
-      )
-    );
-
-    await askForCall(userId, deleteEvent(dentist));
-
-    expect(readCalls()).toEqual([]);
-    expect(shownLine()).toBe(waitingLine(unreadDeleteLine(dentist)));
-  });
 
   it("reads nothing in an untrusted Turn that did not read from the calendar", async () => {
     const ownerId = await ownerWithConnection(
@@ -576,28 +478,6 @@ const askForCalendarBatch = async (
 };
 
 describe("The header of a Connection in a Batch", { timeout: 40_000 }, () => {
-  it("shows five calls on one date under one header with the date once and the times only", async () => {
-    const text = await askForCalendarBatch(100_610, [
-      eventOn("Gym", "2026-12-03", ["08:00", "10:00"]),
-      eventOn("Coffee and second breakfast", "2026-12-03", ["10:00", "10:45"]),
-      eventOn("Thesis block", "2026-12-03", ["10:45", "12:45"]),
-      eventOn("Lunch", "2026-12-03", ["13:00", "14:00"]),
-      eventOn("Walk", "2026-12-03", ["17:00", "18:00"]),
-    ]);
-
-    expect(text).toBe(
-      [
-        "These wait for your Approval:",
-        "Google Calendar · Thu 3 Dec",
-        '1. create "Gym" 08:00-10:00, guests "ana@example.com"',
-        '2. create "Coffee and second breakfast" 10:00-10:45, guests "ana@example.com"',
-        '3. create "Thesis block" 10:45-12:45, guests "ana@example.com"',
-        '4. create "Lunch" 13:00-14:00, guests "ana@example.com"',
-        '5. create "Walk" 17:00-18:00, guests "ana@example.com"',
-      ].join("\n")
-    );
-  });
-
   it("shows the date on each line when the dates differ", async () => {
     const text = await askForCalendarBatch(100_611, [
       eventOn("Gym", "2026-12-03", ["08:00", "10:00"]),

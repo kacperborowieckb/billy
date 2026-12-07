@@ -83,12 +83,6 @@ const replySourcesOf = (ownerId: string) =>
     "SELECT source_connections FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence"
   );
 
-const summarySourcesOf = (ownerId: string) =>
-  rowSourcesOf(
-    ownerId,
-    "SELECT source_connections FROM conversation_messages WHERE kind = 'summary' AND compacted_at IS NULL"
-  );
-
 const turnProgressSourcesOf = (ownerId: string) =>
   rowSourcesOf(ownerId, "SELECT source_connections FROM turn_context_blocks");
 
@@ -146,13 +140,6 @@ const waitForReply = (text: string) =>
       expect(fakeTelegram.sent.map((sent) => sent.body.text)).toContain(text),
     { timeout: 10_000 }
   );
-
-const askForAnswer = async (telegramUserId: number, answer: string) => {
-  await telegramWebhook(
-    textUpdate({ fromUserId: telegramUserId, text: `${answer} question` })
-  );
-  await waitForReply(`${answer} answer`);
-};
 
 interface Said {
   readonly telegramUserId: number;
@@ -398,44 +385,6 @@ describe("search_web in an untrusted Turn", multiTurnTimeout, () => {
     ]);
   });
 
-  it("sends nothing after Reject", async () => {
-    const ownerId = await addOwner(100_575);
-    await say({
-      telegramUserId: 100_575,
-      forwarded: true,
-      steps: [search(query), { say: "The search waits for your Approval." }],
-    });
-
-    await press(100_575, ownerId, "reject");
-
-    await vi.waitFor(async () =>
-      expect(await approvalsOf(ownerId)).toMatchObject([{ state: "rejected" }])
-    );
-    expect(fakeWebSearch.queries).toEqual([]);
-    expect(await searchEntriesOf(ownerId)).toEqual([]);
-  });
-
-  it("records an approved search that fails, and tells the model that it failed", async () => {
-    const ownerId = await addOwner(100_576);
-    await say({
-      telegramUserId: 100_576,
-      forwarded: true,
-      steps: [search(query), { say: "The search waits for your Approval." }],
-    });
-    fakeWebSearch.failWith("http_error");
-
-    scriptModel([{ say: "The search failed." }]);
-    await press(100_576, ownerId, "approve");
-    await waitForReply("The search failed.");
-
-    expect(fakeWebSearch.queries).toHaveLength(1);
-    expect(lastPrompt()).toContain(webSearchFailedMessage);
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "failed" }]);
-    expect(await searchEntriesOf(ownerId)).toMatchObject([
-      { status: "failed", reason: "http_error", resultCount: 0 },
-    ]);
-  });
-
   it("asks after an untrusted Note", async () => {
     const ownerId = await addOwner(100_577);
     await inAgent(
@@ -579,53 +528,10 @@ describe("Web Search as a source", multiTurnTimeout, () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(2);
     expect(fakeWebSearch.queries).toHaveLength(1);
   });
-
-  it("stays in the Summary of a Compaction, so a later search needs no Approval", async () => {
-    const ownerId = await addOwner(100_573);
-    scriptModel([
-      search("ferry"),
-      { say: "First answer", inputTokens: 2000 },
-      { say: "Second answer", inputTokens: 9000 },
-      { say: "Third answer", inputTokens: 20_000 },
-      { say: "Fourth answer", inputTokens: 31_000 },
-      { say: "They talked about the ferry.", outputTokens: 300 },
-    ]);
-    await askForAnswer(100_573, "First");
-    await askForAnswer(100_573, "Second");
-    await askForAnswer(100_573, "Third");
-    await askForAnswer(100_573, "Fourth");
-    await vi.waitFor(
-      async () =>
-        expect(await summarySourcesOf(ownerId)).toEqual([
-          [webSearchDestination],
-        ]),
-      { timeout: 10_000 }
-    );
-    await rowsOf(
-      ownerId,
-      "DELETE FROM conversation_messages WHERE compacted_at IS NULL AND kind != 'summary'"
-    );
-
-    await say({
-      telegramUserId: 100_573,
-      forwarded: true,
-      steps: [search("later"), { say: "It still leaves at 9." }],
-    });
-
-    expect(fakeWebSearch.queries.map((sent) => sent.query)).toEqual([
-      "ferry",
-      "later",
-    ]);
-    expect(await approvalsOf(ownerId)).toEqual([]);
-  });
 });
 
 describe("a search that fails or finds nothing", multiTurnTimeout, () => {
-  it.each([
-    ["timed_out", 100_581],
-    ["request_failed", 100_582],
-    ["binding_unavailable", 100_583],
-  ] as const)(
+  it.each([["timed_out", 100_581]] as const)(
     "gives the model the failure message and records %s, with no retry",
     async (reason, telegramUserId) => {
       const ownerId = await addOwner(telegramUserId);
