@@ -484,7 +484,11 @@
         "The Routine primitive of decision 0094: a typed composition of repeated personal work, with its Trackers, entries, revisions, Check-in answers, and Metrics, in the Personal Agent SQLite (routines, routine_versions, trackers, tracker_versions, tracker_entries, entry_revisions, check_in_answers, query_misses).",
         "The Routines store sets up a daily Routine with its Tracker fields and its CheckIn Schedule in one transaction, makes new Routine and Tracker versions for a change, pauses, holds, and resumes, lists and describes Routines, deletes an unchanged Routine for an undo, and writes one entry for each Routine version and period from a Check-in tap.",
         "The Tracker fields module checks entry values against the closed field types and converts units when read; the entries store logs several entries all or nothing, keeps a revision for each correction, deletes, and confirms drafts.",
-        "change_routine ops: set_up, log, correct, delete_entry, confirm (tap only), change, pause, hold, resume. Each op except log is the write class routine_change; log marks its work untrusted; in an untrusted run with no Owner words it writes drafts. In a Turn with Owner words (the Owner's own messages, kept after untrusted history) setup, change, pause, hold, resume, and coaching run at once, correct and delete run when code finds their values in the words (owner-words), and a log writes confirmed entries only for values in the words; such a run stores a setup or change with its own Trust Level, adds a saved Receipt line, and records an undo (DeleteRoutine, RestoreRoutine of routine-restore, or RestoreCoaching of coaching-undo). Otherwise code writes the Manifest card: one line with [Start] [Details] [No] (code card), with the full manifest as the Details text.",
+        "change_routine has the ops set_up, log, correct, delete_entry, confirm (tap only), change, pause, hold, resume, and coaching, and each op except log is the write class routine_change.",
+        "In a Turn with Owner words (the Owner's own messages, kept after untrusted history), setup, change, pause, hold, resume, and coaching run at once, and correct and delete run when code finds their values in the words (routine-owner-words, owner-words).",
+        "A log marks its work untrusted, and it writes confirmed entries only for values that code finds in the Owner words; with no Owner words (also in an owner run, OwnerWordsRule LogsValuesInWords) it writes drafts.",
+        "A run with no tap stores a setup or change with its own Trust Level, adds a saved Receipt line with the marked label for the model and the plain name for the Owner (routine-receipt), and records an undo (DeleteRoutine, RestoreRoutine of routine-restore, or RestoreCoaching of coaching-undo).",
+        "In each other case code writes the Manifest card: one line with [Start] [Details] [No] (code card), with the full manifest as the Details text.",
         "The query engine computes Metrics from confirmed entries unless a query asks for drafts: a typed, closed query with filters, a date range, groups by period, field, or the days of another Routine, the aggregates count, sum, average, min, max, last, best, streak, distinct_count, and done_rate, a compare of two periods, and derived fields from + - * / and e1rm. Limits: 10,000 entries read, 50 groups, 1 level of derived fields, 1 query for each call. A query that the language cannot answer records only its miss kind and Tracker id in query_misses.",
         "The workout set preset (exercise, weight, reps, sets) gives volume and estimated 1RM (Epley) from code in each log result and as derived fields in queries.",
         "The routines tool (read) lists and describes Routines with their numbers from code and the query grammar, lists entries in the current units, runs one query, and records a question outside the grammar with cannot_compute, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
@@ -790,6 +794,7 @@
         "An undo cancels a new Schedule, opens a closed Open Loop again with its earlier fields, puts back the earlier stored value of Quiet Hours, the Budget, the Identity Preset, or the mutes (or removes it when none existed), or puts back the earlier style rules of a call of the style writer, and code refuses an unknown or undone item and a state that changed after the change.",
         "A successful undo gives one item of the case undone, and delivery writes one data point of the kind undo.",
         "reversedChangeWordsOf (reversed-change.ts, decision 0081) writes the code words of the reversed change from the stored inverse.",
+        "The Routine inverses are DeleteRoutine for a setup, RestoreRoutine for a change, pause, hold, or resume (a new version with the earlier manifest, name, and Tracker fields), and RestoreCoaching for a coaching op, which puts back both coaching preferences in one transaction (decision 0095).",
         "They name the tool, what the change did, and what the undo puts back, with Bounded values only.",
         "The undo Approval text is Undo: and what the undo puts back.",
         "The review request of an undo holds the same words as reversedChange.",
@@ -802,7 +807,8 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/mcp-connections.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md"
       ]
     },
     {

@@ -145,30 +145,19 @@ const putBackOf = (recorded: RecordedUndo) => ({
   undoneTool: reversedChangeWordsOf(recorded.inverse).tool,
 });
 
-const restoreCoaching = Effect.fnUntraced(function* restoreCoaching(
+const restoreCoaching = (
   { preferences }: InverseServices,
   { restores }: Extract<UndoInverse, { _tag: "RestoreCoaching" }>,
   eventId: string
-) {
-  const unchanged = yield* Effect.forEach(restores, (restore) =>
-    preferences.isUnchangedSince(restore)
+) =>
+  preferences.restoreAllIfUnchanged(
+    restores.map(({ key, earlier, after }) => ({
+      key,
+      earlier: Option.fromUndefinedOr(earlier),
+      after,
+      eventId,
+    }))
   );
-  if (!unchanged.every(Boolean)) {
-    return false;
-  }
-  yield* Effect.forEach(
-    restores,
-    ({ key, earlier, after }) =>
-      preferences.restoreIfUnchanged({
-        key,
-        earlier: Option.fromUndefinedOr(earlier),
-        after,
-        eventId,
-      }),
-    { discard: true }
-  );
-  return true;
-});
 
 const runInverse = (
   services: InverseServices & QuietHoursBriefServices & ScheduleLimits,

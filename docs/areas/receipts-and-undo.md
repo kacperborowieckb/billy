@@ -227,7 +227,9 @@ Code refuses, with a reason for the model, and changes nothing:
   - A Schedule changed when it is no longer in the state that the change left, when its `changedAt` time is not the stored one, or when its next due time has passed. So a Schedule that fired is refused.
   - An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too.
   - A stored value changed when the value or its `changedAt` time is not the stored one. So any later write to the key refuses the undo, also a write of the same value.
-  - A Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
+  - A new Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
+  - A changed, paused, held, or resumed Routine changed when its version is not the version that the change made. Entries logged after the change do not refuse the undo, because each entry keeps its Tracker version.
+  - A coaching op changed when the value or the `changedAt` time of either coaching preference that it changed is not the stored one.
   - The style rules changed when their ids are not exactly the stored ids after the call. So any later change to a style rule refuses the undo, also of an unrelated rule, because a rule that is put back could then break the limits of the Profile.
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it.
 
@@ -235,7 +237,7 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### The run of an undo
 
-- The check of the state and the restore are one transaction.
+- The check of the state and the restore are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.

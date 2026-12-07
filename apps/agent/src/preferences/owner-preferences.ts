@@ -228,6 +228,20 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
   const restoreIfUnchanged = (request: PreferenceRestore) =>
     database.transaction(() => writeRestore(request));
 
+  const writeAllRestores = Effect.fnUntraced(function* writeAllRestores(
+    requests: readonly PreferenceRestore[]
+  ) {
+    const unchanged = yield* Effect.forEach(requests, isUnchangedSince);
+    if (!unchanged.every(Boolean)) {
+      return false;
+    }
+    yield* Effect.forEach(requests, writeRestore, { discard: true });
+    return true;
+  });
+
+  const restoreAllIfUnchanged = (requests: readonly PreferenceRestore[]) =>
+    database.transaction(() => writeAllRestores(requests));
+
   const timeZone = read("time_zone");
 
   const writeTimeZone = Effect.fnUntraced(function* writeTimeZone(
@@ -355,6 +369,7 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     changeProactiveMutes,
     readRaw,
     isUnchangedSince,
+    restoreAllIfUnchanged,
     restoreIfUnchanged,
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),

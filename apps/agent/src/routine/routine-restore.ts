@@ -124,13 +124,30 @@ export const makeRoutineRestore = ({
       .where(eq(trackers.trackerId, trackerId));
   });
 
+  const currentZoneOf = Effect.fnUntraced(function* currentZoneOf(
+    routine: StoredRoutine,
+    recordedZone: string
+  ) {
+    const schedule = yield* schedules.byId(routine.checkIn.scheduleId);
+    const scheduleZone = Option.flatMapNullishOr(
+      schedule,
+      ({ repeat }) => repeat?.timeZone
+    );
+    return Option.isSome(scheduleZone)
+      ? scheduleZone
+      : namedTimeZone(recordedZone);
+  });
+
   const moveCheckInBack = Effect.fnUntraced(function* moveCheckInBack(
     routine: StoredRoutine,
     time: string,
     { timeZone, eventId }: RoutineRestoreRequest
   ) {
-    const zone = namedTimeZone(timeZone);
-    if (time === routine.checkIn.time || Option.isNone(zone)) {
+    if (time === routine.checkIn.time) {
+      return;
+    }
+    const zone = yield* currentZoneOf(routine, timeZone);
+    if (Option.isNone(zone)) {
       return;
     }
     yield* moveCheckIn(schedules, {

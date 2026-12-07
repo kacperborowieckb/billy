@@ -90,9 +90,10 @@ const unitOfWord: Readonly<Record<string, string>> = {
   ml: "ml",
 };
 
-const wordPattern = /[\p{L}\p{N}']+/gu;
+const wordPattern = /[\p{L}\p{N}'’]+/gu;
 
-const numberPattern = /(?<amount>[-−]?\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
+const numberPattern =
+  /(?<![\p{L}\p{N}])(?<amount>[-−]?\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
 
 const clockPattern =
   /\b(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<half>am|pm)?\b/gu;
@@ -175,8 +176,19 @@ const clockTimeFound = (value: string, words: string) => {
   );
 };
 
-const textFound = (value: string, words: string) =>
-  value.trim() !== "" && lowered(words).includes(lowered(value).trim());
+const escapedForPattern = (text: string) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+const textFound = (value: string, words: string) => {
+  const text = lowered(value).trim();
+  return (
+    text !== "" &&
+    new RegExp(
+      String.raw`(?<![\p{L}\p{N}])${escapedForPattern(text)}(?![\p{L}\p{N}])`,
+      "u"
+    ).test(lowered(words))
+  );
+};
 
 const anyWordIn = (set: ReadonlySet<string>, words: string) =>
   [...wordsOf(words)].some((word) => set.has(word));

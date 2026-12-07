@@ -158,12 +158,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
         details: redactor.redact(card.details),
       }))
     ),
-    Effect.map(
-      Option.filter(
-        ({ line, details }) =>
-          fitsOneApprovalRow(line) && fitsOneApprovalRow(details)
-      )
-    )
+    Effect.map(Option.filter(({ line }) => fitsOneApprovalRow(line)))
   );
   return {
     summary: shownSummary,

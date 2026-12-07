@@ -1,14 +1,24 @@
 import { Option, Schema } from "effect";
 
+import {
+  untrustedContentClosing,
+  untrustedContentOpening,
+} from "../notes/note.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
 import { changeResultOfRun } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
 import { periodText } from "./routine-period.ts";
+import { routineLabelOf } from "./routine-presentation.ts";
 import type { StoredRoutine } from "./routines.ts";
 
 const SavedOutput = Schema.Struct({
-  saved: Schema.Struct({ line: Schema.String, savedAs: Schema.String }),
+  saved: Schema.Struct({
+    what: Schema.String,
+    routine: Schema.optionalKey(Schema.String),
+    details: Schema.String,
+    savedAs: Schema.String,
+  }),
 });
 
 const decodeSavedOutput = Schema.decodeUnknownOption(SavedOutput);
@@ -16,7 +26,12 @@ const decodeSavedOutput = Schema.decodeUnknownOption(SavedOutput);
 export const savedItemsOf = (output: unknown): readonly SavedItem[] =>
   Option.match(decodeSavedOutput(output), {
     onNone: () => [],
-    onSome: ({ saved }) => [{ ownerLine: saved.line, savedAs: saved.savedAs }],
+    onSome: ({ saved }) => [
+      {
+        ownerLine: ownerLineOf(saved),
+        savedAs: saved.savedAs,
+      },
+    ],
   });
 
 export const changeResultOf = (output: unknown): ChangeResult =>
@@ -24,9 +39,28 @@ export const changeResultOf = (output: unknown): ChangeResult =>
     ? "listed_as_saved"
     : changeResultOfRun(output);
 
-const savedOf = (line: string, savedAs: string) => ({
-  saved: { line, savedAs },
-});
+const markedPrefix = `${untrustedContentOpening}\n`;
+
+const markedSuffix = `\n${untrustedContentClosing}`;
+
+const unmarkedLabel = (label: string) =>
+  label.startsWith(markedPrefix) && label.endsWith(markedSuffix)
+    ? label.slice(markedPrefix.length, -markedSuffix.length)
+    : label;
+
+interface SavedLine {
+  readonly what: string;
+  readonly routine?: string;
+  readonly details: string;
+  readonly savedAs: string;
+}
+
+const savedOf = (saved: SavedLine) => ({ saved });
+
+const ownerLineOf = ({ what, routine, details }: SavedLine) =>
+  routine === undefined
+    ? `${what}: ${details}`
+    : `${what}: ${quotedInLine(unmarkedLabel(routine))}${details}`;
 
 export const setUpSavedOf = (
   { ownerApproval }: Pick<WorkCall, "ownerApproval">,
@@ -35,10 +69,12 @@ export const setUpSavedOf = (
 ) =>
   ownerApproval?.questionTurn.trustLevel === "untrusted"
     ? {}
-    : savedOf(
-        `Routine set: ${quotedInLine(routine.name)}, check-in ${checkIn}`,
-        `Routine ${routine.routineId}`
-      );
+    : savedOf({
+        what: "Routine set",
+        routine: routineLabelOf(routine),
+        details: `, check-in ${checkIn}`,
+        savedAs: `Routine ${routine.routineId}`,
+      });
 
 export type RoutineChangeKind =
   | { readonly _tag: "Changed" }
@@ -72,10 +108,12 @@ export const changeSavedOf = (
   kind: RoutineChangeKind
 ) =>
   ownerApproval === undefined
-    ? savedOf(
-        `${changeWordsOf(kind)}: ${quotedInLine(routine.name)}, version ${routine.version}`,
-        `Routine ${routine.routineId}`
-      )
+    ? savedOf({
+        what: changeWordsOf(kind),
+        routine: routineLabelOf(routine),
+        details: `, version ${routine.version}`,
+        savedAs: `Routine ${routine.routineId}`,
+      })
     : {};
 
 export const coachingSavedOf = (
@@ -83,5 +121,9 @@ export const coachingSavedOf = (
   coachingLine: string
 ) =>
   ownerApproval === undefined
-    ? savedOf(`Coaching set: ${coachingLine}`, "Coaching")
+    ? savedOf({
+        what: "Coaching set",
+        details: coachingLine,
+        savedAs: "Coaching",
+      })
     : {};

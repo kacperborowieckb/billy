@@ -35,6 +35,7 @@ describe("A logged value in the Owner's words", () => {
     [{ start: "19:00" }, "went at 7pm"],
     [{ done: false }, "skipped the run"],
     [{ done: false }, "didn't run"],
+    [{ done: false }, "didn’t run"],
   ])("finds %j in %j", (values, words) => {
     expect(found(values, words)).toBe(true);
   });
@@ -55,6 +56,8 @@ describe("A logged value in the Owner's words", () => {
     [{ distance: 5.004 }, "ran 5.001 km"],
     [{ distance: 5 }, "ran 5 oz"],
     [{ distance: 5 }, "ran −5 km"],
+    [{ route: "Park" }, "parking was full"],
+    [{ feeling: 5 }, "room5"],
   ])("does not find %j in %j", (values, words) => {
     expect(found(values, words)).toBe(false);
   });
