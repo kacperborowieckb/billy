@@ -8,7 +8,11 @@ import { trackerOfRoutine } from "../routine/routine-tracker.ts";
 import { Routines } from "../routine/routines.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
-import { effectiveLevelOf, getsSundayReview } from "./coaching-level.ts";
+import {
+  briefSuggestionsOf,
+  effectiveLevelOf,
+  getsSundayReview,
+} from "./coaching-level.ts";
 import { pickDaily, pickForBrief, pickForReview } from "./coaching-pick.ts";
 import type { PickRequest } from "./coaching-pick.ts";
 import { suggestionsOf } from "./coaching-scan.ts";
@@ -157,9 +161,22 @@ const scanned = Effect.fnUntraced(function* scanned(
   };
 });
 
+const coachesInTheBrief = Effect.gen(function* coachesInTheBriefEffect() {
+  const preferences = yield* OwnerPreferences;
+  const routines = yield* Routines;
+  const ownerLevel = yield* preferences.coachingLevel;
+  const all = yield* routines.list;
+  return [ownerLevel, ...all.map(({ coachingLevel }) => coachingLevel)].some(
+    (level) => level !== undefined && briefSuggestionsOf(level) > 0
+  );
+});
+
 export const briefCoachingFor = Effect.fnUntraced(function* briefCoachingFor(
   timeZone: DateTime.TimeZone
 ) {
+  if (!(yield* coachesInTheBrief)) {
+    return [];
+  }
   const { request } = yield* scanned(timeZone);
   return pickForBrief(request);
 });
