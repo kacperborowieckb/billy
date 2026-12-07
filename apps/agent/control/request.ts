@@ -157,6 +157,7 @@ export const requestReply = ({
   traces = false,
   modelRequest = false,
   forward,
+  forwardFirst = false,
   replyToPreviousReply = false,
   reviewAnswers = [],
   historyTokens,
@@ -179,6 +180,7 @@ export const requestReply = ({
   readonly traces?: boolean;
   readonly modelRequest?: boolean;
   readonly forward?: string | undefined;
+  readonly forwardFirst?: boolean;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
   readonly historyTokens?: number | undefined;
@@ -243,7 +245,7 @@ export const requestReply = ({
     let replyParts: readonly string[] = [];
     let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
-    const groups = messageGroups({ messages, burst, forward });
+    const groups = messageGroups({ messages, burst, forward, forwardFirst });
     const compactionExpected =
       historyTokens !== undefined &&
       historyTokens > defaultBehaviorConfig.compactionHistoryTokenLimit;
