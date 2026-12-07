@@ -71,7 +71,7 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
   - The Restart rules apply as for every failure. A Turn that restarts sends no notice.
   - Tool calls that finished stay done and keep their Receipt. A Turn that ends within the limit does not change.
   - A restarted Turn has its own limit. The Trace `error` says that the Turn reached its time limit.
-- **Tool sets.** Each Turn kind has its own tool set. Inside a kind, the content and the order are fixed. No tool is added or removed by Trust Level, by the connected MCP servers, or during a Turn. A test proves that the serialized tool definitions of a kind are the same bytes between Turns.
+- **Tool sets.** Each Turn kind has its own tool set. Inside a kind, the content and the order are fixed. No tool is added or removed by Trust Level, by the connected MCP servers, or during a Turn. A test proves that the serialized tool definitions of a kind are the same bytes between Turns. The coaching Proactive Turn of a `Coach` Schedule is its own kind: its only tool is `routines`, and code, not the model, drafts its Choice Proposal ([routines.md](routines.md#coaching)).
 - **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
 - **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
 
@@ -272,7 +272,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 - **Run block.** It quotes the last `sideSessionRecentChatMessages` (6) text messages of the Conversation, text only, with no tool steps. It quotes the text of an `untrusted` row inside the Untrusted Content marker, so that Side Session is `untrusted`. The situation is the set-at time and lateness of a Scheduled Task, or the Open Loops in reach with recent Outcomes and mutes. Turn progress keeps the Run block, and a run that resumes after a reset sends the recorded block again. Its content and trust rules are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
 - The steps of a Side Session are only in Turn progress while it runs, and in its Trace.
 - **Write-back.** A Side Session, a Reminder, a skip notice, and a failure notice of a Schedule each append one assistant row of the kind `write_back`. It holds:
-  - a code marker with the kind (Brief, Follow-up, Scheduled Task, Reminder, or Schedule when code cannot find the Schedule) and the local due time, or the UTC time when the time zone is not known;
+  - a code marker with the kind (Brief, Follow-up, Scheduled Task, Reminder, Check-in, Coaching, or Schedule when code cannot find the Schedule) and the local due time, or the UTC time when the time zone is not known;
   - the text that the Owner got;
   - one line that code writes: the changing tool calls that succeeded (a repeated call that changed nothing is left out), the tools that the run read, the Approval line of each Proposal of the run that waits ([proposals.md](proposals.md)), the service calls that need an answer of the Owner ([mcp-connections.md](mcp-connections.md)), and the text of the Receipt of the run.
 - The Write-back holds no stored prompt, no tool result, no model note, and no `role: "user"` text. A run that sent nothing writes nothing.

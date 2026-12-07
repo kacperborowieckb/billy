@@ -114,12 +114,15 @@ export const makeCheckInAnswers = (database: Database, byId: RoutineById) => {
     return row !== undefined;
   });
 
-  const answeredDone = Effect.fnUntraced(function* answeredDone(
+  const answeredEntry = Effect.fnUntraced(function* answeredEntry(
     routineId: string,
     period: string
   ) {
     const [row] = yield* database
-      .select({ values: trackerEntries.values })
+      .select({
+        entryId: trackerEntries.entryId,
+        values: trackerEntries.values,
+      })
       .from(checkInAnswers)
       .innerJoin(
         trackerEntries,
@@ -132,9 +135,11 @@ export const makeCheckInAnswers = (database: Database, byId: RoutineById) => {
         )
       );
     return row === undefined
-      ? Option.none<boolean>()
-      : decodeDoneValues(row.values).pipe(Option.map(({ done }) => done));
+      ? Option.none<{ readonly done: boolean; readonly entryId: string }>()
+      : decodeDoneValues(row.values).pipe(
+          Option.map(({ done }) => ({ done, entryId: row.entryId }))
+        );
   });
 
-  return { answerCheckIn, isAnswered, answeredDone };
+  return { answerCheckIn, isAnswered, answeredEntry };
 };

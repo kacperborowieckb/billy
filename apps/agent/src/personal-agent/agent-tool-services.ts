@@ -2,6 +2,7 @@ import { Context, Effect } from "effect";
 
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { Journal } from "../journal/journal.ts";
@@ -112,6 +113,7 @@ export const agentToolServices = Effect.gen(
       preferences: yield* OwnerPreferences,
       schedules: yield* Schedules,
       routines: yield* Routines,
+      coachingSignals: yield* CoachingSignals,
       undos: yield* ChangeUndos,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,

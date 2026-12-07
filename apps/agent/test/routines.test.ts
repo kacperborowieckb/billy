@@ -258,6 +258,11 @@ describe("a Forget of a Routine", multiTurnTimeout, () => {
       ownerId,
       "INSERT INTO query_misses (miss_id, kind, tracker_id, recorded_at) SELECT 'miss-1', 'correlation', tracker_id, '2026-12-06T10:00:00.000Z' FROM trackers"
     );
+    await sqlIn(
+      ownerId,
+      "INSERT INTO coaching_signals (signal_key, routine_id, kind, numbers, state, found_at) VALUES ('trend:r', ?, 'trend', '{\"direction\":\"rise\"}', 'new', '2026-12-06T10:00:00.000Z')",
+      routine?.routine_id ?? ""
+    );
     scriptModel([
       {
         callTool: forgetPreviewToolName,
@@ -306,6 +311,7 @@ describe("a Forget of a Routine", multiTurnTimeout, () => {
       "tracker_versions",
       "tracker_entries",
       "check_in_answers",
+      "coaching_signals",
     ];
     const counts = await Promise.all(
       tables.map(async (table) => [table, await countOf(ownerId, table)])

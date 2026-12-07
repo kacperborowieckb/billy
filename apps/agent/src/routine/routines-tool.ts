@@ -227,7 +227,7 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
       name: routinesToolName,
       riskClass: "read",
       description:
-        "Exact numbers from code about the Routines of the Owner. op list: each Routine with id, version, state, check-in time, fields. describe {routineId}: streak, done days this week, and the query grammar. entries {routineId, from?, to?, drafts?}: logged values, newest first, confirmed only unless drafts. query {routineId, query}: one query of the grammar. cannot_compute {routineId?, kind}: a question outside the grammar. Never count or compute by yourself.",
+        "Exact numbers from code about the Routines of the Owner. op list: id, version, state, check-in time, fields of each Routine. describe {routineId}: streak, done days this week, query grammar. entries {routineId, from?, to?, drafts?}: logged values, newest first, confirmed only unless drafts. query {routineId, query}: one query of the grammar. cannot_compute {routineId?, kind}: a question outside the grammar. Never compute numbers yourself.",
       inputSchema: RoutinesInput,
       failureMessage: routinesNotReadMessage,
       work: Effect.fnUntraced(function* routinesEffect(call) {
@@ -248,6 +248,7 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
           case "cannot_compute": {
             return yield* recordCannotCompute(services, call);
           }
+
           default: {
             return call.op satisfies never;
           }

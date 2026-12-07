@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { CoachingLevelSchema } from "../coaching/coaching-level.ts";
+import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import { CheckInRhythmSchema, dailyRhythm } from "./check-in-rhythm.ts";
 import type { CheckInRhythm } from "./check-in-rhythm.ts";
@@ -16,6 +18,14 @@ export const defaultCheckInConditions = {
   nudge: true,
 } as const;
 
+export const WeeklyTargetSchema = Schema.Struct({
+  perWeek: Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0))),
+  field: Schema.optionalKey(Schema.String),
+  effectiveFrom: Schema.String,
+});
+
+export type WeeklyTarget = typeof WeeklyTargetSchema.Type;
+
 const StoredManifestSchema = Schema.Struct({
   trackerIds: Schema.Array(Schema.String),
   checkIn: Schema.Struct({
@@ -27,6 +37,8 @@ const StoredManifestSchema = Schema.Struct({
   }),
   state: Schema.optionalKey(Schema.Literals(routineStates)),
   heldUntil: Schema.optionalKey(PeriodSchema),
+  target: Schema.optionalKey(WeeklyTargetSchema),
+  coachingLevel: Schema.optionalKey(CoachingLevelSchema),
 });
 
 const StoredManifestJsonSchema = Schema.fromJsonString(StoredManifestSchema);
@@ -49,22 +61,29 @@ export interface RoutineManifest {
   readonly trackerIds: readonly string[];
   readonly checkIn: CheckInSettings;
   readonly stateOn: RoutineStateOn;
+  readonly target?: WeeklyTarget | undefined;
+  readonly coachingLevel?: CoachingLevel | undefined;
 }
 
 export const encodeManifest = ({
   trackerIds,
   checkIn,
   stateOn: { state, heldUntil },
+  target,
+  coachingLevel,
 }: RoutineManifest) =>
   encodeStoredManifest({
     trackerIds,
     checkIn,
     state,
     ...(heldUntil === undefined ? {} : { heldUntil }),
+    ...(target === undefined ? {} : { target }),
+    ...(coachingLevel === undefined ? {} : { coachingLevel }),
   });
 
 export const decodeManifest = (text: string): RoutineManifest => {
-  const { trackerIds, checkIn, state, heldUntil } = decodeStoredManifest(text);
+  const { trackerIds, checkIn, state, heldUntil, target, coachingLevel } =
+    decodeStoredManifest(text);
   return {
     trackerIds,
     checkIn: {
@@ -76,6 +95,8 @@ export const decodeManifest = (text: string): RoutineManifest => {
       nudge: checkIn.nudge ?? defaultCheckInConditions.nudge,
     },
     stateOn: { state: state ?? "active", heldUntil },
+    target,
+    coachingLevel,
   };
 };
 

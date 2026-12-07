@@ -15,6 +15,9 @@ export const scheduleKindOf = ({ _tag }: ScheduleAction) => {
     case "CheckIn": {
       return "Check-in";
     }
+    case "Coach": {
+      return "Coaching";
+    }
     default: {
       return _tag satisfies never;
     }
@@ -31,6 +34,9 @@ export const scheduleActionText = (action: ScheduleAction) => {
     }
     case "CheckIn": {
       return `Check-in of Routine ${action.routineId}`;
+    }
+    case "Coach": {
+      return "Coaching scan of the Routines";
     }
     default: {
       return action satisfies never;

@@ -20,6 +20,7 @@ export default defineConfig({
     "./src/pairing/pairing-schema.ts",
     "./src/display-transcript/display-transcript-schema.ts",
     "./src/routine/routine-schema.ts",
+    "./src/coaching/coaching-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

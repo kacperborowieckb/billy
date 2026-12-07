@@ -93,9 +93,7 @@ const applicationTables: readonly StorageEntry[] = [
   }),
   personalAgentTable("routine_versions", {
     scope: perOwnerObject,
-    content: noOwnerContent(
-      "Tracker ids, the check-in Schedule id, and its local time"
-    ),
+    content: ownerContent("manifest"),
     forget: deleteRows("routine_id"),
     export: exportRows,
   }),
@@ -129,6 +127,12 @@ const applicationTables: readonly StorageEntry[] = [
       "A miss kind from a closed list and the Tracker id of a query that code could not answer"
     ),
     forget: redactRows("tracker_id"),
+    export: exportRows,
+  }),
+  personalAgentTable("coaching_signals", {
+    scope: perOwnerObject,
+    content: ownerContent("numbers"),
+    forget: deleteRows("routine_id", "other_routine_id"),
     export: exportRows,
   }),
   personalAgentTable("check_in_answers", {

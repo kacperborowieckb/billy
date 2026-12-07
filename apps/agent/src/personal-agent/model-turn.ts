@@ -294,10 +294,12 @@ export const runModelTurn = <Failure, Requirements>({
       callReview.shownText(redactor.redact(outcome.reply.text))
     );
     const replyTo = kind.replyTo ?? event;
+    const codeDrafts =
+      kind.codeDrafts === undefined ? [] : yield* kind.codeDrafts;
     const delivery = yield* deliverTurnOutcome({
       event,
       text,
-      drafts: decided.drafts,
+      drafts: [...decided.drafts, ...codeDrafts],
       reaction: decided.reaction,
       replyTo,
     });

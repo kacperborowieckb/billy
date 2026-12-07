@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { ChannelNameSchema } from "../channels/channel-name.ts";
+import { CoachingLevelSchema } from "../coaching/coaching-level.ts";
+import { CoachingSignalKindSchema } from "../coaching/coaching-signal.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { ownerPreferenceSources } from "../personal-agent/storage-values.ts";
@@ -23,6 +25,7 @@ import {
 } from "../time/quiet-hours.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
 import { namedTimeZone, TimeZoneNameSchema } from "../time/time-zone.ts";
+import { makeCoachingPreference } from "./coaching-preference.ts";
 import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
 import { IdentityPresetSchema } from "./identity-preset.ts";
 import { InvalidTimeZone } from "./invalid-time-zone.ts";
@@ -40,6 +43,8 @@ export const OwnerPreferenceSchemas = {
   proactive_message_budget: ProactiveMessageBudgetSchema,
   identity_preset: IdentityPresetSchema,
   primary_channel: ChannelNameSchema,
+  coaching_level: CoachingLevelSchema,
+  muted_coaching_signals: Schema.Array(CoachingSignalKindSchema),
 } as const;
 
 export type OwnerPreferenceKey = keyof typeof OwnerPreferenceSchemas;
@@ -354,6 +359,12 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),
     ...makePrimaryChannelPreference({ database, read, write }),
+    ...makeCoachingPreference({
+      database,
+      storedLevel: read("coaching_level"),
+      storedMutes: read("muted_coaching_signals"),
+      write,
+    }),
   };
 });
 

@@ -21,6 +21,19 @@ const checkInScheduleFailure = new ToolFailed({
   reasonForOwner: "This is the check-in of a Routine",
 });
 
+export const coachScheduleMessage =
+  "This Schedule is the daily coaching scan of the Routines, so the Schedule tools do not change or cancel it, and nothing changed. To change coaching, use change_routine with op coaching.";
+
+const coachScheduleFailure = new ToolFailed({
+  message: coachScheduleMessage,
+  reasonForOwner: "This is the coaching of the Routines",
+});
+
+const codeScheduleFailures = {
+  CheckIn: checkInScheduleFailure,
+  Coach: coachScheduleFailure,
+} as const;
+
 export const activeScheduleOf = (
   schedules: Schedules["Service"],
   scheduleId: string,
@@ -32,8 +45,9 @@ export const activeScheduleOf = (
       if (Option.isNone(stored) || stored.value.state !== "active") {
         return Effect.fail(noActiveScheduleFailure(scheduleId));
       }
-      return stored.value.action._tag === "CheckIn"
-        ? Effect.fail(checkInScheduleFailure)
+      const { _tag } = stored.value.action;
+      return _tag === "CheckIn" || _tag === "Coach"
+        ? Effect.fail(codeScheduleFailures[_tag])
         : Effect.succeed(stored.value);
     })
   );

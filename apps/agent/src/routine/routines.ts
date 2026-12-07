@@ -1,6 +1,9 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import { ensureCoachSchedule } from "../coaching/coach-schedule.ts";
+import type { CoachingLevel } from "../coaching/coaching-level.ts";
+import { coachingSignals } from "../coaching/coaching-schema.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -17,6 +20,7 @@ import type {
   CheckInSettings,
   NewCheckIn,
   RoutineManifest,
+  WeeklyTarget,
 } from "./routine-manifest.ts";
 import { makeRoutineMetrics } from "./routine-metrics.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
@@ -32,6 +36,7 @@ import {
   trackerVersions,
 } from "./routine-schema.ts";
 import type { RoutineState } from "./routine-values.ts";
+import { makeSeriesEntries } from "./series-entries.ts";
 import { makeTrackerEntries } from "./tracker-entries.ts";
 import {
   decodeFields,
@@ -65,6 +70,8 @@ export interface StoredRoutine {
   readonly trustLevel: TrustLevel;
   readonly changedAt: string;
   readonly checkIn: CheckInSettings;
+  readonly target: WeeklyTarget | undefined;
+  readonly coachingLevel: CoachingLevel | undefined;
   readonly trackers: readonly StoredTracker[];
 }
 
@@ -139,6 +146,8 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       trustLevel: row.trustLevel,
       changedAt: row.changedAt,
       checkIn: manifest.checkIn,
+      target: manifest.target,
+      coachingLevel: manifest.coachingLevel,
       trackers: yield* trackersOf(manifest),
     } satisfies StoredRoutine;
   });
@@ -193,6 +202,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       repeat: { rule, timeZone },
       sourceEventId,
     });
+    yield* ensureCoachSchedule(schedules, { timeZone, sourceEventId });
     const manifest: RoutineManifest = {
       trackerIds: [trackerId],
       checkIn: { ...checkIn, scheduleId: schedule.scheduleId },
@@ -271,6 +281,14 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   );
 
   const deleteRows = Effect.fnUntraced(function* deleteRows(routineId: string) {
+    yield* database
+      .delete(coachingSignals)
+      .where(
+        or(
+          eq(coachingSignals.routineId, routineId),
+          eq(coachingSignals.otherRoutineId, routineId)
+        )
+      );
     yield* database
       .update(queryMisses)
       .set({ trackerId: null })
@@ -379,6 +397,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     deleteIfUnchanged,
     runMetric,
     weekProgress,
+    ...makeSeriesEntries(database),
     ...answers,
     ...entries,
     ...metrics,

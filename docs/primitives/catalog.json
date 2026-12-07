@@ -461,7 +461,8 @@
         "After a tap, set_schedule counts a Schedule of the same Event as done only while it is active with the requested Action and due time or rule (decision 0062).",
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "The set_schedule tool declares followUp for the gate and gives its saved item (Follow-up set: <weekday> <time>).",
-        "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it."
+        "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it.",
+        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it."
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
@@ -488,6 +489,7 @@
         "The workout set preset (exercise, weight, reps, sets) gives volume and estimated 1RM (Epley) from code in each log result and as derived fields in queries.",
         "The routines tool (read) lists and describes Routines with their numbers from code and the query grammar, lists entries in the current units, runs one query, and records a question outside the grammar with cannot_compute, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
         "The Owner Context Block lists the Routines with their version and state, so the tool definitions stay the same bytes between Turns.",
+        "A Routine version holds an optional weekly target (done days, or the weekly sum of a field, with an effective-from day) and an optional Coaching Level; change_routine op change sets them, and op coaching sets the Owner's Coaching Level and muted signal kinds.",
         "Smart Check-ins: a Routine version holds the Check-in rhythm (daily, weekdays, every n days), the conditions (only if not logged today, a nudge after 2 missed periods), and the Routine state; the Check-in runner in code applies them, merges Check-ins due together into one Proactive Message, and sends Done, Skip, Later, and Tomorrow; snooze_check_in (tap only) writes a one-off CheckIn Schedule that keeps the period; the days store gives each period the state done, skipped, missing, or paused.",
         "Progress (routine-progress, pinned-metrics): the ReadProgress frame of the device socket gets each Routine with its pinned Metrics. Code pins Done days for each Routine and Volume for a workout set Tracker; each Metric has a Week window (8 weeks) and a Month window (6 months), with each number from the query engine and a delta line that code writes."
       ],
@@ -515,6 +517,7 @@
         "The pure function endOfQuietHours (time module) returns the end of Quiet Hours when an instant is inside them, across midnight and across a daylight saving change.",
         "The preference proactive_message_budget is a whole number from 0 to 24 of Proactive Messages per local day, with the Behavior Config default 3 and the same source rule.",
         "The proactive_message_budget tool (only for an Event with Trust Level owner) reads or changes it.",
+        "The preferences coaching_level (off, light, active, strong; default active) and muted_coaching_signals (a list of signal kinds) hold the coaching of the Routines; change_routine op coaching changes them.",
         "The gate counts the Proactive Messages with a sent instant in the local day of the Owner against it.",
         "The third preference is muted_proactive_messages, the Open Loop ids and the normalized kinds that the Owner asked for less of.",
         "The mute_proactive_message tool (only for an Event with Trust Level owner) mutes, undoes, and lists it, and appends a ProactiveMuteChanged Journal Entry.",
@@ -1155,6 +1158,23 @@
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/areas/routines.md"
+      ]
+    },
+    {
+      "id": "coaching",
+      "purpose": [
+        "The coaching of decision 0094 section 8: a signal engine in code over the confirmed entries of each active Routine, with the kinds target_lower, target_raise, progression, log_time, missed_weekday, trend, pattern, new_metric, and the news kinds best, streak_milestone, and count_milestone.",
+        "Each signal kind is a pure function of a fixed series with its minimum sample and threshold; a target step is at most +10%.",
+        "The pick ranks the signals and applies Mutes (not in the Sunday review), the 4-week cool-down of a sent key, once-only kinds, and the daily allowance of the Coaching Level (off 0, light 0, active 1, strong 3); with light, the Brief gets at most 1 suggestion in words.",
+        "The coaching_signals table keeps each found key with its numbers and state (new, sent, applied, rejected, ignored) and the cool-down; the state comes from the Outcome of the Proactive Message.",
+        "The Coach Schedule run scans in code and sends nothing with no model call when nothing is picked; else it goes through the proactive gate and the Owner Cost Limit, and one Proactive Turn with only the routines tool writes the words around the numbers while code drafts the Choice Proposal of frozen change_routine calls.",
+        "On a Sunday the run sends the Sunday review: numbers of the week from code, Keep, Lower the target, and Pause for the most missed target, and at most one other suggestion.",
+        "The code line after a Check-in tap and the result of a log in words add the news of the entry and the target progress with active and strong."
+      ],
+      "roots": ["apps/agent/src/coaching"],
+      "docs": [
+        "docs/areas/routines.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     }
   ]

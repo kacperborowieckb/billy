@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { DateTime, Effect, Option, Result } from "effect";
 
+import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
@@ -8,12 +9,14 @@ import { nextOccurrence } from "../time/next-occurrence.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
+  changedValue,
   changesTrackerFields,
+  targetProblemsOf,
 } from "./routine-change.ts";
-import type { RoutineChange } from "./routine-change.ts";
+import type { RoutineChange, TargetChange } from "./routine-change.ts";
 import { encodeManifest } from "./routine-manifest.ts";
-import type { CheckInSettings } from "./routine-manifest.ts";
-import { localPeriodOf } from "./routine-period.ts";
+import type { CheckInSettings, WeeklyTarget } from "./routine-manifest.ts";
+import { localPeriodOf, loggedPeriodOf } from "./routine-period.ts";
 import {
   routines,
   routineVersions,
@@ -85,6 +88,8 @@ interface NextVersion {
   readonly routine: StoredRoutine;
   readonly checkIn: CheckInSettings;
   readonly stateOn: RoutineStateOn;
+  readonly target: WeeklyTarget | undefined;
+  readonly coachingLevel: CoachingLevel | undefined;
   readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
   readonly nowText: string;
@@ -97,6 +102,25 @@ const trustAfterChange = (
   routine.trustLevel === "untrusted" || trustLevel === "untrusted"
     ? "untrusted"
     : "owner";
+
+const isSameTarget = (current: WeeklyTarget, next: TargetChange) =>
+  current.perWeek === next.perWeek && current.field === next.field;
+
+export const weeklyTargetAfter = (
+  current: WeeklyTarget | undefined,
+  change: TargetChange | null | undefined,
+  today: string
+): WeeklyTarget | undefined => {
+  if (change === undefined) {
+    return current;
+  }
+  if (change === null) {
+    return undefined;
+  }
+  return current !== undefined && isSameTarget(current, change)
+    ? current
+    : { ...change, effectiveFrom: today };
+};
 
 const trackerOf = (routine: StoredRoutine) =>
   Option.match(trackerOfRoutine(routine), {
@@ -162,6 +186,8 @@ export const makeRoutineChanges = ({
     routine,
     checkIn,
     stateOn,
+    target,
+    coachingLevel,
     trustLevel,
     sourceEventId,
     nowText,
@@ -174,6 +200,8 @@ export const makeRoutineChanges = ({
         trackerIds: routine.trackers.map(({ trackerId }) => trackerId),
         checkIn,
         stateOn,
+        target,
+        coachingLevel,
       }),
       sourceEventId,
       createdAt: nowText,
@@ -207,6 +235,16 @@ export const makeRoutineChanges = ({
         problems: fields.failure,
       } satisfies RoutineChanged;
     }
+    const targetProblems = targetProblemsOf(
+      fields.success,
+      request.change.target
+    );
+    if (targetProblems.length > 0) {
+      return {
+        _tag: "Refused",
+        problems: targetProblems,
+      } satisfies RoutineChanged;
+    }
     const now = yield* DateTime.now;
     const nowText = DateTime.formatIso(now);
     const name = request.change.name ?? before.name;
@@ -234,6 +272,15 @@ export const makeRoutineChanges = ({
       routine: before,
       checkIn,
       stateOn: before,
+      target: weeklyTargetAfter(
+        before.target,
+        request.change.target,
+        loggedPeriodOf(now, request.timeZone)
+      ),
+      coachingLevel: changedValue(
+        before.coachingLevel,
+        request.change.coachingLevel
+      ),
       trustLevel: request.trustLevel,
       sourceEventId: request.sourceEventId,
       nowText,
@@ -267,6 +314,8 @@ export const makeRoutineChanges = ({
         state: next.state,
         heldUntil: next.state === "held" ? next.until : undefined,
       },
+      target: current.routine.target,
+      coachingLevel: current.routine.coachingLevel,
       trustLevel,
       sourceEventId,
       nowText: DateTime.formatIso(yield* DateTime.now),

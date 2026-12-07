@@ -1,11 +1,15 @@
 import { Option } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
-import type { RoutineTarget } from "./change-routine-input.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
-import { changeLinesOf, checkInConditionsText } from "./routine-change.ts";
+import {
+  changedValue,
+  changeLinesOf,
+  checkInConditionsText,
+} from "./routine-change.ts";
 import type { NewCheckIn } from "./routine-manifest.ts";
 import { periodText } from "./routine-period.ts";
+import type { RoutineTarget } from "./routine-target.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
@@ -44,8 +48,16 @@ const changeLinesOfTarget = ({
       name: routine.name,
       checkIn: routine.checkIn,
       fields: fieldsOfRoutine(routine),
+      target: routine.target,
+      coachingLevel: routine.coachingLevel,
     },
-    { name: change.name ?? routine.name, checkIn, fields }
+    {
+      name: change.name ?? routine.name,
+      checkIn,
+      fields,
+      target: changedValue(routine.target, change.target),
+      coachingLevel: changedValue(routine.coachingLevel, change.coachingLevel),
+    }
   );
 
 const conditionsLineOf = (checkIn: NewCheckIn) => {
@@ -88,11 +100,25 @@ export const routineCallSummary = (target: RoutineTarget): string => {
     case "resume": {
       return `Resume the Routine ${quoted(target.routine.name)}`;
     }
+    case "coaching": {
+      return coachingLineOf(target);
+    }
     default: {
       return target satisfies never;
     }
   }
 };
+
+const coachingLineOf = ({
+  level,
+  mute,
+  unmute,
+}: Extract<RoutineTarget, { readonly op: "coaching" }>) =>
+  [
+    ...(level === undefined ? [] : [`Coaching level: ${level}`]),
+    ...(mute.length === 0 ? [] : [`Mute coaching: ${mute.join(", ")}`]),
+    ...(unmute.length === 0 ? [] : [`Unmute coaching: ${unmute.join(", ")}`]),
+  ].join("; ");
 
 const cardHeading = "Routine card. Nothing changes before your tap.";
 
