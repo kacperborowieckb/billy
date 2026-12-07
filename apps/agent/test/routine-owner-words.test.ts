@@ -480,7 +480,7 @@ describe(
     });
 
     it("sends the check-in and its reply of an untrusted Routine with the plain name, and keeps the marked name for the model", async () => {
-      const userId = 6461;
+      const userId = 6465;
       const ownerId = await withUntrustedHistory(userId);
       await setUpRoutine(userId, {
         name: "Run",
