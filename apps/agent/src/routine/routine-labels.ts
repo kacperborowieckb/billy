@@ -7,24 +7,41 @@ import { knownUnits } from "./units.ts";
 
 const keyAsWords = (key: string) => key.replaceAll("_", " ");
 
+const isKnownUnit = (unit: string) =>
+  knownUnits.includes(unit.trim().toLowerCase());
+
+const customUnitsOf = (unit: string | undefined) =>
+  unit === undefined || isKnownUnit(unit) ? [] : [unit];
+
+interface WrittenLabel {
+  readonly forms: readonly string[];
+}
+
+const labelOf = (text: string): WrittenLabel => ({ forms: [text] });
+
+const keyLabelOf = (key: string): WrittenLabel => ({
+  forms: [key, keyAsWords(key)],
+});
+
 const labelsOfField = ({ key, unit, options }: NewField) => [
-  keyAsWords(key),
-  ...(options ?? []),
-  ...(unit === undefined || knownUnits.includes(unit.toLowerCase())
-    ? []
-    : [unit]),
+  keyLabelOf(key),
+  ...(options ?? []).map(labelOf),
+  ...customUnitsOf(unit).map(labelOf),
 ];
 
 const labelsOfChange = ({ name, addFields, renameFields }: RoutineChange) => [
-  ...(name === undefined ? [] : [name]),
+  ...(name === undefined ? [] : [labelOf(name)]),
   ...(addFields ?? []).flatMap(labelsOfField),
-  ...(renameFields ?? []).map(({ label }) => label),
+  ...(renameFields ?? []).map(({ label }) => labelOf(label)),
 ];
 
-const writtenLabelsOf = (target: RoutineTarget): readonly string[] => {
+const writtenLabelsOf = (target: RoutineTarget): readonly WrittenLabel[] => {
   switch (target.op) {
     case "set_up": {
-      return [target.name, ...target.writtenFields.flatMap(labelsOfField)];
+      return [
+        labelOf(target.name),
+        ...target.writtenFields.flatMap(labelsOfField),
+      ];
     }
     case "change": {
       return labelsOfChange(target.change);
@@ -43,4 +60,6 @@ export const replacesEveryWrittenLabel = (
   fieldsOfRoutine(target.routine).every(({ key }) => key === doneFieldKey);
 
 export const labelsFoundInWords = (target: RoutineTarget, words: string) =>
-  writtenLabelsOf(target).every((label) => textFoundInWords(label, words));
+  writtenLabelsOf(target).every(({ forms }) =>
+    forms.some((form) => textFoundInWords(form, words))
+  );

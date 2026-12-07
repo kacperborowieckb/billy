@@ -569,5 +569,35 @@ describe(
         await sqlIn(ownerId, "SELECT name, trust_level FROM routines")
       ).toEqual([{ name: "Books", trust_level: "owner" }]);
     });
+
+    it("checks the labels of a setup and a change: an exact field key counts, and a new field that is not in the words makes the Routine untrusted", async () => {
+      const userId = 6464;
+      const ownerId = await withUntrustedHistory(userId);
+      await callRoutineTool(userId, "track gym with a field session_count", {
+        op: "set_up",
+        values: {
+          name: "Gym",
+          checkInTime: "21:00",
+          fields: [{ key: "session_count", type: "count" }],
+        },
+      });
+      const gymId = await routineIdNamed(ownerId, "Gym");
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "owner" },
+      ]);
+
+      await callRoutineTool(userId, "also track it", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version: 1,
+          addFields: [{ key: "mood", type: "scale" }],
+        },
+      });
+
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+    });
   }
 );
