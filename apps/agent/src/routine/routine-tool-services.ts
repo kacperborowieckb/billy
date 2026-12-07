@@ -14,6 +14,7 @@ export interface RoutineCoachingServices {
     | "setCoachingLevel"
     | "mutedCoachingKinds"
     | "changeCoachingMutes"
+    | "readRaw"
   >;
   readonly signals: Pick<CoachingSignals["Service"], "recentSent">;
 }

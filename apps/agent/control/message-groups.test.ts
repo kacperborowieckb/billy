@@ -43,4 +43,20 @@ describe("messageGroups", () => {
       ["routine: Gym"],
     ]);
   });
+
+  it("keeps the forward in its own Turn before a Burst with --forward-first", () => {
+    expect(
+      textsOf(
+        messageGroups({
+          messages: ["routine: Gym", "routine op: log|Gym|{}"],
+          burst: true,
+          forward: "Ana says: train hard",
+          forwardFirst: true,
+        })
+      )
+    ).toEqual([
+      ["forward from Ana: Ana says: train hard"],
+      ["routine: Gym", "routine op: log|Gym|{}"],
+    ]);
+  });
 });

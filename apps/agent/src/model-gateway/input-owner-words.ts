@@ -36,3 +36,9 @@ export const ownerWordsOfDecision = (decision: GateDecision) =>
   decision._tag === "RunMarkedUntrusted" && decision.ownerWords !== undefined
     ? { ownerWords: decision.ownerWords }
     : {};
+
+const decisionsThatMarkWorkUntrusted: ReadonlySet<GateDecision["_tag"]> =
+  new Set(["RunMarkedUntrusted", "RunInOwnerWords", "CheckOwnerWords"]);
+
+export const marksWorkUntrusted = ({ _tag }: GateDecision) =>
+  decisionsThatMarkWorkUntrusted.has(_tag);

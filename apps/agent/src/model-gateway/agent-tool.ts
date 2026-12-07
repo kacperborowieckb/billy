@@ -34,6 +34,7 @@ import {
 } from "./input-follow-up.ts";
 import type { InputFollowUp } from "./input-follow-up.ts";
 import {
+  marksWorkUntrusted,
   ownerWordsCheckOf,
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
@@ -323,7 +324,7 @@ const gatedRun = <Input, Output>(
   return definition
     .execute(storedInputOf(definition, decision, input), {
       ...call,
-      markedUntrusted: decision._tag === "RunMarkedUntrusted",
+      markedUntrusted: marksWorkUntrusted(decision),
       ...ownerWordsOfDecision(decision),
       boundedRead: decision._tag === "RunBoundedRead",
       ownerApproval: undefined,

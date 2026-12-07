@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { CoachingLevelSchema } from "../coaching/coaching-level.ts";
+import { CoachingSignalKindSchema } from "../coaching/coaching-signal.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
 import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
@@ -28,6 +30,8 @@ const preferenceTools = {
   proactive_message_budget: proactiveMessageBudgetToolName,
   identity_preset: setIdentityPresetToolName,
   muted_proactive_messages: muteProactiveMessageToolName,
+  coaching_level: changeRoutineToolName,
+  muted_coaching_signals: changeRoutineToolName,
 } as const satisfies Record<PreferenceKey, string>;
 
 const preferenceLabels = {
@@ -35,6 +39,8 @@ const preferenceLabels = {
   proactive_message_budget: "Budget",
   identity_preset: "Identity Preset",
   muted_proactive_messages: "Mute",
+  coaching_level: "Coaching Level",
+  muted_coaching_signals: "Coaching mutes",
 } as const satisfies Record<PreferenceKey, string>;
 
 const noEarlierValueText = "the default";
@@ -53,6 +59,14 @@ const decodeBudget = Schema.decodeUnknownOption(
 
 const decodeIdentityPreset = Schema.decodeUnknownOption(
   Schema.fromJsonString(IdentityPresetSchema)
+);
+
+const decodeCoachingLevel = Schema.decodeUnknownOption(
+  Schema.fromJsonString(CoachingLevelSchema)
+);
+
+const decodeCoachingMutes = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(CoachingSignalKindSchema))
 );
 
 const countedText = (count: number, one: string, many: string) =>
@@ -76,6 +90,14 @@ const preferenceValueText = (key: PreferenceKey, stored: string) => {
     }
     case "identity_preset": {
       return decodeIdentityPreset(stored);
+    }
+    case "coaching_level": {
+      return decodeCoachingLevel(stored);
+    }
+    case "muted_coaching_signals": {
+      return decodeCoachingMutes(stored).pipe(
+        Option.map((kinds) => (kinds.length === 0 ? "none" : kinds.join(", ")))
+      );
     }
     default: {
       return key satisfies never;
@@ -140,6 +162,13 @@ export const reversedChangeWordsOf = (
         tool: changeRoutineToolName,
         change: "A Routine was set up with a check-in",
         undo: "remove the Routine and cancel its check-in",
+      };
+    }
+    case "RestoreRoutine": {
+      return {
+        tool: changeRoutineToolName,
+        change: `A Routine was changed, paused, held, or resumed to version ${inverse.version}`,
+        undo: `put the Routine back as it was in version ${inverse.earlier.version}`,
       };
     }
     case "RestoreStyleRules": {

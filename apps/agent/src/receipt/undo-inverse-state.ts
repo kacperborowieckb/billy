@@ -66,6 +66,9 @@ export const isInverseStillValid = (
     case "DeleteRoutine": {
       return routines.isUnchangedSinceSetUp(inverse);
     }
+    case "RestoreRoutine": {
+      return routines.isUnchangedSinceChange(inverse);
+    }
     default: {
       return inverse satisfies never;
     }

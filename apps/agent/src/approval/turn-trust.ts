@@ -58,11 +58,12 @@ const turnTrust = (
       sourceConnections,
       sourceConnectionsOfResults(results),
     ]);
-    if (Option.isSome(untrustedChangeOf(results))) {
+    const untrustedResult = untrustedChangeOf(results);
+    if (Option.isSome(untrustedResult)) {
       ownerWords = Option.none();
     }
     if (start.trustLevel === "owner" && Option.isNone(change)) {
-      change = untrustedChangeOf(results);
+      change = untrustedResult;
     }
   };
   readToolResults(toolResultsOf(earlierMessagesOfTurn));

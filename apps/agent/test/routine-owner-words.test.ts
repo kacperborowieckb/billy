@@ -116,7 +116,7 @@ describe(
       expect(await countOf(ownerId, "routines")).toBe(1);
       expect(await pendingRoutineApprovals(ownerId)).toEqual([]);
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
-        { trust_level: "owner" },
+        { trust_level: "untrusted" },
       ]);
 
       const [undo] = await sqlIn<{ sequence: number }>(
@@ -137,7 +137,7 @@ describe(
       expect(await countOf(ownerId, "routines")).toBe(0);
     });
 
-    it("pauses at once in the Owner's words", async () => {
+    it("pauses at once in the Owner's words with a Receipt line, and an undo in words puts it back", async () => {
       const userId = 6452;
       const ownerId = await withUntrustedHistory(userId);
       await setUpRoutine(userId, run);
@@ -148,6 +148,7 @@ describe(
         values: { routineId: runId, version: 1 },
       });
 
+      expect(lastSentText()).toContain("Routine paused: Run, version 2");
       expect(
         await sqlIn(
           ownerId,
@@ -156,6 +157,29 @@ describe(
         )
       ).toEqual([{ state: "paused" }]);
       expect(await pendingRoutineApprovals(ownerId)).toEqual([]);
+
+      const [undo] = await sqlIn<{ sequence: number }>(
+        ownerId,
+        "SELECT sequence FROM receipt_undos WHERE listed = 1 ORDER BY sequence DESC LIMIT 1"
+      );
+      scriptReviewer([{ answer: "allow" }]);
+      scriptModel([
+        {
+          callTool: undoReceiptItemToolName,
+          input: { itemId: `u${undo?.sequence ?? 0}` },
+        },
+        { say: "Back on." },
+      ]);
+      await say(userId, "undo", fakeTelegram.sent.length);
+
+      expect(lastSentText()).toContain("Undone: Routine put back");
+      expect(
+        await sqlIn(
+          ownerId,
+          "SELECT state, current_version FROM routines WHERE routine_id = ?",
+          runId
+        )
+      ).toEqual([{ state: "active", current_version: 3 }]);
     });
 
     it("logs confirmed entries for values in the Owner's words, and a draft for a value that is not in them", async () => {
@@ -334,6 +358,56 @@ describe(
       expect(texts[0]).toContain(
         "Card statuses and Receipt lines are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them."
       );
+    });
+
+    it("shows the card for a setup in the reply after a tap, a Turn with no Owner Event, also in an owner run", async () => {
+      const userId = 6458;
+      const ownerId = await ownerInWarsaw(userId);
+      await forward(userId, "Set up a gym habit for me", [
+        {
+          callTool: changeRoutineToolName,
+          input: { op: "set_up", values: gym },
+        },
+        { say: "It waits for your tap." },
+      ]);
+      const [approval] = await sqlIn<{
+        pending_approval_id: string;
+        channel_message_id: string;
+      }>(
+        ownerId,
+        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
+      );
+      scriptModel([
+        {
+          callTool: changeRoutineToolName,
+          input: { op: "set_up", values: run },
+        },
+        { say: "Gym is set, and Run waits for your tap." },
+      ]);
+      await press(
+        userId,
+        `approve:${approval?.pending_approval_id ?? ""}`,
+        Number(approval?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(
+            await sqlIn(
+              ownerId,
+              "SELECT owner_summary, state FROM pending_approvals WHERE state = 'pending'"
+            )
+          ).toEqual([
+            {
+              owner_summary: 'Start "Run": check-in daily at 07:00?',
+              state: "pending",
+            },
+          ]),
+        longWait
+      );
+      expect(
+        await sqlIn(ownerId, "SELECT name FROM routines ORDER BY name")
+      ).toEqual([{ name: "Gym" }]);
     });
   }
 );

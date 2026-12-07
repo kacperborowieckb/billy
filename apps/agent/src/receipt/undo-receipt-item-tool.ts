@@ -35,6 +35,9 @@ export const undoPutBackWords = [
   "Mute put back",
   "Style rules put back",
   "Routine removed",
+  "Routine put back",
+  "Coaching level put back",
+  "Coaching mutes put back",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
@@ -101,6 +104,8 @@ const putBackWordsOfPreference = {
   proactive_message_budget: "Budget put back",
   identity_preset: "Identity Preset put back",
   muted_proactive_messages: "Mute put back",
+  coaching_level: "Coaching level put back",
+  muted_coaching_signals: "Coaching mutes put back",
 } as const;
 
 const putBackWordsOf = ({
@@ -124,6 +129,9 @@ const putBackWordsOf = ({
     }
     case "DeleteRoutine": {
       return "Routine removed";
+    }
+    case "RestoreRoutine": {
+      return "Routine put back";
     }
     default: {
       return inverse satisfies never;
@@ -203,6 +211,9 @@ const runInverse = (
           eventId,
         })
         .pipe(Effect.map(Option.isSome));
+    }
+    case "RestoreRoutine": {
+      return services.routines.restoreIfUnchanged({ ...inverse, eventId });
     }
     default: {
       return inverse satisfies never;

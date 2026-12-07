@@ -7,7 +7,7 @@ import type {
   TrackerField,
 } from "./tracker-fields.ts";
 import { doneFieldKey, fieldValueOf } from "./tracker-fields.ts";
-import { convertedAmount } from "./units.ts";
+import { convertedAmount, roundedAmount } from "./units.ts";
 
 interface NumberInWords {
   readonly amount: number;
@@ -92,7 +92,7 @@ const unitOfWord: Readonly<Record<string, string>> = {
 
 const wordPattern = /[\p{L}\p{N}']+/gu;
 
-const numberPattern = /(?<amount>\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
+const numberPattern = /(?<amount>-?\d+(?:[.,]\d+)?)\s*(?<unit>[a-z]+)?/gu;
 
 const clockPattern =
   /\b(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<half>am|pm)?\b/gu;
@@ -127,33 +127,41 @@ const clockTimesOf = (words: string): readonly ClockTime[] =>
     ];
   });
 
-const tolerance = 0.01;
+const conversionTolerance = 0.005;
 
-const isClose = (found: number, logged: number) =>
-  Math.abs(found - logged) <= Math.max(tolerance, Math.abs(logged) * tolerance);
+const isExact = (found: number, logged: number) =>
+  roundedAmount(found) === roundedAmount(logged);
 
-const amountInUnitOf = (
-  { amount, unitWord }: NumberInWords,
-  unit: string
-): Option.Option<number> => {
+const isConvertedClose = (found: number, logged: number) =>
+  Math.abs(found - logged) <= Math.abs(logged) * conversionTolerance;
+
+const isInUnit = (unitWord: string | undefined, unit: string) => {
   if (unitWord === undefined || unitWord === lowered(unit)) {
-    return Option.some(amount);
+    return true;
   }
   const knownUnit = unitOfWord[unitWord];
-  return knownUnit === undefined
-    ? Option.some(amount)
-    : convertedAmount(amount, knownUnit, unit);
+  return knownUnit === undefined || knownUnit === lowered(unit);
+};
+
+const amountMatches = (
+  { amount, unitWord }: NumberInWords,
+  value: Amount
+): boolean => {
+  if (isInUnit(unitWord, value.unit)) {
+    return isExact(amount, value.amount);
+  }
+  const knownUnit = unitOfWord[unitWord ?? ""] ?? "";
+  return Option.exists(
+    convertedAmount(amount, knownUnit, value.unit),
+    (converted) => isConvertedClose(converted, value.amount)
+  );
 };
 
 const amountFound = (value: Amount, words: string) =>
-  numbersOf(words).some((found) =>
-    Option.exists(amountInUnitOf(found, value.unit), (amount) =>
-      isClose(amount, value.amount)
-    )
-  );
+  numbersOf(words).some((found) => amountMatches(found, value));
 
 const numberFound = (value: number, words: string) =>
-  numbersOf(words).some(({ amount }) => isClose(amount, value));
+  numbersOf(words).some(({ amount }) => isExact(amount, value));
 
 const clockTimeFound = (value: string, words: string) => {
   const [hour, minute] = value.split(":").map(Number);

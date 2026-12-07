@@ -15,7 +15,6 @@ import {
 import { genericFailureReasonForOwner } from "../src/model-gateway/tool-failed.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
-import { codeStatusTextOf } from "../src/personal-agent/approval-status-row.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
@@ -336,9 +335,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await ownerScheduleSetEntries(ownerId)).toHaveLength(1);
     expect(await conversationTexts(ownerId)).toContainEqual({
       role: "assistant",
-      content: codeStatusTextOf(
-        `Approval ${id} (${setScheduleToolName}): approved, done`
-      ),
+      content: `Approval ${id} (${setScheduleToolName}): approved, done`,
     });
     expect(await lastConversationEntry(ownerId)).toEqual({
       role: "assistant",
@@ -419,7 +416,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await journalOf(ownerId, "ApprovalRun")).toEqual([]);
     const entry = await lastConversationEntry(ownerId);
     expect(entry?.content).toBe(
-      codeStatusTextOf(`Approval ${id} (${setScheduleToolName}): rejected`)
+      `Approval ${id} (${setScheduleToolName}): rejected`
     );
   });
 

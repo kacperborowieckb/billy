@@ -110,7 +110,7 @@ export const routineCallSummary = (target: RoutineTarget): string => {
   }
 };
 
-const coachingLineOf = ({
+export const coachingLineOf = ({
   level,
   mute,
   unmute,
@@ -125,6 +125,9 @@ const cardHeading = "Routine card. Nothing changes before your tap.";
 
 const reachLine =
   "Reaches: only your Routine records. No Connection, sends only to you.";
+
+const verbsLine =
+  "Can: write the entries of your Routines and send their check-ins to you.";
 
 const costLine =
   "Cost: check-ins make no model call and count toward your daily message Budget.";
@@ -168,6 +171,11 @@ const cardBodyOf = (
         `Check-ins start again, ${checkInText(target.routine.checkIn)}.`,
       ]);
     }
+    case "coaching": {
+      return Option.some([
+        `Coaching for all your Routines: ${coachingLineOf(target)}`,
+      ]);
+    }
     default: {
       return Option.none();
     }
@@ -176,7 +184,7 @@ const cardBodyOf = (
 
 export const routineCardOf = (target: RoutineTarget) =>
   Option.map(cardBodyOf(target), (body) =>
-    [cardHeading, ...body, reachLine, costLine].join("\n")
+    [cardHeading, ...body, verbsLine, reachLine, costLine].join("\n")
   );
 
 const answerLabelsOf = (verb: string): AnswerLabels => ({
@@ -206,6 +214,12 @@ const cardQuestionOf = (
       return Option.some({
         verb,
         line: `${verb} ${quoted(target.routine.name)}?`,
+      });
+    }
+    case "coaching": {
+      return Option.some({
+        verb: "Set",
+        line: `Set coaching: ${coachingLineOf(target)}?`,
       });
     }
     case "hold": {

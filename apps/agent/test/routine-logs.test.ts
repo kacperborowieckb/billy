@@ -495,13 +495,10 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     const card = fakeTelegram.sent.find(({ body }) =>
       body.text.includes('Start "Gym"')
     );
-    expect(card?.body.text.split("\n")).toEqual([
-      "This waits for your Approval:",
-      'Start "Gym": check-in daily at 07:00?',
-    ]);
+    expect(card?.body.text).toBe('Start "Gym": check-in daily at 07:00?');
     expect(
       card?.body.reply_markup?.inline_keyboard.flat().map(({ text }) => text)
-    ).toEqual(["Start", "No", "Details"]);
+    ).toEqual(["Start", "Details", "No"]);
     expect(await countOf(ownerId, "routines")).toBe(0);
 
     const approval = await pendingRoutineApproval(ownerId);
@@ -516,6 +513,9 @@ describe("a Routine change from text outside", multiTurnTimeout, () => {
     expect(details).toContain('New Routine "Gym", version 1');
     expect(details).toContain("Tracker: done (done), distance (number, km)");
     expect(details).toContain("Check-in: daily at 07:00");
+    expect(details).toContain(
+      "Can: write the entries of your Routines and send their check-ins to you."
+    );
     expect(details).toContain(
       "Reaches: only your Routine records. No Connection, sends only to you."
     );

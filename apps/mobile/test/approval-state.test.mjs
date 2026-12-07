@@ -66,8 +66,8 @@ test("each kind of Pending Approval gets the buttons that Telegram shows", () =>
     labelsOf({ ...gate, answerLabels: { approve: "Start", reject: "No" } }),
     [
       ["Start", { answer: "approve" }],
-      ["No", { answer: "reject" }],
       ["Details", undefined],
+      ["No", { answer: "reject" }],
     ]
   );
   assert.deepEqual(
@@ -128,6 +128,12 @@ test("each button of an Approval has its own key, also when two Choices share a 
 
 test("the card header says what the Approvals wait for", () => {
   assert.equal(approvalCardHeader([gate]), "This waits for your Approval:");
+  assert.equal(
+    approvalCardHeader([
+      { ...gate, answerLabels: { approve: "Start", reject: "No" } },
+    ]),
+    undefined
+  );
   assert.equal(
     approvalCardHeader([{ ...gate, isBatch: true }]),
     "These wait for your Approval:"

@@ -48,6 +48,10 @@ describe("A logged value in the Owner's words", () => {
     [{ done: false }, "ran 5k"],
     [{ note: "" }, "anything"],
     [{ unknown: 1 }, "1"],
+    [{ feeling: 4 }, "felt like a 5"],
+    [{ distance: 101 }, "ran 100 km"],
+    [{ distance: 5 }, "it was -5"],
+    [{ distance: 8.2 }, "ran 5 miles"],
   ])("does not find %j in %j", (values, words) => {
     expect(found(values, words)).toBe(false);
   });

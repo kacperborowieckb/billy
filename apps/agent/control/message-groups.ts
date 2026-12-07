@@ -38,10 +38,13 @@ export const messageGroups = (texts: SentTexts) => {
     updateId: index + 1,
     messageId: sampleMessageId + index + 1,
   }));
+  const forwardsFirst = forward !== undefined && forwardFirst === true;
   if (burst) {
-    return [numbered];
+    return forwardsFirst
+      ? [numbered.slice(0, 1), numbered.slice(1)]
+      : [numbered];
   }
-  const together = forward === undefined || forwardFirst === true ? 1 : 2;
+  const together = forward === undefined || forwardsFirst ? 1 : 2;
   return [
     ...numbered.slice(0, -together).map((message) => [message]),
     numbered.slice(-together),

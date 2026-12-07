@@ -227,7 +227,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - **Row kinds:** `input`, `step`, `reply`, `write_back`, `approval_status`, `receipt`, and `summary`.
 - The request sends each row that is not compacted, with no window. Only Compaction shortens the history. No message is dropped one at a time.
 - A Turn reads the history one time, at its start. A Turn that runs again after a reset reads it again, with its steps from Turn progress.
-- An Approval line (an answered, expired, or withdrawn Pending Approval) is an appended `approval_status` row. The line of an `untrusted` Pending Approval names only its id, the tool, and the status. The row text is "(Card status that code wrote, not you: <line>)", so the model does not take it as its own words; the system prompt says never to repeat, claim, or apologize for card statuses and Receipt lines ([#645](https://github.com/kacperborowieckb/billy/issues/645)).
+- An Approval line (an answered, expired, or withdrawn Pending Approval) is an appended `approval_status` row. The line of an `untrusted` Pending Approval names only its id, the tool, and the status. Code stores the bare line and adds the marker when it reads the row for a model request: "(Card status that code wrote, not you: <line>)", so the model does not take it as its own words, also for rows stored before #645; the system prompt says never to repeat, claim, or apologize for card statuses and Receipt lines ([#645](https://github.com/kacperborowieckb/billy/issues/645)).
 
 ### The stored form
 
