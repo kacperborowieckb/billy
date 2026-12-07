@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -42,10 +42,13 @@ const mergeList = (versions, where) => {
   ) {
     return mergeValue(versions, where);
   }
-  const removesAnItem = (side) => base.some((item) => !side.includes(item));
-  if (removesAnItem(ours) || removesAnItem(theirs)) {
+  const changedItems = base.filter(
+    (item) => !(ours.includes(item) && theirs.includes(item))
+  );
+  if (changedItems.length > 0) {
+    const quotedItems = changedItems.map((item) => JSON.stringify(item));
     throw new MergeConflictError(
-      `Both sides changed ${where}, and one side removed or edited an item`
+      `Both sides changed ${where}, and one side removed or edited these items: ${quotedItems.join(", ")}`
     );
   }
   let merged = ours;
@@ -121,7 +124,31 @@ const formatCatalog = (catalog) =>
 
 const readCatalog = (path) => JSON.parse(readFileSync(path, "utf-8"));
 
-const runAsGitMergeDriver = ({ basePath, oursPath, theirsPath }) => {
+const writeTextMergeWithMarkers = ({ basePath, oursPath, theirsPath }) => {
+  const textMerge = spawnSync(
+    "git",
+    [
+      "merge-file",
+      "-L",
+      "ours",
+      "-L",
+      "base",
+      "-L",
+      "theirs",
+      oursPath,
+      basePath,
+      theirsPath,
+    ],
+    { encoding: "utf-8" }
+  );
+  const gitMergeFileFailed = 255;
+  if (textMerge.error || textMerge.status === gitMergeFileFailed) {
+    throw textMerge.error ?? new Error(textMerge.stderr);
+  }
+};
+
+const runAsGitMergeDriver = (files) => {
+  const { basePath, oursPath, theirsPath } = files;
   try {
     const merged = mergeCatalogs({
       base: readCatalog(basePath),
@@ -130,12 +157,13 @@ const runAsGitMergeDriver = ({ basePath, oursPath, theirsPath }) => {
     });
     writeFileSync(oursPath, formatCatalog(merged));
   } catch (error) {
-    if (error instanceof MergeConflictError) {
-      process.stderr.write(`Catalog merge conflict: ${error.message}\n`);
-      process.exitCode = 1;
-      return;
-    }
-    throw error;
+    const reason =
+      error instanceof MergeConflictError
+        ? error.message
+        : `The catalog merge failed, so Git merged the text: ${error}`;
+    process.stderr.write(`Catalog merge conflict: ${reason}\n`);
+    writeTextMergeWithMarkers(files);
+    process.exitCode = 1;
   }
 };
 

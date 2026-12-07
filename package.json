@@ -6,7 +6,7 @@
     "fix": "ultracite fix",
     "prepare": "lefthook install && if git rev-parse --git-dir >/dev/null 2>&1; then git config merge.catalog.driver 'node tools/merge-catalog.mjs %O %A %B'; fi",
     "verify": "pnpm check && pnpm verify:foundation && pnpm verify:workspaces",
-    "verify:foundation": "node tools/verify-foundation.mjs",
+    "verify:foundation": "node tools/verify-foundation.mjs && node --test tools/*.test.mjs",
     "verify:workspaces": "turbo run verify --affected --output-logs=errors-only",
     "ci:failures": "node tools/ci-failures.mjs"
   },
