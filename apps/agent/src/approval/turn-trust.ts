@@ -102,6 +102,7 @@ export interface TurnTrustSource {
   readonly turnContext: string;
   readonly listsUntrustedPendingApproval?: boolean | undefined;
   readonly ownerWords?: string | undefined;
+  readonly ownerContext?: unknown;
 }
 
 const holdsOutsideTextOfThisTurn = ({
@@ -122,11 +123,12 @@ const startTrustLevelOf = ({
   inputs,
   turnContext,
   listsUntrustedPendingApproval,
+  ownerContext,
 }: TurnTrustSource): TrustLevel =>
   trustLevel === "owner" &&
   (historyTrustLevel === "untrusted" ||
     listsUntrustedPendingApproval === true ||
-    holdsUntrustedContent([inputs, turnContext]))
+    holdsUntrustedContent([inputs, turnContext, ownerContext]))
     ? "untrusted"
     : trustLevel;
 

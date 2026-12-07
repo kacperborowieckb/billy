@@ -132,3 +132,21 @@ describe("The Owner words of a Turn", () => {
     ).toEqual(Option.none());
   });
 });
+
+describe("The trust of a Turn given its Owner Context Block", () => {
+  it("starts untrusted when the block lists an untrusted Routine label, and keeps the Owner words", () => {
+    const source = {
+      ...ownerMessageTurn,
+      inputs: ownerBurst,
+      ownerWords: "remind me Thursday",
+      ownerContext: {
+        role: "user",
+        content: `The Routines of the Owner:\n- r1 v1: ${markUntrustedContent("Gym")}`,
+      },
+    } as const;
+    const trust = turnTrustGiven(source, []);
+
+    expect(trust.current()).toBe("untrusted");
+    expect(trust.ownerWords()).toEqual(Option.some("remind me Thursday"));
+  });
+});

@@ -33,6 +33,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 - its Burst holds a forwarded message;
 - its inputs or its Turn Context Block hold the Untrusted Content marker, for example the quoted text of a connected Proactive Message;
 - its Turn Context Block lists an open Pending Approval with the Trust Level `untrusted`;
+- its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words;
 - its request sends an `untrusted` Conversation row, the Summary included ([conversation-and-turns.md](conversation-and-turns.md));
 - it is a reply Turn after an Approval, and the answered Pending Approval is `untrusted`;
 - it is a Side Session, and its Run block holds the marker, or its stored prompt has the Prompt Origin of text of a model ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
