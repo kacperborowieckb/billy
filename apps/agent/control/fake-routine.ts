@@ -1,5 +1,3 @@
-import { untrustedContentOpening } from "../src/notes/note.ts";
-
 export const fakeRoutinePrefix = "routine: ";
 export const fakeForgetRoutinePrefix = "forget routine: ";
 export const fakeRoutineOpPrefix = "routine op: ";
@@ -19,13 +17,15 @@ const nextMinuteOf = (systemText: string) => {
   return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 };
 
+const untrustedOpeningPrefix = "[Untrusted Content:";
+
 const isListedName = (
   rest: string | undefined,
   nextLines: readonly string[],
   name: string
 ) =>
   rest?.startsWith(`${name}, check-in `) === true ||
-  (rest === untrustedContentOpening && nextLines[0] === name);
+  (rest?.startsWith(untrustedOpeningPrefix) === true && nextLines[0] === name);
 
 const listedRoutineOf = (systemText: string, name: string) => {
   const lines = systemText.split("\n");
