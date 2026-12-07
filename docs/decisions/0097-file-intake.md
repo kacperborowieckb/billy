@@ -6,7 +6,7 @@ Date: 2026-12-07
 
 Spec [#653](https://github.com/kacperborowieckb/billy/issues/653), ticket [#654](https://github.com/kacperborowieckb/billy/issues/654), part of [#565](https://github.com/kacperborowieckb/billy/issues/565) (Phase 2: File). The repository owner accepted the decisions of the spec on 2026-12-07.
 
-This record has no code. It fixes the design of the first slice of File: a photo, a PDF, or a voice message that the Owner sends on Telegram or in the app. The tickets in "Later steps" build it. Until a step is built, its rules are accepted but not true in code. Each step updates its [area doc](../areas/README.md) when its rules become true.
+This record has no code. It fixes the design of the first slice of File. A File is a photo, a PDF, or a voice message that the Owner sends on Telegram or in the app. The tickets in "Later steps" build it. Until a step is built, its rules are accepted but not true in code. Each step updates its [area doc](../areas/README.md) when its rules become true.
 
 ## What this record changes in other records
 
@@ -65,17 +65,21 @@ All other rules of the named records stay in force.
 ### 4. The trust rule for attachments
 
 - **A photo or a PDF.** Its Extract is Untrusted Content, because other people wrote its text. The Turn that reads it is `untrusted`, as for any input with Untrusted Content. The File gets no Source Connection, like a forwarded message.
-- **Every write of a run that read a document asks the Owner.** A run reads a document when its Turn input or a tool result of the run holds the Extract of a photo or a PDF. Then each `change` call of the run that the gate does not deny becomes a Pending Approval. A denial stays a denial, for example a `blocked` call or a call with an Operator secret. A run that cannot ask the Owner, for example a Side Session, makes the call a Proposal, as for other calls that need the Owner. An `undoable_local` call does not run with no tap, Auto-review cannot allow a call, and the gate gives the run no Owner words. No Tracker entry of the run is `confirmed`. This is stricter than the rule of other `untrusted` runs ([Approvals and trust](../areas/approvals-and-trust.md)). A document can hold an exact instruction, for example "delete all my reminders". Under the other rule, an undoable local change such as `cancel_schedule` would run before the Owner sees it.
-- **The caption.** The text that the Owner writes with a file is an Owner message, as a text message is today. It says what the Owner wants. So "remind me 30 days before the notice date" with a lease makes Billy offer that Reminder, and the Owner taps once. An instruction inside the lease cannot make a change, because each change waits for the Owner's tap.
+- **A run that read a photo or a PDF Extract.** The rule applies when the Turn input or a tool result of the run holds the Extract of a photo or a PDF.
+  - Each `change` call that the gate does not deny becomes a Pending Approval. A run that cannot ask the Owner, for example a Side Session, makes the call a Proposal.
+  - A denial stays a denial, for example a `blocked` call or a call with an Operator secret.
+  - An `undoable_local` call does not run with no tap. Auto-review cannot allow a call. The gate gives the run no Owner words. No Tracker entry of the run is `confirmed`.
+  - Reason: this is stricter than the rule of other `untrusted` runs ([Approvals and trust](../areas/approvals-and-trust.md)). A document can hold an exact instruction, for example "delete all my reminders". Under the other rule, an undoable local change such as `cancel_schedule` would run before the Owner sees it.
+- **The caption.** The text that the Owner writes with a file is an Owner message, as a text message is today. It says what the Owner wants. So "remind me 30 days before the notice date" with a lease makes Billy offer that Reminder, and the Owner taps once. An instruction inside the lease cannot make a change without the Owner's tap.
 - **A voice message that the Owner recorded.** A Telegram `voice` message that is not forwarded is the Owner's own words. A voice memo that the Owner records in the app is the Owner's own words too. Code puts the transcript into the Burst as Owner text, with the Trust Level `owner`.
 - **A forwarded file of any kind** is Untrusted Content, as a forwarded message is today.
 - **A Telegram `audio` file** is a file that the Owner did not record in the chat. It is Untrusted Content. Whisper writes its transcript, and its kind is `voice`.
 
 ### 5. Limits and cost
 
-- **Limits.** At most 20 MB (the download limit of the Telegram Bot API), 30 PDF pages, and 10 minutes of voice. Above a limit, code keeps the File, sets the state `too_large`, and tells the Owner that it cannot read a file that long yet. Long jobs wait for Helpers.
+- **Limits.** At most 20 MB (the download limit of the Telegram Bot API), 30 PDF pages, and 10 minutes of voice. Above a limit, code keeps the File and sets the state `too_large`. It keeps the original when the Channel can give it. Code tells the Owner that it cannot read a file that long yet. Long jobs wait for Helpers.
 - **Over 20 MB on Telegram.** The Bot API cannot download a file over 20 MB. Code keeps the File row with the name, the kind, the media type, and the byte size from Telegram, and no original in R2. The state is `too_large`.
-- **Over 20 MB in the app.** The app uploads the file, and code keeps the original with the state `too_large`. The upload limit is the request body limit of Cloudflare (100 MB on the Free and Pro plans). The app does not send a larger file, and it tells the Owner why.
+- **Over 20 MB in the app.** The app uploads the file, and code keeps the original with the state `too_large`. The upload limit is the request body limit of Cloudflare (100 MB on the Free and Pro plans). Above that limit, the app sends only the name, the kind, the media type, and the byte size. Code keeps a File row with no original in R2, as for Telegram, with the state `too_large`.
 - A File over 30 pages or 10 minutes keeps its original.
 - **A file of another type.** Code stores nothing, and tells the Owner that it reads only photos, PDFs, and voice messages now. Nothing is dropped with no answer.
 - **Usage.** Each extraction writes a Usage row with its Model Task and its cost:
@@ -91,9 +95,10 @@ All other rules of the named records stay in force.
   - the File row and its Extract;
   - the Display transcript reference, which becomes a Stub, and the paired app clears it from its cache;
   - the Notes whose source is the File. The preview lists them.
-- **Copies of the Extract carry the file id.** A Note that a run writes after it read an Extract keeps the file id in its source. A Side Session that read an Extract records the file id in its Trace and in its Write-back. The Turn rows that hold an Extract hold its file id.
-- **The file id goes with each copy of a copy.** A request can hold a row, a Note, or a Write-back that carries a file id. Then the run writes that file id into each Note, Write-back, and Trace that it makes. So a quote of a quote carries the file id too.
+- **Copies of the Extract carry the file id.** A Note that a run writes after it read an Extract keeps the file id in its source. A Side Session that read an Extract records the file id in its Trace, in its Write-back, and in the Proactive Message that it sends. The Turn rows that hold an Extract hold its file id.
+- **The file id goes with each copy of a copy.** A request can hold a row, a Note, or a Write-back that carries a file id. Then the run writes that file id into each Note, Write-back, Proactive Message, and Trace that it makes. So a quote of a quote carries the file id too.
 - **The reference scan.** The file id is a UUID. So the scan of [0089](0089-forget-contract-and-storage-manifest.md) finds, by the file id, the Conversation rows, Traces, Notes, and Proactive Messages that quote the Extract. The scan cannot find a copy with no file id, for example a paraphrase in a later message. 0089 section 6 says the same.
+- **Where a Forget of a File starts.** Code refuses `forget_preview` in an `untrusted` run ([0091](0091-forget-preview-stays-in-the-tool-set.md)). So a caption "forget this" with a photo or a PDF starts no Forget. The Owner asks again in a later Owner message Turn, as after a forwarded message.
 - **Forget-me** for the account is out of scope. It is not built.
 
 ### 7. Channels
