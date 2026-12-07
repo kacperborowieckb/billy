@@ -20,6 +20,7 @@ import type {
   ApprovalMode,
   GateDecision,
   GatedTool,
+  OwnerWordsRule,
   WriteClass,
 } from "../src/approval/tool-gate.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
@@ -338,7 +339,7 @@ describe("The gate by write class", () => {
     },
     {
       writeClass: "routine_change",
-      owner: ["Run", "Run", "Run"],
+      owner: ["AskOwner", "AskOwner", "Deny"],
       untrusted: ["AskOwner", "AskOwner", "Deny"],
     },
     {
@@ -356,6 +357,91 @@ describe("The gate by write class", () => {
       expect(tagsOf(tool, "untrusted")).toEqual(untrusted);
     }
   );
+
+  it.each<{
+    rule: OwnerWordsRule;
+    owner: GateDecision["_tag"];
+    untrusted: GateDecision["_tag"];
+  }>([
+    { rule: "RunsAtOnce", owner: "Run", untrusted: "RunInOwnerWords" },
+    {
+      rule: "RunsWhenValuesInWords",
+      owner: "Run",
+      untrusted: "CheckOwnerWords",
+    },
+    { rule: "AsksOwner", owner: "Run", untrusted: "AskOwner" },
+  ])(
+    "decides a routine_change call in the Owner's own words by its rule $rule",
+    ({ rule, owner, untrusted }) => {
+      const tool = {
+        ...writeToolOf("routine_change"),
+        ownerWordsRuleOf: () => rule,
+      };
+      const decisionIn = (trustLevel: "owner" | "untrusted") =>
+        gateDecisionOf({
+          tool,
+          input: {},
+          trustLevel,
+          sourceConnections: [],
+          approvalMode: "AskOwner",
+          ownerWords: "help me read 20 minutes a day",
+        })._tag;
+
+      expect(decisionIn("owner")).toBe(owner);
+      expect(decisionIn("untrusted")).toBe(untrusted);
+    }
+  );
+
+  it("asks the Owner for each routine_change call of a Turn with no Owner words, also in an owner Turn", () => {
+    const tool = {
+      ...writeToolOf("routine_change"),
+      ownerWordsRuleOf: (): OwnerWordsRule => "RunsAtOnce",
+    };
+
+    expect(tagsOf(tool, "owner")).toEqual(["AskOwner", "AskOwner", "Deny"]);
+    expect(tagsOf(tool, "untrusted")).toEqual(["AskOwner", "AskOwner", "Deny"]);
+  });
+
+  it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
+    const tool = {
+      ...writeToolOf("other_local"),
+      marksItsWorkUntrusted: () => true,
+      ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
+    };
+    const call = {
+      tool,
+      input: {},
+      sourceConnections: [],
+      approvalMode: "AskOwner",
+    } as const;
+
+    expect(gateDecisionOf({ ...call, trustLevel: "owner" })).toEqual({
+      _tag: "RunMarkedUntrusted",
+    });
+    expect(
+      gateDecisionOf({ ...call, trustLevel: "owner", ownerWords: "ran 5k" })
+    ).toEqual({ _tag: "Run" });
+  });
+
+  it("passes the Owner's words to a call that marks its work untrusted, and only in a Turn with Owner words", () => {
+    const tool = {
+      ...writeToolOf("other_local"),
+      marksItsWorkUntrusted: () => true,
+    };
+    const call = {
+      tool,
+      input: {},
+      trustLevel: "untrusted",
+      sourceConnections: [],
+      approvalMode: "AskOwner",
+    } as const;
+
+    expect(gateDecisionOf({ ...call, ownerWords: "ran 5k" })).toEqual({
+      _tag: "RunMarkedUntrusted",
+      ownerWords: "ran 5k",
+    });
+    expect(gateDecisionOf(call)).toEqual({ _tag: "RunMarkedUntrusted" });
+  });
 
   it("runs a change that writes only from the words of the Owner, also when it stores a Standing Instruction", () => {
     const tool = {

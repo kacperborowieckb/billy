@@ -17,14 +17,28 @@ const nextMinuteOf = (systemText: string) => {
   return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 };
 
-const listedRoutineOf = (systemText: string, name: string) =>
-  systemText
-    .split("\n")
-    .map(
-      (line) =>
-        /^- (?<id>\S+) v(?<version>\d+): (?<rest>.*)$/u.exec(line)?.groups
-    )
-    .find((groups) => groups?.["rest"]?.startsWith(`${name}, check-in `));
+const untrustedOpeningPrefix = "[Untrusted Content:";
+
+const isListedName = (
+  rest: string | undefined,
+  nextLines: readonly string[],
+  name: string
+) =>
+  rest?.startsWith(`${name}, check-in `) === true ||
+  (rest?.startsWith(untrustedOpeningPrefix) === true && nextLines[0] === name);
+
+const listedRoutineOf = (systemText: string, name: string) => {
+  const lines = systemText.split("\n");
+  return lines
+    .map((line, index) => ({
+      groups: /^- (?<id>\S+) v(?<version>\d+): (?<rest>.*)$/u.exec(line)
+        ?.groups,
+      nextLines: lines.slice(index + 1),
+    }))
+    .find(({ groups, nextLines }) =>
+      isListedName(groups?.["rest"], nextLines, name)
+    )?.groups;
+};
 
 const routineIdOf = (systemText: string, name: string) =>
   listedRoutineOf(systemText, name)?.["id"];

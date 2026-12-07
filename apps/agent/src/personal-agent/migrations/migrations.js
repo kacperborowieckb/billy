@@ -83,6 +83,7 @@ import m0081 from "./20261206221457_routine_states_and_revisions/migration.sql";
 import m0082 from "./20261206224617_query_misses/migration.sql";
 import m0083 from "./20261206232908_coaching_signals/migration.sql";
 import m0084 from "./20261207000049_coaching_write_back/migration.sql";
+import m0085 from "./20261207093146_approval_card_details/migration.sql";
 
 export default {
   migrations: {
@@ -171,5 +172,6 @@ export default {
     "20261206224617_query_misses": m0082,
     "20261206232908_coaching_signals": m0083,
     "20261207000049_coaching_write_back": m0084,
+    "20261207093146_approval_card_details": m0085,
   },
 };

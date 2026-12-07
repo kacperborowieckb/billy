@@ -20,6 +20,7 @@ export const draftApprovalOf = (row: PendingApproval): DraftApproval => {
     summary: row.summary,
     ...(row.shortLine === null ? {} : { shortLine: row.shortLine }),
     ...(row.ownerSummary === null ? {} : { ownerSummary: row.ownerSummary }),
+    ...(row.answerLabels === null ? {} : { answerLabels: row.answerLabels }),
     ...(row.serverQuestion === null
       ? {}
       : { serverQuestion: row.serverQuestion }),

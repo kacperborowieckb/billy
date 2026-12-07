@@ -21,6 +21,7 @@ import { changing } from "./tool-change.ts";
 import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
+import type { UndoInverse } from "./undo-inverse.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
 
@@ -35,6 +36,8 @@ export const undoPutBackWords = [
   "Mute put back",
   "Style rules put back",
   "Routine removed",
+  "Routine put back",
+  "Coaching put back",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
@@ -125,6 +128,12 @@ const putBackWordsOf = ({
     case "DeleteRoutine": {
       return "Routine removed";
     }
+    case "RestoreRoutine": {
+      return "Routine put back";
+    }
+    case "RestoreCoaching": {
+      return "Coaching put back";
+    }
     default: {
       return inverse satisfies never;
     }
@@ -135,6 +144,20 @@ const putBackOf = (recorded: RecordedUndo) => ({
   putBack: putBackWordsOf(recorded),
   undoneTool: reversedChangeWordsOf(recorded.inverse).tool,
 });
+
+const restoreCoaching = (
+  { preferences }: InverseServices,
+  { restores }: Extract<UndoInverse, { _tag: "RestoreCoaching" }>,
+  eventId: string
+) =>
+  preferences.restoreAllIfUnchanged(
+    restores.map(({ key, earlier, after }) => ({
+      key,
+      earlier: Option.fromUndefinedOr(earlier),
+      after,
+      eventId,
+    }))
+  );
 
 const runInverse = (
   services: InverseServices & QuietHoursBriefServices & ScheduleLimits,
@@ -203,6 +226,12 @@ const runInverse = (
           eventId,
         })
         .pipe(Effect.map(Option.isSome));
+    }
+    case "RestoreRoutine": {
+      return services.routines.restoreIfUnchanged({ ...inverse, eventId });
+    }
+    case "RestoreCoaching": {
+      return restoreCoaching(services, inverse, eventId);
     }
     default: {
       return inverse satisfies never;

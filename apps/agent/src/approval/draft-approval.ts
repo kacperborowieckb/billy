@@ -7,7 +7,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
-import type { ApprovalSummaryOf } from "./approval-summary.ts";
+import type { ApprovalSummaryOf, CodeCard } from "./approval-summary.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
@@ -129,16 +129,17 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   if (!fitsOneApprovalRow(shownSummary)) {
     return yield* callRefused(summaryTooLongRefusal);
   }
-  const ownerSummary = yield* tool
-    .ownerSummaryOf(input, {
+  const access = {
+    trustLevel,
+    mayReachDestinations: !sendsUntrustedDataElsewhere({
+      tool,
+      input,
       trustLevel,
-      mayReachDestinations: !sendsUntrustedDataElsewhere({
-        tool,
-        input,
-        trustLevel,
-        sourceConnections,
-      }),
-    })
+      sourceConnections,
+    }),
+  };
+  const ownerSummary = yield* tool
+    .ownerSummaryOf(input, access)
     .pipe(
       Effect.map(Option.map((text) => redactor.redact(text))),
       Effect.map(Option.filter(fitsOneApprovalRow))
@@ -149,13 +150,33 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
       Effect.map(Option.map((text) => redactor.redact(text))),
       Effect.map(Option.filter(fitsOneApprovalRow))
     );
+  const codeCard = yield* tool.codeCardOf(input, access).pipe(
+    Effect.map(
+      Option.map((card) => ({
+        ...card,
+        line: redactor.redact(card.line),
+        details: redactor.redact(card.details),
+      }))
+    ),
+    Effect.map(Option.filter(({ line }) => fitsOneApprovalRow(line)))
+  );
   return {
     summary: shownSummary,
     shortLine: Option.getOrUndefined(shortLine),
     ownerSummary: Option.getOrUndefined(ownerSummary),
+    codeCard: Option.getOrUndefined(codeCard),
     expectedFingerprint: tool.expectedFingerprintOf(input),
   };
 });
+
+const cardColumnsOf = (codeCard: CodeCard | undefined) =>
+  codeCard === undefined
+    ? {}
+    : {
+        ownerSummary: codeCard.line,
+        ownerDetails: codeCard.details,
+        answerLabels: codeCard.answerLabels,
+      };
 
 export const expiryInstantAfter = (millis: number) =>
   DateTime.now.pipe(
@@ -175,7 +196,7 @@ export const draftCallApproval = Effect.fnUntraced(
     call: ApprovalRequestedCall
   ) {
     const pendingApprovals = yield* PendingApprovals;
-    const checked = yield* checkedCallOf({
+    const { codeCard, ...checked } = yield* checkedCallOf({
       tool,
       summaryOf: tool.approvalSummaryOf,
       input: call.input,
@@ -184,6 +205,7 @@ export const draftCallApproval = Effect.fnUntraced(
     });
     const draft = yield* pendingApprovals.draft({
       ...checked,
+      ...cardColumnsOf(codeCard),
       turnEventId,
       toolCallId: call.callId,
       toolName: call.name,

@@ -40,6 +40,13 @@ const headerOf = (approvals: readonly ApprovalRequest[]) => {
     : `This waits for ${waitsFor}:`;
 };
 
+const headerLinesOf = (
+  approvals: readonly ApprovalRequest[]
+): readonly string[] =>
+  approvals.every(({ answerLabels }) => answerLabels !== undefined)
+    ? []
+    : [headerOf(approvals)];
+
 const lineOf = (
   { summary, reviewerReason, serverQuestion }: ApprovalRequest,
   index: number,
@@ -116,7 +123,7 @@ const proposalRowsOf = (
 };
 
 const rowsOf = (
-  { pendingApprovalId, serverQuestion }: ApprovalRequest,
+  { pendingApprovalId, serverQuestion, answerLabels }: ApprovalRequest,
   index: number,
   approvals: readonly ApprovalRequest[]
 ): KeyboardRows => {
@@ -125,14 +132,28 @@ const rowsOf = (
   if (serverQuestion !== undefined) {
     return serverQuestionRowsOf(serverQuestion, pendingApprovalId, label);
   }
+  const approveButton = (text: string) => ({
+    text: label(text),
+    callback_data: approvalCallbackData("approve", pendingApprovalId),
+  });
+  const details = detailsButton(
+    label(codeButtonLabels.details),
+    pendingApprovalId
+  );
+  if (answerLabels !== undefined) {
+    return [
+      [
+        approveButton(answerLabels.approve),
+        details,
+        rejectButton(label(answerLabels.reject), pendingApprovalId),
+      ],
+    ];
+  }
   return [
     [
-      {
-        text: label(codeButtonLabels.approve),
-        callback_data: approvalCallbackData("approve", pendingApprovalId),
-      },
+      approveButton(codeButtonLabels.approve),
       rejectButton(label(codeButtonLabels.reject), pendingApprovalId),
-      detailsButton(label(codeButtonLabels.details), pendingApprovalId),
+      details,
     ],
   ];
 };
@@ -186,7 +207,7 @@ const gateBlocksOf = (
     statusRoom: statusRoomOf(approval),
   }));
   const blocks: ApprovalBlock[] = [];
-  let header: readonly string[] = [headerOf(approvals)];
+  let header = headerLinesOf(approvals);
   let open: readonly ApprovalRow[] = [];
   for (const row of rows) {
     if (
@@ -366,7 +387,7 @@ const editedGateBlockOf = (
     .filter(({ approval }) => approval.channelMessageId === channelMessageId);
   const header =
     turnApprovals[0]?.channelMessageId === channelMessageId
-      ? [headerOf(turnApprovals)]
+      ? headerLinesOf(turnApprovals)
       : [];
   const textOf = (shapeAnswered: AnsweredShape | typeof omitted) => {
     const lines = [

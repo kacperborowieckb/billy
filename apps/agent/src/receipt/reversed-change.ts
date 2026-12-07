@@ -55,6 +55,11 @@ const decodeIdentityPreset = Schema.decodeUnknownOption(
   Schema.fromJsonString(IdentityPresetSchema)
 );
 
+const coachingKeyWords = {
+  coaching_level: "the Coaching Level",
+  muted_coaching_signals: "the muted coaching kinds",
+} as const;
+
 const countedText = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -140,6 +145,20 @@ export const reversedChangeWordsOf = (
         tool: changeRoutineToolName,
         change: "A Routine was set up with a check-in",
         undo: "remove the Routine and cancel its check-in",
+      };
+    }
+    case "RestoreCoaching": {
+      return {
+        tool: changeRoutineToolName,
+        change: `Coaching changed: ${inverse.restores.map(({ key }) => coachingKeyWords[key]).join(" and ")}`,
+        undo: "put the coaching back as it was",
+      };
+    }
+    case "RestoreRoutine": {
+      return {
+        tool: changeRoutineToolName,
+        change: `A Routine was changed, paused, held, or resumed to version ${inverse.version}`,
+        undo: `put the Routine back as it was in version ${inverse.earlier.version}`,
       };
     }
     case "RestoreStyleRules": {

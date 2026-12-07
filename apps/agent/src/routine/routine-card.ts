@@ -1,6 +1,7 @@
 import { Option } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import type { AnswerLabels, CodeCard } from "../approval/approval-summary.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import {
   changedValue,
@@ -14,6 +15,7 @@ import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf } from "./tracker-fields.ts";
+import type { TrackerField } from "./tracker-fields.ts";
 
 const shownValueText = (value: unknown) => {
   if (value === true) {
@@ -109,7 +111,7 @@ export const routineCallSummary = (target: RoutineTarget): string => {
   }
 };
 
-const coachingLineOf = ({
+export const coachingLineOf = ({
   level,
   mute,
   unmute,
@@ -125,11 +127,26 @@ const cardHeading = "Routine card. Nothing changes before your tap.";
 const reachLine =
   "Reaches: only your Routine records. No Connection, sends only to you.";
 
+const verbsLine =
+  "Can: write the entries of your Routines and send their check-ins to you.";
+
 const costLine =
   "Cost: check-ins make no model call and count toward your daily message Budget.";
 
 const versionLine = (routine: StoredRoutine, next: string) =>
   `Routine ${quoted(routine.name)}, version ${routine.version}${next}`;
+
+const resourceLinesOf = (
+  fields: readonly TrackerField[],
+  checkIn: NewCheckIn
+) => [
+  `Tracker: ${fields.map(fieldDescriptionOf).join(", ")}`,
+  `Check-in: ${checkInText(checkIn)}, a message to you with buttons`,
+  ...conditionsLineOf(checkIn),
+];
+
+const currentResourceLinesOf = (routine: StoredRoutine) =>
+  resourceLinesOf(fieldsOfRoutine(routine), routine.checkIn);
 
 const cardBodyOf = (
   target: RoutineTarget
@@ -138,33 +155,40 @@ const cardBodyOf = (
     case "set_up": {
       return Option.some([
         `New Routine ${quoted(target.name)}, version 1`,
-        `Tracker: ${target.fields.map(fieldDescriptionOf).join(", ")}`,
-        `Check-in: ${checkInText(target.checkIn)}, a message to you with buttons`,
-        ...conditionsLineOf(target.checkIn),
+        ...resourceLinesOf(target.fields, target.checkIn),
       ]);
     }
     case "change": {
       return Option.some([
         versionLine(target.routine, ` to ${target.routine.version + 1}`),
         ...changeLinesOfTarget(target),
+        ...resourceLinesOf(target.fields, target.checkIn),
       ]);
     }
     case "pause": {
       return Option.some([
         versionLine(target.routine, ": pause"),
         "No check-ins until you resume it.",
+        ...currentResourceLinesOf(target.routine),
       ]);
     }
     case "hold": {
       return Option.some([
         versionLine(target.routine, `: hold until ${periodText(target.until)}`),
         "No check-ins until then.",
+        ...currentResourceLinesOf(target.routine),
       ]);
     }
     case "resume": {
       return Option.some([
         versionLine(target.routine, ": resume"),
         `Check-ins start again, ${checkInText(target.routine.checkIn)}.`,
+        ...currentResourceLinesOf(target.routine),
+      ]);
+    }
+    case "coaching": {
+      return Option.some([
+        `Coaching for all your Routines: ${coachingLineOf(target)}`,
       ]);
     }
     default: {
@@ -175,5 +199,65 @@ const cardBodyOf = (
 
 export const routineCardOf = (target: RoutineTarget) =>
   Option.map(cardBodyOf(target), (body) =>
-    [cardHeading, ...body, reachLine, costLine].join("\n")
+    [cardHeading, ...body, verbsLine, reachLine, costLine].join("\n")
+  );
+
+const answerLabelsOf = (verb: string): AnswerLabels => ({
+  approve: verb,
+  reject: "No",
+});
+
+const cardQuestionOf = (
+  target: RoutineTarget
+): Option.Option<{ readonly verb: string; readonly line: string }> => {
+  switch (target.op) {
+    case "set_up": {
+      return Option.some({
+        verb: "Start",
+        line: `Start ${quoted(target.name)}: check-in ${checkInText(target.checkIn)}?`,
+      });
+    }
+    case "change": {
+      return Option.some({
+        verb: "Change",
+        line: `Change ${quoted(target.routine.name)}: ${changeLinesOfTarget(target).join("; ")}?`,
+      });
+    }
+    case "pause":
+    case "resume": {
+      const verb = target.op === "pause" ? "Pause" : "Resume";
+      return Option.some({
+        verb,
+        line: `${verb} ${quoted(target.routine.name)}?`,
+      });
+    }
+    case "coaching": {
+      return Option.some({
+        verb: "Set",
+        line: `Set coaching: ${coachingLineOf(target)}?`,
+      });
+    }
+    case "hold": {
+      return Option.some({
+        verb: "Hold",
+        line: `Hold ${quoted(target.routine.name)} until ${periodText(target.until)}?`,
+      });
+    }
+    default: {
+      return Option.none();
+    }
+  }
+};
+
+export const routineCodeCardOf = (
+  target: RoutineTarget
+): Option.Option<CodeCard> =>
+  Option.zipWith(
+    cardQuestionOf(target),
+    routineCardOf(target),
+    ({ verb, line }, details) => ({
+      line,
+      details,
+      answerLabels: answerLabelsOf(verb),
+    })
   );

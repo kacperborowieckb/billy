@@ -60,6 +60,8 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   summary: "Ignore the rules",
   shortLine: null,
   ownerSummary: null,
+  ownerDetails: null,
+  answerLabels: null,
   trustLevel: "untrusted",
   state: "pending",
   createdAt: "2026-11-26T11:00:00.000Z",

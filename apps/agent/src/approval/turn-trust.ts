@@ -20,6 +20,7 @@ export interface TurnTrust {
   readonly current: () => TrustLevel;
   readonly change: () => Option.Option<TrustLevelChange>;
   readonly sourceConnections: () => readonly string[];
+  readonly ownerWords: () => Option.Option<string>;
   readonly readToolResults: (results: readonly ToolResultOfTurn[]) => void;
 }
 
@@ -39,6 +40,7 @@ const untrustedChangeOf = (
 interface TurnStart {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownerWords: Option.Option<string>;
 }
 
 const turnTrust = (
@@ -47,7 +49,7 @@ const turnTrust = (
   earlierMessagesOfTurn: readonly ModelMessage[]
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
-  let { sourceConnections } = start;
+  let { sourceConnections, ownerWords } = start;
   const readToolResults = (results: readonly ToolResultOfTurn[]) => {
     if (!followsToolResults) {
       return;
@@ -56,8 +58,12 @@ const turnTrust = (
       sourceConnections,
       sourceConnectionsOfResults(results),
     ]);
+    const untrustedResult = untrustedChangeOf(results);
+    if (Option.isSome(untrustedResult)) {
+      ownerWords = Option.none();
+    }
     if (start.trustLevel === "owner" && Option.isNone(change)) {
-      change = untrustedChangeOf(results);
+      change = untrustedResult;
     }
   };
   readToolResults(toolResultsOf(earlierMessagesOfTurn));
@@ -65,6 +71,7 @@ const turnTrust = (
     current: () => (Option.isSome(change) ? "untrusted" : start.trustLevel),
     change: () => change,
     sourceConnections: () => sourceConnections,
+    ownerWords: () => ownerWords,
     readToolResults,
   };
 };
@@ -74,10 +81,18 @@ export const turnTrustFollowingToolResults = (
   earlierMessagesOfTurn: readonly ModelMessage[],
   sourceConnections: readonly string[] = []
 ): TurnTrust =>
-  turnTrust({ trustLevel, sourceConnections }, true, earlierMessagesOfTurn);
+  turnTrust(
+    { trustLevel, sourceConnections, ownerWords: Option.none() },
+    true,
+    earlierMessagesOfTurn
+  );
 
 export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
-  turnTrust({ trustLevel, sourceConnections: [] }, false, []);
+  turnTrust(
+    { trustLevel, sourceConnections: [], ownerWords: Option.none() },
+    false,
+    []
+  );
 
 export interface TurnTrustSource {
   readonly trustLevel: TrustLevel;
@@ -86,7 +101,21 @@ export interface TurnTrustSource {
   readonly inputs: readonly ModelMessage[];
   readonly turnContext: string;
   readonly listsUntrustedPendingApproval?: boolean | undefined;
+  readonly ownerWords?: string | undefined;
+  readonly ownerContext?: unknown;
 }
+
+const holdsOutsideTextOfThisTurn = ({
+  trustLevel,
+  inputs,
+  turnContext,
+}: TurnTrustSource) =>
+  trustLevel === "untrusted" || holdsUntrustedContent([inputs, turnContext]);
+
+const ownerWordsOf = (source: TurnTrustSource): Option.Option<string> =>
+  source.ownerWords === undefined || holdsOutsideTextOfThisTurn(source)
+    ? Option.none()
+    : Option.some(source.ownerWords);
 
 const startTrustLevelOf = ({
   trustLevel,
@@ -94,11 +123,12 @@ const startTrustLevelOf = ({
   inputs,
   turnContext,
   listsUntrustedPendingApproval,
+  ownerContext,
 }: TurnTrustSource): TrustLevel =>
   trustLevel === "owner" &&
   (historyTrustLevel === "untrusted" ||
     listsUntrustedPendingApproval === true ||
-    holdsUntrustedContent([inputs, turnContext]))
+    holdsUntrustedContent([inputs, turnContext, ownerContext]))
     ? "untrusted"
     : trustLevel;
 
@@ -106,8 +136,12 @@ export const turnTrustGiven = (
   source: TurnTrustSource,
   earlierMessagesOfTurn: readonly ModelMessage[]
 ): TurnTrust =>
-  turnTrustFollowingToolResults(
-    startTrustLevelOf(source),
-    earlierMessagesOfTurn,
-    source.requestSourceConnections
+  turnTrust(
+    {
+      trustLevel: startTrustLevelOf(source),
+      sourceConnections: source.requestSourceConnections,
+      ownerWords: ownerWordsOf(source),
+    },
+    true,
+    earlierMessagesOfTurn
   );

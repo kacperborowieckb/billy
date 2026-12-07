@@ -41,6 +41,11 @@ export const burstInputs = (burst: Burst) =>
 export const trustLevelOfBurst = (burst: Burst): TrustLevel =>
   leastTrusted(burst.map(trustLevelOfEvent));
 
+export const ownerWordsOfBurst = (burst: Burst): string | undefined =>
+  burst.some(({ forwardOrigin }) => forwardOrigin !== undefined)
+    ? undefined
+    : burst.map(({ text }) => text).join("\n");
+
 export type BurstNoteSource =
   | { readonly _tag: "Named"; readonly source: NoteSource }
   | { readonly _tag: "NotNamed" }

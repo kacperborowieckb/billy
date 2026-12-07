@@ -1,47 +1,62 @@
 import type { JSONValue } from "ai";
-import { Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
+import type { CodeCard } from "../approval/approval-summary.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { holdsUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
-import { quotedInLine } from "../receipt/quoted-in-line.ts";
-import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
-import type {
-  ChangeResult,
-  SavedItem,
-  ToolChange,
-} from "../receipt/tool-change.ts";
 import {
   ChangeRoutineInput,
-  entryGoneReasonForOwner,
   failWith,
   noTimeZoneForRoutineMessage,
   resolveRoutineCall,
-  routineGoneReasonForOwner,
   routineNotChangedMessage,
-  staleRoutineReasonForOwner,
 } from "./change-routine-input.ts";
-import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
+import type { RoutineOp } from "./change-routine-input.ts";
 import { setCoaching } from "./coaching-call.ts";
+import { withCoachingUndo } from "./coaching-undo.ts";
+import {
+  changeOfCall,
+  checkedValuesTrustOf,
+  entryGoneFailure,
+  notCurrentFailure,
+  refusedFailure,
+  sourceTrustOf,
+  stateChangeKindOf,
+} from "./routine-call-outcomes.ts";
 import {
   checkInText,
+  coachingLineOf,
   routineCallSummary,
   routineCardOf,
+  routineCodeCardOf,
 } from "./routine-card.ts";
-import type { CurrentRoutine } from "./routine-changes.ts";
+import {
+  entrySourceOf,
+  entryValuesFoundIn,
+  ownerWordsRuleOf,
+} from "./routine-owner-words.ts";
 import {
   entryOutputOf,
   listedRoutineOf,
   routineLabelOf,
   valuesForModelOf,
 } from "./routine-presentation.ts";
+import {
+  changeResultOf,
+  changeSavedOf,
+  coachingSavedOf,
+  savedItemsOf,
+  setUpSavedOf,
+} from "./routine-receipt.ts";
+import { routineBeforeChangeOf } from "./routine-restore.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
+import type { StoredRoutine } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 
 export {
@@ -65,99 +80,20 @@ const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
   "coaching",
 ]);
 
-const SetUpOutput = Schema.Struct({
-  routineId: Schema.String,
-  name: Schema.String,
-  checkIn: Schema.String,
-  alreadySet: Schema.Boolean,
-});
-
-const decodeSetUpOutput = Schema.decodeUnknownOption(SetUpOutput);
-
-const newSetUpOf = (output: unknown) =>
-  Option.filter(
-    decodeSetUpOutput(output),
-    ({ alreadySet, name }) => !alreadySet && !holdsUntrustedContent(name)
-  );
-
-const savedItemsOf = (output: unknown): readonly SavedItem[] =>
-  Option.match(newSetUpOf(output), {
-    onNone: () => [],
-    onSome: ({ routineId, name, checkIn }) => [
-      {
-        ownerLine: `Routine set: ${quotedInLine(name)}, check-in ${checkIn}`,
-        savedAs: `Routine ${routineId}`,
-      },
-    ],
-  });
-
-const changeResultOf = (output: unknown): ChangeResult =>
-  Option.isSome(newSetUpOf(output))
-    ? "listed_as_saved"
-    : changeResultOfRun(output);
-
-const changeOfCall = ({ op }: ChangeRoutineCall): ToolChange => {
-  if (op === "set_up") {
-    return changing("new Routine");
-  }
-  if (op === "coaching") {
-    return changing("change to coaching");
-  }
-  return op === "log" || op === "confirm"
-    ? changing("Routine log")
-    : changing("change to a Routine");
-};
-
 const draftsNextStep = (entries: readonly StoredEntry[]) =>
   `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
-
-const sourceTrustOf = ({ ownerApproval }: Pick<WorkCall, "ownerApproval">) =>
-  ownerApproval?.questionTurn.trustLevel ?? "owner";
-
-const sourceOfLog = ({ markedUntrusted, ownerApproval }: WorkCall) => {
-  if (ownerApproval !== undefined) {
-    return {
-      recordState: "confirmed",
-      trustLevel: ownerApproval.questionTurn.trustLevel,
-    } as const;
-  }
-  return markedUntrusted
-    ? ({ recordState: "draft", trustLevel: "untrusted" } as const)
-    : ({ recordState: "confirmed", trustLevel: "owner" } as const);
-};
-
-const notCurrentFailure = (
-  current: Exclude<CurrentRoutine, { readonly _tag: "Current" }>
-) =>
-  new ToolFailed({
-    message: routineNotChangedMessage,
-    reasonForOwner:
-      current._tag === "RoutineGone"
-        ? routineGoneReasonForOwner
-        : staleRoutineReasonForOwner,
-  });
-
-const refusedFailure = (problems: readonly string[]) =>
-  new ToolFailed({
-    message: `${routineNotChangedMessage} ${problems.join("; ")}`,
-  });
-
-const entryGoneFailure = () =>
-  new ToolFailed({
-    message: routineNotChangedMessage,
-    reasonForOwner: entryGoneReasonForOwner,
-  });
 
 const workOf = (services: RoutineToolServices, eventId: string) => {
   const { routines, undos } = services;
 
   const setUp = Effect.fnUntraced(function* setUp(
     target: Extract<RoutineTarget, { readonly op: "set_up" }>,
-    { toolCallId, ownerApproval }: WorkCall
+    call: WorkCall
   ) {
+    const { toolCallId } = call;
     const { routine, alreadySet } = yield* routines.setUp({
       ...target,
-      trustLevel: sourceTrustOf({ ownerApproval }),
+      trustLevel: sourceTrustOf(call),
       sourceEventId: eventId,
     });
     if (!alreadySet) {
@@ -173,11 +109,13 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         })
         .pipe(Effect.orDie);
     }
+    const checkIn = checkInText(routine.checkIn);
     return {
       routineId: routine.routineId,
       name: routineLabelOf(routine),
-      checkIn: checkInText(routine.checkIn),
+      checkIn,
       alreadySet,
+      ...(alreadySet ? {} : setUpSavedOf(call, routine, checkIn)),
     };
   });
 
@@ -210,7 +148,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
   ) {
     const logged = yield* routines.log({
       entries: target.entries,
-      ...sourceOfLog(call),
+      sourceOf: entrySourceOf(call),
       origin: "words",
       sourceEventId: eventId,
     });
@@ -241,7 +179,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     const corrected = yield* routines.correct({
       entryId: target.entry.entryId,
       values: target.values,
-      trustLevel: sourceTrustOf(call),
+      trustLevel: checkedValuesTrustOf(call),
       sourceEventId: eventId,
     });
     switch (corrected._tag) {
@@ -289,6 +227,45 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     return { confirmed: confirmed.map(entryOutputOf) };
   });
 
+  const recordRestore = Effect.fnUntraced(function* recordRestore(
+    { toolCallId }: WorkCall,
+    before: StoredRoutine,
+    after: StoredRoutine
+  ) {
+    const timeZone = yield* services.ownerTimeZone;
+    yield* undos
+      .record({
+        eventId,
+        toolCallId,
+        inverse: {
+          _tag: "RestoreRoutine",
+          routineId: after.routineId,
+          version: after.version,
+          earlier: routineBeforeChangeOf(before),
+          timeZone: Option.match(timeZone, {
+            onNone: () => "",
+            onSome: DateTime.zoneToString,
+          }),
+        },
+      })
+      .pipe(Effect.orDie);
+  });
+
+  const coaching = Effect.fnUntraced(function* coaching(
+    target: Extract<RoutineTarget, { readonly op: "coaching" }>,
+    call: WorkCall
+  ) {
+    const output = yield* withCoachingUndo(
+      { preferences: services.coaching.preferences, undos },
+      { eventId, toolCallId: call.toolCallId },
+      {
+        change: target,
+        run: setCoaching(services.coaching.preferences, target, eventId),
+      }
+    );
+    return { ...output, ...coachingSavedOf(call, coachingLineOf(target)) };
+  });
+
   const change = Effect.fnUntraced(function* change(
     target: Extract<RoutineTarget, { readonly op: "change" }>,
     call: WorkCall
@@ -310,7 +287,11 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return yield* refusedFailure(changed.problems);
       }
       case "Changed": {
-        return { changed: listedRoutineOf(changed.routine) };
+        yield* recordRestore(call, changed.before, changed.routine);
+        return {
+          changed: listedRoutineOf(changed.routine),
+          ...changeSavedOf(call, changed.routine, { _tag: "Changed" }),
+        };
       }
       default: {
         return changed satisfies never;
@@ -338,7 +319,11 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     if (set._tag !== "StateSet") {
       return yield* notCurrentFailure(set);
     }
-    return { changed: listedRoutineOf(set.routine) };
+    yield* recordRestore(call, target.routine, set.routine);
+    return {
+      changed: listedRoutineOf(set.routine),
+      ...changeSavedOf(call, set.routine, stateChangeKindOf(target)),
+    };
   });
 
   return (
@@ -370,7 +355,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return setState(target, call);
       }
       case "coaching": {
-        return setCoaching(services.coaching.preferences, target, eventId);
+        return coaching(target, call);
       }
       default: {
         return target satisfies never;
@@ -400,8 +385,18 @@ export const changeRoutineTool = (
               Effect.map(routineCardOf),
               Effect.orElseSucceed(() => Option.none<string>())
             ),
+      codeCardOf: (input) =>
+        resolve(input).pipe(
+          Effect.map(routineCodeCardOf),
+          Effect.orElseSucceed(() => Option.none<CodeCard>())
+        ),
       undoable: ({ op }) => op === "set_up",
       changesRoutine: ({ op }) => routineChangeOps.has(op),
+      ownerWords: {
+        ruleOf: ownerWordsRuleOf,
+        valuesFoundIn: (target, ownerWords) =>
+          entryValuesFoundIn(services, target, ownerWords),
+      },
       marksItsWorkUntrusted: ({ op }) => op === "log",
       createsNew: true,
       savedItemsOf,

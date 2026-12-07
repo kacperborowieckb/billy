@@ -16,6 +16,7 @@ import type {
   ApprovalRunRecord,
 } from "./approval-answering.ts";
 import { outcomeResultText, runRecordOf } from "./approval-run-record.ts";
+import type { AnswerLabels } from "./approval-summary.ts";
 import { draftApprovalOf } from "./draft-approval-of.ts";
 import { insertDraft } from "./draft-insert.ts";
 import type {
@@ -64,6 +65,7 @@ export type DraftApproval =
       readonly summary: string;
       readonly shortLine?: string | undefined;
       readonly ownerSummary?: string | undefined;
+      readonly answerLabels?: AnswerLabels | undefined;
       readonly reviewerReason?: string | undefined;
       readonly serverQuestion?: ServerQuestion | undefined;
       readonly proposal?: undefined;
@@ -114,6 +116,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         summary: request.summary,
         shortLine: request.shortLine,
         ownerSummary: request.ownerSummary,
+        answerLabels: request.answerLabels,
         reviewerReason: request.reviewerReason,
         serverQuestion: request.serverQuestion,
       }))

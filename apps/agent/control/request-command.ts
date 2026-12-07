@@ -37,6 +37,12 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    forwardFirst: Flag.Boolean("forward-first").pipe(
+      Flag.withDescription(
+        "Send the --forward text alone, before the first message, so it is its own untrusted Turn and each later Turn has an untrusted row in its history."
+      ),
+      Flag.withDefault(false)
+    ),
     replyToPreviousReply: Flag.Boolean("reply-to-previous-reply").pipe(
       Flag.withDescription(
         "Send the last message as a reply to the first text message that the agent sent for the message before it, so the Telegram update has reply_to_message. It needs an earlier message that the agent answers with text, and no --burst."
@@ -140,6 +146,7 @@ export const request = Command.make(
     waitForLaterMessage,
     burst,
     forward,
+    forwardFirst,
     replyToPreviousReply,
     mcp,
     mcpReworded,
@@ -172,6 +179,7 @@ export const request = Command.make(
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,
       forward: Option.getOrUndefined(forward),
+      forwardFirst,
       replyToPreviousReply,
       contains: Option.getOrUndefined(contains),
       waitForLaterMessage,

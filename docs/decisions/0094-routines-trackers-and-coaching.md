@@ -6,6 +6,8 @@ Date: 2026-12-06
 
 Issue [#628](https://github.com/kacperborowieckb/billy/issues/628), spec [#187](https://github.com/kacperborowieckb/billy/issues/187), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner gave the direction on 2026-12-06 ([comment on #187](https://github.com/kacperborowieckb/billy/issues/187#issuecomment-7464762344)) and the #565 decisions on 2026-12-03 and 2026-12-04. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
+[0095](0095-routine-changes-in-the-owners-own-words.md) supersedes the rules of sections 4, 5, and 7 that it names. All other rules of this record stay in force.
+
 This record has no code. No code of #187 merges before it. Each later ticket of #187 follows it, and it must follow [0089](0089-forget-contract-and-storage-manifest.md) (storage manifest and Forget), [0090](0090-owner-cost-limit.md) (Owner Cost Limit), and [0088](0088-offer-a-set-of-changes-with-one-button.md) (one button for a set of changes).
 
 ## Facts that the decision uses

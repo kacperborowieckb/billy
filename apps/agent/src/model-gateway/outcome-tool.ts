@@ -6,6 +6,7 @@ import { riskClassified } from "../approval/risk-class.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
+import { ownerWordsCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
 
 export const outcomeToolRunMessage =
@@ -45,6 +46,8 @@ export const outcomeTool = <Input>(
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   ownerSummaryOf: () => Effect.succeedNone,
   shortLineOf: () => Effect.succeedNone,
+  codeCardOf: () => Effect.succeedNone,
+  ...ownerWordsCheckOf(undefined),
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   toAiSdkTool: () =>

@@ -29,6 +29,8 @@ const batchMigration = "20261203153244_batch_approvals";
 
 const channelColumnMigration = "20261204154334_channel_seam";
 
+const cardDetailsMigration = "20261207093146_approval_card_details";
+
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
     ([name]) => name < batchMigration
@@ -137,7 +139,11 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
       100_702,
       mcpCallOf("test_server", "create_page", { title: "Before" })
     );
-    const statements = [batchMigration, channelColumnMigration]
+    const statements = [
+      batchMigration,
+      channelColumnMigration,
+      cardDetailsMigration,
+    ]
       .flatMap((migration) =>
         String(personalAgentMigrations.migrations[migration]).split(
           "--> statement-breakpoint"

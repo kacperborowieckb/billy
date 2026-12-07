@@ -138,6 +138,7 @@ export const ApprovalCard = ({
   handlers: ApprovalPressHandlers;
 }) => {
   const colors = useColors();
+  const header = approvalCardHeader(card.approvals);
   return (
     <View
       style={{
@@ -157,7 +158,7 @@ export const ApprovalCard = ({
           backgroundColor: colors["surface-raised"],
         }}
       >
-        <CardText text={approvalCardHeader(card.approvals)} tone="muted" />
+        {header === undefined ? null : <CardText text={header} tone="muted" />}
         {card.approvals.map((approval, index) => (
           <ApprovalRow
             key={approval.pendingApprovalId}

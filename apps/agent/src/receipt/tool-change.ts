@@ -59,6 +59,7 @@ export const changeResultOfRun = (output: unknown): ChangeResult =>
 export interface SavedItem {
   readonly ownerLine: string;
   readonly savedAs: string;
+  readonly listedAs?: string;
 }
 
 export interface DoneItem {

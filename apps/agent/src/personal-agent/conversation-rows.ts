@@ -5,6 +5,7 @@ import { Effect, Schema } from "effect";
 import { ModelMessageJsonSchema } from "../model-gateway/model-message-schema.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { SentConversationRows } from "../tracing/traced-request.ts";
+import { codeStatusMessageOf } from "./approval-status-row.ts";
 import { conversationMessages } from "./conversation-schema.ts";
 import type { ConversationRow, StoredConversationRow } from "./conversation.ts";
 import type { ConversationRowKind } from "./storage-values.ts";
@@ -51,7 +52,10 @@ export const storedRowsOf = (
           kind: row.kind,
           trustLevel: row.trustLevel,
           sourceConnections: row.sourceConnections,
-          message,
+          message:
+            row.kind === "approval_status"
+              ? codeStatusMessageOf(message)
+              : message,
         }))
       )
     )

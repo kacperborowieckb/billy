@@ -22,10 +22,16 @@ export interface ShownProposal {
   readonly offersDetails: boolean;
 }
 
+export interface ShownAnswerLabels {
+  readonly approve: string;
+  readonly reject: string;
+}
+
 export interface ApprovalRequest {
   readonly pendingApprovalId: string;
   readonly summary: string;
   readonly codeSummary?: string;
+  readonly answerLabels?: ShownAnswerLabels;
   readonly reviewerReason?: string;
   readonly serverQuestion?: ShownServerQuestion;
   readonly proposal?: ShownProposal;

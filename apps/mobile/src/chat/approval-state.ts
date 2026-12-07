@@ -119,6 +119,13 @@ export const buttonsOf = (
       detailsButton,
     ];
   }
+  if (approval.answerLabels !== undefined) {
+    return [
+      answerButton(approval.answerLabels.approve, "approve", true),
+      detailsButton,
+      answerButton(approval.answerLabels.reject, "reject"),
+    ];
+  }
   return [
     answerButton(approvalButtonLabels.approve, "approve", true),
     answerButton(approvalButtonLabels.reject, "reject"),
@@ -131,7 +138,12 @@ export const buttonKeyOf = (button: ApprovalButton) =>
     ? "details"
     : `${button.action.answer}-${button.action.choice ?? ""}`;
 
-export const approvalCardHeader = (approvals: readonly ShownApproval[]) => {
+export const approvalCardHeader = (
+  approvals: readonly ShownApproval[]
+): string | undefined => {
+  if (approvals.every(({ answerLabels }) => answerLabels !== undefined)) {
+    return;
+  }
   const waitsFor = approvals.every(
     ({ serverQuestion }) => serverQuestion !== undefined
   )

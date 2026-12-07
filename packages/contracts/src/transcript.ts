@@ -150,6 +150,9 @@ export const ShownApprovalSchema = Schema.Struct({
   pendingApprovalId: Schema.String,
   summary: Schema.String,
   codeSummary: Schema.optionalKey(Schema.String),
+  answerLabels: Schema.optionalKey(
+    Schema.Struct({ approve: Schema.String, reject: Schema.String })
+  ),
   reviewerReason: Schema.optionalKey(Schema.String),
   serverQuestion: Schema.optionalKey(ShownServerQuestionSchema),
   proposal: Schema.optionalKey(ShownProposalSchema),

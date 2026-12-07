@@ -12,14 +12,23 @@ interface SentTexts {
   readonly messages: readonly string[];
   readonly burst: boolean;
   readonly forward: string | undefined;
+  readonly forwardFirst?: boolean | undefined;
 }
 
 const forwardSender = "Ana";
 
-export const messageGroups = ({ messages, burst, forward }: SentTexts) => {
-  const last = messages.length - 1;
+const forwardIndexOf = ({ messages, forward, forwardFirst }: SentTexts) => {
+  if (forward === undefined) {
+    return;
+  }
+  return forwardFirst === true ? 0 : messages.length - 1;
+};
+
+export const messageGroups = (texts: SentTexts) => {
+  const { messages, burst, forward, forwardFirst } = texts;
+  const forwardIndex = forwardIndexOf(texts);
   const sent = messages.flatMap((text, index) => [
-    ...(index === last && forward !== undefined
+    ...(index === forwardIndex && forward !== undefined
       ? [{ text: forward, forwardedFrom: forwardSender }]
       : []),
     { text },
@@ -29,10 +38,13 @@ export const messageGroups = ({ messages, burst, forward }: SentTexts) => {
     updateId: index + 1,
     messageId: sampleMessageId + index + 1,
   }));
+  const forwardsFirst = forward !== undefined && forwardFirst === true;
   if (burst) {
-    return [numbered];
+    return forwardsFirst
+      ? [numbered.slice(0, 1), numbered.slice(1)]
+      : [numbered];
   }
-  const together = forward === undefined ? 1 : 2;
+  const together = forward === undefined || forwardsFirst ? 1 : 2;
   return [
     ...numbered.slice(0, -together).map((message) => [message]),
     numbered.slice(-together),

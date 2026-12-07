@@ -25,6 +25,7 @@ import type {
 import { makeRoutineMetrics } from "./routine-metrics.ts";
 import { metricOf, periodsSoFarInWeek, weekQueryOf } from "./routine-query.ts";
 import type { MetricQuery } from "./routine-query.ts";
+import { makeRoutineRestore } from "./routine-restore.ts";
 import {
   checkInAnswers,
   entryRevisions,
@@ -386,6 +387,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     schedules,
     byId,
   });
+  const restore = makeRoutineRestore({ database, schedules, byId });
 
   return {
     byId,
@@ -395,6 +397,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     setState,
     isUnchangedSinceSetUp,
     deleteIfUnchanged,
+    ...restore,
     runMetric,
     weekProgress,
     ...makeSeriesEntries(database),

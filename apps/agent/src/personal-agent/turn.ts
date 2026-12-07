@@ -23,6 +23,7 @@ import {
   newestEventOf,
   pendingBursts,
   settleBurst,
+  ownerWordsOfBurst,
   trustLevelOfBurst,
   turnEventOf,
 } from "./burst.ts";
@@ -160,6 +161,7 @@ const answer = (
         ],
         tools: { ...tools, ...ownerTools },
         trustLevel: trustLevelOfBurst(burst),
+        ownerWords: ownerWordsOfBurst(burst),
         approvals: { _tag: "AskOwner" },
         prepare: Effect.succeed({
           ...preparation,

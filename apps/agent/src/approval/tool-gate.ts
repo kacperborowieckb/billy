@@ -17,7 +17,14 @@ export interface GatedTool extends RiskClassified {
   readonly ownerTurnOnly?: true;
   readonly writesForgetPlan?: true;
   readonly changesRoutine?: (input: unknown) => boolean;
+  readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
 }
+
+export type OwnerWordsRule =
+  | "RunsAtOnce"
+  | "RunsWhenValuesInWords"
+  | "LogsValuesInWords"
+  | "AsksOwner";
 
 export interface FollowUpCall {
   readonly focus: string | undefined;
@@ -61,12 +68,14 @@ export interface GatedCall {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly approvalMode: ApprovalMode;
+  readonly ownerWords?: string | undefined;
 }
 
 export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunCodeWrittenInput" }
-  | { readonly _tag: "RunMarkedUntrusted" }
+  | { readonly _tag: "RunMarkedUntrusted"; readonly ownerWords?: string }
+  | { readonly _tag: "RunInOwnerWords" }
   | { readonly _tag: "RunBoundedRead" }
   | { readonly _tag: "RunUndoableChange" }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
@@ -80,7 +89,8 @@ export type SettledGateDecision =
 export type GateDecision =
   | SettledGateDecision
   | { readonly _tag: "AskReviewer" }
-  | { readonly _tag: "AskFocusReviewer" };
+  | { readonly _tag: "AskFocusReviewer" }
+  | { readonly _tag: "CheckOwnerWords" };
 
 export const untappedPaths = [
   "risk_class",
@@ -90,6 +100,7 @@ export const untappedPaths = [
   "auto_review",
   "bounded_read",
   "follow_up",
+  "owner_words",
 ] as const;
 
 export type UntappedPath = (typeof untappedPaths)[number];
@@ -103,6 +114,8 @@ const untappedPathOfDecision: Readonly<
   RunBoundedRead: "bounded_read",
   RunUndoableChange: "undoable_change",
   RunFollowUp: "follow_up",
+  RunInOwnerWords: "owner_words",
+  CheckOwnerWords: "owner_words",
   AskReviewer: "auto_review",
   AskFocusReviewer: undefined,
   AskOwner: undefined,
@@ -148,7 +161,16 @@ const runCodeWrittenInput: SettledGateDecision = {
   _tag: "RunCodeWrittenInput",
 };
 
-const runMarkedUntrusted: SettledGateDecision = { _tag: "RunMarkedUntrusted" };
+const runMarkedUntrustedIn = ({
+  ownerWords,
+}: Pick<GatedCall, "ownerWords">): SettledGateDecision =>
+  ownerWords === undefined
+    ? { _tag: "RunMarkedUntrusted" }
+    : { _tag: "RunMarkedUntrusted", ownerWords };
+
+export const runInOwnerWords: SettledGateDecision = { _tag: "RunInOwnerWords" };
+
+const checkOwnerWords: GateDecision = { _tag: "CheckOwnerWords" };
 
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
 
@@ -212,8 +234,35 @@ const routineChangeWithoutOwner: SettledGateDecision = {
   code: "review_asked_without_owner",
 };
 
-const routineChangeDecision = (approvalMode: ApprovalMode): GateDecision =>
-  approvalMode === "Unavailable" ? routineChangeWithoutOwner : askOwner;
+const ownerWordsRuleOfCall = ({
+  tool,
+  input,
+  ownerWords,
+}: GatedCall): OwnerWordsRule =>
+  ownerWords === undefined || tool.ownerWordsRuleOf === undefined
+    ? "AsksOwner"
+    : tool.ownerWordsRuleOf(input);
+
+const routineChangeDecision = (call: GatedCall): GateDecision => {
+  const rule = ownerWordsRuleOfCall(call);
+  switch (rule) {
+    case "RunsAtOnce": {
+      return runInOwnerWords;
+    }
+    case "RunsWhenValuesInWords": {
+      return checkOwnerWords;
+    }
+    case "LogsValuesInWords":
+    case "AsksOwner": {
+      return call.approvalMode === "Unavailable"
+        ? routineChangeWithoutOwner
+        : askOwner;
+    }
+    default: {
+      return rule satisfies never;
+    }
+  }
+};
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
@@ -232,12 +281,15 @@ export const sendsUntrustedDataElsewhere = ({
     .outsideDestinationsOf(input)
     .some((destination) => !sourceConnections.includes(destination));
 
-const changeDecision = ({
-  tool,
-  input,
-  trustLevel,
-  approvalMode,
-}: GatedCall): GateDecision => {
+const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
+  ownerWords === undefined &&
+  tool.ownerWordsRuleOf?.(input) === "LogsValuesInWords";
+
+const runsInOwnerTurn = ({ trustLevel, ownerWords }: GatedCall) =>
+  trustLevel === "owner" && ownerWords !== undefined;
+
+const changeDecision = (call: GatedCall): GateDecision => {
+  const { tool, input, trustLevel, approvalMode } = call;
   if (writeClassOf(tool, input) === "forget_plan") {
     return askOwner;
   }
@@ -248,14 +300,20 @@ const changeDecision = ({
   if (Option.isSome(followUp)) {
     return followUpDecision(followUp.value, trustLevel);
   }
+  if (
+    writeClassOf(tool, input) === "routine_change" &&
+    !runsInOwnerTurn(call)
+  ) {
+    return routineChangeDecision(call);
+  }
+  if (logsWithoutOwnerWords(call)) {
+    return runMarkedUntrustedIn(call);
+  }
   if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
     return run;
   }
-  if (writeClassOf(tool, input) === "routine_change") {
-    return routineChangeDecision(approvalMode);
-  }
   if (tool.marksItsWorkUntrusted(input)) {
-    return runMarkedUntrusted;
+    return runMarkedUntrustedIn(call);
   }
   return writeClassOf(tool, input) === "undoable_local"
     ? runUndoableChange

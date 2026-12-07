@@ -1,5 +1,4 @@
-import type { Effect } from "effect";
-import { DateTime } from "effect";
+import { Effect, DateTime } from "effect";
 
 import type { Notes } from "../notes/notes.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -65,6 +64,14 @@ export const isInverseStillValid = (
     }
     case "DeleteRoutine": {
       return routines.isUnchangedSinceSetUp(inverse);
+    }
+    case "RestoreCoaching": {
+      return Effect.forEach(inverse.restores, (restore) =>
+        preferences.isUnchangedSince(restore)
+      ).pipe(Effect.map((unchanged) => unchanged.every(Boolean)));
+    }
+    case "RestoreRoutine": {
+      return routines.isUnchangedSinceChange(inverse);
     }
     default: {
       return inverse satisfies never;
