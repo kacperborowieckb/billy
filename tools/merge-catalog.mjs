@@ -6,9 +6,16 @@ import { fileURLToPath } from "node:url";
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const catalogPath = "docs/primitives/catalog.json";
 
-class MergeConflictError extends Error {
-  name = "MergeConflictError";
-}
+const conflictMark = Symbol("conflict");
+
+const conflict = ({ ours, theirs, reason }) => ({
+  [conflictMark]: true,
+  ours,
+  reason,
+  theirs,
+});
+
+const isConflict = (value) => value?.[conflictMark] === true;
 
 const sameJson = (left, right) =>
   JSON.stringify(left) === JSON.stringify(right);
@@ -20,7 +27,7 @@ const mergeValue = ({ base, ours, theirs }, where) => {
   if (sameJson(ours, base)) {
     return theirs;
   }
-  throw new MergeConflictError(`Both sides changed ${where}`);
+  return conflict({ ours, theirs, reason: `Both sides changed ${where}` });
 };
 
 const insertAfterItsPredecessor = (merged, { item, theirs }) => {
@@ -33,20 +40,47 @@ const insertAfterItsPredecessor = (merged, { item, theirs }) => {
   return [...merged.slice(0, position), item, ...merged.slice(position)];
 };
 
-const mergeList = (versions, where) => {
-  const { base, ours, theirs } = versions;
-  if (
-    sameJson(ours, theirs) ||
-    sameJson(theirs, base) ||
-    sameJson(ours, base)
-  ) {
-    return mergeValue(versions, where);
+const quoted = (items) =>
+  [...new Set(items)].map((item) => JSON.stringify(item)).join(", ");
+
+const repeatedItems = (list) =>
+  list.filter((item, index) => list.indexOf(item) !== index);
+
+const movedItems = (side, base) => {
+  const keptBaseItems = side.filter((item) => base.includes(item));
+  return keptBaseItems.filter((item, index) => base[index] !== item);
+};
+
+const listConflictReason = ({ base, ours, theirs }) => {
+  const repeated = [base, ours, theirs].flatMap(repeatedItems);
+  if (repeated.length > 0) {
+    return `repeats these items: ${quoted(repeated)}`;
   }
-  const removesAnItem = (side) => base.some((item) => !side.includes(item));
-  if (removesAnItem(ours) || removesAnItem(theirs)) {
-    throw new MergeConflictError(
-      `Both sides changed ${where}, and one side removed or edited an item`
-    );
+  const changed = base.filter(
+    (item) => !(ours.includes(item) && theirs.includes(item))
+  );
+  if (changed.length > 0) {
+    return `one side removed or edited these items: ${quoted(changed)}`;
+  }
+  const moved = [...movedItems(ours, base), ...movedItems(theirs, base)];
+  if (moved.length > 0) {
+    return `one side moved these items: ${quoted(moved)}`;
+  }
+};
+
+const mergeList = (versions, where) => {
+  const { ours, theirs } = versions;
+  const agreedValue = mergeValue(versions, where);
+  if (!isConflict(agreedValue)) {
+    return agreedValue;
+  }
+  const reason = listConflictReason(versions);
+  if (reason !== undefined) {
+    return conflict({
+      ours,
+      theirs,
+      reason: `Both sides changed ${where}, and ${reason}`,
+    });
   }
   let merged = ours;
   const addedByTheirs = theirs.filter((item) => !ours.includes(item));
@@ -112,6 +146,19 @@ export const mergeCatalogs = ({ base, ours, theirs }) => ({
   }),
 });
 
+const isPlainObject = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const conflictsIn = (value) => {
+  if (isConflict(value)) {
+    return [value];
+  }
+  if (Array.isArray(value) || isPlainObject(value)) {
+    return Object.values(value).flatMap(conflictsIn);
+  }
+  return [];
+};
+
 const formatCatalog = (catalog) =>
   execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
     cwd: repository,
@@ -119,23 +166,135 @@ const formatCatalog = (catalog) =>
     input: JSON.stringify(catalog, null, 2),
   });
 
-const readCatalog = (path) => JSON.parse(readFileSync(path, "utf-8"));
+const conflictBlock = (oursText, theirsText) =>
+  `<<<<<<< ours\n${oursText}=======\n${theirsText}>>>>>>> theirs\n`;
+
+const entriesOf = (value) =>
+  Array.isArray(value)
+    ? value.map((item) => ({ key: "", value: item }))
+    : Object.entries(value).map(([key, item]) => ({
+        key: `${JSON.stringify(key)}: `,
+        value: item,
+      }));
+
+const segmentsOf = (entries) => {
+  const segments = [];
+  for (const entry of entries) {
+    const previous = segments.at(-1);
+    if (!isConflict(entry.value)) {
+      segments.push({ fixed: entry });
+    } else if (previous?.conflicts) {
+      previous.conflicts.push(entry);
+    } else {
+      segments.push({ conflicts: [entry] });
+    }
+  }
+  return segments;
+};
+
+const renderEntry = ({ key, value }, { indent, separator, renderValue }) =>
+  `${indent}${key}${renderValue(value, indent)}${separator}\n`;
+
+const renderConflictSide = (conflicts, side, layout) => {
+  const { indent, hasFixedBefore, hasFixedAfter, renderValue } = layout;
+  const kept = conflicts
+    .map(({ key, value }) => ({ key, value: value[side] }))
+    .filter((entry) => entry.value !== undefined);
+  if (kept.length === 0) {
+    return "";
+  }
+  const leadingSeparator =
+    hasFixedBefore && !hasFixedAfter ? `${indent},\n` : "";
+  const renderedEntries = kept.map((entry, index) =>
+    renderEntry(entry, {
+      indent,
+      renderValue,
+      separator: index < kept.length - 1 || hasFixedAfter ? "," : "",
+    })
+  );
+  return `${leadingSeparator}${renderedEntries.join("")}`;
+};
+
+const renderSegment = (segments, index, { indent, renderValue }) => {
+  const segment = segments[index];
+  const hasFixedBefore = segments.slice(0, index).some((other) => other.fixed);
+  const hasFixedAfter = segments.slice(index + 1).some((other) => other.fixed);
+  if (segment.fixed) {
+    return renderEntry(segment.fixed, {
+      indent,
+      renderValue,
+      separator: hasFixedAfter ? "," : "",
+    });
+  }
+  const layout = { hasFixedAfter, hasFixedBefore, indent, renderValue };
+  return conflictBlock(
+    renderConflictSide(segment.conflicts, "ours", layout),
+    renderConflictSide(segment.conflicts, "theirs", layout)
+  );
+};
+
+const renderJsonWithConflicts = (value, indent) => {
+  if (!(Array.isArray(value) || isPlainObject(value))) {
+    return JSON.stringify(value);
+  }
+  const [open, close] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+  const entries = entriesOf(value).filter((entry) => entry.value !== undefined);
+  if (entries.length === 0) {
+    return `${open}${close}`;
+  }
+  const segments = segmentsOf(entries);
+  const lines = segments.map((_segment, index) =>
+    renderSegment(segments, index, {
+      indent: `${indent}  `,
+      renderValue: renderJsonWithConflicts,
+    })
+  );
+  return `${open}\n${lines.join("")}${indent}${close}`;
+};
+
+const readText = (path) => readFileSync(path, "utf-8");
+
+const withFinalNewline = (text) => (text.endsWith("\n") ? text : `${text}\n`);
+
+const wholeFileConflict = ({ ours, theirs }) =>
+  conflictBlock(withFinalNewline(ours), withFinalNewline(theirs));
+
+const reportConflict = (reason) => {
+  process.stderr.write(`Catalog merge conflict: ${reason}\n`);
+  process.exitCode = 1;
+};
+
+const mergeCatalogTexts = ({ base, ours, theirs }) => {
+  const merged = mergeCatalogs({
+    base: JSON.parse(base),
+    ours: JSON.parse(ours),
+    theirs: JSON.parse(theirs),
+  });
+  const conflicts = conflictsIn(merged);
+  const text =
+    conflicts.length === 0
+      ? formatCatalog(merged)
+      : `${renderJsonWithConflicts(merged, "")}\n`;
+  return { conflicts, text };
+};
 
 const runAsGitMergeDriver = ({ basePath, oursPath, theirsPath }) => {
+  const texts = {
+    base: readText(basePath),
+    ours: readText(oursPath),
+    theirs: readText(theirsPath),
+  };
   try {
-    const merged = mergeCatalogs({
-      base: readCatalog(basePath),
-      ours: readCatalog(oursPath),
-      theirs: readCatalog(theirsPath),
-    });
-    writeFileSync(oursPath, formatCatalog(merged));
-  } catch (error) {
-    if (error instanceof MergeConflictError) {
-      process.stderr.write(`Catalog merge conflict: ${error.message}\n`);
-      process.exitCode = 1;
-      return;
+    const { conflicts, text } = mergeCatalogTexts(texts);
+    writeFileSync(oursPath, text);
+    for (const { reason } of conflicts) {
+      reportConflict(reason);
     }
-    throw error;
+  } catch (error) {
+    writeFileSync(oursPath, wholeFileConflict(texts));
+    reportConflict(
+      `The catalog merge failed, so the file holds both sides: ${error}`
+    );
   }
 };
 
