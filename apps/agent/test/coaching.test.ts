@@ -258,6 +258,13 @@ describe("a coaching suggestion", () => {
     await fireCoaching(ownerId);
 
     expect(coachingCalls()).toBe(callsAfterFirst + 1);
+    const [resent] = await signalsOf(ownerId);
+    expect(resent?.state).toBe("sent");
+
+    daysLater(7);
+    await fireCoaching(ownerId);
+
+    expect(coachingCalls()).toBe(callsAfterFirst + 1);
   });
 
   it("folds into the Brief and makes no model call when the send Budget is spent", async () => {
@@ -360,9 +367,86 @@ describe("the Coaching Level and Mutes in words", () => {
   });
 });
 
+const fireBrief = async (ownerId: string) => {
+  await sqlIn(
+    ownerId,
+    "UPDATE schedules SET next_due_at = ? WHERE set_by = 'agent' AND state = 'active'",
+    secondsAgo(5)
+  );
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.fireDueSchedules()
+  );
+  await vi.waitFor(
+    async () =>
+      expect(
+        await sqlIn(
+          ownerId,
+          "SELECT event_id FROM inbox_events WHERE kind = 'ScheduleFired' AND state = 'pending'"
+        )
+      ).toEqual([]),
+    longWait
+  );
+};
+
+describe("coaching in the Brief", () => {
+  it("adds one suggestion in words to the Brief with light", async () => {
+    const userId = 63_316;
+    const ownerId = await ownerWithLowTarget(userId);
+    await callRoutineTool(userId, "less tips", {
+      op: "coaching",
+      values: { level: "light" },
+    });
+    scriptModel([{ say: "Morning. Your reading target looks high." }]);
+
+    await fireBrief(ownerId);
+
+    expect(lastPromptText()).toContain("Coaching for the Brief");
+    expect(lastPromptText()).toContain("target_lower");
+    expect(coachingCalls()).toBe(0);
+  });
+
+  it("adds no coaching to the Brief with active", async () => {
+    const ownerId = await ownerWithLowTarget(63_317);
+    scriptModel([{ say: "Morning." }]);
+
+    await fireBrief(ownerId);
+
+    expect(lastPromptText()).not.toContain("Coaching for the Brief");
+  });
+});
+
 describe("the Sunday review", () => {
   beforeEach(() => {
     setTime(sundayNoonInWarsaw);
+  });
+
+  it("can offer a muted kind as its one extra suggestion, because a Mute means less often", async () => {
+    const userId = 63_318;
+    const ownerId = await ownerWithRoutine(userId);
+    await Promise.all(
+      [1, 2, 3, 4, 5, 6, 7, 8].map((day) =>
+        sqlIn(
+          ownerId,
+          "INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, \"values\", origin, record_state, trust_level, source_event_id, created_at) SELECT ?, routine_id, tracker_id, 1, ?, '{\"done\":true}', 'words', 'confirmed', 'owner', 'seed', ? FROM trackers",
+          `word-${day}`,
+          `2026-12-0${day}`,
+          `2026-12-0${day}T05:00:00.000Z`
+        )
+      )
+    );
+    await callRoutineTool(userId, "less of these", {
+      op: "coaching",
+      values: { mute: ["log_time"] },
+    });
+    const sentBefore = fakeTelegram.sent.length;
+    scriptModel([{ say: "Your week." }]);
+
+    await fireCoaching(ownerId);
+
+    expect(lastPromptText()).toContain("log_time");
+    expect(buttonsOf(sentBefore)).toEqual(
+      expect.arrayContaining(["Move to 06:00"])
+    );
   });
 
   it("sends the numbers of the week from code with Keep, Lower the target, and Pause", async () => {

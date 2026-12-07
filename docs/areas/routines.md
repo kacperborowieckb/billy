@@ -137,8 +137,8 @@ The design is in [0094](../decisions/0094-routines-trackers-and-coaching.md) sec
 ### Coaching Level and Mutes
 
 - The Owner Preference `coaching_level` is `off`, `light`, `active` (the default), or `strong`. A Routine version can hold its own `coachingLevel`, which wins for the signals of that Routine.
-- The daily allowance of suggestions: `off` 0, `light` 0 (the Sunday review only), `active` 1, `strong` 3. The news in the code line after an entry comes with `active` and `strong` only.
-- The Owner changes it in words with `change_routine` op `coaching` `{level?, mute?, unmute?}`: "coach me harder" is `strong`, "less tips" is `light`, "stop coaching" is `off`. "Less of this" is `mute: "last"`: code mutes the kind of the newest sent suggestion. `mute` and `unmute` also take a list of signal kinds. The Owner Preference `muted_coaching_signals` holds the muted kinds. A muted kind is never sent, also not in the code line.
+- The daily allowance of suggestions in their own message: `off` 0, `light` 0, `active` 1, `strong` 3. With `light`, code adds at most 1 suggestion to the Brief instead, in words with no button, and the Sunday review comes as with each other level. The news in the code line after an entry comes with `active` and `strong` only.
+- The Owner changes it in words with `change_routine` op `coaching` `{level?, mute?, unmute?}`: "coach me harder" is `strong`, "less tips" is `light`, "stop coaching" is `off`. "Less of this" is `mute: "last"`: code mutes the kind of the newest sent suggestion. `mute` and `unmute` also take a list of signal kinds. The Owner Preference `muted_coaching_signals` holds the muted kinds. A muted kind is sent less often, not never, as the CONTEXT.md term Mute says: it comes in no daily suggestion, no Brief, and no code line, but it can be the one extra suggestion of the Sunday review.
 - In an `untrusted` run, op `coaching` is the write class `routine_change`, so the gate asks the Owner first.
 
 ### Signals
@@ -161,8 +161,8 @@ The news kinds come only in the code line after an entry: `best` (a new best of 
 ### The rank, the cool-down, and the allowance
 
 - Code ranks the suggestions by kind in the order of the table above, then by key.
-- It skips a muted kind, a key in its cool-down, a `new_metric` key that was sent once, and a signal whose Routine level is `off`.
-- **Cool-down.** A sent key waits 4 weeks (`cool_down_until` = the send + 28 days) before code offers it again, whatever the Owner answered. A key names the numbers that it is about (for example the current target), so a new target makes a new key.
+- It skips a muted kind (except for the Sunday review), a key in its cool-down, a `new_metric` key that was sent once, and a signal whose Routine level is `off`.
+- **Cool-down.** A sent key waits 4 weeks (`cool_down_until` = the send + 28 days) before code offers it again, whatever the Owner answered. When the scan finds the key again after its cool-down, the key starts again as `new` (a `new_metric` key never does), so each send has its own 4 weeks. A key names the numbers that it is about (for example the current target), so a new target makes a new key.
 - **Allowance.** Code picks at most the allowance of the level of each signal, less the suggestions sent since the start of the local day.
 - **State.** `coaching_signals` keeps each found key: `new`, then `sent` when its Proactive Message is sent, then `applied` (the Outcome `acted`), `rejected` (`replied` or `muted`), or `ignored`, read from the Outcome of the message at the next scan.
 
@@ -199,7 +199,7 @@ The news kinds come only in the code line after an entry: `best` (a new best of 
 ## Known limits
 
 - A Routine has one Tracker and one Check-in, with Done, Skip, Later, and Tomorrow. Fields are logged in words; the Check-in asks only for `done`. The quantity and mood presets and a pin or unpin of a Metric by the Owner are later tickets of 0094.
-- The coaching scan runs at 19:00 local time, not at night, so the Sunday review comes on Sunday evening and a suggestion does not wait for the end of Quiet Hours. A coaching message never merges into the Brief or a Check-in reply.
+- The coaching scan runs at 19:00 local time, not at night, so the Sunday review comes on Sunday evening and a suggestion does not wait for the end of Quiet Hours. A coaching message of `active` or `strong` never merges into the Brief or a Check-in reply; only `light` puts its one suggestion in the Brief.
 - A `target_raise` never comes for a days-a-week target, because one more day is over +10%. The +10% cap holds for suggestions; the Owner's own words can set any target.
 - `progression` and `missed_weekday`, `trend`, `pattern`, and `new_metric` are words only: they have no button, because no `change_routine` op fits them yet (a pin of a Metric by the Owner and a rhythm change by suggestion come later).
 - The state `applied` or `rejected` comes from the Outcome of the whole message, so a Sunday review that the Owner paused marks its extra suggestion `applied` too.

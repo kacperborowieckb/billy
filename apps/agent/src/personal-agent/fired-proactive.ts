@@ -1,6 +1,10 @@
+import type { DateTime } from "effect";
 import { Clock, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { briefCoachingFor } from "../coaching/coaching-plan.ts";
+import { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { briefCoachingSection } from "../coaching/coaching-words.ts";
 import {
   briefFollowUpTopicFor,
   recordBriefFollowUpAsked,
@@ -50,13 +54,31 @@ interface ProactivePreparationInput {
   readonly event: ScheduleFiredEvent;
   readonly merged: readonly MergedSchedule[];
   readonly followUpTopic: OnboardingTopic | undefined;
+  readonly isBrief: boolean;
 }
+
+const briefCoaching = Effect.fnUntraced(function* briefCoaching(
+  timeZone: Option.Option<DateTime.TimeZone>,
+  eventId: string
+) {
+  if (Option.isNone(timeZone)) {
+    return [];
+  }
+  const suggestions = yield* briefCoachingFor(timeZone.value);
+  const signals = yield* CoachingSignals;
+  yield* signals.assign(
+    suggestions.map(({ key }) => key),
+    eventId
+  );
+  return briefCoachingSection(suggestions);
+});
 
 const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   behavior,
   event,
   merged,
   followUpTopic,
+  isBrief,
 }: ProactivePreparationInput) {
   const { notes, preferences, journal } = yield* agentToolServices;
   const proactiveMessages = yield* ProactiveMessages;
@@ -99,6 +121,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
         { recentOutcomes, mutedOpenLoopIds: mutedIds }
       ),
       ...(yield* expiredApprovalsSection(event, timeZone)),
+      ...(isBrief ? yield* briefCoaching(timeZone, event.eventId) : []),
     ],
     lateText: (text: string) =>
       lateNotice._tag === "None"
@@ -227,9 +250,8 @@ export const runProactiveMessage = Effect.fnUntraced(
       schedule.scheduleId
     );
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
-    const leadPrompt = Option.contains(briefId, schedule.scheduleId)
-      ? briefPrompt
-      : action.prompt;
+    const isBrief = Option.contains(briefId, schedule.scheduleId);
+    const leadPrompt = isBrief ? briefPrompt : action.prompt;
     const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
 
     const result = yield* runModelTurn({
@@ -259,6 +281,7 @@ export const runProactiveMessage = Effect.fnUntraced(
           event,
           merged,
           followUpTopic,
+          isBrief,
         }),
         tracesSendFailure: true,
         traceOf: (model) =>

@@ -1,4 +1,8 @@
-import { dailySuggestionsOf, effectiveLevelOf } from "./coaching-level.ts";
+import {
+  briefSuggestionsOf,
+  dailySuggestionsOf,
+  effectiveLevelOf,
+} from "./coaching-level.ts";
 import type { CoachingLevel } from "./coaching-level.ts";
 import type { CoachingSignalState } from "./coaching-signal-states.ts";
 import { onceOnlyKinds } from "./coaching-signal.ts";
@@ -46,10 +50,13 @@ export const isOfferable = (signal: CoachingSignal, request: PickRequest) => {
   );
 };
 
-export const pickDaily = (request: PickRequest): readonly CoachingSignal[] => {
+const pickWithin = (
+  request: PickRequest,
+  allowanceOf: (level: CoachingLevel) => number
+): readonly CoachingSignal[] => {
   const picked: CoachingSignal[] = [];
   for (const signal of request.candidates) {
-    const allowance = dailySuggestionsOf(levelOfSignal(request, signal));
+    const allowance = allowanceOf(levelOfSignal(request, signal));
     if (
       isOfferable(signal, request) &&
       request.sentToday + picked.length < allowance
@@ -60,5 +67,13 @@ export const pickDaily = (request: PickRequest): readonly CoachingSignal[] => {
   return picked;
 };
 
+export const pickDaily = (request: PickRequest) =>
+  pickWithin(request, dailySuggestionsOf);
+
+export const pickForBrief = (request: PickRequest) =>
+  pickWithin(request, briefSuggestionsOf);
+
 export const pickForReview = (request: PickRequest) =>
-  request.candidates.find((signal) => isOfferable(signal, request));
+  request.candidates.find((signal) =>
+    isOfferable(signal, { ...request, mutedKinds: [] })
+  );

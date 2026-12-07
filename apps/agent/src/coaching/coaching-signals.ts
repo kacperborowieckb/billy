@@ -1,4 +1,14 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notInArray,
+} from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -7,7 +17,7 @@ import { proactiveMessages } from "../proactive/proactive-schema.ts";
 import type { SignalMemory } from "./coaching-pick.ts";
 import { coachingSignals } from "./coaching-schema.ts";
 import type { CoachingSignalState } from "./coaching-signal-states.ts";
-import { coolDownDays } from "./coaching-signal.ts";
+import { coolDownDays, onceOnlyKinds } from "./coaching-signal.ts";
 import type { CoachingSignal, SignalNumbers } from "./coaching-signal.ts";
 
 const NumbersJsonSchema = Schema.fromJsonString(
@@ -64,6 +74,24 @@ const makeCoachingSignals = Effect.gen(function* makeCoachingSignalsEffect() {
           }),
       { discard: true }
     );
+    yield* database
+      .update(coachingSignals)
+      .set({
+        state: "new",
+        sentAt: null,
+        proactiveEventId: null,
+        coolDownUntil: null,
+      })
+      .where(
+        and(
+          inArray(
+            coachingSignals.signalKey,
+            found.map(({ key }) => key)
+          ),
+          lte(coachingSignals.coolDownUntil, foundAt),
+          notInArray(coachingSignals.kind, [...onceOnlyKinds])
+        )
+      );
   });
 
   const memoryOf = Effect.fnUntraced(function* memoryOf(
@@ -131,22 +159,20 @@ const makeCoachingSignals = Effect.gen(function* makeCoachingSignalsEffect() {
           isNotNull(proactiveMessages.sentAt)
         )
       );
+    const sent = rows.flatMap(({ signalKey, sentAt }) =>
+      sentAt === null ? [] : [{ signalKey, sentAt }]
+    );
     yield* Effect.forEach(
-      rows,
+      sent,
       ({ signalKey, sentAt }) =>
         database
           .update(coachingSignals)
           .set({
             state: "sent",
             sentAt,
-            coolDownUntil:
-              sentAt === null
-                ? null
-                : DateTime.formatIso(
-                    DateTime.add(DateTime.makeUnsafe(sentAt), {
-                      days: coolDownDays,
-                    })
-                  ),
+            coolDownUntil: DateTime.formatIso(
+              DateTime.add(DateTime.makeUnsafe(sentAt), { days: coolDownDays })
+            ),
           })
           .where(eq(coachingSignals.signalKey, signalKey))
           .pipe(Effect.asVoid),
@@ -171,14 +197,15 @@ const makeCoachingSignals = Effect.gen(function* makeCoachingSignalsEffect() {
           isNotNull(proactiveMessages.outcome)
         )
       );
+    const answered = rows.flatMap(({ signalKey, outcome }) =>
+      outcome === null ? [] : [{ signalKey, outcome }]
+    );
     yield* Effect.forEach(
-      rows,
+      answered,
       ({ signalKey, outcome }) =>
         database
           .update(coachingSignals)
-          .set({
-            state: outcome === null ? "sent" : stateAfterOutcome[outcome],
-          })
+          .set({ state: stateAfterOutcome[outcome] })
           .where(eq(coachingSignals.signalKey, signalKey))
           .pipe(Effect.asVoid),
       { discard: true }
@@ -195,13 +222,19 @@ const makeCoachingSignals = Effect.gen(function* makeCoachingSignalsEffect() {
     .limit(recentSentShown)
     .pipe(
       Effect.map((rows) =>
-        rows.map((row): SentSignal => ({
-          kind: row.kind,
-          routineId: row.routineId,
-          numbers: decodeNumbers(row.numbers),
-          state: row.state,
-          sentAt: row.sentAt ?? "",
-        }))
+        rows.flatMap(({ sentAt, ...row }): readonly SentSignal[] =>
+          sentAt === null
+            ? []
+            : [
+                {
+                  kind: row.kind,
+                  routineId: row.routineId,
+                  numbers: decodeNumbers(row.numbers),
+                  state: row.state,
+                  sentAt,
+                },
+              ]
+        )
       )
     );
 

@@ -1,5 +1,3 @@
-import { Option } from "effect";
-
 import { addDays, weekdayIndexOf } from "../routine/routine-period.ts";
 import { weekdayNames } from "../time/recurrence-rule.ts";
 import {
@@ -126,8 +124,8 @@ export const logTimeSignalsOf = (
   if (away / times.length < awayShare || suggested === series.checkInTime) {
     return [];
   }
-  return Option.toArray(
-    Option.some<CoachingSignal>({
+  return [
+    {
       kind: "log_time",
       key: `log_time:${series.routineId}:${series.checkInTime}`,
       routineId: series.routineId,
@@ -146,6 +144,6 @@ export const logTimeSignalsOf = (
           checkInTime: suggested,
         },
       },
-    })
-  );
+    },
+  ];
 };

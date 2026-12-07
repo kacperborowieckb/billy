@@ -9,7 +9,7 @@ import { Routines } from "../routine/routines.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
 import { effectiveLevelOf, getsSundayReview } from "./coaching-level.ts";
-import { pickDaily, pickForReview } from "./coaching-pick.ts";
+import { pickDaily, pickForBrief, pickForReview } from "./coaching-pick.ts";
 import type { PickRequest } from "./coaching-pick.ts";
 import { suggestionsOf } from "./coaching-scan.ts";
 import type { RoutineSeries } from "./coaching-series.ts";
@@ -141,7 +141,7 @@ const reviewOf = (
   };
 };
 
-export const coachingPlanFor = Effect.fnUntraced(function* coachingPlanFor(
+const scanned = Effect.fnUntraced(function* scanned(
   timeZone: DateTime.TimeZone
 ) {
   const signals = yield* CoachingSignals;
@@ -150,7 +150,24 @@ export const coachingPlanFor = Effect.fnUntraced(function* coachingPlanFor(
   const all = yield* activeSeries(today, timeZone);
   const candidates = suggestionsOf(all, today);
   yield* signals.record(candidates);
-  const request = yield* pickRequestOf(all, candidates, timeZone);
+  return {
+    today,
+    all,
+    request: yield* pickRequestOf(all, candidates, timeZone),
+  };
+});
+
+export const briefCoachingFor = Effect.fnUntraced(function* briefCoachingFor(
+  timeZone: DateTime.TimeZone
+) {
+  const { request } = yield* scanned(timeZone);
+  return pickForBrief(request);
+});
+
+export const coachingPlanFor = Effect.fnUntraced(function* coachingPlanFor(
+  timeZone: DateTime.TimeZone
+) {
+  const { today, all, request } = yield* scanned(timeZone);
   return isSunday(today)
     ? reviewOf(all, request, today)
     : ({

@@ -60,3 +60,16 @@ export const coachingPromptOf = (plan: CoachingPlan) =>
           ...plan.suggestions.map(suggestionLine),
         ]),
   ].join("\n");
+
+export const briefCoachingSection = (suggestions: readonly CoachingSignal[]) =>
+  suggestions.length === 0
+    ? []
+    : [
+        [
+          'Coaching for the Brief, from code. Add one short line about it, in words only, with these numbers as they are. It has no button, so do not offer a change. A pattern is "a pattern, not proof". Give no advice about calories, medicine, or pain.',
+          ...suggestions.map(
+            (signal) =>
+              `- ${signal.kind} (${signal.routineId}): ${numbersText(signal)}`
+          ),
+        ].join("\n"),
+      ];

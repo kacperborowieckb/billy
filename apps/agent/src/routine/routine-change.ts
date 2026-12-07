@@ -311,7 +311,7 @@ export const changedValue = <A>(
 const sameTarget = (
   left: ShownTarget | undefined,
   right: ShownTarget | undefined
-) => weeklyTargetText(left) === weeklyTargetText(right);
+) => left?.perWeek === right?.perWeek && left?.field === right?.field;
 
 const fieldChangeLinesOf = (
   before: readonly TrackerField[],

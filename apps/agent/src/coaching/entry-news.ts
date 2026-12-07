@@ -7,7 +7,12 @@ import type { CoachingLevel } from "./coaching-level.ts";
 import { readSeriesOf } from "./coaching-plan.ts";
 import { targetMeasureOf, weekValueOf } from "./coaching-series.ts";
 import type { RoutineSeries } from "./coaching-series.ts";
-import type { CoachingSignal, CoachingSignalKind } from "./coaching-signal.ts";
+import { newsKinds } from "./coaching-signal.ts";
+import type {
+  CoachingSignal,
+  CoachingSignalKind,
+  NewsKind,
+} from "./coaching-signal.ts";
 import { newsOfEntry } from "./news-signals.ts";
 import { targetText } from "./target-signals.ts";
 
@@ -25,23 +30,22 @@ export interface EntryNewsRequest {
 const unitSuffix = (unit: unknown) =>
   typeof unit === "string" && unit !== "" ? ` ${unit}` : "";
 
-export const newsLineOf = ({ kind, numbers }: CoachingSignal) => {
-  switch (kind) {
-    case "best": {
-      const what = numbers["exercise"] ?? numbers["field"];
-      return `New best: ${what} ${numbers["value"]}${unitSuffix(numbers["unit"])} (before: ${numbers["previous"]}).`;
-    }
-    case "streak_milestone": {
-      return `${numbers["streak"]} days in a row.`;
-    }
-    case "count_milestone": {
-      return `${numbers["doneDays"]} days done in total.`;
-    }
-    default: {
-      return "";
-    }
-  }
+const newsLines: Readonly<
+  Record<NewsKind, (numbers: CoachingSignal["numbers"]) => string>
+> = {
+  best: (numbers) =>
+    `New best: ${numbers["exercise"] ?? numbers["field"]} ${numbers["value"]}${unitSuffix(numbers["unit"])} (before: ${numbers["previous"]}).`,
+  streak_milestone: (numbers) => `${numbers["streak"]} days in a row.`,
+  count_milestone: (numbers) => `${numbers["doneDays"]} days done in total.`,
 };
+
+const isNewsKind = (kind: CoachingSignalKind): kind is NewsKind =>
+  (newsKinds as readonly CoachingSignalKind[]).includes(kind);
+
+export const newsLinesOf = (signals: readonly CoachingSignal[]) =>
+  signals.flatMap(({ kind, numbers }) =>
+    isNewsKind(kind) ? [newsLines[kind](numbers)] : []
+  );
 
 const targetLineOf = (series: RoutineSeries, period: string) => {
   const { target } = series;
@@ -75,9 +79,11 @@ export const entryNewsOf = Effect.fnUntraced(function* entryNewsOf({
     return [];
   }
   return [
-    ...newsOfEntry(series, entry.value)
-      .filter(({ kind }) => !mutedKinds.includes(kind))
-      .map(newsLineOf),
+    ...newsLinesOf(
+      newsOfEntry(series, entry.value).filter(
+        ({ kind }) => !mutedKinds.includes(kind)
+      )
+    ),
     ...targetLineOf(series, period),
   ];
 });

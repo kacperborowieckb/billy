@@ -18,6 +18,9 @@ const dailySuggestions: Readonly<Record<CoachingLevel, number>> = {
 export const dailySuggestionsOf = (level: CoachingLevel) =>
   dailySuggestions[level];
 
+export const briefSuggestionsOf = (level: CoachingLevel) =>
+  level === "light" ? 1 : 0;
+
 export const sendsEntryNews = (level: CoachingLevel) =>
   level === "active" || level === "strong";
 

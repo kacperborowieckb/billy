@@ -1165,7 +1165,7 @@
       "purpose": [
         "The coaching of decision 0094 section 8: a signal engine in code over the confirmed entries of each active Routine, with the kinds target_lower, target_raise, progression, log_time, missed_weekday, trend, pattern, new_metric, and the news kinds best, streak_milestone, and count_milestone.",
         "Each signal kind is a pure function of a fixed series with its minimum sample and threshold; a target step is at most +10%.",
-        "The pick ranks the signals and applies Mutes, the 4-week cool-down of a sent key, once-only kinds, and the daily allowance of the Coaching Level (off 0, light 0, active 1, strong 3).",
+        "The pick ranks the signals and applies Mutes (not in the Sunday review), the 4-week cool-down of a sent key, once-only kinds, and the daily allowance of the Coaching Level (off 0, light 0, active 1, strong 3); with light, the Brief gets at most 1 suggestion in words.",
         "The coaching_signals table keeps each found key with its numbers and state (new, sent, applied, rejected, ignored) and the cool-down; the state comes from the Outcome of the Proactive Message.",
         "The Coach Schedule run scans in code and sends nothing with no model call when nothing is picked; else it goes through the proactive gate and the Owner Cost Limit, and one Proactive Turn with only the routines tool writes the words around the numbers while code drafts the Choice Proposal of frozen change_routine calls.",
         "On a Sunday the run sends the Sunday review: numbers of the week from code, Keep, Lower the target, and Pause for the most missed target, and at most one other suggestion.",
