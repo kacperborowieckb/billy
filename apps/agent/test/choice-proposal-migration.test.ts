@@ -103,6 +103,7 @@ describe("the choice Proposal migration", () => {
         channel: "telegram",
         owner_details: null,
         answer_labels: null,
+        target_fingerprint: null,
       }))
     );
     expect(broken).toBe("refused");
