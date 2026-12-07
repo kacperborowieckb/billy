@@ -118,6 +118,7 @@ test("a rebase with an item that both sides edited marks only that field and kee
 });
 
 test("a rebase with several catalog conflicts marks each of them", (context) => {
+  const main = [other("Reads files.")];
   const feature = [
     other("Reads rows."),
     channel(["Sends messages.", "Retries a send."]),
@@ -125,7 +126,7 @@ test("a rebase with several catalog conflicts marks each of them", (context) => 
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages."]), other("Reads.")],
     feature,
-    main: [other("Reads files.")],
+    main,
   });
 
   assert.notEqual(result.status, 0);
@@ -139,7 +140,7 @@ test("a rebase with several catalog conflicts marks each of them", (context) => 
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 2);
-  assert.ok(text.includes('"Reads files."'));
+  assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 

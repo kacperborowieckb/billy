@@ -180,6 +180,31 @@ const entriesOf = (value) =>
         value: item,
       }));
 
+const valueOnSide = (item, side) => (isConflict(item) ? item[side] : item);
+
+const isKeptOnSide = (entry, side) =>
+  valueOnSide(entry.value, side) !== undefined;
+
+const separatorOnSide = (entries, index, side) =>
+  entries.slice(index + 1).some((entry) => isKeptOnSide(entry, side))
+    ? ","
+    : "";
+
+const separatorDiffers = (entries, index) =>
+  separatorOnSide(entries, index, "ours") !==
+  separatorOnSide(entries, index, "theirs");
+
+const owesSeparator = (entries, index, side) => {
+  const previousIndex = entries.findLastIndex(
+    (entry, entryIndex) => entryIndex < index && isKeptOnSide(entry, side)
+  );
+  return (
+    previousIndex !== -1 &&
+    !isConflict(entries[previousIndex].value) &&
+    separatorDiffers(entries, previousIndex)
+  );
+};
+
 const renderJsonWithConflicts = (value, indent) => {
   if (!(Array.isArray(value) || isPlainObject(value))) {
     return JSON.stringify(value);
@@ -190,18 +215,30 @@ const renderJsonWithConflicts = (value, indent) => {
     return `${open}${close}`;
   }
   const innerIndent = `${indent}  `;
-  const renderEntry = (key, item, comma) =>
-    item === undefined
-      ? ""
-      : `${innerIndent}${key}${renderJsonWithConflicts(item, innerIndent)}${comma}\n`;
+  const renderEntry = (key, item, separator) =>
+    `${innerIndent}${key}${renderJsonWithConflicts(item, innerIndent)}${separator}\n`;
+  const renderSide = (index, side) => {
+    const { key, value: item } = entries[index];
+    const sideValue = valueOnSide(item, side);
+    if (sideValue === undefined) {
+      return "";
+    }
+    const owedSeparator = owesSeparator(entries, index, side)
+      ? `${innerIndent},\n`
+      : "";
+    return `${owedSeparator}${renderEntry(key, sideValue, separatorOnSide(entries, index, side))}`;
+  };
   const lines = entries.map(({ key, value: item }, index) => {
-    const comma = index < entries.length - 1 ? "," : "";
-    return isConflict(item)
-      ? conflictBlock(
-          renderEntry(key, item.ours, comma),
-          renderEntry(key, item.theirs, comma)
-        )
-      : renderEntry(key, item, comma);
+    if (isConflict(item)) {
+      return conflictBlock(
+        renderSide(index, "ours"),
+        renderSide(index, "theirs")
+      );
+    }
+    const separator = separatorDiffers(entries, index)
+      ? ""
+      : separatorOnSide(entries, index, "ours");
+    return renderEntry(key, item, separator);
   });
   return `${open}\n${lines.join("")}${indent}${close}`;
 };

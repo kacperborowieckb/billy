@@ -10,14 +10,16 @@ A Git merge driver (`tools/merge-catalog.mjs`) merges `catalog.json` by primitiv
 
 The driver stops with a conflict in these cases:
 
-- Both sides change one list, and one side removes, edits, or moves an item.
-- Both sides change one list, and a version of the list repeats an item.
-- Both sides change one field that is not a list of strings.
+- Both sides make different changes to one list, and one side removes, edits, or moves an item.
+- Both sides make different changes to one list, and a version of the list repeats an item.
+- Both sides make different changes to one field that is not a list of strings.
 - One side removes a primitive, and the other side changes it.
 
 On a conflict, the driver still merges all other primitives and fields. For each conflict, it names the primitive. For a field, it also names the field, and for a list, the items. In the file, it puts `ours` and `theirs` conflict markers around the full value of each side. In a rebase, `ours` is the branch that you rebase onto.
 
-When the driver fails for a different reason, it puts the two full files between conflict markers. `tools/merge-catalog.test.mjs` checks this behavior with real rebases.
+When the driver fails for a different reason, it puts the two full files between conflict markers.
+
+`tools/merge-catalog.test.mjs` checks the merges and conflicts with real rebases, and the failure with a direct run of the driver.
 
 Every workspace with a `package.json` must be covered by at least one primitive's roots. A root can name the workspace itself or an implementation path within it. Split entries when the code has distinct interfaces worth finding separately. Do not create a package for each entry.
 
