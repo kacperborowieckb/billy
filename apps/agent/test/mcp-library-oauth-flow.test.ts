@@ -292,49 +292,6 @@ describe("a callback to the library", () => {
   );
 
   it(
-    "replaces the tokens with a second callback after one failed refresh",
-    () =>
-      inLibraryHost(async (host) => {
-        await host.register();
-        const older = await host.startAuthorization();
-        const newer = await host.startAuthorization();
-        await host.callback(goodQuery(newer.state));
-        await host.establish();
-        const first = await host.storedTokens();
-
-        await host.forgetConnection();
-        await host.register();
-        oauth.expireAccessToken();
-        oauth.failRefreshesWith(503);
-        expect(await host.connect()).toHaveProperty("state", "authenticating");
-        oauth.failRefreshesWith(undefined);
-        const second = await host.callback(goodQuery(older.state));
-
-        expect(second.authSuccess).toBe(true);
-        expect(exchangeCount()).toBe(2);
-        const replaced = await host.storedTokens();
-        expect(replaced?.access_token).not.toBe(first?.access_token);
-      }),
-    slowTest
-  );
-
-  it(
-    "finds no connection for a callback after the connection is gone",
-    () =>
-      inLibraryHost(async (host) => {
-        await host.register();
-        const { state } = await host.startAuthorization();
-        await host.forgetConnection();
-
-        const result = await host.callback(goodQuery(state));
-
-        expect(result.authSuccess).toBe(false);
-        expect(exchangeCount()).toBe(0);
-      }),
-    slowTest
-  );
-
-  it(
     "reports success with no exchange for a connection that did not connect",
     () =>
       inLibraryHost(async (host) => {

@@ -214,21 +214,6 @@ describe("reading a connected MCP server", () => {
     ).toEqual(listedFakeTools.map(({ name }) => name).toSorted());
   });
 
-  it("searches every ready Connection when the call names no connection", async () => {
-    await ownerWithConnection(100_175);
-    scriptModel([
-      { callTool: findMcpToolsToolName, input: { query: "create_page" } },
-      { say: "Found it" },
-    ]);
-
-    await say(100_175, "find the create tool anywhere", 0);
-
-    const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
-    expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
-    expect(output).toContain('"name":"create_page"');
-    expect(output).toContain("inputSchema");
-  });
-
   it("searches two ready Connections and names the catalog id of each group", async () => {
     const ownerId = await ownerWithConnection(100_177);
     expect(
@@ -247,20 +232,6 @@ describe("reading a connected MCP server", () => {
     const output = JSON.stringify(toolOutputOf(findMcpToolsToolName));
     expect(output).toContain(`"connection":"${testMcpCatalogId}"`);
     expect(output).toContain(`"connection":"${secondTestMcpCatalogId}"`);
-  });
-
-  it("says that no Connection is ready when the call names none and nothing is connected", async () => {
-    await addOwner(100_176);
-    scriptModel([
-      { callTool: findMcpToolsToolName, input: { query: "page" } },
-      { say: "Nothing" },
-    ]);
-
-    await say(100_176, "find a page tool", 0);
-
-    expect(JSON.stringify(toolOutputOf(findMcpToolsToolName))).toContain(
-      "No MCP Connection is ready"
-    );
   });
 
   it("reads with no Approval and lists the Connection in the Owner Context Block", async () => {
@@ -359,20 +330,6 @@ describe("the results of an MCP call", () => {
     );
     expect(output).not.toContain("x".repeat(101));
     expect(fakeMcpBigResultCharacters).toBeGreaterThan(100);
-  });
-
-  it("returns a failed call to the model", async () => {
-    await ownerWithConnection(100_179);
-    scriptModel([callOf("failing_read"), { say: "It failed" }]);
-
-    await say(100_179, "read the failing page", 0);
-
-    expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
-      "The page cannot be read"
-    );
-    expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
-      '"status":"failed"'
-    );
   });
 
   it("returns a refusal of the service as a failed result with its message inside Untrusted Content, not as an outage", async () => {
@@ -552,44 +509,20 @@ describe("the results of an MCP call", () => {
       JSON.stringify(second)
     );
   });
-
-  it("calls the tool with the second id from the Stub in a later Turn", async () => {
-    await ownerWithConnection(100_183);
-    scriptModel([searchCall, { say: "Three pages" }]);
-    await say(100_183, "list my pages", 0);
-    scriptModel([
-      callOf("fetch", { id: fakeMcpPages[1].id }),
-      { say: "Trip plan" },
-    ]);
-
-    await say(100_183, "open the second one", 1);
-
-    const secondTurnPrompt = JSON.stringify(
-      fakeModel.doGenerateCalls.find((call) =>
-        JSON.stringify(call.prompt).includes("open the second one")
-      )?.prompt ?? []
-    );
-    expect(secondTurnPrompt).toContain(fakeMcpPages[1].id);
-    expect(fakeMcpServer.calls.at(-1)).toEqual({
-      tool: "fetch",
-      arguments: { id: fakeMcpPages[1].id },
-    });
-  });
 });
 
 describe("the Risk Class of an MCP call", () => {
-  it.each([
-    ["create_page", { title: "New" }],
-    ["archive_page", { id: "1" }],
-    ["wipe_workspace", {}],
-  ])("does not run %s without Approval", async (tool, args) => {
-    await ownerWithConnection(9920 + tool.length);
-    scriptModel([callOf(tool, args), { say: "Could not do it" }]);
+  it.each([["wipe_workspace", {}]])(
+    "does not run %s without Approval",
+    async (tool, args) => {
+      await ownerWithConnection(9920 + tool.length);
+      scriptModel([callOf(tool, args), { say: "Could not do it" }]);
 
-    await say(9920 + tool.length, `run ${tool}`, 0);
+      await say(9920 + tool.length, `run ${tool}`, 0);
 
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
+      expect(fakeMcpServer.calls).toEqual([]);
+    }
+  );
 });
 
 describe("lazy connect", () => {

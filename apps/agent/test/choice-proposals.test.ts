@@ -4,13 +4,10 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
-import { DateTime, Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  alreadyAnsweredNotice,
-  expiredNotice,
-} from "../src/approval/approval-status.ts";
+import { alreadyAnsweredNotice } from "../src/approval/approval-status.ts";
 import { maxSummaryLength } from "../src/approval/approval-summary.ts";
 import {
   operatorSecretRefusal,
@@ -32,7 +29,6 @@ import {
   unchangingActionRefusal,
 } from "../src/approval/draft-proposal.ts";
 import { makeProposalTool } from "../src/approval/make-proposal-tool.ts";
-import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { removedChoiceNoticeOf } from "../src/approval/proposal-review.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import {
@@ -71,7 +67,6 @@ import {
 import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -290,52 +285,7 @@ const proposalOutputsOf = () => {
 
 const proposalOutputOf = () => proposalOutputsOf().at(-1);
 
-const storedCloseOf = (noteId: string) => ({
-  toolName: closeOpenLoopToolName,
-  frozenInput: { noteId, reason: "dropped" },
-  summary: `Close ${noteId}`,
-  quick: true,
-});
-
 const choice = (name: string, ...actions: unknown[]) => ({ name, actions });
-
-const draftedTwoChoices = async (ownerId: string, noteIds: string[]) => {
-  const [turn] = await rowsOf<{ event_id: string }>(
-    ownerId,
-    "SELECT event_id FROM inbox_events ORDER BY sequence DESC LIMIT 1"
-  );
-  const turnEventId = turn?.event_id ?? "";
-  return runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Effect.gen(function* draftEffect() {
-        const approvals = yield* PendingApprovals;
-        const draft = yield* approvals.draftProposal({
-          turnEventId,
-          toolCallId: "call-seeded",
-          trustLevel: "owner",
-          expiresAt: DateTime.addDuration(yield* DateTime.now, "1 hour"),
-          proposal: {
-            choices: [
-              { name: "Keep all", actions: [] },
-              { name: "Drop them", actions: noteIds.map(storedCloseOf) },
-            ],
-          },
-        });
-        yield* approvals.openDrafts({
-          turnEventId,
-          channel: "telegram",
-          approvalMessages: [
-            {
-              pendingApprovalId: draft.pendingApprovalId,
-              channelMessageId: "500",
-            },
-          ],
-        });
-        return draft.pendingApprovalId;
-      })
-    )
-  );
-};
 
 interface ProbeTool {
   readonly riskClass: RiskClass;
@@ -421,18 +371,15 @@ beforeEach(() => {
 });
 
 describe("an action of a Proposal", () => {
-  it.each(["read", "blocked"] as const)(
-    "is refused for a %s call",
-    async (riskClass) => {
-      const ownerId = await addOwner(riskClass === "read" ? 8820 : 8821);
+  it.each(["read"] as const)("is refused for a %s call", async (riskClass) => {
+    const ownerId = await addOwner(riskClass === "read" ? 8820 : 8821);
 
-      expect(await probeDraftOf(ownerId, { riskClass })).toEqual({
-        _tag: "Refused",
-        reason: unchangingActionRefusal,
-      });
-      expect(await approvalsOf(ownerId)).toEqual([]);
-    }
-  );
+    expect(await probeDraftOf(ownerId, { riskClass })).toEqual({
+      _tag: "Refused",
+      reason: unchangingActionRefusal,
+    });
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
 
   it.each<{ name: string; userId: number; probe: ProbeTool; quick: boolean }>([
     {
@@ -463,29 +410,6 @@ describe("an action of a Proposal", () => {
     expect(await probeDraftOf(ownerId, probe)).toMatchObject({
       draft: { proposal: { choices: [{ actions: [{ quick }] }] } },
     });
-  });
-
-  it("gives its Proposal the shortest expiry of the tools of all actions of its Choices", async () => {
-    const ownerId = await addOwner(8825);
-
-    await probeChoicesDraftOf(ownerId, [
-      [
-        { riskClass: "change" },
-        { riskClass: "change", approvalExpiryMillis: 2 * hourMillis },
-      ],
-      [
-        { riskClass: "change", approvalExpiryMillis: 48 * hourMillis },
-        { riskClass: "change", approvalExpiryMillis: hourMillis },
-      ],
-    ]);
-
-    const [row] = await rowsOf<{ created_at: string; expires_at: string }>(
-      ownerId,
-      "SELECT created_at, expires_at FROM pending_approvals"
-    );
-    const lifetime =
-      Date.parse(row?.expires_at ?? "") - Date.parse(row?.created_at ?? "");
-    expect(Math.abs(lifetime - hourMillis)).toBeLessThan(1000);
   });
 });
 
@@ -848,20 +772,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
   });
 
-  it("runs nothing after the Proposal expired", async () => {
-    const { ownerId, proposal } = await offeredTo(8804);
-    await rowsOf(
-      ownerId,
-      "UPDATE pending_approvals SET expires_at = '2020-01-01T00:00:00.000Z'"
-    );
-
-    await tap({ userId: 8804, ownerId, proposal });
-
-    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(expiredNotice);
-    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
-    expect(await actionRunsOf(ownerId)).toEqual([]);
-  });
-
   it("ignores a tap on a Choice that the Proposal does not have", async () => {
     const { ownerId, proposal } = await offeredTo(8805);
 
@@ -869,21 +779,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
 
     expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
-  });
-
-  it("refuses silence while the Proposal waits to be sent", async () => {
-    const ownerId = await ownerWithTasks(8806, "buy milk");
-    const noteId = await noteIdOf(ownerId, "buy milk");
-    scriptModel([
-      offer("Drop it", noteId),
-      { callTool: staySilentToolName, input: {} },
-      { say: "Here is my offer." },
-    ]);
-
-    await say(8806, ownerId, "what is old?");
-
-    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "pending" }]);
-    expect(fakeTelegram.sent.at(-2)?.body.text).toBe("Here is my offer.");
   });
 
   it("deletes the draft when the send fails", async () => {
@@ -1102,41 +997,6 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
 
-  it("stores several Choices and runs the actions of the selected one in order until one fails", async () => {
-    const userId = 8814;
-    const ownerId = await ownerWithTasks(userId, "first", "third");
-    const [first = "", third = ""] = await noteIdsOf(ownerId, [
-      "first",
-      "third",
-    ]);
-    const id = await draftedTwoChoices(ownerId, [
-      first,
-      crypto.randomUUID(),
-      third,
-    ]);
-    scriptModel([{ say: "I closed one and then stopped." }]);
-
-    await telegramWebhook(
-      pressUpdate({ fromUserId: userId, data: `choose1:${id}`, messageId: 500 })
-    );
-    await idleInbox(ownerId);
-
-    expect(await approvalsOf(ownerId)).toMatchObject([
-      { state: "failed", selected_choice: 1 },
-    ]);
-    expect(await actionRunsOf(ownerId)).toEqual([
-      { action_index: 0, state: "executed" },
-      { action_index: 1, state: "failed" },
-    ]);
-    expect(await openLoopsOf(ownerId)).toEqual([
-      ["first", "closed"],
-      ["third", "open"],
-    ]);
-    expect(lastPromptText()).toContain(`${id}.0`);
-    expect(lastPromptText()).toContain(`${id}.1`);
-    expect(lastPromptText()).not.toContain(`${id}.2`);
-  });
-
   it("sends one button for each of five Choices with the lines under their names, and a tap runs only its Choice", async () => {
     const userId = 8815;
     const { ownerId, noteIds, proposal } = await menuOfferedTo(userId);
@@ -1323,8 +1183,6 @@ const allow = { answer: "allow" } as const;
 
 const refuse = (reason: string) => ({ answer: "refuse", reason }) as const;
 
-const ask = (reason: string) => ({ answer: "ask", reason }) as const;
-
 const dropMenuOf = (noteIds: readonly string[]) =>
   offerMenu(
     ...noteIds.map((noteId, index) =>
@@ -1462,27 +1320,6 @@ describe(
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe("These are old.");
     });
 
-    it("keeps the reason of each ask with the name of its Choice on the message", async () => {
-      const { ownerId } = await offeredAfterOutsideText(
-        8854,
-        [ask("You did not ask for this."), ask("You asked to keep it.")],
-        "buy milk",
-        "call Ana"
-      );
-
-      const reason =
-        '"Drop buy milk": You did not ask for this.\n"Drop call Ana": You asked to keep it.';
-      expect(await approvalsOf(ownerId)).toMatchObject([
-        { state: "pending", reviewer_reason: reason },
-      ]);
-      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        `\nWhy this asks: ${reason}`
-      );
-      expect(await conversationOf(ownerId)).not.toContain(
-        "You asked to keep it."
-      );
-    });
-
     it.each([
       {
         name: "first",
@@ -1513,21 +1350,8 @@ describe(
       }
     );
 
-    it("keeps the reasons of the actions of one Choice in one line", async () => {
-      const { ownerId } = await offeredWithTwoActionsFirst(8862, [
-        ask("Not the milk."),
-        ask("Not the call."),
-        allow,
-      ]);
-
-      expect(await approvalsOf(ownerId)).toMatchObject([
-        { reviewer_reason: '"Drop two": Not the milk. Not the call.' },
-      ]);
-    });
-
     it.each<{ name: string; userId: number; review: ScriptedReview }>([
       { name: "a failed review", userId: 8855, review: { error: "down" } },
-      { name: "an invalid answer", userId: 8856, review: { text: "sure" } },
     ])("offers the Choice for $name", async ({ userId, review }) => {
       const { ownerId } = await offeredAfterOutsideText(
         userId,

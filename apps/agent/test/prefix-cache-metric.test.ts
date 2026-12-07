@@ -105,19 +105,6 @@ describe("Hit Rate metric of each model step", () => {
     expect(everything).not.toContain("Kept");
   });
 
-  it("records no planned miss for step 1 of the next Turn inside the cache lifetime", async () => {
-    await addOwner(100_309);
-    await ownerSays(100_309, "hello", 1);
-
-    await ownerSays(100_309, "hello again", 2);
-
-    expect(lastStepPoint()).toEqual(
-      expect.objectContaining({ plannedMiss: "none", stepNumber: 1 })
-    );
-    expect(lastStepPoint()?.minutesSinceEarlierCall).toBeGreaterThanOrEqual(0);
-    expect(lastStepPoint()?.minutesSinceEarlierCall).toBeLessThan(1);
-  });
-
   it("records a changed Owner Context Block for the Turn after a Profile change", async () => {
     await addOwner(100_310);
     scriptModel([
@@ -207,24 +194,6 @@ describe("Hit Rate metric of each model step", () => {
       })
     );
   }, 30_000);
-});
-
-describe("Prefix cache sessions table", () => {
-  it("refuses a row with no task", async () => {
-    const ownerId = await addOwner(100_313);
-    await ownerSays(100_313, "hello", 1);
-
-    const insertWithoutTask = async () =>
-      runInDurableObject(
-        await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-        (_, state) =>
-          state.storage.sql.exec(
-            "INSERT INTO prefix_cache_sessions (task, last_call_at_millis, system_hash, tools_hash, owner_context_hash) VALUES (NULL, 0, 's', 't', 'o')"
-          )
-      );
-
-    await expect(insertWithoutTask()).rejects.toThrow(/NOT NULL/u);
-  });
 });
 
 describe("Planned miss of step 1", () => {

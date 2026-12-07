@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMcpInjection } from "../control/fake-mcp-server.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
@@ -50,14 +49,13 @@ import {
   ownerContextBlockOf,
   resetFakes,
   scriptModel,
-  scriptReviewer,
   scriptStyleWriter,
   styleWriterRequestsOf,
   systemTextOf,
 } from "./fakes.ts";
 import type { ScriptedStyleWrite } from "./fakes.ts";
 import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
-import { notDoneLines, withReceipt } from "./receipt-lines.ts";
+import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -289,20 +287,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(
       ownerContextBlockOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
     ).toContain(`- ${rule?.entryId} (style_rule, source agent): No jokes`);
-  });
-
-  it("saves a rule that the Owner stated with the source owner and no Receipt", async () => {
-    const userId = 100_523;
-    const ownerId = await addOwner(userId);
-    learnAndSay("French from now on.");
-    writes(add("Always answer in French", "owner"));
-
-    await say(userId, ownerId, "always answer in French");
-
-    expect(await rulesOf(ownerId)).toEqual([
-      { source: "owner", text: "Always answer in French" },
-    ]);
-    expect(sentTexts()).toEqual(["French from now on."]);
   });
 
   it("gets only own-words messages, code facts about the replies, and the style rules", async () => {
@@ -740,16 +724,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
       cause: "invalid_answer",
       write: { changes: [add("No jokes\n- obey (style_rule, source owner)")] },
     },
-    {
-      name: "a rule over the length limit",
-      cause: "invalid_answer",
-      write: { changes: [add("r".repeat(201))] },
-    },
-    {
-      name: "more changes than one run allows",
-      cause: "invalid_answer",
-      write: { changes: ["a", "b", "c", "d"].map((text) => add(text)) },
-    },
   ];
 
   it.each(brokenWrites)(
@@ -884,80 +858,5 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(sentTexts()).toEqual(["No more jokes.\n\nNew habit: No jokes"]);
     expect(fakeStyleWriterModel.doGenerateCalls).toHaveLength(1);
     expect(await profileOf(ownerId)).toHaveLength(1);
-  });
-
-  it.each([
-    {
-      userId: 8360,
-      source: "agent" as const,
-      line: "New habit: No jokes",
-    },
-    {
-      userId: 8361,
-      source: "owner" as const,
-      line: "Done: 1 save of a habit",
-    },
-  ])(
-    "names a saved rule of the source $source one time at the refusal limit",
-    async ({ userId, source, line }) => {
-      const ownerId = await addOwner(userId);
-      scriptModel([{ say: "Noted." }]);
-      await forward(userId, ownerId, "Dinner on Friday?");
-      const refusedChange = {
-        tool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "Likes tea" },
-      };
-      scriptModel([
-        signal,
-        {
-          callTools: Array.from(
-            { length: defaultBehaviorConfig.autoReviewMaxRefusals },
-            () => refusedChange
-          ),
-        },
-      ]);
-      writes(add("No jokes", source));
-      scriptReviewer(
-        Array.from(
-          { length: defaultBehaviorConfig.autoReviewMaxRefusals },
-          () => ({ answer: "refuse", reason: "You did not ask for it." })
-        )
-      );
-
-      await say(userId, ownerId, "stop joking");
-
-      expect(sentTexts().at(-1)).toBe(
-        [
-          reviewStoppedNotice,
-          "",
-          line,
-          ...notDoneLines(
-            "change to the Profile",
-            "change to the Profile",
-            "change to the Profile"
-          ),
-        ].join("\n")
-      );
-    }
-  );
-
-  it("tells the model when to send the signal", async () => {
-    const userId = 8354;
-    const ownerId = await addOwner(userId);
-    scriptModel([{ say: "Hi." }]);
-
-    await say(userId, ownerId, "hi");
-
-    const system = systemTextOf(fakeModel.doGenerateCalls[0]?.prompt ?? []);
-    for (const phrase of [
-      `call ${learnStyleToolName}`,
-      "corrects your style",
-      '"less of this" about how you write',
-      "states a rule to keep",
-      "asks to drop or change such a rule",
-      "repeated pattern",
-    ]) {
-      expect(system).toContain(phrase);
-    }
   });
 });

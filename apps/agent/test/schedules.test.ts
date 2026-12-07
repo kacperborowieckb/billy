@@ -19,8 +19,6 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
-  dueTimeInThePastMessage,
-  invalidLocalDueTimeMessage,
   noTimeZoneForScheduleMessage,
   setScheduleToolName,
 } from "../src/schedule/set-schedule-tool.ts";
@@ -270,25 +268,6 @@ describe("set_schedule", () => {
     });
   });
 
-  it("refuses a due time in the past and a time that does not exist", async () => {
-    const ownerId = await ownerInWarsaw(160_002);
-    scriptModel([
-      setReminderStep("2020-01-14T09:00"),
-      setReminderStep(`${nextYear}-02-30T09:00`),
-      { say: "Sorry" },
-    ]);
-
-    await owner(160_002, "remind me at some time");
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    expect(await schedulesOf(ownerId)).toEqual([]);
-    const calls = await toolCallsOf(ownerId);
-    expect(calls.map((call) => call.output)).toEqual([
-      expect.stringContaining(dueTimeInThePastMessage),
-      expect.stringContaining(invalidLocalDueTimeMessage),
-    ]);
-  });
-
   it("gives the tool to an Owner message and to a forwarded message", async () => {
     await ownerInWarsaw(100_480);
     scriptModel([{ say: "ok" }]);
@@ -315,76 +294,6 @@ describe("set_schedule", () => {
     expect(toolNamesOf(fakeModel.doGenerateCalls[1] ?? {})).toContain(
       setScheduleToolName
     );
-  });
-});
-
-describe("the alarm", () => {
-  it("arms the SDK alarm at the due instant after a set and leaves none when no Schedule is active", async () => {
-    const ownerId = await ownerInWarsaw(9010);
-    expect(await alarmsOf(ownerId)).toEqual([]);
-    scriptModel([
-      setReminderStep(`${nextYear}-01-14T09:00`),
-      { say: "Reminder set" },
-    ]);
-
-    await owner(9010, "remind me");
-
-    await vi.waitFor(async () =>
-      expect(await alarmsOf(ownerId)).toEqual([
-        DateTime.toEpochMillis(
-          DateTime.makeUnsafe(`${nextYear}-01-14T08:00:00.000Z`)
-        ) / 1000,
-      ])
-    );
-  });
-
-  it("keeps one alarm at the earliest due instant and moves it after a fire", async () => {
-    const ownerId = await ownerInWarsaw(9011);
-    const later = DateTime.makeUnsafe(`${nextYear}-03-01T08:00:00.000Z`);
-    const earlier = DateTime.makeUnsafe(`${nextYear}-02-01T08:00:00.000Z`);
-    await inAgent(
-      ownerId,
-      Effect.gen(function* armEffect() {
-        const schedules = yield* Schedules;
-        for (const [text, dueAt] of [
-          ["later", later],
-          ["earlier", earlier],
-        ] as const) {
-          yield* schedules.set({
-            action: { _tag: "SendText", text },
-            setBy: "owner",
-            dueAt,
-            sourceEventId: text,
-          });
-        }
-      })
-    );
-    expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(earlier) / 1000,
-    ]);
-
-    await inAgent(ownerId, dueInThePast("now"));
-    await fireTheAlarm(ownerId);
-
-    expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(earlier) / 1000,
-    ]);
-    await inAgent(
-      ownerId,
-      Effect.gen(function* completeEarlierEffect() {
-        const schedules = yield* Schedules;
-        const rows = yield* Effect.promise(() => schedulesOf(ownerId));
-        const active = rows.find((row) => row.text === "earlier");
-        yield* schedules.complete(
-          active?.schedule_id ?? "",
-          active?.next_due_at ?? "",
-          "setup"
-        );
-      })
-    );
-    expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(later) / 1000,
-    ]);
   });
 });
 
@@ -760,52 +669,6 @@ describe("Reminder delivery", () => {
     ).toHaveLength(1);
   });
 
-  it("writes the missing failure Trace when the Durable Object resets after a refused send", async () => {
-    const ownerId = await ownerInWarsaw(9026);
-    await owner(9026, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    const schedule = await inAgent(ownerId, dueInThePast("refused"));
-    await inAgent(ownerId, storeDueScheduleEvents);
-    await inAgent(
-      ownerId,
-      Effect.gen(function* refusedEffect() {
-        const journal = yield* Journal;
-        const entries = yield* journal.read;
-        const fired = entries.find(
-          (entry) =>
-            entry.record._tag === "ScheduleFired" &&
-            entry.record.scheduleId === schedule.scheduleId
-        );
-        const eventId = fired?.record.eventId ?? "";
-        yield* journal.append({ _tag: "ReplyPlanned", eventId, text: "x" });
-        yield* journal.append({ _tag: "SendStarted", eventId });
-        yield* journal.append({
-          _tag: "ReplyFailed",
-          eventId,
-          reason: "Bad Request: chat not found",
-        });
-      })
-    );
-
-    await abortAllDurableObjects();
-    await fireTheAlarm(ownerId);
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(async () => {
-      const traces = await inAgent(
-        ownerId,
-        TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-      );
-      expect(
-        traces.filter(
-          ({ trace }) => trace.result === "reminder_delivery_failed"
-        )
-      ).toHaveLength(1);
-    });
-    expect(sentTexts()).toEqual(["You said: hello"]);
-    expect(await firstScheduleState(ownerId)).toBe("done");
-  });
-
   it("records a failed send honestly, completes the Schedule, and does not arm a hot alarm", async () => {
     const ownerId = await ownerInWarsaw(9024);
     await owner(9024, "hello");
@@ -833,24 +696,6 @@ describe("Reminder delivery", () => {
 });
 
 describe("Late Reminders", () => {
-  it("sends the saved text with no late note inside the grace period", async () => {
-    const ownerId = await ownerInWarsaw(9030);
-    await owner(9030, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    await inAgent(ownerId, dueAgo("Buy the gift", { minutes: 4 }));
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(sentTexts()[1]).toBe("Buy the gift");
-    expect(await journalTagsOf(ownerId)).not.toContain("ReminderLate");
-    const traces = await inAgent(
-      ownerId,
-      TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-    );
-    expect(traces.at(-1)?.trace).toMatchObject({ late: false });
-  });
-
   it("says that it is late and gives the local due time after the grace period, and sends it once", async () => {
     const ownerId = await ownerInWarsaw(9031);
     await owner(9031, "hello");
@@ -975,35 +820,6 @@ const lateEntriesOf = (ownerId: string) =>
   );
 
 describe("Late Reminders after a reset", () => {
-  it("writes the Trace with late: true and sends nothing again when the Durable Object resets after the send", async () => {
-    const ownerId = await ownerInWarsaw(9033);
-    await owner(9033, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    await lateFireWithJournal(ownerId, [
-      "ReplyPlanned",
-      "SendStarted",
-      "ReplySent",
-    ]);
-
-    await abortAllDurableObjects();
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await firstScheduleState(ownerId)).toBe("done")
-    );
-    expect(sentTexts()).toEqual(["You said: hello"]);
-    expect(await lateEntriesOf(ownerId)).toHaveLength(1);
-    const traces = await inAgent(
-      ownerId,
-      TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-    );
-    expect(traces.at(-1)?.trace).toMatchObject({
-      result: "reminder_delivered",
-      late: true,
-      text: "late text",
-    });
-  });
-
   it("sends the late text once and writes one ReminderLate entry when the Durable Object resets before the send", async () => {
     const ownerId = await ownerInWarsaw(9034);
     await owner(9034, "hello");

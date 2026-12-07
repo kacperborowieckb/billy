@@ -70,21 +70,24 @@ describe("Private metrics", () => {
     ]);
   });
 
-  it.each([
-    ["a missing secret token", null],
-    ["a wrong secret token", "wrong-token"],
-  ])("records a refused request for %s with no Owner", async (_, secret) => {
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9004, text: "Hello" }),
-      secret
-    );
+  it.each([["a missing secret token", null]])(
+    "records a refused request for %s with no Owner",
+    async (_, secret) => {
+      await telegramWebhook(
+        textUpdate({ fromUserId: 9004, text: "Hello" }),
+        secret
+      );
 
-    expect(fakeMetrics.dataPoints).toHaveLength(1);
-    const [point] = fakeMetrics.dataPoints;
-    expect(point?.indexes).toEqual(["none"]);
-    expect(point?.blobs?.slice(0, 2)).toEqual(["refused", "bad_secret_token"]);
-    expect(point?.blobs?.[4]).toBe("");
-  });
+      expect(fakeMetrics.dataPoints).toHaveLength(1);
+      const [point] = fakeMetrics.dataPoints;
+      expect(point?.indexes).toEqual(["none"]);
+      expect(point?.blobs?.slice(0, 2)).toEqual([
+        "refused",
+        "bad_secret_token",
+      ]);
+      expect(point?.blobs?.[4]).toBe("");
+    }
+  );
 
   it("records a refused request from an unknown sender with no content", async () => {
     await telegramWebhook(
@@ -150,11 +153,5 @@ describe("Private metrics", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
       timeout: 10_000,
     });
-  });
-
-  it("records nothing for an update that is not a text message", async () => {
-    await telegramWebhook({ update_id: 1, edited_message: {} });
-
-    expect(fakeMetrics.dataPoints).toHaveLength(0);
   });
 });

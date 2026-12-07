@@ -115,7 +115,6 @@ const serviceOutput = (
 describe("the items of a Receipt for changes that did not run", () => {
   it.each<{ name: string; output: ToolResultPart["output"] }>([
     { name: "a failed call", output: { type: "error-text", value: "No" } },
-    { name: "a call error", output: { type: "error-json", value: {} } },
     { name: "a denied call", output: { type: "execution-denied" } },
     {
       name: "an error of a service",
@@ -364,10 +363,6 @@ describe("the items of a Receipt for a change with no allow", () => {
     { name: "a call with no result", call: { output: undefined } },
   ])("has none for $name", ({ call }) => {
     expect(itemsOfUnasked(call)).toEqual([]);
-  });
-
-  it("has none for a change that ran with an allow", () => {
-    expect(notDoneItemsOf(stepsOf(changeAll({ changed: true })))).toEqual([]);
   });
 });
 

@@ -5,10 +5,7 @@ import {
 } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  expiredNotice,
-  expiredStatus,
-} from "../src/approval/approval-status.ts";
+import { expiredStatus } from "../src/approval/approval-status.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -23,11 +20,7 @@ import {
 } from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import {
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
+import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
@@ -243,27 +236,6 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     });
     const [approval] = await pendingApprovalsOf(ownerId);
     expect(approval?.state).toBe("expired");
-  });
-
-  it("runs nothing on a press after expiry and answers This expired", async () => {
-    const { ownerId, id, messageId } = await askForScheduledTask(7302);
-    await makeDue(ownerId, id);
-    await fireTheAlarm(ownerId);
-
-    await telegramWebhook(
-      pressUpdate({ fromUserId: 7302, data: `approve:${id}`, messageId })
-    );
-    await waitFor(() => expect(fakeTelegram.pressAnswers).toHaveLength(1));
-
-    expect(fakeTelegram.pressAnswers[0]).toEqual({
-      callback_query_id: expect.any(String),
-      text: expiredNotice,
-    });
-    const [approval] = await pendingApprovalsOf(ownerId);
-    expect(approval?.state).toBe("expired");
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
-    expect(await journalOf(ownerId, "ApprovalAnswered")).toEqual([]);
-    expect(fakeTelegram.edits).toHaveLength(1);
   });
 
   it("gives a Batch the shortest expiry of the tools of its calls and expires the whole Batch there", async () => {

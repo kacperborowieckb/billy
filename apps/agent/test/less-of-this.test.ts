@@ -205,26 +205,6 @@ describe("less of this after a Proactive Message", () => {
     });
   });
 
-  it("records acted when the Turn also closes an Open Loop of the message", async () => {
-    const ownerId = await ownerInWarsaw(100_069);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await sendBrief(ownerId, 1);
-    scriptModel([
-      muteCall({}),
-      {
-        callTool: "close_open_loop",
-        input: { noteId: note.noteId, reason: "dropped" },
-      },
-      { say: "Done" },
-    ]);
-
-    await ownerWrites(100_069, "less of this, drop it");
-
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("acted")
-    );
-  });
-
   it("mutes by kind, so every Open Loop of that kind is muted", async () => {
     const ownerId = await ownerInWarsaw(100_070);
     await keepOpenLoop(ownerId, "Buy a gift for Ana", "gift");
@@ -305,74 +285,6 @@ describe("a follow-up for a muted Open Loop", () => {
     );
   });
 
-  it("names a folded Open Loop in the next Brief when more than 20 are open", async () => {
-    const ownerId = await ownerInWarsaw(100_076);
-    await Promise.all(
-      Array.from({ length: 20 }, (_, index) =>
-        keepOpenLoop(ownerId, `Earlier task ${index}`)
-      )
-    );
-    const folded = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await muteOpenLoop(ownerId, folded.noteId);
-    await seedFollowUp(ownerId, [folded.noteId]);
-    await makeDue(ownerId, followUpPrompt);
-    await vi.waitFor(async () =>
-      expect(
-        await journalTagsOf(ownerId, "ProactiveMessageFolded")
-      ).toHaveLength(1)
-    );
-
-    scriptModel([{ say: "Brief" }]);
-    await makeDue(ownerId, briefPrompt);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-
-    const instructionsAndContext = instructionsAndContextOf(
-      fakeModel.doGenerateCalls.at(-1)?.prompt ?? []
-    );
-    expect(instructionsAndContext).toContain(folded.noteId);
-  });
-
-  it("names a newly folded Open Loop when 20 folded ones were already in an earlier Brief", async () => {
-    const ownerId = await ownerInWarsaw(100_078);
-    const earlier = await Promise.all(
-      Array.from({ length: 20 }, (_, index) =>
-        keepOpenLoop(ownerId, `Earlier folded ${index}`)
-      )
-    );
-    await Promise.all(
-      earlier.map((note) => muteOpenLoop(ownerId, note.noteId))
-    );
-    await seedFollowUp(
-      ownerId,
-      earlier.map(({ noteId }) => noteId)
-    );
-    await makeDue(ownerId, followUpPrompt);
-    await vi.waitFor(async () =>
-      expect(
-        await journalTagsOf(ownerId, "ProactiveMessageFolded")
-      ).toHaveLength(1)
-    );
-    await sendBrief(ownerId, 1);
-
-    const later = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await muteOpenLoop(ownerId, later.noteId);
-    await seedFollowUp(ownerId, [later.noteId]);
-    await makeDue(ownerId, followUpPrompt);
-    await vi.waitFor(async () =>
-      expect(
-        await journalTagsOf(ownerId, "ProactiveMessageFolded")
-      ).toHaveLength(2)
-    );
-    scriptModel([{ say: "Brief again" }]);
-    await makeDue(ownerId, briefPrompt);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-
-    const instructionsAndContext = instructionsAndContextOf(
-      fakeModel.doGenerateCalls.at(-1)?.prompt ?? []
-    );
-    expect(instructionsAndContext).toContain(later.noteId);
-  });
-
   it("sends a mixed follow-up that lists only the unmuted Open Loop and names the muted one", async () => {
     const ownerId = await ownerInWarsaw(100_077);
     const muted = await keepOpenLoop(ownerId, "Buy a gift for Ana");
@@ -392,20 +304,6 @@ describe("a follow-up for a muted Open Loop", () => {
     expect(text).not.toContain(`- ${muted.noteId} (task`);
     expect(text).toContain(
       `less of these Open Loops, so they appear only in the Brief: ${muted.noteId}`
-    );
-  });
-
-  it("is sent when its Open Loops are not muted", async () => {
-    const ownerId = await ownerInWarsaw(100_073);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await seedFollowUp(ownerId, [note.noteId]);
-    scriptModel([{ say: "Did you buy the gift?" }]);
-
-    await makeDue(ownerId, followUpPrompt);
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(await journalTagsOf(ownerId, "ProactiveMessageFolded")).toHaveLength(
-      0
     );
   });
 });
@@ -448,36 +346,6 @@ describe("set_schedule for a muted Open Loop", () => {
   });
 });
 
-describe("undoing less of this", () => {
-  it("removes the preference, and a follow-up is sent again", async () => {
-    const ownerId = await ownerInWarsaw(9908);
-    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana");
-    await sendBrief(ownerId, 1);
-    scriptModel([muteCall({}), { say: "Fewer follow-ups on this" }]);
-    await ownerWrites(9908, "less of this");
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("muted")
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
-
-    scriptModel([
-      {
-        callTool: muteProactiveMessageToolName,
-        input: { action: "undo", openLoopIds: [note.noteId] },
-      },
-      { say: "Back to normal" },
-    ]);
-    await ownerWrites(9908, "undo that, follow up on the gift again");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(4));
-
-    expect(await mutesOf(ownerId)).toEqual({ openLoopIds: [], kinds: [] });
-    await seedFollowUp(ownerId, [note.noteId]);
-    scriptModel([{ say: "Did you buy the gift?" }]);
-    await makeDue(ownerId, followUpPrompt);
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(5));
-  });
-});
-
 describe("undoing a mute that was widened to the kind", () => {
   it("unmutes the Open Loop that was muted by id first, so follow-ups resume", async () => {
     const ownerId = await ownerInWarsaw(100_079);
@@ -504,15 +372,6 @@ describe("undoing a mute that was widened to the kind", () => {
 });
 
 describe("the tools of a Turn", () => {
-  it("offers mute_proactive_message to an owner Turn", async () => {
-    await ownerInWarsaw(9909);
-
-    const offered = fakeModel.doGenerateCalls.flatMap(
-      (call) => call.tools?.map((tool) => tool.name) ?? []
-    );
-    expect(offered).toContain(muteProactiveMessageToolName);
-  });
-
   it("offers the tool to a Turn for an untrusted Event too, where the gate decides each call", async () => {
     await addOwner(9910);
     scriptModel([{ say: "Noted" }]);

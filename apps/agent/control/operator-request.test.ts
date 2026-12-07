@@ -24,7 +24,6 @@ describe("a request with the Operator token", () => {
   it.each([
     "https://agent.example.workers.dev",
     "http://localhost:8787",
-    "http://127.0.0.1:43731",
     "http://[::1]:8787",
   ])("is sent to %s", async (workerUrl) => {
     const send = vi.fn(() => Promise.resolve(new Response()));

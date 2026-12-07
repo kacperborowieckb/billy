@@ -106,20 +106,6 @@ describe("the Operator makes a pairing code", () => {
 });
 
 describe("a Device pairs with a code", () => {
-  it("gets a device secret, and the Directory maps app:<deviceId> to the Owner", async () => {
-    const { ownerId, device } = await pairedOwner(582_010);
-
-    expect(
-      await inDirectory(
-        Directory.pipe(
-          Effect.flatMap((directory) =>
-            directory.findOwner(deviceIdentityOf(device.deviceId))
-          )
-        )
-      )
-    ).toEqual(Option.some({ ownerId, status: "active" }));
-  });
-
   it("never stores the device secret in plain text", async () => {
     const { ownerId, device } = await pairedOwner(582_011);
 

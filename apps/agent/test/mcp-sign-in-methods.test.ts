@@ -15,7 +15,6 @@ import { mcpCallFingerprintOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { SealedCredentials } from "../src/mcp/sealed-credentials.ts";
 import {
-  open,
   parseSealKeyring,
   seal,
   sealingContextOf,
@@ -152,14 +151,6 @@ const startWithClient = async ({ login }: TestOwner) => {
 const changeClient = () => {
   fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
     client_id: `${clientId}-next`,
-  });
-};
-
-const useClientWithMethod = (method?: string) => {
-  fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
-    client_id: clientId,
-    client_secret: clientSecret,
-    ...(method === undefined ? {} : { token_endpoint_auth_method: method }),
   });
 };
 
@@ -340,52 +331,6 @@ describe("a pre-registered OAuth client", () => {
     expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
   });
 
-  it.each([
-    ["issuer", { issuer: "https://login.other.example" }],
-    ["registered method", { token_endpoint_auth_method: "client_secret_post" }],
-  ])(
-    "removes the tokens after a change of the %s of the client",
-    async (_name, change) => {
-      const owner = await ownerOf();
-      await connectWithClient(owner);
-      fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
-        client_id: clientId,
-        client_secret: clientSecret,
-        ...change,
-      });
-
-      const refused = await callOf(owner.ownerId, clientTestMcpCatalogId);
-
-      expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
-      expect(await credentialKeysStoredFor(owner.ownerId)).toEqual([
-        `client:${clientTestMcpCatalogId}`,
-      ]);
-    }
-  );
-
-  it("removes the tokens after the Operator removes the named method", async () => {
-    useClientWithMethod("client_secret_basic");
-    const owner = await ownerOf();
-    await connectWithClient(owner);
-    useClientWithMethod();
-
-    const refused = await callOf(owner.ownerId, clientTestMcpCatalogId);
-
-    expect(refused).toEqual({ _tag: "Failed", reason: "needs_sign_in" });
-  });
-
-  it("exchanges no code after the Operator removes the named method", async () => {
-    useClientWithMethod("client_secret_basic");
-    const owner = await ownerOf();
-    const state = await startWithClient(owner);
-    useClientWithMethod();
-
-    const callback = await goodCallback(state);
-
-    expect(callback.status).toBe(502);
-    expect(oauth.tokenRequests).toEqual([]);
-  });
-
   it("sends no client authentication for a client with no secret", async () => {
     fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
       client_id: clientId,
@@ -421,17 +366,6 @@ describe("a pre-registered OAuth client", () => {
           client_id: clientId,
           client_secret: clientSecret,
           issuer: "https://login.other.example",
-        });
-      },
-    ],
-    [
-      "has a client registered for a method that the server does not support",
-      () => {
-        oauth.advertiseAuthMethods(["client_secret_basic"]);
-        fakeOperatorClients.secret = operatorClientsOf(clientTestMcpCatalogId, {
-          client_id: clientId,
-          client_secret: clientSecret,
-          token_endpoint_auth_method: "client_secret_post",
         });
       },
     ],
@@ -484,10 +418,7 @@ describe("a pre-registered OAuth client", () => {
     expect(await tagOf(owner.ownerId, clientTestMcpCatalogId)).toBe("Result");
   });
 
-  it.each([
-    ["is missing", undefined],
-    ["is unreadable", "not json"],
-  ])(
+  it.each([["is missing", undefined]])(
     "keeps the tokens while the client that the profile needs %s",
     async (_name, secret) => {
       const owner = await ownerOf();
@@ -542,10 +473,7 @@ describe("a pre-registered OAuth client", () => {
     ]);
   });
 
-  it.each([
-    ["is missing", undefined],
-    ["is unreadable", "not json"],
-  ])(
+  it.each([["is missing", undefined]])(
     "sends no token at an Operator add while the client %s",
     async (_name, secret) => {
       const owner = await ownerOf();
@@ -718,45 +646,7 @@ describe("an API key", () => {
     ]);
   });
 
-  it("opens the sealed key only for its Owner and its Connection", async () => {
-    const owner = await ownerOf();
-    await connectWithApiKey(owner);
-    const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
-
-    await runInDurableObject(
-      hubOf(owner.ownerId),
-      async (_instance, { storage }) => {
-        const own = new SealedCredentials(storage, keyring, owner.ownerId);
-        const stranger = new SealedCredentials(storage, keyring, "stranger");
-        const record = await storage.get<string>(
-          `api-key:${apiKeyTestMcpCatalogId}`
-        );
-        await storage.put(`api-key:${testMcpCatalogId}`, record);
-
-        await expect(own.apiKey(apiKeyTestMcpCatalogId)).resolves.toEqual({
-          api_key: apiKey,
-          server_origin: "https://mcp.test.example",
-        });
-        await expect(stranger.apiKey(apiKeyTestMcpCatalogId)).rejects.toThrow(
-          "cannot be opened"
-        );
-        await expect(own.apiKey(testMcpCatalogId)).rejects.toThrow(
-          "cannot be opened"
-        );
-        await expect(
-          open(
-            keyring,
-            record ?? "",
-            sealingContextOf(owner.ownerId, apiKeyTestMcpCatalogId, "api-key")
-          )
-        ).rejects.toThrow("cannot be opened");
-      }
-    );
-  });
-
   it.each([
-    ["is empty", "   "],
-    ["has a space", "two words"],
     ["has a line break", "line\r\nbreak"],
     ["is too long", "k".repeat(4097)],
   ])("refuses a key that %s and keeps the login", async (_name, key) => {

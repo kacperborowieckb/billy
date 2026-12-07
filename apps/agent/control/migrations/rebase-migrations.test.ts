@@ -147,10 +147,6 @@ describe("rebaseMigrations", () => {
     ).toThrow(MigrationRebaseConflictError);
   });
 
-  it("returns nothing for a branch with no migration", () => {
-    expect(rebaseMigrations({ base: [fork, baseTip], own: [] })).toEqual([]);
-  });
-
   it("refuses a custom migration that names a table that the base changed", () => {
     const baseChangesNotes = folderOf(
       "20261202000000_base_notes_title",

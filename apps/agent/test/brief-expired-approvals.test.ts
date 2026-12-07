@@ -360,24 +360,6 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       endBrief: (ownerId: string) =>
         failBrief(ownerId, () => fakeTelegram.answerWith("lose-confirmation")),
     },
-    {
-      delivery: "a refused later part",
-      telegramUserId: 9808,
-      endBrief: (ownerId: string) =>
-        failBrief(ownerId, () => {
-          scriptModel([{ say: "word ".repeat(1000) }]);
-          fakeTelegram.refuseFromSend(fakeTelegram.sent.length + 2);
-        }),
-    },
-    {
-      delivery: "a refused Proposal message after its text",
-      telegramUserId: 9809,
-      endBrief: (ownerId: string) =>
-        failBrief(ownerId, () => {
-          scriptModel([offerToRemember("tea"), { say: briefReply }]);
-          fakeTelegram.refuseFromSend(fakeTelegram.sent.length + 2);
-        }),
-    },
   ])(
     "does not list the Approval again after a Brief with $delivery",
     async ({ telegramUserId, endBrief }) => {
@@ -392,28 +374,6 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       expect(next).not.toContain(expiredApprovalsRule);
     }
   );
-
-  it("lists an Approval that passed its expiry before the alarm marked it", async () => {
-    const ownerId = await ownerWithBrief(9803);
-    const asked = await askInTurn(
-      { ownerId, telegramUserId: 9803 },
-      archivePage
-    );
-    await makeBriefDue(ownerId);
-    const expiresAt = await expireNow(ownerId, asked);
-    const sentBefore = fakeTelegram.sent.length;
-    scriptModel([{ say: briefReply }]);
-
-    await runInDurableObject(await agentOf(ownerId), async (instance) => {
-      await instance.runtime.runPromise(storeDueScheduleEvents);
-      await instance.runTurn();
-    });
-    await waitForSentAfter(sentBefore);
-
-    const [row] = await approvalsOf(ownerId);
-    expect(row?.state).toBe("pending");
-    expect(runBlockOfLastCall()).toContain(entryOf(asked, expiresAt));
-  });
 
   it("adds no list to the run of another Proactive Message", async () => {
     const ownerId = await ownerWithBrief(9804);

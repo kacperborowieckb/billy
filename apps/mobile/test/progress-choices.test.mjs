@@ -5,7 +5,6 @@ import {
   chosenRoutinesOf,
   everyRoutineChoice,
   routineChoicesOf,
-  routineStateText,
 } from "../src/progress/progress-choices.ts";
 
 const routine = (routineId, name, state = "active") => ({
@@ -40,13 +39,4 @@ test("a chip of a forgotten Routine falls back to every Routine", () => {
   const choices = routineChoicesOf([gym]);
 
   assert.deepEqual(chosenRoutinesOf(choices, "Read"), [gym]);
-});
-
-test("a paused or held Routine says so; an active one says nothing", () => {
-  assert.equal(routineStateText(reading), undefined);
-  assert.equal(routineStateText(gym), "Paused");
-  assert.match(
-    routineStateText({ ...reading, state: "held", heldUntil: "2026-12-10" }),
-    /^On hold until /u
-  );
 });

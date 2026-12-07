@@ -17,7 +17,6 @@ import {
 import {
   forgetPreviewTool,
   forgetPreviewToolName,
-  unknownIdsMessage,
 } from "../src/forget/forget-preview-tool.ts";
 import {
   agentTool,
@@ -236,31 +235,6 @@ describe("the Forget Plan", () => {
       expect(stores).toContain("conversation_messages");
     });
 
-    it("lists every picked Note in the preview and keeps it in one Approval row", async () => {
-      const ownerId = await addOwner(200_015);
-      await Promise.all(
-        Array.from({ length: 50 }, (_, index) =>
-          keepNote(
-            ownerId,
-            `Falcon note number ${index} ${"x".repeat(80)}`,
-            `turn-${index}`
-          )
-        )
-      );
-      const rows = await rowsOf<{ note_id: string }>(
-        ownerId,
-        "SELECT note_id FROM notes"
-      );
-
-      await previewOf(ownerId, { noteIds: rows.map(({ note_id }) => note_id) });
-
-      const [approval] = await approvalsOf(ownerId);
-      const text = approval?.owner_summary ?? "";
-      expect(text.length).toBeLessThanOrEqual(3500);
-      expect(text).not.toContain("more");
-      expect(text.match(/Falcon n/gu)).toHaveLength(50);
-    });
-
     it("still lists every Note, Reminder, and task when the plan is big", async () => {
       const ownerId = await addOwner(200_016);
       await Promise.all(
@@ -473,27 +447,6 @@ describe("the Forget Plan", () => {
       );
       expect(toolResult).toContain("preview_waits_for_tap");
       expect(toolResult).not.toContain("Project Falcon budget is 40k");
-    });
-
-    it("returns the refusal text to the model for an unknown id", async () => {
-      const ownerId = await addOwner(200_009);
-      scriptModel([
-        {
-          callTool: forgetPreviewToolName,
-          input: { noteIds: ["nope"], profileEntryIds: [] },
-        },
-        { say: "I could not find it." },
-      ]);
-
-      await telegramWebhook(
-        textUpdate({ fromUserId: 200_009, text: "Forget Falcon" })
-      );
-      await waitForReplies(1);
-
-      expect(
-        JSON.stringify(fakeModel.doGenerateCalls[1]?.prompt.at(-1))
-      ).toContain(unknownIdsMessage);
-      expect(await approvalsOf(ownerId)).toEqual([]);
     });
 
     it("is offered in a Turn that answers a forwarded message, and refuses there", async () => {

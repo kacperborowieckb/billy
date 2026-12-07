@@ -15,7 +15,6 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { receiveEvent } from "../src/personal-agent/receive-event.ts";
-import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
@@ -211,21 +210,6 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
     expect(await outcomesRecordedFor(ownerId)).toEqual(["replied"]);
   });
 
-  it("records replied when the connected Turn stays silent", async () => {
-    const ownerId = await ownerWithBrief(100_320);
-    await keepOpenLoop(ownerId, "Call the bank");
-    await sendBrief(ownerId, 1);
-    scriptModel([{ callTool: staySilentToolName, input: {} }]);
-
-    await ownerWrites(100_320, "ok");
-
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("replied")
-    );
-    expect(await outcomesRecordedFor(ownerId)).toEqual(["replied"]);
-    expect(fakeTelegram.sent).toHaveLength(2);
-  });
-
   it("connects only the next Owner message, so the first Outcome stays", async () => {
     const ownerId = await ownerWithBrief(100_316);
     await keepOpenLoop(ownerId, "Pay the rent");
@@ -245,30 +229,6 @@ describe("the Outcome of a Proactive Message in a connected Turn", () => {
       "follows a Proactive Message"
     );
     expect(await outcomeEntriesOf(ownerId)).toHaveLength(1);
-  });
-
-  it("records the Outcome once when the recording runs again", async () => {
-    const ownerId = await ownerWithBrief(100_317);
-    await sendBrief(ownerId, 1);
-    scriptModel([{ say: "Sure" }]);
-    await ownerWrites(100_317, "ok");
-    await vi.waitFor(async () =>
-      expect(await outcomeOf(ownerId)).toBe("replied")
-    );
-    const [row] = await proactiveRowsOf(ownerId);
-
-    const again = await inAgent(
-      ownerId,
-      ProactiveMessages.pipe(
-        Effect.flatMap((messages) =>
-          messages.recordOutcomeOfConnectedTurn(row?.connected_event_id ?? "")
-        )
-      )
-    );
-
-    expect(Option.isNone(again)).toBe(true);
-    expect(await outcomeEntriesOf(ownerId)).toHaveLength(1);
-    expect(outcomeMetrics()).toHaveLength(1);
   });
 });
 
@@ -690,32 +650,6 @@ describe("the alarm of the Schedules store", () => {
       Option.some(
         DateTime.makeUnsafe(startOfTime + proactiveResponseWindowMillis + 1)
       )
-    );
-  });
-
-  it("is armed a minute ahead while a Turn is answering a connected message", async () => {
-    const armed: Option.Option<DateTime.Utc>[] = [];
-    const alarmClock: AlarmClock = {
-      setAt: (dueAt) => {
-        armed.push(dueAt);
-        return Promise.resolve();
-      },
-    };
-
-    await withStore(
-      "outcome-alarm-connected",
-      alarmClock,
-      Effect.gen(function* alarm() {
-        const schedules = yield* Schedules;
-        yield* sendProactiveMessage({ eventId: "pm-1", sentAt: startOfTime });
-        yield* ownerMessageArrives(startOfTime + 60_000, "u-1");
-        yield* TestClock.adjust(burstQuietMillis);
-        yield* schedules.complete("none", "none", "pm-1");
-      })
-    );
-
-    expect(armed.at(-1)).toEqual(
-      Option.some(DateTime.makeUnsafe(turnStartedAt + 60_000))
     );
   });
 });

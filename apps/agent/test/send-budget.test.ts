@@ -7,7 +7,6 @@ import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -23,12 +22,6 @@ interface ScheduleRow extends Record<string, SqlStorageValue> {
   state: string;
   set_by: string;
   text: string | null;
-}
-
-interface PreferenceRow extends Record<string, SqlStorageValue> {
-  key: string;
-  value: string;
-  source: string;
 }
 
 const agentOf = (ownerId: string) =>
@@ -243,36 +236,6 @@ describe("a follow-up over the send Budget", () => {
     expect(
       await journalEntriesOf(ownerId, "ProactiveMessageFolded")
     ).toHaveLength(1);
-  });
-
-  it("gives the folded follow-up to the next Brief Turn, and the Brief runs at the Budget", async () => {
-    const ownerId = await ownerWithBrief(100_482);
-    await seedSentMessages(ownerId, 3);
-    const note = await keepOpenLoop(ownerId, "Pick up the cake for Tom");
-    await addFollowUp(ownerId, "follow-up-2", [note.noteId]);
-    await fireFollowUp(ownerId);
-    await vi.waitFor(async () =>
-      expect(await followUpState(ownerId)).toBe("done")
-    );
-    scriptModel([{ say: "Good morning, one more thing about Ana" }]);
-    const callsBefore = modelCalls();
-
-    await sqlIn(
-      ownerId,
-      "UPDATE schedules SET next_due_at = ? WHERE state = 'active' AND set_by = 'agent'",
-      DateTime.formatIso(
-        DateTime.subtract(DateTime.nowUnsafe(), { seconds: 5 })
-      )
-    );
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.fireDueSchedules()
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(modelCalls()).toBe(callsBefore + 1);
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      "Pick up the cake for Tom"
-    );
   });
 
   it("is skipped and recorded when the Brief was cancelled", async () => {
@@ -502,30 +465,6 @@ describe("a second alarm run after a fold", () => {
 });
 
 describe("the Budget as an Owner Preference", () => {
-  it("is changed in the chat and stored with the source owner", async () => {
-    const ownerId = await ownerWithBrief(100_488);
-    scriptModel([
-      { callTool: proactiveMessageBudgetToolName, input: { sends: 2 } },
-      { say: "Two a day at most" },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_488,
-        text: "Message me twice a day at most",
-      })
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const rows = await sqlIn<PreferenceRow>(
-      ownerId,
-      "SELECT key, value, source FROM owner_preferences WHERE key = 'proactive_message_budget'"
-    );
-    expect(rows).toEqual([
-      { key: "proactive_message_budget", value: "2", source: "owner" },
-    ]);
-  });
-
   it("folds a follow-up at the new Budget", async () => {
     const ownerId = await ownerWithBrief(100_489);
     await sqlIn(

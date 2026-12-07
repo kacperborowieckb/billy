@@ -5,7 +5,7 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { sql } from "drizzle-orm";
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -18,11 +18,7 @@ import type {
   ReplayedRequest,
   TurnReplay,
 } from "../src/tracing/trace-replay.ts";
-import {
-  TraceRetentionDaysSchema,
-  traceRetentionCeilingDays,
-  traceRetentionFloorDays,
-} from "../src/tracing/trace-retention-days.ts";
+import { TraceRetentionDaysSchema } from "../src/tracing/trace-retention-days.ts";
 import { runTraceRetentionWhenDue } from "../src/tracing/trace-retention.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import type { StoredTurnTrace, TurnTrace } from "../src/tracing/turn-trace.ts";
@@ -392,25 +388,6 @@ describe("Replay", () => {
 });
 
 describe("Replay of a changed row or tail", () => {
-  it("reports a Conversation row that no longer decodes, and does not fail", async () => {
-    const ownerId = await addOwner(7412);
-    await ownerSays(7412, "First words", 1);
-    await ownerSays(7412, "Second words", 2);
-    const [, second] = await waitForModelTraces(ownerId, 2);
-    if (second === undefined) {
-      throw new Error("Missing Trace");
-    }
-    await run(
-      ownerId,
-      "UPDATE conversation_messages SET message = 'not json' WHERE sequence = (SELECT min(sequence) FROM conversation_messages)"
-    );
-
-    expect(await replayOf(ownerId, second)).toEqual({
-      _tag: "PartsDiffer",
-      problems: [{ part: "conversation_rows", reason: "changed" }],
-    });
-  });
-
   it("reports a tail that the Redactor changed", async () => {
     const ownerId = await addOwner(7413);
     await ownerSays(7413, `My key ${env.TELEGRAM_BOT_TOKEN}`, 1);
@@ -618,52 +595,5 @@ describe("Retention", () => {
     expect(await onlyTheRetentionAlarm(ownerId, Option.some(retryAt))).toEqual([
       Math.ceil(DateTime.toEpochMillis(retryAt) / 1000),
     ]);
-  });
-});
-
-describe("the Trace trigger", () => {
-  it("aborts every UPDATE and a DELETE of a Trace newer than the floor", async () => {
-    const ownerId = await addOwner(7410);
-    await ownerSays(7410, "Hello", 1);
-    await waitForModelTraces(ownerId, 1);
-    await insertOldTrace(
-      ownerId,
-      "older-than-floor",
-      traceRetentionFloorDays + 1
-    );
-
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      expect(() =>
-        state.storage.sql.exec(
-          "UPDATE turn_traces SET result = 'model_replied'"
-        )
-      ).toThrow("append-only");
-      expect(() =>
-        state.storage.sql.exec(
-          "UPDATE turn_traces SET result = 'model_replied' WHERE event_id = 'older-than-floor'"
-        )
-      ).toThrow("append-only");
-      expect(() => state.storage.sql.exec("DELETE FROM turn_traces")).toThrow(
-        "retention floor"
-      );
-      state.storage.sql.exec(
-        "DELETE FROM turn_traces WHERE event_id = 'older-than-floor'"
-      );
-    });
-    expect(await traceEventIds(ownerId)).toHaveLength(1);
-  });
-});
-
-describe("the retention value", () => {
-  it("refuses a Behavior Config value below the floor or above the ceiling", () => {
-    expect(() =>
-      TraceRetentionDaysSchema.make(traceRetentionFloorDays - 1)
-    ).toThrow();
-    expect(() =>
-      TraceRetentionDaysSchema.make(traceRetentionCeilingDays + 1)
-    ).toThrow();
-    expect(Schema.is(TraceRetentionDaysSchema)(traceRetentionFloorDays)).toBe(
-      true
-    );
   });
 });

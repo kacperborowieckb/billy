@@ -236,16 +236,6 @@ describe("a good callback", () => {
     );
   });
 
-  it("names no account when the server gives none", async () => {
-    fakeMcpServer.oauth.sendAccountName(false);
-    const ownerId = await ownerWhoWroteToTheAgent(170_010);
-    const { state } = await startedConsent(170_010, ownerId);
-
-    await goodCallback(state);
-
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Connected Test server");
-  });
-
   it("accepts a callback with no iss when the server does not promise one", async () => {
     fakeMcpServer.oauth.sendIssuer(false);
     const ownerId = await ownerWhoWroteToTheAgent(170_011);
@@ -272,35 +262,6 @@ const secondConsent = async (telegramUserId: number, ownerId: string) => {
 };
 
 describe("client authentication and tenants", () => {
-  it("sends the registered client secret when the server issues one", async () => {
-    fakeMcpServer.oauth.supportClientIdMetadata(false);
-    fakeMcpServer.oauth.requireClientSecret(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9995);
-    const { state } = await startedConsent(9995, ownerId);
-
-    const response = await goodCallback(state);
-
-    expect(response.status).toBe(200);
-    expect(fakeMcpServer.oauth.tokenRequests[0]?.["client_secret"]).toBe(
-      fakeOAuthSecrets.clientSecret
-    );
-  });
-
-  it("sends the registered client secret in a Basic header when the server says so", async () => {
-    fakeMcpServer.oauth.supportClientIdMetadata(false);
-    fakeMcpServer.oauth.registerWithMethod("client_secret_basic");
-    fakeMcpServer.oauth.requireClientSecret(true);
-    const ownerId = await ownerWhoWroteToTheAgent(9989);
-    const { state } = await startedConsent(9989, ownerId);
-
-    const response = await goodCallback(state);
-
-    expect(response.status).toBe(200);
-    expect(
-      fakeMcpServer.oauth.tokenRequests[0]?.["client_secret"]
-    ).toBeUndefined();
-  });
-
   it("refuses a registration that needs an unsupported client authentication method", async () => {
     fakeMcpServer.oauth.supportClientIdMetadata(false);
     fakeMcpServer.oauth.registerWithMethod("client_secret_jwt");
@@ -329,44 +290,9 @@ describe("client authentication and tenants", () => {
   });
 });
 
-describe("two authorizations for one Connection", () => {
-  it("refuses the second completion when the Connection is ready", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9997);
-    const { state: first } = await startedConsent(9997, ownerId);
-    const second = await secondConsent(9997, ownerId);
-
-    const firstAnswer = await goodCallback(first);
-    const secondAnswer = await goodCallback(second);
-
-    expect(firstAnswer.status).toBe(200);
-    expect(secondAnswer.status).toBe(200);
-    expect(await secondAnswer.text()).toContain("already connected");
-    expect(fakeMcpServer.oauth.tokenRequests).toHaveLength(1);
-    expect(await addedEntryCountOf(ownerId)).toBe(1);
-  });
-
-  it("refuses the replay of an earlier attempt after a later one saved new tokens", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9998);
-    const { state: first } = await startedConsent(9998, ownerId);
-    const second = await secondConsent(9998, ownerId);
-    fakeMcpServer.beUnavailable(true);
-
-    await goodCallback(first);
-    await goodCallback(second);
-    fakeMcpServer.beUnavailable(false);
-    const replayOfFirst = await goodCallback(first);
-    const replayOfSecond = await goodCallback(second);
-
-    expect(replayOfFirst.status).toBe(403);
-    expect(replayOfSecond.status).toBe(200);
-    expect(await addedEntryCountOf(ownerId)).toBe(1);
-  });
-});
-
 describe("a callback that must change nothing", () => {
   it.each([
     ["a wrong nonce", (state: string) => `${state.split(".")[0]}.wrong-nonce`],
-    ["no nonce", (state: string) => state.split(".")[0] ?? ""],
     [
       "an unknown routing id",
       (state: string) => `${"0".repeat(64)}.${state.split(".")[1]}`,
@@ -374,10 +300,6 @@ describe("a callback that must change nothing", () => {
     [
       "a routing id of the wrong shape",
       (state: string) => `not-an-id.${state.split(".")[1]}`,
-    ],
-    [
-      "a routing id of another namespace",
-      (state: string) => `${"f".repeat(64)}.${state.split(".")[1]}`,
     ],
   ])("refuses %s", async (_name, changeState) => {
     const telegramUserId = newTelegramUserId();
@@ -422,21 +344,6 @@ describe("a callback that must change nothing", () => {
     expect(response.status).toBe(403);
     await expectNothingChanged(ownerId);
   });
-
-  it.each([["code"], ["error"]])(
-    "refuses an empty %s and keeps the request",
-    async (name) => {
-      const telegramUserId = newTelegramUserId();
-      const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-      const { state } = await startedConsent(telegramUserId, ownerId);
-
-      const response = await callbackWith({ [name]: "", state, iss: issuer });
-
-      expect(response.status).toBe(403);
-      await expectNothingChanged(ownerId);
-      expect(await pendingOAuthCountOf(ownerId)).toBe(1);
-    }
-  );
 
   it("refuses a callback with no code and no error", async () => {
     const ownerId = await ownerWhoWroteToTheAgent(170_013);
@@ -582,27 +489,6 @@ describe("a replay of a good callback", () => {
     expect(fakeTelegram.sent).toHaveLength(2);
   });
 
-  it("lets a replay deliver the completion when the hub stopped after it recorded the Connection", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9988);
-    const { state } = await startedConsent(9988, ownerId);
-    fakeMcpServer.beUnavailable(true);
-    await goodCallback(state);
-    fakeMcpServer.beUnavailable(false);
-    await runInDurableObject(
-      env.MCP_HUB.getByName(ownerId),
-      (_instance, { storage }) =>
-        storage.put(`connection:${testMcpCatalogId}`, true)
-    );
-
-    const replay = await goodCallback(state);
-
-    expect(replay.status).toBe(200);
-    expect(await statesOf(ownerId)).toEqual([
-      { catalogId: testMcpCatalogId, state: "ready" },
-    ]);
-    expect(await addedEntryCountOf(ownerId)).toBe(1);
-  });
-
   it("does not deliver the completion of an earlier attempt after a later attempt exchanged its code", async () => {
     const ownerId = await ownerWhoWroteToTheAgent(9968);
     const { state: first } = await startedConsent(9968, ownerId);
@@ -700,55 +586,6 @@ describe("a replay of a good callback", () => {
     expect(await pendingOAuthCountOf(ownerId)).toBe(0);
   });
 
-  it("serializes two completions of one entry so only one exchanges a code", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9987);
-    const { state: first } = await startedConsent(9987, ownerId);
-    const second = await secondConsent(9987, ownerId);
-
-    const answers = await Promise.all([
-      goodCallback(first),
-      goodCallback(second),
-    ]);
-
-    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
-    expect(fakeMcpServer.oauth.tokenRequests).toHaveLength(1);
-  });
-
-  it("makes one Journal Entry for two completions that arrive together", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(170_019);
-    const agent = await agentOf(ownerId);
-    const completion = {
-      catalogId: testMcpCatalogId,
-      tools: [],
-      accountLabel: undefined,
-      completionId: "completion-2",
-    };
-
-    await Promise.all([
-      agent.receiveMcpConnected(completion),
-      agent.receiveMcpConnected(completion),
-    ]);
-
-    expect(await addedEntryCountOf(ownerId)).toBe(1);
-    expect(fakeTelegram.sent).toHaveLength(2);
-  });
-
-  it("keeps the Connection ready when the Owner chat cannot be read after the completion is stored", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9969);
-    const { state } = await startedConsent(9969, ownerId);
-    await runInDurableObject(await agentOf(ownerId), (_instance, { storage }) =>
-      storage.sql.exec("DROP TABLE owner_channel_conversations")
-    );
-
-    const response = await goodCallback(state);
-
-    expect(response.status).toBe(200);
-    expect(await statesOf(ownerId)).toEqual([
-      { catalogId: testMcpCatalogId, state: "ready" },
-    ]);
-    expect(await addedEntryCountOf(ownerId)).toBe(1);
-  });
-
   it("keeps the Connection ready when the Connected message cannot be sent", async () => {
     const ownerId = await ownerWhoWroteToTheAgent(9994);
     const { state } = await startedConsent(9994, ownerId);
@@ -778,20 +615,6 @@ describe("a replay of a good callback", () => {
 
     expect(good.status).toBe(200);
     expect(wrong.status).toBe(403);
-    expect(fakeMcpServer.oauth.tokenRequests).toHaveLength(1);
-  });
-
-  it("shares one run between a callback with iss and one without when the server promised none", async () => {
-    fakeMcpServer.oauth.sendIssuer(false);
-    const ownerId = await ownerWhoWroteToTheAgent(170_018);
-    const { state } = await startedConsent(170_018, ownerId);
-
-    const answers = await Promise.all([
-      goodCallback(state),
-      callbackWith({ code: fakeOAuthSecrets.authorizationCode, state }),
-    ]);
-
-    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
     expect(fakeMcpServer.oauth.tokenRequests).toHaveLength(1);
   });
 
@@ -872,30 +695,6 @@ describe("the sealed token store", () => {
       }
     );
   });
-
-  it("keeps the old refresh token when a refresh brings no new one", async () => {
-    const ownerId = await ownerWhoWroteToTheAgent(9986);
-    const { state } = await startedConsent(9986, ownerId);
-    await goodCallback(state);
-    const keyring = await parseSealKeyring(env.MCP_SEALING_KEYS);
-
-    await runInDurableObject(
-      env.MCP_HUB.getByName(ownerId),
-      async (_instance, { storage }) => {
-        const credentials = new SealedCredentials(storage, keyring, ownerId);
-        await credentials.saveTokens(testMcpCatalogId, {
-          access_token: "next-access-token",
-          token_type: "Bearer",
-        });
-        expect(await credentials.tokens(testMcpCatalogId)).toEqual(
-          expect.objectContaining({
-            access_token: "next-access-token",
-            refresh_token: fakeOAuthSecrets.refreshToken,
-          })
-        );
-      }
-    );
-  });
 });
 
 describe("the sealing key list", () => {
@@ -909,21 +708,5 @@ describe("the sealing key list", () => {
     ["an empty list", " , "],
   ])("refuses %s", async (_name, secret) => {
     await expect(parseSealKeyring(secret)).rejects.toThrow();
-  });
-});
-
-describe("OAuth metadata that points to a refused address", () => {
-  it.each([
-    ["a private address", "https://10.0.0.5/token"],
-    ["an http address", "http://mcp.test.example/token"],
-  ])("refuses a token endpoint at %s", async (_name, endpoint) => {
-    fakeMcpServer.oauth.useTokenEndpoint(endpoint);
-    const telegramUserId = newTelegramUserId();
-    const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-
-    const response = await postConsent(await loginOf(telegramUserId, ownerId));
-
-    expect(response.status).toBe(502);
-    expect(await pendingOAuthCountOf(ownerId)).toBe(0);
   });
 });

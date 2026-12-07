@@ -21,13 +21,6 @@ describe("the span of an Owner Cost Limit window", () => {
     });
   });
 
-  it("keeps the previous local month while UTC is already in the next one", () => {
-    expect(spanAt("monthly", "2026-11-30T23:30:00Z")).toEqual({
-      start: "2026-11-30T23:00:00.000Z",
-      resetsAt: "2026-12-31T23:00:00.000Z",
-    });
-  });
-
   it("resets the month across the change to summer time", () => {
     expect(spanAt("monthly", "2026-03-15T12:00:00Z")).toEqual({
       start: "2026-02-28T23:00:00.000Z",

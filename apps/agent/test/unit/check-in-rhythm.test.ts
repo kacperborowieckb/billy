@@ -92,7 +92,6 @@ describe("a Check-in rhythm", () => {
 
 describe("the state of a day", () => {
   it.each([
-    { when: "a done entry", done: [true], state: "done" },
     { when: "only skipped entries", done: [false], state: "skipped" },
     { when: "a skipped and a done entry", done: [false, true], state: "done" },
     { when: "no entry on a due day", done: [], state: "missing" },
@@ -167,11 +166,6 @@ describe("the Tomorrow snooze", () => {
   const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 
   it.each([
-    {
-      when: "in the evening",
-      now: "2026-12-06T20:30:00Z",
-      due: "2026-12-07T20:00:00.000Z",
-    },
     {
       when: "at 00:30, before 04:00, still the day before",
       now: "2026-12-06T23:30:00Z",

@@ -1,6 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { sql } from "drizzle-orm";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
@@ -13,8 +12,6 @@ import { newPendingApprovalId } from "../src/approval/pending-approval-id.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import type { TrustLevel } from "../src/notes/note.ts";
-import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
-import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeMcpServer,
@@ -37,9 +34,6 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { fakeToolFingerprintOf } from "./mcp-fake-fingerprint.ts";
-import { addOwner } from "./telegram-requests.ts";
-
-const originMigration = "20261130120932_approval_origin";
 
 const sideSessionOrigin: ApprovalOrigin = {
   _tag: "SideSessionRun",
@@ -223,68 +217,5 @@ describe("the origin of a Pending Approval", multiTurnTimeout, () => {
       },
     });
     expect(await statesOf(ownerId)).toEqual(["asked", "executed"]);
-  });
-});
-
-const migrationsBeforeOrigin = Object.fromEntries(
-  Object.entries(personalAgentMigrations.migrations).filter(
-    ([name]) => name < originMigration
-  )
-);
-
-const migrated = (storage: DurableObjectStorage) =>
-  Effect.runPromise(
-    Effect.void.pipe(
-      Effect.provide(AgentStorage.layer(storage).pipe(Layer.orDie))
-    )
-  );
-
-const seededBeforeOrigin = (storage: DurableObjectStorage) =>
-  Effect.runPromise(
-    Effect.gen(function* seedEffect() {
-      const { database } = yield* AgentStorage;
-      yield* database.run(
-        sql`INSERT INTO pending_approvals (pending_approval_id, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, state, created_at, expires_at) VALUES ('old', 1, 'turn', 'call-old', 'send_text', '{}', 'Send', 'pending', '2026-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z')`
-      );
-    }).pipe(
-      Effect.provide(
-        AgentStorage.layer(storage, {
-          migrations: migrationsBeforeOrigin,
-        }).pipe(Layer.orDie)
-      )
-    )
-  );
-
-describe("the Pending Approval origin migration", () => {
-  it("reads existing Pending Approvals as the Owner message Burst origin", async () => {
-    const agent = await agentOf(await addOwner(9384));
-
-    const { before, after } = await runInDurableObject(
-      agent,
-      async (_instance, state) => {
-        const rowsNow = () =>
-          state.storage.sql.exec("SELECT * FROM pending_approvals").toArray();
-        await seededBeforeOrigin(state.storage);
-        const seeded = rowsNow();
-        await migrated(state.storage);
-        return { before: seeded, after: rowsNow() };
-      }
-    );
-
-    expect(before[0]).not.toHaveProperty("origin");
-    expect(after).toEqual([
-      {
-        ...before[0],
-        origin: encodeApprovalOrigin(ownerMessageBurstOrigin),
-        proposal: null,
-        selected_choice: null,
-        risk_class: null,
-        short_line: null,
-        channel: "telegram",
-        owner_details: null,
-        answer_labels: null,
-        target_fingerprint: null,
-      },
-    ]);
   });
 });

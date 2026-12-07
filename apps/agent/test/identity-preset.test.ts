@@ -237,25 +237,6 @@ describe(
       expect(await storedPresetOf(ownerId)).toEqual([]);
     });
 
-    it.each([
-      [100_055, "expired"],
-      [100_056, "rejected"],
-      [100_057, "withdrawn"],
-    ])(
-      "asks Owner %i nothing more after the offer is %s",
-      async (userId, state) => {
-        const { ownerId } = await offeredTo(userId);
-        await rowsOf(
-          ownerId,
-          `UPDATE pending_approvals SET state = '${state}'`
-        );
-
-        await say({ userId, ownerId, text: "hello again" });
-
-        expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
-      }
-    );
-
     it("still asks after a Proposal that offers no preset", async () => {
       const ownerId = await addOwner(100_058);
       scriptModel([

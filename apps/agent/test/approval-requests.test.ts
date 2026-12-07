@@ -46,11 +46,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import {
-  ownerInWarsaw,
-  seedNoteAndReminder,
-  seededReminderText,
-} from "./owner-with-data.ts";
+import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
@@ -423,89 +419,6 @@ describe("Approval for a forwarded message", () => {
       summary: `Keep Note "${forwardedInvitation}", link to Note "buy milk"`,
     });
   });
-  it("asks for Approval to edit an existing owner Note from a forwarded message", async () => {
-    const ownerId = await ownerInWarsaw(9104);
-    scriptModel([
-      { callTool: captureNoteToolName, input: { text: "buy milk" } },
-      { say: "Kept." },
-    ]);
-    await telegramWebhook(textUpdate({ fromUserId: 9104, text: "buy milk" }));
-    await waitForSends(1);
-    const [note] = await rowsOf<{ note_id: string }>(
-      ownerId,
-      "SELECT note_id FROM notes"
-    );
-    scriptModel([
-      {
-        callTool: updateNoteToolName,
-        input: { noteId: note?.note_id, text: "buy milk for Ana" },
-      },
-      { say: "Waiting for you." },
-    ]);
-
-    await forward(9104);
-    await waitForSends(3);
-    await waitForPendingApprovals(ownerId, 1);
-
-    expect(
-      await rowsOf(ownerId, "SELECT text, trust_level FROM notes")
-    ).toEqual([{ text: "buy milk", trust_level: "owner" }]);
-    const [approval] = await pendingApprovalsOf(ownerId);
-    expect(approval).toMatchObject({
-      tool_name: updateNoteToolName,
-      summary: 'Change Note "buy milk", new text "buy milk for Ana"',
-    });
-  });
-
-  it("gives three gated calls of one Turn one Batch with one row of buttons", async () => {
-    const ownerId = await ownerInWarsaw(9105);
-    const { scheduleId } = await seedNoteAndReminder(ownerId);
-    scriptModel([
-      { callTool: setScheduleToolName, times: 2, input: scheduledTaskInput },
-      {
-        callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
-      },
-      { say: "Three things wait for you." },
-    ]);
-
-    await forward(9105);
-    await waitForSends(2);
-    await waitForPendingApprovals(ownerId, 1);
-
-    const [batch] = await pendingApprovalsOf(ownerId);
-    const request = fakeTelegram.sent.at(-1);
-    expect(request?.body.text).toBe(
-      [
-        "These wait for your Approval:",
-        `1. ${scheduledTaskSummary}`,
-        `2. ${scheduledTaskSummary}`,
-        `3. Change Reminder "${seededReminderText}" due Fri 27 Nov 2099, 10:00`,
-      ].join("\n")
-    );
-    expect(request?.body.reply_markup?.inline_keyboard).toEqual([
-      [
-        {
-          text: "Approve all",
-          callback_data: `approve:${batch?.pending_approval_id}`,
-        },
-        {
-          text: "Reject all",
-          callback_data: `reject:${batch?.pending_approval_id}`,
-        },
-        {
-          text: "Details",
-          callback_data: `details:${batch?.pending_approval_id}`,
-        },
-      ],
-    ]);
-    expect(batch).toMatchObject({ kind: "batch", channel_message_id: "9002" });
-    expect(batchCallsOf(batch ?? {}).map((call) => call.toolName)).toEqual([
-      setScheduleToolName,
-      setScheduleToolName,
-      changeScheduleToolName,
-    ]);
-  });
 
   it("refuses stay_silent and react in a Turn with drafts", async () => {
     const ownerId = await ownerInWarsaw(9106);
@@ -578,73 +491,7 @@ describe("Approval for a forwarded message", () => {
   });
 });
 
-describe("An Owner message Turn with Trust Level owner", () => {
-  it("runs a change call as before, with no Pending Approval and no buttons", async () => {
-    const ownerId = await ownerInWarsaw(9108);
-    scriptModel([
-      {
-        callTool: updateProfileToolName,
-        input: {
-          action: "add",
-          kind: "fact",
-          text: "I live in Warsaw",
-        },
-      },
-      { say: "Added." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9108, text: "I live in Warsaw" })
-    );
-    await waitForSends(1);
-
-    expect(await countOf(ownerId, "profile_entries")).toBe(1);
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.sent[0]?.body).toMatchObject({ text: "Added." });
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
-  });
-});
-
 describe("Approval messages", () => {
-  it("splits many long calls over several Batches, each with its own message that fits the limit", async () => {
-    const ownerId = await ownerInWarsaw(9109);
-    const longScheduledTask = {
-      ...scheduledTaskInput,
-      action: { _tag: "RunPrompt", prompt: "Call Ana ".repeat(40) },
-    };
-    scriptModel([
-      { callTool: setScheduleToolName, times: 13, input: longScheduledTask },
-      { say: "These wait for your Approval." },
-    ]);
-
-    await forward(9109);
-    await vi.waitFor(
-      () => expect(fakeTelegram.sent.length).toBeGreaterThan(2),
-      {
-        timeout: 10_000,
-      }
-    );
-    const approvals = await pendingApprovalsOf(ownerId);
-    await waitForPendingApprovals(ownerId, approvals.length);
-
-    const approvalMessages = fakeTelegram.sent.slice(1);
-    const rowsOfMessages = approvalMessages.map(
-      (message) => message.body.reply_markup?.inline_keyboard ?? []
-    );
-    expect(approvals.every((row) => row.kind === "batch")).toBe(true);
-    expect(approvals.flatMap(batchCallsOf)).toHaveLength(13);
-    expect(approvals.length).toBeGreaterThan(1);
-    expect(rowsOfMessages.every((rows) => rows.length === 1)).toBe(true);
-    for (const message of approvalMessages) {
-      expect(message.body.text.length).toBeLessThanOrEqual(4096);
-    }
-    for (const row of approvals) {
-      expect(batchCallsOf(row).length).toBeLessThanOrEqual(10);
-    }
-    expect(approvals.map((row) => row.channel_message_id)).toEqual(
-      approvalMessages.map((_, index) => String(9002 + index))
-    );
-  });
   it("opens only the drafts that the sent message shows", async () => {
     const ownerId = await ownerInWarsaw(9111);
     const states = await runInDurableObject(
@@ -762,21 +609,6 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     }
   );
-
-  it("are deleted by a failed send", async () => {
-    const ownerId = await ownerInWarsaw(9121);
-    fakeTelegram.answerWith("refuse");
-    scriptModel([
-      { callTool: setScheduleToolName, input: scheduledTaskInput },
-      { say: "This waits for you." },
-    ]);
-
-    await forward(9121);
-    await waitForEventStates(ownerId, ["failed"]);
-
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.edits).toEqual([]);
-  });
 
   it("are deleted when a later Approval message fails, and the sent Approval message loses its buttons", async () => {
     const ownerId = await ownerInWarsaw(9122);

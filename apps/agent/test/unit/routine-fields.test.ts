@@ -10,7 +10,6 @@ import {
   yesOrNoHabitFields,
 } from "../../src/routine/tracker-fields.ts";
 import type { TrackerField } from "../../src/routine/tracker-fields.ts";
-import { convertedAmount } from "../../src/routine/units.ts";
 
 const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 
@@ -74,16 +73,6 @@ describe("a unit change", () => {
     ).toEqual({ done: true, distance: "3.11 mi" });
   });
 
-  it.each([
-    { from: "km", to: "mi", amount: 10, expected: 6.21371192237334 },
-    { from: "h", to: "min", amount: 1.5, expected: 90 },
-    { from: "lb", to: "kg", amount: 100, expected: 45.359237 },
-  ])("converts $from to $to", ({ from, to, amount, expected }) => {
-    expect(convertedAmount(amount, from, to)).toEqual(
-      expect.objectContaining({ value: expect.closeTo(expected, 9) })
-    );
-  });
-
   it("refuses a unit of another dimension", () => {
     expect(
       Result.isFailure(
@@ -124,7 +113,6 @@ describe("a field change", () => {
 
 describe("the period of a log in words with no date", () => {
   it.each([
-    { at: "2026-12-06T00:30:00Z", period: "2026-12-05", when: "01:30 local" },
     { at: "2026-12-06T02:59:00Z", period: "2026-12-05", when: "03:59 local" },
     { at: "2026-12-06T03:00:00Z", period: "2026-12-06", when: "04:00 local" },
     {

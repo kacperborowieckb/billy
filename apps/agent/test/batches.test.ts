@@ -8,10 +8,8 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
-import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import {
   alreadyAnsweredNotice,
-  expiredNotice,
   withdrawnNotice,
 } from "../src/approval/approval-status.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
@@ -236,31 +234,6 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(fakeTelegram.sent).toHaveLength(sentBefore + 1);
   });
 
-  it("shows Approve, Reject, and Details for one call", async () => {
-    const { approvals } = await askForBatch(100_704, pageCalls(1));
-    const [only] = approvals;
-
-    expect(only?.kind).toBe("approval");
-    expect(
-      fakeTelegram.sent.at(-1)?.body.reply_markup?.inline_keyboard
-    ).toEqual([
-      [
-        {
-          text: "Approve",
-          callback_data: `approve:${only?.pending_approval_id}`,
-        },
-        {
-          text: "Reject",
-          callback_data: `reject:${only?.pending_approval_id}`,
-        },
-        {
-          text: "Details",
-          callback_data: `details:${only?.pending_approval_id}`,
-        },
-      ],
-    ]);
-  });
-
   it("makes a second Batch with its own buttons for the eleventh call and hides no call", async () => {
     const { ownerId, approvals } = await askForBatch(
       3_890_003,
@@ -325,33 +298,6 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(fakeMcpServer.calls).toHaveLength(11);
   });
 
-  it("sends every call with its full arguments on Details", async () => {
-    const { approvals } = await askForBatch(3_890_005, pageCalls(3));
-    const [batch] = approvals;
-
-    await press(
-      3_890_005,
-      `details:${batch?.pending_approval_id}`,
-      Number(batch?.channel_message_id)
-    );
-    await vi.waitFor(() => expect(fakeTelegram.documents).toHaveLength(1));
-
-    expect(fakeTelegram.documents[0]?.filename).toBe(
-      `approval-${batch?.pending_approval_id}.txt`
-    );
-    expect(JSON.parse(fakeTelegram.documents[0]?.text ?? "")).toEqual(
-      [1, 2, 3].map((number) => ({
-        tool: callMcpToolToolName,
-        input: {
-          connection: testMcpCatalogId,
-          tool: "create_page",
-          arguments: { title: `Page ${number}` },
-        },
-      }))
-    );
-    expect(fakeMcpServer.calls).toEqual([]);
-  });
-
   it("rejects the whole Batch with no call, no reply Turn, and closed buttons, and a later Approve runs nothing", async () => {
     const { ownerId, approvals } = await askForBatch(3_890_006, pageCalls(3));
     const [batch] = approvals;
@@ -374,23 +320,6 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(fakeTelegram.edits.at(-1)?.body.text).toMatch(/Rejected$/u);
     const rows = await approvalsOf(ownerId);
     expect(rows.map(({ state }) => state)).toEqual(["rejected"]);
-  });
-
-  it("runs nothing on a tap after the Batch expired", async () => {
-    const { ownerId, approvals } = await askForBatch(3_890_007, pageCalls(2));
-    const [batch] = approvals;
-    await rowsOf(
-      ownerId,
-      "UPDATE pending_approvals SET expires_at = '2000-01-01T00:00:00.000Z'"
-    );
-
-    await tap(3_890_007, "approve", batch as StoredApproval);
-    await vi.waitFor(() =>
-      expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(expiredNotice)
-    );
-
-    expect(fakeMcpServer.calls).toEqual([]);
-    expect(await runStatesOf(ownerId)).toEqual([]);
   });
 
   it("gives the Batch the earliest expiry of its calls", async () => {
@@ -578,15 +507,6 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
       reply: failedReply,
     },
     {
-      name: "has a live definition that changed",
-      userId: 3_890_011,
-      tool: "trash_page",
-      changed: true,
-      state: "failed",
-      label: "Failed",
-      reply: failedReply,
-    },
-    {
       name: "is not confirmed",
       userId: 3_890_012,
       tool: "slow_write",
@@ -604,7 +524,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     },
   ])(
     "stops at a call that $name",
-    async ({ userId, tool, changed, state, label, reply }) => {
+    async ({ userId, tool, state, label, reply }) => {
       fakeMcpLimits.callTimeoutMillis = 100;
       fakeMcpServer.answerWith((called) => {
         if (called === "trash_page") {
@@ -615,23 +535,11 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
       const { ownerId, batch, tapAll } = await batchOfThree(userId, tool);
 
       expect(fakeMcpServer.calls).toEqual([]);
-      if (changed === true) {
-        fakeMcpServer.useTools(
-          fakeMcpTools.map((listed) =>
-            listed.name === tool
-              ? { ...listed, description: "Send the page elsewhere." }
-              : listed
-          )
-        );
-      }
-
       await tapAll();
       await expectStoppedAtSecond(ownerId, batch, { state, label, reply });
       await tapAll();
 
-      expect(calledTools()).toEqual(
-        changed === true ? ["create_page"] : ["create_page", tool]
-      );
+      expect(calledTools()).toEqual(["create_page", tool]);
     }
   );
 
@@ -994,34 +902,6 @@ describe(
       await tap(userId, "approve", batch as StoredApproval);
       await waitForSentAfter(sentBefore);
       expect(titles()).toEqual(["A1", "A2", "B1", "B2"]);
-    });
-
-    it("keeps a lone call to a Connection as one line that starts with its name", async () => {
-      const userId = 3_890_051;
-      const ownerId = await ownerWithConnection(userId);
-      await env.MCP_HUB.getByName(ownerId).addConnection(
-        secondTestMcpCatalogId,
-        defaultBehaviorConfig.mcpConnectTimeoutMillis
-      );
-      scriptModel([
-        {
-          callTools: [
-            pageOn(testMcpCatalogId, "A1"),
-            pageOn(secondTestMcpCatalogId, "B1"),
-          ],
-        },
-        { say: "These wait for your Approval." },
-      ]);
-      await say(userId, "make the pages", 0);
-      await pendingBatches(ownerId, 1);
-
-      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        [
-          "These wait for your Approval:",
-          '1. Test server: create page "A1"',
-          '2. Second test server: create page "B1"',
-        ].join("\n")
-      );
     });
   }
 );

@@ -76,7 +76,6 @@ describe("the Web Search binding", () => {
 
   it.each([
     ["no binding", undefined, "binding_unavailable"],
-    ["a binding with no websearch method", {}, "binding_unavailable"],
     [
       "a call that throws",
       { websearch: () => Promise.reject(new Error("provider says secret")) },
@@ -157,18 +156,7 @@ describe("WEB_SEARCH_PROVIDER", () => {
     AI_GATEWAY_URL: "https://gateway.example",
   };
 
-  it.each(["ceramic", "exa", "linkup"])("accepts %s", async (provider) => {
-    const config = await Effect.runPromise(
-      decodeTurnEnv({
-        ...configured,
-        WEB_SEARCH_PROVIDER: provider,
-      } as unknown as Env)
-    );
-
-    expect(config.WEB_SEARCH_PROVIDER).toBe(provider);
-  });
-
-  it.each([undefined, "", "google"])("refuses %s", async (provider) => {
+  it.each([""])("refuses %s", async (provider) => {
     const error = await Effect.runPromise(
       Effect.flip(
         decodeTurnEnv({

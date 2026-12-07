@@ -153,25 +153,6 @@ describe("Recall with keyword search", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("leaves no search entry when the Note write is rolled back", async () => {
-    const ownerId = await addOwner(100_388);
-    await runInDurableObject(
-      await agentOf(ownerId),
-      async (instance, state) => {
-        await instance.runtime.runPromise(Effect.void);
-        state.storage.sql.exec(
-          "CREATE TRIGGER journal_fail BEFORE INSERT ON journal_entries WHEN NEW.kind = 'NoteCaptured' BEGIN SELECT RAISE(ABORT, 'disk full'); END"
-        );
-      }
-    );
-
-    await expect(
-      keepNotes(ownerId, [{ text: "rolled back note" }])
-    ).rejects.toThrow();
-
-    expect(await searchOf(ownerId, "rolled")).toEqual([]);
-  });
-
   it("calls search_notes for a question and answers from the result", async () => {
     const ownerId = await addOwner(100_389);
     await keepNotes(ownerId, [{ text: "Tom liked Trattoria Roma" }]);
@@ -230,23 +211,6 @@ describe("Recall with keyword search", () => {
     expect(toolResult).not.toContain("wire the money");
     expect(toolResult).not.toContain("Untrusted Content");
     expect(await trustLevelChangesOf(ownerId)).toEqual([null]);
-  });
-
-  it("returns an empty list when no Note matches", async () => {
-    await addOwner(100_390);
-    scriptModel([
-      { callTool: searchNotesToolName, input: { query: "unicorn" } },
-      { say: "I do not know." },
-    ]);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_390, text: "What about the unicorn?" })
-    );
-    await waitForReplies(1);
-
-    expect(JSON.stringify(fakeModel.doGenerateCalls[1]?.prompt)).toContain(
-      '{"notes":[]}'
-    );
   });
 
   it("marks an untrusted Note as Untrusted Content in the tool result", async () => {

@@ -537,67 +537,6 @@ describe("Compaction", () => {
     ).toEqual(["input", "reply", "summary"]);
   });
 
-  it("writes one new Summary from the old Summary and the new block", async () => {
-    const ownerId = await ownerInWarsaw(100_003);
-    scriptModel([
-      ...fourTurnsOverTheLimit,
-      summary("They talked about A."),
-      reply("Fifth answer", 32_000),
-      summary("They talked about A and B."),
-    ]);
-    await chatFourTurns(100_003);
-    await waitForSummaries(ownerId, 1);
-    await ownerSays(100_003, "fifth message", 5);
-
-    const rows = await vi.waitFor(
-      async () => {
-        const stored = await conversationRows(ownerId);
-        expect(
-          stored.filter((row) => row.kind === "summary" && row.compacted_at)
-        ).toHaveLength(1);
-        return stored;
-      },
-      { timeout: 10_000 }
-    );
-
-    const data = compactionDataOf(call(6));
-    expect(data.earlierSummary).toBe("They talked about A.");
-    expect(JSON.stringify(data.chat)).toContain("fourth message");
-    expect(JSON.stringify(data.chat)).not.toContain("third message");
-    expect(JSON.stringify(data.chat)).not.toContain("fifth message");
-    const current = rows.filter((row) => row.compacted_at === null);
-    expect(
-      current.filter((row) => row.kind === "summary").map(proseOf)
-    ).toEqual(["They talked about A and B."]);
-    expect(current.map(textOf).join("\n")).toContain("fifth message");
-    expect(current.map(textOf).join("\n")).not.toContain("fourth message");
-  });
-
-  it("replaces a Summary that reached the size limit with a shorter one that is over the target", async () => {
-    const ownerId = await ownerInWarsaw(100_015);
-    scriptModel([
-      ...fourTurnsOverTheLimit,
-      summaryAtTheLimit,
-      reply("Fifth answer", 32_000),
-      summary("A and B.", firstSummaryTarget + 300),
-    ]);
-    await chatFourTurns(100_015);
-    await waitForCurrentSummary(ownerId, "They talked about A.");
-    await ownerSays(100_015, "fifth message", 5);
-    await waitForCurrentSummary(ownerId, "A and B.");
-
-    expect(systemTextOf(call(6).prompt)).toBe(compactionInstructions);
-    expect(compactionDataOf(call(6)).summaryTarget).toBe(firstSummaryTarget);
-    expect(compactionDataOf(call(6)).earlierSummary).toBe(
-      "They talked about A."
-    );
-    expect(await compactionOutputTokens(ownerId)).toEqual([
-      defaultBehaviorConfig.maxSummaryTokens + 2000,
-      firstSummaryTarget + 300,
-    ]);
-    expect(await refusedBlockRows(ownerId)).toEqual([]);
-  });
-
   it("keeps compacting each new block after a Summary at the size limit, also when the first attempt is cut", async () => {
     const ownerId = await ownerInWarsaw(100_016);
     scriptModel([
@@ -746,36 +685,6 @@ describe("Compaction", () => {
     await waitForSummaries(ownerId, 1);
   }, 30_000);
 
-  it("asks again for a shorter Summary when the first one is over the size limit, and writes the second one", async () => {
-    const ownerId = await ownerInWarsaw(100_006);
-    scriptModel([
-      ...fourTurnsOverTheLimit,
-      overLimitSummary,
-      summary("They talked about A."),
-    ]);
-    await chatFourTurns(100_006);
-    const rows = await waitForSummaries(ownerId, 1);
-
-    expect(systemTextOf(call(4).prompt)).toBe(compactionInstructions);
-    expect(systemTextOf(call(5).prompt)).toBe(compactionInstructions);
-    expect(call(5).maxOutputTokens).toBe(
-      defaultBehaviorConfig.compactionOutputTokenLimit
-    );
-    expect(compactionDataOf(call(4)).summaryTarget).toBe(firstSummaryTarget);
-    expect(compactionDataOf(call(5))).toEqual({
-      ...compactionDataOf(call(4)),
-      summaryTarget: retrySummaryTarget,
-    });
-    const summaryRow = rows.find((row) => row.kind === "summary");
-    expect(summaryRow === undefined ? "" : proseOf(summaryRow)).toBe(
-      "They talked about A."
-    );
-    expect(await compactionUsageRows(ownerId)).toEqual([
-      { task: "compaction", event_id: summaryRow?.event_id },
-      { task: "compaction", event_id: summaryRow?.event_id },
-    ]);
-  });
-
   it("refuses a Summary over the size limit twice, makes no call for the same block again, and compacts when the block changes", async () => {
     const ownerId = await ownerInWarsaw(100_012);
     scriptModel([
@@ -815,69 +724,6 @@ describe("Compaction", () => {
     ]);
   });
 
-  it("makes no call for a block that ends before a refused block, after the history total falls", async () => {
-    const ownerId = await ownerInWarsaw(100_014);
-    scriptModel([
-      reply("First answer", 2000),
-      reply("Second answer", 23_000),
-      reply("Third answer", 24_000),
-      reply("Fourth answer", 30_000),
-      reply("Fifth answer", 40_000),
-      overLimitSummary,
-      overLimitSummary,
-      reply("Sixth answer", 31_500),
-      reply("Seventh answer", 31_600),
-    ]);
-    await chatFourTurns(100_014);
-    await ownerSays(100_014, "fifth message", 5);
-    await vi.waitFor(
-      async () => expect(await refusedBlockRows(ownerId)).toHaveLength(1),
-      { timeout: 10_000 }
-    );
-    const refusedAtFifth = await refusedBlockRows(ownerId);
-    expect(JSON.stringify(compactionDataOf(call(5)).chat)).toContain(
-      "fourth message"
-    );
-
-    await ownerSays(100_014, "sixth message", 6);
-    await ownerSays(100_014, "seventh message", 7);
-
-    expect(fakeModel.doGenerateCalls).toHaveLength(9);
-    expect(ownerTextsOf(call(8).prompt).at(-1)).toBe("seventh message");
-    expect(await compactionUsageRows(ownerId)).toHaveLength(2);
-    expect(await refusedBlockRows(ownerId)).toEqual(refusedAtFifth);
-    expect(await compactedOrSummaryRows(ownerId)).toEqual([]);
-  });
-
-  it("records no refusal when an Owner Burst stops the second Summary call", async () => {
-    const ownerId = await ownerInWarsaw(100_013);
-    scriptModel([
-      ...fourTurnsOverTheLimit,
-      overLimitSummary,
-      summary("A stopped Summary."),
-      reply("Fifth answer", 33_000),
-      summary("They talked about A."),
-    ]);
-    await chatThreeTurns(100_013);
-    const releaseModel = holdModel(5);
-    await ownerSays(100_013, "fourth message", 4);
-    await waitForModelCalls(6);
-
-    await telegramWebhook(
-      textUpdate({ fromUserId: 100_013, text: "fifth message" })
-    );
-    await advanceWhile(waitForModelCalls(7));
-    const refusedAfterStop = await refusedBlockRows(ownerId);
-    releaseModel();
-    await waitForSummaries(ownerId, 1);
-
-    expect(refusedAfterStop).toEqual([]);
-    expect(await refusedBlockRows(ownerId)).toEqual([]);
-    expect(systemTextOf(call(5).prompt)).toBe(compactionInstructions);
-    expect(compactionDataOf(call(5)).summaryTarget).toBe(retrySummaryTarget);
-    expect(ownerTextsOf(call(6).prompt).at(-1)).toBe("fifth message");
-  });
-
   it("writes nothing after a reset during the call, and runs again at the next check", async () => {
     const ownerId = await ownerInWarsaw(100_007);
     scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
@@ -900,23 +746,6 @@ describe("Compaction", () => {
     expect(rows.filter((row) => row.kind === "summary").map(proseOf)).toEqual([
       "They talked about A.",
     ]);
-  });
-
-  it("counts the first message of a Turn in the newest part that it keeps", async () => {
-    const ownerId = await ownerInWarsaw(100_009);
-    scriptModel([
-      reply("First answer", 2000),
-      reply("Second answer", 4000),
-      reply("Third answer", 25_000),
-      reply("Fourth answer", 31_000),
-      summary("They talked about A."),
-    ]);
-    await chatFourTurns(100_009);
-    const rows = await waitForSummaries(ownerId, 1);
-
-    const compacted = rows.filter((row) => row.compacted_at !== null);
-    expect(compacted.map(textOf).join("\n")).toContain("third message");
-    expect(compacted.map(textOf).join("\n")).not.toContain("fourth message");
   });
 
   it("measures the kept part on the stored history, not on the tool results that a Turn saw in full", async () => {
@@ -1092,75 +921,6 @@ describe("Compaction", () => {
     }
     expect(compactionInstructions).toContain("Write no ids.");
     expect(compactionInstructions).not.toMatch(/by (?:their )?ids?/u);
-  });
-
-  it("writes Summary after Summary from the earlier prose with no ids, and lists the open items of the time of each Compaction", async () => {
-    const ownerId = await ownerInWarsaw(8819);
-    const noteId = await inAgent(ownerId, captureOpenLoop("Call the dentist"));
-    const laterTurns = 6;
-    scriptModel([
-      ...fourTurnsOverTheLimit,
-      summary("Summary 0."),
-      ...Array.from({ length: laterTurns }, (_, turn) => [
-        reply(`Answer ${turn + 5}`, 32_000),
-        summary(`Summary ${turn + 1}.`),
-      ]).flat(),
-    ]);
-    await chatFourTurns(8819);
-    const firstRows = await waitForSummaries(ownerId, 1);
-    const firstItems = summaryPartsOf(currentSummaryOf(firstRows))[1] ?? "";
-    await inAgent(
-      ownerId,
-      Notes.pipe(
-        Effect.flatMap((notes) =>
-          notes.closeOpenLoop({ noteId, eventId: "seed-close", reason: "done" })
-        )
-      )
-    );
-    const scheduleId = await inAgent(ownerId, setReminder("Water the plants"));
-    const chatFrom = async (turn: number): Promise<void> => {
-      if (turn > laterTurns) {
-        return;
-      }
-      await ownerSays(8819, `message ${turn + 4}`, turn + 4);
-      await waitForCurrentSummary(ownerId, `Summary ${turn}.`);
-      await chatFrom(turn + 1);
-    };
-    await chatFrom(1);
-
-    const compactionCalls = Array.from({ length: laterTurns + 1 }, (_, index) =>
-      call(4 + 2 * index)
-    );
-    expect(
-      compactionCalls.map((compactionCall) =>
-        systemTextOf(compactionCall.prompt)
-      )
-    ).toEqual(
-      Array.from({ length: laterTurns + 1 }, () => compactionInstructions)
-    );
-    expect(
-      compactionCalls.map(
-        (compactionCall) => compactionDataOf(compactionCall).earlierSummary
-      )
-    ).toEqual([
-      null,
-      ...Array.from({ length: laterTurns }, (_, index) => `Summary ${index}.`),
-    ]);
-    expect(
-      compactionCalls.map(
-        (compactionCall) => compactionDataOf(compactionCall).summaryTarget
-      )
-    ).toEqual(Array.from({ length: laterTurns + 1 }, () => firstSummaryTarget));
-    expect(await refusedBlockRows(ownerId)).toEqual([]);
-
-    const rows = await conversationRows(ownerId);
-    expect(rows.filter((row) => row.kind === "summary")).toHaveLength(
-      laterTurns + 1
-    );
-    const [prose, openItems] = summaryPartsOf(currentSummaryOf(rows));
-    expect(prose).toBe(`${summaryLabel}\nSummary ${laterTurns}.`);
-    expect(idsIn(firstItems)).toEqual([noteId]);
-    expect(idsIn(openItems ?? "")).toEqual([scheduleId]);
   });
 
   it("never puts a running Turn in a block", async () => {

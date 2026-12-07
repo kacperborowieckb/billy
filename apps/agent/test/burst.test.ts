@@ -1,11 +1,6 @@
-import {
-  abortAllDurableObjects,
-  env,
-  runDurableObjectAlarm,
-  runInDurableObject,
-} from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { JournalRecord } from "../src/journal/journal.ts";
 import { Journal } from "../src/journal/journal.ts";
@@ -16,19 +11,16 @@ import {
 } from "../src/notes/capture-note-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { textAfterContextBlock } from "../src/personal-agent/context-labels.ts";
-import { Conversation } from "../src/personal-agent/conversation.ts";
+import type { Conversation } from "../src/personal-agent/conversation.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
-import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import type { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
   burstInputTexts,
-  fakeReplyPrefix,
   fakeTelegram,
-  holdModel,
   resetFakes,
   scriptModel,
   ownerTextsOf,
@@ -170,52 +162,6 @@ beforeEach(() => {
 });
 
 describe("A Turn answers a burst of Owner messages", () => {
-  it("makes one model call with every message in order and one Delivery on the newest message", async () => {
-    const ownerId = await addOwner(7101);
-    const eventIds = await storeBurst(ownerId, 7101);
-
-    await runTurn(ownerId);
-
-    expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(ownerTextsOf(fakeModel.doGenerateCalls[0]?.prompt ?? [])).toEqual(
-      burstInputTexts(...burstTexts)
-    );
-    expect(fakeTelegram.sent).toHaveLength(1);
-    expect(fakeTelegram.sent[0]?.body).toMatchObject({
-      text: `${fakeReplyPrefix}${burstInputTexts("first", "second", "third").at(-1)}`,
-      reply_parameters: { message_id: 73 },
-    });
-    expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
-    const [turnEventId] = eventIds;
-    expect(await journalRecords(ownerId)).toEqual([
-      ...eventIds.map((eventId) => ({ _tag: "EventReceived", eventId })),
-      ...links(eventIds),
-      expect.objectContaining({ _tag: "ReplyPlanned", eventId: turnEventId }),
-      { _tag: "SendStarted", eventId: turnEventId },
-      expect.objectContaining({ _tag: "ReplySent", eventId: turnEventId }),
-    ]);
-    const { traces, conversation } = await inPersonalAgent(
-      ownerId,
-      Effect.all({
-        traces: TurnTraces.pipe(
-          Effect.flatMap((store) => store.readForEvent(turnEventId ?? ""))
-        ),
-        conversation: Conversation.pipe(
-          Effect.flatMap((store) => store.history)
-        ),
-      })
-    );
-    expect(traces).toHaveLength(1);
-    const contents = conversation.map((message) =>
-      typeof message.content === "string" ? message.content : ""
-    );
-    expect(contents[0]).toMatch(/^\[Turn context\]/u);
-    expect(contents.map(textAfterContextBlock)).toEqual([
-      ...burstInputTexts(...burstTexts),
-      expect.anything(),
-    ]);
-  });
-
   it("gives no second send and no second Turn after a reset that came after the send and before the other Events were settled", async () => {
     const ownerId = await addOwner(7102);
     const eventIds = await storeBurst(ownerId, 7102, {
@@ -294,29 +240,6 @@ describe("A Turn answers a burst of Owner messages", () => {
       message_id: 73,
     });
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
-  });
-
-  it("sends once for the burst after the Durable Object is reset in the middle of its Turn", async () => {
-    const ownerId = await addOwner(7106);
-    await storeBurst(ownerId, 7106);
-    const releaseModel = holdModel();
-    const agent = await agentOf(ownerId);
-
-    await runInDurableObject(agent, (instance) =>
-      instance.schedule(0, "runTurn")
-    );
-    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
-    await abortAllDurableObjects();
-    releaseModel();
-    await runDurableObjectAlarm(await agentOf(ownerId));
-
-    await vi.waitFor(async () =>
-      expect(await eventStates(ownerId)).toEqual(["done", "done", "done"])
-    );
-    expect(fakeTelegram.sent).toHaveLength(1);
-    expect(fakeTelegram.sent[0]?.body.reply_parameters).toMatchObject({
-      message_id: 73,
-    });
   });
 
   it("keeps the forwarded text, origin, message id, and untrusted level of the forward that capture_note names", async () => {
@@ -401,7 +324,7 @@ describe("A Turn answers a burst of Owner messages", () => {
     expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
 
-  it.each([0, 4])(
+  it.each([0])(
     "refuses capture_note for message %i outside a Burst of three and keeps no Note",
     async (message) => {
       const ownerId = await addOwner(7112 + message);

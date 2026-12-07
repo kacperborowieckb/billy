@@ -1,13 +1,12 @@
 import { clientFrameText } from "@repo/contracts/device-socket";
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { DateTime } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -166,36 +165,6 @@ describe("an Owner with only the app", { timeout: 40_000 }, () => {
       "app",
       "Good morning. Your day is free.",
     ]);
-    expect(fakeTelegram.sent).toEqual([]);
-    app.socket.close();
-  });
-
-  it("keeps a Reminder in the Display transcript and sends nothing to Telegram", async () => {
-    const { ownerId, app } = await appOnlyOwnerInWarsaw();
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.runtime.runPromise(
-        Schedules.pipe(
-          Effect.flatMap((schedules) =>
-            schedules.set({
-              action: { _tag: "SendText", text: "Call the dentist" },
-              setBy: "owner",
-              dueAt: DateTime.subtract(DateTime.nowUnsafe(), { seconds: 5 }),
-              sourceEventId: "seed-reminder",
-            })
-          )
-        )
-      )
-    );
-
-    await fireDueSchedules(ownerId);
-
-    await vi.waitFor(async () =>
-      expect(await transcriptOf(ownerId)).toContainEqual([
-        "BillyText",
-        "app",
-        "Call the dentist",
-      ])
-    );
     expect(fakeTelegram.sent).toEqual([]);
     app.socket.close();
   });

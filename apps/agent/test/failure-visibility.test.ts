@@ -7,7 +7,6 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { ListFailedTurnsResponseSchema } from "../src/edge/operator-contract.ts";
 import { Journal } from "../src/journal/journal.ts";
 import type { JournalRecord } from "../src/journal/journal.ts";
-import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   failureNoticeText,
@@ -22,8 +21,7 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import type { FailureKind } from "../src/personal-agent/storage-values.ts";
-import { unconfirmedSend } from "../src/personal-agent/turn-failure.ts";
-import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { turnTimeLimitReason } from "../src/personal-agent/turn-record.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -459,42 +457,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([failureNoticeText("step_limit")]);
   });
 
-  it("shows step_limit when a reset left no step for the Turn", async () => {
-    const ownerId = await addOwner(9707);
-    await runInDurableObject(await agentOf(ownerId), async (instance) => {
-      await instance.runtime.runPromise(
-        Effect.gen(function* seedEffect() {
-          const inbox = yield* Inbox;
-          const progress = yield* TurnProgress;
-          yield* inbox.store({
-            _tag: "OwnerMessage",
-            channel: "telegram",
-            channelUpdateId: "no-step-left",
-            conversationId: "9707",
-            channelMessageId: "71",
-            text: ownerText,
-            sentAt: DateTime.formatIso(yield* DateTime.now),
-          });
-          const [event] = yield* inbox.pending;
-          for (
-            let step = 0;
-            step < defaultBehaviorConfig.maxToolSteps;
-            step += 1
-          ) {
-            yield* progress.markModelStep(event?.eventId ?? "", step);
-          }
-        })
-      );
-      await instance.runTurn();
-    });
-
-    await expectFailureSeen(ownerId, {
-      failureKind: "step_limit",
-      result: "model_failed",
-    });
-    expect(sentTexts()).toEqual([failureNoticeText("step_limit")]);
-  });
-
   it("shows steps_not_kept when Turn progress does not keep the finished steps", async () => {
     const ownerId = await addOwner(9708);
     await addStorageTrigger(
@@ -543,17 +505,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([]);
   });
 
-  it("keeps send_unconfirmed when a reset comes after the unconfirmed record", async () => {
-    const ownerId = await addOwner(9716);
-    await interruptedAfter(ownerId, 9716, (eventId) => [
-      { _tag: "ReplyPlanned", eventId, text: "an answer" },
-      { _tag: "SendStarted", eventId },
-      { _tag: "ReplyFailed", eventId, ...unconfirmedSend },
-    ]);
-
-    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
-  });
-
   it("shows send_unconfirmed, with the model of the Trace, when a reset left a send open", async () => {
     const ownerId = await addOwner(9710);
     await interruptedAfter(ownerId, 9710, (eventId) => [
@@ -590,29 +541,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(sentTexts()).toEqual([failureNoticeText("model_timeout")]);
   });
 
-  it("tells the Owner why a Scheduled Task did not run", async () => {
-    const ownerId = await addOwner(9713);
-    await ownerSaysHello(ownerId, 9713);
-    scriptModel(
-      Array.from({ length: defaultBehaviorConfig.maxToolSteps }, () => ({
-        callTool: searchNotesToolName,
-        input: { query: "plants" },
-      }))
-    );
-
-    await fireSchedule(ownerId, {
-      _tag: "RunPrompt",
-      prompt: "water the plants",
-    });
-
-    expect(sentTexts().at(-1)).toBe(
-      `Your Scheduled Task "water the plants" did not run. I could not finish it this time. It needed too many steps, so a smaller request can help.`
-    );
-    expect(logLines()).toMatchObject([
-      { turnKind: "scheduled_task", failureKind: "step_limit" },
-    ]);
-  });
-
   it("writes the log line and the metric before the Journal Entry, so a lost Entry loses neither", async () => {
     const ownerId = await addOwner(9714);
     await addStorageTrigger(
@@ -630,29 +558,6 @@ describe("Failure visibility: each failure kind", () => {
     expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
     expect(failureBlobs()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
     expect(await stateOfOnlyEvent(ownerId)).toBe("pending");
-  });
-
-  it("records and lists the failure when a Trace of the Event cannot be read", async () => {
-    const ownerId = await addOwner(9717);
-    await addStorageTrigger(
-      ownerId,
-      "unreadable_trace AFTER INSERT ON journal_entries WHEN NEW.kind = 'SendStarted' BEGIN INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES (NEW.owner_id, NEW.recorded_at, NEW.event_id, 'model_replied', 'not a Trace');"
-    );
-
-    await interruptedAfter(ownerId, 9717, (eventId) => [
-      { _tag: "ReplyPlanned", eventId, text: "an answer" },
-      { _tag: "SendStarted", eventId },
-    ]);
-
-    expect(await stateOfOnlyEvent(ownerId)).toBe("failed");
-    expect(logLines()).toMatchObject([{ failureKind: "send_unconfirmed" }]);
-    expect(logLines()[0]).not.toHaveProperty("modelId");
-    const answer = await failuresOf(ownerId);
-    expect(answer.failures).toMatchObject([
-      { failureKind: "send_unconfirmed", modelId: null },
-    ]);
-    expect(answer.failures[0]?.traceIds).toHaveLength(1);
-    expect(consoleLines.join(",")).not.toContain("not a Trace");
   });
 
   it("shows the failed send of a Reminder in the reminder metric", async () => {

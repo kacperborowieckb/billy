@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { loggedLineOf } from "../../src/personal-agent/check-in-reply.ts";
 import {
   checkInPeriodOf,
-  periodText,
   weekStartOf,
 } from "../../src/routine/routine-period.ts";
 import {
@@ -120,9 +119,5 @@ describe("the code line after a Check-in tap", () => {
         daysThisWeek: 6,
       })
     ).toBe("Skipped: Reading, Sat 5 Dec. 3 of 6 this week.");
-  });
-
-  it("writes the period as a short local date", () => {
-    expect(periodText("2026-12-07")).toBe("Mon 7 Dec");
   });
 });

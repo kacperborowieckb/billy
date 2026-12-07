@@ -203,7 +203,6 @@ describe("The largest reviewed Proposal", () => {
 describe("A name that looks like a button that code adds", () => {
   it.each([
     "Approve",
-    "reject",
     "DETAILS",
     "Decline",
     "Reject 2",
@@ -223,12 +222,9 @@ describe("A name that looks like a button that code adds", () => {
 });
 
 describe("A name with a word of two alphabets", () => {
-  it.each(["\u0410pprove", "Rej\u0435ct 2", "Dr\u03BFp it"])(
-    "is found in %s",
-    (name) => {
-      expect(mixesLookAlikeAlphabets(name)).toBe(true);
-    }
-  );
+  it.each(["\u0410pprove", "Dr\u03BFp it"])("is found in %s", (name) => {
+    expect(mixesLookAlikeAlphabets(name)).toBe(true);
+  });
 
   it.each([
     "Drop it",

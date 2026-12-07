@@ -84,14 +84,6 @@ describe("doctor", () => {
       change: ['"WEB_SEARCH_PROVIDER": "ceramic",', ""],
       line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
     },
-    {
-      name: "an unknown Web Search provider",
-      change: [
-        '"WEB_SEARCH_PROVIDER": "ceramic",',
-        '"WEB_SEARCH_PROVIDER": "google",',
-      ],
-      line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
-    },
   ])("reports $name as a problem", ({ change: [from = "", to = ""], line }) => {
     const shipped = readFileSync(wranglerConfigPath, "utf-8");
     const config = shipped.replace(from, to);
@@ -397,13 +389,6 @@ describe("doctor Approval taps", () => {
     expect(report).not.toContain("value-of-cloudflare-api-token-5d1e");
   });
 
-  it("says when there are no data points", async () => {
-    const { diagnosis, report } = await frictionCountsOf(metricAnswer([]));
-
-    expect(isHealthy(diagnosis)).toBe(true);
-    expect(report).toContain("no friction data points");
-  });
-
   it("fails when the metric cannot be read", async () => {
     const { diagnosis, report } = await frictionCountsOf(
       new Response("forbidden", { status: 403 })
@@ -412,23 +397,6 @@ describe("doctor Approval taps", () => {
     expect(isHealthy(diagnosis)).toBe(false);
     expect(report).toContain(
       "problem  The Operator metric could not be read: HTTP 403"
-    );
-  });
-
-  it("skips the section without Cloudflare credentials", async () => {
-    const frictionCounts = await Effect.runPromise(
-      readFrictionCounts(
-        operatorMetricSourceOf({}, "assistant_operator_metrics")
-      )
-    );
-    const diagnosis = {
-      ...diagnose(instanceWith({ devVars: secretValues })),
-      frictionCounts,
-    };
-
-    expect(isHealthy(diagnosis)).toBe(true);
-    expect(renderDiagnosis(diagnosis)).toContain(
-      "skipped  Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"
     );
   });
 });

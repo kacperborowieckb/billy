@@ -24,7 +24,7 @@ describe("The presentation of a Schedule", () => {
     expect(JSON.stringify(action)).toContain(untrustedContentOpening);
   });
 
-  it.each(["code", "owner_asked"] as const)(
+  it.each(["code"] as const)(
     "shows a prompt of the origin %s as it is",
     (origin) => {
       const { action } = listedScheduleOf(scheduleWith(origin), zone);

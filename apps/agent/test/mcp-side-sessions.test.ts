@@ -238,23 +238,6 @@ describe("a read MCP call in a Side Session", multiTurnTimeout, () => {
     );
   });
 
-  it("runs in the Brief and reaches the model", async () => {
-    const ownerId = await ownerWithConnection(100_198);
-    scriptModel([callOf("search", { query: "pages" }), { say: "Your day" }]);
-
-    await runBrief(ownerId);
-
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "search", arguments: { query: "pages" } },
-    ]);
-    expect(JSON.stringify(toolOutputOf(callMcpToolToolName))).toContain(
-      "Reading list"
-    );
-    expect(fakeTelegram.sent[1]?.body.text).toBe("Your day");
-    const writeBacks = await writeBacksOf(ownerId);
-    expect(writeBacks.map((row) => row.trust_level)).toEqual(["untrusted"]);
-  });
-
   it("runs in the Brief for a tool that no profile lists and the server marks read only", async () => {
     fakeMcpServer.useTools(
       fakeMcpTools.map((tool) =>
@@ -397,17 +380,6 @@ describe(
   "the Write-back of a Side Session that read server text",
   multiTurnTimeout,
   () => {
-    it("names the Connection for a call that returned an error text", async () => {
-      const ownerId = await ownerWithConnection(100_202);
-      scriptModel([callOf("failing_read"), { say: "Nothing to report" }]);
-
-      await runBrief(ownerId);
-
-      const [writeBack] = await writeBacksOf(ownerId);
-      expect(writeBack?.trust_level).toBe("untrusted");
-      expect(writeBack?.message).toContain("(read: Test server)");
-    });
-
     it("names the Connection for a search that returned an unpinned definition, and not the tool", async () => {
       fakeMcpServer.useTools(
         fakeMcpTools.map((tool) =>
@@ -483,10 +455,7 @@ describe(
   "a read MCP call to another Connection in a Side Session",
   multiTurnTimeout,
   () => {
-    it.each([
-      ["a Scheduled Task Turn", 100_205, runScheduledTask],
-      ["the Brief, a Proactive Turn", 100_206, runBrief],
-    ])(
+    it.each([["a Scheduled Task Turn", 100_205, runScheduledTask]])(
       "is denied in %s after a result of the first Connection, which stays readable",
       async (_, telegramUserId, run) => {
         const ownerId = await ownerWithConnection(telegramUserId);

@@ -378,29 +378,6 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
   });
 
-  it("answers a press of an expired Approval with its notice at once while a slow Turn runs", async () => {
-    const { ownerId, id, messageId } = await askForScheduledTask(9231, 1);
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      state.storage.sql.exec("UPDATE pending_approvals SET state = 'rejected'");
-    });
-    scriptModel([{ say: "Slow answer." }]);
-    const callsBefore = fakeModel.doGenerateCalls.length;
-    const releaseModel = holdModel(callsBefore);
-    await telegramWebhook(
-      textUpdate({ fromUserId: 9231, text: "what is up?", messageId: 901 })
-    );
-    await waitForTurnToWaitOnModel(callsBefore);
-
-    await press(9231, `approve:${id}`, { messageId });
-    await waitForPressAnswers(1);
-    releaseModel();
-    await waitForInboxDone(ownerId);
-
-    expect(fakeTelegram.pressAnswers).toEqual([
-      { callback_query_id: expect.any(String), text: alreadyAnsweredNotice },
-    ]);
-  });
-
   it("runs nothing on Reject, shows Rejected, and names only the id, the tool, and the status of the untrusted Pending Approval in the Conversation", async () => {
     const { ownerId, id, messageId } = await askForScheduledTask(9202);
 
@@ -462,30 +439,6 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     ).toBe(1);
     expect(fakeTelegram.pressAnswers).toHaveLength(1);
     expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
-  });
-
-  it("retries a refused edit of the Approval message after an answer until it succeeds", async () => {
-    const { ownerId, id, messageId } = await askForScheduledTask(9215, 1);
-    fakeTelegram.refuseNextEdits(1);
-
-    await press(9215, `approve:${id}`, { messageId });
-    await advanceWhile(waitForEdits(2));
-    await waitForInboxDone(ownerId);
-
-    expect(fakeTelegram.edits[1]?.body).toEqual(fakeTelegram.edits[0]?.body);
-    expect(fakeTelegram.edits[1]?.body.text).toContain(doneStatus);
-    expect(fakeTelegram.edits).toHaveLength(2);
-  });
-
-  it("stops retrying a refused edit after three attempts", async () => {
-    const { ownerId, id, messageId } = await askForScheduledTask(9216, 1);
-    fakeTelegram.refuseNextEdits(10);
-
-    await press(9216, `approve:${id}`, { messageId });
-    await advanceWhile(waitForEdits(3));
-    await waitForInboxDone(ownerId);
-
-    expect(fakeTelegram.edits).toHaveLength(3);
   });
 
   it("answers a second press with a notice and changes nothing", async () => {

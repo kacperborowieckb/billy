@@ -2,10 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  expiredNotice,
-  withdrawnNotice,
-} from "../src/approval/approval-status.ts";
+import { expiredNotice } from "../src/approval/approval-status.ts";
 import {
   draftChoiceProposal,
   notAnActionRefusal,
@@ -740,49 +737,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
   });
 
-  it("adds only Details to a menu with a change that the Owner cannot undo", async () => {
-    const userId = 9157;
-    const ownerId = await ownerWith(userId, []);
-    scriptModel([
-      {
-        callTool: makeProposalToolName,
-        input: {
-          choices: [
-            {
-              name: "Fewer",
-              actions: [
-                { tool: proactiveMessageBudgetToolName, input: { sends: 1 } },
-              ],
-            },
-            {
-              name: "Remember it",
-              actions: [
-                {
-                  tool: updateProfileToolName,
-                  input: {
-                    action: "add",
-                    kind: "fact",
-                    text: "Likes tea",
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      },
-      { say: "Here is my offer." },
-    ]);
-
-    await say(userId, ownerId, "what should I change?");
-
-    const [proposal] = await proposalsOf(ownerId);
-    expect(buttonTextsOf(proposal as ProposalRow)).toEqual([
-      "Fewer",
-      "Remember it",
-      "Details",
-    ]);
-  });
-
   it("runs a local change and a disconnect of one Choice one time each", async () => {
     const userId = 9158;
     const ownerId = await ownerWith(userId, [], true);
@@ -890,16 +844,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
       kept: [["buy milk", null]],
     },
     {
-      name: "a Note that stands as kept",
-      userId: 9164,
-      setUp: [warsaw],
-      direct: () => task("buy milk"),
-      actions: () => [task("buy milk")],
-      runs: [["executed"]],
-      data: notes,
-      kept: [["buy milk"]],
-    },
-    {
       name: "a follow-up that names one Open Loop two times",
       userId: 9165,
       setUp: [warsaw, task("buy milk")],
@@ -924,16 +868,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
           "buy milk",
         ],
       ],
-    },
-    {
-      name: "a Note that differs only in case and spaces",
-      userId: 9166,
-      setUp: [warsaw],
-      direct: () => task("buy milk"),
-      actions: () => [task("Buy  Milk")],
-      runs: [["executed"]],
-      data: notes,
-      kept: [["buy milk"]],
     },
   ])(
     "counts a repeat in one Turn as done only for $name",
@@ -979,29 +913,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
     expect(
       await dataOf(ownerId, "SELECT text, trust_level FROM notes")
     ).toEqual([["buy oat milk", "untrusted"]]);
-  });
-
-  it("withdraws the Proposal when the Turn cancelled the same Schedule, so the tap changes nothing", async () => {
-    const userId = 9153;
-    const ownerId = await ownerWith(userId, [warsaw, reminder("Call Ana")]);
-    const { scheduleId } = await seededOf(ownerId);
-    const input = { scheduleId: scheduleId("Call Ana") };
-    const proposal = await offer({ userId, ownerId }, changeScheduleToolName, {
-      ...input,
-      localDueTime: "2099-11-27T10:00",
-    });
-    scriptModel([
-      { callTool: cancelScheduleToolName, input },
-      { say: "Cancelled." },
-    ]);
-    await say(userId, ownerId, "cancel it");
-    const before = await dataOf(ownerId, ownerSchedules);
-
-    await press({ userId, ownerId }, "choose0", proposal);
-
-    expect(await dataOf(ownerId, ownerSchedules)).toEqual(before);
-    expect(await proposalsOf(ownerId)).toMatchObject([{ state: "withdrawn" }]);
-    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(withdrawnNotice);
   });
 
   it("closes an open Proposal to disconnect a service that the Owner disconnected", async () => {

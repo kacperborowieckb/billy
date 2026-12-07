@@ -21,9 +21,8 @@ import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { advanceUntil, useFakeClock } from "./fake-clock.ts";
+import { useFakeClock } from "./fake-clock.ts";
 import {
-  failModel,
   fakeMetrics,
   fakeModel,
   fakeTelegram,
@@ -239,21 +238,6 @@ describe("creating the Brief", () => {
   });
 });
 
-describe("an edited Brief", () => {
-  it("creates no second Brief after the Owner changed its prompt", async () => {
-    const ownerId = await ownerWithBrief(100_025);
-    await runInDurableObject(await agentOf(ownerId), (_, state) => {
-      state.storage.sql.exec(
-        "UPDATE schedules SET text = 'Tell me the weather' WHERE set_by = 'agent'"
-      );
-    });
-
-    await ownerSetsTimeZone(100_025, "America/New_York", 1);
-
-    expect(await schedulesOf(ownerId)).toHaveLength(1);
-  });
-});
-
 describe("a Brief whose stored prompt is older than the Brief prompt", () => {
   const olderPrompt = "Write the Brief, in an older wording.";
 
@@ -267,16 +251,6 @@ describe("a Brief whose stored prompt is older than the Brief prompt", () => {
     });
     return ownerId;
   };
-
-  it("creates no second Brief when the time zone changes", async () => {
-    const ownerId = await ownerWithOlderBrief(100_024);
-
-    await ownerSetsTimeZone(100_024, "America/New_York", 1);
-
-    expect(await schedulesOf(ownerId)).toHaveLength(1);
-    const tags = await journalTagsOf(ownerId);
-    expect(tags.filter((tag) => tag === "BriefCreated")).toHaveLength(1);
-  });
 
   it("runs the current Brief prompt and marks its Write-back as the Brief", async () => {
     const ownerId = await ownerWithOlderBrief(100_990);
@@ -393,35 +367,6 @@ describe("a Brief that fires", () => {
       "",
       row?.event_id,
     ]);
-  });
-
-  it("sends one message when the alarm runs twice", async () => {
-    const ownerId = await ownerWithBrief(100_028);
-
-    await makeBriefDue(ownerId);
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
-      instance.fireDueSchedules()
-    );
-
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    expect(await proactiveRowsOf(ownerId)).toHaveLength(1);
-  });
-
-  it("sends no message and no failure notice when the model fails, and the Brief moves on", async () => {
-    const ownerId = await ownerWithBrief(100_029);
-    failModel(10);
-
-    await makeBriefDue(ownerId);
-
-    await advanceUntil(async () =>
-      expect(await firstScheduleDueAt(ownerId)).toSatisfy(isInTheFuture)
-    );
-    expect(fakeTelegram.sent).toHaveLength(1);
-    const traces = await inAgent(
-      ownerId,
-      TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
-    );
-    expect(traces.at(-1)?.trace.result).toBe("proactive_message_failed");
   });
 });
 

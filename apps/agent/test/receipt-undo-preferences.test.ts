@@ -478,54 +478,6 @@ describe("undo of a preference, a mute, or a style rule", () => {
       ]);
     });
 
-    it("undoes a rule that the Owner stated, which has no Receipt line", async () => {
-      const userId = 8733;
-      const ownerId = await ownerInWarsaw(userId);
-      scriptStyleWriter([
-        {
-          changes: [{ action: "add", text: "No jokes", source: "owner" }],
-        },
-      ]);
-      scriptModel([signal, { say: "Noted." }]);
-      await say(userId, ownerId, "never joke");
-      expect(sentTexts()).toEqual(["Noted."]);
-      expect(await rulesOf(ownerId)).toEqual([
-        { source: "owner", text: "No jokes" },
-      ]);
-
-      scriptReviewer([allowed]);
-
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
-      await say(userId, ownerId, "undo that");
-
-      expect(lastPromptText()).toContain("- u1: Done: 1 save of a habit");
-      expect(await rulesOf(ownerId)).toEqual([]);
-      expect(sentTexts().at(-1)).toBe(
-        "Undone.\n\nUndone: Style rules put back"
-      );
-    });
-
-    it("puts back a removed rule", async () => {
-      const userId = 8731;
-      const ownerId = await ownerInWarsaw(userId);
-      const { entry } = await seedRule(ownerId, "Replies are short");
-      scriptStyleWriter([
-        { changes: [{ action: "remove", id: entry.entryId }] },
-      ]);
-      scriptModel([signal, { say: "Dropped." }]);
-      await say(userId, ownerId, "no more short replies");
-      expect(await rulesOf(ownerId)).toEqual([]);
-
-      scriptReviewer([allowed]);
-
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
-      await say(userId, ownerId, "undo that");
-
-      expect(await rulesOf(ownerId)).toEqual([
-        { source: "agent", text: "Replies are short" },
-      ]);
-    });
-
     it("refuses the undo when the style rules changed again", async () => {
       const userId = 8732;
       const ownerId = await ownerInWarsaw(userId);

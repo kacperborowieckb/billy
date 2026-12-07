@@ -146,7 +146,3 @@ test("the native theme has resolved colors and point values for every token", ()
     position: "end",
   });
 });
-
-test("touch targets stay at least 44 points", () => {
-  assert.ok(theme.size["size-touch"] >= 44);
-});

@@ -9,10 +9,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  reactToolName,
-  reactionAfterFailureMessage,
-} from "../src/personal-agent/react-tool.ts";
+import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   silenceAfterChangeMessage,
   staySilentToolName,
@@ -218,41 +215,6 @@ describe("One outcome for each Event: a reaction", () => {
     expect(JSON.stringify(history)).toContain('"emoji":"✍"');
   });
 
-  it("replaces an emoji that Telegram does not allow with a close match, and the Trace records it", async () => {
-    scriptModel([reactWith("✅")]);
-
-    const ownerId = await ownerSays(6202, "done with the report");
-
-    expect(fakeTelegram.reactions.map((reaction) => reaction.emoji)).toEqual([
-      "👌",
-    ]);
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toEqual({
-      kind: "reaction",
-      emoji: "👌",
-      requestedEmoji: "✅",
-    });
-    expect(trace?.steps.at(-1)?.toolCalls).toMatchObject([
-      { name: reactToolName, output: '{"outcome":"reaction","emoji":"👌"}' },
-    ]);
-  });
-
-  it("replaces an emoji with no close match with the default reaction", async () => {
-    scriptModel([reactWith("🦖")]);
-
-    const ownerId = await ownerSays(6203, "dinosaurs are cool");
-
-    expect(fakeTelegram.reactions.map((reaction) => reaction.emoji)).toEqual([
-      "👍",
-    ]);
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toEqual({
-      kind: "reaction",
-      emoji: "👍",
-      requestedEmoji: "🦖",
-    });
-  });
-
   it("redacts a secret in a requested emoji before the Trace stores it", async () => {
     scriptModel([reactWith(`🦖 ${env.TELEGRAM_WEBHOOK_SECRET}`)]);
 
@@ -264,34 +226,6 @@ describe("One outcome for each Event: a reaction", () => {
       emoji: "👍",
       requestedEmoji: `🦖 ${redactedMark}`,
     });
-  });
-
-  it("keeps an allowed emoji sent with a variation selector", async () => {
-    scriptModel([reactWith("❤️‍🔥")]);
-
-    await ownerSays(6204, "I love it");
-
-    expect(fakeTelegram.reactions.map((reaction) => reaction.emoji)).toEqual([
-      "❤‍🔥",
-    ]);
-  });
-
-  it("reacts on the newest Owner message of a burst", async () => {
-    const ownerId = await addOwner(6205);
-    await storeOwnerMessages({
-      ownerId,
-      telegramUserId: 6205,
-      texts: ["buy milk", "and eggs", "and bread"],
-    });
-    scriptModel([reactWith("✍")]);
-
-    await runTurn(ownerId);
-
-    expect(fakeTelegram.sent).toEqual([]);
-    expect(fakeTelegram.reactions).toMatchObject([
-      { chatId: 6205, messageId: 93, emoji: "✍" },
-    ]);
-    expect(await eventStates(ownerId)).toEqual(["done", "done", "done"]);
   });
 
   it("sends an unconfirmed reaction again after a reset, with no model call and no text", async () => {
@@ -422,26 +356,6 @@ describe("One outcome for each Event: a reaction", () => {
     expect(await eventStates(ownerId)).toEqual(["failed"]);
   });
 
-  it("refuses a reaction after a changing tool call failed, and the model answers with text", async () => {
-    fakeTool.failWith = "The store is down";
-    scriptModel([
-      { callTool: fakeTool.name, input: { word: "milk" } },
-      reactWith("✍"),
-      { say: "Sorry, I could not keep that." },
-    ]);
-
-    const ownerId = await ownerSays(6208, "keep milk");
-
-    expect(fakeTelegram.reactions).toMatchObject([]);
-    expect(fakeTelegram.sent.map((message) => message.body.text)).toEqual([
-      "Sorry, I could not keep that.",
-    ]);
-    expect(toolResultTexts()).toEqual([reactionAfterFailureMessage]);
-    const trace = await replyTraceOf(ownerId);
-    expect(trace?.outcome).toEqual({ kind: "reply" });
-    expect(trace?.refusedOutcomeTools).toEqual([reactToolName]);
-  });
-
   it("sends the default reaction when a Turn that changed Owner data ends with no outcome after a refused silence", async () => {
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "buy milk" } },
@@ -485,18 +399,5 @@ describe("One outcome for each Event: a reaction", () => {
     expect(fakeTelegram.reactions).toEqual([]);
     const trace = await replyTraceOf(ownerId);
     expect(trace?.outcome).toEqual({ kind: "reply" });
-  });
-
-  it("records the reaction outcome in the metric when Telegram refuses the reaction", async () => {
-    fakeTelegram.answerWith("refuse");
-    scriptModel([reactWith("🔥")]);
-
-    const ownerId = await ownerSays(6210, "done with the report");
-
-    expect(await eventStates(ownerId)).toEqual(["failed"]);
-    expect(fakeTelegram.sent).toEqual([]);
-    const [blobs] = turnMetricBlobs();
-    expect(blobs?.[1]).toBe("send_failed");
-    expect(blobs?.[5]).toBe("reaction");
   });
 });

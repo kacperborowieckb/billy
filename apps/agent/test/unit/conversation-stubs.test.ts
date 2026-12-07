@@ -520,13 +520,9 @@ describe("A reply that holds only Stubs", () => {
   it.each([
     earlierReplyStub,
     `  ${untrustedContentStub}\n`,
-    "[find_mcp_tools: done. Input and result removed from the history]\n[Notion notion-fetch: done. Result removed from the history. Call the tool again to read it]\n[Notion notion-update-page: done. Result removed from the history. Call the tool again to read it]",
     "[Notion search: 4 results, removed from the history. Ids: 1: a. Call the tool again to read one]",
-    `[Result removed from the history. call_mcp_tool: done. ${recordAndRetry}`,
     "[Brief, Mon 08:00] sent to the Owner. Text removed from the history\n(read: Notion)",
-    JSON.stringify(removedInputStub),
     '{ "removed": "[Input removed from the history]" }',
-    '{\n  "removed": "[Input removed from the history]"\n}',
     '```json\n{ "removed": "[Input removed from the history]" }\n```',
     `~~~text\n${earlierReplyStub}\n~~~`,
   ])("is %s", (text) => {

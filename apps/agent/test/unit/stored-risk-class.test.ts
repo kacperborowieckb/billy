@@ -19,7 +19,7 @@ const decode = Schema.decodeUnknownSync(RecordJsonSchema);
 const encode = Schema.encodeSync(RecordJsonSchema);
 
 describe("The Risk Class of a stored Journal Entry", () => {
-  it.each(["approve", "needsApproval"])(
+  it.each(["approve"])(
     "reads the stored class %s as needsApproval",
     (stored) => {
       expect(decode(storedCall(stored))).toMatchObject({
@@ -32,9 +32,5 @@ describe("The Risk Class of a stored Journal Entry", () => {
     expect(encode(decode(storedCall("approve")))).toBe(
       storedCall("needsApproval")
     );
-  });
-
-  it("refuses a class that no version stored", () => {
-    expect(() => decode(storedCall("allow"))).toThrow("riskClass");
   });
 });

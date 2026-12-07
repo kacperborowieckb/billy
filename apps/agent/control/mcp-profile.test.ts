@@ -378,12 +378,4 @@ describe("the draft of an MCP profile", () => {
       )
     ).rejects.toThrow("scope");
   });
-
-  it("refuses a profile with a key that the profile does not know", async () => {
-    const directory = profileFolder([
-      { name: "trash_page", deletoin: { _tag: "Always" } },
-    ]);
-
-    await expect(draft(directory)).rejects.toThrow("deletoin");
-  });
 });

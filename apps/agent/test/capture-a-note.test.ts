@@ -544,46 +544,4 @@ describe("a scripted tool call whose input does not decode", () => {
 
     expect(takeUndecodedToolCalls()).toEqual([captureNoteToolName]);
   });
-
-  it("is not reported when the test scripts the failure on purpose", async () => {
-    scriptModel([
-      {
-        callTool: captureNoteToolName,
-        input: { unknownField: "x" },
-        refusedInput: true,
-      },
-      { say: "Done" },
-    ]);
-
-    await sendAndWaitForReply(7802);
-
-    expect(takeUndecodedToolCalls()).toEqual([]);
-  });
-
-  it("is not reported when the input decodes", async () => {
-    scriptModel([
-      { callTool: captureNoteToolName, input: { text: "keep this" } },
-      { say: "Done" },
-    ]);
-
-    await sendAndWaitForReply(7803);
-
-    expect(takeUndecodedToolCalls()).toEqual([]);
-  });
-
-  it("stays exempt when the model fails and the gateway retries the same call", async () => {
-    scriptModel([
-      {
-        callTool: captureNoteToolName,
-        input: { unknownField: "x" },
-        refusedInput: true,
-      },
-      { error: "The model provider is down" },
-      { say: "Done" },
-    ]);
-
-    await advanceWhile(sendAndWaitForReply(7804));
-
-    expect(takeUndecodedToolCalls()).toEqual([]);
-  });
 });

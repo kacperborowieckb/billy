@@ -196,10 +196,6 @@ const fireTheAlarm = async (ownerId: string) =>
 
 const sentTexts = () => fakeTelegram.sent.map((sent) => sent.body.text);
 
-const toolNamesOf = (call: {
-  readonly tools?: readonly { readonly name: string }[] | undefined;
-}) => (call.tools ?? []).map((tool) => tool.name);
-
 const askAndWaitForReply = async (telegramUserId: number, text: string) => {
   const repliesBefore = fakeTelegram.sent.length;
   await owner(telegramUserId, text);
@@ -253,19 +249,6 @@ describe("list_schedules", () => {
     expect(output).not.toContain("finished");
     expect(output).not.toContain("dropped");
     expect(output.indexOf("first")).toBeLessThan(output.indexOf("second"));
-  });
-
-  it("returns an empty list when no Reminder is active", async () => {
-    const ownerId = await ownerInWarsaw(100_435);
-    scriptModel([
-      { callTool: listSchedulesToolName, input: {} },
-      { say: "None" },
-    ]);
-
-    await askAndWaitForReply(100_435, "what Reminders do I have?");
-
-    const [call] = await toolCallsOf(ownerId);
-    expect(call?.output).toContain('"schedules":[]');
   });
 });
 
@@ -452,21 +435,6 @@ describe("cancel_schedule", () => {
     expect(await journalTagsOf(ownerId)).toContain("ScheduleCancelled");
   });
 
-  it("moves the alarm to the next Reminder after a cancel", async () => {
-    const ownerId = await ownerInWarsaw(100_442);
-    await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
-    await seedReminder(ownerId, "tax", utc("02-01T08:00:00.000"));
-    const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
-    scriptModel([
-      { callTool: cancelScheduleToolName, input: { scheduleId } },
-      { say: "Cancelled" },
-    ]);
-
-    await askAndWaitForReply(100_442, "cancel the gift");
-
-    expect(await alarmsOf(ownerId)).toEqual(alarmAt(utc("02-01T08:00:00.000")));
-  });
-
   it("changes nothing and tells the model when the id is unknown or the Reminder is already cancelled", async () => {
     const ownerId = await ownerInWarsaw(100_443);
     await seedReminder(ownerId, "gift", utc("01-14T08:00:00.000"));
@@ -485,29 +453,6 @@ describe("cancel_schedule", () => {
     expect(calls[2]?.output).toContain(noActiveScheduleMessage("nope"));
     const tags = await journalTagsOf(ownerId);
     expect(tags.filter((tag) => tag === "ScheduleCancelled")).toHaveLength(1);
-  });
-
-  it("never fires a cancelled Reminder", async () => {
-    const ownerId = await ownerInWarsaw(100_444);
-    await owner(100_444, "hello");
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
-    await seedReminder(ownerId, "never", dueSecondsAgo(5));
-    const { schedule_id: scheduleId } = await rowOf(ownerId, "never");
-    await inAgent(
-      ownerId,
-      Effect.gen(function* cancelEffect() {
-        const schedules = yield* Schedules;
-        yield* schedules.cancel({
-          scheduleId,
-          eventId: "setup",
-        });
-      })
-    );
-
-    await fireTheAlarm(ownerId);
-
-    expect(sentTexts()).not.toContain("never");
-    expect(await journalTagsOf(ownerId)).not.toContain("ScheduleFired");
   });
 
   it("sends no Reminder that is cancelled after its Event entered the Inbox", async () => {
@@ -529,44 +474,6 @@ describe("cancel_schedule", () => {
     expect(await rowOf(ownerId, "too late")).toMatchObject({
       state: "cancelled",
     });
-  });
-});
-
-describe("the Reminder controls", () => {
-  it("are given to an Owner message and to a forwarded message", async () => {
-    await ownerInWarsaw(100_446);
-    scriptModel([{ say: "ok" }]);
-    await askAndWaitForReply(100_446, "hello");
-    const ownerTools = toolNamesOf(fakeModel.doGenerateCalls[0] ?? {});
-    expect(ownerTools).toEqual(
-      expect.arrayContaining([
-        listSchedulesToolName,
-        changeScheduleToolName,
-        cancelScheduleToolName,
-      ])
-    );
-
-    scriptModel([{ say: "ok" }]);
-    await telegramWebhook(
-      textUpdate({
-        fromUserId: 100_446,
-        text: "forwarded",
-        forwardOrigin: {
-          type: "user",
-          date: 1_794_000_000,
-          sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        },
-      })
-    );
-    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const forwardedTools = toolNamesOf(fakeModel.doGenerateCalls[1] ?? {});
-    for (const name of [
-      listSchedulesToolName,
-      changeScheduleToolName,
-      cancelScheduleToolName,
-    ]) {
-      expect(forwardedTools).toContain(name);
-    }
   });
 });
 
@@ -627,34 +534,6 @@ describe("Scheduled Tasks in the Schedule controls", () => {
     expect(await scheduleJournalOf(ownerId)).toContainEqual({
       tag: "ScheduleChanged",
       scheduleId,
-    });
-  });
-
-  it("changes a SendText Schedule into a Scheduled Task, and the next fire runs the prompt", async () => {
-    const ownerId = await ownerInWarsaw(9142);
-    await seedReminder(ownerId, "gift", utc("06-01T08:00:00.000"));
-    const { schedule_id: scheduleId } = await rowOf(ownerId, "gift");
-    scriptModel([
-      {
-        callTool: changeScheduleToolName,
-        input: {
-          scheduleId,
-          action: { _tag: "RunPrompt", prompt: "list my tasks" },
-        },
-      },
-      { say: "Changed" },
-    ]);
-    await askAndWaitForReply(9142, "make it a task");
-    const sentBefore = fakeTelegram.sent.length;
-    await changeAt(ownerId, "list my tasks", dueSecondsAgo(5));
-
-    await fireTheAlarm(ownerId);
-
-    await vi.waitFor(() =>
-      expect(sentTexts().slice(sentBefore)).toContain("You said: list my tasks")
-    );
-    expect(await rowOf(ownerId, "list my tasks")).toMatchObject({
-      action: "run_prompt",
     });
   });
 

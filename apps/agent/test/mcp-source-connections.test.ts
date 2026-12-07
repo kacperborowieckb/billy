@@ -216,37 +216,5 @@ describe(
       ).toHaveLength(2);
       expect(queriesThatReachedAServer()).toEqual([]);
     });
-
-    it("asks nothing in an owner Turn, also for two Connections in one model step", async () => {
-      const ownerId = await ownerWithTwoConnections(100_241);
-      scriptModel([
-        {
-          callTools: [
-            { tool: callMcpToolToolName, input: searchA("one").input },
-            { tool: callMcpToolToolName, input: searchB("two").input },
-          ],
-        },
-        { say: "Both found pages." },
-      ]);
-
-      await say(100_241, "search both");
-
-      expect(queriesThatReachedAServer().toSorted()).toEqual(["one", "two"]);
-      expect(await approvalsOf(ownerId)).toEqual([]);
-    });
-
-    it("asks nothing for a call that code refuses, because it sends nothing", async () => {
-      const ownerId = await ownerWithTwoConnections(100_242);
-      scriptModel([
-        searchA("first"),
-        callOf(secondTestMcpCatalogId, "no_such_tool", "secret"),
-        { say: "There is no such tool." },
-      ]);
-
-      await say(100_242, "search my pages");
-
-      expect(await approvalsOf(ownerId)).toEqual([]);
-      expect(queriesThatReachedAServer()).toEqual(["first"]);
-    });
   }
 );

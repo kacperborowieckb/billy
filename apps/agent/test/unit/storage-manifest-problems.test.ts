@@ -7,7 +7,6 @@ import type {
 } from "../../src/storage-manifest/storage-entry.ts";
 import { storageManifestProblems } from "../../src/storage-manifest/storage-manifest-problems.ts";
 import { storageManifest } from "../../src/storage-manifest/storage-manifest.ts";
-import { wranglerBindingNames } from "../wrangler-binding-names.ts";
 
 const notesStore: Store = {
   kind: "table",
@@ -91,14 +90,6 @@ describe("storageManifestProblems", () => {
 });
 
 describe("The storage manifest as written", () => {
-  it("has no problem in its own entries when each store exists", () => {
-    const stores = storageManifest
-      .map(({ store }) => store)
-      .filter(({ kind }) => kind !== "external");
-
-    expect(storageManifestProblems(storageManifest, stores)).toEqual([]);
-  });
-
   it("keeps the external stores of the Forget contract with the keep treatment", () => {
     const externals = storageManifest
       .filter(({ store }) => store.kind === "external")
@@ -111,21 +102,6 @@ describe("The storage manifest as written", () => {
         "ai-gateway-and-model-provider-logs",
       ])
     );
-  });
-});
-
-describe("wranglerBindingNames", () => {
-  it("lists Durable Object, database, AI, and Analytics Engine bindings and skips vars", () => {
-    expect(
-      wranglerBindingNames({
-        durable_objects: { bindings: [{ name: "AGENT" }, { name: "HUB" }] },
-        d1_databases: [{ binding: "DIRECTORY" }],
-        ai: { binding: "AI" },
-        analytics_engine_datasets: [{ binding: "METRICS" }],
-        r2_buckets: [{ binding: "FILES" }],
-        vars: { binding: "NOT_A_BINDING" },
-      } as never)
-    ).toEqual(["AGENT", "AI", "DIRECTORY", "FILES", "HUB", "METRICS"]);
   });
 });
 

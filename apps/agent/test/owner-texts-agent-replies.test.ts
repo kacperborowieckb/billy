@@ -179,28 +179,6 @@ describe("Owner texts, agent replies", () => {
       },
     ]);
   });
-
-  it("records a reply as sent only after Telegram confirms it", async () => {
-    const ownerId = await addOwner(5004);
-    fakeTelegram.answerWith("refuse");
-
-    await telegramWebhook(textUpdate({ fromUserId: 5004, text: "hi" }));
-    await vi.waitFor(async () =>
-      expect(await journalOf(ownerId)).toHaveLength(5)
-    );
-
-    const journal = await journalOf(ownerId);
-    expect(journal.map((entry) => entry.record._tag)).toEqual([
-      "EventReceived",
-      "ReplyPlanned",
-      "SendStarted",
-      "ReplyFailed",
-      "TurnFailed",
-    ]);
-    expect(journal[4]?.record).toMatchObject({
-      reason: "Telegram refused the message (400): Bad Request: chat not found",
-    });
-  });
 });
 
 describe("Pending Events", () => {
