@@ -69,13 +69,10 @@ const listConflictReason = ({ base, ours, theirs }) => {
 };
 
 const mergeList = (versions, where) => {
-  const { base, ours, theirs } = versions;
-  if (
-    sameJson(ours, theirs) ||
-    sameJson(theirs, base) ||
-    sameJson(ours, base)
-  ) {
-    return mergeValue(versions, where);
+  const { ours, theirs } = versions;
+  const agreedValue = mergeValue(versions, where);
+  if (!isConflict(agreedValue)) {
+    return agreedValue;
   }
   const reason = listConflictReason(versions);
   if (reason !== undefined) {
@@ -259,40 +256,42 @@ const readText = (path) => readFileSync(path, "utf-8");
 
 const withFinalNewline = (text) => (text.endsWith("\n") ? text : `${text}\n`);
 
-const wholeFileConflict = ({ oursPath, theirsPath }) =>
-  conflictBlock(
-    withFinalNewline(readText(oursPath)),
-    withFinalNewline(readText(theirsPath))
-  );
+const wholeFileConflict = ({ ours, theirs }) =>
+  conflictBlock(withFinalNewline(ours), withFinalNewline(theirs));
 
 const reportConflict = (reason) => {
   process.stderr.write(`Catalog merge conflict: ${reason}\n`);
   process.exitCode = 1;
 };
 
-const mergeCatalogFiles = ({ basePath, oursPath, theirsPath }) => {
+const mergeCatalogTexts = ({ base, ours, theirs }) => {
   const merged = mergeCatalogs({
-    base: JSON.parse(readText(basePath)),
-    ours: JSON.parse(readText(oursPath)),
-    theirs: JSON.parse(readText(theirsPath)),
+    base: JSON.parse(base),
+    ours: JSON.parse(ours),
+    theirs: JSON.parse(theirs),
   });
   const conflicts = conflictsIn(merged);
-  writeFileSync(
-    oursPath,
+  const text =
     conflicts.length === 0
       ? formatCatalog(merged)
-      : `${renderJsonWithConflicts(merged, "")}\n`
-  );
-  for (const { reason } of conflicts) {
-    reportConflict(reason);
-  }
+      : `${renderJsonWithConflicts(merged, "")}\n`;
+  return { conflicts, text };
 };
 
-const runAsGitMergeDriver = (files) => {
+const runAsGitMergeDriver = ({ basePath, oursPath, theirsPath }) => {
+  const texts = {
+    base: readText(basePath),
+    ours: readText(oursPath),
+    theirs: readText(theirsPath),
+  };
   try {
-    mergeCatalogFiles(files);
+    const { conflicts, text } = mergeCatalogTexts(texts);
+    writeFileSync(oursPath, text);
+    for (const { reason } of conflicts) {
+      reportConflict(reason);
+    }
   } catch (error) {
-    writeFileSync(files.oursPath, wholeFileConflict(files));
+    writeFileSync(oursPath, wholeFileConflict(texts));
     reportConflict(
       `The catalog merge failed, so the file holds both sides: ${error}`
     );

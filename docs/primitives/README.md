@@ -6,7 +6,7 @@ For each primitive, record `id`, `purpose`, `roots`, and `docs`. Use a unique st
 
 Write `purpose` as a list of strings, with one sentence in each string. Then two changes to different rules of one primitive do not edit the same line.
 
-A Git merge driver (`tools/merge-catalog.mjs`) merges `catalog.json` by primitive and by list item. Two changes that add different sentences, roots, or docs to one primitive merge with no conflict. `pnpm install` sets the driver. Run it once in a clone.
+A Git merge driver (`tools/merge-catalog.mjs`) merges `catalog.json` by primitive and by list item. Two changes that add different sentences, roots, or docs to one primitive merge with no conflict, unless a case in the list below applies. `pnpm install` sets the driver. Run it once in a clone.
 
 The driver stops with a conflict in these cases:
 

@@ -21,6 +21,7 @@ const isolatedGitEnvironment = {
   ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
+  GIT_ATTR_NOSYSTEM: "1",
   CATALOG_MERGE_DRIVER: driverPath,
   CATALOG_MERGE_NODE: process.execPath,
 };
