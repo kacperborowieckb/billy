@@ -40,7 +40,33 @@ const insertAfterItsPredecessor = (merged, { item, theirs }) => {
   return [...merged.slice(0, position), item, ...merged.slice(position)];
 };
 
-const hasRepeatedItem = (list) => new Set(list).size !== list.length;
+const quoted = (items) =>
+  [...new Set(items)].map((item) => JSON.stringify(item)).join(", ");
+
+const repeatedItems = (list) =>
+  list.filter((item, index) => list.indexOf(item) !== index);
+
+const movedItems = (side, base) => {
+  const keptBaseItems = side.filter((item) => base.includes(item));
+  return keptBaseItems.filter((item, index) => base[index] !== item);
+};
+
+const listConflictReason = ({ base, ours, theirs }) => {
+  const repeated = [base, ours, theirs].flatMap(repeatedItems);
+  if (repeated.length > 0) {
+    return `repeats these items: ${quoted(repeated)}`;
+  }
+  const changed = base.filter(
+    (item) => !(ours.includes(item) && theirs.includes(item))
+  );
+  if (changed.length > 0) {
+    return `one side removed or edited these items: ${quoted(changed)}`;
+  }
+  const moved = [...movedItems(ours, base), ...movedItems(theirs, base)];
+  if (moved.length > 0) {
+    return `one side moved these items: ${quoted(moved)}`;
+  }
+};
 
 const mergeList = (versions, where) => {
   const { base, ours, theirs } = versions;
@@ -51,22 +77,12 @@ const mergeList = (versions, where) => {
   ) {
     return mergeValue(versions, where);
   }
-  if ([base, ours, theirs].some(hasRepeatedItem)) {
+  const reason = listConflictReason(versions);
+  if (reason !== undefined) {
     return conflict({
       ours,
       theirs,
-      reason: `Both sides changed ${where}, and it repeats an item`,
-    });
-  }
-  const changedItems = base.filter(
-    (item) => !(ours.includes(item) && theirs.includes(item))
-  );
-  if (changedItems.length > 0) {
-    const quotedItems = changedItems.map((item) => JSON.stringify(item));
-    return conflict({
-      ours,
-      theirs,
-      reason: `Both sides changed ${where}, and one side removed or edited these items: ${quotedItems.join(", ")}`,
+      reason: `Both sides changed ${where}, and ${reason}`,
     });
   }
   let merged = ours;
@@ -133,12 +149,18 @@ export const mergeCatalogs = ({ base, ours, theirs }) => ({
   }),
 });
 
-const conflictsIn = (catalog) =>
-  catalog.primitives.flatMap((primitive) =>
-    isConflict(primitive)
-      ? [primitive]
-      : Object.values(primitive).filter(isConflict)
-  );
+const isPlainObject = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const conflictsIn = (value) => {
+  if (isConflict(value)) {
+    return [value];
+  }
+  if (Array.isArray(value) || isPlainObject(value)) {
+    return Object.values(value).flatMap(conflictsIn);
+  }
+  return [];
+};
 
 const formatCatalog = (catalog) =>
   execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
@@ -149,9 +171,6 @@ const formatCatalog = (catalog) =>
 
 const conflictBlock = (oursText, theirsText) =>
   `<<<<<<< ours\n${oursText}=======\n${theirsText}>>>>>>> theirs\n`;
-
-const isPlainObject = (value) =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const entriesOf = (value) =>
   Array.isArray(value)

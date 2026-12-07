@@ -171,7 +171,24 @@ test("a rebase with a repeated item in a list that both sides changed marks that
 
   assert.match(
     result.stderr,
-    /Catalog merge conflict: Both sides changed purpose of channel, and it repeats an item/u
+    /Catalog merge conflict: Both sides changed purpose of channel, and repeats these items: "Sends messages."/u
+  );
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
+test("a rebase with a list that one side reordered and the other side extended marks that list", (context) => {
+  const feature = [channel(["Logs.", "Sends messages."])];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages.", "Logs."])],
+    feature,
+    main: [channel(["Sends messages.", "Logs.", "Retries."])],
+  });
+
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed purpose of channel, and one side moved these items: "Logs."/u
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);

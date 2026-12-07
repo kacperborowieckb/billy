@@ -6,7 +6,18 @@ For each primitive, record `id`, `purpose`, `roots`, and `docs`. Use a unique st
 
 Write `purpose` as a list of strings, with one sentence in each string. Then two changes to different rules of one primitive do not edit the same line.
 
-A Git merge driver (`tools/merge-catalog.mjs`, set by `pnpm install`) merges `catalog.json` by primitive and by list item, so two changes that add different sentences, roots, or docs to one primitive merge with no conflict. It stops with a conflict when both sides change one list and either side removes or edits an item, when both sides change one list that repeats an item, and when one side removes a primitive that the other side changed. The driver merges all other primitives and fields. For each conflict, it names the primitive. For a conflict in a field, it also names the field and the changed list items. In the file, it puts `ours` and `theirs` conflict markers around the full value of each side, and then exits with a conflict. In a rebase, `ours` is the branch that you rebase onto. When the driver fails for a different reason, it puts the two full files between conflict markers. `tools/merge-catalog.test.mjs` checks this with real rebases. Run `pnpm install` once in a clone to set the driver.
+A Git merge driver (`tools/merge-catalog.mjs`) merges `catalog.json` by primitive and by list item. Two changes that add different sentences, roots, or docs to one primitive merge with no conflict. `pnpm install` sets the driver. Run it once in a clone.
+
+The driver stops with a conflict in these cases:
+
+- Both sides change one list, and one side removes, edits, or moves an item.
+- Both sides change one list, and a version of the list repeats an item.
+- Both sides change one field that is not a list of strings.
+- One side removes a primitive, and the other side changes it.
+
+On a conflict, the driver still merges all other primitives and fields. For each conflict, it names the primitive. For a field, it also names the field, and for a list, the items. In the file, it puts `ours` and `theirs` conflict markers around the full value of each side. In a rebase, `ours` is the branch that you rebase onto.
+
+When the driver fails for a different reason, it puts the two full files between conflict markers. `tools/merge-catalog.test.mjs` checks this behavior with real rebases.
 
 Every workspace with a `package.json` must be covered by at least one primitive's roots. A root can name the workspace itself or an implementation path within it. Split entries when the code has distinct interfaces worth finding separately. Do not create a package for each entry.
 
