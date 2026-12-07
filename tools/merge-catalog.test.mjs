@@ -22,6 +22,7 @@ const isolatedGitEnvironment = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   CATALOG_MERGE_DRIVER: driverPath,
+  CATALOG_MERGE_NODE: process.execPath,
 };
 
 const createRepository = (context) => {
@@ -38,10 +39,12 @@ const createRepository = (context) => {
   git("init", "--quiet", "--initial-branch=main");
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.com");
+  git("config", "core.excludesFile", "/dev/null");
+  git("config", "core.attributesFile", "/dev/null");
   git(
     "config",
     "merge.catalog.driver",
-    'node "$CATALOG_MERGE_DRIVER" %O %A %B'
+    '"$CATALOG_MERGE_NODE" "$CATALOG_MERGE_DRIVER" %O %A %B'
   );
   writeFileSync(
     nodePath.join(repository, ".gitattributes"),
@@ -72,12 +75,6 @@ const rebaseFeatureOntoMain = (context, { base, feature, main }) => {
   return { ...repository, result: runGit(["rebase", "main", "feature"]) };
 };
 
-const keepSide = (text, side) =>
-  text.replaceAll(
-    /^<{7} ours\n(?<ours>[^]*?)^={7}\n(?<theirs>[^]*?)^>{7} theirs\n/gmu,
-    (...captures) => captures.at(-1)[side]
-  );
-
 const conflictBlockCount = (text) => text.match(/^<{7} ours$/gmu)?.length ?? 0;
 
 const keepSides = (text, sides) => {
@@ -91,6 +88,12 @@ const keepSides = (text, sides) => {
     }
   );
 };
+
+const keepSide = (text, side) =>
+  keepSides(
+    text,
+    Array.from({ length: conflictBlockCount(text) }, () => side)
+  );
 
 const everySideChoice = (blockCount) =>
   Array.from({ length: 2 ** blockCount }, (_, choice) =>

@@ -195,6 +195,47 @@ const segmentsOf = (entries) => {
   return segments;
 };
 
+const renderEntry = ({ key, value }, { indent, separator, renderValue }) =>
+  `${indent}${key}${renderValue(value, indent)}${separator}\n`;
+
+const renderConflictSide = (conflicts, side, layout) => {
+  const { indent, hasFixedBefore, hasFixedAfter, renderValue } = layout;
+  const kept = conflicts
+    .map(({ key, value }) => ({ key, value: value[side] }))
+    .filter((entry) => entry.value !== undefined);
+  if (kept.length === 0) {
+    return "";
+  }
+  const leadingSeparator =
+    hasFixedBefore && !hasFixedAfter ? `${indent},\n` : "";
+  const renderedEntries = kept.map((entry, index) =>
+    renderEntry(entry, {
+      indent,
+      renderValue,
+      separator: index < kept.length - 1 || hasFixedAfter ? "," : "",
+    })
+  );
+  return `${leadingSeparator}${renderedEntries.join("")}`;
+};
+
+const renderSegment = (segments, index, { indent, renderValue }) => {
+  const segment = segments[index];
+  const hasFixedBefore = segments.slice(0, index).some((other) => other.fixed);
+  const hasFixedAfter = segments.slice(index + 1).some((other) => other.fixed);
+  if (segment.fixed) {
+    return renderEntry(segment.fixed, {
+      indent,
+      renderValue,
+      separator: hasFixedAfter ? "," : "",
+    });
+  }
+  const layout = { hasFixedAfter, hasFixedBefore, indent, renderValue };
+  return conflictBlock(
+    renderConflictSide(segment.conflicts, "ours", layout),
+    renderConflictSide(segment.conflicts, "theirs", layout)
+  );
+};
+
 const renderJsonWithConflicts = (value, indent) => {
   if (!(Array.isArray(value) || isPlainObject(value))) {
     return JSON.stringify(value);
@@ -204,39 +245,13 @@ const renderJsonWithConflicts = (value, indent) => {
   if (entries.length === 0) {
     return `${open}${close}`;
   }
-  const innerIndent = `${indent}  `;
-  const renderEntry = ({ key, value: item }, separator) =>
-    `${innerIndent}${key}${renderJsonWithConflicts(item, innerIndent)}${separator}\n`;
   const segments = segmentsOf(entries);
-  const lines = segments.map((segment, index) => {
-    const hasFixedBefore = segments
-      .slice(0, index)
-      .some((other) => other.fixed);
-    const hasFixedAfter = segments
-      .slice(index + 1)
-      .some((other) => other.fixed);
-    if (segment.fixed) {
-      return renderEntry(segment.fixed, hasFixedAfter ? "," : "");
-    }
-    const renderSide = (side) => {
-      const kept = segment.conflicts
-        .map(({ key, value: item }) => ({ key, value: item[side] }))
-        .filter((entry) => entry.value !== undefined);
-      if (kept.length === 0) {
-        return "";
-      }
-      const leadingSeparator =
-        hasFixedBefore && !hasFixedAfter ? `${innerIndent},\n` : "";
-      const renderedEntries = kept.map((entry, keptIndex) =>
-        renderEntry(
-          entry,
-          keptIndex < kept.length - 1 || hasFixedAfter ? "," : ""
-        )
-      );
-      return `${leadingSeparator}${renderedEntries.join("")}`;
-    };
-    return conflictBlock(renderSide("ours"), renderSide("theirs"));
-  });
+  const lines = segments.map((_segment, index) =>
+    renderSegment(segments, index, {
+      indent: `${indent}  `,
+      renderValue: renderJsonWithConflicts,
+    })
+  );
   return `${open}\n${lines.join("")}${indent}${close}`;
 };
 
