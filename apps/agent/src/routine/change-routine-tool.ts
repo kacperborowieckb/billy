@@ -33,6 +33,7 @@ import {
   routineCardOf,
   routineCodeCardOf,
 } from "./routine-card.ts";
+import { replacesEveryWrittenLabel } from "./routine-labels.ts";
 import {
   entrySourceOf,
   entryValuesFoundIn,
@@ -93,7 +94,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     const { toolCallId } = call;
     const { routine, alreadySet } = yield* routines.setUp({
       ...target,
-      trustLevel: sourceTrustOf(call),
+      trustLevel: sourceTrustOf(call, target),
       sourceEventId: eventId,
     });
     if (!alreadySet) {
@@ -275,7 +276,8 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       expectedVersion: target.routine.version,
       change: target.change,
       timeZone: target.timeZone,
-      trustLevel: sourceTrustOf(call),
+      trustLevel: sourceTrustOf(call, target),
+      replacesEveryWrittenLabel: replacesEveryWrittenLabel(target),
       sourceEventId: eventId,
     });
     switch (changed._tag) {
@@ -309,7 +311,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     const set = yield* routines.setState({
       routineId: target.routine.routineId,
       expectedVersion: target.routine.version,
-      trustLevel: sourceTrustOf(call),
+      trustLevel: sourceTrustOf(call, target),
       sourceEventId: eventId,
       next:
         target.op === "hold"

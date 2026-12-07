@@ -40,6 +40,7 @@ export interface RoutineChangeRequest {
   readonly change: RoutineChange;
   readonly timeZone: DateTime.TimeZone.Named;
   readonly trustLevel: TrustLevel;
+  readonly replacesEveryWrittenLabel?: boolean;
   readonly sourceEventId: string;
 }
 
@@ -91,17 +92,23 @@ interface NextVersion {
   readonly target: WeeklyTarget | undefined;
   readonly coachingLevel: CoachingLevel | undefined;
   readonly trustLevel: TrustLevel;
+  readonly replacesEveryWrittenLabel?: boolean;
   readonly sourceEventId: string;
   readonly nowText: string;
 }
 
 const trustAfterChange = (
   routine: StoredRoutine,
-  trustLevel: TrustLevel
-): TrustLevel =>
-  routine.trustLevel === "untrusted" || trustLevel === "untrusted"
+  trustLevel: TrustLevel,
+  replacesEveryWrittenLabel: boolean
+): TrustLevel => {
+  if (replacesEveryWrittenLabel) {
+    return trustLevel;
+  }
+  return routine.trustLevel === "untrusted" || trustLevel === "untrusted"
     ? "untrusted"
     : "owner";
+};
 
 const isSameTarget = (current: WeeklyTarget, next: TargetChange) =>
   current.perWeek === next.perWeek && current.field === next.field;
@@ -175,6 +182,7 @@ export const makeRoutineChanges = ({
     target,
     coachingLevel,
     trustLevel,
+    replacesEveryWrittenLabel,
     sourceEventId,
     nowText,
   }: NextVersion) {
@@ -196,7 +204,11 @@ export const makeRoutineChanges = ({
       .update(routines)
       .set({
         currentVersion: version,
-        trustLevel: trustAfterChange(routine, trustLevel),
+        trustLevel: trustAfterChange(
+          routine,
+          trustLevel,
+          replacesEveryWrittenLabel === true
+        ),
         changedAt: nowText,
       })
       .where(eq(routines.routineId, routine.routineId));
@@ -273,6 +285,7 @@ export const makeRoutineChanges = ({
         request.change.coachingLevel
       ),
       trustLevel: request.trustLevel,
+      replacesEveryWrittenLabel: request.replacesEveryWrittenLabel === true,
       sourceEventId: request.sourceEventId,
       nowText,
     });

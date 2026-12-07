@@ -179,7 +179,7 @@ const clockTimeFound = (value: string, words: string) => {
 const escapedForPattern = (text: string) =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
-const textFound = (value: string, words: string) => {
+export const textFoundInWords = (value: string, words: string) => {
   const text = lowered(value).trim();
   return (
     text !== "" &&
@@ -209,7 +209,7 @@ const plainValueFound = (
   }
   return field.type === "time"
     ? clockTimeFound(value, words)
-    : textFound(value, words);
+    : textFoundInWords(value, words);
 };
 
 const fieldOf = (fields: readonly TrackerField[], key: string) =>

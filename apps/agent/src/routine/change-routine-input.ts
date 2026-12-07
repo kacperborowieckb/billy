@@ -209,6 +209,7 @@ const resolveSetUp = Effect.fnUntraced(function* resolveSetUp(
   return {
     op: "set_up",
     name: setUp.name,
+    writtenFields: setUp.fields ?? [],
     checkIn: {
       time: setUp.checkInTime,
       rhythm: rhythmOfInput(

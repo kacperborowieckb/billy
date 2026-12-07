@@ -33,7 +33,9 @@ export const ownerWordsCheckOf = <Input>(
 });
 
 export const ownerWordsOfDecision = (decision: GateDecision) =>
-  decision._tag === "RunMarkedUntrusted" && decision.ownerWords !== undefined
+  (decision._tag === "RunMarkedUntrusted" ||
+    decision._tag === "RunInOwnerWords") &&
+  decision.ownerWords !== undefined
     ? { ownerWords: decision.ownerWords }
     : {};
 
