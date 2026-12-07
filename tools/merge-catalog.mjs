@@ -124,11 +124,12 @@ const formatCatalog = (catalog) =>
 
 const readCatalog = (path) => JSON.parse(readFileSync(path, "utf-8"));
 
-const writeTextMergeWithMarkers = ({ basePath, oursPath, theirsPath }) => {
+const mergeTextWithMarkers = ({ basePath, oursPath, theirsPath }) => {
   const textMerge = spawnSync(
     "git",
     [
       "merge-file",
+      "--stdout",
       "-L",
       "ours",
       "-L",
@@ -145,6 +146,24 @@ const writeTextMergeWithMarkers = ({ basePath, oursPath, theirsPath }) => {
   if (textMerge.error || textMerge.status === gitMergeFileFailed) {
     throw textMerge.error ?? new Error(textMerge.stderr);
   }
+  return { hasMarkers: textMerge.status > 0, text: textMerge.stdout };
+};
+
+const wholeFileConflict = ({ oursPath, theirsPath }) =>
+  [
+    "<<<<<<< ours\n",
+    readFileSync(oursPath, "utf-8"),
+    "=======\n",
+    readFileSync(theirsPath, "utf-8"),
+    ">>>>>>> theirs\n",
+  ].join("");
+
+const writeConflictWithBothSides = (files) => {
+  const textMerge = mergeTextWithMarkers(files);
+  writeFileSync(
+    files.oursPath,
+    textMerge.hasMarkers ? textMerge.text : wholeFileConflict(files)
+  );
 };
 
 const runAsGitMergeDriver = (files) => {
@@ -160,9 +179,9 @@ const runAsGitMergeDriver = (files) => {
     const reason =
       error instanceof MergeConflictError
         ? error.message
-        : `The catalog merge failed, so Git merged the text: ${error}`;
+        : `The catalog merge failed: ${error}`;
     process.stderr.write(`Catalog merge conflict: ${reason}\n`);
-    writeTextMergeWithMarkers(files);
+    writeConflictWithBothSides(files);
     process.exitCode = 1;
   }
 };
