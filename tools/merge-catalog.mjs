@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const catalogPath = "docs/primitives/catalog.json";
 
-class MergeConflictError extends Error {
-  name = "MergeConflictError";
-}
+const conflictMark = Symbol("conflict");
+
+const conflict = ({ ours, theirs, reason }) => ({
+  [conflictMark]: true,
+  ours,
+  reason,
+  theirs,
+});
+
+const isConflict = (value) => value?.[conflictMark] === true;
 
 const sameJson = (left, right) =>
   JSON.stringify(left) === JSON.stringify(right);
@@ -20,7 +27,7 @@ const mergeValue = ({ base, ours, theirs }, where) => {
   if (sameJson(ours, base)) {
     return theirs;
   }
-  throw new MergeConflictError(`Both sides changed ${where}`);
+  return conflict({ ours, theirs, reason: `Both sides changed ${where}` });
 };
 
 const insertAfterItsPredecessor = (merged, { item, theirs }) => {
@@ -47,9 +54,11 @@ const mergeList = (versions, where) => {
   );
   if (changedItems.length > 0) {
     const quotedItems = changedItems.map((item) => JSON.stringify(item));
-    throw new MergeConflictError(
-      `Both sides changed ${where}, and one side removed or edited these items: ${quotedItems.join(", ")}`
-    );
+    return conflict({
+      ours,
+      theirs,
+      reason: `Both sides changed ${where}, and one side removed or edited these items: ${quotedItems.join(", ")}`,
+    });
   }
   let merged = ours;
   const addedByTheirs = theirs.filter((item) => !ours.includes(item));
@@ -115,74 +124,102 @@ export const mergeCatalogs = ({ base, ours, theirs }) => ({
   }),
 });
 
-const formatCatalog = (catalog) =>
+const conflictsIn = (catalog) =>
+  catalog.primitives.flatMap((primitive) =>
+    isConflict(primitive)
+      ? [primitive]
+      : Object.values(primitive).filter(isConflict)
+  );
+
+const conflictPlaceholder = (index) => `@@catalog-conflict-${index}`;
+
+const conflictPlaceholderLine =
+  /^(?<indent> *)(?<key>"[^"\n]+": )?"@@catalog-conflict-(?<index>\d+)"(?<comma>,?)\n/gmu;
+
+const formatCatalog = (catalog, conflicts) =>
   execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
     cwd: repository,
     encoding: "utf-8",
-    input: JSON.stringify(catalog, null, 2),
+    input: JSON.stringify(
+      catalog,
+      (_key, value) =>
+        isConflict(value)
+          ? conflictPlaceholder(conflicts.indexOf(value))
+          : value,
+      2
+    ),
   });
 
-const readCatalog = (path) => JSON.parse(readFileSync(path, "utf-8"));
-
-const mergeTextWithMarkers = ({ basePath, oursPath, theirsPath }) => {
-  const textMerge = spawnSync(
-    "git",
-    [
-      "merge-file",
-      "--stdout",
-      "-L",
-      "ours",
-      "-L",
-      "base",
-      "-L",
-      "theirs",
-      oursPath,
-      basePath,
-      theirsPath,
-    ],
-    { encoding: "utf-8" }
-  );
-  const gitMergeFileFailed = 255;
-  if (textMerge.error || textMerge.status === gitMergeFileFailed) {
-    throw textMerge.error ?? new Error(textMerge.stderr);
+const renderSide = ({ indent, key = "", value, comma }) => {
+  if (value === undefined) {
+    return "";
   }
-  return { hasMarkers: textMerge.status > 0, text: textMerge.stdout };
+  const json = JSON.stringify(value, null, 2).replaceAll("\n", `\n${indent}`);
+  return `${indent}${key}${json}${comma}\n`;
 };
+
+const renderConflictMarkers = (formattedCatalog, conflicts) => {
+  const rendered = formattedCatalog.replaceAll(
+    conflictPlaceholderLine,
+    (_line, ...captures) => {
+      const { indent, key, index, comma } = captures.at(-1);
+      const { ours, theirs } = conflicts[Number(index)];
+      return [
+        "<<<<<<< ours\n",
+        renderSide({ indent, key, value: ours, comma }),
+        "=======\n",
+        renderSide({ indent, key, value: theirs, comma }),
+        ">>>>>>> theirs\n",
+      ].join("");
+    }
+  );
+  assert.ok(
+    !rendered.includes(conflictPlaceholder("")),
+    "A conflict is not on a line of its own"
+  );
+  return rendered;
+};
+
+const readText = (path) => readFileSync(path, "utf-8");
+
+const withFinalNewline = (text) => (text.endsWith("\n") ? text : `${text}\n`);
 
 const wholeFileConflict = ({ oursPath, theirsPath }) =>
   [
     "<<<<<<< ours\n",
-    readFileSync(oursPath, "utf-8"),
+    withFinalNewline(readText(oursPath)),
     "=======\n",
-    readFileSync(theirsPath, "utf-8"),
+    withFinalNewline(readText(theirsPath)),
     ">>>>>>> theirs\n",
   ].join("");
 
-const writeConflictWithBothSides = (files) => {
-  const textMerge = mergeTextWithMarkers(files);
-  writeFileSync(
-    files.oursPath,
-    textMerge.hasMarkers ? textMerge.text : wholeFileConflict(files)
-  );
+const reportConflict = (reason) => {
+  process.stderr.write(`Catalog merge conflict: ${reason}\n`);
+  process.exitCode = 1;
+};
+
+const mergeCatalogFiles = ({ basePath, oursPath, theirsPath }) => {
+  const merged = mergeCatalogs({
+    base: JSON.parse(readText(basePath)),
+    ours: JSON.parse(readText(oursPath)),
+    theirs: JSON.parse(readText(theirsPath)),
+  });
+  const conflicts = conflictsIn(merged);
+  const formatted = formatCatalog(merged, conflicts);
+  writeFileSync(oursPath, renderConflictMarkers(formatted, conflicts));
+  for (const { reason } of conflicts) {
+    reportConflict(reason);
+  }
 };
 
 const runAsGitMergeDriver = (files) => {
-  const { basePath, oursPath, theirsPath } = files;
   try {
-    const merged = mergeCatalogs({
-      base: readCatalog(basePath),
-      ours: readCatalog(oursPath),
-      theirs: readCatalog(theirsPath),
-    });
-    writeFileSync(oursPath, formatCatalog(merged));
+    mergeCatalogFiles(files);
   } catch (error) {
-    const reason =
-      error instanceof MergeConflictError
-        ? error.message
-        : `The catalog merge failed: ${error}`;
-    process.stderr.write(`Catalog merge conflict: ${reason}\n`);
-    writeConflictWithBothSides(files);
-    process.exitCode = 1;
+    writeFileSync(files.oursPath, wholeFileConflict(files));
+    reportConflict(
+      `The catalog merge failed, so the file holds both sides: ${error}`
+    );
   }
 };
 

@@ -37,7 +37,7 @@ const createRepository = (context) => {
   git("init", "--quiet", "--initial-branch=main");
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.com");
-  git("config", "merge.catalog.driver", `node ${driverPath} %O %A %B`);
+  git("config", "merge.catalog.driver", `node '${driverPath}' %O %A %B`);
   writeFileSync(
     nodePath.join(repository, ".gitattributes"),
     `${catalogPath} merge=catalog\n`
@@ -67,17 +67,31 @@ const rebaseFeatureOntoMain = (context, { base, feature, main }) => {
   return { ...repository, result: runGit(["rebase", "main", "feature"]) };
 };
 
+const keepSide = (text, side) =>
+  text.replaceAll(
+    /^<{7} ours\n(?<ours>[^]*?)^={7}\n(?<theirs>[^]*?)^>{7} theirs\n/gmu,
+    (...captures) => captures.at(-1)[side]
+  );
+
+const conflictBlockCount = (text) => text.match(/^<{7} ours$/gmu)?.length ?? 0;
+
 const channel = (purpose) => ({ id: "channel", purpose });
 const newPrimitive = { id: "new-primitive", purpose: ["Does a new job."] };
+const other = (firstItem) => ({
+  id: "other",
+  purpose: [firstItem, "Writes.", "Sorts.", "Counts."],
+});
 
-test("a rebase with an item that both sides edited leaves both sides and markers", (context) => {
+test("a rebase with an item that both sides edited marks only that field and keeps the new primitive", (context) => {
+  const feature = [
+    channel(["Sends messages.", "Retries a send twice."]),
+    newPrimitive,
+  ];
+  const main = [channel(["Sends messages.", "Retries a send once."])];
   const { git, readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages.", "Retries a send."])],
-    feature: [
-      channel(["Sends messages.", "Retries a send twice."]),
-      newPrimitive,
-    ],
-    main: [channel(["Sends messages.", "Retries a send once."])],
+    feature,
+    main,
   });
 
   assert.notEqual(result.status, 0);
@@ -90,12 +104,38 @@ test("a rebase with an item that both sides edited leaves both sides and markers
     /^UU docs\/primitives\/catalog\.json$/mu
   );
   const text = readCatalogText();
-  assert.match(text, /^<{7} ours$/mu);
-  assert.match(text, /^={7}$/mu);
-  assert.match(text, /^>{7} theirs$/mu);
-  assert.ok(text.includes("Retries a send once."));
-  assert.ok(text.includes("Retries a send twice."));
-  assert.ok(text.includes("new-primitive"));
+  assert.equal(conflictBlockCount(text), 1);
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+  assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, [
+    ...main,
+    newPrimitive,
+  ]);
+});
+
+test("a rebase with several catalog conflicts marks each of them", (context) => {
+  const feature = [
+    other("Reads rows."),
+    channel(["Sends messages.", "Retries a send."]),
+  ];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages."]), other("Reads.")],
+    feature,
+    main: [other("Reads files.")],
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed purpose of other, and one side removed or edited these items: "Reads."/u
+  );
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed channel, which one side removed/u
+  );
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 2);
+  assert.ok(text.includes('"Reads files."'));
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
 test("a rebase with items that both sides added merges with no conflict", (context) => {
@@ -112,29 +152,29 @@ test("a rebase with items that both sides added merges with no conflict", (conte
   ]);
 });
 
-test("a rebase onto a removed primitive that the branch changed leaves both sides and markers", (context) => {
-  const otherPrimitive = {
-    id: "other",
-    purpose: ["Reads.", "Writes.", "Sorts.", "Counts."],
-  };
-  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
-    base: [channel(["Sends messages."]), otherPrimitive],
-    feature: [otherPrimitive, channel(["Sends messages.", "Retries a send."])],
-    main: [otherPrimitive],
-  });
+test("a driver failure leaves both whole files between markers", (context) => {
+  const folder = mkdtempSync(nodePath.join(tmpdir(), "merge-catalog-"));
+  context.after(() => rmSync(folder, { force: true, recursive: true }));
+  const [basePath, oursPath, theirsPath] = ["base", "ours", "theirs"].map(
+    (name) => nodePath.join(folder, `${name}.json`)
+  );
+  writeFileSync(basePath, '{ "primitives": [] }');
+  writeFileSync(oursPath, '{ "primitives": [');
+  writeFileSync(theirsPath, '{ "primitives": [] }');
 
-  assert.notEqual(result.status, 0);
+  const result = spawnSync(
+    process.execPath,
+    [driverPath, basePath, oursPath, theirsPath],
+    { encoding: "utf-8" }
+  );
+
+  assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /Catalog merge conflict: Both sides changed channel, which one side removed/u
+    /Catalog merge conflict: The catalog merge failed, so the file holds both sides: SyntaxError/u
   );
-  const [ours, theirs] = readCatalogText()
-    .split(/^<{7} ours\n|^={7}\n|^>{7} theirs\n/mu)
-    .filter((side) => side.length > 0)
-    .map((side) => JSON.parse(side).primitives);
-  assert.deepEqual(ours, [otherPrimitive]);
-  assert.deepEqual(theirs, [
-    otherPrimitive,
-    channel(["Sends messages.", "Retries a send."]),
-  ]);
+  assert.equal(
+    readFileSync(oursPath, "utf-8"),
+    '<<<<<<< ours\n{ "primitives": [\n=======\n{ "primitives": [] }\n>>>>>>> theirs\n'
+  );
 });
