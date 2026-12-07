@@ -160,12 +160,16 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
     ),
     Effect.map(Option.filter(({ line }) => fitsOneApprovalRow(line)))
   );
+  const targetFingerprint = yield* tool
+    .targetFingerprintOf(input)
+    .pipe(Effect.mapError(({ message }) => callRefused(message)));
   return {
     summary: shownSummary,
     shortLine: Option.getOrUndefined(shortLine),
     ownerSummary: Option.getOrUndefined(ownerSummary),
     codeCard: Option.getOrUndefined(codeCard),
     expectedFingerprint: tool.expectedFingerprintOf(input),
+    targetFingerprint: Option.getOrUndefined(targetFingerprint),
   };
 });
 

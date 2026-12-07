@@ -15,6 +15,7 @@ import {
   storedActionOf,
 } from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
+import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
 const cancelledScheduleFields = {
@@ -87,6 +88,7 @@ export const cancelScheduleTool = (
       },
       doneItemOf,
       approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
+      targetState: scheduleTargetState,
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",
       inputSchema: CancelScheduleInput,

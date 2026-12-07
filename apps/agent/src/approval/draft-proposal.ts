@@ -198,14 +198,19 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   if (riskClass === "read" || riskClass === "blocked") {
     return yield* refusedWith(unchangingActionRefusal);
   }
-  const { summary, shortLine, ownerSummary, expectedFingerprint } =
-    yield* checkedCallOf({
-      tool,
-      summaryOf: tool.actionSummaryOf,
-      input,
-      trustLevel: drafting.trustLevel,
-      sourceConnections: drafting.sourceConnections,
-    }).pipe(Effect.mapError(({ reason }) => refusedWith(notMade(reason))));
+  const {
+    summary,
+    shortLine,
+    ownerSummary,
+    expectedFingerprint,
+    targetFingerprint,
+  } = yield* checkedCallOf({
+    tool,
+    summaryOf: tool.actionSummaryOf,
+    input,
+    trustLevel: drafting.trustLevel,
+    sourceConnections: drafting.sourceConnections,
+  }).pipe(Effect.mapError(({ reason }) => refusedWith(notMade(reason))));
   return {
     action: {
       toolName,
@@ -214,6 +219,7 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
       ...(shortLine === undefined ? {} : { shortLine }),
       ...(ownerSummary === undefined ? {} : { ownerSummary }),
       ...(expectedFingerprint === undefined ? {} : { expectedFingerprint }),
+      ...(targetFingerprint === undefined ? {} : { targetFingerprint }),
       riskClass,
       quick:
         tool.isUndoable(input) &&

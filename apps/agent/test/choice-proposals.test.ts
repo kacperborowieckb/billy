@@ -62,9 +62,14 @@ import {
   markUntrustedContent,
   untrustedContentOpening,
 } from "../src/notes/note.ts";
+import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
+import {
+  failedApprovedCallMessage,
+  unrunActionsOpening,
+} from "../src/personal-agent/approval-result-turn.ts";
 import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
+import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -82,7 +87,6 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import type { ScriptedReview } from "./fakes.ts";
-import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -582,50 +586,144 @@ describe("a Choice with several actions", multiTurnTimeout, () => {
   });
 
   it("stops at the first action that fails and says what ran, what failed, and what did not run", async () => {
-    const texts = ["task a", "task b", "task c", "task d"];
-    const { ownerId, proposal, noteIds } = await offeredAllTo(8831, texts);
-    await rowsOf(
+    const texts = ["task a", "task b", "task c"];
+    const ownerId = await ownerWithTasks(8831, ...texts);
+    const [noteA = "", noteB = "", noteC = ""] = await noteIdsOf(
       ownerId,
-      `UPDATE notes SET open_loop_state = 'closed', open_loop_closed_reason = 'done', open_loop_due_at = NULL WHERE note_id = '${noteIds[1]}'`
+      texts
     );
-    scriptModel([{ say: "I dropped a, then I stopped." }]);
+    scriptModel([
+      offerMenu(
+        choice(
+          "Drop all 3",
+          closeAction(noteA),
+          {
+            tool: closeOpenLoopToolName,
+            input: { noteId: noteB, reason: "done" },
+          },
+          closeAction(noteB),
+          closeAction(noteC)
+        )
+      ),
+      { say: "These tasks are old." },
+    ]);
+    await say(8831, ownerId, "what is old?");
+    const [proposal] = await approvalsOf(ownerId);
+    const offered = proposal as ProposalRow;
+    scriptModel([{ say: "I closed a and b, then I stopped." }]);
 
-    await tap({ userId: 8831, ownerId, proposal });
+    await tap({ userId: 8831, ownerId, proposal: offered });
 
     expect(await openLoopsOf(ownerId)).toEqual([
       ["task a", "closed"],
       ["task b", "closed"],
       ["task c", "open"],
-      ["task d", "open"],
     ]);
     expect(await actionRunsOf(ownerId)).toEqual([
       { action_index: 0, state: "executed" },
-      { action_index: 1, state: "failed" },
+      { action_index: 1, state: "executed" },
+      { action_index: 2, state: "failed" },
     ]);
     const edited = fakeTelegram.edits.at(-1)?.body.text ?? "";
     expect(edited.split("\n").slice(0, 5)).toEqual([
-      "Drop all 4:",
+      "Drop all 3:",
       `- Done: ${closedLineOf("task a")}`,
+      '- Done: Close the Open Loop of Note "task b" as done',
       `- Failed: ${closedLineOf("task b")}`,
       `- Did not run: ${closedLineOf("task c")}`,
-      `- Did not run: ${closedLineOf("task d")}`,
     ]);
-    expect(edited).toContain('Selected "Drop all 4", but it failed: ');
+    expect(edited).toContain('Selected "Drop all 3", but it failed: ');
     const reply = lastPromptText();
-    expect(reply).toContain(`${proposal.pending_approval_id}.1`);
-    expect(reply).not.toContain(`${proposal.pending_approval_id}.2`);
+    expect(reply).toContain(`${offered.pending_approval_id}.2`);
+    expect(reply).not.toContain(`${offered.pending_approval_id}.3`);
     expect(reply).toContain(
       JSON.stringify(
-        [
-          unrunActionsOpening,
-          `- ${closedLineOf("task c")}`,
-          `- ${closedLineOf("task d")}`,
-        ].join("\n")
+        [unrunActionsOpening, `- ${closedLineOf("task c")}`].join("\n")
       ).slice(1, -1)
     );
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      withReceipt("I dropped a, then I stopped.", "change to an Open Loop")
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+      "I closed a and b, then I stopped."
     );
+  });
+
+  it.each([
+    {
+      name: "text",
+      userId: 8833,
+      change: "text = 'task b, call first'",
+      reason: changedTargetReason,
+    },
+    {
+      name: "Open Loop",
+      userId: 8834,
+      change:
+        "open_loop_state = 'closed', open_loop_closed_reason = 'done', open_loop_due_at = NULL",
+      reason: "The Open Loop is already closed or does not exist",
+    },
+  ])(
+    "runs no action and marks the line whose Note $name changed after the offer",
+    async ({ userId, change, reason }) => {
+      const texts = ["task a", "task b", "task c"];
+      const { ownerId, proposal, noteIds } = await offeredAllTo(userId, texts);
+      await rowsOf(
+        ownerId,
+        `UPDATE notes SET ${change} WHERE note_id = '${noteIds[1]}'`
+      );
+      const notesBefore = await rowsOf(ownerId, "SELECT * FROM notes");
+      scriptModel([{ say: "Task b changed, so I changed nothing." }]);
+
+      await tap({ userId, ownerId, proposal });
+
+      expect(await rowsOf(ownerId, "SELECT * FROM notes")).toEqual(notesBefore);
+      expect(await journalOf(ownerId, "OpenLoopClosed")).toEqual([]);
+      expect(await actionRunsOf(ownerId)).toEqual([
+        { action_index: 1, state: "failed" },
+      ]);
+      expect(fakeTelegram.edits.at(-1)?.body.text).toBe(
+        [
+          "Drop all 3:",
+          `- Did not run: ${closedLineOf("task a")}`,
+          `- Failed: ${closedLineOf("task b")}`,
+          `- Did not run: ${closedLineOf("task c")}`,
+          `Selected "Drop all 3", but it failed: ${reason}`,
+        ].join("\n")
+      );
+      const reply = lastPromptText();
+      expect(reply).toContain(`${proposal.pending_approval_id}.1`);
+      expect(reply).not.toContain(`${proposal.pending_approval_id}.0`);
+      expect(reply).toContain(failedApprovedCallMessage(reason));
+    }
+  );
+
+  it("runs a later action whose Note an earlier action of the same Choice changes", async () => {
+    const ownerId = await ownerWithTasks(8835, "task a");
+    const noteId = await noteIdOf(ownerId, "task a");
+    scriptModel([
+      offerMenu(
+        choice(
+          "Rename and drop",
+          {
+            tool: updateNoteToolName,
+            input: { noteId, text: "task a, no longer needed" },
+          },
+          closeAction(noteId)
+        )
+      ),
+      { say: "Offer." },
+    ]);
+    await say(8835, ownerId, "what is old?");
+    const [proposal] = await approvalsOf(ownerId);
+    scriptModel([{ say: "Renamed and dropped." }]);
+
+    await tap({ userId: 8835, ownerId, proposal: proposal as ProposalRow });
+
+    expect(await actionRunsOf(ownerId)).toEqual([
+      { action_index: 0, state: "executed" },
+      { action_index: 1, state: "executed" },
+    ]);
+    expect(await openLoopsOf(ownerId)).toEqual([
+      ["task a, no longer needed", "closed"],
+    ]);
   });
 });
 
@@ -651,6 +749,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
               frozenInput: { noteId, reason: "dropped" },
               summary: 'Close the Open Loop of Note "buy milk" as dropped',
               riskClass: "change",
+              targetFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/u),
               quick: true,
             },
           ],

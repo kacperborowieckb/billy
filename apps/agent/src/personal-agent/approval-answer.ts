@@ -10,7 +10,6 @@ import {
 import {
   approvedCallsOf,
   holdsStoredActions,
-  toolNamesOf,
 } from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
@@ -21,7 +20,6 @@ import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
 import type { ServerAnswer } from "../mcp/mcp-server-question.ts";
-import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -35,8 +33,9 @@ import {
   recordApprovedCallSteps,
 } from "./approval-result-turn.ts";
 import { approvalStatusRowOf } from "./approval-status-row.ts";
-import { runApprovedCall, turnToolsOf } from "./approved-call.ts";
+import { hasExternalEffect, runApprovedCall } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
+import { stoppedByChangedTargets } from "./changed-targets.ts";
 import { Conversation } from "./conversation.ts";
 import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 import { Inbox } from "./inbox.ts";
@@ -113,7 +112,13 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     runsCalls: match.runsCalls,
     responseWindowMillis: settings.behavior.proactiveResponseWindowMillis,
   });
-  if (!match.runsCalls) {
+  const toRun = match.runsCalls
+    ? yield* pendingApprovals.byId(pendingApprovalId)
+    : Option.none<PendingApproval>();
+  if (
+    Option.isNone(toRun) ||
+    (yield* stoppedByChangedTargets(settings, event.eventId, toRun.value))
+  ) {
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
     return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
   }
@@ -121,10 +126,7 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     const actionRuns = yield* ProposalActionRuns;
     yield* actionRuns.start(pendingApprovalId, 0);
   }
-  return Option.some({
-    toRun: yield* pendingApprovals.byId(pendingApprovalId),
-    outcome,
-  });
+  return Option.some({ toRun, outcome });
 });
 
 interface ButtonAnswer extends Omit<
@@ -234,20 +236,6 @@ const answerThenRunCalls = Effect.fnUntraced(function* answerThenRunCalls(
     }
   }
   return Option.some({ outcome });
-});
-
-const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
-  settings: ApprovalAnswerSettings,
-  approval: PendingApproval
-) {
-  const turnTools = yield* turnToolsOf(settings, approval);
-  return (
-    Option.isSome(turnTools) &&
-    toolNamesOf(approval).some(
-      (toolName) =>
-        toolNamed(turnTools.value, toolName)?.hasExternalEffect === true
-    )
-  );
 });
 
 const answerAndRun = Effect.fnUntraced(function* answerAndRun(

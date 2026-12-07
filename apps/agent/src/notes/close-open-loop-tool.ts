@@ -7,6 +7,7 @@ import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
 import { noteText } from "./note-summary.ts";
+import { noteTargetState } from "./note-target-state.ts";
 import {
   isUnknownNotesMessage,
   noteToolFailureMessage,
@@ -108,6 +109,7 @@ export const closeOpenLoopTool = (
           isUnknownNotesMessage(message) || isNoOpenLoopMessage(message),
       },
       resolve: resolveClose(notes, eventId),
+      targetState: ({ note }) => noteTargetState(note),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,
       description:

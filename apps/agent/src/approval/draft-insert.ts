@@ -43,6 +43,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly ownerDetails?: string | undefined;
   readonly answerLabels?: AnswerLabels | undefined;
   readonly expectedFingerprint?: string | undefined;
+  readonly targetFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
   readonly forgetPlan?: true | undefined;
 }
@@ -120,6 +121,7 @@ const kindColumnsOf = (request: DraftRequest) => {
         ? null
         : encodeAnswerLabels(request.answerLabels),
     expectedFingerprint: request.expectedFingerprint ?? null,
+    targetFingerprint: request.targetFingerprint ?? null,
     riskClass: request.riskClass,
   } as const;
 };

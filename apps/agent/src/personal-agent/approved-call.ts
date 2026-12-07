@@ -2,6 +2,7 @@ import { Cause, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
+import { toolNamesOf } from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
   PendingApproval,
@@ -49,7 +50,7 @@ const failedRun = (reason: string): ApprovalRunOutcome => ({
   reason,
 });
 
-const failedOutcomeOf = (
+export const failedOutcomeOf = (
   { message, reasonForOwner, unconfirmed }: ToolFailed,
   redact: (text: string) => string
 ): ApprovalRunOutcome => {
@@ -141,6 +142,20 @@ export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
       redactor: services.redactor,
     }),
   });
+});
+
+export const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
+  settings: ApprovalAnswerSettings,
+  approval: PendingApproval
+) {
+  const turnTools = yield* turnToolsOf(settings, approval);
+  return (
+    Option.isSome(turnTools) &&
+    toolNamesOf(approval).some(
+      (toolName) =>
+        toolNamed(turnTools.value, toolName)?.hasExternalEffect === true
+    )
+  );
 });
 
 export interface ApprovedRun {

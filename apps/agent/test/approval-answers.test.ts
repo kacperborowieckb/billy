@@ -15,6 +15,10 @@ import {
 import { genericFailureReasonForOwner } from "../src/model-gateway/tool-failed.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failedApprovedCallMessage } from "../src/personal-agent/approval-result-turn.ts";
+import {
+  changedTargetDetailForModel,
+  changedTargetReason,
+} from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
@@ -589,6 +593,45 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       failedApprovedCallMessage(noActiveScheduleReasonForOwner)
     );
     expect(promptSentToModel).toContain(noActiveScheduleMessage(scheduleId));
+  });
+
+  it("runs nothing and says that the line changed when the Schedule changed after the offer", async () => {
+    const ownerId = await ownerInWarsaw(9233);
+    const [seeded] = await seedScheduledTasks(ownerId, 1);
+    const scheduleId = seeded?.schedule.scheduleId ?? "";
+    scriptModel([
+      {
+        callTool: changeScheduleToolName,
+        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+      },
+      { say: "This waits for your Approval." },
+    ]);
+    await forward(9233);
+    await waitForSends(2);
+    await waitForPending(ownerId, 1);
+    const [approval] = await pendingApprovalsOf(ownerId);
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec("UPDATE schedules SET text = 'Call Ana later'");
+    });
+    const schedulesBefore = await rowsOf(ownerId, "SELECT * FROM schedules");
+    scriptModel([{ say: "The Schedule changed, so I changed nothing." }]);
+
+    await press(9233, `approve:${approval?.pending_approval_id}`, {
+      messageId: Number(approval?.channel_message_id),
+    });
+    await waitForEdits(1);
+    await waitForInboxDone(ownerId);
+
+    expect(await rowsOf(ownerId, "SELECT * FROM schedules")).toEqual(
+      schedulesBefore
+    );
+    expect(await firstStateOf(ownerId)).toBe("failed");
+    expect(fakeTelegram.edits[0]?.body.text).toContain(
+      failedStatus(changedTargetReason)
+    );
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      changedTargetDetailForModel
+    );
   });
 
   it("lets each row of a message from before the Batch work on its own", async () => {
