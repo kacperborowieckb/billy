@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -131,24 +132,24 @@ const conflictsIn = (catalog) =>
       : Object.values(primitive).filter(isConflict)
   );
 
-const conflictPlaceholder = (index) => `@@catalog-conflict-${index}`;
+const conflictToken = `catalog-conflict-${randomUUID()}`;
 
-const conflictPlaceholderLine =
-  /^(?<indent> *)(?<key>"[^"\n]+": )?"@@catalog-conflict-(?<index>\d+)"(?<comma>,?)\n/gmu;
+const conflictPlaceholder = (index) => `${conflictToken}-${index}`;
 
-const formatCatalog = (catalog, conflicts) =>
+const conflictPlaceholderLine = new RegExp(
+  `^(?<indent> *)(?<key>"[^"\\n]+": )?"${conflictToken}-(?<index>\\d+)"(?<comma>,?)\\n`,
+  "gmu"
+);
+
+const formatCatalog = (catalog) =>
   execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
     cwd: repository,
     encoding: "utf-8",
-    input: JSON.stringify(
-      catalog,
-      (_key, value) =>
-        isConflict(value)
-          ? conflictPlaceholder(conflicts.indexOf(value))
-          : value,
-      2
-    ),
+    input: JSON.stringify(catalog, null, 2),
   });
+
+const conflictBlock = (oursText, theirsText) =>
+  `<<<<<<< ours\n${oursText}=======\n${theirsText}>>>>>>> theirs\n`;
 
 const renderSide = ({ indent, key = "", value, comma }) => {
   if (value === undefined) {
@@ -158,23 +159,26 @@ const renderSide = ({ indent, key = "", value, comma }) => {
   return `${indent}${key}${json}${comma}\n`;
 };
 
-const renderConflictMarkers = (formattedCatalog, conflicts) => {
-  const rendered = formattedCatalog.replaceAll(
+const renderCatalogWithConflicts = (catalog, conflicts) => {
+  const withPlaceholders = `${JSON.stringify(
+    catalog,
+    (_key, value) =>
+      isConflict(value) ? conflictPlaceholder(conflicts.indexOf(value)) : value,
+    2
+  )}\n`;
+  const rendered = withPlaceholders.replaceAll(
     conflictPlaceholderLine,
     (_line, ...captures) => {
       const { indent, key, index, comma } = captures.at(-1);
       const { ours, theirs } = conflicts[Number(index)];
-      return [
-        "<<<<<<< ours\n",
+      return conflictBlock(
         renderSide({ indent, key, value: ours, comma }),
-        "=======\n",
-        renderSide({ indent, key, value: theirs, comma }),
-        ">>>>>>> theirs\n",
-      ].join("");
+        renderSide({ indent, key, value: theirs, comma })
+      );
     }
   );
   assert.ok(
-    !rendered.includes(conflictPlaceholder("")),
+    !rendered.includes(conflictToken),
     "A conflict is not on a line of its own"
   );
   return rendered;
@@ -185,13 +189,10 @@ const readText = (path) => readFileSync(path, "utf-8");
 const withFinalNewline = (text) => (text.endsWith("\n") ? text : `${text}\n`);
 
 const wholeFileConflict = ({ oursPath, theirsPath }) =>
-  [
-    "<<<<<<< ours\n",
+  conflictBlock(
     withFinalNewline(readText(oursPath)),
-    "=======\n",
-    withFinalNewline(readText(theirsPath)),
-    ">>>>>>> theirs\n",
-  ].join("");
+    withFinalNewline(readText(theirsPath))
+  );
 
 const reportConflict = (reason) => {
   process.stderr.write(`Catalog merge conflict: ${reason}\n`);
@@ -205,8 +206,12 @@ const mergeCatalogFiles = ({ basePath, oursPath, theirsPath }) => {
     theirs: JSON.parse(readText(theirsPath)),
   });
   const conflicts = conflictsIn(merged);
-  const formatted = formatCatalog(merged, conflicts);
-  writeFileSync(oursPath, renderConflictMarkers(formatted, conflicts));
+  writeFileSync(
+    oursPath,
+    conflicts.length === 0
+      ? formatCatalog(merged)
+      : renderCatalogWithConflicts(merged, conflicts)
+  );
   for (const { reason } of conflicts) {
     reportConflict(reason);
   }

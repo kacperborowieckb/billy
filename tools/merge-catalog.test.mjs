@@ -21,6 +21,7 @@ const isolatedGitEnvironment = {
   ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
+  CATALOG_MERGE_DRIVER: driverPath,
 };
 
 const createRepository = (context) => {
@@ -37,7 +38,11 @@ const createRepository = (context) => {
   git("init", "--quiet", "--initial-branch=main");
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.com");
-  git("config", "merge.catalog.driver", `node '${driverPath}' %O %A %B`);
+  git(
+    "config",
+    "merge.catalog.driver",
+    'node "$CATALOG_MERGE_DRIVER" %O %A %B'
+  );
   writeFileSync(
     nodePath.join(repository, ".gitattributes"),
     `${catalogPath} merge=catalog\n`
@@ -135,6 +140,24 @@ test("a rebase with several catalog conflicts marks each of them", (context) => 
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 2);
   assert.ok(text.includes('"Reads files."'));
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
+test("a rebase onto the removal of the only primitive, which the branch changed, marks that primitive", (context) => {
+  const feature = [channel(["Sends messages.", "Retries a send."])];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages."])],
+    feature,
+    main: [],
+  });
+
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed channel, which one side removed/u
+  );
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, []);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
