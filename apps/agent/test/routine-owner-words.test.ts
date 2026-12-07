@@ -547,5 +547,27 @@ describe(
         JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       ).toContain("Routine set: a Routine, check-in daily at 21:00");
     });
+
+    it("makes an untrusted habit owner when the Owner renames it in their words and the name was its only written label", async () => {
+      const userId = 6463;
+      const ownerId = await withUntrustedHistory(userId);
+      await callRoutineTool(userId, "help me read more", {
+        op: "set_up",
+        values: { name: "Reading", checkInTime: "21:00" },
+      });
+      const routineId = await routineIdNamed(ownerId, "Reading");
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+
+      await callRoutineTool(userId, "rename it to Books", {
+        op: "change",
+        values: { routineId, version: 1, name: "Books" },
+      });
+
+      expect(
+        await sqlIn(ownerId, "SELECT name, trust_level FROM routines")
+      ).toEqual([{ name: "Books", trust_level: "owner" }]);
+    });
   }
 );

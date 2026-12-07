@@ -33,6 +33,7 @@ import {
   routineCardOf,
   routineCodeCardOf,
 } from "./routine-card.ts";
+import { replacesEveryWrittenLabel } from "./routine-labels.ts";
 import {
   entrySourceOf,
   entryValuesFoundIn,
@@ -276,6 +277,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       change: target.change,
       timeZone: target.timeZone,
       trustLevel: sourceTrustOf(call, target),
+      replacesEveryWrittenLabel: replacesEveryWrittenLabel(target),
       sourceEventId: eventId,
     });
     switch (changed._tag) {
