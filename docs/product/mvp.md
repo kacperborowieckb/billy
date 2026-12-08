@@ -39,7 +39,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Multi-owner: Directory, Owner Id on all storage, Traces, Usage, and jobs. Registration by invite only.
 - A cost limit for each Owner that covers all Turns, daily and monthly, that only the Operator can change for one Owner, so that the Operator can pay for testers safely ([#561](https://github.com/kacperborowieckb/billy/issues/561), decision [0090](../decisions/0090-owner-cost-limit.md)).
 - Onboarding: goals and habits, daily rhythm, connected services, and the Identity Preset.
-- Capture of text and links only.
+- Capture of text and links only. File intake is not a condition of the MVP (see Out of scope).
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
 - Schedules: Reminders, the Brief, and self-set proactive Schedules.
@@ -80,7 +80,8 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - The email Channel. Gmail as a connected service is in scope.
 - MCP servers that the Owner adds by URL ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
 - More autonomy than the current rules of the gate.
-- Helpers, files, voice memos, photos, code mode, the browser, and a computer for each Owner ([vision, Direction](vision.md#direction-after-the-mvp)).
+- Helpers, code mode, the browser, and a computer for each Owner ([vision, Direction](vision.md#direction-after-the-mvp)).
+- Files, voice memos, and photos are not a condition of the MVP. Their intake is decided ([#653](https://github.com/kacperborowieckb/billy/issues/653), [decision 0106](../decisions/0106-file-intake.md)) and not built yet.
 - Scheduled self-reflection. Traces are recorded so it can come later.
 
 ## Success criteria

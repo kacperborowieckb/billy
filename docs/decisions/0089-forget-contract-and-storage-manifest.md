@@ -6,6 +6,8 @@ Date: 2026-12-04
 
 Issue [#138](https://github.com/kacperborowieckb/billy/issues/138), part of [#565](https://github.com/kacperborowieckb/billy/issues/565). Facts come from [0033](archive/0033-prompt-and-conversation-architecture.md), [0034](archive/0034-architecture-review-changes.md), [0038](archive/0038-conversation-tool-history.md), and the [Conversation and Turns](../areas/conversation-and-turns.md) area doc. The Tracker, Routine, and View spec parts of #565 each need their own record. Each of them must follow the rules of this record.
 
+[0106](0106-file-intake.md) adds to this contract for Files: an R2 prefix entry kind, derived records, and the first step outside the Personal Agent.
+
 This record has no code. It fixes the design, so that the first Tracker table is born with a Forget path.
 
 ## Decision

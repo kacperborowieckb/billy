@@ -6,6 +6,8 @@ Date: 2026-12-04
 
 This record answers [#561](https://github.com/kacperborowieckb/billy/issues/561). The spec is [#568](https://github.com/kacperborowieckb/billy/issues/568). It adds a limit outside the cost Budgets of [0084](0084-model-call-cost-and-cost-budgets.md). All rules of 0084 stay in force: the Budgets for background work stay and work inside the new limit.
 
+[0106](0106-file-intake.md) adds a check before each file extraction.
+
 ## Decision
 
 - **Two windows.** The Owner Cost Limit has a daily window (the local day) and a monthly window (the local calendar month). Both use the time zone rule of the Budgets.

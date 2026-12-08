@@ -44,3 +44,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0103: The gate has no rule for one tool](0103-no-tool-exceptions-in-the-gate.md)
 - [0104: A Grant allows one send to one target with no tap](0104-grants.md)
 - [0105: Auto-review has two jobs, each with its own answer Schema](0105-auto-review-has-two-jobs.md)
+- [0106: File is a Document kind for the photos, PDFs, and voice messages of the Owner](0106-file-intake.md)
