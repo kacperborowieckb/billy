@@ -104,7 +104,7 @@ A `Lasting` call runs with no tap only under a Grant.
 
 ### Untrusted File text
 
-A run got untrusted File text when its inputs, its Turn Context Block, or a tool result hold the File text marker, when its Turn Context Block lists a Pending Approval that such a run made, or when it is the reply Turn after such an Approval. The Pending Approval keeps this fact in the column `from_file_text` ([0106](../decisions/0106-file-intake.md)).
+A run got untrusted File text when its inputs, its Turn Context Block, or a tool result hold the File text marker, when its Turn Context Block lists a Pending Approval that such a run made, or when it is the reply Turn after such an Approval. The Pending Approval keeps this fact in the column `from_file_text`, also the one card (a Batch) that joins several drafts of such a run ([0106](../decisions/0106-file-intake.md)).
 
 In such a run:
 

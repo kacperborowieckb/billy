@@ -26,6 +26,11 @@ const tooLarge: ReceivedFile = {
   reason: "too_large_to_take",
 };
 
+const notSupported: ReceivedFile = {
+  _tag: "Refused",
+  reason: "not_supported",
+};
+
 export class TelegramFileUnavailable extends Data.TaggedError(
   "TelegramFileUnavailable"
 )<{ readonly status: number }> {}
@@ -43,8 +48,12 @@ const answered = (url: string) =>
 export const downloadedTelegramFile = Effect.fnUntraced(
   function* downloadedTelegramFile(
     { apiUrl, botToken }: TelegramFileAccess,
-    { telegramFileId, byteSize, ...attachment }: TelegramAttachment
+    attachment: TelegramAttachment
   ) {
+    if (attachment._tag === "Unsupported") {
+      return notSupported;
+    }
+    const { telegramFileId, byteSize, _tag, ...file } = attachment;
     if (byteSize !== undefined && isTooLargeToTake(byteSize)) {
       return tooLarge;
     }
@@ -67,7 +76,7 @@ export const downloadedTelegramFile = Effect.fnUntraced(
     return isTooLargeToTake(buffer.byteLength)
       ? tooLarge
       : ({
-          ...attachment,
+          ...file,
           _tag: "Bytes",
           bytes: new Uint8Array(buffer),
         } satisfies ReceivedFile);

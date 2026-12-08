@@ -77,6 +77,7 @@ const messageFileOf = (row: typeof files.$inferSelect | null) =>
     : {
         file: {
           fileId: row.fileId,
+          kind: row.kind,
           extractState: row.extractState,
           trustLevel: row.trustLevel,
           extract: row.trustLevel === "owner" ? null : row.extract,

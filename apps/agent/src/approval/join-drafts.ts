@@ -69,6 +69,12 @@ export const joinDraftsIn = (
         }
         const request = batchDraftRequestOf([first, ...rest]);
         const pendingApprovalId = yield* insertNewDraft(request);
+        if ([first, ...rest].some(({ fromFileText }) => fromFileText)) {
+          yield* database
+            .update(pendingApprovals)
+            .set({ fromFileText: true })
+            .where(eq(pendingApprovals.pendingApprovalId, pendingApprovalId));
+        }
         const memberIds = [first, ...rest].map(
           (member) => member.pendingApprovalId
         );

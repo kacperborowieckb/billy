@@ -1,7 +1,9 @@
+import type { FileKind } from "./file.ts";
 import type { FileRefusal } from "./message-file.ts";
 
 export interface ReceivedBytes {
   readonly _tag: "Bytes";
+  readonly kind: FileKind;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
   readonly name: string;

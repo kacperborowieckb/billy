@@ -1,11 +1,15 @@
+import { fileKindNames } from "./file.ts";
 import type { ExtractState } from "./file.ts";
 import type { FileRefusal, MessageFile } from "./message-file.ts";
 
-const unreadNotices: Readonly<Record<Exclude<ExtractState, "done">, string>> = {
-  pending:
-    "I kept your recording, but I did not read it. Send it again after the reset.",
-  too_large: "I kept your recording, but I cannot read a file that long yet.",
-  failed: "I kept your recording, but I could not read it.",
+const unreadNotices: Readonly<
+  Record<Exclude<ExtractState, "done">, (name: string) => string>
+> = {
+  pending: (name) =>
+    `I kept your ${name}, but I did not read it. Send it again after the reset.`,
+  too_large: (name) =>
+    `I kept your ${name}, but I cannot read a file that long yet.`,
+  failed: (name) => `I kept your ${name}, but I could not read it.`,
 };
 
 const refusalNotices: Readonly<Record<FileRefusal, string>> = {
@@ -13,6 +17,8 @@ const refusalNotices: Readonly<Record<FileRefusal, string>> = {
     "That file is too large for me to take, so I did not keep it.",
   not_downloaded:
     "I could not get your file from the chat, so I did not keep it. Send it again.",
+  not_supported:
+    "I cannot read that kind of file yet, so I did not keep it. I take photos, PDFs, voice messages, and audio.",
 };
 
 export interface FileMessage {
@@ -26,7 +32,7 @@ const noticeOf = ({ file, fileRefusal }: FileMessage) => {
   }
   return file === undefined || file.extractState === "done"
     ? undefined
-    : unreadNotices[file.extractState];
+    : unreadNotices[file.extractState](fileKindNames[file.kind]);
 };
 
 export const fileNoticesOf = (

@@ -11,7 +11,7 @@ import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
 import { Channels } from "../src/channels/channels.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
-import { voiceExtractorLayer } from "../src/file/voice-extractor.ts";
+import { FileExtractor } from "../src/file/file-extractor.ts";
 import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
@@ -34,6 +34,7 @@ import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import {
   fakeBurstWait,
   fakeCompletion,
+  fakeExtractorModel,
   fakeMcpLimits,
   fakeMetrics,
   fakeModel,
@@ -65,8 +66,19 @@ const fakeModelFor = (task: ModelTask) => {
   if (task === "auto_review") {
     return fakeReviewerModel;
   }
+  if (task === "file_extract") {
+    return fakeExtractorModel;
+  }
   return task === "style_writer" ? fakeStyleWriterModel : fakeModel;
 };
+
+const fakeModelProvider = Layer.succeed(ModelProvider, {
+  route: (task) => ({
+    model: fakeModelFor(task),
+    reasoningEffort: "none",
+    prices: fakePrices,
+  }),
+});
 
 export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(
@@ -98,18 +110,10 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
         )
       ),
       Layer.provide(Layer.succeed(ModelRetryDelay, 1)),
-      Layer.provide(
-        Layer.succeed(ModelProvider, {
-          route: (task) => ({
-            model: fakeModelFor(task),
-            reasoningEffort: "none",
-            prices: fakePrices,
-          }),
-        })
-      )
+      Layer.provide(fakeModelProvider)
     ),
     mcpHubClient(env.MCP_HUB, ownerId),
-    voiceExtractorLayer(() => {
+    FileExtractor.layer(() => {
       fakeTranscription.calls += 1;
       return fakeTranscription.fails
         ? Promise.reject(new Error("The fake transcription failed"))
@@ -117,7 +121,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
             text: fakeTranscription.text,
             transcription_info: { duration: 60 },
           });
-    }),
+    }).pipe(Layer.provide(fakeModelProvider)),
     fakeWebSearchLayer
   );
 

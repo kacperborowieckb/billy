@@ -1,7 +1,9 @@
 import { Effect } from "effect";
 
 import type { Event, OwnerMessage } from "../event.ts";
+import { fileKindNames } from "../file/file.ts";
 import { Files } from "../file/files.ts";
+import { pdfPageCountOf } from "../file/pdf-page-count.ts";
 import type { ReceivedBytes, ReceivedFile } from "../file/received-file.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { sha256Hex } from "../sha256-hex.ts";
@@ -16,12 +18,20 @@ const eventIdOfFileMessage = (
 const keepFile = Effect.fnUntraced(function* keepFile(
   message: OwnerMessage,
   eventId: string,
-  { bytes, mediaType, name, durationSeconds, ownerRecorded }: ReceivedBytes
+  {
+    kind,
+    bytes,
+    mediaType,
+    name,
+    durationSeconds,
+    ownerRecorded,
+  }: ReceivedBytes
 ) {
   const files = yield* Files;
   const forwarded = message.forwardOrigin !== undefined;
   yield* files.keep({
-    kind: "voice",
+    kind,
+    pageCount: kind === "pdf" ? yield* pdfPageCountOf(bytes) : undefined,
     mediaType,
     name,
     bytes,
@@ -47,7 +57,10 @@ const receiveFileMessage = Effect.fnUntraced(function* receiveFileMessage(
   }
   const eventId = yield* eventIdOfFileMessage(ownerId, message);
   yield* keepFile(message, eventId, file);
-  return yield* receiveEvent(message, eventId);
+  return yield* receiveEvent(message, {
+    eventId,
+    textlessLabel: `(${fileKindNames[file.kind]})`,
+  });
 });
 
 export const receiveMessage = (
