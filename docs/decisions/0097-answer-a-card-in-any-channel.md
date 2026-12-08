@@ -12,7 +12,7 @@ This record changes one sentence of [0092](0092-mobile-channel.md): "An Approval
 - The status names the Channel of the answer when it is not the Channel that showed the card.
 - The reply after the run goes to the Channel of the press.
 
-Code does not send a card of the app to Telegram.
+Code does not send a card of the app to Telegram. So the Owner has no Telegram button for such a card, although the Personal Agent accepts a Telegram press on it. A later change that sends a card to a second Channel must store its message id in the references of the Pending Approval.
 
 ## Why
 
