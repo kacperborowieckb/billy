@@ -21,6 +21,7 @@ import {
 import { changedToolsRunNothing } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
+import { disconnectFlow } from "./flow-disconnect.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
@@ -320,20 +321,9 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
   );
 });
 
-const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
-  yield* Console.log("\n== 12. Disconnect");
-  yield* owner.say("notion disconnect");
-  yield* expectText(
-    "disconnect",
-    yield* owner.nextMessage("disconnect"),
-    "Notion is disconnected"
-  );
-});
-
 export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   const fakes = yield* startLocalFakes({
     reviewAnswers: [
-      { answer: "allow" },
       { answer: "allow" },
       { answer: "allow" },
       { answer: "allow" },
@@ -407,7 +397,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* restoreShowsItsChanges(run);
   yield* serverQuestionAsksTheOwner(run);
   yield* changedToolsRunNothing(run);
-  yield* disconnect(run);
+  yield* disconnectFlow(run);
   yield* signInWithTheOtherMethods(run, buttonUrl);
   yield* calendarChangesNameTheEvent(run, buttonUrl);
 
