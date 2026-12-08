@@ -35,7 +35,7 @@ const targetFingerprintMigration = "20261207121542_approval_target_fingerprint";
 
 const messageCopiesMigration = "20261208082857_approval_message_copies";
 
-const lineSelectionMigration = "20261208085714_approval_line_selection";
+const lineSelectionMigration = "20261208092745_approval_line_selection";
 
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
