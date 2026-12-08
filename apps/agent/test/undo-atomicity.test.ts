@@ -49,6 +49,11 @@ const routineCall = (op: string, values: Record<string, unknown>) => ({
   input: { op, values },
 });
 
+const closeSeededLoop = ({ noteId }: Seeded) => ({
+  tool: closeOpenLoopToolName,
+  input: { noteId, reason: "done" },
+});
+
 const undoableCalls: readonly UndoableCall[] = [
   {
     name: "a new Schedule",
@@ -72,10 +77,7 @@ const undoableCalls: readonly UndoableCall[] = [
   {
     name: "a closed Open Loop",
     inverse: "ReopenOpenLoop",
-    call: ({ noteId }) => ({
-      tool: closeOpenLoopToolName,
-      input: { noteId, reason: "done" },
-    }),
+    call: closeSeededLoop,
   },
   {
     name: "Quiet Hours",
@@ -222,11 +224,6 @@ const say = async (userId: number, ownerId: string, text: string) => {
   await idleInbox(ownerId);
 };
 
-const closeSeededLoop = ({ noteId }: Seeded) => ({
-  tool: closeOpenLoopToolName,
-  input: { noteId, reason: "done" },
-});
-
 const closedLoopOwner = async (userId: number) => {
   const seeded = await seededOwner(userId);
   scriptModel([{ callTools: [closeSeededLoop(seeded)] }, { say: "Closed." }]);
@@ -247,6 +244,7 @@ const firstStoreFailureUserId = 9440;
 const wordsUndoUserId = 9480;
 const buttonUndoUserId = 9481;
 const proposalTapUserId = 9482;
+const unseenButtonMessageId = 1;
 
 useFakeClock();
 
@@ -314,7 +312,7 @@ describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
       await closedLoopOwner(buttonUndoUserId);
     await failUndoneMark(ownerId);
 
-    await press(buttonUndoUserId, `undo:${itemId}`, 1);
+    await press(buttonUndoUserId, `undo:${itemId}`, unseenButtonMessageId);
     await idleInbox(ownerId);
 
     expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(

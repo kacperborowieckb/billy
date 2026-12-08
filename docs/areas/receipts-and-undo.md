@@ -200,7 +200,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 ### The inverse
 
-- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change. A call that changed nothing stores none.
+- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
 - A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed.
 
