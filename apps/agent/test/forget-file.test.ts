@@ -47,6 +47,9 @@ const keepLease = async (ownerId: string) =>
     )
   );
 
+const journalRow = (kind: string, eventId: string, scheduleId: string) =>
+  `INSERT INTO journal_entries (owner_id, recorded_at, kind, event_id, record) VALUES ('owner', '2026-12-08T10:00:00.000Z', '${kind}', '${eventId}', '{"_tag":"${kind}","eventId":"${eventId}","scheduleId":"${scheduleId}"}')`;
+
 const storedObjectsOf = async (ownerId: string) => {
   const { objects } = await env.FILES.list({
     prefix: `owners/${ownerId}/files/`,
@@ -199,6 +202,26 @@ describe("a Forget of a File", () => {
     expect(await storedObjectsOf(ownerId)).toHaveLength(0);
     expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("not finished");
   }, 20_000);
+
+  it("follows a fired Scheduled Task, and leaves a Reminder that a File Turn only moved", async () => {
+    const ownerId = await addOwner(310_005);
+    const fileId = await keepLease(ownerId);
+    await execute(ownerId, [
+      journalRow("ScheduleSet", "turn-file", "schedule-lease"),
+      journalRow("ScheduleChanged", "turn-file", "schedule-gym"),
+      journalRow("ScheduleFired", "fired-lease", "schedule-lease"),
+    ]);
+
+    expect(
+      await rowsOf(ownerId, "SELECT record_id FROM file_record_copies")
+    ).toEqual([{ record_id: "schedule-lease" }]);
+    expect(
+      await rowsOf(
+        ownerId,
+        `SELECT event_id FROM file_text_reads WHERE file_id = '${fileId}' ORDER BY event_id`
+      )
+    ).toEqual([{ event_id: "fired-lease" }, { event_id: "turn-file" }]);
+  });
 
   it("runs the approved plan of one File over the Turn cap that has a derived Note", async () => {
     const ownerId = await addOwner(310_004);

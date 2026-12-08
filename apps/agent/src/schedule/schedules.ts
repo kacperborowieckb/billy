@@ -159,6 +159,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
         _tag: "ScheduleChanged",
         eventId: request.eventId,
         scheduleId: request.scheduleId,
+        ...(request.action === undefined ? {} : { changesText: true }),
       });
     }
     return yield* withLinks(changed);
