@@ -84,7 +84,9 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | Tool | Target |
 | --- | --- |
 | `close_open_loop` | The Note id |
-| `cancel_schedule` | The Schedule id |
+| `cancel_schedule`, `change_schedule` | The Schedule id |
+| `update_profile` | The action, and the text or the entry id |
+| `set_time_zone` | Always the same, because it has a single stored value |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `mute_proactive_message` | The whole input: action, scope, kind, and the set of Open Loops |
 | `quiet_hours`, `proactive_message_budget`, `set_identity_preset` | Always the same, because each has a single stored value |
@@ -93,7 +95,8 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 - A tool also declares when a failure is a miss of its target:
   - `close_open_loop`: an unknown Note, or a Note with no open Open Loop.
-  - `cancel_schedule`: no active Schedule has the id.
+  - `cancel_schedule` and `change_schedule`: no active Schedule has the id.
+  - `update_profile`: no Profile entry has the id.
   - `set_schedule`: an unknown Note.
 - A failed call that missed its target is fixed by any later success of the same tool.
 - A failed call of another kind, for example a past due time or a refused limit, is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
@@ -186,6 +189,9 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | --- | --- | --- | --- |
 | A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Undone: Schedule cancelled" | `ScheduleCancelled` |
 | A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Undone: Reminder put back", "Undone: Scheduled Task put back" | `ScheduleChanged` |
+| A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Undone: Schedule put back" | `ScheduleChanged` |
+| The time zone (`set_time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
+| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
@@ -196,7 +202,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
 - A follow-up that Billy set by itself is a new Schedule, so the Owner can undo it like any new Schedule, or cancel it with `cancel_schedule`.
-- A change to the time zone, a Note, the Profile outside the style rules, or a Schedule other than a new or a cancelled one has no inverse.
+- A change to a Note has no inverse.
 
 ### The inverse
 
@@ -238,13 +244,17 @@ Code refuses, with a reason for the model, and changes nothing:
 - The item was already undone.
 - The state changed after the change:
   - A Schedule changed when it is no longer in the state that the change left, when its `changedAt` time is not the stored one, or when its next due time has passed. So a Schedule that fired is refused.
+  - A changed Schedule is also refused when its Action, due time, or repeat rule is not the one that the change left, or when it was a one-time Schedule whose earlier due time has passed.
+  - The time zone is a stored value. A later change of a moved Schedule does not refuse the undo of the time zone.
+  - An added Profile fact changed when the entry is gone. A removed fact changed when the Profile has a fact with the same text again.
   - An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too.
   - A stored value changed when the value or its `changedAt` time is not the stored one. So any later write to the key refuses the undo, also a write of the same value.
   - A new Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
   - A changed, paused, held, or resumed Routine changed when its version is not the version that the change made. Entries logged after the change do not refuse the undo, because each entry keeps its Tracker version.
   - A coaching op changed when the value or the `changedAt` time of either coaching preference that it changed is not the stored one.
   - The style rules changed when their ids are not exactly the stored ids after the call. So any later change to a style rule refuses the undo, also of an unrelated rule, because a rule that is put back could then break the limits of the Profile.
-- A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it.
+- A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it. The same holds for a changed Schedule that would become a Scheduled Task again.
+- A put back Profile fact would go over `maxProfileCharacters`. The reason says that code could not undo it.
 
 A refusal of the undo tool itself gives no Receipt line. A refusal of the reviewer or a denial of the gate gives a `not_done` line, as for each other change.
 
@@ -253,6 +263,8 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 - The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
+- The undo of a changed repeating Schedule uses its earlier due time, or the next occurrence of the earlier rule when that time has passed.
+- The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. The Brief that the first time zone created stays.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
 
 ### An undo in an `owner` Turn
@@ -314,8 +326,9 @@ Rules of the field:
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
+- The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
-- A Schedule is described to the reviewer only by its kind, not by its time or its prompt, because the stored inverse holds only its id.
+- A Schedule is described to the reviewer without its time or its prompt, and a Profile fact without its text, because the description holds no free text.
 - In an `owner` Turn, the model alone decides to undo a listed change. The harm is bounded: the undo only puts back an earlier state of the Owner's own data, it runs only while the state is as the change left it, and it needs the id of a listed change.
 
 ## Why

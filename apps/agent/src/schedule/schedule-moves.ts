@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 
 import type { Journal } from "../journal/journal.ts";
@@ -12,6 +12,22 @@ export interface ScheduleHold {
   readonly fromDueAt: string;
   readonly toDueAt: DateTime.Utc;
   readonly reason: (typeof proactiveHoldReasons)[number];
+  readonly eventId: string;
+}
+
+export const MovedScheduleSchema = Schema.Struct({
+  scheduleId: Schema.String,
+  recurrence: Schema.String,
+  earlierTimeZone: Schema.String,
+  earlierDueAt: Schema.String,
+  changedAt: Schema.String,
+});
+
+export type MovedSchedule = typeof MovedScheduleSchema.Type;
+
+export interface TimeZoneMoveBack {
+  readonly moved: readonly MovedSchedule[];
+  readonly movedTo: string;
   readonly eventId: string;
 }
 
@@ -34,6 +50,7 @@ export const makeScheduleMoves = (
       const now = yield* DateTime.now;
       const zoneName = DateTime.zoneToString(timeZone);
       const rows = yield* queries.activeRepeatingOutsideZone(zoneName);
+      const moved: MovedSchedule[] = [];
       for (const row of rows) {
         const { rule } = Option.getOrThrow(
           Option.fromNullishOr(toSchedule(row).repeat)
@@ -47,6 +64,62 @@ export const makeScheduleMoves = (
           _tag: "ScheduleChanged",
           eventId,
           scheduleId: row.scheduleId,
+        });
+        if (row.recurrence !== null && row.recurrenceTimeZone !== null) {
+          moved.push({
+            scheduleId: row.scheduleId,
+            recurrence: row.recurrence,
+            earlierTimeZone: row.recurrenceTimeZone,
+            earlierDueAt: row.nextDueAt,
+            changedAt: DateTime.formatIso(now),
+          });
+        }
+      }
+      return moved;
+    }
+  );
+
+  const moveBackInTransaction = Effect.fnUntraced(
+    function* moveBackInTransaction({
+      moved,
+      movedTo,
+      eventId,
+    }: TimeZoneMoveBack) {
+      const now = yield* DateTime.now;
+      for (const earlier of moved) {
+        const row = yield* queries.activeRowById(earlier.scheduleId);
+        if (
+          Option.isNone(row) ||
+          row.value.recurrence !== earlier.recurrence ||
+          row.value.recurrenceTimeZone !== movedTo
+        ) {
+          continue;
+        }
+        const { rule, timeZone } = Option.getOrThrow(
+          Option.fromNullishOr(
+            toSchedule({
+              ...row.value,
+              recurrenceTimeZone: earlier.earlierTimeZone,
+            }).repeat
+          )
+        );
+        const keepsEarlierDue =
+          row.value.changedAt === earlier.changedAt &&
+          DateTime.isGreaterThan(
+            DateTime.makeUnsafe(earlier.earlierDueAt),
+            now
+          );
+        yield* queries.updateActive(earlier.scheduleId, {
+          nextDueAt: keepsEarlierDue
+            ? earlier.earlierDueAt
+            : DateTime.formatIso(nextOccurrence(rule, now, timeZone)),
+          recurrenceTimeZone: earlier.earlierTimeZone,
+          changedAt: DateTime.formatIso(now),
+        });
+        yield* journal.append({
+          _tag: "ScheduleChanged",
+          eventId,
+          scheduleId: earlier.scheduleId,
         });
       }
     }
@@ -93,6 +166,8 @@ export const makeScheduleMoves = (
       timeZone: DateTime.TimeZone.Named,
       eventId: string
     ) => inTransaction(moveRepeatingInTransaction(timeZone, eventId)),
+    moveBackToTimeZones: (request: TimeZoneMoveBack) =>
+      inTransaction(moveBackInTransaction(request)),
     hold: (request: ScheduleHold) => inTransaction(holdInTransaction(request)),
   };
 };

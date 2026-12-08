@@ -391,7 +391,8 @@
         "Every Turn that writes to the Owner reads the whole Profile and puts it, with the entry ids, kinds, and sources, in the Owner Context Block.",
         "Each change appends a ProfileEntryAdded (entry id and kind) or ProfileEntryRemoved (entry id) Journal Entry, and the tool call is in the Trace.",
         "The recall rule of the system prompt answers from the Profile first and searches Notes only when the Profile has no answer.",
-        "update_profile and learn_style declare that each call stores a Standing Instruction (decision 0075)."
+        "update_profile and learn_style declare that each call stores a Standing Instruction (decision 0075).",
+        "update_profile declares each call undoable, so a Proposal action with it is quick, while the gate still treats it as a Standing Instruction."
       ],
       "roots": ["apps/agent/src/profile"],
       "docs": [
@@ -794,6 +795,7 @@
         "Turn progress keeps the Receipt with the finished steps, Delivery appends its lines to the reply or the failure notice of the run and writes one Operator metric data point of the kind receipt_item for each item, and the Conversation row of the kind receipt and the Write-back hold only tool names, catalog ids, and entry ids.",
         "A follow-up that Billy set by itself is a saved item with the line Follow-up set: <weekday> <time> (decision 0077).",
         "Undo (decision 0071): a tool that can be undone stores one inverse, a frozen call as data, in the table receipt_undos when its call ran and changed something (ChangeUndos, receipt-undo-schema.ts, undo-inverse.ts).",
+        "A changed Schedule, a time zone change, and a Profile fact have the inverses RestoreScheduleEdit, RestoreTimeZone, and RestoreProfileEntry; the undo of the time zone also moves back the repeating Schedules that the change moved.",
         "Turn progress marks the inverses of the items of a kept Receipt as listed, so only a Receipt item can be undone.",
         "undo_receipt_item (Risk Class change, decision 0080) runs the inverse of one listed item once.",
         "In an owner Turn it runs with no Pending Approval and no review.",

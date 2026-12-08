@@ -7,13 +7,16 @@ import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
+import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -72,6 +75,30 @@ const undoableCalls: readonly UndoableCall[] = [
     call: ({ scheduleId }) => ({
       tool: cancelScheduleToolName,
       input: { scheduleId },
+    }),
+  },
+  {
+    name: "a Schedule edit",
+    inverse: "RestoreScheduleEdit",
+    call: ({ scheduleId }) => ({
+      tool: changeScheduleToolName,
+      input: { scheduleId, localDueTime: "2099-02-01T09:00" },
+    }),
+  },
+  {
+    name: "the time zone",
+    inverse: "RestoreTimeZone",
+    call: () => ({
+      tool: setTimeZoneToolName,
+      input: { timeZone: "America/New_York" },
+    }),
+  },
+  {
+    name: "a Profile fact",
+    inverse: "RestoreProfileEntry",
+    call: () => ({
+      tool: updateProfileToolName,
+      input: { action: "add", kind: "fact", text: "I have a dog" },
     }),
   },
   {

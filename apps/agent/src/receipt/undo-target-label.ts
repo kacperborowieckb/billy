@@ -2,7 +2,10 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
-import { earlierPreferenceText } from "./reversed-change.ts";
+import {
+  earlierPreferenceText,
+  earlierTimeZoneText,
+} from "./reversed-change.ts";
 import { targetTitle, targetTitles } from "./target-label.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
@@ -80,8 +83,15 @@ const labelOfInverse = (
 ): Effect.Effect<string | undefined, unknown> => {
   switch (inverse._tag) {
     case "CancelSchedule":
-    case "RestoreSchedule": {
+    case "RestoreSchedule":
+    case "RestoreScheduleEdit": {
       return scheduleLabelOf(services, inverse.scheduleId);
+    }
+    case "RestoreTimeZone": {
+      return Effect.succeed(earlierTimeZoneText(inverse));
+    }
+    case "RestoreProfileEntry": {
+      return Effect.succeed(targetTitle(inverse.entry.text));
     }
     case "ReopenOpenLoop": {
       return services.notes

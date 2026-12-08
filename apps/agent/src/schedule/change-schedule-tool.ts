@@ -17,7 +17,11 @@ import {
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
-import { listedScheduleOf, scheduleOf } from "./schedule-presentation.ts";
+import {
+  isNoActiveScheduleMessage,
+  listedScheduleOf,
+  scheduleOf,
+} from "./schedule-presentation.ts";
 import { requireRoomForScheduledTask } from "./schedule-room.ts";
 import {
   scheduleActionText,
@@ -135,13 +139,19 @@ export const changeScheduleTool = (
   services: ScheduleToolServices,
   eventId: string
 ) => {
-  const { schedules, progress, redactor, maxActiveScheduledTasks } = services;
+  const { schedules, undos, progress, redactor, maxActiveScheduledTasks } =
+    services;
   return recordedTool(
     { eventId, progress, redactor },
     {
       name: changeScheduleToolName,
       change: changing("change to a Schedule"),
       riskClass: "change",
+      undoable: () => true,
+      fixTarget: {
+        keyOf: ({ scheduleId }) => scheduleId,
+        isMiss: isNoActiveScheduleMessage,
+      },
       recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
       storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
       resolve: resolveChange(services),
@@ -187,12 +197,11 @@ export const changeScheduleTool = (
         "Change the Action, the local due time or the repeat rule, or both the Action and one of those, of an active Schedule of the Owner. The Action can change between SendText and RunPrompt, or keep its kind with new text or a new prompt. The Schedule fires at the new time and not at the old time. Fails with a message, and changes nothing, in these cases. No active Schedule has the id. The time zone is not known. The new time is in the past or is not real. The change would make a new Scheduled Task, and the limit of active Scheduled Tasks is reached. Say that the Schedule is changed only after this succeeded, and give the local date, weekday, and time that it returns.",
       inputSchema: ChangeScheduleInput,
       failureMessage: scheduleNotChangedMessage,
-      work: Effect.fnUntraced(function* changeActiveEffect({
-        schedule,
-        action,
-        due,
-        timeZone,
-      }) {
+      work: Effect.fnUntraced(function* changeActiveEffect(
+        { schedule, action, due, timeZone },
+        { toolCallId }
+      ) {
+        const earlier = yield* schedules.storedFieldsOf(schedule.scheduleId);
         const result = yield* schedules
           .change({
             scheduleId: schedule.scheduleId,
@@ -211,6 +220,22 @@ export const changeScheduleTool = (
           .pipe(refuseAtScheduledTaskLimit);
         if (result._tag === "None") {
           return yield* noActiveScheduleFailure(schedule.scheduleId);
+        }
+        const after = yield* schedules.storedFieldsOf(schedule.scheduleId);
+        if (Option.isSome(earlier) && Option.isSome(after)) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "RestoreScheduleEdit",
+                scheduleId: schedule.scheduleId,
+                earlier: earlier.value.fields,
+                after: after.value.fields,
+                changedAt: after.value.changedAt,
+              },
+            })
+            .pipe(Effect.orDie);
         }
         return {
           ...(action === undefined ? listedScheduleOf : scheduleOf)(

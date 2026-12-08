@@ -40,26 +40,6 @@ import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
 import { showDevicesTool } from "../pairing/show-devices-tool.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import {
-  proactiveMessageBudgetTool,
-  proactiveMessageBudgetToolName,
-} from "../preferences/proactive-message-budget-tool.ts";
-import {
-  quietHoursTool,
-  quietHoursToolName,
-} from "../preferences/quiet-hours-tool.ts";
-import {
-  setIdentityPresetTool,
-  setIdentityPresetToolName,
-} from "../preferences/set-identity-preset-tool.ts";
-import {
-  setTimeZoneTool,
-  setTimeZoneToolName,
-} from "../preferences/set-time-zone-tool.ts";
-import {
-  muteProactiveMessageTool,
-  muteProactiveMessageToolName,
-} from "../proactive/mute-proactive-message-tool.ts";
 import { mutedAmong } from "../proactive/muted-open-loops.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
@@ -102,6 +82,7 @@ import type { WebSearch } from "../web-search/web-search.ts";
 import { trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
+import { preferenceToolsOf } from "./preference-tools-of.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 
@@ -224,60 +205,28 @@ const callToolsOf = (
       eventId
     ),
     [updateProfileToolName]: updateProfileTool(
-      { profile, progress, redactor, limits: profileLimitsOf(behavior) },
-      eventId
-    ),
-    [setTimeZoneToolName]: setTimeZoneTool(
       {
-        preferences,
-        schedules,
-        journal,
-        progress,
-        redactor,
-        defaultQuietHours: behavior.quietHours,
-      },
-      eventId
-    ),
-    [quietHoursToolName]: quietHoursTool(
-      {
-        preferences,
-        schedules,
-        journal,
+        profile,
         undos,
         progress,
         redactor,
-        defaultQuietHours: behavior.quietHours,
+        limits: profileLimitsOf(behavior),
       },
       eventId
     ),
-    [proactiveMessageBudgetToolName]: proactiveMessageBudgetTool(
+    ...preferenceToolsOf(
       {
         preferences,
-        undos,
-        progress,
-        redactor,
-        defaultSends: behavior.proactiveMessageBudget,
-      },
-      eventId
-    ),
-    [setIdentityPresetToolName]: setIdentityPresetTool(
-      { preferences, undos, progress, redactor },
-      eventId
-    ),
-    [muteProactiveMessageToolName]: muteProactiveMessageTool(
-      {
-        preferences,
-        notes: noteServices.notes,
         proactiveMessages,
+        schedules,
+        journal,
+        notes: noteServices.notes,
+        behavior,
         undos,
         progress,
         redactor,
       },
-      eventId,
-      Option.match(burst, {
-        onNone: () => [],
-        onSome: (messages) => messages.map((message) => message.eventId),
-      })
+      { burst, eventId }
     ),
     [setScheduleToolName]: setScheduleTool(scheduleServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
@@ -301,6 +250,7 @@ const callToolsOf = (
         notes: noteServices.notes,
         preferences,
         profile,
+        profileLimits: profileLimitsOf(behavior),
         routines,
         journal,
         ownerTimeZone: scheduleServices.ownerTimeZone,

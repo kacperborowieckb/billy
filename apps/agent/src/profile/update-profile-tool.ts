@@ -64,8 +64,13 @@ const profileFullMessage = ({
 }: Pick<ProfileFull, "charactersUsed" | "characterLimit">) =>
   `The Profile is full: it has ${charactersUsed} of ${characterLimit} characters. Nothing was added. Tell the Owner that the Profile is full and that they can ask you to remove an entry first.`;
 
+const unknownProfileEntryStart = "The Profile has no entry with the id ";
+
 const unknownProfileEntryMessage = (entryId: string) =>
-  `The Profile has no entry with the id ${entryId}. Nothing was removed. Use an entry id from the Profile.`;
+  `${unknownProfileEntryStart}${entryId}. Nothing was removed. Use an entry id from the Profile.`;
+
+const isUnknownProfileEntryMessage = (message: string) =>
+  message.startsWith(unknownProfileEntryStart);
 
 type ProfileChange =
   | { readonly _tag: "Add"; readonly text: string }
@@ -142,7 +147,7 @@ export const updateProfileTool = (
   services: ProfileToolServices,
   eventId: string
 ) => {
-  const { profile, progress, redactor, limits } = services;
+  const { profile, undos, progress, redactor, limits } = services;
   return recordedTool(
     { eventId, progress, redactor },
     {
@@ -150,6 +155,12 @@ export const updateProfileTool = (
       change: changing("change to the Profile"),
       riskClass: "change",
       storesStandingInstruction: () => true,
+      undoable: () => true,
+      fixTarget: {
+        keyOf: ({ action, text, entryId }) =>
+          JSON.stringify([action, text?.trim() ?? null, entryId ?? null]),
+        isMiss: isUnknownProfileEntryMessage,
+      },
       resolve: resolveChange(services),
       targetLabel: (change) =>
         change._tag === "Add"
@@ -164,7 +175,25 @@ export const updateProfileTool = (
       description: `Add or remove one core fact of the Profile about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
       inputSchema: UpdateProfileInput,
       failureMessage: failureMessageOf,
-      work: Effect.fnUntraced(function* updateProfileEffect(change) {
+      work: Effect.fnUntraced(function* updateProfileEffect(
+        change,
+        { toolCallId }
+      ) {
+        const recordUndo = (
+          done: "added" | "removed",
+          { entryId, source, text, addedAt }: ProfileEntry
+        ) =>
+          undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "RestoreProfileEntry",
+                change: done,
+                entry: { entryId, source, text, addedAt },
+              },
+            })
+            .pipe(Effect.orDie);
         if (change._tag === "Add") {
           const { entry, alreadyKept, charactersUsed } = yield* profile.add({
             kind: "fact",
@@ -173,6 +202,9 @@ export const updateProfileTool = (
             eventId,
             limits,
           });
+          if (!alreadyKept) {
+            yield* recordUndo("added", entry);
+          }
           return {
             entryId: entry.entryId,
             kind: entry.kind,
@@ -187,6 +219,7 @@ export const updateProfileTool = (
           entryId: change.entry.entryId,
           eventId,
         });
+        yield* recordUndo("removed", entry);
         return { entryId: entry.entryId, removed: true };
       }),
     }

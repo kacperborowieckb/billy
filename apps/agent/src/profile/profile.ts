@@ -63,6 +63,16 @@ export interface StyleRulesRestore {
   readonly eventId: string;
 }
 
+export interface ProfileEntryUndo {
+  readonly change: "added" | "removed";
+  readonly entry: Omit<ProfileEntry, "kind">;
+}
+
+export interface ProfileEntryRestore extends ProfileEntryUndo {
+  readonly eventId: string;
+  readonly limits: ProfileLimits;
+}
+
 export interface RemoveRequest {
   readonly entryId: string;
   readonly eventId: string;
@@ -290,6 +300,62 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
     }
   );
 
+  const insertAgain = Effect.fnUntraced(function* insertAgain(
+    entry: Omit<ProfileEntry, "kind">,
+    kind: ProfileEntryKind,
+    eventId: string
+  ) {
+    yield* database.insert(profileEntries).values({
+      entryId: entry.entryId,
+      ownerId,
+      kind,
+      source: entry.source,
+      text: entry.text,
+      sourceEventId: eventId,
+      addedAt: entry.addedAt,
+    });
+    yield* journal.append({
+      _tag: "ProfileEntryAdded",
+      eventId,
+      entryId: entry.entryId,
+      kind,
+    });
+  });
+
+  const isFactUnchanged = Effect.fnUntraced(function* isFactUnchanged({
+    change,
+    entry,
+  }: ProfileEntryUndo) {
+    const current = yield* read;
+    return change === "added"
+      ? current.some(({ entryId }) => entryId === entry.entryId)
+      : !current.some(
+          ({ kind, text }) => kind === "fact" && text === entry.text
+        );
+  });
+
+  const writeFactRestore = Effect.fnUntraced(function* writeFactRestore(
+    request: ProfileEntryRestore
+  ) {
+    const { change, entry, eventId, limits } = request;
+    if (!(yield* isFactUnchanged(request))) {
+      return false;
+    }
+    if (change === "added") {
+      yield* writeRemove({ entryId: entry.entryId, eventId });
+      return true;
+    }
+    const charactersUsed = charactersUsedBy(yield* read);
+    if (charactersUsed + entry.text.length > limits.characters) {
+      return yield* new ProfileFull({
+        charactersUsed,
+        characterLimit: limits.characters,
+      });
+    }
+    yield* insertAgain(entry, "fact", eventId);
+    return true;
+  });
+
   const writeStyleRulesRestore = Effect.fnUntraced(
     function* writeStyleRulesRestore({
       removedAgain,
@@ -307,24 +373,7 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
       );
       yield* Effect.forEach(
         putBack,
-        (entry) =>
-          Effect.gen(function* putBackEffect() {
-            yield* database.insert(profileEntries).values({
-              entryId: entry.entryId,
-              ownerId,
-              kind: "style_rule",
-              source: entry.source,
-              text: entry.text,
-              sourceEventId: eventId,
-              addedAt: entry.addedAt,
-            });
-            yield* journal.append({
-              _tag: "ProfileEntryAdded",
-              eventId,
-              entryId: entry.entryId,
-              kind: "style_rule",
-            });
-          }),
+        (entry) => insertAgain(entry, "style_rule", eventId),
         { discard: true }
       );
       return true;
@@ -343,8 +392,13 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
   const restoreStyleRulesIfUnchanged = (request: StyleRulesRestore) =>
     database.transaction(() => writeStyleRulesRestore(request));
 
+  const restoreFactIfUnchanged = (request: ProfileEntryRestore) =>
+    database.transaction(() => writeFactRestore(request));
+
   return {
     read,
+    isFactUnchanged,
+    restoreFactIfUnchanged,
     add,
     remove,
     applyStyleChanges,

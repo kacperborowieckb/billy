@@ -53,6 +53,18 @@ export const isInverseStillValid = (
     case "RestoreSchedule": {
       return schedules.isUnchangedSinceCancel(inverse);
     }
+    case "RestoreScheduleEdit": {
+      return schedules.isUnchangedSinceEdit(inverse);
+    }
+    case "RestoreTimeZone": {
+      return preferences.isUnchangedSince({
+        key: "time_zone",
+        after: inverse.after,
+      });
+    }
+    case "RestoreProfileEntry": {
+      return profile.isFactUnchanged(inverse);
+    }
     case "ReopenOpenLoop": {
       return notes.isUnchangedSinceClose(closedOpenLoopOf(inverse));
     }
