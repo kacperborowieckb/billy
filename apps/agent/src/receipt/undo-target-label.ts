@@ -108,10 +108,12 @@ const labelOfInverse = (
         Effect.map((entries) => {
           const texts = [
             ...inverse.putBack,
-            ...inverse.removedAgain.flatMap((removedId) =>
-              entries.filter(({ entryId }) => entryId === removedId)
+            ...entries.filter(({ entryId }) =>
+              inverse.removedAgain.includes(entryId)
             ),
-          ].map(({ text }) => text);
+          ]
+            .map(({ text }) => text)
+            .toSorted((first, second) => first.localeCompare(second));
           return texts.length === 0 ? undefined : targetTitles(texts);
         })
       );

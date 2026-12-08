@@ -485,7 +485,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
         entry.entryId,
       ]);
       expect(sentTexts().at(-1)).toBe(
-        'Undone.\n\nUndone: Style rules put back: "Replies are short", "No emoji", "Replies are one line"'
+        'Undone.\n\nUndone: Style rules put back: "No emoji", "Replies are one line", "Replies are short"'
       );
       expect(undoPoints()).toEqual([
         ["undo", "undone", "", learnStyleToolName],
