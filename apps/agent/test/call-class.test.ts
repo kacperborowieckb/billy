@@ -120,29 +120,38 @@ const serviceInput = (
 
 const guest = { attendeeEmails: ["ana@example.com"] };
 
-const serviceTable: readonly (Row & { readonly name: string })[] = [
-  ["google_calendar", "get_event", {}, "Read"],
-  ["google_calendar", "create_event", {}, "Undoable"],
-  ["google_calendar", "create_event", guest, "Lasting"],
-  ["google_calendar", "create_event", { visibility: "public" }, "AlwaysAsk"],
-  ["google_calendar", "update_event", {}, "Lasting"],
-  ["google_calendar", "respond_to_event", {}, "Lasting"],
-  ["google_calendar", "delete_event", {}, "Lasting"],
-  ["notion", "notion-search", {}, "Read"],
-  ["notion", "notion-create-pages", {}, "Lasting"],
-  ["notion", "notion-delete-pages", {}, "Lasting"],
-  ["notion", "notion-create-comment", {}, "Lasting"],
-  ["notion", "notion-move-pages", {}, "AlwaysAsk"],
-  ["notion", "notion-update-skill-settings", {}, "AlwaysAsk"],
-].map(([connection, tool, args, callClass]) => ({
-  name: `${String(connection)} ${String(tool)} ${JSON.stringify(args)}`,
-  input: serviceInput(
-    String(connection),
-    String(tool),
-    args as Readonly<Record<string, unknown>>
+const serviceRow = (
+  callClass: CallClass,
+  input: ReturnType<typeof serviceInput>
+) => ({
+  name: `${input.connection} ${input.tool} ${JSON.stringify(input.arguments)}`,
+  input,
+  callClass,
+});
+
+const serviceTable = [
+  serviceRow("Read", serviceInput("google_calendar", "get_event")),
+  serviceRow("Undoable", serviceInput("google_calendar", "create_event")),
+  serviceRow("Lasting", serviceInput("google_calendar", "create_event", guest)),
+  serviceRow(
+    "AlwaysAsk",
+    serviceInput("google_calendar", "create_event", {
+      visibility: "public",
+    })
   ),
-  callClass: callClass as CallClass,
-}));
+  serviceRow("Lasting", serviceInput("google_calendar", "update_event")),
+  serviceRow("Lasting", serviceInput("google_calendar", "respond_to_event")),
+  serviceRow("Lasting", serviceInput("google_calendar", "delete_event")),
+  serviceRow("Read", serviceInput("notion", "notion-search")),
+  serviceRow("Lasting", serviceInput("notion", "notion-create-pages")),
+  serviceRow("Lasting", serviceInput("notion", "notion-delete-pages")),
+  serviceRow("Lasting", serviceInput("notion", "notion-create-comment")),
+  serviceRow("AlwaysAsk", serviceInput("notion", "notion-move-pages")),
+  serviceRow(
+    "AlwaysAsk",
+    serviceInput("notion", "notion-update-skill-settings")
+  ),
+];
 
 const everyServiceCall = reviewedEntries.flatMap((entry) =>
   entry.tools.flatMap((tool) =>
@@ -222,7 +231,25 @@ describe("The call class", () => {
 
     expect(
       callClassOf(changed, serviceInput("google_calendar", "create_event"))
-    ).not.toBe("Undoable");
+    ).toBe("Lasting");
+  });
+
+  it("is Lasting for a write of a service tool that the profile does not list", () => {
+    const unlisted = {
+      ...copyOf({ name: "new_write" }),
+      annotations: { destructiveHint: false },
+    };
+    const tool = callMcpToolTool(
+      {
+        ...reviewedServices,
+        copies: new Map([["google_calendar", [unlisted]]]),
+      },
+      "event-1"
+    );
+
+    expect(
+      callClassOf(tool, serviceInput("google_calendar", "new_write"))
+    ).toBe("Lasting");
   });
 
   it("is Blocked for a blocked call", () => {
