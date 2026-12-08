@@ -112,7 +112,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - Only the main Conversation has it. A Side Session does not get it. It is not an action tool of `make_proposal`.
 - It works only in the reply to an Owner message. In a Turn with no Owner message Burst, for example the reply Turn after a tap, it fails with a reason that says that nothing was saved.
 - Its call class is `Undoable`, and it declares that it writes only from the Owner's own words (`writesOnlyFromOwnerWords`). The gate runs it at every Trust Level, with no Auto-review and no Approval. It stores a Standing Instruction.
-- The refusal limit of Auto-review and the limit of unasked changes (`maxUnaskedChangesPerRun`) stop it, as they stop each other change ([approvals-and-trust.md](approvals-and-trust.md)). A call of `learn_style` does not add to the count of unasked changes.
+- The refusal limit of Auto-review stops it, and so does the change limit (`maxUnaskedChangesPerRun`) in an `untrusted` Turn ([approvals-and-trust.md](approvals-and-trust.md)). A call of `learn_style` does not add to the count of unasked changes.
 - **Prompt rule.** In the reply to an Owner message, the model calls `learn_style` when:
   - the Owner corrects the style, such as "too long" or "stop joking";
   - the Owner says "less of this" about how Billy writes;

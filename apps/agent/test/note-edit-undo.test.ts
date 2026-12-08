@@ -275,7 +275,9 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
 
     await say(userId, ownerId, "link it and rename Ana");
 
-    expect(lastSentText()).toBe("Done.\n\nNot done: 1 change to a Note");
+    expect(lastSentText()).toBe(
+      'Done.\n\nDone: change to Note "Ana", now "Ana B"\nNot done: 1 change to a Note'
+    );
   });
 
   it("runs in an untrusted Turn with a Receipt line, marks the Note, and puts back its Trust Level", async () => {
@@ -289,7 +291,7 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     await forwardThenSay(userId, ownerId, "update my dinner plan");
 
     expect(lastSentText()).toBe(
-      'Changed.\n\nDone: change to Note "Plan a lunch"'
+      'Changed.\n\nDone: change to Note "Plan a dinner", now "Plan a lunch"'
     );
     expect(await rowsOf(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
       []

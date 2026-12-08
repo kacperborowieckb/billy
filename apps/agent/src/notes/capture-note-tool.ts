@@ -20,7 +20,7 @@ import type { NoteToolServices } from "./note-tool-services.ts";
 import type { NoteSource } from "./note.ts";
 import { isStillKeptAs } from "./notes.ts";
 import {
-  openLoopArguments,
+  newOpenLoopArguments,
   OpenLoopInputSchema,
   openLoopRequestOf,
 } from "./open-loop-input.ts";
@@ -173,7 +173,7 @@ export const captureNoteTool = (
               input.linkedNoteIds ?? [],
               records
             ),
-            ...openLoopArguments(input.openLoop),
+            ...newOpenLoopArguments(input.openLoop),
           ])
         ),
       targetLabel: ({ text }) => ({ ran: `Note ${targetTitle(text)}` }),

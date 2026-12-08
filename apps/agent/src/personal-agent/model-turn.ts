@@ -10,7 +10,7 @@ import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
   everyChange,
-  savedUnaskedAndNotDone,
+  savedOutsideAndNotDone,
   receiptOf,
   undoableCallsOf,
 } from "../receipt/receipt.ts";
@@ -150,7 +150,7 @@ export const runModelTurn = <Failure, Requirements>({
       ...responseMessagesOf(decided.outcome),
     ]);
     yield* showProposalsWithdrawnBy(eventId);
-    const unallowedChanges = yield* callReview.unallowedChanges;
+    const outsideChanges = yield* callReview.outsideChanges;
     const receiptOfSteps = (
       steps: readonly ModelMessage[],
       labels: TargetLabels
@@ -161,7 +161,7 @@ export const runModelTurn = <Failure, Requirements>({
         labels,
         scope: callReview.stopsTurn()
           ? everyChange
-          : savedUnaskedAndNotDone(unallowedChanges),
+          : savedOutsideAndNotDone(outsideChanges),
         maxItems: behavior.maxReceiptItems,
       });
     const { outcome } = decided;

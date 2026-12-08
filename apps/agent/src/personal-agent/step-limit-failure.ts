@@ -5,7 +5,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
 import {
-  savedUnaskedAndNotDone,
+  savedOutsideAndNotDone,
   receiptOf,
   undoableCallsOf,
 } from "../receipt/receipt.ts";
@@ -45,8 +45,8 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     receiptOf({
       tools: kind.tools,
       steps: earlier,
-      scope: savedUnaskedAndNotDone(
-        callIdsOf(yield* progress.unallowedChangesFor(eventId))
+      scope: savedOutsideAndNotDone(
+        callIdsOf(yield* progress.outsideChangesFor(eventId))
       ),
       maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(kind.tools, eventId, earlier),

@@ -19,11 +19,13 @@ import type {
   SettledGateDecision,
 } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
+import type { ValueSource } from "../approval/value-source.ts";
 import type { FocusToReview } from "../auto-review/follow-up-focus-review.ts";
 import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
 import type { DeniedRun } from "./denied-run.ts";
 import type { UntappedRun } from "./untapped-run.ts";
+import { observedValueSourceOf } from "./value-source-log.ts";
 import type { ValueSourceLog } from "./value-source-log.ts";
 
 export interface TurnGate {
@@ -54,17 +56,15 @@ export interface ReviewedCall {
   readonly buttonName?: string;
 }
 
-export type UndoableChangeReview = "ReviewOwnerRequest" | "NoOwnerRequest";
-
 export interface CallReview {
   readonly verdictOf: (call: ReviewedCall) => Effect.Effect<ReviewVerdict>;
   readonly stopsTurn: () => boolean;
   readonly changeLimitReached: Effect.Effect<boolean>;
   readonly admitUndoableChange: (
     call: ReviewedCall,
-    review: UndoableChangeReview
+    source: ValueSource
   ) => Effect.Effect<Option.Option<string>>;
-  readonly unallowedChanges: Effect.Effect<ReadonlySet<string>>;
+  readonly outsideChanges: Effect.Effect<ReadonlySet<string>>;
   readonly reviewFollowUpFocus: (
     call: ReviewedCall,
     toReview: FocusToReview
@@ -77,7 +77,7 @@ export const alwaysAskReview: CallReview = {
   stopsTurn: () => false,
   changeLimitReached: Effect.succeed(false),
   admitUndoableChange: () => Effect.succeedNone,
-  unallowedChanges: Effect.succeed(new Set<string>()),
+  outsideChanges: Effect.succeed(new Set<string>()),
   reviewFollowUpFocus: () =>
     Effect.succeed(focusNotStoredBecause(focusNotReviewedReason)),
   reviewedFocusOf: () => Option.none(),
@@ -102,7 +102,9 @@ const gateOf = (
         trustLevel: turnGate.trust.current(),
         sourceConnections: turnGate.trust.sourceConnections(),
         approvalMode: turnGate.approvalMode,
-        ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
+        unexposedOwnerWords: Option.getOrUndefined(
+          turnGate.trust.unexposedOwnerWords()
+        ),
       });
 
 export const focusNotReviewedReason =
@@ -147,6 +149,15 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskFocusReviewer" &&
   changesWithoutTap(tool, input);
 
+const countsTowardChangeLimit = (
+  decision: GateDecision,
+  source: ValueSource,
+  { trust }: TurnGate
+) =>
+  decision._tag === "RunUndoableChange"
+    ? source === "Outside"
+    : trust.current() === "untrusted";
+
 const ownerWordsDecisionOf = Effect.fnUntraced(function* ownerWordsDecisionOf(
   tool: AgentTool,
   input: unknown,
@@ -171,9 +182,19 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   turnGate,
   callReview,
 }: DecidedCall) {
+  const source = yield* observedValueSourceOf(
+    {
+      tool,
+      toolCallId: call.toolCallId,
+      input: call.input,
+      ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
+    },
+    turnGate.valueSourceLog
+  );
   const decision = gateOf(tool, call.input, turnGate);
   if (
     runsAChange(tool, call.input, decision) &&
+    countsTowardChangeLimit(decision, source, turnGate) &&
     (yield* callReview.changeLimitReached)
   ) {
     return {
@@ -198,7 +219,7 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
     return yield* ownerWordsDecisionOf(
       tool,
       call.input,
-      turnGate.trust.ownerWords()
+      turnGate.trust.unexposedOwnerWords()
     );
   }
   if (decision._tag === "AskReviewer") {
@@ -210,12 +231,7 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   if (decision._tag !== "RunUndoableChange") {
     return decision;
   }
-  const refusal = yield* callReview.admitUndoableChange(
-    call,
-    turnGate.approvalMode === "AskOwner"
-      ? "ReviewOwnerRequest"
-      : "NoOwnerRequest"
-  );
+  const refusal = yield* callReview.admitUndoableChange(call, source);
   return Option.match(refusal, {
     onNone: () => decision,
     onSome: (reason) =>
@@ -244,16 +260,6 @@ export const approvalStatusOf =
     const tool = toolNamed(tools, toolCall.toolName);
     if (tool === undefined) {
       return "not-applicable";
-    }
-    if (turnGate.valueSourceLog !== undefined) {
-      await runPromise(
-        turnGate.valueSourceLog.observe({
-          tool,
-          toolCallId: toolCall.toolCallId,
-          input: toolCall.input,
-          ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
-        })
-      );
     }
     const decision = await runPromise(
       settledDecisionOf({ tool, call: toolCall, turnGate, callReview })

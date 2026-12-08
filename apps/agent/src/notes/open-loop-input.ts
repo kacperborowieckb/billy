@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
 import { textArgument, valueArgument } from "../approval/deciding-values.ts";
+import type { DecidingArguments } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   instantOfLocalDueTime,
@@ -78,16 +79,29 @@ export const openLoopRequestOf = Effect.fnUntraced(function* openLoopRequestOf(
   return { kind, dueAt: dueAt.value } satisfies OpenLoopRequest;
 });
 
-export const openLoopArguments = (
-  openLoop: typeof OpenLoopInputSchema.Type | undefined
-) =>
-  openLoop === undefined
-    ? []
-    : [
-        ...textArgument("openLoop.kind", openLoop.kind),
-        ...valueArgument(
-          "openLoop.localDueTime",
-          LocalDueTimeSchema,
-          openLoop.localDueTime
-        ),
-      ];
+const NamedOpenLoopKindSchema = Schema.Literals(["task", "waiting", "project"]);
+
+const namedKindArgument = (kind: string) =>
+  Schema.is(NamedOpenLoopKindSchema)(kind)
+    ? valueArgument("openLoop.kind", NamedOpenLoopKindSchema, kind)
+    : textArgument("openLoop.kind", kind);
+
+const argumentsWithKind =
+  (kindArgument: (kind: string) => DecidingArguments) =>
+  (openLoop: typeof OpenLoopInputSchema.Type | undefined): DecidingArguments =>
+    openLoop === undefined
+      ? []
+      : [
+          ...kindArgument(openLoop.kind),
+          ...valueArgument(
+            "openLoop.localDueTime",
+            LocalDueTimeSchema,
+            openLoop.localDueTime
+          ),
+        ];
+
+export const newOpenLoopArguments = argumentsWithKind(namedKindArgument);
+
+export const openLoopEditArguments = argumentsWithKind((kind) =>
+  textArgument("openLoop.kind", kind)
+);

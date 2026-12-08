@@ -29,6 +29,7 @@ const batchEventArguments = ({
   startTime: `2026-12-03T${startTime}:00`,
   endTime: `2026-12-03T${endTime}:00`,
   calendarId: fakeCalendarTeamId,
+  attendeeEmails: ["ana@example.com"],
 });
 
 const eventArguments = (eventId: string) => ({

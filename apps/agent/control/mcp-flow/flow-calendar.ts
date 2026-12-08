@@ -145,14 +145,13 @@ const addedEventTitle = "Swim";
 export const calendarAddIsUndone = Effect.fnUntraced(
   function* calendarAddIsUndone(run: FlowRun) {
     const { owner } = run;
-    const approval = yield* approvalRequestOf(
-      run,
-      `${fakeCalendarAddPrefix}${addedEventTitle}`,
-      `create "${addedEventTitle}"`
+    yield* owner.say(`${fakeCalendarAddPrefix}${addedEventTitle}`);
+    const added = yield* owner.nextMessage("calendar add reply");
+    yield* expectText(
+      "calendar add",
+      added,
+      `Done: change in ${calendarCatalogEntry.displayName}`
     );
-    yield* owner.press(approval, "Approve");
-    yield* owner.nextEdit("Approve of the calendar add");
-    yield* owner.nextMessage("answer after the calendar add");
     yield* owner.say(fakeUndoRequest);
     const undone = yield* owner.nextMessage("reply after the calendar undo");
     yield* expectText("calendar undo", undone, "Service change reversed");

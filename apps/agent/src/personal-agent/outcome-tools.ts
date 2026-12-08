@@ -129,7 +129,9 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             turnEventId: eventId,
             trustLevel: request.trust.current(),
             sourceConnections: request.trust.sourceConnections(),
-            ownerWords: Option.getOrUndefined(request.trust.ownerWords()),
+            ownerWords: Option.getOrUndefined(
+              request.trust.unexposedOwnerWords()
+            ),
             tools,
             callReview,
             earlierDrafts: drafts,
@@ -197,13 +199,13 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             approvalWaits: false,
             textReplyNeeded,
-            unallowedChanges: yield* callReview.unallowedChanges,
+            outsideChanges: yield* callReview.outsideChanges,
           }));
         return reactionInstead
           ? replied(steps, "reaction", { emoji: defaultReaction })
           : replied(steps, "reply");
       }
-      const unallowedChanges = yield* callReview.unallowedChanges;
+      const outsideChanges = yield* callReview.outsideChanges;
       const refusals: readonly (string | undefined)[] = yield* Effect.all(
         calls.map((call) =>
           refusalOfOutcomeTool({
@@ -214,7 +216,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             approvalWaits: drafts.length > 0,
             textReplyNeeded,
-            unallowedChanges,
+            outsideChanges,
           })
         )
       );

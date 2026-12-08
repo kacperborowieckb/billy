@@ -334,44 +334,17 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
   });
 
-  it.each([
-    { userId: 100_063, answer: "ask" as const },
-    { userId: 100_064, answer: "refuse" as const },
-  ])(
-    "runs in an untrusted Turn with a Receipt item when the review answers $answer",
-    async ({ userId, answer }) => {
-      const ownerId = await untrustedOwner(userId);
-      scriptReviewer([{ answer, reason: "The Owner did not ask." }]);
-      scriptModel([setPreset("cheeky"), { say: "Cheeky now." }]);
-
-      await say({ userId, ownerId, text: "thanks" });
-
-      expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
-        { toolName: setIdentityPresetToolName, answer },
-      ]);
-      expect(await storedPresetOf(ownerId)).toEqual([
-        { value: '"cheeky"', source: "owner" },
-      ]);
-      expect(await proposalsOf(ownerId)).toEqual([]);
-      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        "Cheeky now.\n\nDone: change to the Identity Preset, Cheeky"
-      );
-    }
-  );
-
-  it("runs in an untrusted Turn when the review allows it", async () => {
-    const ownerId = await untrustedOwner(100_065);
-    scriptReviewer([{ answer: "allow" }]);
+  it("runs a preset with no review and no Receipt line in an untrusted Turn, because it is a Bounded value", async () => {
+    const ownerId = await untrustedOwner(100_063);
     scriptModel([setPreset("sharp"), { say: "Sharp now." }]);
 
-    await say({ userId: 100_065, ownerId, text: "be more serious" });
+    await say({ userId: 100_063, ownerId, text: "be more serious" });
 
-    expect(await journalRecordsOf(ownerId, "AutoReviewed")).toMatchObject([
-      { toolName: setIdentityPresetToolName, answer: "allow" },
-    ]);
+    expect(await journalRecordsOf(ownerId, "AutoReviewed")).toEqual([]);
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"sharp"', source: "owner" },
     ]);
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Sharp now.");
   });
 
   it("reviews each offered preset in an untrusted Turn", async () => {

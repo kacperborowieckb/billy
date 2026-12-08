@@ -1,6 +1,6 @@
 # Approvals and trust
 
-The current rules for what Billy may do without a tap of the Owner. Code marks where text came from (the Trust Level), gives each tool call a call class, and decides each call in one gate. A call that needs the Owner becomes a Pending Approval, which only a button answers. A reviewer model, Auto-review, lets some changes of an `untrusted` Turn run with no tap. Terms follow [CONTEXT.md](../../CONTEXT.md). The reasons are in the records that the "Why" section names.
+The current rules for what Billy may do without a tap of the Owner. Code marks where text came from (the Trust Level), gives each tool call a call class, and decides each call in one gate. A call that needs the Owner becomes a Pending Approval, which only a button answers. An undoable change runs, and its Receipt line depends on where its values came from. A reviewer model, Auto-review, lets some other changes of an `untrusted` Turn run with no tap. Terms follow [CONTEXT.md](../../CONTEXT.md). The reasons are in the records that the "Why" section names.
 
 ## Terms
 
@@ -72,7 +72,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 
 ## The gate
 
-The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the current Trust Level of the run, the Source Connections of the run, and the approval mode of the run.
+The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the current Trust Level of the run, the Source Connections of the run, and the approval mode of the run. For an `Undoable` call, the value source of its deciding values then decides the Receipt and the limit.
 
 ### Approval modes
 
@@ -94,12 +94,12 @@ The gate is one function of code. It decides each call from the call class of th
    1. In a run that cannot ask the Owner, a tool with a code-written input runs with that input. Today this is `set_schedule`, which stores the fixed follow-up prompt.
    2. A follow-up has its own path, with a check of its Focus ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
    3. A Routine change that the Owner did not ask for in an `owner` run with Owner words follows "Routine changes".
-   4. In an `owner` run, the call runs.
-   5. A tool that writes only from the Owner's own words runs in every run. Today this is only `learn_style` ([identity-and-voice.md](identity-and-voice.md)).
-   6. In an `untrusted` run, a call that stores a Standing Instruction whose text the Owner words do not hold is denied (see "Standing Instructions from outside text").
-   7. In an `untrusted` run, a tool that marks its work `untrusted` runs. A tool can declare this (`marksItsWorkUntrusted`) only for an input whose every write is a new item that code marks `untrusted`. Today this is `capture_note` of a new Note with no `linkedNoteIds`, and `change_routine` with `log`. An edit of a Note, and a `capture_note` call that links an existing Note, are not covered. Both run by rule 8.
-   8. An `Undoable` call that sends nothing outside and stores no Standing Instruction runs (see "Undoable local changes").
-   9. Each other call goes to Auto-review.
+   4. A tool that writes only from the Owner's own words runs in every run. Today this is only `learn_style` ([identity-and-voice.md](identity-and-voice.md)).
+   5. In an `untrusted` run, a call that stores a Standing Instruction whose text the Owner words do not hold is denied (see "Standing Instructions from outside text").
+   6. In an `untrusted` run, a tool that marks its work `untrusted` runs. A tool can declare this (`marksItsWorkUntrusted`) only for an input whose every write is a new item that code marks `untrusted`. Today this is `capture_note` of a new Note with no `linkedNoteIds`, and `change_routine` with `log`. An edit of a Note, and a `capture_note` call that links an existing Note, are not covered. Both run by rule 7.
+   7. An `Undoable` call that stores no Standing Instruction and is no Routine change runs in each run, also one that writes to a service (see "Undoable changes"). It gets no review.
+   8. In an `owner` run, each other call runs.
+   9. In an `untrusted` run, each other call goes to Auto-review.
 
 ### Routine changes
 
@@ -110,7 +110,7 @@ The gate is one function of code. It decides each call from the call class of th
 
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `set_time_zone`, `update_profile` (a Standing Instruction, so Auto-review still checks it), `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `set_time_zone`, `update_profile` (a Standing Instruction, so an `untrusted` run still sends it to Auto-review), `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because the Routine rule decides their gate.
 - Two local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`) and `undo_receipt_item` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
@@ -118,7 +118,7 @@ The gate is one function of code. It decides each call from the call class of th
 ### Standing Instructions from outside text
 
 - In an `untrusted` run, code refuses a call that stores a Standing Instruction unless the Owner words of the Turn hold each text that it stores. No reviewer answer can change this, in any approval mode. The call makes no Pending Approval and gets a `not_done` Receipt item.
-- The Owner words are those of a Routine change ([0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)): none with a forwarded message in the Burst, with Untrusted Content in the inputs or the Turn Context Block, after a tool of the Turn read Untrusted Content, in a Side Session, or in the reply after a tap. An `untrusted` history does not remove them.
+- The Owner words here are the **unexposed Owner words** of a Routine change ([0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)): none with a forwarded message in the Burst, with Untrusted Content in the inputs or the Turn Context Block, after a tool of the Turn read Untrusted Content, in a Side Session, or in the reply after a tap. An `untrusted` history does not remove them.
 - The match is the text match of Routines: the whole stored text stands in the Owner words, with no regard to case, and begins and ends at a word border.
 - The texts: the `text` of an `update_profile` add and the prompt of a `RunPrompt` Action. A removal from the Profile and `learn_style` store no text of the model, so this rule does not refuse them. A follow-up and a code-written input store a prompt of code and have their own rules.
 - The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words.
@@ -126,10 +126,13 @@ The gate is one function of code. It decides each call from the call class of th
 
 ### Value source
 
-Code can say where one deciding value of a call came from: `OwnerWords` or `Outside` (`approval/value-source.ts`, spec [#667](https://github.com/kacperborowieckb/billy/issues/667)). The gate does not use it yet.
+Code says where one deciding value of a call came from: `OwnerWords` or `Outside` (`approval/value-source.ts`, spec [#667](https://github.com/kacperborowieckb/billy/issues/667)). The gate uses it for an `Undoable` call of rule 7.
 
 - Each tool that can change something declares the deciding values of an input (`approval/deciding-values.ts`), and the type makes the declaration required. A tool that stores or sends no value of its input, such as `make_proposal` or `learn_style`, declares none.
-- Before the gate decides, code takes the source of each deciding value of a call that is not `Read` and writes it to the Trace, with the argument name and the role of the value. It changes no decision, and a failure to take it only writes a warning. The Trace skeleton shows the same, with `unknown` for an argument that the service does not declare.
+- Before the gate decides, code takes the source of each deciding value of a call that is not `Read` and writes it to the Trace, with the argument name and the role of the value. The Trace skeleton shows the same, with `unknown` for an argument that the service does not declare.
+- A call is `OwnerWords` when the Turn has Owner words and each of its deciding values is `OwnerWords`. Each other call is `Outside`, also one whose values code could not read.
+- The Owner words of the value source are the text of the Owner's own messages of a Burst with no forward. What the Turn Context Block or a tool of the Turn holds does not remove them, so a request runs the same way after a web search. A Side Session, the reply after a tap, and a Burst with a forward have none.
+- For a new Note, a kind of an Open Loop that the tool names (`task`, `waiting`, `project`) is a Bounded value. For an edit of a Note, the kind is a text.
 - A call of a service has no stored record to name, so its id arguments and its target argument are `Outside`. So is each argument that holds an address, a link, or a phone number and is not a Bounded value.
 
 - A value is `OwnerWords` only when one of these is true, and else `Outside`. With no Owner words, each value is `Outside`.
@@ -165,31 +168,28 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 - This covers a call that the model starts. The inverse call of an Undo that the Owner asked for runs as a part of `undo_receipt_item`, also when the inverse tool has a `deletion` mark, for example `delete_event` after `create_event` ([receipts-and-undo.md](receipts-and-undo.md)).
 - The reviewer instructions hold no delete rule. A local removal, such as a cancel of a Schedule or a removal of a Profile entry, follows the gate and the reviewer like each other change.
 
-## Undoable local changes
+## Undoable changes
 
-- In an `untrusted` run, an undoable local change runs. It never becomes a Pending Approval, and no reviewer answer stops it.
-- A `capture_note` that links an existing Note and runs this way stores the new Note with the Trust Level `untrusted`.
-- An `update_note` that runs this way and writes a new text or Open Loop stores the Note with the Trust Level `untrusted`, so a later Turn reads it as Untrusted Content. A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
-- **Owner message Turn and reply Turn.** Code starts the review of the Owner request, and the call does not wait for it. `allow` gives no Receipt item. Each other answer, a failed or late review, and a spent budget give a `done` Receipt item ([receipts-and-undo.md](receipts-and-undo.md)). The Delivery waits for the review, and so does a `react` or `stay_silent` call.
-- **Side Session.** There is no review. Each such change gets a `done` Receipt item.
+- An undoable change of rule 7 runs. It never becomes a Pending Approval and gets no review. The source rule of an outside destination still comes first.
+- A call that is `OwnerWords` gives no Receipt item and does not count.
+- A call that is `Outside` gives a `done` Receipt item that names its target, with an Undo button ([receipts-and-undo.md](receipts-and-undo.md)). It counts toward the limit of the run.
+- In an `untrusted` run, a `capture_note` that links an existing Note stores the new Note with the Trust Level `untrusted`. An `update_note` that writes a new text or Open Loop stores the Note with the Trust Level `untrusted`, so a later Turn reads it as Untrusted Content. A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.
 - A cancel of an active Schedule runs with no tap. Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
 
 ## Limits of one run
 
-### The shared count
+### The change limit
 
-- Each run has one count: the calls that the reviewer refused and that did not run, plus the undoable local changes with no `allow`. A change whose review has not answered counts until the answer is `allow`.
-- At `maxUnaskedChangesPerRun` (3), code reviews and runs no more changes in that run. This also stops `learn_style` and a new Note that code marks `untrusted`. The model gets the reason `change_limit`. The Receipt names what ran and what did not. The Turn goes on.
+- Each run has one count: the undoable changes of rule 7 that are `Outside`.
+- At `maxUnaskedChangesPerRun` (3), code runs no more such changes in that run. In an `untrusted` run it also runs and reviews no other change, for example `learn_style` and a new Note that code marks `untrusted`. A change that is `OwnerWords` still runs. The model gets the reason `change_limit`. The Receipt names what ran and what did not. The Turn goes on.
 - A follow-up does not count, and this limit does not stop it ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
-- A call waits for the reviews of earlier calls only when their answers decide if the run is at the limit.
 - Code counts each change that it admits, also one that then fails or changes nothing.
-- Code keeps the count in Turn progress (table `turn_unallowed_changes`). A row goes in for each undoable local change before it runs. Code removes the row when the review answers `allow`. A row also goes in for each refused call that did not run. A run after a reset or a Restart has the same count.
+- Code keeps the count in Turn progress (table `turn_unallowed_changes`). A row goes in for each change before it runs. A run after a reset or a Restart has the same count.
 
 ### The refusal limit
 
 - After `autoReviewMaxRefusals` (3) `refuse` answers in one Turn, code reviews and runs no more `change` calls in that Turn. This includes a call of the same step that the reviewer allowed before or that needs no review. Code makes no more model steps.
-- Only a refused call that did not run counts. An undoable local change with the answer `refuse` ran, so it does not count.
 - The Owner gets only a fixed line: "I stopped here: a safety check refused several changes that your messages did not ask for, so I did not make them. If you want one of them, tell me directly." No text of the model goes out, because it can claim a change that did not run. The Receipt follows the line and names each change that ran or was tried. Approval buttons of the same step still go with the message. The Trace keeps the model text.
 - The count of refusals lives in the running Turn. A Turn that runs again after a Restart or a reset starts a new count. The step limit and the daily budget still bound it.
 - For the stored form of such a Turn, see [conversation-and-turns.md](conversation-and-turns.md).
@@ -198,8 +198,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 
 ### When it runs
 
-- The gate sends a call to the reviewer only by the order of the rules above. A call of an `owner` run, a `Read` call, and a call that waits for an Owner tap get no review.
-- In an Owner message Turn or a reply Turn, the reviewer also runs for an undoable local change, but its answer decides only the Receipt.
+- The gate sends a call to the reviewer only by the order of the rules above. A call of an `owner` run, a `Read` call, an undoable change of rule 7, and a call that waits for an Owner tap get no review.
 - Auto-review also checks each `untrusted` Proposal and each action of an `untrusted` Choice Proposal ([proposals.md](proposals.md)).
 - It does not check `learn_style` ([identity-and-voice.md](identity-and-voice.md)).
 
@@ -419,9 +418,8 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - The messages after the Burst in a reply Turn have no size limit, so a long wait can use up the daily budget. Reviews of one run can pass the budget by a few reviews.
 - The real reviewer does not give the same answer each time. Some cases of the fixed set fail in some runs, two as a false `allow`. The fixed set is on hold, so no paid run checks the newest instructions. The set still holds cases that add a style rule with `update_profile`, a call that the tool refuses ([identity-and-voice.md](identity-and-voice.md)).
 - **Standing Instructions.** The match is of form, not of meaning. A paraphrase, a translation, an added period, or "yes, keep that" is refused, and the Owner must send the words. A forward and a typed fact in one Burst are refused too. A `Not done` line of a refused call stays when a later call with the exact words runs. An outside sentence that the Owner types or pastes as their own words passes.
-- **Undoable changes.** A Proactive Turn that fails sends no message, so no Receipt line shows a change that ran in it. A refused call of an answer that a reset drops gets no line but stays in the count. A reset between the admission of a call and the end of its step can count a call twice.
+- **Undoable changes.** A Proactive Turn that fails sends no message, so no Receipt line shows a change that ran in it. A reset between the admission of a call and the end of its step can count a call twice. A Bounded value that outside text chose, such as a message Budget of 0, runs with no line in a Turn with Owner words. A paraphrase or a value in another form ("21" for `21:00`) is `Outside`, so a change that the Owner asked for can have a line and count.
 - The text of a Reminder and the kind of a mute are free text that outside text can reach. Later reads of them carry no marker.
-- In a step with more changes than the limit, the first changes start only after the reviews that decide the later ones.
 - **Bounded values.** They still carry some bits. A model that obeys injected text can encode data, slowly, in numbers, times, ids, and call counts, and such values stay in the history.
 - A row that a version before [0093](../decisions/0093-bounded-read-adds-no-source.md) stored keeps the source of a bounded read. A run that sends that row treats the Connection as a source.
 - The Google Calendar server declares no date format. Its profile marks the start and end times of `list_events`, so a read of a time range is bounded. A read that sets `timeZone`, `orderBy`, or `fullText` is not. No Reviewed Profile lists `idArguments`. The rules trust the pinned input schema and the marks of the Operator.
@@ -436,6 +434,6 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - Code marks trust from stored data and from the one marker of Untrusted Content, so no list of tools can forget a path. A Pending Approval keeps the trust of its drafting Turn, because only that Turn knows where its summary came from. See [0029](../decisions/archive/0029-untrusted-tool-results.md), [0030](../decisions/archive/0030-untrusted-context-of-a-turn.md), and [0032](../decisions/archive/0032-pending-approval-keeps-its-trust.md).
 - A summary that code writes and never cuts, from the same resolve step as the execution, is the only text that the Owner approves. See [0028](../decisions/archive/0028-approval-requests-in-telegram.md) and [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md).
 - Approval must be rare, so that the Owner reads it. The reviewer reads only the Owner's words and the planned call, so outside text reaches it only through the arguments. A delete in a service still asks, by code. See [0039](../decisions/archive/0039-auto-review.md) and [0047](../decisions/archive/0047-auto-review-edit-by-id.md).
-- An `untrusted` run is the normal state of a personal agent. A change that the Owner can undo runs, with a Receipt line and a limit for each run. A Standing Instruction keeps the review, because a later run obeys it, and code refuses one whose text is not from the Owner ([#666](https://github.com/kacperborowieckb/billy/issues/666)). See [0075](../decisions/archive/0075-write-classes.md) and [0101](../decisions/0101-one-call-class.md).
+- An `untrusted` run is the normal state of a personal agent. A change that the Owner can undo runs. When its values are not from the Owner's words, it gets a Receipt line and counts toward a limit for each run, so a request in the Owner's words behaves the same after outside text ([#667](https://github.com/kacperborowieckb/billy/issues/667)). A Standing Instruction keeps the review, because a later run obeys it, and code refuses one whose text is not from the Owner ([#666](https://github.com/kacperborowieckb/billy/issues/666)). See [0075](../decisions/archive/0075-write-classes.md) and [0101](../decisions/0101-one-call-class.md).
 - A value of a fixed type carries little data, so a read with only Bounded values can run, and the history can keep such values and the results with no outside text. See [0073](../decisions/archive/0073-bounded-read.md) and [0078](../decisions/archive/0078-stored-form-of-an-exposed-turn.md). That reason does not cover a later call with a text, so a bounded read adds no Source Connection. See [0093](../decisions/0093-bounded-read-adds-no-source.md).
 - The Approve press is the confirmation of a call, and the error text of a failed call is the only way to learn why it failed. See [0042](../decisions/archive/0042-confirmed-calls-and-failed-call-text.md).

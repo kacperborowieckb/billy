@@ -77,7 +77,7 @@ describe("The places where the trust check of an Owner message Turn looks for th
   });
 });
 
-const ownerWordsWith = (
+const ownerMessageTrust = (
   source: Partial<TurnTrustSource>,
   earlierMessagesOfTurn: readonly ModelMessage[] = []
 ) =>
@@ -89,7 +89,7 @@ const ownerWordsWith = (
       ...source,
     },
     earlierMessagesOfTurn
-  ).ownerWords();
+  );
 
 const untrustedToolResult: readonly ModelMessage[] = [
   {
@@ -108,28 +108,45 @@ const untrustedToolResult: readonly ModelMessage[] = [
   },
 ];
 
+const words = Option.some("remind me Thursday");
+
 describe("The Owner words of a Turn", () => {
-  it("are kept when only the history of the Conversation is untrusted", () => {
+  it("stay when the history, the Turn Context Block, or a tool of the Turn holds text from outside", () => {
+    for (const trust of [
+      ownerMessageTrust({ historyTrustLevel: "untrusted" }),
+      ownerMessageTrust({ turnContext: markUntrustedContent("Ana's plan") }),
+      ownerMessageTrust({}, untrustedToolResult),
+    ]) {
+      expect(trust.ownerWords()).toEqual(words);
+    }
+  });
+
+  it("are not there in a Turn with no Owner words", () => {
+    expect(ownerMessageTrust({ ownerWords: undefined }).ownerWords()).toEqual(
+      Option.none()
+    );
+  });
+
+  it("are unexposed when only the history of the Conversation is untrusted", () => {
     expect(
-      ownerWordsWith({
+      ownerMessageTrust({
         historyTrustLevel: "untrusted",
         listsUntrustedPendingApproval: true,
-      })
-    ).toEqual(Option.some("remind me Thursday"));
+      }).unexposedOwnerWords()
+    ).toEqual(words);
   });
 
-  it("are dropped for forwarded text, a marker in the Turn Context Block, and a Turn with no Owner Event", () => {
-    expect(ownerWordsWith({ trustLevel: "untrusted" })).toEqual(Option.none());
-    expect(
-      ownerWordsWith({ turnContext: markUntrustedContent("Ana's plan") })
-    ).toEqual(Option.none());
-    expect(ownerWordsWith({ ownerWords: undefined })).toEqual(Option.none());
-  });
-
-  it("are dropped after a tool of the Turn read text from outside", () => {
-    expect(
-      ownerWordsWith({ historyTrustLevel: "untrusted" }, untrustedToolResult)
-    ).toEqual(Option.none());
+  it("are no longer unexposed with text from outside in this Turn", () => {
+    for (const trust of [
+      ownerMessageTrust({ trustLevel: "untrusted" }),
+      ownerMessageTrust({ turnContext: markUntrustedContent("Ana's plan") }),
+      ownerMessageTrust(
+        { historyTrustLevel: "untrusted" },
+        untrustedToolResult
+      ),
+    ]) {
+      expect(trust.unexposedOwnerWords()).toEqual(Option.none());
+    }
   });
 });
 

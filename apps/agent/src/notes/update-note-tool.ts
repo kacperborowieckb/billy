@@ -19,7 +19,7 @@ import {
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import {
-  openLoopArguments,
+  openLoopEditArguments,
   OpenLoopInputSchema,
   openLoopRequestOf,
 } from "./open-loop-input.ts";
@@ -129,6 +129,12 @@ const resolveUpdate = ({
     };
   });
 
+const editedTitle = (earlierText: string, storedText: string) => {
+  const earlier = targetTitle(earlierText);
+  const stored = targetTitle(storedText);
+  return earlier === stored ? stored : `${earlier}, now ${stored}`;
+};
+
 export const updateNoteTool = (
   { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
   eventId: string
@@ -160,7 +166,7 @@ export const updateNoteTool = (
             ...textArgument("text", text),
             ...targetArguments("linkedNoteIds", linkedNoteIds, records),
             ...targetArguments("unlinkedNoteIds", unlinkedNoteIds, records),
-            ...openLoopArguments(openLoop),
+            ...openLoopEditArguments(openLoop),
           ])
         ),
       targetState: ({ knownNotes }) =>
@@ -170,7 +176,7 @@ export const updateNoteTool = (
           )
           .map(noteTargetState),
       targetLabel: ({ note, text }) => ({
-        ran: `change to Note ${targetTitle(text ?? note.text)}`,
+        ran: `change to Note ${editedTitle(note.text, text ?? note.text)}`,
         notRun: `change to Note ${targetTitle(note.text)}`,
       }),
       approvalSummary: ({

@@ -43,15 +43,12 @@ export const ownerWordsOfDecision = (decision: GateDecision) =>
     : {};
 
 const decisionsThatMarkWorkUntrusted: ReadonlySet<GateDecision["_tag"]> =
-  new Set([
-    "RunMarkedUntrusted",
-    "RunUndoableChange",
-    "RunInOwnerWords",
-    "CheckOwnerWords",
-  ]);
+  new Set(["RunMarkedUntrusted", "RunInOwnerWords", "CheckOwnerWords"]);
 
-export const marksWorkUntrusted = ({ _tag }: GateDecision) =>
-  decisionsThatMarkWorkUntrusted.has(_tag);
+export const marksWorkUntrusted = (decision: GateDecision) =>
+  decision._tag === "RunUndoableChange"
+    ? decision.marksWork
+    : decisionsThatMarkWorkUntrusted.has(decision._tag);
 
 export const tappedMarkOf = <Input>(
   {

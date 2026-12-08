@@ -18,7 +18,7 @@ import {
   turnModelSteps,
   turnProgress,
   turnReceipts,
-  turnUnallowedChanges,
+  turnOutsideChanges,
   turnStoredInputs,
   turnTargetLabels,
   writeBackMarkers,
@@ -35,18 +35,18 @@ const ReceiptJsonSchema = Schema.fromJsonString(ReceiptSchema);
 const encodeReceipt = Schema.encodeSync(ReceiptJsonSchema);
 const decodeReceipt = Schema.decodeUnknownEffect(ReceiptJsonSchema);
 
-const unallowedChangeColumns = {
-  sequence: turnUnallowedChanges.sequence,
-  toolCallId: turnUnallowedChanges.toolCallId,
+const outsideChangeColumns = {
+  sequence: turnOutsideChanges.sequence,
+  toolCallId: turnOutsideChanges.toolCallId,
 };
 
-export interface UnallowedChange {
+export interface OutsideChange {
   readonly sequence: number;
   readonly toolCallId: string;
 }
 
 export const callIdsOf = (
-  changes: readonly UnallowedChange[]
+  changes: readonly OutsideChange[]
 ): ReadonlySet<string> => new Set(changes.map(({ toolCallId }) => toolCallId));
 
 export interface ToolCallProgress {
@@ -256,28 +256,22 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       : Option.some(yield* decodeReceipt(row.receipt));
   }, Effect.orDie);
 
-  const keepUnallowedChange = (eventId: string, toolCallId: string) =>
+  const keepOutsideChange = (eventId: string, toolCallId: string) =>
     database
-      .insert(turnUnallowedChanges)
+      .insert(turnOutsideChanges)
       .values({ eventId, toolCallId })
-      .returning(unallowedChangeColumns)
+      .returning(outsideChangeColumns)
       .pipe(
         Effect.flatMap(([change]) => Effect.fromNullishOr(change)),
         Effect.orDie
       );
 
-  const forgetUnallowedChange = ({ sequence }: UnallowedChange) =>
+  const outsideChangesFor = (eventId: string) =>
     database
-      .delete(turnUnallowedChanges)
-      .where(eq(turnUnallowedChanges.sequence, sequence))
-      .pipe(Effect.orDie);
-
-  const unallowedChangesFor = (eventId: string) =>
-    database
-      .select(unallowedChangeColumns)
-      .from(turnUnallowedChanges)
-      .where(eq(turnUnallowedChanges.eventId, eventId))
-      .orderBy(asc(turnUnallowedChanges.sequence))
+      .select(outsideChangeColumns)
+      .from(turnOutsideChanges)
+      .where(eq(turnOutsideChanges.eventId, eventId))
+      .orderBy(asc(turnOutsideChanges.sequence))
       .pipe(Effect.orDie);
 
   const keepStoredInputs = Effect.fnUntraced(function* keepStoredInputs(
@@ -377,8 +371,8 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         ),
         Effect.andThen(
           database
-            .delete(turnUnallowedChanges)
-            .where(inArray(turnUnallowedChanges.eventId, [...eventIds]))
+            .delete(turnOutsideChanges)
+            .where(inArray(turnOutsideChanges.eventId, [...eventIds]))
         ),
         Effect.andThen(
           database
@@ -404,9 +398,8 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     keepWriteBackMarker,
     keepReceipt,
     receiptFor,
-    keepUnallowedChange,
-    forgetUnallowedChange,
-    unallowedChangesFor,
+    keepOutsideChange,
+    outsideChangesFor,
     keepStoredInputs,
     storedInputsFor,
     keepTargetLabel,

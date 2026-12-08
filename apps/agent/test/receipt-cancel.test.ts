@@ -151,7 +151,9 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
     scriptReviewer([allowed, allowed]);
     await forwardedThenSay(userId, ownerId, "Done with the seeded task");
 
-    expect(sentTexts()).toEqual(["Closed it."]);
+    expect(sentTexts()).toEqual([
+      'Closed it.\n\nDone: close of the Open Loop "Seeded task"',
+    ]);
   });
 });
 

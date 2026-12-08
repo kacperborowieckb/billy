@@ -32,6 +32,7 @@ import {
 import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const ownerWithConnection = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
@@ -49,11 +50,6 @@ const addCard = {
     tool: "add_card",
     arguments: { id: "client-id", board: "home" },
   },
-};
-
-const search = {
-  callTool: callMcpToolToolName,
-  input: { connection: testMcpCatalogId, tool: "search", arguments: {} },
 };
 
 const undoFirst = {
@@ -151,9 +147,9 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
 
   it("also reverses a change that ran after the Owner approved it", async () => {
     const ownerId = await ownerWithConnection(100_684);
-    scriptReviewer([{ answer: "ask", reason: "Not asked" }]);
-    scriptModel([search, addCard, { say: "The add waits." }]);
-    await say(100_684, "search and add", "waits for your Approval:");
+    await seedUntrustedHistory(ownerId);
+    scriptModel([addCard, { say: "The add waits." }]);
+    await say(100_684, "add the card", "waits for your Approval:");
     const [approval] = await approvalsOf(ownerId);
     scriptModel([{ say: "Added after your tap." }]);
     await pressApprove(100_684, approval as ApprovalRow);

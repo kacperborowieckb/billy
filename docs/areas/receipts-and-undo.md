@@ -46,8 +46,8 @@ Only the refusal limit names them, as `unconfirmed`.
 
 ### `done`: a change that ran
 
-- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable local change that ran with no `allow` of Auto-review ([approvals-and-trust.md](approvals-and-trust.md)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
-- A change that the Owner asked for and that ran gets no line. The reply of the model is sent, and the Owner already knows.
+- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable change that stores no Standing Instruction, is no Routine change, and has values that are not all from the Owner words ([approvals-and-trust.md](approvals-and-trust.md#value-source)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
+- A change whose values are all from the Owner words gets no line. The reply of the model is sent, and the Owner already knows.
 - A call that changed nothing gets no item. Its output says so with `changed: false`, `alreadyKept: true`, `alreadySet: true`, or `alreadyClosed: true`. A successful call whose output says nothing about it counts as a change that ran.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
@@ -109,7 +109,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 A line names its target: the record that the call changes, not only the kind of change.
 
 - Each tool gives the label of its target from its resolve step. Each undoable tool gives one, and a test fails for an undoable tool with none.
-- Examples: `Reminder "Call the insurer", Thu 18:00`, `change to Note "Groceries"`, `close of the Open Loop "Renew the passport"`, `change to Quiet Hours, 23:00-07:00`, `change to Routine "Reading"`, `change in Notion`.
+- Examples: `Reminder "Call the insurer", Thu 18:00`, `change to Note "Groceries"`, `change to Note "Plan a dinner", now "Plan a lunch"` (an edit that changes the title), `close of the Open Loop "Renew the passport"`, `change to Quiet Hours, 23:00-07:00`, `change to Routine "Reading"`, `change in Notion`.
 - A label quotes only text of a stored record: the first line, at most 60 characters. A call that did not run never quotes the new text that the model gave. So the line of a new record that was not made names only its kind and time, for example "Not done: new Reminder, Thu 09:00", and "Not done: 1 new Note".
 - The text of a new record that was made is stored text, so its line quotes it, also when the model wrote the words and also in an `untrusted` run. The Owner must see what was stored.
 - A label never holds the prompt of a Scheduled Task, an argument of a call of a connected service, or a name from a server. A call of a connected service names only the service from the MCP Catalog.
@@ -220,7 +220,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - When code keeps the Receipt of a Turn, it marks as listed the inverses of the changes that the finished steps hold, and it unmarks the other inverses of that Turn. It keeps the listing in the same transaction.
 - A change that the steps hold is a `done` or `saved` change of any scope. The scope of the Receipt decides only which lines the Owner gets, not which changes can be undone.
 - A call that a tap ran (a Choice of a Proposal, or an Approve) is listed when it ran and stored an inverse. Its inverse is kept with the Turn that drafted the call. So `confirm`, which only a tap runs, can be undone.
-- So a change that ran with no review (an Owner message Turn, or an `allow` of Auto-review) has no Receipt line, but it is undoable in words like a change with a line. An Owner expects "undo that" to work right after any change, also one that they asked for.
+- So a change with no Receipt line is undoable in words like a change with a line. An Owner expects "undo that" to work right after any change, also one that they asked for.
 - The listed line names only the kind of the change, for example "Done: 1 change to Quiet Hours", and no label. The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
 - The listed line of a `saved` change is its `saved` line without the label. Code joins the lines of one `learn_style` call with "; ".
 - The item id is `u` and the counter, for example `u12`.
@@ -296,7 +296,7 @@ An `untrusted` Turn started `untrusted` or became `untrusted` after a tool resul
 - When the review gives no answer, the undo is refused with the reason "The safety check could not run." This covers a failed, late, or invalid review, a spent review budget, an input with an Operator secret, and a request with no Owner words. An undo has no tap to fall back on that adds a check, so a review that did not answer is no sign that the Owner asked.
 - Code turns an `allow` into `ask` when the request has no current Owner message with text, for example when a forwarded message is the only current message.
 - The rule of Auto-review that a call that removes data by id gets `ask` does not apply to `undo_receipt_item`. The description says what the id means.
-- **The limit.** A refused undo and each other refused change share one count, so `maxUnaskedChangesPerRun` holds ([approvals-and-trust.md](approvals-and-trust.md)). At the limit, code runs no more changes in the run, also an undo that the reviewer would allow. An allowed undo is a change that the Owner asked for, so it is not counted.
+- **The limit.** In an `untrusted` Turn at the change limit of the run, code runs no undo ([approvals-and-trust.md](approvals-and-trust.md#the-change-limit)). An undo does not add to the count.
 
 ### What the reviewer reads
 
@@ -335,8 +335,7 @@ Rules of the field:
 
 - The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` line of the first. The repository owner chose this target.
 - No real model run shows if a reply repeats the lines or says that a change of a line is done. No real model run measured the review of an undo. Only a scripted model and a scripted reviewer check these rules.
-- The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of unasked changes, so the "Done" lines of the undoable local changes with no `allow` stay, but a change that the Owner asked for gets no "Done" line.
-- A refused call of an answer that a reset or a Restart drops gets no line. It stays in the count of unasked changes, so the limit can stop a later change while the message does not name those refused calls.
+- The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of changes from outside text, so their "Done" lines stay, but a change in the Owner's words gets no "Done" line.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
@@ -353,7 +352,7 @@ Rules of the field:
 
 - Only the model learned that a change did not run, and its reply could still say that the change is done. A line that code writes from the recorded calls cannot differ from what ran. It uses words of code, because an input can hold text from outside ([0071](../decisions/archive/0071-receipts.md)).
 - The Receipt is a function of the stored steps, not a second record of refusals, so it stays correct after a Restart and recovery sends the same bytes. It is its own `owner` row, so the model never reads it as its own words ([0071](../decisions/archive/0071-receipts.md)).
-- A change that ran with no `allow` gets a "Done" line, so the Owner sees what an `untrusted` run changed without a tap ([0075](../decisions/archive/0075-write-classes.md)).
+- A change whose values are not from the Owner words gets a "Done" line, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
 - A failed try that the model fixed in the same run gets no line, so the Owner does not read "Not done" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
 - An undo changes the Owner's data. In an `untrusted` Turn it gets the same review and the same limit as every other change, so forwarded text cannot undo the recent changes ([0080](../decisions/archive/0080-undo-in-an-exposed-turn.md)).

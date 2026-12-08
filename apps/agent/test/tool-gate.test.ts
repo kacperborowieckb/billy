@@ -135,14 +135,14 @@ const denyBlocked = {
 const expectedDecision = {
   owner: {
     Read: { _tag: "Run" },
-    Undoable: { _tag: "Run" },
+    Undoable: { _tag: "RunUndoableChange", marksWork: false },
     Lasting: { _tag: "Run" },
     AlwaysAsk: { _tag: "AskOwner" },
     Blocked: denyBlocked,
   },
   untrusted: {
     Read: { _tag: "Run" },
-    Undoable: { _tag: "RunUndoableChange" },
+    Undoable: { _tag: "RunUndoableChange", marksWork: true },
     Lasting: { _tag: "AskReviewer" },
     AlwaysAsk: { _tag: "AskOwner" },
     Blocked: denyBlocked,
@@ -153,7 +153,7 @@ const classedTool = (callClass: CallClass, ownerTap?: OwnerTap) =>
   gatedTool(callClassified({ callClass, ownerTap }));
 
 describe("The gate", () => {
-  it("decides each call class from the Trust Level of the Turn", () => {
+  it("decides each call class", () => {
     for (const trustLevel of ["owner", "untrusted"] as const) {
       for (const callClass of callClasses) {
         const decision = gateDecisionOf({
@@ -298,7 +298,7 @@ describe("The gate by the kind of a write", () => {
   }>([
     {
       kind: "local_with_inverse",
-      owner: ["Run", "Run", "Run"],
+      owner: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
       untrusted: [
         "RunUndoableChange",
         "RunUndoableChange",
@@ -327,8 +327,8 @@ describe("The gate by the kind of a write", () => {
     },
     {
       kind: "undoable_outbound",
-      owner: ["Run", "AskOwner", "Deny"],
-      untrusted: ["AskReviewer", "AskOwner", "Deny"],
+      owner: ["RunUndoableChange", "AskOwner", "Deny"],
+      untrusted: ["RunUndoableChange", "AskOwner", "Deny"],
     },
   ])(
     "decides a $kind write for each Trust Level and approval mode",
@@ -366,7 +366,7 @@ describe("The gate by the kind of a write", () => {
           trustLevel,
           sourceConnections: [],
           approvalMode: "AskOwner",
-          ownerWords: "help me read 20 minutes a day",
+          unexposedOwnerWords: "help me read 20 minutes a day",
         })._tag;
 
       expect(decisionIn("owner")).toBe(owner);
@@ -391,7 +391,11 @@ describe("The gate by the kind of a write", () => {
       _tag: "RunMarkedUntrusted",
     });
     expect(
-      gateDecisionOf({ ...call, trustLevel: "owner", ownerWords: "ran 5k" })
+      gateDecisionOf({
+        ...call,
+        trustLevel: "owner",
+        unexposedOwnerWords: "ran 5k",
+      })
     ).toEqual({ _tag: "Run" });
   });
 
@@ -408,7 +412,7 @@ describe("The gate by the kind of a write", () => {
       approvalMode: "AskOwner",
     } as const;
 
-    expect(gateDecisionOf({ ...call, ownerWords: "ran 5k" })).toEqual({
+    expect(gateDecisionOf({ ...call, unexposedOwnerWords: "ran 5k" })).toEqual({
       _tag: "RunMarkedUntrusted",
       ownerWords: "ran 5k",
     });
@@ -456,7 +460,7 @@ describe("The gate by the kind of a write", () => {
         input: {},
         sourceConnections: [],
         approvalMode: "AskOwner",
-        ownerWords,
+        unexposedOwnerWords: ownerWords,
       } as const;
 
       expect(gateDecisionOf({ ...call, trustLevel: "untrusted" })._tag).toBe(
@@ -817,9 +821,7 @@ describe("The gate for a call that sends data outside", () => {
       });
 
       expect(gateDecisionOf(call)).toEqual(
-        callClass === "Undoable"
-          ? { _tag: "AskReviewer" }
-          : expectedDecision.untrusted[callClass]
+        expectedDecision.untrusted[callClass]
       );
     }
   );
@@ -1090,7 +1092,7 @@ const silenceRefusalAfter = async (
           tools: refusalTools,
           approvalWaits: false,
           textReplyNeeded: false,
-          unallowedChanges: new Set(),
+          outsideChanges: new Set(),
         })
       )
   );

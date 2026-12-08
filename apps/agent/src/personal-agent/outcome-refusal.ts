@@ -7,7 +7,7 @@ import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
-import { savedUnaskedAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
+import { savedOutsideAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import {
   reactToolName,
@@ -54,7 +54,7 @@ interface OutcomeToolCall {
   readonly tools: AgentTools;
   readonly approvalWaits: boolean;
   readonly textReplyNeeded: boolean;
-  readonly unallowedChanges: ReadonlySet<string>;
+  readonly outsideChanges: ReadonlySet<string>;
 }
 
 const failedOutputTypes: ReadonlySet<string> = new Set([
@@ -122,7 +122,7 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     tools,
     approvalWaits,
     textReplyNeeded,
-    unallowedChanges,
+    outsideChanges,
   }: OutcomeToolCall) {
     if (
       !(name in tools) ||
@@ -140,7 +140,7 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
     const items = receiptItemsOf(
       tools,
       [...earlierMessages, ...stepMessages],
-      savedUnaskedAndNotDone(unallowedChanges)
+      savedOutsideAndNotDone(outsideChanges)
     );
     const changeFailed =
       aChangingCallFailed(tools, earlierMessages, "recorded") ||
