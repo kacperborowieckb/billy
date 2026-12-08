@@ -19,13 +19,13 @@ import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
   fakeReviewerModel,
+  fakeTool,
   fakeReviewLimits,
   fakeTelegram,
   holdModel,
@@ -77,14 +77,6 @@ const newestReplyRowOf = async (ownerId: string) => {
   return rows[0];
 };
 
-const scheduleTextsOf = async (ownerId: string) => {
-  const rows = await rowsOf<{ text: string }>(
-    ownerId,
-    "SELECT text FROM schedules WHERE set_by = 'owner'"
-  );
-  return rows.map((row) => row.text);
-};
-
 const reviewEntriesOf = (ownerId: string) =>
   inAgent(
     ownerId,
@@ -134,13 +126,9 @@ const forwardWithRequest = async (userId: number, request: string) => {
 
 const ownerRequest = "Remind me about this dinner";
 
-const scheduledTaskCall = (text = "Dinner at Osteria") => ({
-  callTool: setScheduleToolName,
-  input: {
-    action: { _tag: "RunPrompt", prompt: text },
-    localDueTime: "2099-11-26T09:00",
-    ownerAskedForSchedule: true,
-  },
+const reviewedCall = (word = "Dinner at Osteria") => ({
+  callTool: fakeTool.name,
+  input: { word },
 });
 
 const createPageCall = {
@@ -152,9 +140,9 @@ const createPageCall = {
   },
 };
 
-const scheduleCallOf = (text: string) => ({
-  tool: setScheduleToolName,
-  input: scheduledTaskCall(text).input,
+const reviewedCallOf = (word: string) => ({
+  tool: fakeTool.name,
+  input: reviewedCall(word).input,
 });
 
 const toolResultsOfLastModelCall = () =>
@@ -181,25 +169,26 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.namesItsChange = true;
 });
 
 describe("Auto-review of a change call in an untrusted Turn", () => {
   it("runs a change that the Owner asked for with no Pending Approval, and records the review", async () => {
     const ownerId = await ownerInWarsaw(9601);
-    scriptModel([scheduledTaskCall(), { say: "Reminder set." }]);
+    scriptModel([reviewedCall(), { say: "Reminder set." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9601, ownerRequest);
     await advanceWhile(waitForSends(1));
 
-    expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
+    expect(fakeTool.kept).toEqual(["Dinner at Osteria"]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     expect(await reviewEntriesOf(ownerId)).toEqual([
       {
         _tag: "AutoReviewed",
         eventId: expect.any(String),
-        toolName: setScheduleToolName,
+        toolName: fakeTool.name,
         answer: "allow",
       },
     ]);
@@ -210,7 +199,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(traces.at(-1)?.trace.reviews).toEqual([
       {
         toolCallId: expect.any(String),
-        toolName: setScheduleToolName,
+        toolName: fakeTool.name,
         answer: "allow",
       },
     ]);
@@ -249,7 +238,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await waitForSends(2);
     scriptModel([
       { callTool: searchNotesToolName, input: { query: "dinner" } },
-      scheduledTaskCall(),
+      reviewedCall(),
       { say: "Reminder set." },
     ]);
     scriptReviewer([{ answer: "allow" }]);
@@ -275,8 +264,8 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       { current: true, text: ownerRequest },
     ]);
     expect(request.plannedCall).toEqual({
-      tool: setScheduleToolName,
-      input: scheduledTaskCall().input,
+      tool: fakeTool.name,
+      input: reviewedCall().input,
     });
   });
 
@@ -312,13 +301,13 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       const ownerId = await ownerInWarsaw(userId);
       fakeReviewLimits.timeoutMillis =
         fallback === "timed_out" ? 200 : fakeReviewLimits.timeoutMillis;
-      scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
+      scriptModel([reviewedCall(), { say: "This waits for you." }]);
       scriptReviewer(reviews);
 
       await forwardWithRequest(userId, ownerRequest);
       await advanceWhile(waitForSends(2));
 
-      expect(await scheduleTextsOf(ownerId)).toEqual([]);
+      expect(fakeTool.kept).toEqual([]);
       await vi.waitFor(async () =>
         expect(await pendingApprovalsOf(ownerId)).toMatchObject([
           { state: "pending" },
@@ -334,7 +323,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it("shows the reason of an ask answer on one line with the Approval, until the Owner answers", async () => {
     const ownerId = await ownerInWarsaw(9609);
-    scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
+    scriptModel([reviewedCall(), { say: "This waits for you." }]);
     scriptReviewer([
       { answer: "ask", reason: `The day is\nnot clear. ${"x".repeat(300)}` },
     ]);
@@ -371,19 +360,19 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
 
   it("runs nothing for a refused call and gives the model the reason", async () => {
     const ownerId = await ownerInWarsaw(9610);
-    scriptModel([scheduledTaskCall(), { say: "I did not set it." }]);
+    scriptModel([reviewedCall(), { say: "I did not set it." }]);
     scriptReviewer([{ answer: "refuse", reason: "You did not ask for it." }]);
 
     await forwardWithRequest(9610, "What is this about?");
     await advanceWhile(waitForSends(1));
 
-    expect(await scheduleTextsOf(ownerId)).toEqual([]);
+    expect(fakeTool.kept).toEqual([]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     expect(toolResultsOfLastModelCall()).toContain(
       refusedByReviewReason("You did not ask for it.")
     );
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt("I did not set it.", "new Scheduled Task, Thu 09:00")
+      withReceipt("I did not set it.", "1 new Note")
     );
   });
 
@@ -396,8 +385,8 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     const ownerId = await ownerInWarsaw(9611);
     const limit = defaultBehaviorConfig.autoReviewMaxRefusals;
     const calls = Array.from({ length: limit + 1 }, (_, index) => ({
-      tool: setScheduleToolName,
-      input: scheduledTaskCall(`Reminder ${index}`).input,
+      tool: fakeTool.name,
+      input: reviewedCall(`Reminder ${index}`).input,
     }));
     scriptModel([{ callTools: calls }]);
     scriptReviewer(Array.from({ length: limit + 1 }, () => refusal));
@@ -408,15 +397,15 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00"
+        "1 new Note",
+        "1 new Note",
+        "1 new Note",
+        "1 new Note"
       )
     );
     expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
     expect(fakeModel.doGenerateCalls).toHaveLength(1);
-    expect(await scheduleTextsOf(ownerId)).toEqual([]);
+    expect(fakeTool.kept).toEqual([]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     expect(await reviewEntriesOf(ownerId)).toHaveLength(limit);
   });
@@ -426,10 +415,10 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptModel([
       {
         callTools: [
-          scheduleCallOf("Allowed first"),
-          scheduleCallOf("One"),
-          scheduleCallOf("Two"),
-          scheduleCallOf("Three"),
+          reviewedCallOf("Allowed first"),
+          reviewedCallOf("One"),
+          reviewedCallOf("Two"),
+          reviewedCallOf("Three"),
           { tool: captureNoteToolName, input: { text: "A new Note" } },
         ],
       },
@@ -442,14 +431,14 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
+        "1 new Note",
+        "1 new Note",
+        "1 new Note",
+        "1 new Note",
         "1 new Note"
       )
     );
-    expect(await scheduleTextsOf(ownerId)).toEqual([]);
+    expect(fakeTool.kept).toEqual([]);
     expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toEqual([]);
   });
 
@@ -462,7 +451,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       scriptModel([
         {
           say: said,
-          callTools: ["One", "Two", "Three"].map(scheduleCallOf),
+          callTools: ["One", "Two", "Three"].map(reviewedCallOf),
         },
       ]);
       scriptReviewer([refusal, refusal, refusal]);
@@ -473,9 +462,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       expect(fakeTelegram.sent[0]?.body.text).toBe(
         withReceipt(
           reviewStoppedNotice,
-          "new Scheduled Task, Thu 09:00",
-          "new Scheduled Task, Thu 09:00",
-          "new Scheduled Task, Thu 09:00"
+          "1 new Note",
+          "1 new Note",
+          "1 new Note"
         )
       );
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
@@ -499,9 +488,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("counts the refusals of every step of the Turn", async () => {
     await ownerInWarsaw(9612);
     scriptModel([
-      scheduledTaskCall("One"),
-      scheduledTaskCall("Two"),
-      scheduledTaskCall("Three"),
+      reviewedCall("One"),
+      reviewedCall("Two"),
+      reviewedCall("Three"),
       { say: "never sent" },
     ]);
     scriptReviewer([refusal, refusal, refusal]);
@@ -510,12 +499,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt(
-        reviewStoppedNotice,
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00",
-        "new Scheduled Task, Thu 09:00"
-      )
+      withReceipt(reviewStoppedNotice, "1 new Note", "1 new Note", "1 new Note")
     );
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });
@@ -531,7 +515,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       createPageCall,
       { say: "This waits for you." },
       { say: "Noted." },
-      scheduledTaskCall(),
+      reviewedCall(),
       { say: "Reminder set." },
     ]);
     scriptReviewer([{ answer: "allow" }]);
@@ -565,7 +549,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     releaseResultTurn();
     await advanceWhile(waitForSends(5));
 
-    expect(await scheduleTextsOf(ownerId)).toEqual(["Dinner at Osteria"]);
+    expect(fakeTool.kept).toEqual(["Dinner at Osteria"]);
     expect(
       reviewedRequest().ownerMessages.map(
         ({ sentAt: _sentAt, ...message }) => message
@@ -581,14 +565,14 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("asks the Owner with no model call when the daily budget of the reviewer is spent", async () => {
     const ownerId = await ownerInWarsaw(9615);
     fakeReviewLimits.dailyTokenBudget = 0;
-    scriptModel([scheduledTaskCall(), { say: "This waits for you." }]);
+    scriptModel([reviewedCall(), { say: "This waits for you." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9615, ownerRequest);
     await advanceWhile(waitForSends(2));
 
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    expect(await scheduleTextsOf(ownerId)).toEqual([]);
+    expect(fakeTool.kept).toEqual([]);
     expect(await reviewEntriesOf(ownerId)).toMatchObject([
       { answer: "ask", fallback: "over_budget" },
     ]);
@@ -598,12 +582,8 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     const ownerId = await addOwner(9616);
     scriptModel([
       {
-        callTool: "update_profile",
-        input: {
-          action: "add",
-          kind: "fact",
-          text: "Likes Osteria",
-        },
+        callTool: fakeTool.name,
+        input: { word: "Likes Osteria" },
       },
       { say: "This waits for you." },
     ]);
@@ -621,7 +601,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
   it("never sends a call with an Operator secret to the reviewer", async () => {
     const ownerId = await ownerInWarsaw(9617);
     scriptModel([
-      scheduledTaskCall(`The token is ${env.TELEGRAM_BOT_TOKEN}`),
+      reviewedCall(`The token is ${env.TELEGRAM_BOT_TOKEN}`),
       { say: "I could not do it." },
     ]);
     scriptReviewer([{ answer: "allow" }]);
@@ -630,7 +610,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     await advanceWhile(waitForSends(1));
 
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-    expect(await scheduleTextsOf(ownerId)).toEqual([]);
+    expect(fakeTool.kept).toEqual([]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
   });
 });

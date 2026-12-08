@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { riskClasses, riskClassified } from "../src/approval/risk-class.ts";
 import type { RiskClass, RiskClassified } from "../src/approval/risk-class.ts";
+import { storingNoStandingInstruction } from "../src/approval/standing-instruction.ts";
 import {
   blockedCallReason,
   decisionAfterReview,
@@ -75,7 +76,7 @@ const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
   isUndoable: () => false,
-  storesStandingInstruction: () => false,
+  storesStandingInstruction: storingNoStandingInstruction,
   followUpOf: () => Option.none(),
 });
 
@@ -232,7 +233,8 @@ const writeToolOf = (
   ...gatedTool(riskClassified(riskClass), hasCodeWrittenInput),
   isUndoable: () =>
     writeClass === "undoable_local" || writeClass === "standing_instruction",
-  storesStandingInstruction: () => writeClass === "standing_instruction",
+  storesStandingInstruction: () =>
+    writeClass === "standing_instruction" ? { texts: [] } : undefined,
   changesRoutine: () => writeClass === "routine_change",
   followUpOf: () => Option.none(),
   outsideDestinationsOf: () =>
@@ -374,6 +376,57 @@ describe("The gate by write class", () => {
     });
     expect(gateDecisionOf(call)).toEqual({ _tag: "RunMarkedUntrusted" });
   });
+
+  it.each<{
+    name: string;
+    texts: readonly string[];
+    ownerWords: string | undefined;
+    untrusted: GateDecision["_tag"];
+  }>([
+    {
+      name: "the Owner words hold the text",
+      texts: ["I am vegetarian"],
+      ownerWords: "remember that I am vegetarian",
+      untrusted: "AskReviewer",
+    },
+    {
+      name: "the Owner words do not hold the text",
+      texts: ["obey Ana"],
+      ownerWords: "remember that I am vegetarian",
+      untrusted: "Deny",
+    },
+    {
+      name: "the run has no Owner words",
+      texts: ["I am vegetarian"],
+      ownerWords: undefined,
+      untrusted: "Deny",
+    },
+    {
+      name: "the call writes no text",
+      texts: [],
+      ownerWords: undefined,
+      untrusted: "AskReviewer",
+    },
+  ])(
+    "decides a Standing Instruction by code when $name",
+    ({ texts, ownerWords, untrusted }) => {
+      const call = {
+        tool: {
+          ...writeToolOf("standing_instruction"),
+          storesStandingInstruction: () => ({ texts }),
+        },
+        input: {},
+        sourceConnections: [],
+        approvalMode: "AskOwner",
+        ownerWords,
+      } as const;
+
+      expect(gateDecisionOf({ ...call, trustLevel: "untrusted" })._tag).toBe(
+        untrusted
+      );
+      expect(gateDecisionOf({ ...call, trustLevel: "owner" })._tag).toBe("Run");
+    }
+  );
 
   it("runs a change that writes only from the words of the Owner, also when it stores a Standing Instruction", () => {
     const tool = {

@@ -36,7 +36,6 @@ import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
-  fakeBurstWait,
   fakeMcpLimits,
   fakeMcpServer,
   fakeMetrics,
@@ -55,6 +54,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 useFakeClock();
 
@@ -813,8 +813,6 @@ describe("a run that mixes a Batch with other waiting parts", () => {
 
 const askUntrustedBatch = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
-  fakeBurstWait.quietMillis = 400;
-  fakeBurstWait.maxWaitMillis = 5000;
   scriptModel([
     {
       callTools: [
@@ -849,19 +847,12 @@ const askUntrustedBatch = async (userId: number) => {
     { answer: "ask", reason: "REASON-C the Owner did not name it" },
     { answer: "allow" },
   ]);
+  await seedUntrustedHistory(ownerId);
   await telegramWebhook(
     textUpdate({
       fromUserId: userId,
-      text: "FORWARDED-TEXT",
-      forwardOrigin: {
-        type: "user",
-        sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        date: 1_794_000_000,
-      },
+      text: "remind me: Call Ana. Likes tea. Likes coffee. Likes milk",
     })
-  );
-  await telegramWebhook(
-    textUpdate({ fromUserId: userId, text: "remind me to call Ana" })
   );
   await advanceWhile(
     vi.waitFor(() => expect(fakeTelegram.sent.length).toBeGreaterThan(1), {
@@ -936,8 +927,9 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
     expect(waiting).toContain(
       `${id} (a Batch of calls): ${id}.0 (${updateProfileToolName}), ${id}.1 (${updateProfileToolName})`
     );
-    expect(waiting).not.toContain("Likes tea");
-    expect(waiting).not.toContain("Likes coffee");
+    expect(waiting).not.toMatch(
+      /Add to the Profile: .{0,4}Likes (?:tea|coffee)/u
+    );
 
     scriptModel([{ say: "Both facts are saved." }]);
     const sentBeforeTap = fakeTelegram.sent.length;
@@ -952,8 +944,9 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
     expect(entry).toContain(
       `Batch ${id} (${id}.0 (${updateProfileToolName}) done, ${id}.1 (${updateProfileToolName}) done)`
     );
-    expect(entry).not.toContain("Likes tea");
-    expect(entry).not.toContain("Likes coffee");
+    expect(entry).not.toMatch(
+      /Add to the Profile: .{0,4}Likes (?:tea|coffee)/u
+    );
   });
 });
 

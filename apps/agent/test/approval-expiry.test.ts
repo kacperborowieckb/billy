@@ -22,6 +22,10 @@ import type { ScriptedToolCall } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
   kind: string;
@@ -114,18 +118,12 @@ const waitForPending = (ownerId: string, count: number) =>
     expect(rows.filter((row) => row.state === "pending")).toHaveLength(count);
   });
 
-const forward = (userId: number) =>
-  telegramWebhook(
-    textUpdate({
-      fromUserId: userId,
-      text: "Dinner at Osteria on Friday 27 Nov at 19:00. Call Ana before Thursday.",
-      forwardOrigin: {
-        type: "user",
-        sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        date: 1_794_000_000,
-      },
-    })
+const askInOwnWords = async (userId: number, ownerId: string) => {
+  await seedUntrustedHistory(ownerId);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: scheduledTaskRequest })
   );
+};
 
 const scheduledTaskInput = {
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
@@ -151,7 +149,7 @@ const askForApprovals = async (
 ) => {
   const ownerId = await ownerInWarsaw(userId);
   scriptModel([{ callTools: calls }, { say: "This waits for your Approval." }]);
-  await forward(userId);
+  await askInOwnWords(userId, ownerId);
   await waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
   await waitForPending(ownerId, rows);
   return { ownerId, approvals: await pendingApprovalsOf(ownerId) };

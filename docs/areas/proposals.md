@@ -80,6 +80,8 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 
 ## Auto-review
 
+Before the review, code removes each Choice of an `untrusted` Proposal with an action that stores a Standing Instruction whose text the Owner words do not hold ([approvals-and-trust.md](approvals-and-trust.md#standing-instructions-from-outside-text)). When no Choice with an action stays, code stores nothing.
+
 A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/archive/0039-auto-review.md) before code stores it, in each Turn kind, for every Risk Class, also `needsApproval` and a Connection that is not a source.
 
 `maxProposalsPerRun` is checked before the review, so a call over the limit gets no review.

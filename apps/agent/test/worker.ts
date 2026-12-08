@@ -24,6 +24,7 @@ import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
 import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
+import { changing } from "../src/receipt/tool-change.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { recordBuiltPersonalAgent } from "./built-durable-objects.ts";
@@ -110,6 +111,8 @@ const keepWordTool = (description: string) =>
     description,
     inputSchema: z.object({ word: z.string() }),
     riskClass: "change",
+    changeOf: () =>
+      fakeTool.namesItsChange ? changing("new Note") : undefined,
     approvalSummary: {
       isInput: (value): value is { word: string } =>
         z.object({ word: z.string() }).safeParse(value).success,

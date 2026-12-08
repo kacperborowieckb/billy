@@ -158,7 +158,10 @@ export const learnStyleTool = (
     inputSchema: effectInputSchema(NoToolInput),
     riskClass: "change",
     writesOnlyFromOwnerWords: true,
-    standingInstruction: { isInput: Schema.is(NoToolInput), holds: () => true },
+    standingInstruction: {
+      isInput: Schema.is(NoToolInput),
+      of: () => ({ texts: [] }),
+    },
     approvalSummary: {
       isInput: Schema.is(NoToolInput),
       of: () => Effect.succeed("Learn a habit from your messages"),

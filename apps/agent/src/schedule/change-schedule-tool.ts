@@ -154,7 +154,8 @@ export const changeScheduleTool = (
         isMiss: isNoActiveScheduleMessage,
       },
       recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
-      storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
+      storesStandingInstruction: ({ action }) =>
+        action?._tag === "RunPrompt" ? { texts: [action.prompt] } : undefined,
       resolve: resolveChange(services),
       targetState: ({ schedule }) => scheduleTargetState(schedule),
       targetLabel: ({ schedule, action, due, timeZone }) => {

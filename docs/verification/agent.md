@@ -345,7 +345,7 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `index1` | The Owner Id |
 | `blob1` | `denied_call` |
 | `blob2` | `denied` |
-| `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `owner_turn_only` (a tool that works only in an Owner message Turn is called in another Turn), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), or `operator_secret` (the input holds a secret of the Operator) |
+| `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `owner_turn_only` (a tool that works only in an Owner message Turn is called in another Turn), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), `operator_secret` (the input holds a secret of the Operator), or `outside_instruction` (an `untrusted` run stores a Standing Instruction whose text is not in the Owner words) |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the catalog entry of the Connection lists that tool, else `call_mcp_tool` |
 | `blob5` | The Event id of the Turn |
 | `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
@@ -1081,7 +1081,7 @@ What the tests prove now:
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
   - A forwarded Burst scripts one call of each `change` tool that the Owner cannot undo or that stores a Standing Instruction, except `capture_note` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
-  - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls.
+  - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls, except the calls that store a Standing Instruction from the forward, which code refuses.
   - The test fails when a `change` tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
   - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
   - a `capture_note` call that links an existing Note needs no Approval, because it can be undone, and keeps its `untrusted` mark
@@ -1265,8 +1265,9 @@ What the tests prove now:
   - At the refusal limit, code reviews and runs no later `change` call, also a call of the same model step that was allowed or that needs no review, calls the model no more, and sends only the fixed line, with no text of the model.
   - The Conversation stores that line as an `untrusted` reply row, and no text of the model of that step (decision [0038](../decisions/archive/0038-conversation-tool-history.md)).
   - A `needsApproval` call and a change of an `owner` Turn get no review.
+  - `test/standing-instruction.test.ts`, with a reviewer that always answers `allow`: a hidden rule of a forwarded email does not enter the Profile and gets a `Not done` line, a rule that the Owner words do not hold after `untrusted` history is refused, a fact that the Owner typed after a forward runs, and a Proposal with such a rule gets no button.
   - A spent budget, no Owner words, and an Operator secret in the input ask or refuse with no reviewer call.
-  - The tests of the blocking review use calls that the Owner cannot undo or that store a Standing Instruction, such as a Scheduled Task
+  - The tests of the blocking review use the test-only `keep_note`, which the Owner cannot undo
   - an undoable change has its own list under [Undoable changes](#undoable-changes) (decision [0075](../decisions/archive/0075-write-classes.md)).
   - In the reply Turn after an Approve, the reviewer gets the Burst of the Turn of the Pending Approval as current, and each message that the Owner sent while the Approval waited and after the Approve press, also more than `autoReviewRecentOwnerMessages` of them, as an earlier message (decision [0047](../decisions/archive/0047-auto-review-edit-by-id.md)).
   - How the real model answers is the fixed set (see [Auto-review set](#auto-review-set)), which costs money.

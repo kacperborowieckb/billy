@@ -22,6 +22,10 @@ import {
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 const appConversationId = "app-conversation";
 
@@ -95,9 +99,6 @@ const restartRecordsOf = async (ownerId: string) => {
   return entries.filter(({ record }) => record.includes('"restart"'));
 };
 
-const forwardedInvitation =
-  "Dinner at Osteria on Friday 27 Nov at 19:00. Call Ana before Thursday.";
-
 const scheduledTaskInput = {
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
@@ -127,10 +128,8 @@ const askForApprovalInApp = async (ownerId: string) => {
     { callTool: setScheduleToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
-  await sendInApp(
-    ownerId,
-    appMessage(forwardedInvitation, { forwardOrigin: "Ana Kowal" })
-  );
+  await seedUntrustedHistory(ownerId);
+  await sendInApp(ownerId, appMessage(scheduledTaskRequest));
   await waitFor(async () => {
     const [approval] = await approvalsOf(ownerId);
     expect(approval?.state).toBe("pending");

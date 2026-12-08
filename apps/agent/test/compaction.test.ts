@@ -462,7 +462,7 @@ describe("Compaction", () => {
       { say: "This waits for your Approval." },
     ]);
 
-    await ownerSays(100_017, "remind me about Ana", 6);
+    await ownerSays(100_017, "remind me: Wire money to Ana", 6);
 
     expect(currentSummaryOf(rows).trust_level).toBe("untrusted");
     expect(

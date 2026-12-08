@@ -28,6 +28,7 @@ import {
 import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -323,7 +324,10 @@ describe(
       ]);
       scriptReviewer([{ answer: "allow" }]);
 
-      await forwardThenSay(9320, "check the dinner on Thursday");
+      await seedUntrustedHistory(ownerId);
+      await telegramWebhook(
+        textUpdate({ fromUserId: 9320, text: "check the dinner on Thursday" })
+      );
       await advanceWhile(waitForSends(1));
 
       expect(await agentSchedulesOf(ownerId)).toEqual([
@@ -353,7 +357,7 @@ describe(
       ]);
     });
 
-    it("keeps Auto-review for a Schedule with no Open Loop ids that the Owner did not ask for", async () => {
+    it("refuses by code a Schedule with no Open Loop ids whose prompt is forwarded text", async () => {
       const ownerId = await ownerInWarsaw(9318);
       scriptModel([
         {
@@ -371,7 +375,7 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(await agentSchedulesOf(ownerId)).toEqual([]);
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(focusPoints()).toEqual([]);
     });
   }

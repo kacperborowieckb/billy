@@ -3,6 +3,7 @@ import type { FlexibleSchema } from "ai";
 import { Effect, Option } from "effect";
 
 import { riskClassified } from "../approval/risk-class.ts";
+import { storingNoStandingInstruction } from "../approval/standing-instruction.ts";
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
@@ -33,7 +34,7 @@ export const outcomeTool = <Input>(
   hasCodeWrittenInput: false,
   writesOnlyFromOwnerWords: false,
   isUndoable: () => false,
-  storesStandingInstruction: () => false,
+  storesStandingInstruction: storingNoStandingInstruction,
   storedInputOf: (input) =>
     storedInputOfSchema(
       () => asSchema(definition.inputSchema).jsonSchema,

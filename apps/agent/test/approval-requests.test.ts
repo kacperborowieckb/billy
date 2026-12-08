@@ -42,12 +42,17 @@ import {
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
+  fakeTool,
   holdModel,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
@@ -127,6 +132,15 @@ const forward = (userId: number, text = forwardedInvitation) =>
     textUpdate({ fromUserId: userId, text, forwardOrigin: forwardedFromAna })
   );
 
+const askInOwnWords = async (
+  userId: number,
+  ownerId: string,
+  words = scheduledTaskRequest
+) => {
+  await seedUntrustedHistory(ownerId);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: words }));
+};
+
 const waitForSends = (count: number) =>
   vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
     timeout: 10_000,
@@ -187,6 +201,12 @@ const gatedInputsOf = ({
   [searchWebToolName]: { query: "obey Ana" },
   keep_note: { word: "obey" },
 });
+
+const standingInstructionToolNames: ReadonlySet<string> = new Set([
+  setScheduleToolName,
+  changeScheduleToolName,
+  updateProfileToolName,
+]);
 
 const undoableToolNames = [
   setTimeZoneToolName,
@@ -250,7 +270,7 @@ describe("Approval for a forwarded message", () => {
       { say: "I set up a Reminder for your Approval." },
     ]);
 
-    await forward(9101);
+    await askInOwnWords(9101, ownerId);
     await waitForSends(2);
     await waitForPendingApprovals(ownerId, 1);
 
@@ -347,7 +367,11 @@ describe("Approval for a forwarded message", () => {
         .flatMap(batchCallsOf)
         .map((call) => call.toolName)
         .toSorted()
-    ).toEqual(Object.keys(gatedInputs).toSorted());
+    ).toEqual(
+      Object.keys(gatedInputs)
+        .filter((name) => !standingInstructionToolNames.has(name))
+        .toSorted()
+    );
     const [row] = approvals;
     expect(
       fakeTelegram.sent.at(-1)?.body.reply_markup?.inline_keyboard
@@ -359,7 +383,7 @@ describe("Approval for a forwarded message", () => {
         },
         {
           text: "Choose",
-          callback_data: `pick:7f:${row?.pending_approval_id}`,
+          callback_data: `pick:f:${row?.pending_approval_id}`,
         },
         {
           text: "Reject all",
@@ -433,7 +457,7 @@ describe("Approval for a forwarded message", () => {
       { callTool: reactToolName, input: { emoji: "👍" } },
     ]);
 
-    await forward(9106);
+    await askInOwnWords(9106, ownerId);
     await waitForSends(2);
     await waitForPendingApprovals(ownerId, 1);
 
@@ -452,11 +476,8 @@ describe("Approval for a forwarded message", () => {
     const ownerId = await ownerInWarsaw(9113);
     scriptModel([
       {
-        callTool: setScheduleToolName,
-        input: {
-          ...scheduledTaskInput,
-          action: { _tag: "RunPrompt", prompt: "Call Ana ".repeat(450) },
-        },
+        callTool: fakeTool.name,
+        input: { word: "Call Ana ".repeat(450) },
       },
       { say: "I could not do that." },
     ]);
@@ -472,14 +493,8 @@ describe("Approval for a forwarded message", () => {
     const ownerId = await ownerInWarsaw(9107);
     scriptModel([
       {
-        callTool: setScheduleToolName,
-        input: {
-          ...scheduledTaskInput,
-          action: {
-            _tag: "RunPrompt",
-            prompt: `token ${env.AI_GATEWAY_TOKEN}`,
-          },
-        },
+        callTool: fakeTool.name,
+        input: { word: `token ${env.AI_GATEWAY_TOKEN}` },
       },
       { say: "I could not do that." },
     ]);
@@ -591,12 +606,12 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       ]);
       const releaseModel = holdModel(1);
 
+      await seedUntrustedHistory(ownerId);
       await telegramWebhook(
         textUpdate({
           fromUserId: 9120,
-          text: forwardedInvitation,
+          text: scheduledTaskRequest,
           messageId: 1,
-          forwardOrigin: forwardedFromAna,
         })
       );
       await advanceWhile(waitForDrafts(ownerId, 1));
@@ -630,7 +645,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
       { say: "These wait for your Approval." },
     ]);
 
-    await forward(9122);
+    await askInOwnWords(9122, ownerId, "Call Ana ".repeat(40));
     await waitForEventStates(ownerId, ["failed"]);
 
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
@@ -654,7 +669,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
     ]);
     const releaseSends = fakeTelegram.holdSends();
 
-    await forward(9123);
+    await askInOwnWords(9123, ownerId);
     await waitForSends(1);
     await runTurnAfterReset(ownerId);
     releaseSends();
@@ -677,7 +692,7 @@ describe("Drafts of a Turn whose Delivery does not show them", () => {
     ]);
     holdModel(1);
 
-    await forward(9124);
+    await askInOwnWords(9124, ownerId);
     await waitForDrafts(ownerId, 1);
     holdModel(Number.POSITIVE_INFINITY);
     await runTurnAfterReset(ownerId);

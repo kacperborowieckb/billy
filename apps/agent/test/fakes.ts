@@ -829,6 +829,7 @@ export const fakeTool = {
   description: defaultFakeToolDescription,
   kept: [] as string[],
   failWith: undefined as string | undefined,
+  namesItsChange: false,
 };
 
 export const defaultTestMaxRestarts = 2;
@@ -873,6 +874,7 @@ export const resetFakes = () => {
   fakeTool.kept = [];
   fakeTool.description = defaultFakeToolDescription;
   fakeTool.failWith = undefined;
+  fakeTool.namesItsChange = false;
   modelFailure.remaining = 0;
   modelFailure.message = defaultModelFailureMessage;
   recordedDataPoints.length = 0;

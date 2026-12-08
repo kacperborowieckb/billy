@@ -34,6 +34,7 @@ import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -169,11 +170,17 @@ describe(
     });
 
     it("records the Auto-review path for a change that the reviewer allows", async () => {
-      await ownerInWarsaw(9904);
+      const ownerId = await ownerInWarsaw(9904);
       scriptModel([scheduledTaskCall, { say: "Reminder set." }]);
       scriptReviewer([{ answer: "allow" }]);
 
-      await forwardWithRequest(9904, "Remind me about this dinner");
+      await seedUntrustedHistory(ownerId);
+      await telegramWebhook(
+        textUpdate({
+          fromUserId: 9904,
+          text: "Remind me: PRIVATE-REMINDER-TEXT",
+        })
+      );
       await waitForSends(1);
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([

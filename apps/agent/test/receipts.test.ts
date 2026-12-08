@@ -34,6 +34,7 @@ import {
   scriptModel,
   scriptReviewer,
   systemTextOf,
+  fakeTool,
 } from "./fakes.ts";
 import {
   ownerInWarsaw,
@@ -157,15 +158,6 @@ const reminderFor = (text: string) => ({
   },
 });
 
-const scheduledTaskFor = (prompt: string) => ({
-  tool: setScheduleToolName,
-  input: {
-    action: { _tag: "RunPrompt", prompt },
-    localDueTime: "2099-01-01T09:00",
-    ownerAskedForSchedule: true,
-  },
-});
-
 const createPage = {
   tool: callMcpToolToolName,
   input: {
@@ -186,6 +178,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.namesItsChange = true;
 });
 
 describe("the Receipt of a run", { timeout: 40_000 }, () => {
@@ -216,10 +209,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
             tool: updateNoteToolName,
             input: { noteId: unknownNoteId, text: "Paid" },
           },
-          {
-            tool: updateProfileToolName,
-            input: { action: "add", kind: "fact", text: "Wait for a tap" },
-          },
+          { tool: fakeTool.name, input: { word: "Wait for a tap" } },
         ],
       },
       { say: "Here is what I did." },
@@ -227,7 +217,6 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     scriptReviewer([
       { answer: "allow" },
       { answer: "refuse", reason: "You did not ask for it." },
-      { answer: "allow" },
       { answer: "ask", reason: "Not clear." },
     ]);
     const entriesBefore = await changeEntriesOf(ownerId);
@@ -445,11 +434,7 @@ const stoppedRunLines = [
   "",
   'Done: Reminder "Pay Ana", Thu 09:00',
   'Done: close of the Open Loop "Seeded task"',
-  ...notDoneLines(
-    "new Scheduled Task, Thu 09:00",
-    "new Scheduled Task, Thu 09:00",
-    "new Scheduled Task, Thu 09:00"
-  ),
+  ...notDoneLines("1 new Note", "1 new Note", "1 new Note"),
 ].join("\n");
 
 const stoppedRunRows = [
@@ -458,7 +443,7 @@ const stoppedRunRows = [
     kind: "receipt",
     trustLevel: "owner",
     content:
-      "(Receipt that code added under this message. Done: set_schedule, close_open_loop. Not done: set_schedule, set_schedule, set_schedule.)",
+      "(Receipt that code added under this message. Done: set_schedule, close_open_loop. Not done: keep_note, keep_note, keep_note.)",
   },
 ];
 
@@ -482,9 +467,9 @@ const startRunToTheRefusalLimit = async (
       say: refusedModelText,
       callTools: [
         ...callsOfTheStopStep,
-        scheduledTaskFor("One"),
-        scheduledTaskFor("Two"),
-        scheduledTaskFor("Three"),
+        { tool: fakeTool.name, input: { word: "One" } },
+        { tool: fakeTool.name, input: { word: "Two" } },
+        { tool: fakeTool.name, input: { word: "Three" } },
       ],
     },
   ]);

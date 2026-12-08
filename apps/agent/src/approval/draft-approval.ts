@@ -67,6 +67,7 @@ export interface ApprovalDrafting {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
   readonly callReview: CallReview;
   readonly expiryMillis: number;

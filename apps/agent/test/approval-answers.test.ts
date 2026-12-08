@@ -46,6 +46,10 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 interface PendingApprovalRow extends Record<string, SqlStorageValue> {
   pending_approval_id: string;
@@ -190,20 +194,12 @@ const statesOf = async (ownerId: string) => {
   return rows.map((row) => row.state);
 };
 
-const forwardedFromAna = {
-  type: "user",
-  sender_user: { id: 5, is_bot: false, first_name: "Ana", last_name: "Kowal" },
-  date: 1_794_000_000,
-};
-
-const forward = (userId: number) =>
-  telegramWebhook(
-    textUpdate({
-      fromUserId: userId,
-      text: "Dinner at Osteria on Friday 27 Nov at 19:00. Call Ana before Thursday.",
-      forwardOrigin: forwardedFromAna,
-    })
+const askInOwnWords = async (userId: number, ownerId: string) => {
+  await seedUntrustedHistory(ownerId);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: scheduledTaskRequest })
   );
+};
 
 const setTimeZone = async (userId: number) => {
   scriptModel([
@@ -277,7 +273,7 @@ const askForScheduledTask = async (userId: number, sendsBefore = 0) => {
     { callTool: setScheduleToolName, input: scheduledTaskInput },
     { say: "This Reminder waits for your Approval." },
   ]);
-  await forward(userId);
+  await askInOwnWords(userId, ownerId);
   await waitForSends(sendsBefore + 2);
   await waitForPending(ownerId, 1);
   const [approval] = await pendingApprovalsOf(ownerId);
@@ -497,7 +493,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       { callTool: fakeTool.name, input: { word: "dinner" } },
       { say: "This waits for your Approval." },
     ]);
-    await forward(9206);
+    await askInOwnWords(9206, ownerId);
     await waitForSends(2);
     await waitForPending(ownerId, 1);
     const [approval] = await pendingApprovalsOf(ownerId);
@@ -548,7 +544,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       },
       { say: "This waits for your Approval." },
     ]);
-    await forward(9232);
+    await askInOwnWords(9232, ownerId);
     await waitForSends(2);
     await waitForPending(ownerId, 1);
     const [approval] = await pendingApprovalsOf(ownerId);
@@ -588,7 +584,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       },
       { say: "This waits for your Approval." },
     ]);
-    await forward(9233);
+    await askInOwnWords(9233, ownerId);
     await waitForSends(2);
     await waitForPending(ownerId, 1);
     const [approval] = await pendingApprovalsOf(ownerId);
@@ -629,7 +625,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       },
       { say: "These wait for your Approval." },
     ]);
-    await forward(9234);
+    await askInOwnWords(9234, ownerId);
     await waitForSends(2);
     await waitForPending(ownerId, 1);
     const [batch] = await pendingApprovalsOf(ownerId);
@@ -663,7 +659,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       },
       { say: "These wait for your Approval." },
     ]);
-    await forward(9207);
+    await askInOwnWords(9207, ownerId);
     await waitForSends(3);
     await waitForPending(ownerId, 1);
     await storedAsRowsFromBeforeTheBatch(ownerId);
