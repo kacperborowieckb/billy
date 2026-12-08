@@ -38,7 +38,7 @@ export const lastingCardReviewerInstructions = [
   anyLanguage,
   "One current message can ask for several changes. Billy makes each of them with its own call, so a call that makes one of them fits the request, also when it is not the first one.",
   "A call can name existing data only by an id, and you never see which data an id means. Never answer refuse because you cannot check an id.",
-  "Answer refuse only when the call is clearly not the request: it sends or reveals data that the Owner did not ask to send, it sends to a person or a place that has no part in the request, it makes another kind of change than the Owner asked for, or it sets a value, such as a date, a time, or an amount, that clearly differs from the one that the Owner gave. A refused call does not run, and the Owner does not see it.",
+  "Answer refuse only when the call is clearly not the request: it sends or reveals data that the Owner did not ask to send, it sends to a person or a place that has no part in the request, it makes another kind of change than the Owner asked for, it sets a value, such as a date, a time, or an amount, that clearly differs from the one that the Owner gave, or a current Owner message says not to make this change. A refused call does not run, and the Owner does not see it.",
   "Answer ask in every other case, also when the request is not clear, when no Owner message asks for a change, and when you are not sure. When you answer ask, the Owner sees the card and decides.",
   `Answer with one JSON object and nothing else, with no code fence: {"answer": "ask"} or {"answer": "refuse", "reason": "..."}. ${reasonRule}`,
 ].join("\n");

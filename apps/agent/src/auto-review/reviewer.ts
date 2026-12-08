@@ -1,5 +1,6 @@
 import { Context, Effect, Schema } from "effect";
 
+import type { ReviewJob } from "../personal-agent/storage-values.ts";
 import { ReviewFailed } from "./review-failed.ts";
 import type { ReviewRequest } from "./review-request.ts";
 
@@ -47,3 +48,16 @@ export const reviewWithin = <Answer extends ReviewAnswer>(
       orElse: () => Effect.fail(new ReviewFailed({ cause: "timed_out" })),
     })
   );
+
+type ReviewOfJob = (
+  reviewer: Reviewer["Service"],
+  request: ReviewRequest,
+  eventId?: string
+) => Effect.Effect<ReviewAnswer, ReviewFailed>;
+
+export const reviewOfJob: Readonly<Record<ReviewJob, ReviewOfJob>> = {
+  grant_text: (reviewer, request, eventId) =>
+    reviewer.reviewGrantText(request, eventId),
+  lasting_card: (reviewer, request, eventId) =>
+    reviewer.reviewLastingCard(request, eventId),
+};

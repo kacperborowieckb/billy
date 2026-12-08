@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 5: no reviewer checks a Focus, and code keeps a Focus only when the Owner words hold it.
+Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 5: no reviewer checks a Focus, and code keeps a Focus only when the Owner words hold it. It also changes the consequence that each `Lasting` call costs one review: an undo in words and a call with the Owner tap `BeforeEveryRun` get none.
 
 Date: 2026-12-08
 

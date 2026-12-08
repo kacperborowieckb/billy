@@ -23,12 +23,10 @@ import type {
 } from "../personal-agent/storage-values.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import type { ReviewFailed } from "./review-failed.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
 import { holdsOwnerWords } from "./review-request.ts";
-import type { ReviewRequest } from "./review-request.ts";
-import { Reviewer, reviewWithin } from "./reviewer.ts";
+import { Reviewer, reviewOfJob, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
 
@@ -68,19 +66,6 @@ const lastingCardVerdictOf = ({
     ? { _tag: "Refuse", reason: refusedByReviewReason(reason) }
     : { _tag: "Ask" };
 
-type AskReviewer = (
-  reviewer: Reviewer["Service"],
-  request: ReviewRequest,
-  eventId: string
-) => Effect.Effect<ReviewAnswer, ReviewFailed>;
-
-const askReviewerOf: Readonly<Record<ReviewJob, AskReviewer>> = {
-  grant_text: (reviewer, request, eventId) =>
-    reviewer.reviewGrantText(request, eventId),
-  lasting_card: (reviewer, request, eventId) =>
-    reviewer.reviewLastingCard(request, eventId),
-};
-
 interface ReviewOfTurn {
   readonly eventId: string;
   readonly behavior: BehaviorConfig;
@@ -111,7 +96,7 @@ const reviewByReviewer = Effect.fnUntraced(function* reviewByReviewer(
   }
   return yield* reviewWithin(
     behavior.autoReviewTimeoutMillis,
-    askReviewerOf[job](reviewer, request, eventId)
+    reviewOfJob[job](reviewer, request, eventId)
   ).pipe(
     Effect.map((answer): Reviewed =>
       answer.answer === "allow" || !("reason" in answer)
