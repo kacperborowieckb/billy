@@ -6,6 +6,8 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { changeOfUpdate } from "./change-of-update.ts";
 import { makeNoteLinks, uniqueNoteIds } from "./note-links.ts";
 import { makeNoteRows } from "./note-rows.ts";
+import { noteStateOf } from "./note-state.ts";
+import type { NoteEdit } from "./note-state.ts";
 import type { Note } from "./notes.ts";
 import { openLoopChangeOf } from "./open-loop-change.ts";
 import type { OpenLoopRequest } from "./open-loop-change.ts";
@@ -18,12 +20,13 @@ export interface UpdateRequest {
   readonly linkedNoteIds?: readonly string[] | undefined;
   readonly unlinkedNoteIds?: readonly string[] | undefined;
   readonly openLoop?: OpenLoopRequest | undefined;
+  readonly markedUntrusted: boolean;
 }
 
 export interface Update {
   readonly note: Note;
   readonly linkedNoteIds: readonly string[];
-  readonly changed: boolean;
+  readonly edit: NoteEdit | undefined;
 }
 
 export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
@@ -31,7 +34,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
 ) {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
-  const { requireOwnNotes, linkedNoteIdsOf, addLinks, removeLinks } =
+  const { requireOwnNotes, linksOf, addLinks, removeLinks } =
     yield* makeNoteLinks(ownerId);
   const { ownNote, changeNote } = yield* makeNoteRows(ownerId);
   const { journalOpenLoopChange } = yield* makeOpenLoopStore(ownerId);
@@ -44,7 +47,8 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     const requestedLinks = uniqueNoteIds(request.linkedNoteIds);
     const requestedUnlinks = uniqueNoteIds(request.unlinkedNoteIds);
     yield* requireOwnNotes([...requestedLinks, ...requestedUnlinks]);
-    const linkedBefore = yield* linkedNoteIdsOf(noteId);
+    const linksBefore = yield* linksOf(noteId);
+    const linkedBefore = linksBefore.map((link) => link.noteId);
     const newLinks = requestedLinks.filter(
       (linkedId) => linkedId !== noteId && !linkedBefore.includes(linkedId)
     );
@@ -67,12 +71,17 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
       return {
         note: current,
         linkedNoteIds: linkedBefore,
-        changed: false,
+        edit: undefined,
       } satisfies Update;
     }
     const note = yield* changeNote(noteId, {
       text,
       openLoop: openLoopChange?.openLoop,
+      trustLevel:
+        request.markedUntrusted &&
+        (text !== undefined || openLoopChange !== undefined)
+          ? "untrusted"
+          : undefined,
     });
     yield* addLinks(noteId, newLinks);
     yield* removeLinks(noteId, goneLinks);
@@ -82,10 +91,19 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     if (openLoopChange !== undefined) {
       yield* journalOpenLoopChange(eventId, noteId, openLoopChange);
     }
+    const linksAfter = yield* linksOf(noteId);
     return {
       note,
-      linkedNoteIds: yield* linkedNoteIdsOf(noteId),
-      changed: true,
+      linkedNoteIds: linksAfter.map((link) => link.noteId),
+      edit: {
+        noteId,
+        earlier: noteStateOf(current),
+        after: { ...noteStateOf(note), checkedAt: note.lastCheckedAt },
+        addedLinks: linksAfter.filter((link) => newLinks.includes(link.noteId)),
+        removedLinks: linksBefore.filter((link) =>
+          goneLinks.includes(link.noteId)
+        ),
+      },
     } satisfies Update;
   });
 

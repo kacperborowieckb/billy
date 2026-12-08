@@ -511,7 +511,7 @@ describe("The gate by write class", () => {
       newPrompt: "standing_instruction",
       newTime: "undoable_local",
       cancel: "undoable_local",
-      noteEdit: "other_local",
+      noteEdit: "undoable_local",
       timeZone: "undoable_local",
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",

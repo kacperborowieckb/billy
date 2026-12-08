@@ -1079,10 +1079,12 @@ What the tests prove now:
   - It stores one `pending` Pending Approval with the exact decoded input as frozen input, the code-written summary, and the Channel message id of its Approval message.
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
-  - When the model calls every `change` tool except `capture_note` from a forwarded Burst, no Note, link, Schedule, Profile entry, or Owner Preference changes, and there is one Pending Approval for each call
-  - the test fails when a `change` tool of the Owner message tool set has no scripted call. `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
+  - A forwarded Burst scripts one call of each `change` tool that the Owner cannot undo or that stores a Standing Instruction, and of `search_web` and the test-only `keep_note`.
+  - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls.
+  - The test fails when a `change` tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
+  - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
   - a `capture_note` call that links an existing Note needs Approval, and its summary shows the forwarded text that it keeps
-  - `update_note` of an existing `owner` Note needs Approval and leaves the Note unchanged.
+  - `update_note` of an existing Note needs no Approval, because it can be undone (see Undo of a Note edit).
   - Three gated calls in one Turn (two in one step) give three numbered rows in one message, and thirteen long rows go into three Approval messages within 4,096 characters (each message leaves room for the longest status line under every row), each Pending Approval with the id of its own message.
   - Opening the drafts after the send changes only the drafts that the sent messages show.
   - `stay_silent` and `react` are refused in a Turn with drafts.
@@ -1139,7 +1141,7 @@ What the tests prove now:
   - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `search_notes`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
   - the second call stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
   - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `search_notes` call.
-  - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and an edit or a link to an existing Note still waits for Approval.
+  - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note still waits for Approval.
   - A `list_linked_notes` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
   - The same Turn with only `owner` Notes runs `set_schedule` with no Pending Approval, and its Trace has no `trustLevelChange`.
   - Unit tests check that recorded tool results from Turn progress make a Turn start `untrusted` after a reset, that a later result never sets the Trust Level back to `owner`, and that results with no Untrusted Content keep it `owner`.
@@ -1327,7 +1329,7 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md).
   - a `read` call runs with no Approval and writes one `McpToolCalled` Journal Entry with no arguments or result
   - a result over `mcpResultMaxCharacters` reaches the model cut, with the truncated marker
   - a failed call and a timed out call return their status to the model
-  - after an MCP result the Turn is `untrusted`, so a new Note saves with no Approval and an edit of an existing Note goes to Auto-review, where an `ask` answer makes it wait for Approval and a `refuse` answer stops it with no Pending Approval
+  - after an MCP result the Turn is `untrusted`, so a new Note saves with no Approval, and an edit of an existing Note runs with no Approval and stores the Note as `untrusted`
   - the stored Conversation holds the call as a pair whose result Stub has the catalog Connection and tool and the ordered ids of the valid shape, with no title, text, Untrusted Content, tool input, or step text of the model, drops a slug that does not match the shape, the next two Turns send those stored pairs as the same bytes, and a later "open the second one" calls the tool with the second id
   - `create_page`, `archive_page` (no profile class and a `destructiveHint`), and `wipe_workspace` do not run without Approval
   - a Telegram message does not wake the hub, and after the hub restarts the first call connects it
@@ -1929,7 +1931,7 @@ Decision [0071](../decisions/archive/0071-receipts.md), issues #453 and #456. `t
 - `test/mcp-approval.test.ts` and `test/choice-proposals.test.ts` check the reply Turn after an answer.
 - `test/auto-review.test.ts` checks the lines after the fixed line of the refusal limit.
 
-`pnpm control request --message "keep: buy milk" --message "search web: ferry" --message "change: milk => oat milk" --review refuse --contains "Not done: 1 change to a Note"` shows a refused change on the local Worker: the third reply ends with that line.
+`pnpm control request --message "keep: buy milk" --message "search web: ferry" --message "change: milk => oat milk" --review refuse --contains "Done: change to Note"` shows an edit that the reviewer did not allow on the local Worker: it runs, and the third reply ends with that line.
 
 `pnpm control request --message "zone: Europe/Warsaw" --review allow --review refuse --review refuse --review refuse --forward "Ana says: pay the invoice" --message "remind in two steps: call Ana; pay one; pay two; pay three" --contains "Done: 1 new Schedule"` shows the refusal limit: the fixed line, one "Done" line, and three "Not done" lines.
 
@@ -1939,6 +1941,15 @@ Known limits: no test runs an unconfirmed change at the refusal limit through th
 
 Decision [0071](../decisions/archive/0071-receipts.md), issue #459. `test/receipt-undo.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer. A forwarded message makes the run `untrusted`, the reviewer refuses the change, and so the change gets a Receipt item. A second Owner message then asks to undo it:
 
+- Undo of a Note edit (`test/note-edit-undo.test.ts`):
+  - the undo puts back the text, the links with their dates, and a Note with no Open Loop
+  - a later edit of the same Note refuses it
+  - a failed link to an unknown Note keeps its "Not done" line after an edit of another Note
+  - a link that the other Note removed and added again refuses it
+  - in an `untrusted` Turn the edit runs with a "Done" line and no Pending Approval
+  - an edit in an `untrusted` Turn, also by a tap on its Proposal, stores the Note as `untrusted`
+  - the undo puts back the earlier Trust Level
+- The edit of a Note and its inverse commit together (`test/undo-atomicity.test.ts`).
 - A closed Open Loop is open again with its kind, and a new Schedule is cancelled. The message holds one "Undone" line, the stored inverse is marked undone, no Pending Approval exists, and one `undo` data point has the tool of the change that was put back.
 - A second undo of the same item is refused with its reason, and writes no second point.
 - An unknown id is refused. A Schedule that is done, a Schedule that is still active with another `changedAt` time, an Open Loop whose fields changed after the close, and an Open Loop with the same fields and another `lastCheckedAt` time are refused and stay as they are. After a refused undo, the item is not in the next Turn Context Block.

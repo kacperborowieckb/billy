@@ -5,6 +5,8 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes } from "../personal-agent/storage-schema.ts";
 import { toNote } from "./note-row.ts";
+import type { NoteState } from "./note-state.ts";
+import type { TrustLevel } from "./note.ts";
 import { columnsOfOpenLoop } from "./open-loop.ts";
 import type { OpenLoop } from "./open-loop.ts";
 import { UnknownNotes } from "./unknown-notes.ts";
@@ -12,6 +14,7 @@ import { UnknownNotes } from "./unknown-notes.ts";
 export interface NoteChange {
   readonly text?: string | undefined;
   readonly openLoop?: OpenLoop | undefined;
+  readonly trustLevel?: TrustLevel | undefined;
 }
 
 export const makeNoteRows = Effect.fnUntraced(function* makeNoteRows(
@@ -30,15 +33,14 @@ export const makeNoteRows = Effect.fnUntraced(function* makeNoteRows(
     return toNote(row);
   });
 
-  const changeNote = Effect.fnUntraced(function* changeNote(
+  const writeColumns = Effect.fnUntraced(function* writeColumns(
     noteId: string,
-    { text, openLoop }: NoteChange
+    columns: Partial<typeof notes.$inferInsert>
   ) {
     const [row] = yield* database
       .update(notes)
       .set({
-        ...(text === undefined ? {} : { text }),
-        ...(openLoop === undefined ? {} : columnsOfOpenLoop(openLoop)),
+        ...columns,
         lastCheckedAt: DateTime.formatIso(yield* DateTime.now),
       })
       .where(isOwnNote(noteId))
@@ -49,5 +51,25 @@ export const makeNoteRows = Effect.fnUntraced(function* makeNoteRows(
     return toNote(row);
   });
 
-  return { ownNote, changeNote };
+  const changeNote = (
+    noteId: string,
+    { text, openLoop, trustLevel }: NoteChange
+  ) =>
+    writeColumns(noteId, {
+      ...(text === undefined ? {} : { text }),
+      ...(trustLevel === undefined ? {} : { trustLevel }),
+      ...(openLoop === undefined ? {} : columnsOfOpenLoop(openLoop)),
+    });
+
+  const replaceNote = (
+    noteId: string,
+    { text, trustLevel, openLoop }: NoteState
+  ) =>
+    writeColumns(noteId, {
+      text,
+      trustLevel,
+      ...columnsOfOpenLoop(openLoop),
+    });
+
+  return { ownNote, changeNote, replaceNote };
 });

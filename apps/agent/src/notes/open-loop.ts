@@ -30,6 +30,20 @@ export const OpenLoopSchema = Schema.Union([
   OpenLoopClosedSchema,
 ]);
 
+const storedDueAt = Schema.optionalKey(Schema.DateTimeUtcFromString);
+
+export const StoredOpenLoopSchema = Schema.Union([
+  Schema.TaggedStruct("Open", {
+    kind: OpenLoopKindSchema,
+    dueAt: storedDueAt,
+  }),
+  Schema.TaggedStruct("Closed", {
+    kind: OpenLoopKindSchema,
+    reason: OpenLoopClosedReasonSchema,
+    dueAt: storedDueAt,
+  }),
+]);
+
 export type OpenLoopOpen = typeof OpenLoopOpenSchema.Type;
 export type OpenLoopClosed = typeof OpenLoopClosedSchema.Type;
 export type OpenLoop = typeof OpenLoopSchema.Type;

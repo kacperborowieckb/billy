@@ -39,6 +39,7 @@ import {
 } from "./input-follow-up.ts";
 import type { InputFollowUp } from "./input-follow-up.ts";
 import {
+  tappedMarkOf,
   marksWorkUntrusted,
   ownerWordsCheckOf,
   ownerWordsOfDecision,
@@ -292,9 +293,7 @@ const executeApprovedOf =
             definition.execute(input, {
               toolCallId,
               modelStepKey: 0,
-              markedUntrusted:
-                ownerApproval.questionTurn.trustLevel === "untrusted" &&
-                inputCheckOf(definition.marksItsWorkUntrusted)(input),
+              ...tappedMarkOf(definition, input, ownerApproval),
               boundedRead: false,
               ownerApproval,
             })

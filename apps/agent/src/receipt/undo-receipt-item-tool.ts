@@ -35,6 +35,7 @@ export const undoPutBackWords = [
   "Time zone put back",
   "Profile put back",
   "Open Loop opened again",
+  "Note put back",
   "Quiet Hours put back",
   "Budget put back",
   "Identity Preset put back",
@@ -133,6 +134,9 @@ const putBackWordsOf = ({
     }
     case "ReopenOpenLoop": {
       return "Open Loop opened again";
+    }
+    case "RestoreNote": {
+      return "Note put back";
     }
     case "RestorePreference": {
       return putBackWordsOfPreference[inverse.key];
@@ -253,6 +257,9 @@ const runInverse = (
           earlier: openOpenLoopOf(inverse),
         })
         .pipe(Effect.map(({ _tag }) => _tag === "Reopened"));
+    }
+    case "RestoreNote": {
+      return services.notes.restoreIfUnchanged(inverse, eventId);
     }
     case "RestorePreference": {
       return services.preferences

@@ -13,6 +13,14 @@ export const unknownNotesMessage = (
 ) =>
   `${unknownNotesStart}${noteIds.join(", ")}. ${consequence} Use a Note id that search_notes or capture_note returned.`;
 
+const unknownEditedNoteStart = "The Note to change does not exist: ";
+
+export const isUnknownEditedNoteMessage = (message: string) =>
+  message.startsWith(unknownEditedNoteStart);
+
+export const unknownEditedNoteMessage = (noteId: string) =>
+  `${unknownEditedNoteStart}${noteId}. Nothing was changed. Use a Note id that search_notes or capture_note returned.`;
+
 export const noteToolFailureMessage = (
   cause: Cause.Cause<unknown>,
   messages: {

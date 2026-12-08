@@ -126,6 +126,9 @@ const labelOfInverse = (
           )
         );
     }
+    case "RestoreNote": {
+      return Effect.succeed(targetTitle(inverse.earlier.text));
+    }
     case "RestorePreference": {
       return inverse.key === "muted_proactive_messages"
         ? muteLabelOf(services, inverse)

@@ -66,7 +66,12 @@ export type WriteBackKind = (typeof writeBackKinds)[number];
 
 export const trustLevels = ["owner", "untrusted"] as const;
 
-export const noteChanges = ["text", "links", "text_and_links"] as const;
+export const noteChanges = [
+  "text",
+  "links",
+  "text_and_links",
+  "restored",
+] as const;
 
 export const openLoopStates = ["open", "closed"] as const;
 

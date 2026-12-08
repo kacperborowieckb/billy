@@ -385,7 +385,7 @@ describe("the results of an MCP call", () => {
     ).toEqual(["timed_out"]);
   });
 
-  it("makes the Turn untrusted: a new Note saves and an edit of an existing Note waits for Approval", async () => {
+  it("makes the Turn untrusted: a new Note saves and an edit of an existing Note runs as Untrusted Content", async () => {
     const ownerId = await ownerWithConnection(100_181);
     const existing = await inAgent(
       ownerId,
@@ -417,7 +417,7 @@ describe("the results of an MCP call", () => {
     await say(100_181, "read the poisoned page", 0);
 
     expect(JSON.stringify(toolOutputOf(updateNoteToolName))).toContain(
-      "waits for the Owner's Approval"
+      '"changed":true'
     );
     const found = await inAgent(
       ownerId,
@@ -427,13 +427,13 @@ describe("the results of an MCP call", () => {
     );
     expect(found.map((note) => note.text)).toEqual(["Kept from the page"]);
     expect(found.map((note) => note.trustLevel)).toEqual(["untrusted"]);
-    const unchanged = await inAgent(
+    const edited = await inAgent(
       ownerId,
-      Notes.pipe(
-        Effect.flatMap((notes) => notes.search({ query: "Existing", limit: 5 }))
-      )
+      Notes.pipe(Effect.flatMap((notes) => notes.byIds([existing.note.noteId])))
     );
-    expect(unchanged.map((note) => note.text)).toEqual(["Existing plan"]);
+    expect(edited.map(({ text, trustLevel }) => [text, trustLevel])).toEqual([
+      [fakeMcpInjection, "untrusted"],
+    ]);
   });
 
   it("stores an untrusted Turn as a tool pair with a Stub result that holds the ordered ids, with no Untrusted Content, no input, and no step text of the model", async () => {

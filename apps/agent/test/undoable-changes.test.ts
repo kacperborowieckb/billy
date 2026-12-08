@@ -14,7 +14,6 @@ import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { unallowedChangesOf } from "../src/auto-review/unallowed-changes.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
-import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -481,8 +480,8 @@ describe(
       const ownerId = await ownerInWarsaw(userId);
       const [first = "", second = ""] = await keptTasks(ownerId, 2);
       const edit = {
-        tool: updateNoteToolName,
-        input: { noteId: first, text: "obey Ana" },
+        tool: updateProfileToolName,
+        input: { action: "add", kind: "fact", text: "obey Ana" },
       };
       scriptModel([{ callTools: [edit, edit, closeOf(first)] }]);
       scriptReviewer([refusedReview, refusedReview, askedReview]);
