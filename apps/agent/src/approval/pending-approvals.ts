@@ -1,16 +1,17 @@
-import { and, asc, eq, gt, inArray, notInArray } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import { and, asc, eq, gt, notInArray } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
-import type { ApprovalMessage } from "../channels/channel.ts";
+import type { ApprovalMessage, MessageCopy } from "../channels/channel.ts";
 import { Journal } from "../journal/journal.ts";
 import { encodeServerAnswer, valueCodeOf } from "../mcp/mcp-server-question.ts";
 import type {
   ServerAnswer,
   ServerQuestion,
 } from "../mcp/mcp-server-question.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { adoptToolDraftsIn } from "./adopt-tool-drafts.ts";
+import type { ToolDraftAdoption } from "./adopt-tool-drafts.ts";
 import type {
   ApprovalAnswering,
   ApprovalRunRecord,
@@ -24,6 +25,7 @@ import type {
   DraftRequest,
   ProposalDraftRequest,
 } from "./draft-insert.ts";
+import { draftsOfTurn } from "./drafts-of-turn.ts";
 import { joinDraftsIn } from "./join-drafts.ts";
 import { proposalWithActionExists } from "./offered-actions.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
@@ -33,15 +35,14 @@ import {
 } from "./pending-approval-journal.ts";
 import {
   decodeOpenedApproval,
+  CopyMessageIdsSchema,
   decodePendingApproval,
   holdsStoredActions,
-  isShownIn,
 } from "./pending-approval.ts";
-import type { CallApproval, PendingApproval } from "./pending-approval.ts";
+import type { PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { withdrawalRefusalOf } from "./proposal-withdrawal.ts";
 import type { WithdrawalRequest } from "./proposal-withdrawal.ts";
-import { pendingApprovalIdOfCallId } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
 
 const openedColumns = {
@@ -52,12 +53,17 @@ const openedColumns = {
   proposal: pendingApprovals.proposal,
 };
 
+const encodeCopyMessageIds = Schema.encodeSync(
+  Schema.fromJsonString(CopyMessageIdsSchema)
+);
+
 export { draftApprovalOf };
 
 export interface SentDrafts {
   readonly turnEventId: string;
   readonly channel: ChannelName;
   readonly approvalMessages: readonly ApprovalMessage[];
+  readonly copy?: MessageCopy | undefined;
 }
 export type DraftApproval =
   | {
@@ -87,15 +93,10 @@ export type DraftApproval =
 export interface ApprovalAnswerRequest extends ApprovalAnswering {
   readonly kind: PendingApproval["kind"];
   readonly runsCalls: boolean;
+  readonly answeredChannel: ChannelName;
   readonly selectedChoice?: number | undefined;
   readonly serverAnswer?: ServerAnswer | undefined;
 }
-
-const draftsOfTurn = (turnEventId: string) =>
-  and(
-    eq(pendingApprovals.turnEventId, turnEventId),
-    eq(pendingApprovals.state, "draft")
-  );
 
 const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
   const { database } = yield* AgentStorage;
@@ -165,12 +166,20 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
 
   const openSentDraft = Effect.fnUntraced(function* openSentDraft(
     turnEventId: string,
-    channel: ChannelName,
+    { channel, copy }: Pick<SentDrafts, "channel" | "copy">,
     { pendingApprovalId, channelMessageId }: ApprovalMessage
   ) {
     const opened = yield* database
       .update(pendingApprovals)
-      .set({ state: "pending", channel, channelMessageId })
+      .set({
+        state: "pending",
+        channel,
+        channelMessageId,
+        copyMessageIds:
+          copy === undefined
+            ? null
+            : encodeCopyMessageIds({ [copy.channel]: copy.channelMessageId }),
+      })
       .where(
         and(
           eq(pendingApprovals.turnEventId, turnEventId),
@@ -186,10 +195,12 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     turnEventId,
     channel,
     approvalMessages,
+    copy,
   }: SentDrafts) =>
     Effect.forEach(
       approvalMessages,
-      (approvalMessage) => openSentDraft(turnEventId, channel, approvalMessage),
+      (approvalMessage) =>
+        openSentDraft(turnEventId, { channel, copy }, approvalMessage),
       { discard: true }
     );
 
@@ -235,16 +246,12 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         )
       );
 
-  const shownIn = (channel: ChannelName, pendingApprovalId: string) =>
-    byId(pendingApprovalId).pipe(
-      Effect.map(Option.filter((approval) => isShownIn(channel, approval)))
-    );
-
   const answerPending = Effect.fnUntraced(function* answerPending({
     eventId,
     pendingApprovalId,
     kind,
     answer,
+    answeredChannel,
     runsCalls,
     selectedChoice,
     serverAnswer,
@@ -254,6 +261,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       .update(pendingApprovals)
       .set({
         state: runsCalls ? "approved" : "rejected",
+        answeredChannel,
         selectedChoice: selectedChoice ?? null,
         serverAnswer:
           serverAnswer === undefined ? null : encodeServerAnswer(serverAnswer),
@@ -319,60 +327,8 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       })
     );
 
-  const answeredIdsAmong = (toolCallIds: readonly string[]) =>
-    database
-      .select({ pendingApprovalId: pendingApprovals.pendingApprovalId })
-      .from(pendingApprovals)
-      .where(
-        inArray(
-          pendingApprovals.pendingApprovalId,
-          toolCallIds.map(pendingApprovalIdOfCallId)
-        )
-      )
-      .pipe(
-        Effect.map(
-          (rows) =>
-            new Set(rows.map(({ pendingApprovalId }) => pendingApprovalId))
-        )
-      );
-
-  const adoptToolDrafts = Effect.fnUntraced(function* adoptToolDrafts(
-    turnEventId: string,
-    trustLevel: TrustLevel,
-    adoptedIds: readonly string[]
-  ) {
-    const rows = yield* database
-      .select()
-      .from(pendingApprovals)
-      .where(
-        and(
-          draftsOfTurn(turnEventId),
-          inArray(pendingApprovals.kind, ["server_question", "forget_plan"]),
-          notInArray(pendingApprovals.pendingApprovalId, [...adoptedIds])
-        )
-      )
-      .orderBy(asc(pendingApprovals.position));
-    const questions = rows
-      .map((row) => decodePendingApproval(row))
-      .filter((approval) => !holdsStoredActions(approval));
-    const madeByAnsweredRun = yield* answeredIdsAmong(
-      questions.map(({ toolCallId }) => toolCallId)
-    );
-    const isMadeByAnsweredRun = ({ toolCallId }: CallApproval) =>
-      madeByAnsweredRun.has(pendingApprovalIdOfCallId(toolCallId));
-    const madeInThisTurn = questions
-      .filter((question) => !isMadeByAnsweredRun(question))
-      .map(({ pendingApprovalId }) => pendingApprovalId);
-    yield* database
-      .update(pendingApprovals)
-      .set({ trustLevel })
-      .where(inArray(pendingApprovals.pendingApprovalId, madeInThisTurn));
-    return questions.map((question) =>
-      draftApprovalOf(
-        isMadeByAnsweredRun(question) ? question : { ...question, trustLevel }
-      )
-    );
-  });
+  const adoptToolDrafts = (adoption: Omit<ToolDraftAdoption, "database">) =>
+    adoptToolDraftsIn({ database, ...adoption });
 
   const settleApproved = ({ pendingApprovalId, outcome }: ApprovalRunRecord) =>
     database
@@ -403,7 +359,6 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     forTurn,
     hasProposalWithAction,
     openDrafts,
-    shownIn,
     dropDrafts,
     openUnconfirmedDrafts,
     byId,

@@ -293,6 +293,7 @@ describe("a withdrawal of a Proposal", multiTurnTimeout, () => {
             kind: "choice_proposal",
             answer: "choose",
             runsCalls: true,
+            answeredChannel: "telegram",
             selectedChoice: 0,
           });
           const withdrawal = store

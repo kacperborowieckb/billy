@@ -2,11 +2,14 @@ import { Effect } from "effect";
 
 import { transcriptChanged } from "../display-transcript/transcript-sinks.ts";
 import type { TranscriptSinks } from "../display-transcript/transcript-sinks.ts";
+import { appChannelName } from "./app/mobile-channel.ts";
 import type {
+  ApprovalDelivery,
   Channel,
   ConfirmedPart,
   Delivery,
   FailedDelivery,
+  OutgoingApprovalMessage,
   OutgoingOwnerProofLink,
   OutgoingDocument,
   ReactionDelivery,
@@ -96,6 +99,27 @@ export const recordedInTranscript =
               transcript.appendBillyReaction(adapter.name, reactsTo, emoji)
             )
           : Effect.void;
+    const withCardCopy =
+      ({ approvals }: OutgoingApprovalMessage) =>
+      (delivery: ApprovalDelivery): Effect.Effect<ApprovalDelivery> =>
+        delivery._tag === "Confirmed"
+          ? transcript.appendBillyApprovals(adapter.name, "", approvals).pipe(
+              Effect.tap(() => transcriptChanged(sinks.sockets)),
+              Effect.map(({ approvalsItem }): ApprovalDelivery => ({
+                ...delivery,
+                copy: {
+                  channel: appChannelName,
+                  channelMessageId: approvalsItem.itemId,
+                },
+              })),
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  "A confirmed Approval message was not copied to the app",
+                  cause
+                ).pipe(Effect.as(delivery))
+              )
+            )
+          : Effect.succeed(delivery);
     return {
       ...adapter,
       send: (message) =>
@@ -103,7 +127,10 @@ export const recordedInTranscript =
       sendWithApprovals: (message) =>
         adapter
           .sendWithApprovals(message)
-          .pipe(Effect.tap(recordText(message))),
+          .pipe(
+            Effect.tap(recordText(message)),
+            Effect.flatMap(withCardCopy(message))
+          ),
       sendDocument: (document) =>
         adapter
           .sendDocument(document)

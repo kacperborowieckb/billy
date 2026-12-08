@@ -1,5 +1,6 @@
 import { DateTime, Option } from "effect";
 
+import type { ChannelName } from "../channels/channel-name.ts";
 import {
   maxShownValueCodeLength,
   answerTextOf,
@@ -80,11 +81,44 @@ const maxAnsweredPrefixLength = answeredPrefixOf(
   "x".repeat(maxShownValueCodeLength)
 ).length;
 
+const answerPlaces: Readonly<Record<ChannelName, string>> = {
+  telegram: " in Telegram",
+  app: " in the app",
+};
+
+const maxAnswerPlaceLength = Math.max(
+  ...Object.values(answerPlaces).map(({ length }) => length)
+);
+
 export const maxStatusLength =
-  failedStatusPrefix.length + maxFailureReasonLength;
+  failedStatusPrefix.length + maxAnswerPlaceLength + maxFailureReasonLength;
 
 export const maxServerQuestionStatusLength =
-  maxAnsweredPrefixLength + serverFailedInfix.length + maxFailureReasonLength;
+  maxAnsweredPrefixLength +
+  maxAnswerPlaceLength +
+  serverFailedInfix.length +
+  maxFailureReasonLength;
+
+type AnswerPlaceSubject = Pick<
+  PendingApproval,
+  "channel" | "channelMessageId" | "answeredChannel"
+>;
+
+const answerPlaceOf = ({
+  channel,
+  channelMessageId,
+  answeredChannel,
+}: AnswerPlaceSubject) =>
+  channelMessageId === null ||
+  answeredChannel === null ||
+  answeredChannel === channel
+    ? ""
+    : answerPlaces[answeredChannel];
+
+const answerVerbPattern = /^(?:Approved|Rejected)/u;
+
+const placedStatusOf = (approval: AnswerPlaceSubject, status: string) =>
+  status.replace(answerVerbPattern, `$&${answerPlaceOf(approval)}`);
 
 const statusOfState: Readonly<
   Record<Exclude<PendingApproval["state"], "failed">, string | undefined>
@@ -140,14 +174,18 @@ const answeredStatusOf = (
 
 const serverQuestionStatusOf = (approval: CallApproval) => {
   const { serverAnswer, serverQuestion } = approval;
+  const place = answerPlaceOf(approval);
   if (serverAnswer?.action === "decline") {
-    return approval.state === "expired" ? expiredStatus : declinedStatus;
+    return approval.state === "expired"
+      ? expiredStatus
+      : `${declinedStatus}${place}`;
   }
+  const answered =
+    serverAnswer === null || serverQuestion === null
+      ? "Answered"
+      : answeredPrefixOf(answerTextOf(serverQuestion, serverAnswer));
   return answeredStatusOf(approval, {
-    prefix:
-      serverAnswer === null || serverQuestion === null
-        ? "Answered"
-        : answeredPrefixOf(answerTextOf(serverQuestion, serverAnswer)),
+    prefix: `${answered}${place}`,
     asked: "the service asks again",
   });
 };
@@ -157,12 +195,14 @@ const unselectedStatusOf = (state: PendingApproval["state"]) =>
 
 const proposalStatusOf = (proposal: ChoiceProposal) => {
   const choice = selectedChoiceOf(proposal);
-  return choice === undefined
-    ? unselectedStatusOf(proposal.state)
-    : answeredStatusOf(proposal, {
-        prefix: selectedStatusOf(choice.name),
-        asked: "the service asks a question",
-      });
+  if (choice === undefined) {
+    const status = unselectedStatusOf(proposal.state);
+    return status === undefined ? undefined : placedStatusOf(proposal, status);
+  }
+  return answeredStatusOf(proposal, {
+    prefix: `${selectedStatusOf(choice.name)}${answerPlaceOf(proposal)}`,
+    asked: "the service asks a question",
+  });
 };
 
 export const statusOfApproval = (approval: PendingApproval) => {
@@ -172,9 +212,11 @@ export const statusOfApproval = (approval: PendingApproval) => {
   if (approval.kind === "server_question") {
     return serverQuestionStatusOf(approval);
   }
-  return approval.state === "failed"
-    ? failedStatus(approval.result ?? "no reason")
-    : statusOfState[approval.state];
+  const status =
+    approval.state === "failed"
+      ? failedStatus(approval.result ?? "no reason")
+      : statusOfState[approval.state];
+  return status === undefined ? undefined : placedStatusOf(approval, status);
 };
 
 const lowerFirst = (text: string) =>

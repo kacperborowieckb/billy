@@ -105,11 +105,13 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       }
       drafts.push(
         ...(yield* pendingApprovals
-          .adoptToolDrafts(
-            eventId,
-            request.trust.current(),
-            drafts.map(({ pendingApprovalId }) => pendingApprovalId)
-          )
+          .adoptToolDrafts({
+            turnEventId: eventId,
+            trustLevel: request.trust.current(),
+            adoptedIds: drafts.map(
+              ({ pendingApprovalId }) => pendingApprovalId
+            ),
+          })
           .pipe(Effect.orDie))
       );
       const { reply } = generated;

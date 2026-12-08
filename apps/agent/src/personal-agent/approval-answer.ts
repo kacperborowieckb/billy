@@ -95,6 +95,7 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     pendingApprovalId,
     kind: approval.kind,
     answer: event.answer,
+    answeredChannel: event.channel,
     runsCalls: match.runsCalls,
     selectedChoice: match.selectedChoice,
     serverAnswer: match.run.serverAnswer?.answer,
@@ -329,10 +330,7 @@ const answerPress = Effect.fnUntraced(function* answerPress(
 ) {
   const pendingApprovals = yield* PendingApprovals;
   const channel = yield* Channel;
-  const approval = yield* pendingApprovals.shownIn(
-    event.channel,
-    event.pendingApprovalId
-  );
+  const approval = yield* pendingApprovals.byId(event.pendingApprovalId);
   const notice = lateNoticeOf(approval, yield* DateTime.now);
   if (settings.acknowledgedPresses?.delete(event.pressId) !== true) {
     const pressAnswered = yield* channel
@@ -353,10 +351,7 @@ const answerPress = Effect.fnUntraced(function* answerPress(
       step: "press_found_no_open_approval",
     });
     if (notice === withdrawnNotice) {
-      yield* editApprovalMessage({
-        conversationId: event.conversationId,
-        pendingApprovalId: event.pendingApprovalId,
-      });
+      yield* editApprovalMessage(event.pendingApprovalId, event);
     }
     return false;
   }
@@ -386,10 +381,7 @@ export const handleApprovalAnswered = Effect.fnUntraced(
     const answered =
       alreadyAnswered || (yield* answerPress(ownerId, settings, event));
     if (answered) {
-      yield* editApprovalMessage({
-        conversationId: event.conversationId,
-        pendingApprovalId: event.pendingApprovalId,
-      });
+      yield* editApprovalMessage(event.pendingApprovalId, event);
     }
     const ran = yield* approvalRunOf(event, answered);
     if (Option.isNone(ran)) {

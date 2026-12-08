@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { ChannelNameSchema } from "../channels/channel-name.ts";
+import { ChannelNameSchema, channelNames } from "../channels/channel-name.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import {
   ServerAnswerSchema,
@@ -26,6 +26,11 @@ import {
 } from "./proposal.ts";
 import { riskClasses } from "./risk-class.ts";
 
+export const CopyMessageIdsSchema = Schema.Struct({
+  telegram: Schema.optionalKey(Schema.String),
+  app: Schema.optionalKey(Schema.String),
+});
+
 const sharedFields = {
   pendingApprovalId: Schema.String,
   turnEventId: Schema.String,
@@ -36,6 +41,8 @@ const sharedFields = {
   expiresAt: Schema.String,
   channel: ChannelNameSchema,
   channelMessageId: Schema.NullOr(Schema.String),
+  copyMessageIds: Schema.NullOr(Schema.fromJsonString(CopyMessageIdsSchema)),
+  answeredChannel: Schema.NullOr(ChannelNameSchema),
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
   origin: Schema.fromJsonString(ApprovalOriginSchema),
@@ -98,10 +105,26 @@ export const decodePendingApproval = Schema.decodeUnknownSync(
   PendingApprovalSchema
 );
 
-export const isShownIn = (
+export const messageIdIn = (
   channel: ChannelName,
-  approval: Pick<PendingApproval, "channel">
-) => approval.channel === channel;
+  approval: Pick<
+    PendingApproval,
+    "channel" | "channelMessageId" | "copyMessageIds"
+  >
+) =>
+  approval.channel === channel && approval.channelMessageId !== null
+    ? approval.channelMessageId
+    : approval.copyMessageIds?.[channel];
+
+export const channelsShowing = (
+  approval: Pick<
+    PendingApproval,
+    "channel" | "channelMessageId" | "copyMessageIds"
+  >
+) =>
+  channelNames.filter(
+    (channel) => messageIdIn(channel, approval) !== undefined
+  );
 
 export const isBatch = <
   Approval extends { readonly kind: PendingApproval["kind"] },

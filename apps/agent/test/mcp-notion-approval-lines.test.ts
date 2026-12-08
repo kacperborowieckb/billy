@@ -80,7 +80,7 @@ const columnsHolding = async (ownerId: string, text: string) => {
         .filter(({ value }) => value.includes(text))
         .map(({ column }) => column)
     ),
-  ];
+  ].toSorted();
 };
 
 const answerChangesWith = (changes: readonly unknown[]) => {
@@ -312,6 +312,7 @@ describe("The Approval line of a Notion page edit", { timeout: 40_000 }, () => {
     ]);
     expect(everyPrompt()).not.toContain(readingListTitle);
     expect(await columnsHolding(ownerId, readingListTitle)).toEqual([
+      "display_transcript_items.text",
       "pending_approvals.owner_summary",
     ]);
   });
