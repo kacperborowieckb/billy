@@ -1,11 +1,16 @@
 import { abortAllDurableObjects, runInDurableObject } from "cloudflare:test";
+import { Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
+import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
+import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
+import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
@@ -14,13 +19,14 @@ import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
+  fakeTelegram,
   holdModel,
   resetFakes,
   scriptModel,
   scriptStyleWriter,
 } from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
-import { agentOf } from "./mcp-approval-flow.ts";
+import { agentOf, press, proposalsOf } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { routineIdNamed, sqlIn } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -34,7 +40,7 @@ interface Seeded {
 
 interface UndoableCall {
   readonly name: string;
-  readonly inverse: string;
+  readonly inverse: UndoInverse["_tag"];
   readonly call: (seeded: Seeded) => ScriptedToolCall;
 }
 
@@ -96,7 +102,7 @@ const undoableCalls: readonly UndoableCall[] = [
     }),
   },
   {
-    name: "a mute",
+    name: "a Mute",
     inverse: "RestorePreference",
     call: ({ noteId }) => ({
       tool: muteProactiveMessageToolName,
@@ -125,7 +131,7 @@ const undoableCalls: readonly UndoableCall[] = [
     call: () => routineCall("coaching", { level: "light" }),
   },
   {
-    name: "a style rule of the style writer",
+    name: "a Learned Style Rule",
     inverse: "RestoreStyleRules",
     call: () => ({ tool: learnStyleToolName, input: {} }),
   },
@@ -144,14 +150,14 @@ const storedRecordsOf = (ownerId: string) =>
     changedTables.map((table) => sqlIn(ownerId, `SELECT * FROM ${table}`))
   );
 
+const decodeInverse = Schema.decodeUnknownSync(UndoInverseJsonSchema);
+
 const inverseTagsOf = async (ownerId: string) => {
   const rows = await sqlIn<{ inverse: string }>(
     ownerId,
     "SELECT inverse FROM receipt_undos"
   );
-  return rows.map(
-    ({ inverse }) => (JSON.parse(inverse) as { _tag: string })._tag
-  );
+  return rows.map(({ inverse }) => decodeInverse(inverse)._tag);
 };
 
 const idleInbox = (ownerId: string) =>
@@ -193,6 +199,55 @@ const scriptCall = (undoable: UndoableCall, seeded: Seeded) => {
   scriptModel([{ callTools: [undoable.call(seeded)] }, { say: "Done." }]);
 };
 
+const expectModelSawCallOf = (toolName: string) =>
+  expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+    `"toolName":"${toolName}"`
+  );
+
+const failWritesOf = async (ownerId: string, writeEvent: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) => {
+    state.storage.sql.exec(
+      `CREATE TRIGGER write_fail BEFORE ${writeEvent} BEGIN SELECT RAISE(ABORT, 'disk full'); END`
+    );
+  });
+
+const failInverseStore = (ownerId: string) =>
+  failWritesOf(ownerId, "INSERT ON receipt_undos");
+
+const failUndoneMark = (ownerId: string) =>
+  failWritesOf(ownerId, "UPDATE OF undone_at ON receipt_undos");
+
+const say = async (userId: number, ownerId: string, text: string) => {
+  await telegramWebhook(textUpdate({ fromUserId: userId, text }));
+  await idleInbox(ownerId);
+};
+
+const closeSeededLoop = ({ noteId }: Seeded) => ({
+  tool: closeOpenLoopToolName,
+  input: { noteId, reason: "done" },
+});
+
+const closedLoopOwner = async (userId: number) => {
+  const seeded = await seededOwner(userId);
+  scriptModel([{ callTools: [closeSeededLoop(seeded)] }, { say: "Closed." }]);
+  await say(userId, seeded.ownerId, "close it");
+  const [item] = await sqlIn<{ sequence: number }>(
+    seeded.ownerId,
+    "SELECT sequence FROM receipt_undos"
+  );
+  return {
+    ownerId: seeded.ownerId,
+    itemId: receiptItemIdOf(item?.sequence ?? 0),
+    records: await storedRecordsOf(seeded.ownerId),
+  };
+};
+
+const firstResetCaseUserId = 9400;
+const firstStoreFailureUserId = 9440;
+const wordsUndoUserId = 9480;
+const buttonUndoUserId = 9481;
+const proposalTapUserId = 9482;
+
 useFakeClock();
 
 beforeEach(() => {
@@ -200,81 +255,101 @@ beforeEach(() => {
 });
 
 describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
-  it("puts nothing back when the item cannot be marked as undone", async () => {
-    const userId = 9480;
-    const seeded = await seededOwner(userId);
+  it("keeps no change of a tapped Proposal action when its inverse cannot be stored", async () => {
+    const seeded = await seededOwner(proposalTapUserId);
     scriptModel([
       {
-        callTools: [
-          {
-            tool: closeOpenLoopToolName,
-            input: { noteId: seeded.noteId, reason: "done" },
-          },
-        ],
+        callTool: makeProposalToolName,
+        input: {
+          choices: [{ name: "Close", actions: [closeSeededLoop(seeded)] }],
+        },
       },
-      { say: "Closed." },
+      { say: "Here is my offer." },
     ]);
-    await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
+    await say(proposalTapUserId, seeded.ownerId, "what should I change?");
+    const proposals = await proposalsOf(seeded.ownerId);
+    const proposal = proposals.at(-1);
+    const choose = fakeTelegram.sent
+      .flatMap(({ body }) => body.reply_markup?.inline_keyboard ?? [])
+      .flat()
+      .flatMap((button) =>
+        "callback_data" in button &&
+        button.callback_data?.endsWith(proposal?.pending_approval_id ?? "")
+          ? [button.callback_data]
+          : []
+      )
+      .at(0);
+    const before = await storedRecordsOf(seeded.ownerId);
+    await failInverseStore(seeded.ownerId);
+
+    await press(
+      proposalTapUserId,
+      choose ?? "",
+      Number(proposal?.channel_message_id)
+    );
     await idleInbox(seeded.ownerId);
-    const closed = await storedRecordsOf(seeded.ownerId);
-    await runInDurableObject(await agentOf(seeded.ownerId), (_, state) => {
-      state.storage.sql.exec(
-        "CREATE TRIGGER mark_fail BEFORE UPDATE OF undone_at ON receipt_undos BEGIN SELECT RAISE(ABORT, 'disk full'); END"
-      );
-    });
+
+    expect(
+      await sqlIn(seeded.ownerId, "SELECT state FROM proposal_action_runs")
+    ).toEqual([{ state: "failed" }]);
+    expect(await storedRecordsOf(seeded.ownerId)).toEqual(before);
+  });
+
+  it("puts nothing back when an undo in words cannot mark the item", async () => {
+    const { ownerId, itemId, records } = await closedLoopOwner(wordsUndoUserId);
+    await failUndoneMark(ownerId);
     scriptModel([
-      {
-        callTools: [{ tool: undoReceiptItemToolName, input: { itemId: "u2" } }],
-      },
+      { callTools: [{ tool: undoReceiptItemToolName, input: { itemId } }] },
       { say: "Cannot." },
     ]);
 
-    await telegramWebhook(
-      textUpdate({ fromUserId: userId, text: "undo that" })
-    );
-    await idleInbox(seeded.ownerId);
+    await say(wordsUndoUserId, ownerId, "undo that");
 
-    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      `"toolName":"${undoReceiptItemToolName}"`
+    expectModelSawCallOf(undoReceiptItemToolName);
+    expect(await storedRecordsOf(ownerId)).toEqual(records);
+  });
+
+  it("puts nothing back when the Undo button cannot mark the item", async () => {
+    const { ownerId, itemId, records } =
+      await closedLoopOwner(buttonUndoUserId);
+    await failUndoneMark(ownerId);
+
+    await press(buttonUndoUserId, `undo:${itemId}`, 1);
+    await idleInbox(ownerId);
+
+    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(
+      "I could not undo it. Tap again to retry."
     );
-    expect(await storedRecordsOf(seeded.ownerId)).toEqual(closed);
+    expect(await storedRecordsOf(ownerId)).toEqual(records);
   });
 
   describe.each(undoableCalls)("$name", (undoable) => {
-    const userId = 9400 + undoableCalls.indexOf(undoable) * 2;
+    const caseIndex = undoableCalls.indexOf(undoable);
 
     it("keeps no change when its inverse cannot be stored", async () => {
+      const userId = firstStoreFailureUserId + caseIndex;
       const seeded = await seededOwner(userId);
       const before = await storedRecordsOf(seeded.ownerId);
-      await runInDurableObject(await agentOf(seeded.ownerId), (_, state) => {
-        state.storage.sql.exec(
-          "CREATE TRIGGER inverse_fail BEFORE INSERT ON receipt_undos BEGIN SELECT RAISE(ABORT, 'disk full'); END"
-        );
-      });
+      await failInverseStore(seeded.ownerId);
       scriptCall(undoable, seeded);
 
-      await telegramWebhook(
-        textUpdate({ fromUserId: userId, text: "change it" })
-      );
-      await idleInbox(seeded.ownerId);
+      await say(userId, seeded.ownerId, "change it");
 
-      expect(
-        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
-      ).toContain(`"toolName":"${undoable.call(seeded).tool}"`);
-
+      expectModelSawCallOf(undoable.call(seeded).tool);
       expect(await storedRecordsOf(seeded.ownerId)).toEqual(before);
       expect(await inverseTagsOf(seeded.ownerId)).toEqual([]);
     });
 
     it("has the inverse after a reset right after the change", async () => {
-      const seeded = await seededOwner(userId + 1);
+      const userId = firstResetCaseUserId + caseIndex;
+      const seeded = await seededOwner(userId);
       const before = await storedRecordsOf(seeded.ownerId);
       const callsBefore = fakeModel.doGenerateCalls.length;
       scriptCall(undoable, seeded);
       holdModel(callsBefore + 1);
 
       await telegramWebhook(
-        textUpdate({ fromUserId: userId + 1, text: "change it" })
+        textUpdate({ fromUserId: userId, text: "change it" })
       );
       await advanceUntil(() =>
         expect(fakeModel.doGenerateCalls).toHaveLength(callsBefore + 2)

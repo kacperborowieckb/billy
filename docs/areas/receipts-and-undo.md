@@ -200,7 +200,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 ### The inverse
 
-- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse, and a change whose inverse code cannot store does not happen. A call that changed nothing stores none.
+- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change. A call that changed nothing stores none.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
 - A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed.
 
@@ -250,7 +250,7 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### The run of an undo
 
-- The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither. Code refuses an item that is marked, so an item is undone once.
+- The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
