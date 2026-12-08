@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { reverseServiceChange } from "../mcp/mcp-service-undo.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -301,6 +302,8 @@ export const undoReceiptItemTool = (
     },
     {
       name: undoReceiptItemToolName,
+      decidingValues: ({ itemId }) =>
+        Effect.succeed(targetArguments("itemId", [itemId], [])),
       callClass: "Lasting",
       change: changing("undo of a change"),
       namesOnlyDeniedCalls: true,

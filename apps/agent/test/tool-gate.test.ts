@@ -10,6 +10,7 @@ import type {
   CallClassified,
   OwnerTap,
 } from "../src/approval/call-class.ts";
+import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { storingNoStandingInstruction } from "../src/approval/standing-instruction.ts";
 import {
   blockedCallReason,
@@ -1018,6 +1019,7 @@ const readWordTool = (
         description: "Read a word",
         inputSchema: WordInput,
         callClass: "Read",
+        decidingValues: noDecidingValues,
         callClassOfInput: { isInput: isWordInput, of: callClassOf },
         approvalSummary: {
           isInput: isWordInput,

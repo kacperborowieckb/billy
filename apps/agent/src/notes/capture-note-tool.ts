@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   noteSourceOfBurst,
@@ -12,12 +13,17 @@ import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
+import { noteRecordsOf } from "./note-records.ts";
 import { noteText, openLoopText } from "./note-summary.ts";
 import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import type { NoteSource } from "./note.ts";
 import { isStillKeptAs } from "./notes.ts";
-import { OpenLoopInputSchema, openLoopRequestOf } from "./open-loop-input.ts";
+import {
+  openLoopArguments,
+  OpenLoopInputSchema,
+  openLoopRequestOf,
+} from "./open-loop-input.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 
 export const captureNoteToolName = "capture_note";
@@ -157,6 +163,19 @@ export const captureNoteTool = (
       marksItsWorkUntrusted: ({ linkedNoteIds }) =>
         (linkedNoteIds ?? []).length === 0,
       resolve: resolveCapture({ notes, ownerTimeZone }, burst),
+      decidingValues: (input) =>
+        noteRecordsOf(notes).pipe(
+          Effect.map((records) => [
+            ...textArgument("text", recordedTextOf(burst, input).text),
+            ...textArgument("url", input.url),
+            ...targetArguments(
+              "linkedNoteIds",
+              input.linkedNoteIds ?? [],
+              records
+            ),
+            ...openLoopArguments(input.openLoop),
+          ])
+        ),
       targetLabel: ({ text }) => ({ ran: `Note ${targetTitle(text)}` }),
       approvalSummary: ({ text, url, openLoop, linkedNotes }) =>
         [

@@ -3,6 +3,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { noDecidingValues } from "../../src/approval/deciding-values.ts";
 import { mcpChangeResultOf } from "../../src/mcp/mcp-call-output.ts";
 import type { McpCallOutput } from "../../src/mcp/mcp-call-output.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
@@ -29,6 +30,7 @@ const tools = {
     description: "Change a word",
     inputSchema: z.object({ word: z.string() }),
     callClass: "Undoable",
+    decidingValues: noDecidingValues,
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: (input) =>
       isInput(input) ? { words: "change to a Note" } : undefined,
@@ -39,6 +41,7 @@ const tools = {
     description: "Change all words",
     inputSchema: z.object({ word: z.string() }),
     callClass: "Undoable",
+    decidingValues: noDecidingValues,
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: () => ({ words: "change to a Note" }),
     execute: () => Effect.succeed(null),
@@ -47,6 +50,7 @@ const tools = {
     description: "Call a service",
     inputSchema: z.object({ connection: z.string(), tool: z.string() }),
     callClass: "Undoable",
+    decidingValues: noDecidingValues,
     approvalSummary: {
       isInput: isCall,
       of: ({ tool }) => Effect.succeed(tool),

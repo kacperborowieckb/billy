@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { noDecidingValues } from "../../src/approval/deciding-values.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import {
   agentTool,
@@ -21,6 +22,7 @@ const blockedTool = agentTool({
   description: "A blocked tool",
   inputSchema: z.object({}),
   callClass: "Blocked",
+  decidingValues: noDecidingValues,
   approvalSummary: {
     isInput: (value): value is Record<string, never> => value !== null,
     of: () => Effect.succeed(""),
@@ -106,6 +108,7 @@ describe("the denied call data point", () => {
       description: "A change",
       inputSchema: z.object({}),
       callClass: "Undoable",
+      decidingValues: noDecidingValues,
       approvalSummary: {
         isInput: (value): value is Record<string, never> => value !== null,
         of: () => Effect.succeed(""),

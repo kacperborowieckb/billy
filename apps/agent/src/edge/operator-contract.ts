@@ -12,6 +12,7 @@ import {
   failureKinds,
 } from "../personal-agent/storage-values.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
+import { TracedValueSourcesSchema } from "../tracing/value-source-schema.ts";
 import { IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
@@ -91,6 +92,7 @@ const TracedToolCallSkeletonSchema = Schema.Struct({
   connection: Schema.optionalKey(Schema.String),
   tool: Schema.optionalKey(Schema.String),
   argumentNames: Schema.optionalKey(Schema.Array(Schema.String)),
+  valueSources: Schema.optionalKey(TracedValueSourcesSchema),
   status: Schema.optionalKey(Schema.String),
   notice: Schema.optionalKey(Schema.String),
   waitsForApproval: Schema.optionalKey(Schema.Boolean),

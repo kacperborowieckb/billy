@@ -1,8 +1,9 @@
-import { Predicate } from "effect";
+import { Effect, Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { CallClass } from "../src/approval/call-class.ts";
 import { callClassified } from "../src/approval/call-class.ts";
+import { tracedValueSourcesOf } from "../src/approval/deciding-values.ts";
 import { gateDecisionOf } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode, GatedTool } from "../src/approval/tool-gate.ts";
 import { callMcpToolTool } from "../src/mcp/call-mcp-tool-tool.ts";
@@ -264,6 +265,40 @@ describe("The call class", () => {
 
   it.each(serviceTable)("is $callClass for $name", ({ input, callClass }) => {
     expect(serviceTool.callClassOf(input)).toBe(callClass);
+  });
+
+  it("comes with deciding values for every tool that is not Read", async () => {
+    const toolSets = await everyToolSet();
+    const withoutDecidingValues = Object.values({
+      ...toolSets,
+      services: { call_mcp_tool: serviceTool },
+    }).flatMap((tools) =>
+      Object.entries(tools).flatMap(([name, tool]) =>
+        (tool.callClass !== "Read" || !tool.readsForEveryInput) &&
+        tool.decidingValuesOf === undefined
+          ? [name]
+          : []
+      )
+    );
+
+    expect(withoutDecidingValues).toEqual([]);
+  });
+
+  it("never reads an address of a service call as the Owner words", async () => {
+    const input = serviceInput("google_calendar", "create_event", guest);
+    const decidingArguments = await Effect.runPromise(
+      serviceTool.decidingValuesOf?.(input) ?? Effect.succeed([])
+    );
+
+    expect(
+      tracedValueSourcesOf(decidingArguments, "invite ana@example.com")
+    ).toEqual([
+      {
+        argument: "arguments.attendeeEmails",
+        role: "Recipient",
+        source: "Outside",
+      },
+    ]);
   });
 
   it("is Lasting for a write with an inverse whose definition is not pinned", () => {

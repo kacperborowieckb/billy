@@ -1,11 +1,13 @@
 import { Effect, Schema } from "effect";
 
+import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { periodText } from "./routine-period.ts";
+import { routineRecordsOf } from "./routine-records.ts";
 import { answerCheckInToolName } from "./routine-tool-names.ts";
 import type { Routines } from "./routines.ts";
 
@@ -50,6 +52,13 @@ export const answerCheckInTool = ({
     callClass: "Undoable",
     change: changing("check-in answer"),
     resolve: (input: CheckInAnswerCall) => Effect.succeed(input),
+    decidingValues: ({ routineId, answer }) =>
+      routineRecordsOf(routines).pipe(
+        Effect.map((records) => [
+          ...targetArguments("routineId", [routineId], records),
+          ...valueArgument("answer", CheckInAnswerInput.fields.answer, answer),
+        ])
+      ),
     approvalSummary: checkInLineOf,
     targetLabel: ({ routineName, period }) => ({
       ran: `check-in answer for ${targetTitle(routineName)}, ${periodText(period)}`,

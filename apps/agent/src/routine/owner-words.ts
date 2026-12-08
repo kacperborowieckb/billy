@@ -277,24 +277,31 @@ const checkedValueOf = (
     : Result.getSuccess(fieldValueOf(field, raw));
 };
 
-export const rawValuesFoundInWords = (
+export const checkedValuesOf = (
   fields: readonly TrackerField[],
-  raw: Readonly<Record<string, unknown>>,
-  words: string
-) => {
+  raw: Readonly<Record<string, unknown>>
+): Option.Option<EntryValues> => {
   const checked = Object.entries(raw).map(
     ([key, value]) => [key, checkedValueOf(fields, key, value)] as const
   );
   if (checked.some(([, value]) => Option.isNone(value))) {
-    return false;
+    return Option.none();
   }
-  return valuesFoundInWords(
-    fields,
+  return Option.some(
     Object.fromEntries(
       checked.flatMap(([key, value]) =>
         Option.isSome(value) ? [[key, value.value]] : []
       )
-    ),
-    words
+    )
   );
 };
+
+export const rawValuesFoundInWords = (
+  fields: readonly TrackerField[],
+  raw: Readonly<Record<string, unknown>>,
+  words: string
+) =>
+  Option.match(checkedValuesOf(fields, raw), {
+    onNone: () => false,
+    onSome: (values) => valuesFoundInWords(fields, values, words),
+  });

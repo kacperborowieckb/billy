@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import { valueArgument } from "../approval/deciding-values.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
@@ -54,6 +55,8 @@ export const setIdentityPresetTool = (
       callClass: "Undoable",
       undoable: () => true,
       resolve: ({ preset }) => Effect.succeed(preset),
+      decidingValues: ({ preset }) =>
+        Effect.succeed(valueArgument("preset", IdentityPresetSchema, preset)),
       change: changing("change to the Identity Preset"),
       targetLabel: (preset) =>
         sameTarget(

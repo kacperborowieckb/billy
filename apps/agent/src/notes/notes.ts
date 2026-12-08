@@ -252,6 +252,11 @@ const makeNotes = (ownerId: OwnerId) =>
         )
       );
 
+    const texts = database
+      .select({ noteId: notes.noteId, text: notes.text })
+      .from(notes)
+      .where(eq(notes.ownerId, ownerId));
+
     const byIds = Effect.fnUntraced(function* byIds(
       noteIds: readonly string[]
     ) {
@@ -277,6 +282,7 @@ const makeNotes = (ownerId: OwnerId) =>
       isUnchangedSinceCapture,
       removeIfUnchanged,
       byIds,
+      texts,
       closeOpenLoop,
       reopenOpenLoop,
       isUnchangedSinceClose,

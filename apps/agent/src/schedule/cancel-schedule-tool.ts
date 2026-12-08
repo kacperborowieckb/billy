@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
@@ -14,6 +15,7 @@ import {
   isNoActiveScheduleMessage,
   storedActionOf,
 } from "./schedule-presentation.ts";
+import { scheduleRecordsOf } from "./schedule-records.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
 import { scheduleTargetText } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
@@ -77,6 +79,12 @@ export const cancelScheduleTool = (
     { eventId, progress, redactor },
     {
       name: cancelScheduleToolName,
+      decidingValues: ({ scheduleId }) =>
+        scheduleRecordsOf(schedules).pipe(
+          Effect.map((records) =>
+            targetArguments("scheduleId", [scheduleId], records)
+          )
+        ),
       callClass: "Undoable",
       resolve: ({ scheduleId }) =>
         Effect.all({

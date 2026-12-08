@@ -1,7 +1,9 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { closedOpenLoopsAmong, knownNotesOf } from "../notes/known-notes.ts";
+import { noteRecordsOf } from "../notes/note-records.ts";
 import { noteListText } from "../notes/note-summary.ts";
 import {
   isUnknownNotesMessage,
@@ -17,6 +19,10 @@ import { shortLocalTimeOf } from "../time/local-time.ts";
 import { refuseAtAgentScheduleLimit } from "./active-agent-schedule-limit-reached.ts";
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { notOpenLoopsMessage, refuseNotOpenLoops } from "./not-open-loops.ts";
+import {
+  scheduleActionArguments,
+  scheduleDueArguments,
+} from "./schedule-deciding-values.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
 import { scheduleOf } from "./schedule-presentation.ts";
 import {
@@ -223,6 +229,23 @@ export const setScheduleTool = (
       change: changing("new Schedule"),
       callClass: "Undoable",
       resolve: resolveSet(services, eventId),
+      decidingValues: ({
+        action,
+        localDueTime,
+        repeat,
+        noteId,
+        openLoopIds = [],
+        focus,
+      }) =>
+        noteRecordsOf(services.notes).pipe(
+          Effect.map((records) => [
+            ...scheduleActionArguments(action),
+            ...scheduleDueArguments({ localDueTime, repeat }),
+            ...targetArguments("noteId", [noteId], records),
+            ...targetArguments("openLoopIds", openLoopIds, records),
+            ...textArgument("focus", focus),
+          ])
+        ),
       targetLabel: ({
         action,
         setBy,

@@ -1,8 +1,10 @@
 import { Effect, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { mcpConnectionRecordsOf } from "./mcp-connection-records.ts";
 import { connectMcpServerToolName } from "./mcp-tool-names.ts";
 import { entryOrFail } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
@@ -34,6 +36,14 @@ export const connectMcpServerTool = (
       inputSchema: ConnectMcpServerInput,
       callClass: "AlwaysAsk",
       ownerTap: "InTheRun",
+      decidingValues: ({ connection }) =>
+        Effect.succeed(
+          targetArguments(
+            "connection",
+            [connection],
+            mcpConnectionRecordsOf(services.catalog)
+          )
+        ),
       failureMessage: "The Connect button could not be prepared.",
       work: Effect.fnUntraced(function* connectWork({
         connection,

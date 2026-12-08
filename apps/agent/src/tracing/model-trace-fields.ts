@@ -6,6 +6,7 @@ import { RestartRecordSchema } from "../journal/journal.ts";
 import { ReasoningEffortSchema } from "../model-gateway/model-provider.ts";
 import { outcomeKinds } from "../personal-agent/storage-values.ts";
 import { TracedRequestSchema } from "./traced-request.ts";
+import { TracedValueSourcesSchema } from "./value-source-schema.ts";
 
 const TraceUsageSchema = Schema.Struct({
   inputTokens: Schema.NullOr(Schema.Number),
@@ -21,6 +22,7 @@ const ToolCallSchema = Schema.Struct({
   output: Schema.String,
   failed: Schema.Boolean,
   callClass: Schema.optionalKey(Schema.Literals(callClasses)),
+  valueSources: Schema.optionalKey(TracedValueSourcesSchema),
 });
 
 const TraceStepSchema = Schema.Struct({

@@ -178,7 +178,7 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 ### Trace skeleton
 
 - `pnpm control trace --last <n>` or `--since <time>` lists the newest Traces of one Owner (at most 50, newest last) through `GET /operator/traces/newest`, with the same skeleton for each Trace and no Owner text, input value, or result (#425).
-- `pnpm control trace` reads one Trace through `GET /operator/traces`. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, each step with its tool calls and the [call class](approvals-and-trust.md#call-class) of each call, and the `McpToolCalled` Journal Entries of the Event with their call class and status.
+- `pnpm control trace` reads one Trace through `GET /operator/traces`. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, each step with its tool calls and the [call class](approvals-and-trust.md#call-class) of each call, the [value source](approvals-and-trust.md#value-source) of each deciding value, and the `McpToolCalled` Journal Entries of the Event with their call class and status.
 - Each value is a tool name that the Turn offered, a catalog id or MCP tool that the reviewed profile lists, an argument name of a reviewed tool copy, or a fixed code. A failure text maps to a failure code from a closed list, else `other`. Any other name shows as `unknown`.
 - The route never gives text of the Owner, an input value, a result, a text of a service, or a failure text.
 - For an input that does not decode, the skeleton names the field and the problem, `missing` or `invalid`, when the input schema that the Turn offered has that field. Else it shows `unknown`.

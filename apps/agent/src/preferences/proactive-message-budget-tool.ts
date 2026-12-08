@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { countOf } from "../approval/approval-summary.ts";
+import { valueArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
@@ -75,6 +76,14 @@ export const proactiveMessageBudgetTool = (
     {
       name: proactiveMessageBudgetToolName,
       callClass: "Read",
+      decidingValues: ({ sends }) =>
+        Effect.succeed(
+          valueArgument(
+            "sends",
+            ProactiveMessageBudgetInput.fields.sends,
+            sends
+          )
+        ),
       callClassOfInput: ({ sends }) =>
         sends === undefined ? "Read" : "Undoable",
       change: {

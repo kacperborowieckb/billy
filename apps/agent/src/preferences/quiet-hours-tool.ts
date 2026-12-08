@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
+import { textArgument } from "../approval/deciding-values.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -92,6 +93,11 @@ export const quietHoursTool = (
     {
       name: quietHoursToolName,
       callClass: "Read",
+      decidingValues: ({ start, end }) =>
+        Effect.succeed([
+          ...textArgument("start", start),
+          ...textArgument("end", end),
+        ]),
       callClassOfInput: ({ start, end }) =>
         start === undefined && end === undefined ? "Read" : "Undoable",
       change: {

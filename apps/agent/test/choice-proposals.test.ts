@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { alreadyAnsweredNotice } from "../src/approval/approval-status.ts";
 import { maxSummaryLength } from "../src/approval/approval-summary.ts";
 import type { CallClass } from "../src/approval/call-class.ts";
+import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import {
   operatorSecretRefusal,
   proposalLimitRefusal,
@@ -315,7 +316,9 @@ const probeTool = ({
   return agentTool({
     description: "A probe",
     inputSchema: effectInputSchema(Schema.Struct({})),
-    callClass,
+    ...(callClass === "Read"
+      ? { callClass }
+      : { callClass, decidingValues: noDecidingValues }),
     approvalSummary: { isInput, of: () => Effect.succeed("Probe") },
     ...(approvalExpiryMillis === undefined ? {} : { approvalExpiryMillis }),
     ...(undoable === undefined

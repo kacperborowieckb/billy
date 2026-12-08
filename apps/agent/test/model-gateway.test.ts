@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { CallClass } from "../src/approval/call-class.ts";
+import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
@@ -615,6 +616,7 @@ const keepWordTool = (
     description: "Keep a word",
     inputSchema: WordInput,
     callClass,
+    decidingValues: noDecidingValues,
     approvalSummary: {
       isInput: isWordInput,
       of: ({ word }) => Effect.succeed(`Keep the word "${word}"`),

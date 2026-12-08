@@ -14,6 +14,7 @@ import type { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import type { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { sumUsage } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
+import type { ValueSourceLog } from "../model-gateway/value-source-log.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { PointedRequest } from "../tracing/traced-request.ts";
 import type {
@@ -100,16 +101,37 @@ const tracedCallClassOf = (
       };
 };
 
-const traceStepsOf = (
-  outcome: ModelOutcome,
-  tools: AgentTools,
+const tracedValueSourcesOfCall = (
+  valueSourceLog: ValueSourceLog | undefined,
+  { callId }: ModelToolCall,
   redactor: Redactor["Service"]
-): ReplyTurnTrace["steps"] =>
+) => {
+  const sources = valueSourceLog?.sourcesOf(callId);
+  return sources === undefined
+    ? {}
+    : {
+        valueSources: sources.map((traced) => ({
+          ...traced,
+          argument: redactor.redact(traced.argument),
+        })),
+      };
+};
+
+const traceStepsOf = ({
+  outcome,
+  tools,
+  redactor,
+  valueSourceLog,
+}: Pick<
+  ModelTraceInput,
+  "outcome" | "tools" | "redactor" | "valueSourceLog"
+>): ReplyTurnTrace["steps"] =>
   stepsOf(outcome).map((step) => ({
     toolCalls: step.toolCalls.map((called) => {
       const call = tracedToolCallOf(called);
       return {
         ...tracedCallClassOf(tools, called),
+        ...tracedValueSourcesOfCall(valueSourceLog, called, redactor),
         callId: call.callId,
         name: call.name,
         input: redactor.redact(call.input),
@@ -134,6 +156,7 @@ export interface ModelTraceInput {
   readonly reviews?: readonly ReviewRecord[];
   readonly restart?: ReplyTurnTrace["restart"];
   readonly trustLevelChange?: ReplyTurnTrace["trustLevelChange"];
+  readonly valueSourceLog?: ValueSourceLog | undefined;
 }
 
 const traceOutcomeOf = (
@@ -169,6 +192,7 @@ const modelTraceOf = ({
   reviews = [],
   restart,
   trustLevelChange,
+  valueSourceLog,
 }: ModelTraceInput) => {
   const reasoningEffort =
     outcome._tag === "Replied"
@@ -181,7 +205,7 @@ const modelTraceOf = ({
       reasoningEffort,
     },
     request,
-    steps: traceStepsOf(outcome, tools, redactor),
+    steps: traceStepsOf({ outcome, tools, redactor, valueSourceLog }),
     modelLatencyMillis,
     outcome: traceOutcomeOf(outcomeKind, reaction, redactor),
     refusedOutcomeTools: [...refusedOutcomeTools],

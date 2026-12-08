@@ -1,6 +1,7 @@
 import { Cause, Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { profileEntryKinds } from "../personal-agent/storage-values.ts";
@@ -9,6 +10,7 @@ import { changing } from "../receipt/tool-change.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { isStyleRule } from "./learned-style-rule.ts";
 import { ProfileFull } from "./profile-full.ts";
+import { profileRecordsOf } from "./profile-records.ts";
 import type { ProfileToolServices } from "./profile-tool-services.ts";
 import { charactersUsedBy } from "./profile.ts";
 import type { ProfileEntry } from "./profile.ts";
@@ -159,6 +161,14 @@ export const updateProfileTool = (
         isMiss: () => false,
       },
       resolve: resolveChange(services),
+      decidingValues: ({ action, text, entryId }) =>
+        profileRecordsOf(profile).pipe(
+          Effect.map((records) =>
+            action === "add"
+              ? textArgument("text", text?.trim())
+              : targetArguments("entryId", [entryId], records)
+          )
+        ),
       targetLabel: (change) =>
         change._tag === "Add"
           ? { ran: `change to the Profile, ${targetTitle(change.text)}` }

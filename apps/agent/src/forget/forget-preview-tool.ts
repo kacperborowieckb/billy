@@ -1,10 +1,17 @@
 import { Effect, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { ownerTurnOnlyReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
+import { noteRecordsOf } from "../notes/note-records.ts";
+import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { profileRecordsOf } from "../profile/profile-records.ts";
+import type { Profile } from "../profile/profile.ts";
+import { routineRecordsOf } from "../routine/routine-records.ts";
+import type { Routines } from "../routine/routines.ts";
 import { maxPlannedNotes } from "./forget-plan.ts";
 import type { ForgetPlans } from "./forget-plans.ts";
 import { forgetPlanExpiryMinutes } from "./forget-preview-text.ts";
@@ -61,6 +68,9 @@ export const previewWaitsNotice = `Code made the preview from stored data. The O
 
 export interface ForgetPreviewToolServices extends RecordedToolServices {
   readonly forgetPlans: ForgetPlans["Service"];
+  readonly notes: Notes["Service"];
+  readonly profile: Profile["Service"];
+  readonly routines: Routines["Service"];
   readonly inOwnerMessageTurn: boolean;
 }
 
@@ -70,6 +80,9 @@ const turnRefusal = Effect.fail(
 
 export const forgetPreviewTool = ({
   forgetPlans,
+  notes,
+  profile,
+  routines,
   inOwnerMessageTurn,
   ...recording
 }: ForgetPreviewToolServices): AgentTool => ({
@@ -80,6 +93,22 @@ export const forgetPreviewTool = ({
     inputSchema: ForgetPreviewInput,
     callClass: "AlwaysAsk",
     ownerTap: "InTheRun",
+    decidingValues: ({ noteIds, profileEntryIds, routineIds = [] }) =>
+      Effect.all([
+        noteRecordsOf(notes),
+        profileRecordsOf(profile),
+        routineRecordsOf(routines),
+      ]).pipe(
+        Effect.map(([noteRecords, profileRecords, routineRecords]) => [
+          ...targetArguments("noteIds", noteIds, noteRecords),
+          ...targetArguments(
+            "profileEntryIds",
+            profileEntryIds,
+            profileRecords
+          ),
+          ...targetArguments("routineIds", routineIds, routineRecords),
+        ])
+      ),
     failureMessage: previewNotMadeMessage,
     work: ({ noteIds, profileEntryIds, routineIds = [] }, { toolCallId }) =>
       inOwnerMessageTurn

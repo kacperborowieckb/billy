@@ -92,7 +92,7 @@ const namesOneRecord = (
 const isSingleValue = (value: unknown) =>
   typeof value !== "object" || value === null;
 
-const namesAnAddress = (words: string) =>
+export const namesAnAddress = (words: string) =>
   comparable(words).search(addressPattern) !== -1 ||
   phoneNumberPattern.test(words);
 

@@ -10,25 +10,20 @@ import {
 } from "../approval/approval-summary.ts";
 import type {
   ApprovalSummaryOf,
-  InputApprovalSummary,
   ShownLineDefinitions,
   ShownLines,
 } from "../approval/approval-summary.ts";
 import { callClassified } from "../approval/call-class.ts";
 import type {
-  CallClass,
   CallClassified,
-  InputCallClass,
   InputOwnerTap,
   OwnerTap,
 } from "../approval/call-class.ts";
+import type { DecidingValuesOf } from "../approval/deciding-values.ts";
 import { standingInstructionCheckOf } from "../approval/standing-instruction.ts";
 import type { InputStandingInstruction } from "../approval/standing-instruction.ts";
 import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
-import type {
-  InputTargetFingerprint,
-  TargetFingerprintOf,
-} from "../approval/target-fingerprint.ts";
+import type { TargetFingerprintOf } from "../approval/target-fingerprint.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
@@ -57,6 +52,7 @@ import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
 import type { TargetReport } from "./target-report.ts";
+import type { ToolApproval } from "./tool-approval-declaration.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
@@ -82,6 +78,7 @@ export interface AgentTool
   readonly approvalSummaryOf: ApprovalSummaryOf;
   readonly actionSummaryOf: ApprovalSummaryOf;
   readonly approvalExpiryMillis?: number;
+  readonly decidingValuesOf?: DecidingValuesOf<unknown>;
   readonly hasExternalEffect?: true;
   readonly hasExternalEffectOf: (input: unknown) => Effect.Effect<boolean>;
   readonly storedInputOf: (input: unknown) => Effect.Effect<JSONValue>;
@@ -135,34 +132,16 @@ export const toolNamed = (
 ): AgentTool | undefined =>
   Object.hasOwn(tools, name) ? tools[name] : undefined;
 
-export type ToolApproval<Input> =
-  | {
-      readonly callClass: "Read" | "AlwaysAsk";
-      readonly callClassOfInput?: undefined;
-      readonly approvalSummary?: undefined;
-      readonly actionSummary?: undefined;
-      readonly targetFingerprint?: undefined;
-      readonly approvalExpiryMillis?: undefined;
-      readonly offeredActionTools?: undefined;
-    }
-  | {
-      readonly callClass: "AlwaysAsk";
-      readonly offeredActionTools: AgentTools;
-      readonly callClassOfInput?: undefined;
-      readonly approvalSummary?: undefined;
-      readonly actionSummary?: undefined;
-      readonly targetFingerprint?: undefined;
-      readonly approvalExpiryMillis?: undefined;
-    }
-  | {
-      readonly callClass: CallClass;
-      readonly offeredActionTools?: undefined;
-      readonly callClassOfInput?: InputCallClass<Input>;
-      readonly approvalSummary: InputApprovalSummary<Input>;
-      readonly actionSummary?: InputApprovalSummary<Input>;
-      readonly targetFingerprint?: InputTargetFingerprint<Input>;
-      readonly approvalExpiryMillis?: number;
-    };
+const decidingValuesCheckOf = <Input>(
+  schema: FlexibleSchema<Input>,
+  decidingValues: DecidingValuesOf<Input> | undefined
+) =>
+  decidingValues === undefined
+    ? {}
+    : {
+        decidingValuesOf: (input: unknown) =>
+          decodedInput(schema, input).pipe(Effect.flatMap(decidingValues)),
+      };
 
 export interface InputDestinations<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -202,6 +181,7 @@ const replacedInputOf =
       ? choice.of(input)
       : Effect.succeed(input);
 
+export type { ToolApproval };
 export { ToolFailed, unexpectedToolFailureMessage };
 export { runToolEffect } from "./run-tool-effect.ts";
 export type { RunToolEffect } from "./run-tool-effect.ts";
@@ -353,6 +333,7 @@ export const agentTool = <Input, Output>(
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
+    ...decidingValuesCheckOf(definition.inputSchema, definition.decidingValues),
     isUndoable: inputCheckOf(definition.undoable),
     ...targetReportOf(definition),
     storesStandingInstruction: standingInstructionCheckOf(

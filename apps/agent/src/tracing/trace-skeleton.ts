@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import type { CallClass } from "../approval/call-class.ts";
+import type { TracedValueSource } from "../approval/deciding-values.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -55,6 +56,7 @@ interface TracedToolCall {
   readonly output: string;
   readonly failed: boolean;
   readonly callClass?: CallClass;
+  readonly valueSources?: readonly TracedValueSource[];
 }
 
 const knownMcpTargetOf = (context: TraceSkeletonContext, input: string) => {
@@ -148,6 +150,36 @@ const failureFieldsOf = (
     : { failure };
 };
 
+const mcpArgumentPrefix = "arguments.";
+
+const knownArgumentOf = (
+  context: TraceSkeletonContext,
+  { name, input }: TracedToolCall,
+  argument: string
+) => {
+  if (name !== callMcpToolToolName) {
+    return argument;
+  }
+  const target = knownMcpTargetOf(context, input);
+  return target.connectionKnown &&
+    target.argumentNames.has(argument.slice(mcpArgumentPrefix.length))
+    ? argument
+    : "unknown";
+};
+
+const valueSourceFieldsOf = (
+  context: TraceSkeletonContext,
+  call: TracedToolCall
+) =>
+  call.valueSources === undefined
+    ? {}
+    : {
+        valueSources: call.valueSources.map((traced) => ({
+          ...traced,
+          argument: knownArgumentOf(context, call, traced.argument),
+        })),
+      };
+
 const toolCallSkeletonOf =
   (context: TraceSkeletonContext) => (call: TracedToolCall) => {
     const known = context.offeredToolNames.has(call.name);
@@ -158,6 +190,7 @@ const toolCallSkeletonOf =
       failed: call.failed,
       ...(call.callClass === undefined ? {} : { callClass: call.callClass }),
       ...(known && isMcpTool ? mcpFieldsOf(context, call) : {}),
+      ...(known ? valueSourceFieldsOf(context, call) : {}),
       ...(waitsForApproval(call.output) ? { waitsForApproval: true } : {}),
       ...(call.failed ? failureFieldsOf(context, call) : {}),
     };
