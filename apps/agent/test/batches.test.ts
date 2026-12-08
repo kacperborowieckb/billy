@@ -11,8 +11,8 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import {
   alreadyAnsweredNotice,
   withdrawnNotice,
-  unknownLinesNotice,
 } from "../src/approval/approval-status.ts";
+import { unknownLinesNotice } from "../src/approval/line-selection.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import {
   makeProposalToolName,

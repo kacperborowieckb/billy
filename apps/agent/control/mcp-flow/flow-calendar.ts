@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { ServerFrame } from "@repo/contracts/device-socket";
 import { Console, Effect, Schema } from "effect";
 
-import { unknownLinesNotice } from "../../src/approval/approval-status.ts";
+import { unknownLinesNotice } from "../../src/approval/line-selection.ts";
 import { editOf, itemLine, newestApprovalsItem } from "../device-approval.ts";
 import { pairedSocket } from "../device-chat.ts";
 import { newClientMessageId } from "../device-socket-client.ts";

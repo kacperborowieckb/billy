@@ -334,8 +334,6 @@ export const closureOf = (
   return approval.state === "pending" ? undefined : "answered";
 };
 
-export const unknownLinesNotice = "These lines are not in this list";
-
 const lateNotices: Readonly<Record<Closure, string>> = {
   expired: expiredNotice,
   withdrawn: withdrawnNotice,

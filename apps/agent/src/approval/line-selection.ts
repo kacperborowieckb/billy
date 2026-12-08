@@ -26,6 +26,8 @@ export const lineSelectionOfIndexes = (
     ),
   ].reduce((lineSelection, lineIndex) => lineSelection + 2 ** lineIndex, 0);
 
+export const unknownLinesNotice = "These lines are not in this list";
+
 const selectionRadix = 16;
 
 export const lineSelectionTextOf = (lineSelection: number) =>

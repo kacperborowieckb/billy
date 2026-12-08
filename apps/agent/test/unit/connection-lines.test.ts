@@ -6,6 +6,7 @@ import {
 } from "../../src/approval/connection-lines.ts";
 import {
   shownBatchLinesOf,
+  shownBatchSummaryOf,
   batchOfCalls,
 } from "../../src/approval/proposal.ts";
 import type { ProposedAction } from "../../src/approval/proposal.ts";
@@ -222,10 +223,12 @@ describe("the lines of a Batch", () => {
     ]);
 
     expect(
-      shownBatchLinesOf(offer, {
-        choiceIndex: 0,
-        actionStates: ["executed", "failed", "not_run"],
-      })
+      shownBatchSummaryOf(
+        shownBatchLinesOf(offer, {
+          choiceIndex: 0,
+          actionStates: ["executed", "failed", "not_run"],
+        })
+      )
     ).toBe(
       [
         "Calendar · Thu 3 Dec",

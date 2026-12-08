@@ -1,13 +1,11 @@
 import type { DateTime } from "effect";
 import { Option } from "effect";
 
-import {
-  lateNoticeOf,
-  unknownLinesNotice,
-} from "../approval/approval-status.ts";
+import { lateNoticeOf } from "../approval/approval-status.ts";
 import {
   isRunnableSelection,
   selectedLineCountOf,
+  unknownLinesNotice,
 } from "../approval/line-selection.ts";
 import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type {
