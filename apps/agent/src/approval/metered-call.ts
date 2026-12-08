@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { loggedToolNameOf } from "../mcp/mcp-logged-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
+import { callClasses } from "./call-class.ts";
+import type { CallClass } from "./call-class.ts";
 import {
   holdsStoredActions,
   isBatch,
@@ -13,20 +15,18 @@ import type {
   StoredActionsApproval,
 } from "./pending-approval.ts";
 import { actionsOfOffer } from "./proposal.ts";
-import { riskClasses } from "./risk-class.ts";
-import type { RiskClass } from "./risk-class.ts";
 
 export interface MeteredCall {
   readonly tool: string;
   readonly connection: string;
-  readonly riskClass: RiskClass | undefined;
+  readonly callClass: CallClass | undefined;
   readonly callCount?: number;
 }
 
 interface Call {
   readonly toolName: string;
   readonly input: unknown;
-  readonly riskClass: RiskClass | undefined;
+  readonly callClass: CallClass | undefined;
 }
 
 const decodeMcpTarget = Schema.decodeUnknownOption(
@@ -36,7 +36,7 @@ const decodeMcpTarget = Schema.decodeUnknownOption(
 export const meteredCallOf = ({
   toolName,
   input,
-  riskClass,
+  callClass,
 }: Call): MeteredCall => {
   const target =
     toolName === callMcpToolToolName ? decodeMcpTarget(input) : Option.none();
@@ -44,12 +44,12 @@ export const meteredCallOf = ({
     onNone: () => ({
       tool: loggedToolNameOf(toolName),
       connection: "",
-      riskClass,
+      callClass,
     }),
     onSome: ({ connection, tool }) => ({
       tool: loggedToolNameOf(tool),
       connection: loggedToolNameOf(connection),
-      riskClass,
+      callClass,
     }),
   });
 };
@@ -57,9 +57,9 @@ export const meteredCallOf = ({
 const joinedNamesOf = (names: readonly string[]) =>
   [...new Set(names.filter((name) => name !== ""))].join(",");
 
-const highestRiskClassOf = (calls: readonly MeteredCall[]) =>
-  riskClasses.findLast((candidate) =>
-    calls.some(({ riskClass }) => riskClass === candidate)
+const highestCallClassOf = (calls: readonly MeteredCall[]) =>
+  callClasses.findLast((candidate) =>
+    calls.some(({ callClass }) => callClass === candidate)
   );
 
 const decidedActionsOf = (
@@ -85,19 +85,19 @@ export const meteredCallOfApproval = (
       ...meteredCallOf({
         toolName: approval.toolName,
         input: approval.frozenInput,
-        riskClass: approval.riskClass ?? undefined,
+        callClass: approval.callClass ?? undefined,
       }),
       ...(approval.kind === "approval" ? { callCount: 1 } : {}),
     };
   }
   const calls = decidedActionsOf(approval, selectedChoice).map(
-    ({ toolName, frozenInput, riskClass }) =>
-      meteredCallOf({ toolName, input: frozenInput, riskClass })
+    ({ toolName, frozenInput, callClass }) =>
+      meteredCallOf({ toolName, input: frozenInput, callClass })
   );
   return {
     tool: joinedNamesOf(calls.map(({ tool }) => tool)),
     connection: joinedNamesOf(calls.map(({ connection }) => connection)),
-    riskClass: highestRiskClassOf(calls),
+    callClass: highestCallClassOf(calls),
     ...(isBatch(approval) ? { callCount: calls.length } : {}),
   };
 };

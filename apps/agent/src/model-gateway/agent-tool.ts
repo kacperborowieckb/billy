@@ -14,12 +14,14 @@ import type {
   ShownLineDefinitions,
   ShownLines,
 } from "../approval/approval-summary.ts";
-import { riskClassified } from "../approval/risk-class.ts";
+import { callClassified } from "../approval/call-class.ts";
 import type {
-  InputRiskClass,
-  RiskClass,
-  RiskClassified,
-} from "../approval/risk-class.ts";
+  CallClass,
+  CallClassified,
+  InputCallClass,
+  InputOwnerTap,
+  OwnerTap,
+} from "../approval/call-class.ts";
 import { standingInstructionCheckOf } from "../approval/standing-instruction.ts";
 import type { InputStandingInstruction } from "../approval/standing-instruction.ts";
 import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
@@ -33,8 +35,6 @@ import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
 import type { DeniedRunObserver } from "./denied-run.ts";
-import { callClassDeclarationsOf } from "./input-call-class.ts";
-import type { CallClassDefinitions } from "./input-call-class.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import { externalEffectOf } from "./input-external-effect.ts";
@@ -77,6 +77,7 @@ export interface RunObservers {
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, OwnerWordsChecks, TargetReport {
   readonly description: string;
+  readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
   readonly actionSummaryOf: ApprovalSummaryOf;
@@ -136,8 +137,8 @@ export const toolNamed = (
 
 export type ToolApproval<Input> =
   | {
-      readonly riskClass: "read";
-      readonly riskClassOfInput?: undefined;
+      readonly callClass: "Read" | "AlwaysAsk";
+      readonly callClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
       readonly targetFingerprint?: undefined;
@@ -145,18 +146,18 @@ export type ToolApproval<Input> =
       readonly offeredActionTools?: undefined;
     }
   | {
-      readonly riskClass: "needsApproval";
+      readonly callClass: "AlwaysAsk";
       readonly offeredActionTools: AgentTools;
-      readonly riskClassOfInput?: undefined;
+      readonly callClassOfInput?: undefined;
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
       readonly targetFingerprint?: undefined;
       readonly approvalExpiryMillis?: undefined;
     }
   | {
-      readonly riskClass: RiskClass;
+      readonly callClass: CallClass;
       readonly offeredActionTools?: undefined;
-      readonly riskClassOfInput?: InputRiskClass<Input>;
+      readonly callClassOfInput?: InputCallClass<Input>;
       readonly approvalSummary: InputApprovalSummary<Input>;
       readonly actionSummary?: InputApprovalSummary<Input>;
       readonly targetFingerprint?: InputTargetFingerprint<Input>;
@@ -215,8 +216,9 @@ export type {
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
   Partial<ChangeReport> &
-  ShownLineDefinitions<Input> &
-  CallClassDefinitions<Input> & {
+  ShownLineDefinitions<Input> & {
+    readonly ownerTap?: OwnerTap;
+    readonly ownerTapOfInput?: InputOwnerTap<Input>;
     readonly description: string;
     readonly targetLabelOf?: TargetReport["targetLabelOf"];
     readonly inputSchema: FlexibleSchema<Input>;
@@ -274,10 +276,10 @@ const validatedInput = <Input>(schema: FlexibleSchema<Input>, input: unknown) =>
 const executeApprovedOf =
   <Input, Output>(
     definition: AgentToolDefinition<Input, Output>,
-    { riskClassOf }: RiskClassified
+    { callClassOf }: CallClassified
   ) =>
   (frozenInput: unknown, { toolCallId, ...ownerApproval }: ApprovedCall) =>
-    riskClassOf(frozenInput) === "blocked"
+    callClassOf(frozenInput) === "Blocked"
       ? Effect.fail(new ToolFailed({ message: blockedCallReason }))
       : validatedInput(definition.inputSchema, frozenInput).pipe(
           Effect.flatMap((input) =>
@@ -297,7 +299,7 @@ interface GatedRun<Input> {
   readonly modelStepKey: number;
 }
 
-interface RunGate extends Pick<RiskClassified, "riskClassOf"> {
+interface RunGate extends Pick<CallClassified, "callClassOf"> {
   readonly decisionOf: ToolInputGate;
   readonly ranWithoutTap: UntappedRunObserver | undefined;
   readonly denied: DeniedRunObserver | undefined;
@@ -305,7 +307,7 @@ interface RunGate extends Pick<RiskClassified, "riskClassOf"> {
 
 const gatedRun = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  { decisionOf, riskClassOf, ranWithoutTap, denied }: RunGate,
+  { decisionOf, callClassOf, ranWithoutTap, denied }: RunGate,
   { input, ...call }: GatedRun<Input>
 ) => {
   const decision = decisionOf(input, call.toolCallId);
@@ -316,7 +318,7 @@ const gatedRun = <Input, Output>(
         : denied({
             toolCallId: call.toolCallId,
             input,
-            riskClass: riskClassOf(input),
+            callClass: callClassOf(input),
             code: decision.code,
           })
     ).pipe(
@@ -335,7 +337,7 @@ const gatedRun = <Input, Output>(
     .pipe(
       reportingUntappedRun({
         decision,
-        call: { input, riskClass: riskClassOf(input) },
+        call: { input, callClass: callClassOf(input) },
         ranWithoutTap,
         approvedRunOutcomeOf: definition.approvedRunOutcomeOf,
       })
@@ -345,10 +347,7 @@ const gatedRun = <Input, Output>(
 export const agentTool = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>
 ): AgentTool => {
-  const classified = riskClassified(
-    definition.riskClass,
-    definition.riskClassOfInput
-  );
+  const classified = callClassified(definition);
   return {
     description: definition.description,
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
@@ -374,7 +373,6 @@ export const agentTool = <Input, Output>(
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     writesOnlyFromOwnerWords: definition.writesOnlyFromOwnerWords === true,
-    ...callClassDeclarationsOf(definition),
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
@@ -403,7 +401,7 @@ export const agentTool = <Input, Output>(
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
     toAiSdkTool: (runEffect, gate, observers) =>
-      definition.riskClass === "blocked"
+      definition.callClass === "Blocked"
         ? blockedAiSdkTool(definition, runEffect)
         : tool<Input, unknown, Record<string, unknown>>({
             description: definition.description,
@@ -414,7 +412,7 @@ export const agentTool = <Input, Output>(
                   definition,
                   {
                     decisionOf: gate,
-                    riskClassOf: classified.riskClassOf,
+                    callClassOf: classified.callClassOf,
                     ranWithoutTap: observers?.ranWithoutTap,
                     denied: observers?.denied,
                   },

@@ -110,7 +110,7 @@ const keepWordTool = (description: string) =>
   agentTool({
     description,
     inputSchema: z.object({ word: z.string() }),
-    riskClass: "change",
+    callClass: "Lasting",
     changeOf: () =>
       fakeTool.namesItsChange ? changing("new Note") : undefined,
     approvalSummary: {

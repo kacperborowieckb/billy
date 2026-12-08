@@ -138,7 +138,7 @@ const meteredItemOf = ({ toolName, input, toolCallId }: ToolCallPart) => {
   const { tool: meteredTool, connection } = meteredCallOf({
     toolName,
     input,
-    riskClass: undefined,
+    callClass: undefined,
   });
   return { toolName, meteredTool, connection, callId: toolCallId };
 };

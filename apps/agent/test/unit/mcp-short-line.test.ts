@@ -265,7 +265,7 @@ describe("a time mark over a list", () => {
       tools: [
         {
           name: "plan",
-          riskClass: "needsApproval",
+          kind: "destructive",
           summary: "plan {times}",
           shortSummary: "plan {time:times}",
         },
@@ -295,7 +295,7 @@ describe("a time range over two lists", () => {
       tools: [
         {
           name: "plan",
-          riskClass: "needsApproval",
+          kind: "destructive",
           summary: "plan from {starts} to {ends}",
           shortSummary: "plan {range:starts-ends}",
         },
@@ -336,7 +336,7 @@ describe("the short forms of the catalog check", () => {
     mcpCatalogProblems([
       {
         ...entry,
-        tools: [{ name: "x", riskClass: "needsApproval", ...tool }],
+        tools: [{ name: "x", kind: "destructive", ...tool }],
       },
     ]);
 

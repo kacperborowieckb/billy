@@ -47,7 +47,7 @@ export const answerCheckInTool = ({
 }: AnswerCheckInServices) =>
   recordedTool(recording, {
     name: answerCheckInToolName,
-    riskClass: "change",
+    callClass: "Undoable",
     change: changing("check-in answer"),
     resolve: (input: CheckInAnswerCall) => Effect.succeed(input),
     approvalSummary: checkInLineOf,

@@ -19,14 +19,14 @@ import type { ApprovalAnswerMetric } from "../tracing/operator-metrics.ts";
 export const untappedCallRecorder = Effect.fnUntraced(
   function* untappedCallRecorder(ownerId: OwnerId, eventId: string) {
     const metrics = yield* OperatorMetrics;
-    return ({ toolName, input, riskClass, path }: UntappedCall) =>
+    return ({ toolName, input, callClass, path }: UntappedCall) =>
       metrics.record({
         kind: "untapped_call",
         result: "ran",
         path,
         ownerId,
         eventId,
-        ...meteredCallOf({ toolName, input, riskClass }),
+        ...meteredCallOf({ toolName, input, callClass }),
       });
   }
 );
@@ -67,7 +67,7 @@ const verifiedMcpTarget = (
 
 const verifiedMeteredCall = (
   known: KnownMcpTargets,
-  call: Pick<DeniedCall, "toolName" | "input" | "riskClass">
+  call: Pick<DeniedCall, "toolName" | "input" | "callClass">
 ) => {
   const metered = meteredCallOf(call);
   return call.toolName === callMcpToolToolName

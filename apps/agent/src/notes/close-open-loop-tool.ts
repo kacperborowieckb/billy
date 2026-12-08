@@ -101,7 +101,7 @@ export const closeOpenLoopTool = (
     {
       name: closeOpenLoopToolName,
       change: changing("change to an Open Loop"),
-      riskClass: "change",
+      callClass: "Undoable",
       undoable: () => true,
       recordsOf: ({ noteId }) => [openLoopRecordKey(noteId)],
       fixTarget: {

@@ -62,7 +62,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 
 ### set_identity_preset
 
-- `set_identity_preset` takes one `preset`. Its Risk Class is `change`.
+- `set_identity_preset` takes one `preset`. Its call class is `Undoable`.
 - Its description lists the three voices. It returns the preset, its voice, and whether it changed. The model writes the reply after the change in the returned voice.
 - A call with the preset that is already stored changes nothing and returns `changed: false`. A call when no value is stored always writes the value, also for `chill`.
 - The change is undoable. The Owner can undo it in words ([receipts-and-undo.md](receipts-and-undo.md)). The gate treats it as an undoable local change ([approvals-and-trust.md](approvals-and-trust.md)).
@@ -111,7 +111,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - `learn_style` takes no input, so it carries one bit. The chat model cannot pass text to the style writer.
 - Only the main Conversation has it. A Side Session does not get it. It is not an action tool of `make_proposal`.
 - It works only in the reply to an Owner message. In a Turn with no Owner message Burst, for example the reply Turn after a tap, it fails with a reason that says that nothing was saved.
-- Its Risk Class is `change`, and it declares that it writes only from the Owner's own words (`writesOnlyFromOwnerWords`). The gate runs it at every Trust Level, with no Auto-review and no Approval. It stores a Standing Instruction.
+- Its call class is `Undoable`, and it declares that it writes only from the Owner's own words (`writesOnlyFromOwnerWords`). The gate runs it at every Trust Level, with no Auto-review and no Approval. It stores a Standing Instruction.
 - The refusal limit of Auto-review and the limit of unasked changes (`maxUnaskedChangesPerRun`) stop it, as they stop each other change ([approvals-and-trust.md](approvals-and-trust.md)). A call of `learn_style` does not add to the count of unasked changes.
 - **Prompt rule.** In the reply to an Owner message, the model calls `learn_style` when:
   - the Owner corrects the style, such as "too long" or "stop joking";

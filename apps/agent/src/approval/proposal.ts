@@ -3,12 +3,12 @@ import { Schema } from "effect";
 
 import type { ProposalActionState } from "../personal-agent/storage-values.ts";
 import { quoted, shownSummaryOf } from "./approval-summary.ts";
+import { callClasses } from "./call-class.ts";
 import { connectionGroupsOf, connectionIdOf } from "./connection-lines.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
 } from "./pending-approval-id.ts";
-import { riskClasses } from "./risk-class.ts";
 
 export const maxChoicesPerProposal = 5;
 
@@ -28,7 +28,7 @@ export const ProposedActionSchema = Schema.Struct({
   ownerSummary: Schema.optionalKey(Schema.String),
   expectedFingerprint: Schema.optionalKey(Schema.String),
   targetFingerprint: Schema.optionalKey(Schema.String),
-  riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
+  callClass: Schema.optionalKey(Schema.Literals(callClasses)),
   reviewerReason: Schema.optionalKey(Schema.String),
   quick: Schema.Boolean,
 });

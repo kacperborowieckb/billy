@@ -1,4 +1,4 @@
-import { mcpAnnotationRiskClassOf } from "../src/mcp/mcp-annotation-risk-class.ts";
+import { mcpAnnotationKindOf } from "../src/mcp/mcp-annotation-kind.ts";
 import { isMcpCatalogToolName } from "../src/mcp/mcp-catalog.ts";
 import type {
   McpCatalogEntry,
@@ -23,7 +23,7 @@ const draftedFactsOf = ({
   annotations,
   fingerprint,
 }: FingerprintedMcpToolCopy) => ({
-  annotationRiskClass: mcpAnnotationRiskClassOf(annotations),
+  annotationKind: mcpAnnotationKindOf(annotations),
   fingerprint,
 });
 
@@ -47,23 +47,22 @@ const pinStateOf = (
 };
 
 const differencesOf = (
-  { drafted, riskClass }: McpCatalogTool,
+  { drafted, kind }: McpCatalogTool,
   facts: DraftedFacts
 ) => {
   if (drafted === undefined) {
     return [
-      `no earlier draft record, class from the annotations ${facts.annotationRiskClass}`,
+      `no earlier draft record, kind from the annotations ${facts.annotationKind}`,
     ];
   }
   const differences = drafted.absent ? ["listed again"] : [];
   if (drafted.fingerprint !== facts.fingerprint) {
     differences.push("definition changed");
   }
-  if (drafted.annotationRiskClass !== facts.annotationRiskClass) {
-    const kept =
-      riskClass === undefined ? "" : ` (the profile sets ${riskClass})`;
+  if (drafted.annotationKind !== facts.annotationKind) {
+    const kept = kind === undefined ? "" : ` (the profile sets ${kind})`;
     differences.push(
-      `class from the annotations ${drafted.annotationRiskClass} -> ${facts.annotationRiskClass}${kept}`
+      `kind from the annotations ${drafted.annotationKind} -> ${facts.annotationKind}${kept}`
     );
   }
   return differences;
@@ -78,8 +77,8 @@ const draftedToolOf = (
   if (differences.length === 0) {
     return { listed };
   }
-  const isRead = facts.annotationRiskClass === "read";
-  const becameRead = isRead && listed.drafted?.annotationRiskClass !== "read";
+  const isRead = facts.annotationKind === "read";
+  const becameRead = isRead && listed.drafted?.annotationKind !== "read";
   const pins = becameRead || (isRead && listed.fingerprint !== undefined);
   const { reasonToKeep: _noLongerAbsent, ...kept } = listed;
   const after: McpCatalogTool = {

@@ -126,7 +126,7 @@ describe("the MCP profile data files", () => {
 });
 
 describe("the draft of an MCP profile", () => {
-  it("writes each tool of the fake server with its class and pins only the reads", async () => {
+  it("writes each tool of the fake server with its kind and pins only the reads", async () => {
     const directory = profileFolder();
 
     const report = await draft(directory);
@@ -137,19 +137,19 @@ describe("the draft of an MCP profile", () => {
     expect(profile.tools.map(({ name }) => name)).toEqual(
       serverTools.map(({ name }) => name).toSorted()
     );
-    expect(profile.tools.filter((tool) => tool.riskClass)).toEqual([]);
+    expect(profile.tools.filter((tool) => tool.kind)).toEqual([]);
     expect(writtenTool(directory, "search")).toEqual({
       name: "search",
       fingerprint: serverTool("search").fingerprint,
       drafted: {
-        annotationRiskClass: "read",
+        annotationKind: "read",
         fingerprint: serverTool("search").fingerprint,
       },
     });
     expect(writtenTool(directory, "archive_page")).toEqual({
       name: "archive_page",
       drafted: {
-        annotationRiskClass: "needsApproval",
+        annotationKind: "destructive",
         fingerprint: serverTool("archive_page").fingerprint,
       },
     });
@@ -159,11 +159,11 @@ describe("the draft of an MCP profile", () => {
         .map(({ name }) => name)
     ).toEqual(
       profile.tools
-        .filter((tool) => tool.drafted?.annotationRiskClass === "read")
+        .filter((tool) => tool.drafted?.annotationKind === "read")
         .map(({ name }) => name)
     );
     expect(report).toContain(
-      "search: no earlier draft record, class from the annotations read; pin proposed"
+      "search: no earlier draft record, kind from the annotations read; pin proposed"
     );
     expect(report).toContain("Search the pages by keywords");
   });
@@ -185,7 +185,7 @@ describe("the draft of an MCP profile", () => {
     const directory = profileFolder([
       {
         name: "search",
-        riskClass: "read",
+        kind: "read",
         summary: "search {query}",
         fingerprint: serverTool("search").fingerprint,
       },
@@ -199,11 +199,11 @@ describe("the draft of an MCP profile", () => {
 
     expect(writtenTool(directory, "search")).toEqual({
       name: "search",
-      riskClass: "read",
+      kind: "read",
       summary: "search {query}",
       fingerprint: newFingerprint,
       drafted: {
-        annotationRiskClass: "read",
+        annotationKind: "read",
         fingerprint: newFingerprint,
       },
     });
@@ -215,7 +215,7 @@ describe("the draft of an MCP profile", () => {
     const directory = profileFolder([
       {
         name: "search",
-        riskClass: "read",
+        kind: "read",
         fingerprint: serverTool("search").fingerprint,
       },
     ]);
@@ -230,13 +230,13 @@ describe("the draft of an MCP profile", () => {
       serverTool("search").fingerprint
     );
     expect(report).toContain(
-      "search: definition changed, class from the annotations read -> needsApproval (the profile sets read); old pin kept"
+      "search: definition changed, kind from the annotations read -> destructive (the profile sets read); old pin kept"
     );
   });
 
   it("does not pin a read again after the Operator removed its pin", async () => {
     const drafted = {
-      annotationRiskClass: "read",
+      annotationKind: "read",
       fingerprint: serverTool("search").fingerprint,
     };
     const directory = profileFolder([{ name: "search", drafted }]);
@@ -258,7 +258,7 @@ describe("the draft of an MCP profile", () => {
       name: "search",
       fingerprint: serverTool("search").fingerprint,
       drafted: {
-        annotationRiskClass: "read",
+        annotationKind: "read",
         fingerprint: serverTool("search").fingerprint,
         absent: true,
       },
@@ -269,7 +269,7 @@ describe("the draft of an MCP profile", () => {
 
   it("does not restore a removed pin when a read comes back after an absence", async () => {
     const drafted = {
-      annotationRiskClass: "read",
+      annotationKind: "read",
       fingerprint: serverTool("search").fingerprint,
     };
     const directory = profileFolder([{ name: "search", drafted }]);
@@ -298,7 +298,7 @@ describe("the draft of an MCP profile", () => {
 
   it("proposes a pin when a tool becomes a read", async () => {
     const drafted = {
-      annotationRiskClass: "change",
+      annotationKind: "write",
       fingerprint: serverTool("search").fingerprint,
     };
     const directory = profileFolder([{ name: "search", drafted }]);

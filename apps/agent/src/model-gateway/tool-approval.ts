@@ -1,6 +1,7 @@
 import type { ToolApprovalStatus } from "ai";
 import { Effect, Option } from "effect";
 
+import { changesWithoutTap } from "../approval/call-class.ts";
 import {
   decisionAfterReview,
   focusNotStoredBecause,
@@ -84,7 +85,7 @@ const stopsChange = (
   tool: AgentTool,
   input: unknown,
   { callReview }: TurnGate
-) => callReview?.stopsTurn() === true && tool.riskClassOf(input) === "change";
+) => callReview?.stopsTurn() === true && changesWithoutTap(tool, input);
 
 const gateOf = (
   tool: AgentTool,
@@ -142,7 +143,7 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskOwner" &&
   decision._tag !== "RunFollowUp" &&
   decision._tag !== "AskFocusReviewer" &&
-  tool.riskClassOf(input) === "change";
+  changesWithoutTap(tool, input);
 
 const ownerWordsDecisionOf = Effect.fnUntraced(function* ownerWordsDecisionOf(
   tool: AgentTool,
@@ -251,7 +252,7 @@ export const approvalStatusOf =
           toolName: toolCall.toolName,
           toolCallId: toolCall.toolCallId,
           input: toolCall.input,
-          riskClass: tool.riskClassOf(toolCall.input),
+          callClass: tool.callClassOf(toolCall.input),
           code: decision.code,
         })
       );
@@ -269,7 +270,7 @@ export const blockedCallReachingTheGate =
     readonly toolCall: Call;
   }): Promise<Call | null> =>
     Promise.resolve(
-      toolNamed(tools, toolCall.toolName)?.riskClass === "blocked"
+      toolNamed(tools, toolCall.toolName)?.callClass === "Blocked"
         ? { ...toolCall, input: anyBlockedInput }
         : null
     );

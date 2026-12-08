@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 
 import type { McpCallOutput } from "./mcp-call-output.ts";
-import { mcpCallRiskClass } from "./mcp-tool-services.ts";
+import { mcpCallKind } from "./mcp-tool-services.ts";
 import type {
   CallServices,
   McpCallInput,
@@ -13,7 +13,7 @@ export const rememberResultIds = (
   call: McpCallInput,
   { status, resultIds }: McpCallOutput
 ) =>
-  mcpCallRiskClass(services, call) !== "read" ||
+  mcpCallKind(services, call) !== "read" ||
   status !== "done" ||
   resultIds === undefined
     ? Effect.void

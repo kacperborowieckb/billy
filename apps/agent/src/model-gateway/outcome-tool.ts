@@ -2,7 +2,7 @@ import { asSchema, jsonSchema, tool } from "ai";
 import type { FlexibleSchema } from "ai";
 import { Effect, Option } from "effect";
 
-import { riskClassified } from "../approval/risk-class.ts";
+import { callClassified } from "../approval/call-class.ts";
 import { storingNoStandingInstruction } from "../approval/standing-instruction.ts";
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
@@ -24,7 +24,7 @@ export const outcomeTool = <Input>(
 ): AgentTool => ({
   description: definition.description,
   inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
-  ...riskClassified("read"),
+  ...callClassified({ callClass: "Read" }),
   marksItsWorkUntrusted: () => false,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,

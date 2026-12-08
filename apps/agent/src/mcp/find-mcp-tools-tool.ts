@@ -257,7 +257,7 @@ export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
       name: findMcpToolsToolName,
       description: `Find the tools of a connected service (an MCP Connection) from the copy that code keeps. Returns the best matches with their descriptions and input schemas, and a short index of the other matches when the query is broad. A definition that the Operator did not pin comes as Untrusted Content. Call it before ${callMcpToolToolName}. It makes no request to the service.`,
       inputSchema: FindMcpToolsInput,
-      riskClass: "read",
+      callClass: "Read",
       failureMessage: "The tools could not be listed.",
       work: ({ connection, query = "" }) =>
         connection === undefined

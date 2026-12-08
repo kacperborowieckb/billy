@@ -24,7 +24,7 @@ export const showDevicesTool = (
       description:
         "Offer the Owner a Your devices button. The page that it opens lists the iPhones that are paired with the Billy app, each with a Revoke button, for example for a lost phone. It changes nothing: only the Owner revokes, on the page. Code sends the button after your reply. Without a successful call of this tool in this Turn, no button comes, so call it each time the Owner asks to see, remove, or revoke a paired phone or device, also after an earlier button. You cannot revoke a device yourself. Never write a link.",
       inputSchema: NoToolInput,
-      riskClass: "read",
+      callClass: "Read",
       failureMessage: "The Your devices button could not be prepared.",
       work: () =>
         devicesButtons.request(eventId).pipe(

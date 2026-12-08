@@ -12,7 +12,7 @@ Each tool has a `name`. The draft writes these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `drafted.annotationRiskClass` | The class that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the class of a call ([decision 0046](../../../../../docs/decisions/archive/0046-annotation-risk-classes.md)). |
+| `drafted.annotationKind` | The tool kind that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the kind of a call ([MCP Connections](../../../../../docs/areas/mcp-connections.md#the-class-of-an-mcp-call)). |
 | `drafted.fingerprint` | The fingerprint of the definition at the last draft. Code does not use it. |
 | `drafted.absent` | The server did not list the tool at the last draft. The other `drafted` values are from the draft before. |
 | `fingerprint` | The pin of a reviewed definition. The draft proposes it for a `read` tool. A pinned definition is trusted. |
@@ -21,12 +21,12 @@ The Operator writes the exceptions. Each is optional.
 
 | Field | When to add it |
 | --- | --- |
-| `riskClass`, `riskClassBySelection` | The class of the annotations is wrong for this tool, or for one value of an argument. |
+| `kind`, `kindBySelection` | The kind of the annotations (`read`, `write`, `destructive`) is wrong for this tool, or for one value of an argument. `blocked` stops the tool ([MCP Connections](../../../../../docs/areas/mcp-connections.md#the-class-of-an-mcp-call)). |
 | `send`, `permissionChange`, `payment`, `deletion` | The call must always ask: it sends to other people, changes permissions, pays, or deletes. |
 | `summary` | The generic Approval line (the tool name and the first two scalar arguments) does not show what the call changes. Otherwise leave it out. |
 | `shortSummary` | The summary line is long for an Owner, and the tool has a `summary`. It is a short form of the template: the same placeholders and `[...]` parts, shorter fixed words, and each argument that the `summary` shows ([decision 0086](../../../../../docs/decisions/0086-short-lines.md)). `{time:startTime}` marks a time, `{range:startTime-endTime}` marks a time range, and `@timeZone` after the arguments names the argument that holds the time zone. Code shows a time in the time zone of the Owner. The model and the Conversation keep the `summary`. The catalog check refuses a short form that leaves out an argument. Code builds the line as `<display name>: <short form>`. In a Batch or in the actions of a Proposal, two or more calls to one Connection stand under a header with that name, so the `displayName` of an entry must not hold a colon and a space, and the lines show only times when they share one date. |
 | `approvalRead` | The summary names only ids or a time, and a read of the server shows the Owner what the call removes or changes ([decision 0049](../../../../../docs/decisions/archive/0049-owner-summary-from-service-reads.md)). `Titles` reads one title for each id. `Changes` reads one list of changes. `Name` reads the name of the one object that the call changes, and shows the name in place of the id of `targetArgument` in the summary ([decision 0057](../../../../../docs/decisions/archive/0057-calendar-approval-lines-name-the-event.md)). It passes each argument of `optionalReadArgumentOf` only when the call has it. Give the tool a `summary` that always shows the id. A `shortSummary` that shows the id gets the name in the same way. `readTool` must be a pinned `read` tool of the profile. The other texts are fixed words of the line. |
-| `resultIds` | A `read` tool whose result ids the Stub keeps, and that the Personal Agent keeps for `idArguments`. It needs `riskClass` `read`. |
+| `resultIds` | A `read` tool whose result ids the Stub keeps, and that the Personal Agent keeps for `idArguments`. It needs `kind` `read`. |
 | `idArguments` | A string argument of a `read` tool takes an id that a result of the same server gives. A call can then send such an id as a Bounded value. The tool needs a pin. See [Bounded reads](#bounded-reads). |
 | `timeArguments` | A plain string argument of a `read` tool holds a date, a date and time, or a time, and the server does not declare a `format`. Map the argument name to `date`, `date-time`, or `time`. A value that passes the check of that format is then a Bounded value. The tool needs a pin. See [Bounded reads](#bounded-reads). |
 | `inverse`, `pinnedDefinition` | The call of this tool can be reversed by one call of another tool of the server. `inverse` names that `tool` and maps each of its `arguments` from an argument of the call (`{"_tag": "CallArgument", "argument": ...}`) or from a top-level field of the result (`{"_tag": "ResultField", "field": ...}`). Both tools need a pin (`fingerprint`) and a `pinnedDefinition` with the `description` and `inputSchema` that the pin covers. Code checks the mapping against the two definitions when it loads the catalog. Check that the result holds the field before you add it ([MCP Connections](../../../../../docs/areas/mcp-connections.md#the-inverse-of-a-write)). |
@@ -59,17 +59,17 @@ From `apps/agent`, with `OPERATOR_TOKEN` set ([verification guide](../../../../.
 pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --url <Worker URL> --write-profile
 ```
 
-The command fetches the tool list again, updates the data file, and prints only what changed since the last draft, with each new or changed definition. Hidden characters show as escapes. When nothing changed, it writes nothing. It prints each tool name that a profile cannot list: the annotations decide the class of that tool.
+The command fetches the tool list again, updates the data file, and prints only what changed since the last draft, with each new or changed definition. Hidden characters show as escapes. When nothing changed, it writes nothing. It prints each tool name that a profile cannot list: the annotations decide the kind of that tool.
 
 The draft:
 
 - adds each new tool with its `drafted` record
 - proposes a pin for a `read` tool with no `drafted` record, and for a tool that was not a `read` tool at the last draft and is one now
 - moves the pin of a `read` tool whose definition changed
-- keeps the old pin of a tool that is not a `read` tool, so the profile can only raise its class until you change the pin
+- keeps the old pin of a tool that is not a `read` tool, so the profile can only make its kind stricter until you change the pin
 - does not pin again a `read` tool whose pin you removed, while it stays a `read` tool, also after the server dropped it and lists it again
 - sets `drafted.absent` for a tool that the server no longer lists, and keeps the rest of the tool
-- never writes or changes a Risk Class, a mark, or a summary template
+- never writes or changes a tool kind, a mark, or a summary template
 
 Then review:
 

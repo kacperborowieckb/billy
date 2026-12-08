@@ -90,6 +90,7 @@ import m0088 from "./20261208083000_turn_target_labels/migration.sql";
 import m0089 from "./20261208090612_undo_buttons/migration.sql";
 import m0090 from "./20261208092745_approval_line_selection/migration.sql";
 import m0091 from "./20261208094654_approval_reminder/migration.sql";
+import m0092 from "./20261208140102_approval_call_class/migration.sql";
 
 export default {
   migrations: {
@@ -185,5 +186,6 @@ export default {
     "20261208090612_undo_buttons": m0089,
     "20261208092745_approval_line_selection": m0090,
     "20261208094654_approval_reminder": m0091,
+    "20261208140102_approval_call_class": m0092,
   },
 };

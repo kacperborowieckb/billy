@@ -62,7 +62,7 @@ For the future hosted business:
 3. **Autonomy grows with trust.** Today Billy makes undoable local changes freely and shows them in a Receipt, offers bigger changes as a Proposal with one button, and asks for Approval for each change that the Owner cannot undo. Later the Owner can give more autonomy for one kind of action. Code always enforces the limit.
 4. **Behaves like a person in a chat.** One character in every message. It acknowledges at once, merges bursts of messages, sends short messages without markdown, and keeps the chat free during long work.
 5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model.
-6. **Guardrails in code.** Risk Classes, Approvals, Auto-review, and blocked actions are code. Untrusted Content is never an instruction.
+6. **Guardrails in code.** Call classes, Approvals, Auto-review, and blocked actions are code. Untrusted Content is never an instruction.
 7. **Memory the Owner controls.** Memory is a small knowledge base that Billy builds and the Owner can read, undo, and delete.
 8. **Few general primitives, not many features.** Channel, Event, Schedule, Note, Open Loop, Journal, MCP Connection, Pending Approval, and the Behavior Config. A new primitive comes only when a real use needs it. Repeated personal work is one Routine that composes Trackers, Check-ins, and Metrics ([0094](../decisions/0094-routines-trackers-and-coaching.md)), not one feature for each habit, log, or goal. Build as little as possible, because each new model makes some of the harness unnecessary.
 9. **Multi-owner by design.** Every operation runs for one Owner. Invited testers, self-hosting, and the hosted product use the same code.

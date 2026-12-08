@@ -215,7 +215,7 @@ export const draftCallApproval = Effect.fnUntraced(
       toolCallId: call.callId,
       toolName: call.name,
       frozenInput: call.input,
-      riskClass: tool.riskClassOf(call.input),
+      callClass: tool.callClassOf(call.input),
       reviewerReason: call.reviewerReason,
       trustLevel,
       origin,

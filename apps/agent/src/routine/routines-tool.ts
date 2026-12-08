@@ -225,7 +225,7 @@ export const routinesTool = (services: RoutineToolServices, eventId: string) =>
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: routinesToolName,
-      riskClass: "read",
+      callClass: "Read",
       description:
         "Exact numbers from code about the Routines of the Owner. op list: id, version, state, check-in time, fields of each Routine. describe {routineId}: streak, done days this week, query grammar. entries {routineId, from?, to?, drafts?}: logged values, newest first, confirmed only unless drafts. query {routineId, query}: one query of the grammar. cannot_compute {routineId?, kind}: a question outside the grammar. Never compute numbers yourself.",
       inputSchema: RoutinesInput,

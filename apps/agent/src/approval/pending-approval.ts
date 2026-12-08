@@ -16,6 +16,7 @@ import {
   sideSessionRunThatDrafted,
 } from "./approval-origin.ts";
 import { AnswerLabelsSchema } from "./approval-summary.ts";
+import { callClasses } from "./call-class.ts";
 import { selectsLine } from "./line-selection.ts";
 import {
   actionCallIdOf,
@@ -25,7 +26,6 @@ import {
   ProposalOfferSchema,
   toolNamesOfOffer,
 } from "./proposal.ts";
-import { riskClasses } from "./risk-class.ts";
 
 export const CopyMessageIdsSchema = Schema.Struct({
   telegram: Schema.optionalKey(Schema.String),
@@ -64,7 +64,7 @@ export const CallApprovalSchema = Schema.Struct({
   answerLabels: Schema.NullOr(Schema.fromJsonString(AnswerLabelsSchema)),
   expectedFingerprint: Schema.NullOr(Schema.String),
   targetFingerprint: Schema.NullOr(Schema.String),
-  riskClass: Schema.NullOr(Schema.Literals(riskClasses)),
+  callClass: Schema.NullOr(Schema.Literals(callClasses)),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
   serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
 });

@@ -225,7 +225,9 @@ export const muteProactiveMessageTool = (
     { eventId, progress, redactor },
     {
       name: muteProactiveMessageToolName,
-      riskClass: "change",
+      callClass: "Undoable",
+      callClassOfInput: ({ action }) =>
+        action === "list" ? "Lasting" : "Undoable",
       resolve: resolveMute,
       targetLabel: muteTargetLabelOf,
       approvalSummary: (request) =>

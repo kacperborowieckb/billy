@@ -26,13 +26,13 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 ## The gate and the MCP write Proposal
 
 - A **write** is a call that is not `read` and not `blocked` and that sends data to an outside destination.
-- In a Side Session, `call_mcp_tool` uses the normal gate and the normal Risk Classes.
-- A write never runs without a tap. No Trust Level, Risk Class, or reviewer answer changes this.
-- In a Turn that can propose, the gate asks the Owner for a write at every Trust Level. The Approval is the Proposal. In an `owner` run this includes a `change` call, a `needsApproval` call, and a call that a rule of the MCP Catalog raises.
+- In a Side Session, `call_mcp_tool` uses the normal gate and the normal call classes.
+- A write never runs without a tap. No Trust Level, call class, or reviewer answer changes this.
+- In a Turn that can propose, the gate asks the Owner for a write at every Trust Level. The Approval is the Proposal. In an `owner` run this includes a `write` call and a `destructive` call of a service, and a call that a rule of the MCP Catalog raises.
 - In a Turn that cannot propose, the gate denies a write with the reason of a `blocked` call. No draft and no review exist.
 - The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/archive/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
 - A Side Session makes no Server Question for a direct call. A tap can make one, because the Owner is present.
-- Local changes of a Side Session follow the write classes of [0075](../decisions/archive/0075-write-classes.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. In an `untrusted` Side Session, each other local change goes to Auto-review, and only `allow` runs it. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
+- Local changes of a Side Session follow the gate rules of [approvals-and-trust.md](approvals-and-trust.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. In an `untrusted` Side Session, each other local change goes to Auto-review, and only `allow` runs it. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
 
 ## make_proposal
 
@@ -47,7 +47,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 ### Action tools
 
 - Each local tool of an Owner message Turn is an action tool, and also `call_mcp_tool`. Code takes the list from the tool set, so a new tool needs no second list.
-- A call is an action when its Risk Class for the input is `change` or `needsApproval`. Code refuses a `read` and a `blocked` call.
+- A call is an action when it changes something. Code refuses a `Read` call, a `Blocked` call, and a call whose Owner tap is `InTheRun`.
 - A Side Session has the same action tools, also a tool that the run cannot call directly. Code takes them from the tool set of a tap: the main Conversation tools with no Owner message Burst.
 - A call with no context for a tap is refused at the draft with the reason of its tool. Example: `capture_note` in a Side Session has no Owner message as its source.
 - A change of a style rule is never an action ([0076](../decisions/archive/0076-style-writer.md)).
@@ -82,7 +82,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 
 Before the review, code removes each Choice of an `untrusted` Proposal with an action that stores a Standing Instruction whose text the Owner words do not hold ([approvals-and-trust.md](approvals-and-trust.md#standing-instructions-from-outside-text)). When no Choice with an action stays, code stores nothing.
 
-A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/archive/0039-auto-review.md) before code stores it, in each Turn kind, for every Risk Class, also `needsApproval` and a Connection that is not a source.
+A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/archive/0039-auto-review.md) before code stores it, in each Turn kind, for every call class, also `AlwaysAsk` and a Connection that is not a source.
 
 `maxProposalsPerRun` is checked before the review, so a call over the limit gets no review.
 
@@ -107,7 +107,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Draft and delivery
 
-- `make_proposal` has the Risk Class `needsApproval`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/archive/0027-actions-and-approval.md), [0028](../decisions/archive/0028-approval-requests-in-telegram.md)).
+- `make_proposal` has the call class `AlwaysAsk`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/archive/0027-actions-and-approval.md), [0028](../decisions/archive/0028-approval-requests-in-telegram.md)).
 - The draft opens only when the Delivery of the run is `Sent` or `Unconfirmed`. A failed send, a failed model call, and a Restart delete the drafts.
 - A Turn cannot end silent while a draft waits. A Side Session has no `stay_silent` and no `react`.
 - **Limit.** `maxProposalsPerRun` (3) counts the drafts of both forms in each message and run, also in an Owner message Turn. Over the limit, code refuses with its own reason and no draft exists.
@@ -146,7 +146,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 ## Withdraw
 
 - `withdraw_proposal` takes the id of one `pending`, unexpired Proposal of either form, or of one `pending` Batch of the gate that the main Conversation drafted ([approvals-and-trust.md](approvals-and-trust.md#batch)). It cannot withdraw a Server Question or the single Approval of one call.
-- Its Risk Class is `read`: no tap and no review, also in an `untrusted` Turn.
+- Its call class is `Read`: no tap and no review, also in an `untrusted` Turn.
 - A tap and a withdrawal both move the row only from `pending`. One wins. The loser changes nothing, and the model gets the reason.
 - Code writes the Journal Entry `ApprovalWithdrawn` in the transaction of the state change. The Conversation gets the Approval line after the stored form of that Turn, so the request prefix stays append-only. A withdrawal records no Outcome.
 - After the model run and before Delivery, code edits the message to `Withdrawn` with no buttons. A Turn that resumes after a reset with no model step left edits it too. A later tap gets `This was withdrawn`, and code edits the message again.

@@ -458,7 +458,7 @@ describe(
                 toolName: setScheduleToolName,
                 frozenInput: scheduledTaskInput,
                 summary: "Set a Reminder",
-                riskClass: "change",
+                callClass: "Undoable",
                 trustLevel: "untrusted",
                 expiresAt: DateTime.add(now, { days: 1 }),
               });

@@ -1,10 +1,9 @@
 import type { DateTime, Option } from "effect";
 import { Effect } from "effect";
 
-import type { CallClass } from "../approval/call-class.ts";
+import type { CallClass, OwnerTap } from "../approval/call-class.ts";
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -14,6 +13,7 @@ import type { ChangeUndos } from "../receipt/change-undos.ts";
 import type { ToolChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { mcpMarkedCallClassOf } from "./mcp-always-ask.ts";
+import type { McpToolKind } from "./mcp-annotation-kind.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
 import {
   mcpArgumentProblemOf,
@@ -33,9 +33,9 @@ import type {
 } from "./mcp-catalog.ts";
 import type { McpConnections } from "./mcp-connections.ts";
 import type { McpHubPort, McpRevocation } from "./mcp-hub-contract.ts";
-import { mcpRiskClassOf } from "./mcp-risk-class.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
+import { mcpToolKindOf } from "./mcp-tool-kind.ts";
 import { findMcpToolsToolName } from "./mcp-tool-names.ts";
 
 export interface McpToolServices {
@@ -214,10 +214,10 @@ export const callRefusalOf = (
   });
 };
 
-export const mcpCallRiskClass = (
+export const mcpCallKind = (
   services: CallServices,
   input: McpCallInput
-): RiskClass => {
+): McpToolKind => {
   const entry = mcpEntryOf(services.catalog, input.connection);
   const copy = mcpCopyOf(services.copies, input.connection, input.tool);
   if (
@@ -227,7 +227,7 @@ export const mcpCallRiskClass = (
   ) {
     return "read";
   }
-  return mcpRiskClassOf(entry, { tool: copy, args: input.arguments ?? {} });
+  return mcpToolKindOf(entry, { tool: copy, args: input.arguments ?? {} });
 };
 
 export const pinnedMcpCopyOf = (
@@ -252,9 +252,10 @@ export const usableMcpInverseOf = (
     : undefined;
 };
 
-export const mcpWriteCallClass = (
+const mcpClassOfWrite = (
   services: CallServices,
-  input: McpCallInput
+  input: McpCallInput,
+  kind: McpToolKind
 ): CallClass => {
   const entry = mcpEntryOf(services.catalog, input.connection);
   if (entry === undefined) {
@@ -268,11 +269,30 @@ export const mcpWriteCallClass = (
   if (marked !== undefined) {
     return marked;
   }
-  return mcpCallRiskClass(services, input) === "change" &&
+  return kind === "write" &&
     usableMcpInverseOf(services, entry, input.tool) !== undefined
     ? "Undoable"
     : "Lasting";
 };
+
+export const mcpCallClass = (
+  services: CallServices,
+  input: McpCallInput
+): CallClass => {
+  const kind = mcpCallKind(services, input);
+  if (kind === "read") {
+    return "Read";
+  }
+  return kind === "blocked"
+    ? "Blocked"
+    : mcpClassOfWrite(services, input, kind);
+};
+
+export const mcpCallOwnerTap = (
+  services: CallServices,
+  input: McpCallInput
+): OwnerTap | undefined =>
+  mcpCallKind(services, input) === "destructive" ? "BeforeEveryRun" : undefined;
 
 export const mcpCallChangeOf = (
   services: CallServices,
@@ -283,11 +303,11 @@ export const mcpCallChangeOf = (
   if (entry === undefined || copy === undefined) {
     return;
   }
-  const riskClass = mcpRiskClassOf(entry, {
+  const kind = mcpToolKindOf(entry, {
     tool: copy,
     args: input.arguments ?? {},
   });
-  return riskClass === "read"
+  return kind === "read"
     ? undefined
     : { words: "change in a connected service" };
 };

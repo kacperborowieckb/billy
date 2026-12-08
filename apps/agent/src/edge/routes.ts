@@ -125,7 +125,7 @@ export const edgeRoutes = [
     path: "/operator/traces",
     access: "Operator token as Authorization: Bearer",
     purpose:
-      "Reads one Turn Trace of one Owner as a Trace skeleton (query ownerId and trace). It gives the Turn kind, the result, the model id, the failure kind, and each step with its tool calls. Each value is a name that the Turn offered, a name of a reviewed profile, or a fixed code. It also lists the MCP calls of the Journal with their Risk Class. It holds no text of the Owner, no input value, no result, and no text of a service.",
+      "Reads one Turn Trace of one Owner as a Trace skeleton (query ownerId and trace). It gives the Turn kind, the result, the model id, the failure kind, and each step with its tool calls. Each value is a name that the Turn offered, a name of a reviewed profile, or a fixed code. It also lists the MCP calls of the Journal with their call class. It holds no text of the Owner, no input value, no result, and no text of a service.",
   },
   {
     method: "GET",

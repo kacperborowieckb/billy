@@ -93,7 +93,7 @@ describe("Tool loop", () => {
     expect(stored?.trace.steps[0]?.toolCalls).toEqual([
       {
         callId: expect.any(String),
-        callClass: "Undoable",
+        callClass: "Lasting",
         name: fakeTool.name,
         input: JSON.stringify({ word: "red" }),
         output: JSON.stringify({ kept: "red" }),

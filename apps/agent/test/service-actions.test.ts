@@ -103,13 +103,12 @@ beforeEach(() => {
 describe("a service call as an action", { timeout: 30_000 }, () => {
   it.each([
     {
-      riskClass: "change",
       userId: 9900,
       tool: "rename_page",
       args: { id: "1", title: "Plan" },
     },
   ])(
-    "offers a call of the class $riskClass with Reject and Details and runs the stored call once after the tap",
+    "offers a $tool call with Reject and Details and runs the stored call once after the tap",
     async ({ userId, tool, args }) => {
       const ownerId = await ownerWithConnection(userId);
 

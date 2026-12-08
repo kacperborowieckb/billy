@@ -91,9 +91,9 @@ export const quietHoursTool = (
     { eventId, progress, redactor },
     {
       name: quietHoursToolName,
-      riskClass: "read",
-      riskClassOfInput: ({ start, end }) =>
-        start === undefined && end === undefined ? "read" : "change",
+      callClass: "Read",
+      callClassOfInput: ({ start, end }) =>
+        start === undefined && end === undefined ? "Read" : "Undoable",
       change: {
         words: "change to Quiet Hours",
         reads: ({ start, end }) => start === undefined && end === undefined,

@@ -147,7 +147,7 @@ export const changeScheduleTool = (
     {
       name: changeScheduleToolName,
       change: changing("change to a Schedule"),
-      riskClass: "change",
+      callClass: "Undoable",
       undoable: () => true,
       fixTarget: {
         keyOf: ({ scheduleId }) => scheduleId,

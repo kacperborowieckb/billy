@@ -4,8 +4,12 @@ import { Effect, Option, Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { riskClasses, riskClassified } from "../src/approval/risk-class.ts";
-import type { RiskClass, RiskClassified } from "../src/approval/risk-class.ts";
+import { callClasses, callClassified } from "../src/approval/call-class.ts";
+import type {
+  CallClass,
+  CallClassified,
+  OwnerTap,
+} from "../src/approval/call-class.ts";
 import { storingNoStandingInstruction } from "../src/approval/standing-instruction.ts";
 import {
   blockedCallReason,
@@ -15,14 +19,12 @@ import {
   untrustedCallToAnotherConnectionReason,
   reviewRefusedChangeWithoutOwnerReason,
   reviewAskedChangeWithoutOwnerReason,
-  writeClassOf,
 } from "../src/approval/tool-gate.ts";
 import type {
   ApprovalMode,
   GateDecision,
   GatedTool,
   OwnerWordsRule,
-  WriteClass,
 } from "../src/approval/tool-gate.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
@@ -40,42 +42,13 @@ import { routineOps } from "../src/routine/change-routine-input.ts";
 import type { RoutineOp } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 
-const readTools = new Set([
-  "search_notes",
-  "list_linked_notes",
-  "list_open_loops",
-  "list_schedules",
-  "routines",
-  "find_mcp_tools",
-  "call_mcp_tool",
-  "connect_mcp_server",
-  "connect_phone",
-  "show_devices",
-  "stay_silent",
-  "react",
-  "quiet_hours",
-  "proactive_message_budget",
-  "search_web",
-  "withdraw_proposal",
-  "end_onboarding_topic",
-  "forget_preview",
-]);
-
-const expectedRiskClassOf = (toolName: string): RiskClass => {
-  if (toolName === "make_proposal") {
-    return "needsApproval";
-  }
-  return readTools.has(toolName) ? "read" : "change";
-};
-
-const gatedTool = (tool: RiskClassified, hasCodeWrittenInput = false) => ({
+const gatedTool = (tool: CallClassified, hasCodeWrittenInput = false) => ({
   ...tool,
   marksItsWorkUntrusted: () => false,
   writesOnlyFromOwnerWords: false,
   hasCodeWrittenInput,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
-  isUndoable: () => false,
   storesStandingInstruction: storingNoStandingInstruction,
   followUpOf: () => Option.none(),
 });
@@ -85,20 +58,7 @@ const WideInput = z.object({ wide: z.boolean() });
 const isWideInput = (value: unknown): value is z.infer<typeof WideInput> =>
   WideInput.safeParse(value).success;
 
-describe("Risk Class", () => {
-  it("is declared by every tool in every tool set, read for reading tools, outcome tools, and withdraw_proposal, needsApproval for make_proposal, and change for the rest", async () => {
-    const toolSets = await everyToolSet();
-
-    for (const [toolSetName, tools] of Object.entries(toolSets)) {
-      expect(Object.keys(tools).length, toolSetName).toBeGreaterThan(0);
-      for (const [toolName, tool] of Object.entries(tools)) {
-        const where = `${toolName} in ${toolSetName}`;
-        expect(riskClasses, where).toContain(tool.riskClass);
-        expect(tool.riskClass, where).toBe(expectedRiskClassOf(toolName));
-      }
-    }
-  });
-
+describe("The tool sets and the call class", () => {
   it("offers forget_preview in the tool sets of the main Conversation, and in no Side Session tool set", async () => {
     const toolSets = await everyToolSet();
 
@@ -115,37 +75,40 @@ describe("Risk Class", () => {
     }
   });
 
-  it("is read for quiet_hours and proactive_message_budget with no value to change, and change otherwise", async () => {
+  it("is Read for quiet_hours and proactive_message_budget with no value to change, and Undoable otherwise", async () => {
     const { ownerMessage } = await everyToolSet();
     const quietHours = ownerMessage?.["quiet_hours"];
     const budget = ownerMessage?.["proactive_message_budget"];
 
-    expect(quietHours?.riskClassOf({})).toBe("read");
-    expect(quietHours?.riskClassOf({ start: "22:00" })).toBe("change");
-    expect(quietHours?.riskClassOf({ start: "22:00", end: "07:00" })).toBe(
-      "change"
+    expect(quietHours?.callClassOf({})).toBe("Read");
+    expect(quietHours?.callClassOf({ start: "22:00" })).toBe("Undoable");
+    expect(quietHours?.callClassOf({ start: "22:00", end: "07:00" })).toBe(
+      "Undoable"
     );
-    expect(budget?.riskClassOf({})).toBe("read");
-    expect(budget?.riskClassOf({ sends: 3 })).toBe("change");
+    expect(budget?.callClassOf({})).toBe("Read");
+    expect(budget?.callClassOf({ sends: 3 })).toBe("Undoable");
   });
 
   it("stays the declared class for an input that does not match the input schema", () => {
-    const tool = riskClassified("read", {
-      isInput: isWideInput,
-      of: () => "needsApproval",
+    const tool = callClassified({
+      callClass: "Read",
+      callClassOfInput: { isInput: isWideInput, of: () => "AlwaysAsk" },
     });
 
-    expect(tool.riskClassOf(null)).toBe("read");
-    expect(tool.riskClassOf({ wide: "yes" })).toBe("read");
+    expect(tool.callClassOf(null)).toBe("Read");
+    expect(tool.callClassOf({ wide: "yes" })).toBe("Read");
   });
 
   it("is never lowered by the input function", () => {
-    const tool = riskClassified("blocked", {
-      isInput: Predicate.isNotUndefined,
-      of: () => "read",
+    const tool = callClassified({
+      callClass: "Blocked",
+      callClassOfInput: {
+        isInput: Predicate.isNotUndefined,
+        of: () => "Read",
+      },
     });
 
-    expect(tool.riskClassOf({})).toBe("blocked");
+    expect(tool.callClassOf({})).toBe("Blocked");
     expect(
       gateDecisionOf({
         tool: gatedTool(tool),
@@ -162,45 +125,100 @@ describe("Risk Class", () => {
   });
 });
 
+const denyBlocked = {
+  _tag: "Deny",
+  reason: blockedCallReason,
+  code: "blocked_tool",
+} as const;
+
 const expectedDecision = {
   owner: {
-    read: { _tag: "Run" },
-    change: { _tag: "Run" },
-    needsApproval: { _tag: "AskOwner" },
-    blocked: { _tag: "Deny", reason: blockedCallReason, code: "blocked_tool" },
+    Read: { _tag: "Run" },
+    Undoable: { _tag: "Run" },
+    Lasting: { _tag: "Run" },
+    AlwaysAsk: { _tag: "AskOwner" },
+    Blocked: denyBlocked,
   },
   untrusted: {
-    read: { _tag: "Run" },
-    change: { _tag: "AskReviewer" },
-    needsApproval: { _tag: "AskOwner" },
-    blocked: { _tag: "Deny", reason: blockedCallReason, code: "blocked_tool" },
+    Read: { _tag: "Run" },
+    Undoable: { _tag: "RunUndoableChange" },
+    Lasting: { _tag: "AskReviewer" },
+    AlwaysAsk: { _tag: "AskOwner" },
+    Blocked: denyBlocked,
   },
 } as const;
 
+const classedTool = (callClass: CallClass, ownerTap?: OwnerTap) =>
+  gatedTool(callClassified({ callClass, ownerTap }));
+
 describe("The gate", () => {
-  it("decides each Risk Class from the Trust Level of the Turn", () => {
+  it("decides each call class from the Trust Level of the Turn", () => {
     for (const trustLevel of ["owner", "untrusted"] as const) {
-      for (const riskClass of riskClasses) {
+      for (const callClass of callClasses) {
         const decision = gateDecisionOf({
-          tool: gatedTool(riskClassified(riskClass)),
+          tool: classedTool(callClass),
           input: {},
           trustLevel,
           sourceConnections: [],
           approvalMode: "AskOwner",
         });
-        expect(decision, `${riskClass} in ${trustLevel}`).toEqual(
-          expectedDecision[trustLevel][riskClass]
+        expect(decision, `${callClass} in ${trustLevel}`).toEqual(
+          expectedDecision[trustLevel][callClass]
         );
       }
     }
   });
 
-  it("runs a change call of a tool that marks its work untrusted in an untrusted Turn, and asks for any higher class", () => {
+  it.each<{
+    callClass: CallClass;
+    ownerTap: OwnerTap;
+    owner: GateDecision["_tag"];
+    untrusted: GateDecision["_tag"];
+  }>([
+    {
+      callClass: "Lasting",
+      ownerTap: "BeforeEveryRun",
+      owner: "AskOwner",
+      untrusted: "AskOwner",
+    },
+    {
+      callClass: "AlwaysAsk",
+      ownerTap: "BeforeUntrustedRun",
+      owner: "Run",
+      untrusted: "AskOwner",
+    },
+    {
+      callClass: "AlwaysAsk",
+      ownerTap: "InTheRun",
+      owner: "Run",
+      untrusted: "Run",
+    },
+  ])(
+    "decides a $callClass call with the Owner tap $ownerTap",
+    ({ callClass, ownerTap, owner, untrusted }) => {
+      const decisionIn = (trustLevel: "owner" | "untrusted") =>
+        gateDecisionOf({
+          tool: classedTool(callClass, ownerTap),
+          input: {},
+          trustLevel,
+          sourceConnections: [],
+          approvalMode: "AskOwner",
+        })._tag;
+
+      expect(decisionIn("owner")).toBe(owner);
+      expect(decisionIn("untrusted")).toBe(untrusted);
+    }
+  );
+
+  it("runs a write of a tool that marks its work untrusted in an untrusted Turn, and asks for a higher class", () => {
     const tool = {
       ...gatedTool(
-        riskClassified("change", {
-          isInput: isWideInput,
-          of: (input) => (input.wide ? "needsApproval" : "change"),
+        callClassified({
+          callClass: "Undoable",
+          callClassOfInput: {
+            isInput: isWideInput,
+            of: (input) => (input.wide ? "AlwaysAsk" : "Undoable"),
+          },
         })
       ),
       marksItsWorkUntrusted: () => true,
@@ -225,20 +243,35 @@ describe("The gate", () => {
 
 const approvalModes = ["AskOwner", "Propose", "Unavailable"] as const;
 
-const writeToolOf = (
-  writeClass: WriteClass,
-  riskClass: RiskClass = "change",
-  hasCodeWrittenInput = false
-) => ({
-  ...gatedTool(riskClassified(riskClass), hasCodeWrittenInput),
-  isUndoable: () =>
-    writeClass === "undoable_local" || writeClass === "standing_instruction",
+type WriteKind =
+  | "local_with_inverse"
+  | "standing_instruction"
+  | "local_with_no_inverse"
+  | "routine"
+  | "lasting_outbound"
+  | "undoable_outbound";
+
+const callClassOfKind: Readonly<Record<WriteKind, CallClass>> = {
+  local_with_inverse: "Undoable",
+  standing_instruction: "Undoable",
+  local_with_no_inverse: "Lasting",
+  routine: "Undoable",
+  lasting_outbound: "Lasting",
+  undoable_outbound: "Undoable",
+};
+
+const writeToolOf = (kind: WriteKind, hasCodeWrittenInput = false) => ({
+  ...gatedTool(
+    callClassified({ callClass: callClassOfKind[kind] }),
+    hasCodeWrittenInput
+  ),
   storesStandingInstruction: () =>
-    writeClass === "standing_instruction" ? { texts: [] } : undefined,
-  changesRoutine: () => writeClass === "routine_change",
-  followUpOf: () => Option.none(),
+    kind === "standing_instruction" ? { texts: [] } : undefined,
+  changesRoutine: () => kind === "routine",
   outsideDestinationsOf: () =>
-    writeClass === "outbound" ? ["connection-a"] : [],
+    kind === "lasting_outbound" || kind === "undoable_outbound"
+      ? ["connection-a"]
+      : [],
 });
 
 const tagsOf = (
@@ -256,14 +289,14 @@ const tagsOf = (
       })._tag
   );
 
-describe("The gate by write class", () => {
+describe("The gate by the kind of a write", () => {
   it.each<{
-    writeClass: WriteClass;
+    kind: WriteKind;
     owner: readonly GateDecision["_tag"][];
     untrusted: readonly GateDecision["_tag"][];
   }>([
     {
-      writeClass: "undoable_local",
+      kind: "local_with_inverse",
       owner: ["Run", "Run", "Run"],
       untrusted: [
         "RunUndoableChange",
@@ -272,31 +305,35 @@ describe("The gate by write class", () => {
       ],
     },
     {
-      writeClass: "standing_instruction",
+      kind: "standing_instruction",
       owner: ["Run", "Run", "Run"],
       untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
     },
     {
-      writeClass: "irreversible_local",
+      kind: "local_with_no_inverse",
       owner: ["Run", "Run", "Run"],
       untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
     },
     {
-      writeClass: "routine_change",
+      kind: "routine",
       owner: ["AskOwner", "AskOwner", "Deny"],
       untrusted: ["AskOwner", "AskOwner", "Deny"],
     },
     {
-      writeClass: "outbound",
+      kind: "lasting_outbound",
+      owner: ["Run", "AskOwner", "Deny"],
+      untrusted: ["AskReviewer", "AskOwner", "Deny"],
+    },
+    {
+      kind: "undoable_outbound",
       owner: ["Run", "AskOwner", "Deny"],
       untrusted: ["AskReviewer", "AskOwner", "Deny"],
     },
   ])(
-    "decides a $writeClass change call for each Trust Level and approval mode",
-    ({ writeClass, owner, untrusted }) => {
-      const tool = writeToolOf(writeClass);
+    "decides a $kind write for each Trust Level and approval mode",
+    ({ kind, owner, untrusted }) => {
+      const tool = writeToolOf(kind);
 
-      expect(writeClassOf(tool, {})).toBe(writeClass);
       expect(tagsOf(tool, "owner")).toEqual(owner);
       expect(tagsOf(tool, "untrusted")).toEqual(untrusted);
     }
@@ -315,10 +352,10 @@ describe("The gate by write class", () => {
     },
     { rule: "AsksOwner", owner: "Run", untrusted: "AskOwner" },
   ])(
-    "decides a routine_change call in the Owner's own words by its rule $rule",
+    "decides a Routine change in the Owner's own words by its rule $rule",
     ({ rule, owner, untrusted }) => {
       const tool = {
-        ...writeToolOf("routine_change"),
+        ...writeToolOf("routine"),
         ownerWordsRuleOf: () => rule,
       };
       const decisionIn = (trustLevel: "owner" | "untrusted") =>
@@ -338,7 +375,7 @@ describe("The gate by write class", () => {
 
   it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
     const tool = {
-      ...writeToolOf("irreversible_local"),
+      ...writeToolOf("local_with_no_inverse"),
       marksItsWorkUntrusted: () => true,
       ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
     };
@@ -359,7 +396,7 @@ describe("The gate by write class", () => {
 
   it("passes the Owner's words to a call that marks its work untrusted, and only in a Turn with Owner words", () => {
     const tool = {
-      ...writeToolOf("irreversible_local"),
+      ...writeToolOf("local_with_no_inverse"),
       marksItsWorkUntrusted: () => true,
     };
     const call = {
@@ -438,11 +475,11 @@ describe("The gate by write class", () => {
   });
 
   it.each<{
-    writeClass: WriteClass;
+    kind: WriteKind;
     untrusted: readonly GateDecision["_tag"][];
   }>([
     {
-      writeClass: "undoable_local",
+      kind: "local_with_inverse",
       untrusted: [
         "RunUndoableChange",
         "RunCodeWrittenInput",
@@ -450,23 +487,26 @@ describe("The gate by write class", () => {
       ],
     },
     {
-      writeClass: "standing_instruction",
+      kind: "standing_instruction",
       untrusted: ["AskReviewer", "RunCodeWrittenInput", "RunCodeWrittenInput"],
     },
   ])(
-    "keeps the code-written input of a $writeClass call in a run that cannot ask",
-    ({ writeClass, untrusted }) => {
-      expect(
-        tagsOf(writeToolOf(writeClass, "change", true), "untrusted")
-      ).toEqual(untrusted);
+    "keeps the code-written input of a $kind call in a run that cannot ask",
+    ({ kind, untrusted }) => {
+      expect(tagsOf(writeToolOf(kind, true), "untrusted")).toEqual(untrusted);
     }
   );
 
-  it("takes the write class of each local change from the declarations of its tool", async () => {
+  it("takes the gate rule of each local change from the declarations of its tool", async () => {
     const { ownerMessage } = await everyToolSet();
     const classOf = (toolName: string, input: unknown) => {
       const tool = ownerMessage?.[toolName];
-      return tool === undefined ? undefined : writeClassOf(tool, input);
+      if (tool?.changesRoutine?.(input) === true) {
+        return "routine";
+      }
+      return tool?.storesStandingInstruction(input) === undefined
+        ? tool?.callClassOf(input)
+        : "standing_instruction";
     };
     const runPrompt = { _tag: "RunPrompt", prompt: "List my tasks" };
     const due = { localDueTime: "2099-01-01T09:00" };
@@ -509,27 +549,27 @@ describe("The gate by write class", () => {
         linkedNoteIds: ["a"],
       }),
     }).toEqual({
-      close: "undoable_local",
-      reminder: "undoable_local",
-      mute: "undoable_local",
-      unmute: "undoable_local",
-      quietHours: "undoable_local",
-      budget: "undoable_local",
-      preset: "undoable_local",
+      close: "Undoable",
+      reminder: "Undoable",
+      mute: "Undoable",
+      unmute: "Undoable",
+      quietHours: "Undoable",
+      budget: "Undoable",
+      preset: "Undoable",
       prompt: "standing_instruction",
       newPrompt: "standing_instruction",
-      newTime: "undoable_local",
-      cancel: "undoable_local",
-      noteEdit: "undoable_local",
-      timeZone: "undoable_local",
+      newTime: "Undoable",
+      cancel: "Undoable",
+      noteEdit: "Undoable",
+      timeZone: "Undoable",
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",
-      routine: "routine_change",
-      routineLog: "undoable_local",
-      routinePause: "routine_change",
-      routineCorrection: "routine_change",
-      routineConfirm: "routine_change",
-      linkedCapture: "undoable_local",
+      routine: "routine",
+      routineLog: "Undoable",
+      routinePause: "routine",
+      routineCorrection: "routine",
+      routineConfirm: "routine",
+      linkedCapture: "Undoable",
     });
   });
 });
@@ -613,6 +653,27 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   ],
 };
 
+const readTools = [
+  "search_notes",
+  "list_linked_notes",
+  "list_open_loops",
+  "list_schedules",
+  "routines",
+  "find_mcp_tools",
+  "call_mcp_tool",
+  "connect_mcp_server",
+  "connect_phone",
+  "show_devices",
+  "stay_silent",
+  "react",
+  "quiet_hours",
+  "proactive_message_budget",
+  "search_web",
+  "withdraw_proposal",
+  "end_onboarding_topic",
+  "forget_preview",
+];
+
 const toolsWithNoLocalChange = new Set(
   [...readTools, "make_proposal"].filter(
     (toolName) => !Object.hasOwn(localChanges, toolName)
@@ -622,7 +683,7 @@ const toolsWithNoLocalChange = new Set(
 const toolsThatStoreAnInverseWithoutDeclaringIt = new Set(["learn_style"]);
 
 describe("Every local change", () => {
-  it("has an inverse or is declared as a change that cannot be undone", async () => {
+  it("is Undoable when it has an inverse, and a higher class when it cannot be undone", async () => {
     const toolSets = await everyToolSet();
 
     for (const [toolSetName, tools] of Object.entries(toolSets)) {
@@ -635,17 +696,17 @@ describe("Every local change", () => {
         expect(changes, where).not.toEqual([]);
         for (const { input, reversal } of changes) {
           const call = `${where} with ${JSON.stringify(input)}`;
-          const writeClass = writeClassOf(tool, input);
-          expect(tool.riskClassOf(input), call).toBe("change");
-          expect(tool.cannotBeUndone === true, call).toBe(
-            reversal === "cannot be undone"
-          );
           if (reversal === "cannot be undone") {
-            expect(writeClass, call).toBe("irreversible_local");
+            expect(["Lasting", "AlwaysAsk"], call).toContain(
+              tool.callClassOf(input)
+            );
             expect(tool.isUndoable(input), call).toBe(false);
-          } else if (!toolsThatStoreAnInverseWithoutDeclaringIt.has(toolName)) {
+            continue;
+          }
+          expect(tool.callClassOf(input), call).toBe("Undoable");
+          if (!toolsThatStoreAnInverseWithoutDeclaringIt.has(toolName)) {
             expect(
-              tool.isUndoable(input) || writeClass === "routine_change",
+              tool.isUndoable(input) || tool.changesRoutine?.(input),
               call
             ).toBe(true);
           }
@@ -659,7 +720,10 @@ const sideSessionCall = (
   trustLevel: "owner" | "untrusted",
   hasCodeWrittenInput: boolean
 ) => ({
-  tool: gatedTool(riskClassified("change"), hasCodeWrittenInput),
+  tool: gatedTool(
+    callClassified({ callClass: "Lasting" }),
+    hasCodeWrittenInput
+  ),
   input: {},
   trustLevel,
   sourceConnections: [],
@@ -690,20 +754,20 @@ describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
 });
 
 interface OutsideCall {
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly trustLevel?: "owner" | "untrusted";
   readonly sourceConnections?: readonly string[];
   readonly approvalMode?: ApprovalMode;
 }
 
 const callToB = ({
-  riskClass,
+  callClass,
   trustLevel = "untrusted",
   sourceConnections = ["connection-a"],
   approvalMode = "AskOwner",
 }: OutsideCall) => ({
   tool: {
-    ...gatedTool(riskClassified(riskClass)),
+    ...gatedTool(callClassified({ callClass })),
     outsideDestinationsOf: () => ["connection-b"],
   },
   input: {},
@@ -713,10 +777,10 @@ const callToB = ({
 });
 
 describe("The gate for a call that sends data outside", () => {
-  it.each(["read", "needsApproval"] as const)(
+  it.each(["Read", "AlwaysAsk"] as const)(
     "asks the Owner for a %s call of an untrusted Turn to a Connection that is not a source",
-    (riskClass) => {
-      expect(gateDecisionOf(callToB({ riskClass }))).toEqual({
+    (callClass) => {
+      expect(gateDecisionOf(callToB({ callClass }))).toEqual({
         _tag: "AskOwner",
       });
     }
@@ -726,7 +790,7 @@ describe("The gate for a call that sends data outside", () => {
     "denies a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
-        gateDecisionOf(callToB({ riskClass: "read", approvalMode }))
+        gateDecisionOf(callToB({ callClass: "Read", approvalMode }))
       ).toEqual({
         _tag: "Deny",
         reason: untrustedCallToAnotherConnectionReason,
@@ -736,33 +800,35 @@ describe("The gate for a call that sends data outside", () => {
   );
 
   it("denies a blocked call with the blocked reason", () => {
-    expect(gateDecisionOf(callToB({ riskClass: "blocked" }))).toEqual({
+    expect(gateDecisionOf(callToB({ callClass: "Blocked" }))).toEqual({
       _tag: "Deny",
       reason: blockedCallReason,
       code: "blocked_tool",
     });
   });
 
-  it.each(riskClasses)(
+  it.each(callClasses)(
     "decides a %s call to a source Connection as it decides a call that sends nothing outside",
-    (riskClass) => {
+    (callClass) => {
       const call = callToB({
-        riskClass,
+        callClass,
         sourceConnections: ["connection-a", "connection-b"],
       });
 
       expect(gateDecisionOf(call)).toEqual(
-        expectedDecision.untrusted[riskClass]
+        callClass === "Undoable"
+          ? { _tag: "AskReviewer" }
+          : expectedDecision.untrusted[callClass]
       );
     }
   );
 
-  it.each(riskClasses)(
+  it.each(callClasses)(
     "changes nothing for a %s call of an owner Turn",
-    (riskClass) => {
-      const call = callToB({ riskClass, trustLevel: "owner" });
+    (callClass) => {
+      const call = callToB({ callClass, trustLevel: "owner" });
 
-      expect(gateDecisionOf(call)).toEqual(expectedDecision.owner[riskClass]);
+      expect(gateDecisionOf(call)).toEqual(expectedDecision.owner[callClass]);
     }
   );
 });
@@ -777,20 +843,20 @@ describe("The gate for a call that sends only Bounded values outside", () => {
     "runs a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
-        gateDecisionOf(boundedCallToB({ riskClass: "read", approvalMode }))
+        gateDecisionOf(boundedCallToB({ callClass: "Read", approvalMode }))
       ).toEqual({ _tag: "RunBoundedRead" });
     }
   );
 
-  it.each(["change", "needsApproval", "blocked"] as const)(
+  it.each(["Undoable", "Lasting", "AlwaysAsk", "Blocked"] as const)(
     "decides a %s call as it decides a call with a text argument, in each mode",
-    (riskClass) => {
+    (callClass) => {
       for (const approvalMode of [
         "AskOwner",
         "Propose",
         "Unavailable",
       ] as const) {
-        const call = { riskClass, approvalMode };
+        const call = { callClass, approvalMode };
 
         expect(gateDecisionOf(boundedCallToB(call))).toEqual(
           gateDecisionOf(callToB(call))
@@ -801,9 +867,9 @@ describe("The gate for a call that sends only Bounded values outside", () => {
 
   it("names no other path for a read call that runs without the rule", () => {
     for (const call of [
-      boundedCallToB({ riskClass: "read", trustLevel: "owner" }),
+      boundedCallToB({ callClass: "Read", trustLevel: "owner" }),
       boundedCallToB({
-        riskClass: "read",
+        callClass: "Read",
         sourceConnections: ["connection-b"],
       }),
     ]) {
@@ -819,15 +885,15 @@ const deniedAsBlocked = {
 } as const;
 
 describe("The gate for an outside write when the Owner is not present", () => {
-  it.each(["change"] as const)(
+  it.each(["Undoable", "Lasting"] as const)(
     "asks the Owner for a %s call of a Turn that proposes, at every Trust Level, to a source and to another destination",
-    (riskClass) => {
+    (callClass) => {
       for (const trustLevel of ["owner", "untrusted"] as const) {
         for (const sourceConnections of [[], ["connection-b"]]) {
           expect(
             gateDecisionOf(
               callToB({
-                riskClass,
+                callClass,
                 trustLevel,
                 sourceConnections,
                 approvalMode: "Propose",
@@ -839,13 +905,13 @@ describe("The gate for an outside write when the Owner is not present", () => {
     }
   );
 
-  it.each(["change"] as const)(
+  it.each(["Undoable", "Lasting"] as const)(
     "denies a %s call in a Turn that cannot ask, at every Trust Level",
-    (riskClass) => {
+    (callClass) => {
       for (const trustLevel of ["owner", "untrusted"] as const) {
         expect(
           gateDecisionOf(
-            callToB({ riskClass, trustLevel, approvalMode: "Unavailable" })
+            callToB({ callClass, trustLevel, approvalMode: "Unavailable" })
           )
         ).toEqual(deniedAsBlocked);
       }
@@ -855,13 +921,13 @@ describe("The gate for an outside write when the Owner is not present", () => {
   it.each(["Propose"] as const)(
     "runs a read call and denies a blocked call of an owner Turn in the mode %s",
     (approvalMode) => {
-      const ownerCall = (riskClass: RiskClass) =>
+      const ownerCall = (callClass: CallClass) =>
         gateDecisionOf(
-          callToB({ riskClass, trustLevel: "owner", approvalMode })
+          callToB({ callClass, trustLevel: "owner", approvalMode })
         );
 
-      expect(ownerCall("read")).toEqual({ _tag: "Run" });
-      expect(ownerCall("blocked")).toEqual(deniedAsBlocked);
+      expect(ownerCall("Read")).toEqual({ _tag: "Run" });
+      expect(ownerCall("Blocked")).toEqual(deniedAsBlocked);
     }
   );
 });
@@ -939,20 +1005,20 @@ const isWordInput = (value: unknown): value is z.infer<typeof WordInput> =>
   WordInput.safeParse(value).success;
 
 const readWordTool = (
-  riskClassOf?: (input: z.infer<typeof WordInput>) => RiskClass
+  callClassOf?: (input: z.infer<typeof WordInput>) => CallClass
 ) =>
-  riskClassOf === undefined
+  callClassOf === undefined
     ? agentTool({
         description: "Read a word",
         inputSchema: WordInput,
-        riskClass: "read",
+        callClass: "Read",
         execute: ({ word }) => Effect.succeed({ word }),
       })
     : agentTool({
         description: "Read a word",
         inputSchema: WordInput,
-        riskClass: "read",
-        riskClassOfInput: { isInput: isWordInput, of: riskClassOf },
+        callClass: "Read",
+        callClassOfInput: { isInput: isWordInput, of: callClassOf },
         approvalSummary: {
           isInput: isWordInput,
           of: ({ word }) => Effect.succeed(`Read the word "${word}"`),
@@ -961,7 +1027,7 @@ const readWordTool = (
       });
 
 const refusalTools = {
-  peek: readWordTool(({ word }) => (word === "secret" ? "blocked" : "read")),
+  peek: readWordTool(({ word }) => (word === "secret" ? "Blocked" : "Read")),
   look: readWordTool(),
   [staySilentToolName]: staySilentTool,
 };
@@ -1036,7 +1102,7 @@ const approvedAs = (toolCallId: string) => ({
 describe("An approved call", () => {
   it("never runs a frozen input whose input function gives blocked", async () => {
     const peek = readWordTool(({ word }) =>
-      word === "secret" ? "blocked" : "read"
+      word === "secret" ? "Blocked" : "Read"
     );
 
     const blocked = await Effect.runPromise(

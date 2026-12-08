@@ -68,7 +68,7 @@ const inRecordedTool = async <A>(
               { eventId, progress, redactor },
               {
                 name: "keep_word",
-                riskClass: "change",
+                callClass: "Undoable",
                 change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
@@ -216,7 +216,7 @@ describe("Recorded tool", () => {
               { eventId, progress, redactor },
               {
                 name: captureNoteToolName,
-                riskClass: "change",
+                callClass: "Undoable",
                 change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
@@ -313,7 +313,7 @@ const lostRecordToolOf = (
     { eventId, progress: lostRecord(progress), redactor },
     {
       name: "write_outside",
-      riskClass: "change",
+      callClass: "Undoable",
       change: changing("change to a Note"),
       resolve: Effect.succeed,
       approvalSummary: ({ word }) => `Write "${word}"`,

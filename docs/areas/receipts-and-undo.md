@@ -1,6 +1,6 @@
 # Receipts and undo
 
-The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the write classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
+The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
 ## Terms
 
@@ -15,7 +15,7 @@ The current rules for the lines that code writes under a message of Billy about 
 - The words come from a fixed list in `receipt/tool-change.ts`, for example "new Note", "change to Quiet Hours", "undo of a change", and "change in a connected service".
 - A read is no change. An offer of `make_proposal` is no change.
 - A tool can read for some inputs, for example `quiet_hours`, `proactive_message_budget`, and `mute_proactive_message` with `action: list`. Only an input that the tool can decode and that it declares as a read is a read. A call with an input that the tool cannot read is a change.
-- `call_mcp_tool` is the exception, because only its input names the tool of the service. Code takes the Risk Class from the MCP Catalog and the tool copy, also when the Connection is not ready. With no tool copy, code cannot know the class, so the call is no change.
+- `call_mcp_tool` is the exception, because only its input names the tool of the service. Code takes the tool kind from the MCP Catalog and the tool copy, also when the Connection is not ready. With no tool copy, code cannot know the class, so the call is no change.
 
 ## The cases
 
@@ -237,7 +237,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 ### The undo tool
 
 - `undo_receipt_item` takes the id of one item. Code runs the stored inverse of that item once.
-- Its Risk Class is `change`.
+- Its call class is `Lasting`.
 - It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A tap on an Undo button runs it too. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
 - A Proposal cannot offer an undo as an action, because the Owner undoes in words ([proposals.md](proposals.md)).
 - Its Receipt: success gives the `undone` item. A failure of the call itself gives no line. Only a denial of the gate or a refusal of the reviewer gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
@@ -288,7 +288,7 @@ The undo runs with no Pending Approval and no review. It is not a change of the 
 
 An `untrusted` Turn started `untrusted` or became `untrusted` after a tool result. Forwarded text can tell the model to undo the recent changes, so code checks that the Owner asked.
 
-- The gate gives the undo the write class `irreversible_local`. The tool declares `cannotBeUndone`, because an undo is not undoable itself.
+- The undo tool is `Lasting`, not `Undoable`, because an undo is not undoable itself.
 - Auto-review answers the question "did the Owner ask for this?" with the Owner's own messages.
 - `allow` runs the undo.
 - `ask` makes a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.

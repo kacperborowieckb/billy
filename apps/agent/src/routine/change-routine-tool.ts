@@ -260,7 +260,7 @@ export const changeRoutineTool = (
     { eventId, progress, redactor },
     {
       name: changeRoutineToolName,
-      riskClass: "change",
+      callClass: "Undoable",
       change: changeOfCall,
       resolve,
       approvalSummary: routineCallSummary,

@@ -272,7 +272,7 @@ describe("reading a connected MCP server", () => {
       expect.objectContaining({
         catalogId: testMcpCatalogId,
         tool: "search",
-        riskClass: "read",
+        callClass: "Read",
         status: "done",
       }),
     ]);
@@ -511,7 +511,7 @@ describe("the results of an MCP call", () => {
   });
 });
 
-describe("the Risk Class of an MCP call", () => {
+describe("what an MCP call does", () => {
   it.each([["wipe_workspace", {}]])(
     "does not run %s without Approval",
     async (tool, args) => {

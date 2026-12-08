@@ -109,8 +109,8 @@ export const renderTrace = (trace: TraceSkeletonAnswer) =>
       ? []
       : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),
     ...(trace.mcpCalls ?? []).map(
-      ({ connection, tool, riskClass, status }) =>
-        `  MCP call: ${connection}/${tool} [${riskClass}] -> ${status}`
+      ({ connection, tool, callClass, status }) =>
+        `  MCP call: ${connection}/${tool} [${callClass ?? "no class"}] -> ${status}`
     ),
     ...(trace.steps ?? []).flatMap(({ step, toolCalls }) => [
       `  Step ${step}: ${toolCalls.length === 0 ? "no tool call" : `${toolCalls.length} tool call(s)`}`,

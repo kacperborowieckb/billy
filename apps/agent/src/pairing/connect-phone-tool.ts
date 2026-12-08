@@ -26,7 +26,7 @@ export const connectPhoneTool = (
       description:
         "Offer the Owner a Connect your phone button, which pairs the Billy app on an iPhone with this chat. It changes nothing. Code sends the button after your reply. The page that it opens shows a QR code and a link for the app. Without a successful call of this tool in this Turn, no button comes, so call it each time the Owner asks to connect a phone, also after an earlier button. Never write a link or a code yourself. After the call, tell the Owner to tap the button.",
       inputSchema: NoToolInput,
-      riskClass: "read",
+      callClass: "Read",
       failureMessage: "The Connect your phone button could not be prepared.",
       work: () =>
         pairingButtons.request(eventId).pipe(

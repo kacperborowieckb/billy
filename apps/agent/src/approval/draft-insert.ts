@@ -14,11 +14,11 @@ import type { ApprovalOrigin } from "./approval-origin.ts";
 import { reminderInstantOf } from "./approval-reminder.ts";
 import { encodeAnswerLabels } from "./approval-summary.ts";
 import type { AnswerLabels } from "./approval-summary.ts";
+import type { CallClass } from "./call-class.ts";
 import { isCheckInCard } from "./check-in-card.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { encodeProposalOffer } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
-import type { RiskClass } from "./risk-class.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
@@ -39,7 +39,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly toolName: string;
   readonly frozenInput: unknown;
   readonly summary: string;
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly shortLine?: string | undefined;
   readonly ownerSummary?: string | undefined;
   readonly ownerDetails?: string | undefined;
@@ -124,7 +124,7 @@ const kindColumnsOf = (request: DraftRequest) => {
         : encodeAnswerLabels(request.answerLabels),
     expectedFingerprint: request.expectedFingerprint ?? null,
     targetFingerprint: request.targetFingerprint ?? null,
-    riskClass: request.riskClass,
+    callClass: request.callClass,
   } as const;
 };
 

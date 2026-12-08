@@ -1,6 +1,6 @@
 import { Context, Effect, Layer } from "effect";
 
-import type { RiskClass } from "../approval/risk-class.ts";
+import type { CallClass } from "../approval/call-class.ts";
 import type { UntappedPath } from "../approval/tool-gate.ts";
 import type { ReviewAnswer } from "../auto-review/reviewer.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
@@ -74,7 +74,7 @@ interface FrictionFields {
   readonly eventId: string;
   readonly tool: string;
   readonly connection: string;
-  readonly riskClass: RiskClass | undefined;
+  readonly callClass: CallClass | undefined;
 }
 
 export interface ApprovalAnswerMetric extends FrictionFields {
@@ -101,19 +101,19 @@ export type FrictionMetric =
   | UntappedCallMetric
   | DeniedCallMetric;
 
-export interface ReceiptItemMetric extends Omit<FrictionFields, "riskClass"> {
+export interface ReceiptItemMetric extends Omit<FrictionFields, "callClass"> {
   readonly kind: "receipt_item";
   readonly result: (typeof receiptCases)[number];
 }
 
-export interface UndoMetric extends Omit<FrictionFields, "riskClass"> {
+export interface UndoMetric extends Omit<FrictionFields, "callClass"> {
   readonly kind: "undo";
   readonly result: "undone";
 }
 
 export interface StyleWriterRunMetric extends Omit<
   FrictionFields,
-  "riskClass"
+  "callClass"
 > {
   readonly kind: "style_writer_run";
   readonly result: "saved" | "no_change" | StyleNotSavedCause;
@@ -121,7 +121,7 @@ export interface StyleWriterRunMetric extends Omit<
 
 export interface FollowUpFocusReviewMetric extends Omit<
   FrictionFields,
-  "riskClass"
+  "callClass"
 > {
   readonly kind: "follow_up_focus_review";
   readonly result: ReviewAnswer["answer"] | ReviewFallback;
@@ -244,7 +244,7 @@ const trustDataPointOf = (point: TrustPoint): AnalyticsEngineDataPoint => ({
     point.tool,
     point.eventId,
     point.connection,
-    point.riskClass ?? "",
+    point.callClass ?? "",
   ],
   ...(point.callCount === undefined ? {} : { doubles: [point.callCount] }),
 });
@@ -306,7 +306,7 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
     metric.kind === "undo" ||
     metric.kind === "style_writer_run" ||
     metric.kind === "follow_up_focus_review"
-    ? trustDataPointOf({ ...metric, path: "", riskClass: undefined })
+    ? trustDataPointOf({ ...metric, path: "", callClass: undefined })
     : turnLevelDataPointOf(metric);
 };
 

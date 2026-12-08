@@ -7,6 +7,7 @@ import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { inputFormOf } from "./action-form.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
+import { changesNothing } from "./call-class.ts";
 import {
   DifferentChoiceNamesSchema,
   OneAlphabetPerWordNameSchema,
@@ -196,8 +197,8 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
   const input = yield* tool
     .actionInputOf(decodedInput)
     .pipe(Effect.mapError(({ message }) => refusedWith(notMade(message))));
-  const riskClass = tool.riskClassOf(input);
-  if (riskClass === "read" || riskClass === "blocked") {
+  const callClass = tool.callClassOf(input);
+  if (changesNothing(tool, input) || callClass === "Blocked") {
     return yield* refusedWith(unchangingActionRefusal);
   }
   const {
@@ -226,7 +227,7 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
       ...(ownerSummary === undefined ? {} : { ownerSummary }),
       ...(expectedFingerprint === undefined ? {} : { expectedFingerprint }),
       ...(targetFingerprint === undefined ? {} : { targetFingerprint }),
-      riskClass,
+      callClass,
       quick:
         tool.isUndoable(input) &&
         tool.hasExternalEffect !== true &&

@@ -120,7 +120,7 @@ export const TraceSkeletonSchema = Schema.Struct({
       Schema.Struct({
         connection: Schema.String,
         tool: Schema.String,
-        riskClass: Schema.String,
+        callClass: Schema.optionalKey(Schema.Literals(callClasses)),
         status: Schema.String,
       })
     )

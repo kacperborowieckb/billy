@@ -28,7 +28,7 @@ const tools = {
   change_word: agentTool({
     description: "Change a word",
     inputSchema: z.object({ word: z.string() }),
-    riskClass: "change",
+    callClass: "Undoable",
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: (input) =>
       isInput(input) ? { words: "change to a Note" } : undefined,
@@ -38,7 +38,7 @@ const tools = {
   change_all_words: agentTool({
     description: "Change all words",
     inputSchema: z.object({ word: z.string() }),
-    riskClass: "change",
+    callClass: "Undoable",
     approvalSummary: { isInput, of: ({ word }) => Effect.succeed(word) },
     changeOf: () => ({ words: "change to a Note" }),
     execute: () => Effect.succeed(null),
@@ -46,7 +46,7 @@ const tools = {
   call_service: agentTool({
     description: "Call a service",
     inputSchema: z.object({ connection: z.string(), tool: z.string() }),
-    riskClass: "change",
+    callClass: "Undoable",
     approvalSummary: {
       isInput: isCall,
       of: ({ tool }) => Effect.succeed(tool),
@@ -63,7 +63,7 @@ const tools = {
   read_word: agentTool({
     description: "Read a word",
     inputSchema: z.object({ word: z.string() }),
-    riskClass: "read",
+    callClass: "Read",
     execute: () => Effect.succeed(null),
   }),
 };

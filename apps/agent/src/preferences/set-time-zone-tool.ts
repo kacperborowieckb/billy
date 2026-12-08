@@ -78,7 +78,7 @@ export const setTimeZoneTool = (
     { eventId, progress, redactor },
     {
       name: setTimeZoneToolName,
-      riskClass: "change",
+      callClass: "Undoable",
       change: changing("change to the time zone"),
       undoable: () => true,
       fixTarget: { keyOf: () => "time_zone", isMiss: () => false },

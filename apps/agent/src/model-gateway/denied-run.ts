@@ -1,12 +1,12 @@
 import type { Effect } from "effect";
 
-import type { RiskClass } from "../approval/risk-class.ts";
+import type { CallClass } from "../approval/call-class.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
 
 export interface DeniedRun {
   readonly toolCallId: string;
   readonly input: unknown;
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly code: DenyCode;
 }
 

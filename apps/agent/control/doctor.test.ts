@@ -344,7 +344,7 @@ describe("doctor Approval taps", () => {
         ]),
         tapsRow(later, "owner-2", ["untapped_call", "ran", "auto_review", "3"]),
         tapsRow(later, "owner-1", ["approval_answer", "rejected", "button", 1]),
-        tapsRow(later, "owner-1", ["untapped_call", "ran", "risk_class", 40]),
+        tapsRow(later, "owner-1", ["untapped_call", "ran", "call_class", 40]),
         tapsRow(later, "owner-1", ["approval_answer", "expired", "expiry", 4]),
         tapsRow(later, "owner-1", [
           "approval_answer",
@@ -367,7 +367,7 @@ describe("doctor Approval taps", () => {
         "Approval taps, Receipt items, undos, and denied calls (Operator metric, per Owner and week from Monday 00:00 UTC, last 4 weeks)",
         "  week of 2026-11-30, Owner owner-1: 6 Approval taps, 83.3% approved",
         "    approval_answer: approved by button 5, expired by expiry 4, rejected by button 1",
-        "    untapped_call: ran by risk_class 40",
+        "    untapped_call: ran by call_class 40",
         "    denied_call: denied by blocked_tool 3",
         "    receipt_item: done 7, saved 2, undone 1",
         "    undo: undone 1",

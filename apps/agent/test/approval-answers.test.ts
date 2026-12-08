@@ -110,7 +110,7 @@ const storedAsRowsFromBeforeTheBatch = async (ownerId: string) =>
           toolName: string;
           frozenInput: unknown;
           summary: string;
-          riskClass?: string;
+          callClass?: string;
         }[];
       }[];
     };
@@ -120,7 +120,7 @@ const storedAsRowsFromBeforeTheBatch = async (ownerId: string) =>
     );
     for (const [index, action] of (choices[0]?.actions ?? []).entries()) {
       state.storage.sql.exec(
-        "INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, channel_message_id, origin, risk_class) VALUES (?, 'approval', ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
+        "INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, channel_message_id, origin, call_class) VALUES (?, 'approval', ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
         `${batch.pending_approval_id.slice(0, 11)}${index}`,
         batch.position + index,
         batch.turn_event_id,
@@ -133,7 +133,7 @@ const storedAsRowsFromBeforeTheBatch = async (ownerId: string) =>
         batch.expires_at,
         batch.channel_message_id,
         batch.origin,
-        action.riskClass ?? null
+        action.callClass ?? null
       );
     }
   });

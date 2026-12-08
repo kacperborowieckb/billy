@@ -8,32 +8,25 @@ import type {
   InputShortLine,
   ShownLineDefinitions,
 } from "../approval/approval-summary.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
-import { fingerprintOfOptionalState } from "../approval/target-fingerprint.ts";
+import type { OwnerTap } from "../approval/call-class.ts";
 import {
   agentTool,
   effectInputSchema,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
-import type {
-  AgentTool,
-  ToolApproval,
-  ToolCall,
-} from "../model-gateway/agent-tool.ts";
+import type { AgentTool, ToolCall } from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
-import type { TargetLabel } from "../receipt/target-label.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
   ChangeResult,
-  DeclaredChange,
   DoneItem,
   FixTarget,
   SavedItem,
   UndoneItem,
 } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
-import { recordedCallClassOf } from "./recorded-call-class.ts";
-import type { RecordedCallClass } from "./recorded-call-class.ts";
+import { approvalOf, ownerTapDeclarationsOf } from "./recorded-approval.ts";
+import type { RecordedToolApproval } from "./recorded-approval.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
 import type { RecordedWriteDeclarations } from "./recorded-input-checks.ts";
 import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
@@ -57,44 +50,15 @@ export interface RecordedToolServices {
   readonly redactor: Redactor["Service"];
 }
 
-export type RecordedToolApproval<Input, Output, Failure, Target> =
-  | {
-      readonly riskClass: "read";
-      readonly riskClassOfInput?: undefined;
-      readonly resolve?: undefined;
-      readonly approvalSummary?: undefined;
-      readonly actionSummary?: undefined;
-      readonly targetState?: undefined;
-      readonly targetLabel?: undefined;
-      readonly change?: undefined;
-      readonly work: (
-        input: Input,
-        call: WorkCall
-      ) => Effect.Effect<Output, Failure>;
-    }
-  | {
-      readonly riskClass: RiskClass;
-      readonly riskClassOfInput?: (input: Input) => RiskClass;
-      readonly resolve: (input: Input) => Effect.Effect<Target, ToolFailed>;
-      readonly approvalSummary: (target: Target) => string;
-      readonly actionSummary?: (target: Target) => string;
-      readonly targetState?: (target: Target) => JSONValue | undefined;
-      readonly targetLabel?: (target: Target) => TargetLabel;
-      readonly change: DeclaredChange<Input>;
-      readonly work: (
-        target: Target,
-        call: WorkCall
-      ) => Effect.Effect<Output, Failure>;
-    };
-
 export type RecordedToolDefinition<
   Input extends JSONValue,
   Output extends JSONValue,
   Failure,
   Target = Input,
 > = RecordedToolApproval<Input, Output, Failure, Target> &
-  RecordedCallClass<Input> &
   RecordedWriteDeclarations<Input> & {
+    readonly ownerTap?: OwnerTap;
+    readonly ownerTapOfInput?: (input: Input) => OwnerTap | undefined;
     readonly name: string;
     readonly description: string;
     readonly inputSchema: Schema.Codec<Input, unknown>;
@@ -175,52 +139,6 @@ const toolFailedFrom =
       )
     );
 
-const approvalOf = <
-  Input extends JSONValue,
-  Output extends JSONValue,
-  Failure,
-  Target,
->(
-  definition: RecordedToolApproval<Input, Output, Failure, Target> & {
-    readonly inputSchema: Schema.Codec<Input, unknown>;
-  }
-): ToolApproval<Input> => {
-  const isInput = Schema.is(definition.inputSchema);
-  if (definition.approvalSummary === undefined) {
-    return { riskClass: definition.riskClass };
-  }
-  const { resolve, approvalSummary, actionSummary, targetState } = definition;
-  const summaryOf = (textOf: (target: Target) => string) => ({
-    isInput,
-    of: (input: Input) => resolve(input).pipe(Effect.map(textOf)),
-  });
-  return {
-    riskClass: definition.riskClass,
-    ...(definition.riskClassOfInput === undefined
-      ? {}
-      : {
-          riskClassOfInput: { isInput, of: definition.riskClassOfInput },
-        }),
-    approvalSummary: summaryOf(approvalSummary),
-    ...(actionSummary === undefined
-      ? {}
-      : { actionSummary: summaryOf(actionSummary) }),
-    ...(targetState === undefined
-      ? {}
-      : {
-          targetFingerprint: {
-            isInput,
-            of: (input: Input) =>
-              resolve(input).pipe(
-                Effect.flatMap((target) =>
-                  fingerprintOfOptionalState(targetState(target))
-                )
-              ),
-          },
-        }),
-  };
-};
-
 const shownLineDefinitionsOf = <Input extends JSONValue>({
   inputSchema,
   ownerSummaryOf,
@@ -269,7 +187,7 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
-    ...recordedCallClassOf(definition),
+    ...ownerTapDeclarationsOf(definition),
     ...(definition.change === undefined
       ? {}
       : {

@@ -51,7 +51,7 @@ export const setIdentityPresetTool = (
     { eventId, progress, redactor },
     {
       name: setIdentityPresetToolName,
-      riskClass: "change",
+      callClass: "Undoable",
       undoable: () => true,
       resolve: ({ preset }) => Effect.succeed(preset),
       change: changing("change to the Identity Preset"),

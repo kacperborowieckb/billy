@@ -1,9 +1,8 @@
 import { Schema } from "effect";
 
-import { riskClasses } from "../approval/risk-class.ts";
 import { timeFormats } from "../bounded-value.ts";
 import { mcpAlwaysAskFields } from "./mcp-always-ask.ts";
-import { mcpAnnotationRiskClasses } from "./mcp-annotation-risk-class.ts";
+import { mcpAnnotationKinds, mcpToolKinds } from "./mcp-annotation-kind.ts";
 import { McpApprovalReadSchema } from "./mcp-approval-read.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import {
@@ -15,7 +14,7 @@ import {
   McpPinnedDefinitionSchema,
   mcpInverseProblemsOf,
 } from "./mcp-inverse.ts";
-import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
+import { McpSelectedKindSchema } from "./mcp-selected-kind.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
   parsedSummaryPlaceholder,
@@ -87,15 +86,15 @@ const McpFingerprintSchema = Schema.String.pipe(
 );
 
 const McpDraftedToolSchema = Schema.Struct({
-  annotationRiskClass: Schema.Literals(mcpAnnotationRiskClasses),
+  annotationKind: Schema.Literals(mcpAnnotationKinds),
   fingerprint: McpFingerprintSchema,
   absent: Schema.optionalKey(Schema.Literal(true)),
 });
 
 const McpCatalogToolSchema = Schema.Struct({
   name: McpToolNameSchema,
-  riskClass: Schema.optionalKey(Schema.Literals(riskClasses)),
-  riskClassBySelection: Schema.optionalKey(McpSelectedRiskClassSchema),
+  kind: Schema.optionalKey(Schema.Literals(mcpToolKinds)),
+  kindBySelection: Schema.optionalKey(McpSelectedKindSchema),
   ...mcpAlwaysAskFields,
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
@@ -316,7 +315,7 @@ const approvalReadProblemsOf = (
     return [];
   }
   const read = tools.find((tool) => tool.name === approvalRead.readTool);
-  return read?.riskClass === "read" && read.fingerprint !== undefined
+  return read?.kind === "read" && read.fingerprint !== undefined
     ? []
     : [
         `${catalogId} declares an approval read for ${name} with ${approvalRead.readTool}, which is not a pinned read tool`,
@@ -364,7 +363,7 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
           `${catalogId} declares time arguments for ${tool.name}, which has no pin`
         );
       }
-      if (tool.resultIds !== undefined && tool.riskClass !== "read") {
+      if (tool.resultIds !== undefined && tool.kind !== "read") {
         problems.push(
           `${catalogId} declares result ids for ${tool.name}, which is not a read tool`
         );

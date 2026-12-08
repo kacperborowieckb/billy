@@ -1,11 +1,10 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   gateDecisionOf,
   ownerTurnOnlyReason,
-  writeClassOf,
 } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode } from "../src/approval/tool-gate.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -18,10 +17,6 @@ import {
   forgetPreviewTool,
   forgetPreviewToolName,
 } from "../src/forget/forget-preview-tool.ts";
-import {
-  agentTool,
-  effectInputSchema,
-} from "../src/model-gateway/agent-tool.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
@@ -134,7 +129,7 @@ const approvalsOf = (ownerId: string) =>
     summary: string | null;
     owner_summary: string | null;
     frozen_input: string | null;
-    risk_class: string | null;
+    call_class: string | null;
     created_at: string;
     expires_at: string;
     turn_event_id: string;
@@ -221,7 +216,7 @@ describe("the Forget Plan", () => {
         `INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('system', 'reply', 'shared', 'notes: ${falcon}', '2026-12-04T10:00:00.000Z')`,
         "INSERT INTO turn_traces (sequence, owner_id, recorded_at, event_id, result, record) VALUES (900, 'owner', '2026-12-04T10:00:00.000Z', 'turn-parts', 'model_replied', '{}')",
         "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) VALUES (900, 'system', 'reply', 'shared')",
-        `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, risk_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}"}', 's', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'change')`,
+        `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}"}', 's', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable')`,
         conversationRow("turn-approval", "copy of open-approval"),
       ]);
 
@@ -325,7 +320,7 @@ describe("the Forget Plan", () => {
   });
 
   describe("the Pending Approval", () => {
-    it("is a forget_plan with the Risk Class needsApproval, a frozen hash, and an expiry of 10 minutes", async () => {
+    it("is a forget_plan with the call class AlwaysAsk, a frozen hash, and an expiry of 10 minutes", async () => {
       const ownerId = await addOwner(200_005);
       await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
       const falcon = await noteIdOf(ownerId, "Project Falcon budget is 40k");
@@ -337,7 +332,7 @@ describe("the Forget Plan", () => {
       expect(approval?.kind).toBe("forget_plan");
       expect(approval?.state).toBe("draft");
       expect(approval?.tool_name).toBe(forgetExecuteToolName);
-      expect(approval?.risk_class).toBe("needsApproval");
+      expect(approval?.call_class).toBe("AlwaysAsk");
       expect(JSON.parse(approval?.frozen_input ?? "{}")).toEqual({
         forgetId: plan?.forget_id,
         planHash: plan?.plan_hash,
@@ -524,38 +519,10 @@ describe("the Forget Plan", () => {
       }
     });
 
-    it("is the write class forget_plan and never undoable", () => {
-      expect(writeClassOf(previewTool, {})).toBe("forget_plan");
+    it("is AlwaysAsk, takes the Owner tap on the card that its run makes, and is never undoable", () => {
+      expect(previewTool.callClassOf({})).toBe("AlwaysAsk");
+      expect(previewTool.ownerTapOf({})).toBe("InTheRun");
       expect(previewTool.isUndoable({})).toBe(false);
-    });
-
-    it("always asks the Owner for a change of the class forget_plan, so the reviewer never allows it", () => {
-      const NoInput = Schema.Struct({});
-      const changing = {
-        ...agentTool({
-          description: "test",
-          inputSchema: effectInputSchema(NoInput),
-          riskClass: "change",
-          undoable: { isInput: Schema.is(NoInput), holds: () => true },
-          approvalSummary: {
-            isInput: Schema.is(NoInput),
-            of: () => Effect.succeed("test"),
-          },
-          execute: () => Effect.die("not run"),
-        }),
-        writesForgetPlan: true as const,
-      };
-      for (const trustLevel of ["owner", "untrusted"] as const) {
-        expect(
-          gateDecisionOf({
-            tool: changing,
-            input: {},
-            trustLevel,
-            sourceConnections: [],
-            approvalMode: "AskOwner",
-          })
-        ).toEqual({ _tag: "AskOwner" });
-      }
     });
 
     const ownerBurst = [

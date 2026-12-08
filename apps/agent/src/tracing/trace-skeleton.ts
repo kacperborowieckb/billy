@@ -45,7 +45,7 @@ export interface TraceSkeletonContext {
 export interface RecordedMcpCall {
   readonly connection: string;
   readonly tool: string;
-  readonly riskClass: string;
+  readonly callClass?: CallClass;
   readonly status: string;
 }
 

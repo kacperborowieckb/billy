@@ -1,7 +1,6 @@
 import type { ModelMessage } from "ai";
 import { Option, Schema } from "effect";
 
-import { callClassOf } from "../approval/call-class-of.ts";
 import type { ReviewRecord } from "../auto-review/review-record.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -95,8 +94,7 @@ const tracedCallClassOf = (
   return tool === undefined
     ? {}
     : {
-        callClass: callClassOf(
-          tool,
+        callClass: tool.callClassOf(
           Option.getOrUndefined(decodeToolInput(input))
         ),
       };

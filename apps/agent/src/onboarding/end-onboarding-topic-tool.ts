@@ -50,7 +50,7 @@ export const endOnboardingTopicTool = (
       description:
         "Mark one onboarding topic as finished, so that you never ask about it again. Call it after you saved the answers of the Owner (outcome answered), or when the Owner declines the topic (outcome skipped). Call it once for each topic. It saves nothing else.",
       inputSchema: EndOnboardingTopicInputSchema,
-      riskClass: "read",
+      callClass: "Read",
       resolve: (input) => Effect.succeed(input),
       change: changingNothing,
       approvalSummary: ({ topic }) => `End the onboarding topic ${topic}`,

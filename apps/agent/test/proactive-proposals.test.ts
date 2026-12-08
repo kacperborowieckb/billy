@@ -244,7 +244,7 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
       fire: fireBrief,
     },
     {
-      name: "the Brief, a needsApproval call",
+      name: "the Brief, a destructive call",
       userId: 100_325,
       call: createPage("Plan"),
       fire: fireBrief,
