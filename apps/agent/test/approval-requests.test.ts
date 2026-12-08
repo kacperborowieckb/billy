@@ -390,7 +390,7 @@ describe("Approval for a forwarded message", () => {
     expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
   });
 
-  it("asks for Approval when a new Note from a forwarded message links an existing Note", async () => {
+  it("keeps a linked Note from a forwarded message with no Approval and marks it", async () => {
     const ownerId = await ownerInWarsaw(9112);
     scriptModel([
       { callTool: captureNoteToolName, input: { text: "buy milk" } },
@@ -410,19 +410,19 @@ describe("Approval for a forwarded message", () => {
           linkedNoteIds: [owned?.note_id],
         },
       },
-      { say: "Waiting for you." },
+      { say: "Kept." },
     ]);
 
     await forward(9112);
-    await waitForSends(3);
-    await waitForPendingApprovals(ownerId, 1);
+    await waitForSends(2);
 
-    expect(await countOf(ownerId, "notes")).toBe(1);
-    const [approval] = await pendingApprovalsOf(ownerId);
-    expect(approval).toMatchObject({
-      tool_name: captureNoteToolName,
-      summary: `Keep Note "${forwardedInvitation}", link to Note "buy milk"`,
-    });
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT trust_level FROM notes WHERE note_id IN (SELECT from_note_id FROM note_links UNION SELECT to_note_id FROM note_links) ORDER BY trust_level"
+      )
+    ).toEqual([{ trust_level: "owner" }, { trust_level: "untrusted" }]);
+    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
   });
 
   it("refuses stay_silent and react in a Turn with drafts", async () => {

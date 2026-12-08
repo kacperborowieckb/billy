@@ -6,6 +6,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes } from "../personal-agent/storage-schema.ts";
 import { makeNoteLinks, uniqueNoteIds } from "./note-links.ts";
+import { makeNoteRemovals } from "./note-removals.ts";
 import { makeNoteRestores } from "./note-restores.ts";
 import { toNote } from "./note-row.ts";
 import { hashOfNoteText } from "./note-text-hash.ts";
@@ -93,6 +94,8 @@ const makeNotes = (ownerId: OwnerId) =>
     const { update } = yield* makeNoteUpdates(ownerId);
     const { isUnchangedSinceEdit, restoreIfUnchanged } =
       yield* makeNoteRestores(ownerId);
+    const { captureStateOf, isUnchangedSinceCapture, removeIfUnchanged } =
+      yield* makeNoteRemovals(ownerId);
 
     const journalCapture = (eventId: string, noteId: string) =>
       Effect.gen(function* journalCaptureEffect() {
@@ -270,6 +273,9 @@ const makeNotes = (ownerId: OwnerId) =>
       update,
       isUnchangedSinceEdit,
       restoreIfUnchanged,
+      captureStateOf,
+      isUnchangedSinceCapture,
+      removeIfUnchanged,
       byIds,
       closeOpenLoop,
       reopenOpenLoop,

@@ -71,6 +71,7 @@ export const noteChanges = [
   "links",
   "text_and_links",
   "restored",
+  "removed",
 ] as const;
 
 export const openLoopStates = ["open", "closed"] as const;

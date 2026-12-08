@@ -193,6 +193,8 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Undone: Schedule put back" | `ScheduleChanged` |
 | The time zone (`set_time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
+| A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Undone: Note removed" | `NoteUpdated` with the change `removed` |
+| A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Undone: Log removed", "Undone: Correction removed", "Undone: Entry put back", "Undone: Log back to draft" | None |
 | A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
 | An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Undone: Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
@@ -217,6 +219,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 - When code keeps the Receipt of a Turn, it marks as listed the inverses of the changes that the finished steps hold, and it unmarks the other inverses of that Turn. It keeps the listing in the same transaction.
 - A change that the steps hold is a `done` or `saved` change of any scope. The scope of the Receipt decides only which lines the Owner gets, not which changes can be undone.
+- A call that a tap ran (a Choice of a Proposal, or an Approve) is listed when it ran and stored an inverse. Its inverse is kept with the Turn that drafted the call. So `confirm`, which only a tap runs, can be undone.
 - So a change that ran with no review (an Owner message Turn, or an `allow` of Auto-review) has no Receipt line, but it is undoable in words like a change with a line. An Owner expects "undo that" to work right after any change, also one that they asked for.
 - The listed line names only the kind of the change, for example "Done: 1 change to Quiet Hours", and no label. The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
 - The listed line of a `saved` change is its `saved` line without the label. Code joins the lines of one `learn_style` call with "; ".
@@ -249,6 +252,8 @@ Code refuses, with a reason for the model, and changes nothing:
   - A Schedule changed when it is no longer in the state that the change left, when its `changedAt` time is not the stored one, or when its next due time has passed. So a Schedule that fired is refused.
   - A changed Schedule is also refused when its Action, due time, or repeat rule is not the one that the change left, or when it was a one-time Schedule whose earlier due time has passed.
   - The time zone is a stored value. A later change of a moved Schedule does not refuse the undo of the time zone.
+  - A new Note changed when its text, Trust Level, Open Loop, `lastCheckedAt` time, or set of links is not the stored one, when the Note is gone, or when an active Schedule is about it. So the Owner cancels a Reminder of the Note before the undo of the Note.
+  - A Routine entry changed when the entry, its revisions, or its Check-in answers are not the ones that the change left. A deleted entry also refuses the undo when its Routine is gone or another answer took its Check-in slot.
   - An added Profile fact changed when the entry is gone. A removed fact changed when the Profile has a fact with the same text again.
   - An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too.
   - An edited Note changed when its text, Trust Level, Open Loop, or `lastCheckedAt` time is not the one that the edit left, when a link that the edit added is gone or has another link date, or when a link that the edit removed is back. So a later edit of the Note refuses the undo. Edits in the same clock tick have the same times, so then only a difference in these fields or links refuses it.
@@ -267,6 +272,8 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 - The undo of a service write sends one call to the service outside the database (for a repeat after a reset, see [mcp-connections.md](mcp-connections.md#known-limits)), and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
 - For a local change, the check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - A `RestoreNote` puts back the text, the Trust Level, and the Open Loop, and removes an Open Loop that the edit made on a Note with none. It removes the links that the edit added and adds the links that the edit removed, with their earlier link dates.
+- A `RemoveNote` deletes the Note with its Open Loop and links. A cancelled or completed Schedule that was about the Note stays, with no Note.
+- A `RestoreEntries` puts back each entry with its revisions and Check-in answers, or removes an entry that the change added.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of a changed repeating Schedule uses its earlier due time, or the next occurrence of the earlier rule when that time has passed.
@@ -320,6 +327,8 @@ Rules of the field:
 
 ## Known limits
 
+- The undo of an unlink fails, and changes nothing, when the undo of its capture removed the other Note first.
+- The undo of a new Note is refused after a later write to the Note, also when an undo of that write put the Note back, because the `lastCheckedAt` time differs.
 - An undo in words does not edit the message of the line. A later tap on its button says "This is already undone" and edits the message then.
 - A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.

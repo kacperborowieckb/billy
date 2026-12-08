@@ -287,7 +287,7 @@ const cases: readonly ActionCase[] = [
     seed: [],
     input: () => ({ text: "buy milk" }),
     line: 'Keep Note "buy milk"',
-    undoable: false,
+    undoable: true,
     data: notes,
     changedTo: [["buy milk"]],
   },

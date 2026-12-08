@@ -3,6 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { mcpTargetLabelOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import { routineIdsOfEntryChanges } from "../routine/entry-state.ts";
 import { actionOfColumns } from "../schedule/schedule-action.ts";
 import type { ScheduleFields } from "../schedule/schedule-edits.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
@@ -69,6 +70,21 @@ const routineLabelOfId = ({ routines }: UndoLabelServices, routineId: string) =>
       )
     );
 
+const routineLabelsOfIds = (
+  services: UndoLabelServices,
+  routineIds: readonly string[]
+) =>
+  Effect.forEach(routineIds, (routineId) =>
+    services.routines.byId(routineId)
+  ).pipe(
+    Effect.map((stored) => {
+      const names = stored.flatMap((routine) =>
+        Option.isSome(routine) ? [routine.value.name] : []
+      );
+      return names.length === 0 ? undefined : `log in ${targetTitles(names)}`;
+    })
+  );
+
 const decodeMutes = Schema.decodeUnknownOption(
   Schema.fromJsonString(ProactiveMutesSchema)
 );
@@ -131,6 +147,15 @@ const labelOfInverse = (
     }
     case "RestoreNote": {
       return Effect.succeed(targetTitle(inverse.earlier.text));
+    }
+    case "RemoveNote": {
+      return Effect.succeed(targetTitle(inverse.after.text));
+    }
+    case "RestoreEntries": {
+      return routineLabelsOfIds(
+        services,
+        routineIdsOfEntryChanges(inverse.changes)
+      );
     }
     case "RestorePreference": {
       return inverse.key === "muted_proactive_messages"

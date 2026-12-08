@@ -1,4 +1,4 @@
-import type { ModelMessage, ToolCallPart } from "ai";
+import type { JSONValue, ModelMessage, ToolCallPart } from "ai";
 import { Option, Schema } from "effect";
 
 import { countOf } from "../approval/approval-summary.ts";
@@ -284,12 +284,11 @@ export const receiptItemsOf = (
   scope: ReceiptScope
 ) => labelledItemsOf({ tools, steps, scope });
 
-export const undoableCallsOf = (
-  tools: AgentTools,
-  steps: readonly ModelMessage[]
+const listedCallsOf = (
+  items: readonly ReceiptItem[]
 ): readonly ListedCall[] => {
   const linesOf = new Map<string, string[]>();
-  for (const item of receiptItemsOf(tools, steps, everyChange)) {
+  for (const item of items) {
     if (
       item.callId !== undefined &&
       (item.case === "done" || item.case === "saved")
@@ -305,6 +304,23 @@ export const undoableCallsOf = (
     ownerLine: ownerLines.join("; "),
   }));
 };
+
+export const undoableCallsOf = (
+  tools: AgentTools,
+  steps: readonly ModelMessage[]
+) => listedCallsOf(receiptItemsOf(tools, steps, everyChange));
+
+export const undoableCallsOfApproved = (
+  tools: AgentTools,
+  call: ToolCallPart,
+  output: JSONValue
+) =>
+  listedCallsOf(
+    itemsOfCall(tools, call, {
+      label: {},
+      output: { type: "json", value: output },
+    })
+  );
 
 const otherItemsLine = (count: number) =>
   `And ${countOf(count, "more change", "more changes")}, not listed here`;

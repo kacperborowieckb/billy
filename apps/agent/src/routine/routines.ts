@@ -9,6 +9,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { makeCheckInAnswers } from "./check-in-answers.ts";
+import { makeEntryRestores } from "./entry-restores.ts";
 import { makeRoutineChanges } from "./routine-changes.ts";
 import { makeRoutineDays } from "./routine-days.ts";
 import {
@@ -403,6 +404,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     ...makeSeriesEntries(database),
     ...answers,
     ...entries,
+    ...makeEntryRestores(database),
     ...metrics,
     ...days,
   };

@@ -199,7 +199,19 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .where(eq(receiptUndos.sequence, sequence));
   });
 
+  const list = (eventId: string, { callId, ownerLine }: ListedCall) =>
+    database
+      .update(receiptUndos)
+      .set({ listed: true, ownerLine })
+      .where(
+        and(
+          eq(receiptUndos.eventId, eventId),
+          eq(receiptUndos.toolCallId, callId)
+        )
+      );
+
   return {
+    list,
     record,
     undoablePage,
     undoableOfReplyTo,

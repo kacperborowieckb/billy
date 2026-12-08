@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
@@ -40,6 +41,7 @@ interface Seeded {
   readonly noteId: string;
   readonly scheduleId: string;
   readonly routineId: string;
+  readonly entryId: string;
 }
 
 interface UndoableCall {
@@ -116,6 +118,33 @@ const undoableCalls: readonly UndoableCall[] = [
     }),
   },
   {
+    name: "a new Note",
+    inverse: "RemoveNote",
+    call: ({ noteId }) => ({
+      tool: captureNoteToolName,
+      input: { text: "Buy milk", linkedNoteIds: [noteId] },
+    }),
+  },
+  {
+    name: "a Routine log",
+    inverse: "RestoreEntries",
+    call: ({ routineId }) =>
+      routineCall("log", {
+        entries: [{ routineId, values: { done: true } }],
+      }),
+  },
+  {
+    name: "a corrected entry",
+    inverse: "RestoreEntries",
+    call: ({ entryId }) =>
+      routineCall("correct", { entryId, values: { done: false } }),
+  },
+  {
+    name: "a deleted entry",
+    inverse: "RestoreEntries",
+    call: ({ entryId }) => routineCall("delete_entry", { entryId }),
+  },
+  {
     name: "Quiet Hours",
     inverse: "RestorePreference",
     call: () => ({
@@ -181,6 +210,9 @@ const changedTables = [
   "owner_preferences",
   "routines",
   "profile_entries",
+  "note_links",
+  "tracker_entries",
+  "entry_revisions",
 ] as const;
 
 const storedRecordsOf = (ownerId: string) =>
@@ -221,12 +253,32 @@ const seededOwner = async (userId: number): Promise<Seeded> => {
   ]);
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "read daily" }));
   await idleInbox(ownerId);
+  const routineId = await routineIdNamed(ownerId, "Reading");
+  scriptModel([
+    {
+      callTools: [
+        routineCall("log", {
+          entries: [{ routineId, values: { done: true } }],
+        }),
+      ],
+    },
+    { say: "Logged." },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "I read today" })
+  );
+  await idleInbox(ownerId);
   await sqlIn(ownerId, "DELETE FROM receipt_undos");
+  const [entry] = await sqlIn<{ entry_id: string }>(
+    ownerId,
+    "SELECT entry_id FROM tracker_entries"
+  );
   return {
     ownerId,
     noteId,
     scheduleId,
-    routineId: await routineIdNamed(ownerId, "Reading"),
+    routineId,
+    entryId: entry?.entry_id ?? "",
   };
 };
 

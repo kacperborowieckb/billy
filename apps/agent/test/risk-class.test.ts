@@ -499,6 +499,10 @@ describe("The gate by write class", () => {
         values: {},
       }),
       routineConfirm: classOf("change_routine", { op: "confirm", values: {} }),
+      linkedCapture: classOf("capture_note", {
+        text: "b",
+        linkedNoteIds: ["a"],
+      }),
     }).toEqual({
       close: "undoable_local",
       reminder: "undoable_local",
@@ -516,10 +520,11 @@ describe("The gate by write class", () => {
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",
       routine: "routine_change",
-      routineLog: "other_local",
+      routineLog: "undoable_local",
       routinePause: "routine_change",
       routineCorrection: "routine_change",
       routineConfirm: "routine_change",
+      linkedCapture: "undoable_local",
     });
   });
 });

@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
+import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
@@ -12,6 +13,8 @@ import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
+import { entryChangeKindOf } from "../routine/entry-state.ts";
+import type { EntryChange } from "../routine/entry-state.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
@@ -157,6 +160,30 @@ const noteWordsOf = (inverse: NoteInverse): ReversedChangeWords => {
   };
 };
 
+const entryWordsOf = (changes: readonly EntryChange[]): ReversedChangeWords => {
+  const entries = countedText(changes.length, "entry", "entries");
+  const kind = entryChangeKindOf(changes);
+  const words = {
+    logged: {
+      change: `A log added ${entries} to a Routine`,
+      undo: `remove the ${entries} that were logged`,
+    },
+    deleted: {
+      change: `A logged entry of a Routine was deleted`,
+      undo: "put the deleted entry back",
+    },
+    corrected: {
+      change: "A logged entry of a Routine was corrected",
+      undo: "put the entry back as it was before the correction",
+    },
+    confirmed: {
+      change: `A draft log of ${entries} was confirmed`,
+      undo: `make the ${entries} drafts again`,
+    },
+  }[kind];
+  return { tool: changeRoutineToolName, ...words };
+};
+
 export const reversedChangeWordsOf = (
   inverse: UndoInverse
 ): ReversedChangeWords => {
@@ -209,6 +236,16 @@ export const reversedChangeWordsOf = (
     }
     case "RestoreNote": {
       return noteWordsOf(inverse);
+    }
+    case "RemoveNote": {
+      return {
+        tool: captureNoteToolName,
+        change: "A new Note was kept",
+        undo: "remove the new Note with its links and its Open Loop",
+      };
+    }
+    case "RestoreEntries": {
+      return entryWordsOf(inverse.changes);
     }
     case "RestorePreference": {
       return preferenceWordsOf(inverse);
