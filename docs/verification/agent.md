@@ -190,7 +190,8 @@ Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 00
   - An Approval in an app Turn is a `BillyApprovals` item after the text item, with the same summary that Telegram shows for the same request. A press over the socket answers `PressStored` and `PressAnswered`, runs the call once, and the item and a new `ApprovalsEdited` item show "Approved, done", before the reply text.
   - One press sent twice makes one Inbox Event, and a second press with a new id answers "This was already answered"; the call runs once.
   - A press after expiry runs nothing, answers "This expired", and the item shows "Expired".
-  - A Telegram press on an Approval that the app showed, and an app press on an Approval that Telegram showed, run nothing and edit nothing.
+  - A Telegram card has a copy in the app. An app press on it runs the call once, both copies show "Approved in the app, done", and a later Telegram press answers "This was already answered". A Telegram press on an app card runs it and the status names Telegram. Two presses at once from two Channels give one run and one `ApprovalAnswered` Journal Entry. A Telegram Details press on an app card sends the file to Telegram.
+  - Control CLI proof for a Telegram card: start `pnpm control dev`, send a text that asks for Approval to its Telegram webhook, then run `pnpm control device chat --url http://localhost:8787 --owner <Owner Id> --message "hello from the app" --approve`. The app presses the copy, and the edit shows "in the app".
   - A Proposal with Choices shows its Choice labels, and a press on a Choice runs its action once and shows the selection.
   - A Details press answers the press; for an unknown Pending Approval it answers "This was already answered".
   - Recovery from a seeded state that a reset leaves (the Approval message is stored, and the Journal has `SendStarted` with no `ReplySent`) opens the Pending Approval with the item id and makes no model call.
