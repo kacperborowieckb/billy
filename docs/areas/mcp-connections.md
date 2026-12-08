@@ -425,7 +425,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - A Turn that becomes `untrusted` after a call, in the same model call, marks its own Server Question `untrusted` too.
 - The list of arguments that a command needs can go out of date. Then code refuses a call that the server would accept, until a deploy. A server that adds another confirmation argument needs a profile change.
 - `notion-update-sidebar-tabs` can remove tabs and shortcuts. It has no `deletion` mark, so a server that marks it not destructive makes it `change`. The draft shows that change.
-- The Owner Summary and the `server_question` column hold server text. A later Forget flow must delete them.
+- The Owner Summary and the `server_question` column of `pending_approvals` hold server text. A Forget redacts both in each Pending Approval of its plan ([storage-and-forget.md](storage-and-forget.md#the-forget-executor)). The MCP Hub stores neither.
 - The search provider sees each query, also one that an instruction made. AI Gateway logs of the Operator can keep the query. A Trace whose tail held a search has a tail that differs from what was sent, so a replay reports the tail as changed. No test calls a real provider.
 
 - The undo of a service write cannot see a later change of the item in the service. It removes a calendar event also after the Owner or a guest changed it.
