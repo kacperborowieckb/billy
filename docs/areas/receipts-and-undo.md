@@ -242,7 +242,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - Its call class is `Lasting`.
 - It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A tap on an Undo button runs it too. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
 - A Proposal cannot offer an undo as an action, because the Owner undoes in words ([proposals.md](proposals.md)).
-- Its Receipt: success gives the `undone` item. A failure of the call itself gives no line. Only a denial of the gate or a refusal of the reviewer gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
+- Its Receipt: success gives the `undone` item. A failure of the call itself gives no line. Only a denial of the gate gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
 
 ### Refusals
 
@@ -267,7 +267,7 @@ Code refuses, with a reason for the model, and changes nothing:
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it. The same holds for a changed Schedule that would become a Scheduled Task again.
 - A put back Profile fact would go over `maxProfileCharacters`. The reason says that code could not undo it.
 
-A refusal of the undo tool itself gives no Receipt line. A refusal of the reviewer or a denial of the gate gives a `not_done` line, as for each other change.
+A refusal of the undo tool itself gives no Receipt line. A denial of the gate gives a `not_done` line, as for each other change.
 
 ### The run of an undo
 
@@ -284,11 +284,10 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### An undo in words waits for the Owner
 
-An undo is not undoable itself, so its tool is `Lasting`. An undo in words waits for a tap in every Turn ([0102](../decisions/0102-gate-decides-by-value-source.md)). The Undo button of a Receipt line is the tap, so a press runs the undo at once.
+An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `BeforeEveryRun`, so an undo in words waits for a tap in every Turn and gets no review ([0102](../decisions/0102-gate-decides-by-value-source.md), [0105](../decisions/0105-auto-review-has-two-jobs.md)). The Undo button of a Receipt line is the tap, so a press runs the undo at once.
 
-- Auto-review reviews it like each other `Lasting` card, with the same request: the Owner's own messages and the planned call, with no description of the change ([approvals-and-trust.md](approvals-and-trust.md#auto-review)).
-- `ask` and a review that gave no answer make a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
-- `refuse` and a denial of the gate give no run and the line "Not done: 1 undo of a change".
+- An undo in words makes a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
+- A denial of the gate gives no run and the line "Not done: 1 undo of a change".
 - An undo does not add to the count of unasked changes.
 
 ### The words of the reversed change

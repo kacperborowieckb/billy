@@ -33,7 +33,7 @@ The class says what a call does. The **Owner tap** says when a call that changes
 
 | Owner tap | Which calls | What the gate does |
 | --- | --- | --- |
-| `BeforeEveryRun` | Each `AlwaysAsk` call that declares no other value, and a destructive call of a connected service ([mcp-connections.md](mcp-connections.md)), also when it is `Lasting` | Asks the Owner. Auto-review never sees it |
+| `BeforeEveryRun` | Each `AlwaysAsk` call that declares no other value, `undo_receipt_item` ([receipts-and-undo.md](receipts-and-undo.md)), and a destructive call of a connected service ([mcp-connections.md](mcp-connections.md)), also when it is `Lasting` | Asks the Owner. Auto-review never sees it |
 | `InTheRun` | `forget_preview` and `connect_mcp_server` | Runs. The run only makes the card or the button that the Owner taps. Code counts it as a call that changes nothing |
 | none | Each other call | Follows the rules of its class |
 
@@ -224,7 +224,7 @@ Auto-review is a reviewer model with two jobs and no other use ([0105](../decisi
 
 - **The Grant text job.** Before a live Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no review: the call does not get the Grant.
 - **The Lasting card job.** A `Lasting` call of rule 6.5 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call.
-- Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap, no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo by itself ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
+- Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap, no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo in words, which asks by its Owner tap ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
 
 ### What the reviewer reads
 

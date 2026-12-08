@@ -16,7 +16,7 @@ It supersedes in part:
 
 1. **The Grant text job.** Before a Grant covers a `Lasting` call whose other `Outside` values are all text that the model wrote, the reviewer checks that the text says what the Owner asked, and nothing more. It answers `allow` or `ask`.
 2. **The Lasting card job.** Before the card of a `Lasting` call, the reviewer answers `refuse` or `ask`. Its answer Schema has no `allow`, so it never runs a call.
-3. **No other use.** A Proposal, an action of a Choice, an undo by itself, and the Focus of a follow-up get no review.
+3. **No other use.** A Proposal, an action of a Choice, and the Focus of a follow-up get no review. An undo in words gets the Owner tap `BeforeEveryRun`, so it asks with no review.
 
 ## Why
 
