@@ -266,12 +266,7 @@ const commentAsks = Effect.fnUntraced(function* commentAsks(run: FlowRun) {
     approval,
     `Notion: comment on page "${fakeNotionPageIds.tripPlan}": "${commentText}"`
   );
-  yield* owner.press(approval, "Reject");
-  yield* expectText(
-    "Reject of the comment",
-    yield* owner.nextEdit("Reject of the comment"),
-    "Rejected"
-  );
+  yield* owner.reject(approval, "Reject of the comment");
   const calls = yield* callsOf(run, "notion-create-comment");
   yield* flowCheck(
     "comment",

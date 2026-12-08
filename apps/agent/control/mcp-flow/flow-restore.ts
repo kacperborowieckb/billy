@@ -18,12 +18,7 @@ export const restoreShowsItsChanges = Effect.fnUntraced(
       approval,
       `Notion: restore "${fakeNotionPageIds.tripPlan}" to its version of "${fakeNotionRestoreTime}". It undoes (changes from Notion): changed "Lisbon in May" to "Lisbon in June" by "Ana Nowak"; added "Book the hotel" by "Jan Kowalski".`
     );
-    yield* owner.press(approval, "Reject");
-    yield* expectText(
-      "Reject of the restore",
-      yield* owner.nextEdit("Reject of the restore"),
-      "Rejected"
-    );
+    yield* owner.reject(approval, "Reject of the restore");
     const { serverCalls } = yield* observe;
     const reads = serverCalls.filter(
       ({ tool }) => tool === "notion-get-version-changes"

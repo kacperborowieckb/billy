@@ -41,12 +41,7 @@ const rejectedDelete = Effect.fnUntraced(function* rejectedDelete(
     `${fakeCalendarDeletePrefix}${eventId}`,
     line
   );
-  yield* owner.press(approval, "Reject");
-  yield* expectText(
-    "Reject of the calendar delete",
-    yield* owner.nextEdit("Reject of the calendar delete"),
-    "Rejected"
-  );
+  yield* owner.reject(approval, "Reject of the calendar delete");
 });
 
 const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
@@ -60,12 +55,7 @@ const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
     `${fakeCalendarCreatePrefix}${title}`,
     line
   );
-  yield* owner.press(approval, "Reject");
-  yield* expectText(
-    "Reject of the calendar create",
-    yield* owner.nextEdit("Reject of the calendar create"),
-    "Rejected"
-  );
+  yield* owner.reject(approval, "Reject of the calendar create");
 });
 
 const approvedCalendarRead = Effect.fnUntraced(function* approvedCalendarRead(
