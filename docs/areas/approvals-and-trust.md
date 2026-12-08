@@ -190,7 +190,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 
 ### When it runs
 
-- The gate sends a call to the reviewer only by the order of the rules above. A call of an `owner` run, a `read` call, a `needsApproval` call, and a call of a tool that declares `alwaysAsks` get no review.
+- The gate sends a call to the reviewer only by the order of the rules above. A call of an `owner` run, a `read` call, a `needsApproval` call, and a call in an `untrusted` run of a tool that declares `alwaysAsks` get no review.
 - In an Owner message Turn or a reply Turn, the reviewer also runs for an undoable local change, but its answer decides only the Receipt.
 - Auto-review also checks each `untrusted` Proposal and each action of an `untrusted` Choice Proposal ([proposals.md](proposals.md)).
 - It does not check `learn_style` ([identity-and-voice.md](identity-and-voice.md)).
