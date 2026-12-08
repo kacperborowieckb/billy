@@ -357,6 +357,10 @@ describe("Approval for a forwarded message", () => {
           callback_data: `approve:${row?.pending_approval_id}`,
         },
         {
+          text: "Choose",
+          callback_data: `pick:1ff:${row?.pending_approval_id}`,
+        },
+        {
           text: "Reject all",
           callback_data: `reject:${row?.pending_approval_id}`,
         },
