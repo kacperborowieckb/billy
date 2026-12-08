@@ -10,6 +10,8 @@ It changes one sentence of the Channels section of [0004](0004-owners-and-channe
 
 The work is iOS only. The tickets under #578 build it in steps. Until a step is built, its rules below are accepted but not true in code. Each step updates its [area doc](../areas/README.md) when its rules become true.
 
+[0097](0097-answer-a-card-in-any-channel.md) supersedes the rule that an Approval press is valid only in the Channel that showed the Approval message. All other rules of this record stay in force.
+
 ## Decision
 
 ### Channels for one Owner

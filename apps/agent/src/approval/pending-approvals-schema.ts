@@ -48,6 +48,8 @@ export const pendingApprovals = sqliteTable(
       .notNull()
       .default(defaultPrimaryChannel),
     channelMessageId: text("channel_message_id"),
+    copyMessageIds: text("copy_message_ids"),
+    answeredChannel: text("answered_channel").$type<ChannelName>(),
     result: text("result"),
     reviewerReason: text("reviewer_reason"),
     expectedFingerprint: text("expected_fingerprint"),

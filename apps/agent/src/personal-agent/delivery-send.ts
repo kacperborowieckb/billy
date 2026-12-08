@@ -7,6 +7,7 @@ import type {
   ApprovalMessage,
   ApprovalRequest,
   Delivery,
+  MessageCopy,
   OutgoingMessage,
   ReactionDelivery,
 } from "../channels/channel.ts";
@@ -100,6 +101,9 @@ export const destinationOf = Effect.fnUntraced(function* destinationOf(
       ? { conversationId }
       : { conversationId, inReplyTo: channelMessageId };
   }
+  if (event._tag === "ApprovalAnswered") {
+    return { conversationId: event.conversationId };
+  }
   const current = yield* ownerConversation.of(channel.name);
   return current === undefined
     ? undefined
@@ -170,6 +174,7 @@ export const sendWithApprovals = Effect.fnUntraced(function* sendWithApprovals({
   const pendingApprovals = yield* PendingApprovals;
   const { database } = yield* AgentStorage;
   let approvalMessages: readonly ApprovalMessage[] = [];
+  let copy: MessageCopy | undefined;
   const delivery = yield* sendPlanned({
     event,
     text,
@@ -179,7 +184,7 @@ export const sendWithApprovals = Effect.fnUntraced(function* sendWithApprovals({
         Effect.tap((sent) =>
           Effect.sync(() => {
             if (sent._tag === "Confirmed") {
-              ({ approvalMessages } = sent);
+              ({ approvalMessages, copy } = sent);
             }
           })
         )
@@ -192,6 +197,7 @@ export const sendWithApprovals = Effect.fnUntraced(function* sendWithApprovals({
               turnEventId: event.eventId,
               channel: channel.name,
               approvalMessages,
+              copy,
             })
           )
         )

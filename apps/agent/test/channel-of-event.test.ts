@@ -219,31 +219,6 @@ describe("one Owner on two Channels", { timeout: 40_000 }, () => {
     expect(fakeTelegram.edits).toEqual([]);
   });
 
-  it("runs nothing for an Approval press from a Channel that did not show the Approval", async () => {
-    const ownerId = await ownerOnBothChannels(581_003);
-    const { id, messageId } = await askForApprovalInApp(ownerId);
-    const modelCalls = fakeModel.doGenerateCalls.length;
-
-    await pressIn("telegram", ownerId, {
-      pressId: "telegram-press-1",
-      conversationId: "581003",
-      channelMessageId: messageId,
-      pendingApprovalId: id,
-      answer: "approve",
-    });
-    await waitForInboxDone(ownerId);
-
-    expect(await approvalStateOf(ownerId)).toBe("pending");
-    expect(await rowsOf(ownerId, "SELECT schedule_id FROM schedules")).toEqual(
-      []
-    );
-    expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
-    expect(fakeApp.edits).toEqual([]);
-    expect(
-      fakeTelegram.edits.filter(({ body }) => body.chat_id === 581_003)
-    ).toEqual([]);
-  });
-
   it("does not restart a running Turn for a message from the other Channel and answers it in its own Turn and Channel", async () => {
     const ownerId = await ownerInWarsaw(581_004);
     fakeBurstWait.maxWaitMillis = 60_000;

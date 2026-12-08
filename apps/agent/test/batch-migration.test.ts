@@ -33,6 +33,8 @@ const cardDetailsMigration = "20261207093146_approval_card_details";
 
 const targetFingerprintMigration = "20261207121542_approval_target_fingerprint";
 
+const messageCopiesMigration = "20261208082857_approval_message_copies";
+
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
     ([name]) => name < batchMigration
@@ -146,6 +148,7 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
       channelColumnMigration,
       cardDetailsMigration,
       targetFingerprintMigration,
+      messageCopiesMigration,
     ]
       .flatMap((migration) =>
         String(personalAgentMigrations.migrations[migration]).split(

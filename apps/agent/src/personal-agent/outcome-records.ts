@@ -60,7 +60,9 @@ export const recordOutcomeOfProposalAnswer = Effect.fnUntraced(
     yield* recordDeliveredProactiveMessage({
       eventId,
       responseWindowMillis,
-      tappedMessageId: event.channelMessageId,
+      ...(event.channel === approval.channel
+        ? { tappedMessageId: event.channelMessageId }
+        : {}),
     });
     const proactiveMessages = yield* ProactiveMessages;
     return yield* proactiveMessages.recordOutcomeOfProposalAnswer(

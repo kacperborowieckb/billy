@@ -93,7 +93,7 @@
         "A Schedule run (Reminder, Scheduled Task, Brief, follow-up) and the Connected message of an MCP Connection send in the Primary Channel, the Owner Preference primary_channel (with no stored value: Telegram when the Owner has a Telegram conversation, else the app).",
         "The Owner Channel Conversation has one record for each Channel, keyed by the Channel.",
         "A Burst holds the Owner messages of one Channel; code counts the Quiet Gap for each Channel, and only a message of the Channel of the Burst causes a Restart.",
-        "A Pending Approval keeps the Channel that showed it; a press or a Details press from another Channel runs nothing, and an Approval edit goes to the Channel that showed it.",
+        "A press or a Details press from any Channel of the Owner answers a Pending Approval (decision 0097); a Telegram card has a copy in the Display transcript, and an Approval edit goes to every Channel that shows the card.",
         "connect_phone (read, Owner message Turns, never offered in a Proposal) records a request for the Turn, and after a confirmed reply or reaction code sends a Connect your phone button through the Channel capability Owner proof link to /app/connect of the Edge (pairing).",
         "Each object builds one Effect runtime over its SQLite storage.",
         "It stores each Event in the Inbox (Owner messages and ApprovalAnswered Events go first in a Turn; a duplicate ApprovalAnswered Event with the same callback query id is dropped; the row of an Owner message keeps the id of the replied-to message when the Event has one, and no model input, Delivery, or stored form reads it), keeps the Owner Channel Conversation from the Owner's messages, schedules the Turn with a durable alarm, and runs the Turn: model reply, Journal Entries, and the Channel send.",
@@ -243,6 +243,7 @@
         "docs/decisions/0085-turn-time-limit.md",
         "docs/decisions/0088-offer-a-set-of-changes-with-one-button.md",
         "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0097-answer-a-card-in-any-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]

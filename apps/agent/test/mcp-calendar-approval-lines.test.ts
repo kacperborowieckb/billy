@@ -90,7 +90,7 @@ const columnsHolding = async (ownerId: string, text: string) => {
         .filter(({ value }) => value.includes(text))
         .map(({ column }) => column)
     ),
-  ];
+  ].toSorted();
 };
 
 const valuesOfColumn = async (ownerId: string, column: string) => {
@@ -187,6 +187,7 @@ describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {
     expect(everyPrompt()).toContain(dentist);
     expect(everyPrompt()).not.toContain("Dentist");
     expect(await columnsHolding(ownerId, "Dentist")).toEqual([
+      "display_transcript_items.text",
       "pending_approvals.owner_summary",
     ]);
   });
@@ -333,6 +334,7 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
       ).toContain("write_back")
     );
     expect(await columnsHolding(ownerId, "Dentist")).toEqual([
+      "display_transcript_items.text",
       "pending_approvals.owner_summary",
     ]);
     expect(everyPrompt()).not.toContain("Dentist");
@@ -386,6 +388,7 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
       `${waitingLine(guestGymShortLine)}\nApproved, done`
     );
     expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
+      "display_transcript_items.text",
       "pending_approvals.short_line",
     ]);
     expect(await columnsHolding(ownerId, guestGymLongLine)).toEqual([
@@ -439,6 +442,7 @@ describe("The Short line of a calendar change", { timeout: 40_000 }, () => {
       )
     );
     expect(await columnsHolding(ownerId, "Thu 3 Dec")).toEqual([
+      "display_transcript_items.text",
       "pending_approvals.proposal",
     ]);
   });

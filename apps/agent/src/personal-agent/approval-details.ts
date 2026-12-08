@@ -59,10 +59,7 @@ export const showApprovalDetails = Effect.fnUntraced(
     const pendingApprovals = yield* PendingApprovals;
     const channel = yield* Channel;
     const redactor = yield* Redactor;
-    const approval = yield* pendingApprovals.shownIn(
-      press.channel,
-      press.pendingApprovalId
-    );
+    const approval = yield* pendingApprovals.byId(press.pendingApprovalId);
     yield* channel
       .answerPress({
         pressId: press.pressId,

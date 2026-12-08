@@ -43,6 +43,11 @@ export interface ApprovalMessage {
   readonly channelMessageId: string;
 }
 
+export interface MessageCopy {
+  readonly channel: ChannelName;
+  readonly channelMessageId: string;
+}
+
 export interface ConfirmedPart {
   readonly channelMessageId: string;
   readonly text: string;
@@ -62,6 +67,7 @@ export type ApprovalDelivery =
       readonly channelMessageId: string;
       readonly earlierChannelMessageIds?: readonly string[];
       readonly approvalMessages: readonly ApprovalMessage[];
+      readonly copy?: MessageCopy;
     }
   | FailedDelivery;
 

@@ -298,6 +298,14 @@ const channelContract: ChannelContract = {
 
 const channelFunctions = Object.keys(channelContract).toSorted();
 
+const subjectNamed = (name: string) => {
+  const found = channelSubjects.find((subject) => subject.name === name);
+  if (found === undefined) {
+    throw new Error(`No Channel subject ${name}`);
+  }
+  return found;
+};
+
 let nextTelegramUserId = 590_000;
 
 const subjectFor = async (
@@ -336,4 +344,41 @@ it("runs the contract on every Channel", () => {
   expect(channelSubjects.map(({ name }) => name).toSorted()).toEqual(
     channelNames.toSorted()
   );
+});
+
+describe("a card that Telegram sends", { timeout: 20_000 }, () => {
+  it("has a copy in the app, and both copies take the edit", async () => {
+    nextTelegramUserId += 1;
+    const ownerId = await ownerInWarsaw(nextTelegramUserId);
+    const telegram = subjectNamed("telegram").underContract(ownerId);
+    const app = subjectNamed("app").underContract(ownerId);
+    const sent = await sentApprovalMessage(telegram);
+    if (sent._tag !== "Confirmed" || sent.copy === undefined) {
+      throw new Error("The card has no copy");
+    }
+    const shownInTelegram = sent.approvalMessages[0]?.channelMessageId ?? "";
+    const shownInApp = sent.copy.channelMessageId;
+    expect(await app.ownerSees.pressableApprovals(shownInApp)).toEqual([
+      pendingApprovalId,
+    ]);
+
+    const status = "Approved in the app, done";
+    const editOn = (subject: ChannelUnderContract, channelMessageId: string) =>
+      subject.use((channel) =>
+        channel.editApprovalMessage({
+          conversationId: subject.conversationId,
+          channelMessageId,
+          turnApprovals: [{ ...plainApproval, channelMessageId, status }],
+        })
+      );
+    await editOn(telegram, shownInTelegram);
+    await editOn(app, shownInApp);
+
+    expect(
+      await telegram.ownerSees.showsApprovalStatus(shownInTelegram, status)
+    ).toBe(true);
+    expect(await app.ownerSees.showsApprovalStatus(shownInApp, status)).toBe(
+      true
+    );
+  });
 });

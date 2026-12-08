@@ -353,7 +353,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
     expect(await transcriptKinds(ownerId)).toEqual(["BillyText"]);
   });
 
-  it("stores no item for a Telegram send with Approval buttons and no text", async () => {
+  it("stores only the card for a Telegram send with Approval buttons and no text", async () => {
     const ownerId = await ownerInWarsaw(583_011);
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
@@ -372,7 +372,7 @@ describe("text chat in the app", { timeout: 40_000 }, () => {
       )
     );
 
-    expect(await transcriptKinds(ownerId)).toEqual([]);
+    expect(await transcriptKinds(ownerId)).toEqual(["BillyApprovals"]);
   });
 
   it("sends the Connect your phone link as an app item after the reply of an app Turn", async () => {

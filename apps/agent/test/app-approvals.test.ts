@@ -9,6 +9,7 @@ import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  alreadyAnsweredNotice,
   doneStatus,
   expiredNotice,
   expiredStatus,
@@ -24,13 +25,20 @@ import { transcriptSinks } from "../src/display-transcript/transcript-sinks.ts";
 import type { OwnerMessage } from "../src/event.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { detailsFilenameOf } from "../src/personal-agent/approval-details.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeModel,
+  fakeTelegram,
+  fakeTelegramMessageIdAt,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -136,11 +144,6 @@ const approvalsItemsOf = (page: PageFrame) =>
     (item): item is Extract<TranscriptItem, { _tag: "BillyApprovals" }> =>
       item._tag === "BillyApprovals"
   );
-
-const firstApprovalStateOf = async (ownerId: string) => {
-  const [first] = await approvalsOf(ownerId);
-  return first?.state;
-};
 
 const shownStatusOf = async (
   app: Awaited<ReturnType<typeof deviceClient>>,
@@ -284,31 +287,150 @@ describe("an Approval in the app", { timeout: 40_000 }, () => {
   });
 });
 
-describe(
-  "a press in the Channel that did not show the Approval",
-  { timeout: 40_000 },
-  () => {
-    it("runs nothing for a Telegram press on an Approval that the app showed", async () => {
-      const ownerId = await ownerInWarsaw(587_004);
-      const approval = await approvalAskedInApp(ownerId);
-      const modelCalls = fakeModel.doGenerateCalls.length;
+const approvalAskedInTelegram = async (telegramUserId: number) => {
+  const ownerId = await ownerInWarsaw(telegramUserId);
+  askForSchedule();
+  await telegramWebhook(
+    textUpdate({
+      fromUserId: telegramUserId,
+      text: forwardedInvitation,
+      forwardOrigin: { type: "hidden_user", sender_user_name: "Ana Kowal" },
+    })
+  );
+  const approval = await pendingApprovalOf(ownerId);
+  await waitForInboxDone(ownerId);
+  return { ownerId, approval };
+};
 
-      await telegramWebhook(
-        pressUpdate({
-          fromUserId: 587_004,
-          data: `approve:${approval.pending_approval_id}`,
-          messageId: 1,
-        })
-      );
-      await waitForInboxDone(ownerId);
+const pressInTelegram = (telegramUserId: number, pendingApprovalId: string) =>
+  telegramWebhook(
+    pressUpdate({
+      fromUserId: telegramUserId,
+      data: `approve:${pendingApprovalId}`,
+      messageId: Number(fakeTelegramMessageIdAt(fakeTelegram.sent.length - 1)),
+    })
+  );
 
-      expect(await firstApprovalStateOf(ownerId)).toBe("pending");
-      expect(await ownerSchedulesOf(ownerId)).toEqual([]);
-      expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
-      expect(fakeTelegram.edits).toEqual([]);
+const pressInTelegramDetails = (
+  telegramUserId: number,
+  pendingApprovalId: string
+) =>
+  telegramWebhook(
+    pressUpdate({
+      fromUserId: telegramUserId,
+      data: `details:${pendingApprovalId}`,
+      messageId: 1,
+    })
+  );
+
+const copyOnTheApp = async (app: Awaited<ReturnType<typeof deviceClient>>) => {
+  const page = await app.read({ _tag: "ReadNewest" });
+  const [item] = approvalsItemsOf(page);
+  return item?.itemId ?? "";
+};
+
+const answerRecordsOf = (ownerId: string) =>
+  rowsOf(
+    ownerId,
+    "SELECT sequence FROM journal_entries WHERE json_extract(record, '$._tag') = 'ApprovalAnswered'"
+  );
+
+const telegramEditTexts = () =>
+  fakeTelegram.edits.map(({ body }) => (body as { text: string }).text);
+
+describe("a press in any Channel", { timeout: 40_000 }, () => {
+  it("runs a Telegram card once from the app, shows the status on both copies, and answers the next press as already answered", async () => {
+    const { ownerId, approval } = await approvalAskedInTelegram(587_004);
+    const app = await deviceClient(ownerId);
+    const copyItemId = await copyOnTheApp(app);
+
+    scriptModel([{ say: "Your Reminder is set." }]);
+    await app.press({
+      pressId: newClientMessageId(),
+      itemId: copyItemId,
+      pendingApprovalId: approval.pending_approval_id,
+      answer: "approve",
     });
-  }
-);
+    await waitForInboxDone(ownerId);
+
+    const status = "Approved in the app, done";
+    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
+    expect(await shownStatusOf(app, copyItemId)).toBe(status);
+    expect(telegramEditTexts().at(-1)).toContain(status);
+    const page = await app.read({ _tag: "ReadNewest" });
+    expect(page.items.at(-1)).toMatchObject({
+      _tag: "BillyText",
+      channel: "app",
+      text: "Your Reminder is set.",
+    });
+
+    await pressInTelegram(587_004, approval.pending_approval_id);
+    await waitForInboxDone(ownerId);
+
+    expect(fakeTelegram.pressAnswers.at(-1)?.text).toBe(alreadyAnsweredNotice);
+    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
+    expect(await answerRecordsOf(ownerId)).toHaveLength(1);
+    app.socket.close();
+  });
+
+  it("runs an app card once from Telegram and names Telegram in the status", async () => {
+    const ownerId = await ownerInWarsaw(587_005);
+    const app = await deviceClient(ownerId);
+    const approval = await approvalAskedInApp(ownerId);
+
+    scriptModel([{ say: "Your Reminder is set." }]);
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: 587_005,
+        data: `approve:${approval.pending_approval_id}`,
+        messageId: 1,
+      })
+    );
+    await waitForInboxDone(ownerId);
+
+    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
+    expect(await shownStatusOf(app, approval.channel_message_id ?? "")).toBe(
+      "Approved in Telegram, done"
+    );
+    app.socket.close();
+  });
+
+  it("gives one run and one Journal Entry for two presses at once from two Channels", async () => {
+    const { ownerId, approval } = await approvalAskedInTelegram(587_006);
+    const app = await deviceClient(ownerId);
+    const copyItemId = await copyOnTheApp(app);
+
+    scriptModel([{ say: "Your Reminder is set." }]);
+    await Promise.all([
+      app.press({
+        pressId: newClientMessageId(),
+        itemId: copyItemId,
+        pendingApprovalId: approval.pending_approval_id,
+        answer: "approve",
+      }),
+      pressInTelegram(587_006, approval.pending_approval_id),
+    ]);
+    await waitForInboxDone(ownerId);
+
+    expect(await ownerSchedulesOf(ownerId)).toHaveLength(1);
+    expect(await answerRecordsOf(ownerId)).toHaveLength(1);
+    app.socket.close();
+  });
+
+  it("sends the details file to the Channel of a Details press on a card of the other Channel", async () => {
+    const ownerId = await ownerInWarsaw(587_041);
+    await approvalAskedInApp(ownerId);
+    const [approval] = await approvalsOf(ownerId);
+
+    await pressInTelegramDetails(587_041, approval?.pending_approval_id ?? "");
+
+    await waitFor(() => {
+      expect(fakeTelegram.documents.map(({ filename }) => filename)).toEqual([
+        detailsFilenameOf(approval?.pending_approval_id ?? ""),
+      ]);
+    });
+  });
+});
 
 describe(
   "a reset after the app stored an Approval message",
