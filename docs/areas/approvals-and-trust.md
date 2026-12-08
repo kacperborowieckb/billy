@@ -24,6 +24,21 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - `call_mcp_tool` declares `read`. Its input function gives the class of the service tool from the server annotations and the MCP Catalog ([mcp-connections.md](mcp-connections.md)).
 - A code path reads a call from Turn progress (after a Restart or a reset) with its recorded input. It counts that call as `read` only when its tool is `read` for every input.
 
+## Call class
+
+Code also derives one **call class** for each call: `Read`, `Undoable`, `Lasting`, `AlwaysAsk`, or `Blocked`. The gate does not read it. The Trace and the Trace skeleton record it for each tool call (`callClass`), so the Operator can compare it with the decision of the gate before it decides anything ([#666](https://github.com/kacperborowieckb/billy/issues/666)). The model never sets or sees it.
+
+The first rule that matches decides:
+
+1. A `blocked` call is `Blocked`.
+2. A call of a tool that writes a Forget Plan (`forget_preview`) or that declares `alwaysAsks` (`connect_mcp_server`, `disconnect_mcp_connection`) is `AlwaysAsk`.
+3. A `read` call is `Read`.
+4. A write to a connected service takes its class from the Reviewed Profile: `AlwaysAsk` when a `payment` or `permissionChange` mark matches; else `Lasting` when a `deletion` or `send` mark matches (a calendar write with guests matches `send`); else `Undoable` when the Risk Class is `change`, the profile names an inverse, and both tools are pinned; else `Lasting`.
+5. A local `needsApproval` call (`make_proposal`) is `AlwaysAsk`.
+6. A local change is `Undoable`, except a tool that declares `cannotBeUndone`, which is `Lasting`.
+
+The class does not replace what a tool declares next to it. `storesStandingInstruction` stays separate. A Routine change is `Undoable` and keeps its own rule in the gate: it can ask the Owner. A test fails when any other call that asks the Owner today is `Read` or `Undoable`, and when a tool has no expected class.
+
 ## Trust Level of a Turn
 
 ### Start

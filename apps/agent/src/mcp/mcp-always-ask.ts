@@ -1,5 +1,7 @@
 import { Predicate, Schema } from "effect";
 
+import type { CallClass } from "../approval/call-class.ts";
+
 const NonEmptyTextSchema = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1))
 );
@@ -89,10 +91,20 @@ const coversCall = (scope: McpCallScope | undefined, args: unknown) => {
   }
 };
 
-export const mcpCallAlwaysAsks = (
+const coversAnyOf = (
+  scopes: readonly (McpCallScope | undefined)[],
+  args: unknown
+) => scopes.some((scope) => coversCall(scope, args));
+
+export const mcpMarkedCallClassOf = (
   { deletion, send, permissionChange, payment }: McpAlwaysAskMarks,
   args: unknown
-) =>
-  [deletion, send, permissionChange, payment].some((scope) =>
-    coversCall(scope, args)
-  );
+): Extract<CallClass, "AlwaysAsk" | "Lasting"> | undefined => {
+  if (coversAnyOf([payment, permissionChange], args)) {
+    return "AlwaysAsk";
+  }
+  return coversAnyOf([deletion, send], args) ? "Lasting" : undefined;
+};
+
+export const mcpCallAlwaysAsks = (marks: McpAlwaysAskMarks, args: unknown) =>
+  mcpMarkedCallClassOf(marks, args) !== undefined;

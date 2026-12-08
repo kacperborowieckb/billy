@@ -1,6 +1,7 @@
 import { DeviceIdSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Schema } from "effect";
 
+import { callClasses } from "../approval/call-class.ts";
 import {
   costLimitWindows,
   LimitSettingSchema,
@@ -86,6 +87,7 @@ export const ListNewestTracesRequestSchema = Schema.Struct({
 const TracedToolCallSkeletonSchema = Schema.Struct({
   name: Schema.String,
   failed: Schema.Boolean,
+  callClass: Schema.optionalKey(Schema.Literals(callClasses)),
   connection: Schema.optionalKey(Schema.String),
   tool: Schema.optionalKey(Schema.String),
   argumentNames: Schema.optionalKey(Schema.Array(Schema.String)),

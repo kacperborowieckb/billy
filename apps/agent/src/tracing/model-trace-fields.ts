@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { callClasses } from "../approval/call-class.ts";
 import { ReviewRecordSchema } from "../auto-review/review-record.ts";
 import { RestartRecordSchema } from "../journal/journal.ts";
 import { ReasoningEffortSchema } from "../model-gateway/model-provider.ts";
@@ -19,6 +20,7 @@ const ToolCallSchema = Schema.Struct({
   input: Schema.String,
   output: Schema.String,
   failed: Schema.Boolean,
+  callClass: Schema.optionalKey(Schema.Literals(callClasses)),
 });
 
 const TraceStepSchema = Schema.Struct({

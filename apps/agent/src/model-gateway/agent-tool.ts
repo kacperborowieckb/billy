@@ -31,6 +31,8 @@ import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
 import type { DeniedRunObserver } from "./denied-run.ts";
+import { callClassDeclarationsOf } from "./input-call-class.ts";
+import type { CallClassDefinitions } from "./input-call-class.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import { externalEffectOf } from "./input-external-effect.ts";
@@ -211,7 +213,8 @@ export type {
 
 type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
   Partial<ChangeReport> &
-  ShownLineDefinitions<Input> & {
+  ShownLineDefinitions<Input> &
+  CallClassDefinitions<Input> & {
     readonly description: string;
     readonly targetLabelOf?: TargetReport["targetLabelOf"];
     readonly inputSchema: FlexibleSchema<Input>;
@@ -228,7 +231,6 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly hasExternalEffect?: true;
     readonly externalEffectOfInput?: InputExternalEffect<Input>;
     readonly undoable?: InputCheck<Input>;
-    readonly cannotBeUndone?: true;
     readonly routineChange?: InputCheck<Input>;
     readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
     readonly standingInstruction?: InputCheck<Input>;
@@ -368,9 +370,7 @@ export const agentTool = <Input, Output>(
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     writesOnlyFromOwnerWords: definition.writesOnlyFromOwnerWords === true,
-    ...(definition.cannotBeUndone === true
-      ? { cannotBeUndone: true as const }
-      : {}),
+    ...callClassDeclarationsOf(definition),
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),

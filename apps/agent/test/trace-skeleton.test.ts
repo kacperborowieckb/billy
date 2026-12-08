@@ -307,9 +307,15 @@ describe("the Trace route", () => {
       replied: true,
     });
     expect(skeleton.steps?.[0]?.toolCalls).toEqual([
-      { name: fakeTool.name, failed: true, failure: "service_error" },
+      {
+        name: fakeTool.name,
+        callClass: "Undoable",
+        failed: true,
+        failure: "service_error",
+      },
       {
         name: callMcpToolToolName,
+        callClass: "Read",
         failed: true,
         connection: testMcpCatalogId,
         tool: "search",
@@ -318,6 +324,7 @@ describe("the Trace route", () => {
       },
       {
         name: callMcpToolToolName,
+        callClass: "Read",
         failed: true,
         connection: "unknown",
         failure: "no_such_connection",

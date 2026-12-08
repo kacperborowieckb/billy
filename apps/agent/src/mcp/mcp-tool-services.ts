@@ -1,6 +1,7 @@
 import type { DateTime, Option } from "effect";
 import { Effect } from "effect";
 
+import type { CallClass } from "../approval/call-class.ts";
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { RiskClass } from "../approval/risk-class.ts";
@@ -12,6 +13,7 @@ import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import type { ToolChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
+import { mcpMarkedCallClassOf } from "./mcp-always-ask.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
 import {
   mcpArgumentProblemOf,
@@ -226,6 +228,50 @@ export const mcpCallRiskClass = (
     return "read";
   }
   return mcpRiskClassOf(entry, { tool: copy, args: input.arguments ?? {} });
+};
+
+export const pinnedMcpCopyOf = (
+  services: Pick<McpToolServices, "copies">,
+  entry: McpCatalogEntry,
+  tool: string
+) => {
+  const copy = mcpCopyOf(services.copies, entry.catalogId, tool);
+  return copy !== undefined && isPinnedMcpTool(entry, copy) ? copy : undefined;
+};
+
+export const usableMcpInverseOf = (
+  services: Pick<McpToolServices, "copies">,
+  entry: McpCatalogEntry,
+  tool: string
+) => {
+  const inverse = mcpCatalogToolOf(entry, tool)?.inverse;
+  return inverse !== undefined &&
+    pinnedMcpCopyOf(services, entry, tool) !== undefined &&
+    pinnedMcpCopyOf(services, entry, inverse.tool) !== undefined
+    ? inverse
+    : undefined;
+};
+
+export const mcpWriteCallClass = (
+  services: CallServices,
+  input: McpCallInput
+): CallClass => {
+  const entry = mcpEntryOf(services.catalog, input.connection);
+  if (entry === undefined) {
+    return "Lasting";
+  }
+  const listed = mcpCatalogToolOf(entry, input.tool);
+  const marked =
+    listed === undefined
+      ? undefined
+      : mcpMarkedCallClassOf(listed, input.arguments ?? {});
+  if (marked !== undefined) {
+    return marked;
+  }
+  return mcpCallRiskClass(services, input) === "change" &&
+    usableMcpInverseOf(services, entry, input.tool) !== undefined
+    ? "Undoable"
+    : "Lasting";
 };
 
 export const mcpCallChangeOf = (

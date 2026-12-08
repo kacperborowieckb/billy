@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { CallClass } from "../approval/call-class.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -53,6 +54,7 @@ interface TracedToolCall {
   readonly input: string;
   readonly output: string;
   readonly failed: boolean;
+  readonly callClass?: CallClass;
 }
 
 const knownMcpTargetOf = (context: TraceSkeletonContext, input: string) => {
@@ -154,6 +156,7 @@ const toolCallSkeletonOf =
     return {
       name: known ? call.name : "unknown",
       failed: call.failed,
+      ...(call.callClass === undefined ? {} : { callClass: call.callClass }),
       ...(known && isMcpTool ? mcpFieldsOf(context, call) : {}),
       ...(waitsForApproval(call.output) ? { waitsForApproval: true } : {}),
       ...(call.failed ? failureFieldsOf(context, call) : {}),

@@ -174,6 +174,7 @@ export const runModelTurn = <Failure, Requirements>({
     const traceInput = {
       request: tracedRequest.pointer,
       outcome,
+      tools: kind.tools,
       modelLatencyMillis,
       redactor,
       outcomeKind: decided.kind,
