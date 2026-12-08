@@ -267,6 +267,17 @@ const tap = async ({ userId, ownerId, proposal, choice = 0 }: Tap) => {
   await idleInbox(ownerId);
 };
 
+const pressReject = async ({ userId, ownerId, proposal }: Tap) => {
+  await telegramWebhook(
+    pressUpdate({
+      fromUserId: userId,
+      data: `reject:${proposal.pending_approval_id}`,
+      messageId: Number(proposal.channel_message_id),
+    })
+  );
+  await idleInbox(ownerId);
+};
+
 const inPromptJson = (text: string) => JSON.stringify(text).slice(1, -1);
 
 const lastPromptText = () =>
@@ -1051,6 +1062,17 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
     expect(await conversationOf(ownerId)).toContain(
       `selected \\"Drop call Ana\\", done`
     );
+  });
+
+  it("sends no message after Reject of a Proposal that an Owner request offered", async () => {
+    const userId = 8871;
+    const { ownerId, proposal } = await offeredTo(userId);
+    const sentBefore = fakeTelegram.sent.length;
+
+    await pressReject({ userId, ownerId, proposal });
+
+    expect(await approvalsOf(ownerId)).toMatchObject([{ state: "rejected" }]);
+    expect(fakeTelegram.sent).toHaveLength(sentBefore);
   });
 
   it("runs nothing, closes the Proposal, and starts no reply Turn for a Choice with no action", async () => {

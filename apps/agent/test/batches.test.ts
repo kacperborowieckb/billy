@@ -28,6 +28,7 @@ import {
   unrunActionsOpening,
 } from "../src/personal-agent/approval-result-turn.ts";
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
+import { rejectReplyText } from "../src/personal-agent/reject-reply.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
@@ -391,7 +392,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(fakeMcpServer.calls).toHaveLength(11);
   });
 
-  it("rejects the whole Batch with no call, no reply Turn, and closed buttons, and a later Approve runs nothing", async () => {
+  it("rejects the whole Batch with no call and no reply Turn, sends the fixed line once, and a later Approve runs nothing", async () => {
     const { ownerId, approvals } = await askForBatch(3_890_006, pageCalls(3));
     const [batch] = approvals;
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
@@ -406,13 +407,21 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
 
     expect(fakeMcpServer.calls).toEqual([]);
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBefore);
-    expect(fakeTelegram.sent).toHaveLength(sentBefore);
+    expect(
+      fakeTelegram.sent.slice(sentBefore).map(({ body }) => body.text)
+    ).toEqual([rejectReplyText]);
     expect(fakeTelegram.edits.at(-1)?.body.reply_markup).toEqual({
       inline_keyboard: [],
     });
     expect(fakeTelegram.edits.at(-1)?.body.text).toMatch(/Rejected$/u);
     const rows = await approvalsOf(ownerId);
     expect(rows.map(({ state }) => state)).toEqual(["rejected"]);
+    scriptModel([{ say: "What should I change?" }]);
+    await say(3_890_006, "use other titles", fakeTelegram.sent.length);
+    const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
+    expect(prompt).toContain("Page 1");
+    expect(prompt).toContain("rejected");
+    expect(prompt).toContain(rejectReplyText);
   });
 
   it("gives the Batch the earliest expiry of its calls", async () => {
