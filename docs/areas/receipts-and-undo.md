@@ -264,7 +264,7 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### The run of an undo
 
-- The undo of a service write sends one call to the service outside the database, and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
+- The undo of a service write sends one call to the service outside the database (for a repeat after a reset, see [mcp-connections.md](mcp-connections.md#known-limits)), and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
 - For a local change, the check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - A `RestoreNote` puts back the text, the Trust Level, and the Open Loop, and removes an Open Loop that the edit made on a Note with none. It removes the links that the edit added and adds the links that the edit removed, with their earlier link dates.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.

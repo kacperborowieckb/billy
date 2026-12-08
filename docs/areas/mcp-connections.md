@@ -50,7 +50,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 - A tool can have `inverse: { tool, arguments }`: the tool that reverses its call. Each argument of the inverse comes from one argument of the call (`CallArgument`) or from one top-level field of the result (`ResultField`).
 - Only a tool with a pin can have it, and the inverse tool needs a pin too. Each of the two holds its `pinnedDefinition`: the description and the input schema that the pin covers. A test fails when a definition does not have the fingerprint of its pin.
-- Code checks the mapping against the two pinned definitions when it loads the catalog. The catalog does not load when the mapping does not fit: an inverse tool that the profile does not list, a `read` or `blocked` inverse tool, an argument that a schema does not declare, a call argument with another type or with a value that the inverse refuses, a result field for an argument that is not a string or an integer, or a required argument of the inverse that the mapping does not always give.
+- Code checks the mapping against the two pinned definitions when it loads the catalog. The catalog does not load when the mapping does not fit: an inverse tool that the profile does not list, a `read` or `blocked` inverse tool, an argument that a schema does not declare, a call argument with another type, with a value outside the list of the inverse, or without a limit of the inverse (for example `maxLength`, `pattern`, or `items`), a result field for an argument that is not a string or an integer with no limit, or a required argument of the inverse that the mapping does not always give.
 - The draft command never writes `inverse` or `pinnedDefinition`. When you move a pin of one of the two tools, copy the new definition from the draft output.
 
 ### The draft command
@@ -142,7 +142,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - After a `call_mcp_tool` call that is not an error, code stores the inverse call when the tool has an `inverse`, the definitions of both tools equal their pins, and the result holds each id that the mapping names. An id is a safe integer, or 1 to 256 letters, digits, `_`, `@`, `.`, `:`, or `-`. Code reads it from the structured result, else from the text as JSON, and only from the top level, so a text of another field never gives an id.
 - A call with no stored inverse cannot be undone. This also holds when the result was not confirmed.
 - An approved call stores its inverse too.
-- The undo sends the inverse call with the rules of an approved call: code sets the Confirmation Argument to `true`. It makes no Pending Approval of its own and no Owner Summary.
+- The undo sends the inverse call with the rules of an approved call: code sets the Confirmation Argument to `true`. The marks and the class of the inverse tool do not apply, so an inverse with `deletion`, as `delete_event`, makes no Pending Approval of its own and no Owner Summary. The gate decides the `undo_receipt_item` call as for each undo ([receipts-and-undo.md](receipts-and-undo.md#an-undo-in-an-untrusted-turn)): the request to undo is the Owner's answer.
 - Code sends it only when the Connection is `ready` and the inverse tool still equals its pin, with its Call Fingerprint.
 - The model gets only code text. It never gets the result or the error text of the inverse call, so the undo adds no Untrusted Content and no Source Connection.
 - The call names no destination for the gate: it sends only values of the first call and ids of its result back to the same Connection.
@@ -417,7 +417,8 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - The undo of a service write cannot see a later change of the item in the service. It removes a calendar event also after the Owner or a guest changed it.
 - An undo of a created event with guests runs with no button, and Google can email the guests about the delete.
-- A reset after the service call and before the end of the undo can send the inverse call a second time. The service then reports an error, and Billy says that it could not undo it.
+- A reset after the service call and before the end of an undo in words, or of a tap on an Undo button, can send the inverse call a second time, because code runs the Turn or the press again. The service then reports an error, and Billy says that it could not undo it. An undo that the Owner approved with a tap runs at most once: after a reset it is not confirmed.
+- The Turn Context Block leaves out a service change whose inverse tool no longer equals its pin or whose Connection was removed. It keeps one whose Connection needs a new sign-in, so that an undo of it gives the Reconnect button.
 - No real Google Calendar server ran an inverse call. A result that holds the event id in another place gives no undo.
 
 ## Why

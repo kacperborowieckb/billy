@@ -12,6 +12,7 @@ import {
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { mcpInverseArgumentsOf } from "./mcp-inverse.ts";
+import type { InvertedCall } from "./mcp-inverse.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import {
@@ -68,7 +69,7 @@ const serviceChangeOf = (
     return;
   }
   const args = mcpInverseArgumentsOf(inverse, {
-    args: input.arguments ?? {},
+    args: (input.arguments ?? {}) as InvertedCall["args"],
     result: outcome,
   });
   return args === undefined

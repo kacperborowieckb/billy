@@ -208,6 +208,9 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
 
     await askUndo(100_683);
 
+    expect(
+      JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+    ).not.toContain("- u1:");
     expect(undoOutput()).toContain(serviceUndoUnavailableMessage);
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["add_card"]);
   });
@@ -296,6 +299,27 @@ describe("the inverse mapping of a Reviewed Profile", () => {
       misfit: "an inverse tool that the profile does not list",
       entry: entryWithInverse(mappedTo({ cardId: resultId }, "burn_card")),
       problem: "which it does not list",
+    },
+    {
+      misfit: "an inverse argument with a limit that the call does not have",
+      entry: entryWithInverse(
+        (tool) => ({
+          ...tool,
+          pinnedDefinition: {
+            description: "Remove a card from a board",
+            inputSchema: {
+              type: "object",
+              properties: {
+                cardId: { type: "string" },
+                board: { type: "string", maxLength: 5 },
+              },
+              required: ["cardId"],
+            },
+          },
+        }),
+        "remove_card"
+      ),
+      problem: "does not accept each value of board",
     },
     {
       misfit: "an inverse tool with no pin",

@@ -1,4 +1,4 @@
-import { Predicate, Schema } from "effect";
+import { Option, Predicate, Schema } from "effect";
 
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const resultIdPattern = /^[A-Za-z0-9_@.:-]{1,256}$/u;
@@ -52,11 +52,45 @@ const requiredOf = ({ required }: PinnedInputSchema): readonly unknown[] =>
 
 const idTypes: ReadonlySet<unknown> = new Set(["string", "integer"]);
 
+const keywordsThatLimitNothing: ReadonlySet<string> = new Set([
+  "type",
+  "enum",
+  "description",
+  "title",
+  "examples",
+  "default",
+  "$comment",
+  "x-google-enum-descriptions",
+]);
+
+const limitsOf = (declared: Readonly<Record<string, unknown>>) =>
+  Object.entries(declared).filter(
+    ([keyword]) => !keywordsThatLimitNothing.has(keyword)
+  );
+
+const keepsEachLimitOf = (
+  target: Readonly<Record<string, unknown>>,
+  source: Readonly<Record<string, unknown>>
+) =>
+  limitsOf(target).every(
+    ([keyword, limit]) =>
+      JSON.stringify(source[keyword]) === JSON.stringify(limit)
+  );
+
+const takesAnyId = (declared: Readonly<Record<string, unknown>>) =>
+  idTypes.has(declared["type"]) &&
+  declared["enum"] === undefined &&
+  limitsOf(declared).length === 0;
+
 const acceptsEachValueOf = (
   target: Readonly<Record<string, unknown>>,
   source: Readonly<Record<string, unknown>>
 ) => {
-  if (typeof source["type"] !== "string" || source["type"] !== target["type"]) {
+  if (
+    typeof source["type"] !== "string" ||
+    source["type"] !== target["type"] ||
+    !keepsEachLimitOf(target, source)
+  ) {
     return false;
   }
   const { enum: accepted } = target;
@@ -80,9 +114,9 @@ const argumentProblemsOf = (
       continue;
     }
     if (from._tag === "ResultField") {
-      if (!idTypes.has(declared["type"])) {
+      if (!takesAnyId(declared)) {
         problems.push(
-          `the argument ${argument} takes a result id, but it is not a string or an integer`
+          `the argument ${argument} takes a result id, but it is not a string or an integer with no limit`
         );
       }
       continue;
@@ -148,25 +182,23 @@ export const mcpInverseProblemsOf = (
   ).map((problem) => `${declared} that does not fit: ${problem}`);
 };
 
-const fieldOf = (value: unknown, field: string) =>
-  Predicate.isObject(value) && Object.hasOwn(value, field)
-    ? (value as Record<string, unknown>)[field]
-    : undefined;
+const ResultIdSchema = Schema.Union([
+  Schema.String.pipe(Schema.check(Schema.isPattern(resultIdPattern))),
+  Schema.Int,
+]);
 
-const isResultId = (value: unknown) =>
-  (typeof value === "string" && resultIdPattern.test(value)) ||
-  Number.isSafeInteger(value);
+const ResultObjectSchema = Schema.Record(Schema.String, Schema.Unknown);
 
-const parsedJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
+const decodeResultId = Schema.decodeUnknownOption(ResultIdSchema);
+
+const decodeStructuredResult = Schema.decodeUnknownOption(ResultObjectSchema);
+
+const decodeTextResult = Schema.decodeUnknownOption(
+  Schema.fromJsonString(ResultObjectSchema)
+);
 
 export interface InvertedCall {
-  readonly args: Readonly<Record<string, unknown>>;
+  readonly args: Readonly<Record<string, Schema.Json | undefined>>;
   readonly result: {
     readonly text: string;
     readonly structured: unknown;
@@ -177,22 +209,24 @@ export const mcpInverseArgumentsOf = (
   { arguments: mapping }: McpInverse,
   { args, result: { text, structured } }: InvertedCall
 ): Readonly<Record<string, Schema.Json>> | undefined => {
-  const content = Predicate.isObject(structured)
-    ? structured
-    : parsedJson(text);
+  const content = decodeStructuredResult(structured).pipe(
+    Option.orElse(() => decodeTextResult(text))
+  );
   const inverted: Record<string, Schema.Json> = {};
   for (const [argument, from] of Object.entries(mapping)) {
     if (from._tag === "ResultField") {
-      const id = fieldOf(content, from.field);
-      if (!isResultId(id)) {
+      const id = Option.flatMap(content, (fields) =>
+        decodeResultId(fields[from.field])
+      );
+      if (Option.isNone(id)) {
         return;
       }
-      inverted[argument] = id as string | number;
+      inverted[argument] = id.value;
       continue;
     }
-    const given = fieldOf(args, from.argument);
+    const given = args[from.argument];
     if (given !== undefined) {
-      inverted[argument] = given as Schema.Json;
+      inverted[argument] = given;
     }
   }
   return inverted;

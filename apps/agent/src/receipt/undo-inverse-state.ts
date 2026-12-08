@@ -42,8 +42,22 @@ export const openOpenLoopOf = (
   inverse: Extract<UndoInverse, { _tag: "ReopenOpenLoop" }>
 ) => ({ _tag: "Open" as const, ...openLoopFieldsOf(inverse.earlier) });
 
+export interface ServiceToolPins {
+  readonly isPinnedServiceTool: (
+    catalogId: string,
+    tool: string
+  ) => Effect.Effect<boolean, unknown>;
+}
+
 export const isInverseStillValid = (
-  { schedules, notes, preferences, profile, routines }: InverseServices,
+  {
+    schedules,
+    notes,
+    preferences,
+    profile,
+    routines,
+    isPinnedServiceTool,
+  }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
 ): Effect.Effect<boolean, unknown> => {
   switch (inverse._tag) {
@@ -89,7 +103,7 @@ export const isInverseStillValid = (
       return routines.isUnchangedSinceChange(inverse);
     }
     case "ReverseServiceChange": {
-      return Effect.succeed(true);
+      return isPinnedServiceTool(inverse.catalogId, inverse.tool);
     }
     default: {
       return inverse satisfies never;
