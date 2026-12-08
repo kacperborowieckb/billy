@@ -60,22 +60,22 @@ const allowingAnswerOf = (
     ? { answer: "approve" }
     : { answer: "choose", choice: 0 };
 
-const newestApprovalsItem = Effect.fnUntraced(function* newestApprovalsItem(
-  socket: DeviceSocket
-) {
-  const after = socket.frames.length;
-  socket.send({ _tag: "ReadNewest" });
-  const page = yield* socket.frameAfter(after, "Page", isPage);
-  const found = page.items.findLast(
-    (item): item is ApprovalsItem => item._tag === "BillyApprovals"
-  );
-  if (found === undefined) {
-    return yield* new FrameMissing({ wanted: "BillyApprovals item" });
+export const newestApprovalsItem = Effect.fnUntraced(
+  function* newestApprovalsItem(socket: DeviceSocket) {
+    const after = socket.frames.length;
+    socket.send({ _tag: "ReadNewest" });
+    const page = yield* socket.frameAfter(after, "Page", isPage);
+    const found = page.items.findLast(
+      (item): item is ApprovalsItem => item._tag === "BillyApprovals"
+    );
+    if (found === undefined) {
+      return yield* new FrameMissing({ wanted: "BillyApprovals item" });
+    }
+    return found;
   }
-  return found;
-});
+);
 
-const editOf = Effect.fnUntraced(
+export const editOf = Effect.fnUntraced(
   function* editOf(socket: DeviceSocket, edited: ApprovalsItem) {
     let readFrom: TranscriptItem = edited;
     for (;;) {

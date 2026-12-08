@@ -3,7 +3,6 @@ import { DateTime, Effect, Option } from "effect";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import {
-  lateNoticeOf,
   statusOfApproval,
   withdrawnNotice,
 } from "../approval/approval-status.ts";
@@ -45,7 +44,7 @@ import {
   recordOutcomeMetric,
   recordOutcomeOfProposalAnswer,
 } from "./outcome-records.ts";
-import { pressMatchOf } from "./press-match.ts";
+import { pressMatchOf, pressNoticeOf } from "./press-match.ts";
 import type { MatchedPress } from "./press-match.ts";
 import { answerWithRejectReply } from "./reject-reply.ts";
 
@@ -340,7 +339,7 @@ const answerPress = Effect.fnUntraced(function* answerPress(
   const pendingApprovals = yield* PendingApprovals;
   const channel = yield* Channel;
   const approval = yield* pendingApprovals.byId(event.pendingApprovalId);
-  const notice = lateNoticeOf(approval, yield* DateTime.now);
+  const notice = pressNoticeOf(event, approval, yield* DateTime.now);
   if (settings.acknowledgedPresses?.delete(event.pressId) !== true) {
     const pressAnswered = yield* channel
       .answerPress({

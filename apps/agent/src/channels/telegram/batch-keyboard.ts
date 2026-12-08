@@ -111,8 +111,8 @@ export const lineSelectionKeyboardOf = ({
     ? batchRowsOf(pendingApprovalId, lineCount)
     : chooseRowsOf(pendingApprovalId, lineCount, lineSelection);
 
-const firstKeyboardOf = ({ pendingApprovalId, lineCount }: ApprovalRequest) =>
-  batchRowsOf(pendingApprovalId, lineCount ?? 0);
+const firstKeyboardOf = ({ pendingApprovalId, batchLines }: ApprovalRequest) =>
+  batchRowsOf(pendingApprovalId, batchLines?.length ?? 0);
 
 export const batchBlockOf = (approval: ApprovalRequest): ApprovalBlock => ({
   text: [batchHeader, approval.summary].join("\n"),

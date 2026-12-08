@@ -208,9 +208,11 @@ const ChatScreen = ({
                   key={item.card.id}
                   card={item.card}
                   presses={chat.presses}
+                  unticked={chat.untickedLines}
                   handlers={{
                     onAnswer: chat.pressApproval,
                     onDetails: chat.showApprovalDetails,
+                    onToggleLine: chat.toggleLine,
                   }}
                 />
               );

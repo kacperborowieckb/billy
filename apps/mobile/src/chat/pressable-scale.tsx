@@ -20,6 +20,7 @@ interface PressableScaleProps {
   onPress: () => void;
   onLayout?: (event: LayoutChangeEvent) => void;
   disabled?: boolean;
+  checked?: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }
@@ -29,6 +30,7 @@ export const PressableScale = ({
   onPress,
   onLayout,
   disabled,
+  checked,
   style,
   children,
 }: PressableScaleProps) => {
@@ -44,7 +46,8 @@ export const PressableScale = ({
   const slop = tokens.space["space-2"];
   return (
     <AnimatedPressable
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? "button" : "checkbox"}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={label}
       disabled={disabled}
       onLayout={onLayout}

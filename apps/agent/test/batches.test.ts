@@ -11,6 +11,7 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import {
   alreadyAnsweredNotice,
   withdrawnNotice,
+  unknownLinesNotice,
 } from "../src/approval/approval-status.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import {
@@ -31,6 +32,8 @@ import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-sec
 import { rejectReplyText } from "../src/personal-agent/reject-reply.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { deviceClient, newClientMessageId } from "./device-client.ts";
+import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -325,6 +328,65 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(
       fakeMetrics.frictionDataPoints.map(({ doubles }) => doubles)
     ).toEqual([[3]]);
+  });
+
+  it("runs the lines that the Owner ticks in the app, refuses a line outside the Batch, and shows the result in both Channels", async () => {
+    fakeApp.useMobileChannel();
+    const { ownerId, approvals } = await askForBatch(3_891_673, pageCalls(4));
+    const [batch] = approvals;
+    const { pending_approval_id: pendingApprovalId } = batch as StoredApproval;
+    const app = await deviceClient(ownerId);
+    const appBatch = async () => {
+      const page = await app.read({ _tag: "ReadNewest" });
+      return page.items.findLast((item) => item._tag === "BillyApprovals");
+    };
+    const item = await appBatch();
+    const itemId = item?.itemId ?? "";
+    expect(item?.approvals[0]?.batchLines).toHaveLength(4);
+
+    const refusedPressId = newClientMessageId();
+    await app.press({
+      pressId: refusedPressId,
+      itemId,
+      pendingApprovalId,
+      answer: "approve",
+      selection: [0, 4],
+    });
+    expect(await app.pressAnswerOf(refusedPressId)).toMatchObject({
+      notice: unknownLinesNotice,
+    });
+    expect(titles()).toEqual([]);
+
+    scriptModel([{ say: "Three pages are in." }]);
+    await app.press({
+      pressId: newClientMessageId(),
+      itemId,
+      pendingApprovalId,
+      answer: "approve",
+      selection: [0, 2, 3],
+    });
+    await vi.waitFor(async () => {
+      const rows = await approvalsOf(ownerId);
+      expect(rows.map(({ state }) => state)).toEqual(["executed"]);
+      expect(lineLabelsOf(fakeTelegram.edits.at(-1)?.body.text ?? "")).toEqual([
+        "Done",
+        "Skipped",
+        "Done",
+        "Done",
+      ]);
+    });
+
+    expect(titles()).toEqual(["Page 1", "Page 3", "Page 4"]);
+    const page = await app.read({ _tag: "ReadNewest" });
+    const edit = page.items.findLast(
+      (entry) => entry._tag === "ApprovalsEdited"
+    );
+    expect(lineLabelsOf(edit?.approvals[0]?.summary ?? "")).toEqual([
+      "Done",
+      "Skipped",
+      "Done",
+      "Done",
+    ]);
   });
 
   it("makes a second Batch with its own buttons for the eleventh call and hides no call", async () => {

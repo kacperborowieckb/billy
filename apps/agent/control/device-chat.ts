@@ -163,8 +163,10 @@ export const instanceTarget = Effect.fnUntraced(function* instanceTarget(
   } satisfies ChatTarget;
 });
 
-const pairedSocket = Effect.fnUntraced(function* pairedSocket(
-  target: ChatTarget
+export type DeviceTarget = Pick<ChatTarget, "workerUrl" | "token" | "ownerId">;
+
+export const pairedSocket = Effect.fnUntraced(function* pairedSocket(
+  target: DeviceTarget
 ) {
   const instanceUrl = yield* instanceUrlOf(target.workerUrl);
   const { code } = yield* makePairingCode(target);

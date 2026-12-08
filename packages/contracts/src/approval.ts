@@ -27,14 +27,17 @@ export type ApprovalAnswer = typeof ApprovalAnswerSchema.Type;
 
 export const PressIdSchema = ClientMessageIdSchema;
 
+const IndexSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThanOrEqualTo(0))
+);
+
 export const PressApprovalFrameSchema = Schema.TaggedStruct("PressApproval", {
   pressId: PressIdSchema,
   itemId: Schema.String,
   pendingApprovalId: Schema.String,
   answer: ApprovalAnswerSchema,
-  choice: Schema.optionalKey(
-    Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)))
-  ),
+  choice: Schema.optionalKey(IndexSchema),
+  selection: Schema.optionalKey(Schema.Array(IndexSchema)),
 });
 
 export type PressApprovalFrame = typeof PressApprovalFrameSchema.Type;
