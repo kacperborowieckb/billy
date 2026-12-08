@@ -11,6 +11,8 @@ This record replaces the Risk Class parts of [0027](archive/0027-actions-and-app
 - What a call stores or where it sends data stays a declaration of its own: a Standing Instruction, a Routine change, and the outside destinations.
 - A Reviewed Profile and the annotations give a tool kind (`read`, `write`, `destructive`, `blocked`). Code turns the kind and the marks into the call class and the Owner tap. The gate never reads the kind.
 
+Records 0087, 0089, 0093, 0094, and 0095 use the earlier names. Their rules stay. Read the Risk Classes `read`, `change`, and `needsApproval` as the call classes and Owner taps of this record, and a write class as the declaration of the tool that it named.
+
 The rules are in [Approvals and trust](../areas/approvals-and-trust.md) and [MCP Connections](../areas/mcp-connections.md).
 
 ## Why

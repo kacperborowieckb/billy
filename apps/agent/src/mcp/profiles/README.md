@@ -12,7 +12,7 @@ Each tool has a `name`. The draft writes these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `drafted.annotationKind` | The tool kind that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the kind of a call ([decision 0046](../../../../../docs/decisions/archive/0046-annotation-risk-classes.md)). |
+| `drafted.annotationKind` | The tool kind that the annotations of the server gave at the last draft. Code does not use it: the annotations of the live copy give the kind of a call ([MCP Connections](../../../../../docs/areas/mcp-connections.md#the-class-of-an-mcp-call)). |
 | `drafted.fingerprint` | The fingerprint of the definition at the last draft. Code does not use it. |
 | `drafted.absent` | The server did not list the tool at the last draft. The other `drafted` values are from the draft before. |
 | `fingerprint` | The pin of a reviewed definition. The draft proposes it for a `read` tool. A pinned definition is trusted. |
