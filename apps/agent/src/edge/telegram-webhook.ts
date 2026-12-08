@@ -6,6 +6,7 @@ import {
   approvalPressFrom,
   detailsPressFrom,
   textMessageFrom,
+  undoPressFrom,
 } from "../channels/telegram/update.ts";
 import type { TelegramDetailsPress } from "../channels/telegram/update.ts";
 import { Directory } from "../directory/directory.ts";
@@ -38,6 +39,14 @@ const telegramEventFrom = (body: unknown): Option.Option<TelegramEvent> =>
         Option.map(({ senderId, answered }): TelegramEvent => ({
           senderId,
           input: { _tag: "Event", event: answered },
+        }))
+      )
+    ),
+    Option.orElse(() =>
+      undoPressFrom(body).pipe(
+        Option.map(({ senderId, pressed }): TelegramEvent => ({
+          senderId,
+          input: { _tag: "Event", event: pressed },
         }))
       )
     ),

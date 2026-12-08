@@ -242,7 +242,9 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         ...notDoneLines("1 change to the Profile", "1 change to a Note"),
       ].join("\n")
     );
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
+    expect(fakeTelegram.sent[0]?.body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "Undo", callback_data: "undo:u2" }]],
+    });
     expect(sentTexts().slice(1).join("\n")).not.toContain("Not done");
     const entries = await changeEntriesOf(ownerId);
     expect(entries.slice(entriesBefore.length)).toEqual([

@@ -1,5 +1,9 @@
 import type { ServerFrame } from "@repo/contracts/device-socket";
-import type { ShownApproval, TranscriptItem } from "@repo/contracts/transcript";
+import type {
+  ShownApproval,
+  ShownUndoButton,
+  TranscriptItem,
+} from "@repo/contracts/transcript";
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option } from "effect";
 
@@ -15,6 +19,7 @@ import {
 } from "../src/channels/telegram/approval-keyboard.ts";
 import type { ApprovalPressData } from "../src/channels/telegram/approval-keyboard.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
+import { undoPressDataOf } from "../src/channels/telegram/undo-keyboard.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
 import type { TranscriptSinks } from "../src/display-transcript/transcript-sinks.ts";
@@ -59,6 +64,10 @@ export interface OwnerView {
     channelMessageId: string,
     status: string
   ) => Promise<boolean>;
+  readonly undoButtons: (
+    channelMessageId: string
+  ) => Promise<readonly ShownUndoButton[]>;
+  readonly textOf: (channelMessageId: string) => Promise<string | undefined>;
   readonly documents: () => Promise<readonly ShownDocument[]>;
   readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
   readonly pressAnswers: () => readonly ShownPressAnswer[];
@@ -156,6 +165,18 @@ const newestApprovalsOf = (
 ): readonly ShownApproval[] =>
   items.findLast(isApprovalMessageOf(itemId))?.approvals ?? [];
 
+const newestTextOf = (items: readonly TranscriptItem[], itemId: string) =>
+  items.findLast(
+    (
+      item
+    ): item is Extract<
+      TranscriptItem,
+      { readonly _tag: "BillyText" | "BillyTextEdited" }
+    > =>
+      (item._tag === "BillyText" && item.itemId === itemId) ||
+      (item._tag === "BillyTextEdited" && item.editsItemId === itemId)
+  );
+
 const appSubject: ChannelSubject = {
   name: "app",
   underContract: (ownerId) => {
@@ -170,6 +191,11 @@ const appSubject: ChannelSubject = {
       transcriptItems,
       ownerSees: {
         texts: async () => textsOf(await transcriptItems()),
+        undoButtons: async (channelMessageId) =>
+          newestTextOf(await transcriptItems(), channelMessageId)
+            ?.undoButtons ?? [],
+        textOf: async (channelMessageId) =>
+          newestTextOf(await transcriptItems(), channelMessageId)?.text,
         pressableApprovals: async (channelMessageId) =>
           newestApprovalsOf(await transcriptItems(), channelMessageId)
             .filter(isOpen)
@@ -261,6 +287,11 @@ const newestTelegramBodyOf = (channelMessageId: string) => {
   )?.body;
 };
 
+const keyboardOfId = (channelMessageId: string) => {
+  const body = newestTelegramBodyOf(channelMessageId);
+  return body === undefined ? [] : keyboardOf(body);
+};
+
 interface TelegramPress {
   readonly pendingApprovalId: string;
   readonly answer: string;
@@ -320,6 +351,20 @@ const telegramSubject: ChannelSubject = {
       ownerSees: {
         texts: () =>
           Promise.resolve(fakeTelegram.sent.map(({ body }) => body.text)),
+        undoButtons: (channelMessageId) =>
+          Promise.resolve(
+            keyboardOfId(channelMessageId).flatMap((button) => {
+              const receiptItemId =
+                button.callback_data === undefined
+                  ? undefined
+                  : undoPressDataOf(button.callback_data);
+              return receiptItemId === undefined
+                ? []
+                : [{ receiptItemId, label: button.text }];
+            })
+          ),
+        textOf: (channelMessageId) =>
+          Promise.resolve(newestTelegramBodyOf(channelMessageId)?.text),
         pressableApprovals: (channelMessageId) =>
           Promise.resolve([
             ...new Set(

@@ -10,14 +10,30 @@ import type {
   Delivery,
   FailedDelivery,
   OutgoingApprovalMessage,
+  OutgoingMessage,
   OutgoingOwnerProofLink,
   OutgoingDocument,
   ReactionDelivery,
 } from "./channel.ts";
+import { undoButtonsOf } from "./undo-offer.ts";
 
 type TextDelivery =
   | { readonly _tag: "Confirmed"; readonly channelMessageId: string }
   | FailedDelivery;
+
+const withAppCopy = <Sent extends Delivery | ApprovalDelivery>(
+  delivery: Sent,
+  itemId: string
+): Sent =>
+  delivery._tag === "Confirmed" && delivery.undoMessages !== undefined
+    ? {
+        ...delivery,
+        undoMessages: [
+          ...delivery.undoMessages,
+          { channel: appChannelName, channelMessageId: itemId },
+        ],
+      }
+    : delivery;
 
 const shownPartOf = (
   delivery: TextDelivery,
@@ -48,24 +64,32 @@ export const recordedInTranscript =
   (sinks: TranscriptSinks): Channel["Service"] => {
     const { transcript } = sinks;
     const recordText =
-      ({
-        text,
-        inReplyTo,
-      }: {
-        readonly text: string;
-        readonly inReplyTo?: string;
-      }) =>
-      (delivery: TextDelivery) => {
+      ({ text, inReplyTo, undoOffers }: OutgoingMessage) =>
+      <Sent extends Delivery | ApprovalDelivery>(
+        delivery: Sent
+      ): Effect.Effect<Sent> => {
         const shown = shownPartOf(delivery, text);
-        return shown === undefined || !hasVisibleText(shown.text)
-          ? Effect.void
-          : storedThenSynced(
-              sinks,
-              transcript.appendBillyText(adapter.name, shown.text, {
-                channelMessageId: shown.channelMessageId,
-                repliedToChannelMessageId: inReplyTo,
-              })
-            );
+        if (shown === undefined || !hasVisibleText(shown.text)) {
+          return Effect.succeed(delivery);
+        }
+        return transcript
+          .appendBillyText(adapter.name, shown.text, {
+            channelMessageId: shown.channelMessageId,
+            repliedToChannelMessageId: inReplyTo,
+            ...(delivery._tag === "Confirmed" && undoOffers !== undefined
+              ? { undoButtons: undoButtonsOf(undoOffers) }
+              : {}),
+          })
+          .pipe(
+            Effect.tap(() => transcriptChanged(sinks.sockets)),
+            Effect.map(({ itemId }) => withAppCopy(delivery, itemId)),
+            Effect.catchCause((cause) =>
+              Effect.logError(
+                "A confirmed send was not stored in the Display transcript",
+                cause
+              ).pipe(Effect.as(delivery))
+            )
+          );
       };
     const recordDocument =
       (document: OutgoingDocument) => (delivery: Delivery) =>
@@ -103,32 +127,34 @@ export const recordedInTranscript =
       ({ approvals }: OutgoingApprovalMessage) =>
       (delivery: ApprovalDelivery): Effect.Effect<ApprovalDelivery> =>
         delivery._tag === "Confirmed"
-          ? transcript.appendBillyApprovals(adapter.name, "", approvals).pipe(
-              Effect.tap(() => transcriptChanged(sinks.sockets)),
-              Effect.map(({ approvalsItem }): ApprovalDelivery => ({
-                ...delivery,
-                copy: {
-                  channel: appChannelName,
-                  channelMessageId: approvalsItem.itemId,
-                },
-              })),
-              Effect.catchCause((cause) =>
-                Effect.logError(
-                  "A confirmed Approval message was not copied to the app",
-                  cause
-                ).pipe(Effect.as(delivery))
+          ? transcript
+              .appendBillyApprovals(adapter.name, { text: "" }, approvals)
+              .pipe(
+                Effect.tap(() => transcriptChanged(sinks.sockets)),
+                Effect.map(({ approvalsItem }): ApprovalDelivery => ({
+                  ...delivery,
+                  copy: {
+                    channel: appChannelName,
+                    channelMessageId: approvalsItem.itemId,
+                  },
+                })),
+                Effect.catchCause((cause) =>
+                  Effect.logError(
+                    "A confirmed Approval message was not copied to the app",
+                    cause
+                  ).pipe(Effect.as(delivery))
+                )
               )
-            )
           : Effect.succeed(delivery);
     return {
       ...adapter,
       send: (message) =>
-        adapter.send(message).pipe(Effect.tap(recordText(message))),
+        adapter.send(message).pipe(Effect.flatMap(recordText(message))),
       sendWithApprovals: (message) =>
         adapter
           .sendWithApprovals(message)
           .pipe(
-            Effect.tap(recordText(message)),
+            Effect.flatMap(recordText(message)),
             Effect.flatMap(withCardCopy(message))
           ),
       sendDocument: (document) =>

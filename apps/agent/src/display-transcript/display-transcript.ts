@@ -8,6 +8,7 @@ import type {
   PageRead,
   QuotedMessage,
   ShownApproval,
+  ShownUndoButton,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
@@ -25,6 +26,7 @@ import {
   quotableKinds,
   quotedOf,
   quoteKeyOf,
+  undoButtonsText,
 } from "./transcript-item-rows.ts";
 import type { ItemRow } from "./transcript-item-rows.ts";
 
@@ -36,6 +38,7 @@ interface NewItem {
   readonly edgePath?: OwnerProofEdgePath;
   readonly repliedToChannelMessageId?: string | undefined;
   readonly filename?: string;
+  readonly undoButtons?: string;
 }
 
 export interface ShownOwnerProofLink {
@@ -47,6 +50,19 @@ export interface ShownOwnerProofLink {
 export interface BillyTextPlace {
   readonly channelMessageId?: string;
   readonly repliedToChannelMessageId?: string | undefined;
+  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
+}
+
+export interface ShownText {
+  readonly text: string;
+  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
+}
+
+interface ItemEdit {
+  readonly itemId: string;
+  readonly kind: ItemRow["kind"];
+  readonly editedAs: ItemRow["kind"];
+  readonly content: Pick<NewItem, "text" | "undoButtons">;
 }
 
 export interface StoredDocument {
@@ -172,13 +188,16 @@ const makeDisplayTranscript = Effect.gen(
     const appendBillyText = (
       channel: ChannelName,
       text: string,
-      place: BillyTextPlace = {}
+      { undoButtons, ...place }: BillyTextPlace = {}
     ) =>
       append({
         kind: "BillyText",
         channel,
         text,
         ...place,
+        ...(undoButtons === undefined
+          ? {}
+          : { undoButtons: undoButtonsText(undoButtons) }),
       });
 
     const appendBillyDocument = (
@@ -222,7 +241,7 @@ const makeDisplayTranscript = Effect.gen(
 
     const appendBillyApprovals = (
       channel: ChannelName,
-      text: string,
+      { text, undoButtons }: ShownText,
       approvals: readonly ShownApproval[]
     ) =>
       database.transaction(() =>
@@ -230,7 +249,9 @@ const makeDisplayTranscript = Effect.gen(
           const textItem =
             text.trim().length === 0
               ? Option.none()
-              : Option.some(yield* appendBillyText(channel, text));
+              : Option.some(
+                  yield* appendBillyText(channel, text, { undoButtons })
+                );
           const approvalsItem = yield* append({
             kind: "BillyApprovals",
             channel,
@@ -240,20 +261,16 @@ const makeDisplayTranscript = Effect.gen(
         })
       );
 
-    const editBillyApprovals = (
-      itemId: string,
-      approvals: readonly ShownApproval[]
-    ) =>
+    const editItem = ({ itemId, kind, editedAs, content }: ItemEdit) =>
       database.transaction(() =>
-        Effect.gen(function* editBillyApprovalsEffect() {
-          const text = approvalsText(approvals);
+        Effect.gen(function* editItemEffect() {
           const [edited] = yield* database
             .update(displayTranscriptItems)
-            .set({ text })
+            .set(content)
             .where(
               and(
                 eq(displayTranscriptItems.itemId, itemId),
-                eq(displayTranscriptItems.kind, "BillyApprovals")
+                eq(displayTranscriptItems.kind, kind)
               )
             )
             .returning();
@@ -262,14 +279,37 @@ const makeDisplayTranscript = Effect.gen(
           }
           return Option.some(
             yield* append({
-              kind: "ApprovalsEdited",
+              kind: editedAs,
               channel: edited.channel,
               channelMessageId: itemId,
-              text,
+              ...content,
             })
           );
         })
       );
+
+    const editBillyText = (
+      itemId: string,
+      text: string,
+      buttons: readonly ShownUndoButton[]
+    ) =>
+      editItem({
+        itemId,
+        kind: "BillyText",
+        editedAs: "BillyTextEdited",
+        content: { text, undoButtons: undoButtonsText(buttons) },
+      });
+
+    const editBillyApprovals = (
+      itemId: string,
+      approvals: readonly ShownApproval[]
+    ) =>
+      editItem({
+        itemId,
+        kind: "BillyApprovals",
+        editedAs: "ApprovalsEdited",
+        content: { text: approvalsText(approvals) },
+      });
 
     const olderPage = (before?: number) =>
       database
@@ -368,6 +408,7 @@ const makeDisplayTranscript = Effect.gen(
       appendBillyDocument,
       appendBillyApprovals,
       editBillyApprovals,
+      editBillyText,
       page,
       document,
       appSendOfTurn,

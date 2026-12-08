@@ -40,6 +40,9 @@ export const itemLine = (item: TranscriptItem) => {
     case "ApprovalsEdited": {
       return `${head} of ${item.editsItemId}: ${approvalsText(item.approvals)}`;
     }
+    case "BillyTextEdited": {
+      return `${head} of ${item.editsItemId}: "${item.text}"`;
+    }
     default: {
       return item.repliedTo === undefined
         ? `${head}: "${item.text}"`

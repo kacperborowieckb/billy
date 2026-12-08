@@ -23,6 +23,7 @@ import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { UndoMessages } from "../receipt/undo-messages.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
@@ -102,6 +103,7 @@ export const personalAgentLayer = (
     DevicesButtons.layer,
     TurnProgress.layer,
     ChangeUndos.layer,
+    UndoMessages.layer,
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId),

@@ -15,20 +15,46 @@ import {
   appConversationId,
 } from "../channels/app/mobile-channel.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
-import type { ShownApproval } from "../channels/channel.ts";
+import type { Delivery, ShownApproval } from "../channels/channel.ts";
 import { Channels } from "../channels/channels.ts";
 import { Inbox } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 export const channelAnswerTimeoutMillis = 3000;
 
-export const approvalEditAttempts = 3;
+export const messageEditAttempts = 3;
 
-const approvalEditRetryDelay = Duration.millis(500);
+const messageEditRetryDelay = Duration.millis(500);
 
-class ApprovalEditFailed extends Data.TaggedError("ApprovalEditFailed")<{
+class MessageEditFailed extends Data.TaggedError("MessageEditFailed")<{
   readonly reason: string;
 }> {}
+
+export const editedWithRetry = <E, R>(
+  attempt: () => Effect.Effect<Delivery, E, R>
+) =>
+  Effect.suspend(attempt).pipe(
+    Effect.timeoutOption(channelAnswerTimeoutMillis),
+    Effect.map(
+      Option.getOrElse((): Delivery => ({
+        _tag: "Failed",
+        reason: "The Channel did not answer the edit in time",
+      }))
+    ),
+    Effect.flatMap((edited) =>
+      edited._tag === "Failed"
+        ? Effect.fail(new MessageEditFailed({ reason: edited.reason }))
+        : Effect.succeed(edited)
+    ),
+    Effect.retry({
+      times: messageEditAttempts - 1,
+      schedule: Schedule.spaced(messageEditRetryDelay),
+    }),
+    Effect.catchIf(
+      (error): error is MessageEditFailed => error instanceof MessageEditFailed,
+      ({ reason }) => Effect.succeed({ _tag: "Failed" as const, reason })
+    )
+  );
 
 export interface PressedChat {
   readonly channel: ChannelName;
@@ -100,38 +126,17 @@ const editShownMessage = Effect.fnUntraced(function* editShownMessage({
   const adapter = channels.adapterOf(channel);
   const attemptEdit = Effect.fnUntraced(function* attemptEdit() {
     const turnApprovals = yield* pendingApprovals.forTurn(approval.turnEventId);
-    const edited = yield* adapter
-      .editApprovalMessage({
-        conversationId,
-        channelMessageId,
-        turnApprovals: yield* shownApprovalsOf(
-          channel,
-          turnApprovals,
-          yield* DateTime.now
-        ),
-      })
-      .pipe(
-        Effect.timeoutOption(channelAnswerTimeoutMillis),
-        Effect.map(
-          Option.getOrElse(() => ({
-            _tag: "Failed" as const,
-            reason: "The Channel did not answer the edit in time",
-          }))
-        )
-      );
-    return edited._tag === "Failed"
-      ? yield* Effect.fail(new ApprovalEditFailed({ reason: edited.reason }))
-      : edited;
+    return yield* adapter.editApprovalMessage({
+      conversationId,
+      channelMessageId,
+      turnApprovals: yield* shownApprovalsOf(
+        channel,
+        turnApprovals,
+        yield* DateTime.now
+      ),
+    });
   });
-  const edited = yield* attemptEdit().pipe(
-    Effect.retry({
-      times: approvalEditAttempts - 1,
-      schedule: Schedule.spaced(approvalEditRetryDelay),
-    }),
-    Effect.catchTag("ApprovalEditFailed", ({ reason }) =>
-      Effect.succeed({ _tag: "Failed" as const, reason })
-    )
-  );
+  const edited = yield* editedWithRetry(attemptEdit);
   if (edited._tag === "Failed") {
     yield* Effect.logWarning("The Approval message was not edited", {
       pendingApprovalId: approval.pendingApprovalId,

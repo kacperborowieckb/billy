@@ -181,6 +181,42 @@ const channelContract: ChannelContract = {
       true
     );
   },
+  editUndoMessage: async (subject) => {
+    const line = 'Done: Reminder "Pay Ana", Thu 09:00';
+    const text = `Set it\n\n${line}`;
+    const undoOffers = [{ receiptItemId: "u7", lines: [line] }];
+    const sent = await subject.use((channel) =>
+      channel.send({
+        conversationId: subject.conversationId,
+        text,
+        undoOffers,
+      })
+    );
+    confirmedIdOf(sent);
+    const shownIn =
+      sent._tag === "Confirmed"
+        ? (sent.undoMessages?.find(({ channel }) => channel === subject.name)
+            ?.channelMessageId ?? "")
+        : "";
+    expect(await subject.ownerSees.undoButtons(shownIn)).toEqual([
+      { receiptItemId: "u7", label: "Undo" },
+    ]);
+
+    const delivery = await subject.use((channel) =>
+      channel.editUndoMessage({
+        conversationId: subject.conversationId,
+        channelMessageId: shownIn,
+        text,
+        undoOffers: [{ receiptItemId: "u7", lines: [line], undone: true }],
+      })
+    );
+
+    expect(confirmedIdOf(delivery)).toBe(shownIn);
+    expect(await subject.ownerSees.undoButtons(shownIn)).toEqual([]);
+    expect(await subject.ownerSees.textOf(shownIn)).toBe(
+      'Set it\n\nUndone: Reminder "Pay Ana", Thu 09:00'
+    );
+  },
   sendDocument: async (subject) => {
     const document = {
       filename: "approval-1.txt",

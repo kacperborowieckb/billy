@@ -29,10 +29,19 @@ export const approvalAnsweredFields = {
   choice: Schema.optionalKey(Schema.Int),
 };
 
+export const undoPressedFields = {
+  channel: ChannelNameSchema,
+  pressId: Schema.String,
+  conversationId: Schema.String,
+  channelMessageId: Schema.String,
+  receiptItemId: Schema.String,
+};
+
 export const EventSchema = Schema.TaggedUnion({
   OwnerMessage: ownerMessageFields,
   ScheduleFired: scheduleFiredFields,
   ApprovalAnswered: approvalAnsweredFields,
+  UndoPressed: undoPressedFields,
 });
 
 export const OwnerMessageSchema = EventSchema.cases.OwnerMessage;
@@ -41,6 +50,8 @@ export const ScheduleFiredSchema = EventSchema.cases.ScheduleFired;
 
 export const ApprovalAnsweredSchema = EventSchema.cases.ApprovalAnswered;
 
+export const UndoPressedSchema = EventSchema.cases.UndoPressed;
+
 export type Event = typeof EventSchema.Type;
 
 export type OwnerMessage = typeof OwnerMessageSchema.Type;
@@ -48,5 +59,7 @@ export type OwnerMessage = typeof OwnerMessageSchema.Type;
 export type ScheduleFired = typeof ScheduleFiredSchema.Type;
 
 export type ApprovalAnswered = typeof ApprovalAnsweredSchema.Type;
+
+export type UndoPressed = typeof UndoPressedSchema.Type;
 
 export type ApprovalAnswer = ApprovalAnswered["answer"];

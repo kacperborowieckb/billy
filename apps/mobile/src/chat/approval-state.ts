@@ -12,14 +12,47 @@ export interface PressAction {
 
 export type PressProgress = "sent" | "stored" | "answered";
 
-export interface ApprovalPress {
+export interface TrackedPress {
   readonly pressId: ClientMessageId;
-  readonly itemId: string;
-  readonly pendingApprovalId: string;
-  readonly action: PressAction;
   readonly progress: PressProgress;
   readonly notice?: string;
 }
+
+export interface ApprovalPress extends TrackedPress {
+  readonly itemId: string;
+  readonly pendingApprovalId: string;
+  readonly action: PressAction;
+}
+
+export interface UndoPress extends TrackedPress {
+  readonly itemId: string;
+  readonly receiptItemId: string;
+}
+
+export type UndoPresses = readonly UndoPress[];
+
+export type NewUndoPress = Omit<UndoPress, "progress" | "notice">;
+
+export const noUndoPresses: UndoPresses = [];
+
+export const withUndoPress = (
+  presses: UndoPresses,
+  press: NewUndoPress
+): UndoPresses => [...presses, { ...press, progress: "sent" }];
+
+export const undoNoticeOf = (
+  presses: UndoPresses,
+  itemId: string
+): string | undefined =>
+  presses.findLast(
+    (press) => press.itemId === itemId && press.notice !== undefined
+  )?.notice;
+
+export const isUndoPending = (presses: UndoPresses, receiptItemId: string) =>
+  presses.some(
+    (press) =>
+      press.receiptItemId === receiptItemId && press.progress !== "answered"
+  );
 
 export type ApprovalPresses = readonly ApprovalPress[];
 
@@ -32,21 +65,21 @@ export const withPress = (
   press: NewPress
 ): ApprovalPresses => [...presses, { ...press, progress: "sent" }];
 
-export const withPressStored = (
-  presses: ApprovalPresses,
+export const withPressStored = <Press extends TrackedPress>(
+  presses: readonly Press[],
   pressId: string
-): ApprovalPresses =>
+): readonly Press[] =>
   presses.map((press) =>
     press.pressId === pressId && press.progress === "sent"
       ? { ...press, progress: "stored" }
       : press
   );
 
-export const withPressAnswered = (
-  presses: ApprovalPresses,
+export const withPressAnswered = <Press extends TrackedPress>(
+  presses: readonly Press[],
   pressId: string,
   notice: string | undefined
-): ApprovalPresses =>
+): readonly Press[] =>
   presses.map((press) =>
     press.pressId === pressId
       ? {
@@ -57,8 +90,9 @@ export const withPressAnswered = (
       : press
   );
 
-export const unstoredPresses = (presses: ApprovalPresses) =>
-  presses.filter((press) => press.progress === "sent");
+export const unstoredPresses = <Press extends TrackedPress>(
+  presses: readonly Press[]
+) => presses.filter((press) => press.progress === "sent");
 
 export type ApprovalButton =
   | {

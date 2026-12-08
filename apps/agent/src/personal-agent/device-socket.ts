@@ -1,4 +1,7 @@
-import type { PressApprovalFrame } from "@repo/contracts/approval";
+import type {
+  PressApprovalFrame,
+  PressUndoFrame,
+} from "@repo/contracts/approval";
 import {
   clientFrameOfText,
   deviceRevokedCloseCode,
@@ -18,7 +21,12 @@ import {
 } from "../channels/app/mobile-channel.ts";
 import { hasTelegramConversation } from "../channels/telegram/telegram-conversation.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
-import type { ApprovalAnswered, Event, OwnerMessage } from "../event.ts";
+import type {
+  ApprovalAnswered,
+  Event,
+  OwnerMessage,
+  UndoPressed,
+} from "../event.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
@@ -110,6 +118,15 @@ export const appApprovalAnsweredOf = (
   ...(frame.choice === undefined ? {} : { choice: frame.choice }),
 });
 
+export const appUndoPressedOf = (frame: PressUndoFrame): UndoPressed => ({
+  _tag: "UndoPressed",
+  channel: appChannelName,
+  pressId: frame.pressId,
+  conversationId: appConversationId,
+  channelMessageId: frame.itemId,
+  receiptItemId: frame.receiptItemId,
+});
+
 const transcriptPageFor = (read: PageRead) =>
   DisplayTranscript.use((transcript) => transcript.page(read)).pipe(
     Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
@@ -156,6 +173,10 @@ export const answerDeviceFrame = async (
     }
     case "PressApproval": {
       await host.receive(appApprovalAnsweredOf(frame));
+      return { _tag: "PressStored", pressId: frame.pressId };
+    }
+    case "PressUndo": {
+      await host.receive(appUndoPressedOf(frame));
       return { _tag: "PressStored", pressId: frame.pressId };
     }
     case "ShowApprovalDetails": {

@@ -5,12 +5,14 @@ import {
   approvalAnsweredFields,
   ownerMessageFields,
   scheduleFiredFields,
+  undoPressedFields,
 } from "../event.ts";
 import type {
   ApprovalAnswered,
   Event,
   OwnerMessage,
   ScheduleFired,
+  UndoPressed,
 } from "../event.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -40,6 +42,10 @@ export const InboxEventSchema = Schema.TaggedUnion({
     ...approvalAnsweredFields,
     ...inboxFields,
   },
+  UndoPressed: {
+    ...undoPressedFields,
+    ...inboxFields,
+  },
 });
 
 export type InboxEvent = typeof InboxEventSchema.Type;
@@ -52,6 +58,8 @@ export type ApprovalAnsweredEvent = Extract<
   InboxEvent,
   { _tag: "ApprovalAnswered" }
 >;
+
+export type UndoPressedEvent = Extract<InboxEvent, { _tag: "UndoPressed" }>;
 
 export type StoreResult = "stored" | "duplicate";
 
@@ -66,8 +74,7 @@ const toInboxEvent = (row: typeof inboxEvents.$inferSelect): InboxEvent =>
     _tag: row.kind,
   });
 
-const hasOwnerPriority = (event: InboxEvent) =>
-  event._tag === "OwnerMessage" || event._tag === "ApprovalAnswered";
+const hasOwnerPriority = (event: InboxEvent) => event._tag !== "ScheduleFired";
 
 const ownerEventsFirst = (events: readonly InboxEvent[]) => [
   ...events.filter(hasOwnerPriority),
@@ -113,17 +120,18 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .returning({ eventId: inboxEvents.eventId });
   });
 
-  const insertApprovalAnswered = Effect.fnUntraced(
-    function* insertApprovalAnswered({ _tag, ...answered }: ApprovalAnswered) {
-      return yield* database
-        .insert(inboxEvents)
-        .values({ ...(yield* newPendingRow()), kind: _tag, ...answered })
-        .onConflictDoNothing({
-          target: [inboxEvents.channel, inboxEvents.pressId],
-        })
-        .returning({ eventId: inboxEvents.eventId });
-    }
-  );
+  const insertPress = Effect.fnUntraced(function* insertPress({
+    _tag,
+    ...press
+  }: ApprovalAnswered | UndoPressed) {
+    return yield* database
+      .insert(inboxEvents)
+      .values({ ...(yield* newPendingRow()), kind: _tag, ...press })
+      .onConflictDoNothing({
+        target: [inboxEvents.channel, inboxEvents.pressId],
+      })
+      .returning({ eventId: inboxEvents.eventId });
+  });
 
   const inserted = (event: Event) => {
     if (event._tag === "OwnerMessage") {
@@ -131,7 +139,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
     }
     return event._tag === "ScheduleFired"
       ? insertScheduleFired(event)
-      : insertApprovalAnswered(event);
+      : insertPress(event);
   };
 
   const insert = (event: Event) =>

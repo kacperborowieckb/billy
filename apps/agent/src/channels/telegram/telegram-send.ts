@@ -12,6 +12,7 @@ import type {
 } from "../channel.ts";
 import { approvalBlocksOf } from "./approval-keyboard.ts";
 import type { InlineKeyboard } from "./approval-keyboard.ts";
+import { undoKeyboardOf } from "./undo-keyboard.ts";
 
 export interface TelegramConfig {
   readonly apiUrl: string;
@@ -214,11 +215,35 @@ const sendParts = Effect.fnUntraced(function* sendParts(
     : delivery;
 });
 
-const textPartsOf = (message: OutgoingMessage): TelegramPart[] =>
-  telegramParts(message.text).map((text) => ({ ...message, text }));
+const textPartsOf = (message: OutgoingMessage): TelegramPart[] => {
+  const texts = telegramParts(message.text);
+  return texts.map((text, index) => ({
+    ...message,
+    text,
+    ...(message.undoOffers !== undefined && index === texts.length - 1
+      ? { keyboard: undoKeyboardOf(message.undoOffers) }
+      : {}),
+  }));
+};
+
+const undoMessagesOf = (
+  { undoOffers }: Pick<OutgoingMessage, "undoOffers">,
+  channelMessageId: string
+) =>
+  undoOffers === undefined
+    ? {}
+    : {
+        undoMessages: [{ channel: "telegram" as const, channelMessageId }],
+      };
 
 export const send = (config: TelegramConfig) => (message: OutgoingMessage) =>
-  sendParts(config, message.text, textPartsOf(message));
+  sendParts(config, message.text, textPartsOf(message)).pipe(
+    Effect.map((delivery): Delivery =>
+      delivery._tag === "Confirmed"
+        ? { ...delivery, ...undoMessagesOf(message, delivery.channelMessageId) }
+        : delivery
+    )
+  );
 
 export const sendOwnerProofLink =
   (config: TelegramConfig) => (link: OutgoingOwnerProofLink) =>
@@ -280,6 +305,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
   ) {
     const textParts = textPartsOf(message);
     const sentTextMessageIds: string[] = [];
+    let undoMessages = {};
     if (textParts.length > 0) {
       const sentText = yield* sendParts(config, message.text, textParts);
       if (sentText._tag === "Failed") {
@@ -289,6 +315,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
         ...(sentText.earlierChannelMessageIds ?? []),
         sentText.channelMessageId
       );
+      undoMessages = undoMessagesOf(message, sentText.channelMessageId);
     }
     const blocks = approvalBlocksOf(message.approvals, approvalTextLimit);
     const approvalMessages: ApprovalMessage[] = [];
@@ -354,5 +381,6 @@ export const sendWithApprovals = (config: TelegramConfig) =>
         ? {}
         : { earlierChannelMessageIds }),
       approvalMessages,
+      ...undoMessages,
     } satisfies ApprovalDelivery;
   });

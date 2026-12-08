@@ -97,6 +97,7 @@ export const approveNewestRequest = Effect.fnUntraced(
       `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
       `Fake MCP server tool calls before Approve: ${callsText(mcpCalls())}`,
     ];
+    const pressedData = buttonToPress(request)?.callback_data ?? "";
     yield* pressTelegramButton({
       workerUrl,
       webhookSecret,
@@ -104,14 +105,17 @@ export const approveNewestRequest = Effect.fnUntraced(
         updateId: pressUpdateId,
         userId: telegramUserId,
         messageId: request.messageId ?? 0,
-        data: buttonToPress(request)?.callback_data ?? "",
+        data: pressedData,
       },
     });
-    const answer = yield* eventually({
-      step: "the answer after Approve",
-      timeout: answerTimeout,
-      read: () => sentMessages()[sentBefore],
-    });
+    const pressesUndo = pressedData.startsWith("undo:");
+    const answer = pressesUndo
+      ? undefined
+      : yield* eventually({
+          step: "the answer after Approve",
+          timeout: answerTimeout,
+          read: () => sentMessages()[sentBefore],
+        });
     const edit = yield* eventually({
       step: "the message edit after Approve",
       timeout: answerTimeout,
@@ -120,7 +124,9 @@ export const approveNewestRequest = Effect.fnUntraced(
     return [
       ...lines,
       `Telegram editMessageText after Approve: "${edit.text}"`,
-      `Telegram sendMessage after Approve: "${answer.text}"`,
+      ...(answer === undefined
+        ? []
+        : [`Telegram sendMessage after Approve: "${answer.text}"`]),
       `Fake MCP server tool calls after Approve: ${callsText(mcpCalls())}`,
     ];
   }

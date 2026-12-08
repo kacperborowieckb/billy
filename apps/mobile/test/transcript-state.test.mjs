@@ -488,3 +488,30 @@ test("an Owner proof link of either Channel shows as a Billy button that opens i
     },
   ]);
 });
+
+test("an edit of a Billy text replaces its text and Undo buttons", () => {
+  const button = { receiptItemId: "u1", label: "Undo" };
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [
+        { ...billyText(1, "Done: x"), undoButtons: [button] },
+        {
+          ...billyText(2, "Undone: x"),
+          _tag: "BillyTextEdited",
+          editsItemId: "i1",
+          undoButtons: [],
+        },
+      ],
+      false
+    )
+  );
+  const messages = chatEntriesOf(state, new Date()).filter(
+    (entry) => entry.kind === "message"
+  );
+  assert.deepEqual(
+    messages.map(({ text, undoButtons }) => [text, undoButtons]),
+    [["Undone: x", []]]
+  );
+});

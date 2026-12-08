@@ -4,11 +4,13 @@ import type { Effect } from "effect";
 
 import type { ChannelName } from "./channel-name.ts";
 import type { TypingNotShown } from "./typing-not-shown.ts";
+import type { ShownUndoOffer, UndoOffer } from "./undo-offer.ts";
 
 export interface OutgoingMessage {
   readonly conversationId: string;
   readonly inReplyTo?: string;
   readonly text: string;
+  readonly undoOffers?: readonly UndoOffer[];
 }
 
 export interface ShownServerQuestion {
@@ -68,6 +70,7 @@ export type ApprovalDelivery =
       readonly earlierChannelMessageIds?: readonly string[];
       readonly approvalMessages: readonly ApprovalMessage[];
       readonly copy?: MessageCopy;
+      readonly undoMessages?: readonly MessageCopy[];
     }
   | FailedDelivery;
 
@@ -75,6 +78,7 @@ export interface OutgoingApprovalMessage {
   readonly conversationId: string;
   readonly inReplyTo?: string;
   readonly text: string;
+  readonly undoOffers?: readonly UndoOffer[];
   readonly approvals: readonly [ApprovalRequest, ...ApprovalRequest[]];
 }
 
@@ -87,6 +91,13 @@ export interface ApprovalMessageEdit {
   readonly conversationId: string;
   readonly channelMessageId: string;
   readonly turnApprovals: readonly ShownApproval[];
+}
+
+export interface UndoMessageEdit {
+  readonly conversationId: string;
+  readonly channelMessageId: string;
+  readonly text: string;
+  readonly undoOffers: readonly ShownUndoOffer[];
 }
 
 export interface ApprovalPressAnswer {
@@ -118,6 +129,7 @@ export type Delivery =
       readonly _tag: "Confirmed";
       readonly channelMessageId: string;
       readonly earlierChannelMessageIds?: readonly string[];
+      readonly undoMessages?: readonly MessageCopy[];
     }
   | FailedDelivery;
 
@@ -139,6 +151,9 @@ export class Channel extends Context.Service<
     ) => Effect.Effect<ApprovalDelivery>;
     readonly editApprovalMessage: (
       edit: ApprovalMessageEdit
+    ) => Effect.Effect<Delivery>;
+    readonly editUndoMessage: (
+      edit: UndoMessageEdit
     ) => Effect.Effect<Delivery>;
     readonly sendDocument: (
       document: OutgoingDocument

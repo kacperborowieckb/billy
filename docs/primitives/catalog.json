@@ -781,6 +781,7 @@
       "id": "receipt",
       "purpose": [
         "The Receipt (decision 0071): the lines that code writes under a message of Billy about changes of the run.",
+        "A line of an undoable change has an Undo button (decision 0098): Delivery gives the Channel its offers (undoOffersOf) and records each message that shows them (UndoMessages), and an UndoPressed Event runs undo_receipt_item as a tapped call and edits every such message with Channel.editUndoMessage (undo-press).",
         "receiptOf is a pure function of the tools of a Turn, its recorded steps, and a scope: each call that its tool declares as a change (changeOf of the agent tool) gives one item with the words of the tool.",
         "A call whose recorded output reports a change that Billy saved by itself (savedItemsOf, a Learned Style Rule of learn_style) also gives one saved item for each, with the line that quotes the rule (decision 0076).",
         "The scope SavedUnaskedAndNotDone holds the saved items, the not_done items, the changes that did not run, and the done items of the calls that ran with no allow of Auto-review (decision 0075).",

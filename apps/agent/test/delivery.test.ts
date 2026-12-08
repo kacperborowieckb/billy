@@ -28,6 +28,8 @@ import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-co
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { sendFailureOf } from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { ChangeUndos } from "../src/receipt/change-undos.ts";
+import type { UndoMessages } from "../src/receipt/undo-messages.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -238,6 +240,7 @@ const testChannel = Layer.succeed(Channel, {
         ? { _tag: "Failed", reason: "never" }
         : answer.next
     ),
+  editUndoMessage: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendOwnerProofLink: () =>
     Effect.succeed({ _tag: "Failed", reason: "unused" }),
   showsOwnerProofLinks: true,
@@ -261,6 +264,7 @@ const inAgent = async <A, E>(
   effect: Effect.Effect<
     A,
     E,
+    | ChangeUndos
     | Channel
     | Conversation
     | Inbox
@@ -273,6 +277,7 @@ const inAgent = async <A, E>(
     | StoredFormLimits
     | TurnProgress
     | TurnTraces
+    | UndoMessages
   >
 ) =>
   runInDurableObject(

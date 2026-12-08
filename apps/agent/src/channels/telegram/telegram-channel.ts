@@ -8,6 +8,7 @@ import { TypingNotShown } from "../typing-not-shown.ts";
 import {
   answerPress,
   editApprovalMessage,
+  editUndoMessage,
   sendDocument,
 } from "./telegram-approval-answer.ts";
 import {
@@ -119,6 +120,7 @@ export const telegramChannelOf = (
   send: send(config),
   sendWithApprovals: sendWithApprovals(config),
   editApprovalMessage: editApprovalMessage(config),
+  editUndoMessage: editUndoMessage(config),
   sendOwnerProofLink: sendOwnerProofLink(config),
   showsOwnerProofLinks: true,
   answerPress: answerPress(config),

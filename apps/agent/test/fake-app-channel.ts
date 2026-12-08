@@ -86,6 +86,8 @@ export const fakeAppChannel: Channel["Service"] = {
         })),
       };
     }),
+  editUndoMessage: ({ channelMessageId }) =>
+    Effect.succeed({ _tag: "Confirmed", channelMessageId }),
   editApprovalMessage: (edit) =>
     Effect.sync(() => {
       state.edits.push(edit);

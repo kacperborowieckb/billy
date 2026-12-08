@@ -19,6 +19,8 @@ import { ReactionBadge, reactionBadgeSpace } from "./reaction-badge";
 import { RichCard } from "./rich-card";
 import { SetCardButtons, SetCardFooter } from "./set-card";
 import type { PositionedMessage } from "./timeline";
+import { UndoButtons } from "./undo-buttons";
+import type { UndoHandlers } from "./undo-buttons";
 import { useSetItemOutcome } from "./use-set-item-outcome";
 
 const bodyText = tokens.text.body;
@@ -53,6 +55,7 @@ export interface BubbleActions {
   onReply?: (target: ReplyTarget) => void;
   onOpenDocument?: (documentItemId: string) => void;
   onOpenOwnerProofLink?: OpenOwnerProofLink;
+  undo?: UndoHandlers;
 }
 
 const MessageBody = ({
@@ -166,6 +169,7 @@ export const Bubble = ({
   onReply,
   onOpenDocument,
   onOpenOwnerProofLink,
+  undo,
 }: PositionedMessage & BubbleActions) => {
   const colors = useColors();
   const { resolved, act, revert } = useSetItemOutcome();
@@ -245,6 +249,7 @@ export const Bubble = ({
             <RichCard kind={message.rich} />
           </View>
         ) : null}
+        <UndoButtons message={message} undo={undo} />
         {setItem?.actions?.length ? (
           <SetCardButtons
             item={setItem}

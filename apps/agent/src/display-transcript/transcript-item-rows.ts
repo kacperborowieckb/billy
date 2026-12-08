@@ -1,11 +1,13 @@
 import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
 import {
   ShownApprovalsSchema,
+  ShownUndoButtonsSchema,
   TranscriptCursorSchema,
 } from "@repo/contracts/transcript";
 import type {
   QuotedMessage,
   RepliedTo,
+  ShownUndoButton,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 import { sql } from "drizzle-orm";
@@ -39,6 +41,7 @@ export const listedColumns = {
   repliedToChannelMessageId: items.repliedToChannelMessageId,
   filename: items.filename,
   edgePath: items.edgePath,
+  undoButtons: items.undoButtons,
   eventId: items.eventId,
   recordedAt: items.recordedAt,
 };
@@ -55,6 +58,17 @@ export const approvalsText = Schema.encodeSync(ShownApprovalsJsonSchema);
 export const approvalsOfText = Schema.decodeUnknownSync(
   ShownApprovalsJsonSchema
 );
+
+const UndoButtonsJsonSchema = Schema.fromJsonString(ShownUndoButtonsSchema);
+
+export const undoButtonsText = Schema.encodeSync(UndoButtonsJsonSchema);
+
+const decodeUndoButtons = Schema.decodeUnknownSync(UndoButtonsJsonSchema);
+
+const undoButtonsIn = ({
+  undoButtons,
+}: ItemRow): readonly ShownUndoButton[] | undefined =>
+  undoButtons === null ? undefined : decodeUndoButtons(undoButtons);
 
 const repliedToOf = (
   row: ItemRow,
@@ -84,7 +98,9 @@ export const itemOf = (row: ItemRow, quotes: Quotes): TranscriptItem => {
   switch (row.kind) {
     case "OwnerText":
     case "BillyText": {
+      const undoButtons = undoButtonsIn(row);
       return {
+        ...(undoButtons === undefined ? {} : { undoButtons }),
         _tag: row.kind,
         ...fields,
         channelMessageId: row.channelMessageId,
@@ -130,6 +146,15 @@ export const itemOf = (row: ItemRow, quotes: Quotes): TranscriptItem => {
         ...fields,
         editsItemId: row.channelMessageId,
         approvals: approvalsOfText(row.text),
+      };
+    }
+    case "BillyTextEdited": {
+      return {
+        _tag: row.kind,
+        ...fields,
+        editsItemId: row.channelMessageId,
+        text: row.text,
+        undoButtons: undoButtonsIn(row) ?? [],
       };
     }
     default: {

@@ -18,6 +18,7 @@ export const transcriptItemKinds = [
   "BillyDocument",
   "BillyApprovals",
   "ApprovalsEdited",
+  "BillyTextEdited",
 ] as const;
 
 export const displayTranscriptItems = sqliteTable(
@@ -32,6 +33,7 @@ export const displayTranscriptItems = sqliteTable(
     edgePath: text("edge_path"),
     repliedToChannelMessageId: text("replied_to_channel_message_id"),
     filename: text("filename"),
+    undoButtons: text("undo_buttons"),
     eventId: text("event_id"),
     recordedAt: text("recorded_at").notNull(),
   },

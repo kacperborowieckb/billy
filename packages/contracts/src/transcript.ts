@@ -106,12 +106,32 @@ export const OwnerTextItemSchema = Schema.TaggedStruct("OwnerText", {
   repliedTo: Schema.optionalKey(RepliedToSchema),
 });
 
+export const ShownUndoButtonSchema = Schema.Struct({
+  receiptItemId: Schema.String,
+  label: Schema.String,
+});
+
+export type ShownUndoButton = typeof ShownUndoButtonSchema.Type;
+
+export const ShownUndoButtonsSchema = Schema.Array(ShownUndoButtonSchema);
+
 export const BillyTextItemSchema = Schema.TaggedStruct("BillyText", {
   ...itemFields,
   channelMessageId: Schema.String,
   text: Schema.String,
   repliedTo: Schema.optionalKey(RepliedToSchema),
+  undoButtons: Schema.optionalKey(ShownUndoButtonsSchema),
 });
+
+export const BillyTextEditedItemSchema = Schema.TaggedStruct(
+  "BillyTextEdited",
+  {
+    ...itemFields,
+    editsItemId: Schema.String,
+    text: Schema.String,
+    undoButtons: ShownUndoButtonsSchema,
+  }
+);
 
 export const BillyDocumentItemSchema = Schema.TaggedStruct("BillyDocument", {
   ...itemFields,
@@ -186,6 +206,7 @@ export const TranscriptItemSchema = Schema.Union([
   BillyDocumentItemSchema,
   BillyApprovalsItemSchema,
   ApprovalsEditedItemSchema,
+  BillyTextEditedItemSchema,
 ]);
 
 export type TranscriptItem = typeof TranscriptItemSchema.Type;

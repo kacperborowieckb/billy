@@ -5,10 +5,19 @@ import type {
   ApprovalPressAnswer,
   Delivery,
   OutgoingDocument,
+  UndoMessageEdit,
 } from "../channel.ts";
+import { textWithUndoneLines } from "../undo-offer.ts";
 import { editedApprovalBlockOf } from "./approval-keyboard.ts";
-import { failed, noLinkPreview, telegramTextLimit } from "./telegram-send.ts";
+import type { InlineKeyboard } from "./approval-keyboard.ts";
+import {
+  failed,
+  noLinkPreview,
+  telegramParts,
+  telegramTextLimit,
+} from "./telegram-send.ts";
 import type { TelegramConfig } from "./telegram-send.ts";
+import { undoKeyboardOf } from "./undo-keyboard.ts";
 
 const telegramRequest = (
   config: TelegramConfig,
@@ -33,7 +42,7 @@ const editDeliveryFrom = (response: Response, channelMessageId: string) =>
   Effect.tryPromise(() => response.json()).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(AnswerResponseSchema)),
     Effect.map((answer): Delivery =>
-      answer.ok
+      answer.ok || answer.description?.includes("message is not modified")
         ? { _tag: "Confirmed", channelMessageId }
         : failed(
             `Telegram refused the edit (${response.status}): ${answer.description ?? "no description"}`
@@ -44,35 +53,58 @@ const editDeliveryFrom = (response: Response, channelMessageId: string) =>
     )
   );
 
-export const editApprovalMessage =
-  (config: TelegramConfig) => (edit: ApprovalMessageEdit) => {
-    const block = editedApprovalBlockOf(
-      edit.turnApprovals,
-      edit.channelMessageId,
-      telegramTextLimit
-    );
-    return Effect.tryPromise((signal) =>
-      (config.fetch ?? fetch)(
-        new Request(
-          telegramRequest(config, "editMessageText", {
-            chat_id: Number(edit.conversationId),
-            message_id: Number(edit.channelMessageId),
-            text: block.text,
-            ...noLinkPreview,
-            reply_markup: { inline_keyboard: block.keyboard },
-          }),
-          { signal }
-        )
+interface EditedMessage {
+  readonly conversationId: string;
+  readonly channelMessageId: string;
+  readonly text: string;
+  readonly keyboard: InlineKeyboard;
+}
+
+const editMessageText = (config: TelegramConfig, message: EditedMessage) =>
+  Effect.tryPromise((signal) =>
+    (config.fetch ?? fetch)(
+      new Request(
+        telegramRequest(config, "editMessageText", {
+          chat_id: Number(message.conversationId),
+          message_id: Number(message.channelMessageId),
+          text: message.text,
+          ...noLinkPreview,
+          reply_markup: { inline_keyboard: message.keyboard },
+        }),
+        { signal }
       )
-    ).pipe(
-      Effect.matchEffect({
-        onFailure: () =>
-          Effect.succeed(failed("Telegram could not be reached")),
-        onSuccess: (response) =>
-          editDeliveryFrom(response, edit.channelMessageId),
-      })
-    );
-  };
+    )
+  ).pipe(
+    Effect.matchEffect({
+      onFailure: () => Effect.succeed(failed("Telegram could not be reached")),
+      onSuccess: (response) =>
+        editDeliveryFrom(response, message.channelMessageId),
+    })
+  );
+
+export const editApprovalMessage =
+  (config: TelegramConfig) => (edit: ApprovalMessageEdit) =>
+    editMessageText(config, {
+      conversationId: edit.conversationId,
+      channelMessageId: edit.channelMessageId,
+      ...editedApprovalBlockOf(
+        edit.turnApprovals,
+        edit.channelMessageId,
+        telegramTextLimit
+      ),
+    });
+
+export const editUndoMessage =
+  (config: TelegramConfig) => (edit: UndoMessageEdit) =>
+    editMessageText(config, {
+      conversationId: edit.conversationId,
+      channelMessageId: edit.channelMessageId,
+      text: textWithUndoneLines(
+        telegramParts(edit.text).at(-1) ?? edit.text,
+        edit.undoOffers
+      ).slice(0, telegramTextLimit),
+      keyboard: undoKeyboardOf(edit.undoOffers),
+    });
 
 export const answerPress =
   (config: TelegramConfig) => (answer: ApprovalPressAnswer) =>
