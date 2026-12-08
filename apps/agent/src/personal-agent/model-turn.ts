@@ -6,6 +6,7 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
+import type { TargetLabels } from "../receipt/receipt.ts";
 import {
   everyChange,
   savedUnaskedAndNotDone,
@@ -38,6 +39,7 @@ import type { FailureKind, OutcomeKind } from "./storage-values.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
 import { withdrawApprovalsSupersededBy } from "./superseded-approvals.ts";
+import { targetLabelsOfSteps } from "./target-labels.ts";
 import { turnCommitOf } from "./turn-commit.ts";
 import { approvalAskingOf, deliverTurnOutcome } from "./turn-delivery.ts";
 import {
@@ -146,10 +148,14 @@ export const runModelTurn = <Failure, Requirements>({
     ]);
     yield* showProposalsWithdrawnBy(eventId);
     const unallowedChanges = yield* callReview.unallowedChanges;
-    const receiptOfSteps = (steps: readonly ModelMessage[]) =>
+    const receiptOfSteps = (
+      steps: readonly ModelMessage[],
+      labels: TargetLabels
+    ) =>
       receiptOf({
         tools: kind.tools,
         steps,
+        labels,
         scope: callReview.stopsTurn()
           ? everyChange
           : savedUnaskedAndNotDone(unallowedChanges),
@@ -242,7 +248,10 @@ export const runModelTurn = <Failure, Requirements>({
         : yield* progress.completedFor(eventId);
       yield* progress.keepReceipt(
         eventId,
-        receiptOfSteps(committed),
+        receiptOfSteps(
+          committed,
+          yield* targetLabelsOfSteps(kind.tools, eventId, committed)
+        ),
         undoableCallsOf(kind.tools, committed)
       );
       yield* keepStoredInputs(kind.tools, eventId, committed);

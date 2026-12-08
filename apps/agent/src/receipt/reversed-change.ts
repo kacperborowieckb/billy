@@ -88,23 +88,22 @@ const preferenceValueText = (key: PreferenceKey, stored: string) => {
   }
 };
 
-const preferenceWordsOf = ({
-  key,
-  earlier,
-  after,
-}: PreferenceInverse): ReversedChangeWords => {
+export const earlierPreferenceText = ({ key, earlier }: PreferenceInverse) =>
+  earlier === undefined
+    ? noEarlierValueText
+    : Option.getOrElse(
+        preferenceValueText(key, earlier.value),
+        () => "an earlier value"
+      );
+
+const preferenceWordsOf = (inverse: PreferenceInverse): ReversedChangeWords => {
+  const { key, after } = inverse;
   const label = preferenceLabels[key];
   const afterText = Option.getOrElse(
     preferenceValueText(key, after.value),
     () => "a value that changed"
   );
-  const earlierText =
-    earlier === undefined
-      ? noEarlierValueText
-      : Option.getOrElse(
-          preferenceValueText(key, earlier.value),
-          () => "an earlier value"
-        );
+  const earlierText = earlierPreferenceText(inverse);
   return {
     tool: preferenceTools[key],
     change: `${label} changed from ${earlierText} to ${afterText}`,

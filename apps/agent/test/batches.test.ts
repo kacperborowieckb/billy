@@ -47,7 +47,6 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 useFakeClock();
@@ -418,7 +417,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
 
 const stoppedReply = "I stopped after the second page.";
 
-const failedReply = withReceipt(stoppedReply, "change in a connected service");
+const failedReply = `${stoppedReply}\n\nNot done: change in Test server`;
 
 const askingForm = {
   resultType: "input_required",

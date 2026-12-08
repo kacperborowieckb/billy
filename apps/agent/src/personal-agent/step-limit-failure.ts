@@ -13,6 +13,7 @@ import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { unanswered } from "./stored-turn.ts";
+import { targetLabelsOfSteps } from "./target-labels.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
 import { callIdsOf, TurnProgress } from "./turn-progress.ts";
@@ -48,6 +49,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
         callIdsOf(yield* progress.unallowedChangesFor(eventId))
       ),
       maxItems: behavior.maxReceiptItems,
+      labels: yield* targetLabelsOfSteps(kind.tools, eventId, earlier),
     }),
     undoableCallsOf(kind.tools, earlier)
   );

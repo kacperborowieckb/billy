@@ -5,6 +5,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import {
@@ -54,6 +55,10 @@ export const setIdentityPresetTool = (
       undoable: () => true,
       resolve: ({ preset }) => Effect.succeed(preset),
       change: changing("change to the Identity Preset"),
+      targetLabel: (preset) =>
+        sameTarget(
+          `change to the Identity Preset, ${identityPresetTexts[preset].title}`
+        ),
       approvalSummary: actionLineOf,
       description: `Set the Identity Preset of the Owner: the voice of every message that you write. ${voiceList} A preset never changes the length of a message. Call it when the Owner asks in words to change how you sound, with the preset that fits the request best. It returns the preset, its voice, and whether it changed. Write your reply after the change in the returned voice.`,
       inputSchema: SetIdentityPresetInput,

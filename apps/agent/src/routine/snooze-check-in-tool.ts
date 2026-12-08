@@ -3,6 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
@@ -86,6 +87,9 @@ export const snoozeCheckInTool = ({
     change: changing("change to a Schedule"),
     resolve: (input: SnoozeCheckInCall) => Effect.succeed(input),
     approvalSummary: snoozeLineOf,
+    targetLabel: ({ routineName }) => ({
+      ran: `change to the check-in of ${targetTitle(routineName)}`,
+    }),
     description: "Ask a tapped check-in again later, for the same period.",
     inputSchema: SnoozeCheckInInput,
     failureMessage: checkInNotSnoozedMessage,

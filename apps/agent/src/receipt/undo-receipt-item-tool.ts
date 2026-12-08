@@ -22,6 +22,8 @@ import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
+import { undoTargetLabelOf } from "./undo-target-label.ts";
+import type { UndoLabelServices } from "./undo-target-label.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
 
@@ -88,7 +90,7 @@ interface ScheduleLimits {
 }
 
 export interface UndoToolServices
-  extends QuietHoursBriefServices, ScheduleLimits {
+  extends QuietHoursBriefServices, ScheduleLimits, UndoLabelServices {
   readonly undos: ChangeUndos["Service"];
   readonly schedules: Schedules["Service"];
   readonly notes: Notes["Service"];
@@ -242,6 +244,7 @@ const runInverse = (
 interface ResolvedUndo {
   readonly itemId: string;
   readonly recorded: Option.Option<RecordedUndo>;
+  readonly label: string | undefined;
 }
 
 export const undoReceiptItemTool = (
@@ -270,8 +273,12 @@ export const undoReceiptItemTool = (
         const recorded = Option.isNone(sequence)
           ? Option.none<RecordedUndo>()
           : yield* services.undos.find(sequence.value).pipe(Effect.orDie);
-        return { itemId, recorded };
+        const label = Option.isNone(recorded)
+          ? undefined
+          : yield* undoTargetLabelOf(services, recorded.value.inverse);
+        return { itemId, recorded, label };
       }),
+      targetLabel: ({ label }) => (label === undefined ? {} : { ran: label }),
       approvalSummary: ({ recorded }) =>
         Option.match(recorded, {
           onNone: () => "Undo a change",

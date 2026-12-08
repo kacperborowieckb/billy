@@ -2,12 +2,13 @@ import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import type { Receipt } from "../receipt/receipt.ts";
+import type { TargetLabels, Receipt } from "../receipt/receipt.ts";
 import { undoableCallsOf } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { withRecordedToolParts } from "./stored-turn.ts";
+import { targetLabelsOfSteps } from "./target-labels.ts";
 import { stepsNotKeptReason } from "./turn-failure.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
@@ -16,7 +17,8 @@ interface FinishedSteps {
   readonly earlier: readonly ModelMessage[];
   readonly turnMessages: readonly ModelMessage[];
   readonly receiptOf: (
-    steps: readonly ModelMessage[]
+    steps: readonly ModelMessage[],
+    labels: TargetLabels
   ) => Option.Option<Receipt>;
   readonly tools: AgentTools;
 }
@@ -32,13 +34,15 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
   const redactor = yield* Redactor;
   const { database } = yield* AgentStorage;
   const recorded = yield* progress.completedFor(eventId);
-  const replaced = progress.replaceSteps(eventId, [
+  const finished = [
     ...earlier,
     ...withRecordedToolParts(
       turnMessages.map((message) => redactor.redactMessage(message)),
       recorded
     ),
-  ]);
+  ];
+  const labels = yield* targetLabelsOfSteps(tools, eventId, finished);
+  const replaced = progress.replaceSteps(eventId, finished);
   return yield* database
     .transaction(() =>
       replaced.pipe(
@@ -46,7 +50,7 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
           progress
             .keepReceipt(
               eventId,
-              receiptOf(steps),
+              receiptOf(steps, labels),
               undoableCallsOf(tools, steps)
             )
             .pipe(Effect.andThen(keepStoredInputs(tools, eventId, steps)))

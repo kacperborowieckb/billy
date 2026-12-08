@@ -116,6 +116,8 @@ interface PreferenceCase {
   readonly tool: string;
   readonly changedBy: string;
   readonly putBack: string;
+  readonly doneAs: string;
+  readonly putBackAs: string;
   readonly first: (noteId: string) => Record<string, unknown>;
   readonly second: (noteId: string) => Record<string, unknown>;
   readonly storedFirst: (noteId: string) => string;
@@ -129,6 +131,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     tool: quietHoursToolName,
     changedBy: "change to Quiet Hours",
     putBack: "Quiet Hours put back",
+    doneAs: "change to Quiet Hours, 21:00-08:00",
+    putBackAs: "the default",
     first: () => ({ start: "21:00", end: "08:00" }),
     second: () => ({ start: "22:00", end: "07:00" }),
     storedFirst: () => '{"start":"21:00","end":"08:00"}',
@@ -140,6 +144,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     tool: proactiveMessageBudgetToolName,
     changedBy: "change to the message Budget",
     putBack: "Budget put back",
+    doneAs: "change to the message Budget, 2 messages a day",
+    putBackAs: "the default",
     first: () => ({ sends: 2 }),
     second: () => ({ sends: 4 }),
     storedFirst: () => "2",
@@ -151,6 +157,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     tool: setIdentityPresetToolName,
     changedBy: "change to the Identity Preset",
     putBack: "Identity Preset put back",
+    doneAs: "change to the Identity Preset, Sharp",
+    putBackAs: "the default",
     first: () => ({ preset: "sharp" }),
     second: () => ({ preset: "cheeky" }),
     storedFirst: () => '"sharp"',
@@ -162,6 +170,8 @@ const preferenceCases: readonly PreferenceCase[] = [
     tool: muteProactiveMessageToolName,
     changedBy: "change to a mute",
     putBack: "Mute put back",
+    doneAs: 'Mute of "Seeded task"',
+    putBackAs: '"Seeded task"',
     first: (noteId) => ({ action: "mute", openLoopIds: [noteId] }),
     second: (noteId) => ({ action: "undo", openLoopIds: [noteId] }),
     storedFirst: (noteId) => `{"openLoopIds":["${noteId}"],"kinds":[]}`,
@@ -230,7 +240,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       ]);
       scriptReviewer([refused]);
       await forwardedThenSay(userId, ownerId, "change it");
-      expect(sentTexts()[0]).toBe(`Done.\n\nDone: 1 ${testCase.changedBy}`);
+      expect(sentTexts()[0]).toBe(`Done.\n\nDone: ${testCase.doneAs}`);
       expect(await storedOf(ownerId, testCase.key)).toEqual([
         testCase.storedFirst(noteId),
       ]);
@@ -240,7 +250,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
-      expect(sentTexts().at(-1)).toBe(`Undone.\n\nUndone: ${testCase.putBack}`);
+      expect(sentTexts().at(-1)).toBe(
+        `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
+      );
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
       expect(await rowsOf(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
@@ -350,7 +362,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       await say(userId, ownerId, "undo that");
 
       expect(lastPromptText()).toContain(`- u1: Done: 1 ${testCase.changedBy}`);
-      expect(sentTexts().at(-1)).toBe(`Undone.\n\nUndone: ${testCase.putBack}`);
+      expect(sentTexts().at(-1)).toBe(
+        `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
+      );
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
     });
@@ -471,7 +485,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
         entry.entryId,
       ]);
       expect(sentTexts().at(-1)).toBe(
-        "Undone.\n\nUndone: Style rules put back"
+        'Undone.\n\nUndone: Style rules put back: "Replies are short", "No emoji", "Replies are one line"'
       );
       expect(undoPoints()).toEqual([
         ["undo", "undone", "", learnStyleToolName],

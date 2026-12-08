@@ -32,6 +32,7 @@ import {
 } from "./mcp-server-question-call.ts";
 import { inputResponseOf } from "./mcp-server-question.ts";
 import { mcpShortLineOfInput } from "./mcp-short-line.ts";
+import { mcpTargetLabelOf } from "./mcp-target-label.ts";
 import { callMcpToolToolName } from "./mcp-tool-names.ts";
 import {
   callRefusalOf,
@@ -295,6 +296,8 @@ export const callMcpToolTool = (
       actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
       approvalSummary: (call) => approvalSummaryOf(services, call),
+      targetLabel: ({ connection }) =>
+        mcpTargetLabelOf(services.catalog, connection),
       shortLineOf: (input) => mcpShortLineOfInput(services, input),
       ownerSummaryOf: (input, summaryAccess) =>
         Result.match(chosenMcpCallOf(services, input), {

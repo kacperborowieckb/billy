@@ -159,7 +159,9 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "model_text",
       },
     ]);
-    expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
+    expect(sentTexts()).toEqual([
+      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+    ]);
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await pendingApprovalCount(ownerId)).toBe(0);
     expect(focusPoints()).toEqual([]);
@@ -182,7 +184,9 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "code",
       },
     ]);
-    expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
+    expect(sentTexts()).toEqual([
+      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+    ]);
   });
 });
 
@@ -206,7 +210,9 @@ describe(
           prompt_origin: "model_text",
         },
       ]);
-      expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
+      expect(sentTexts()).toEqual([
+        'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+      ]);
       expect(await pendingApprovalCount(ownerId)).toBe(0);
       expect(focusPoints()).toEqual(["allow"]);
       expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
@@ -271,7 +277,9 @@ describe(
             prompt_origin: "code",
           },
         ]);
-        expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
+        expect(sentTexts()).toEqual([
+          'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+        ]);
         expect(await pendingApprovalCount(ownerId)).toBe(0);
         expect(toolResultText()).toContain("focusNotStored");
         expect(focusPoints()).toEqual([result]);
@@ -340,7 +348,9 @@ describe(
       expect(await agentSchedulesOf(ownerId)).toEqual([
         expect.objectContaining({ prompt_origin: "code" }),
       ]);
-      expect(sentTexts()).toEqual(["Saved.\n\nFollow-up set: Thu 09:00"]);
+      expect(sentTexts()).toEqual([
+        'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+      ]);
     });
 
     it("keeps Auto-review for a Schedule with no Open Loop ids that the Owner did not ask for", async () => {

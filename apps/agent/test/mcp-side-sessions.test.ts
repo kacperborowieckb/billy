@@ -39,7 +39,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { withFollowUpAndDoneReceipt, withReceipt } from "./receipt-lines.ts";
+import { withFollowUpAndDoneReceipt } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -276,7 +276,7 @@ describe(
       expect(fakeMcpServer.calls).toEqual([]);
       expect(await pendingApprovalCount(ownerId)).toBe(0);
       expect(fakeTelegram.sent[1]?.body.text).toBe(
-        withReceipt("I could not do it", "change in a connected service")
+        "I could not do it\n\nNot done: change in Test server"
       );
       const receiptText = `(Receipt that code added under this message. Not done: ${callMcpToolToolName} (${testMcpCatalogId}).)`;
       await vi.waitFor(async () =>
@@ -353,8 +353,8 @@ describe(
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
         withFollowUpAndDoneReceipt(
           "Good morning",
-          "Thu 09:00",
-          "change to an Open Loop"
+          'Thu 09:00 for "Buy a gift for Ana"',
+          'close of the Open Loop "Buy a gift for Ana"'
         )
       );
       expect(

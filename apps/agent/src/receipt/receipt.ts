@@ -13,6 +13,8 @@ import {
 } from "../personal-agent/tool-steps.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
 import type { ListedCall } from "./change-undos.ts";
+import { fixedTryCallIds } from "./fixed-tries.ts";
+import type { TargetLabel } from "./target-label.ts";
 import type { ChangeResult } from "./tool-change.ts";
 
 export const receiptCases = [
@@ -141,37 +143,71 @@ const meteredItemOf = ({ toolName, input, toolCallId }: ToolCallPart) => {
   return { toolName, meteredTool, connection, callId: toolCallId };
 };
 
-const savedItemsOfCall = (
-  tool: AgentTool,
-  call: ToolCallPart,
-  output: ToolOutput
-): readonly ReceiptItem[] =>
+interface RecordedCall {
+  readonly tool: AgentTool;
+  readonly call: ToolCallPart;
+  readonly output: ToolOutput;
+  readonly label: TargetLabel;
+}
+
+const savedItemsOfCall = ({
+  tool,
+  call,
+  output,
+  label,
+}: RecordedCall): readonly ReceiptItem[] =>
   output.type === "json"
-    ? tool.savedItemsOf(output.value).map((saved) => ({
+    ? tool.savedItemsOf(output.value).map(({ addsTarget, ...saved }) => ({
         case: "saved",
         ...meteredItemOf(call),
         ...saved,
+        ...(addsTarget === true && label.ran !== undefined
+          ? {
+              ownerLine: `${saved.ownerLine} ${label.ran}`,
+              listedAs: saved.listedAs ?? saved.ownerLine,
+            }
+          : {}),
       }))
     : [];
 
-const undoneItemsOfCall = (
-  tool: AgentTool,
-  call: ToolCallPart,
-  output: ToolOutput
-): readonly ReceiptItem[] =>
+const undoneItemsOfCall = ({
+  tool,
+  call,
+  output,
+  label: { ran },
+}: RecordedCall): readonly ReceiptItem[] =>
   output.type === "json"
     ? tool.undoneItemsOf(output.value).map((undone) => ({
         case: "undone",
         ...meteredItemOf(call),
         ...undone,
+        ...(ran === undefined
+          ? {}
+          : { ownerLine: `${undone.ownerLine}: ${ran}` }),
       }))
     : [];
 
-const outcomeItemsOfCall = (
-  tool: AgentTool,
-  call: ToolCallPart,
-  output: ToolOutput
-): readonly ReceiptItem[] => {
+const outcomeLineOf = (
+  itemCase: OutcomeCase,
+  words: string,
+  label: TargetLabel
+) => {
+  const kindLine = `${labelOfCase[itemCase]}: 1 ${words}`;
+  const target = itemCase === "done" ? label.ran : label.notRun;
+  return target === undefined
+    ? { ownerLine: kindLine }
+    : {
+        ownerLine: `${labelOfCase[itemCase]}: ${target}`,
+        listedAs: kindLine,
+      };
+};
+
+const outcomeItemsOfCall = ({
+  tool,
+  call,
+  output,
+  label,
+}: RecordedCall): readonly ReceiptItem[] => {
   const itemCase = caseOfOutput(tool, output);
   const change = tool.changeOf(call.input);
   if (itemCase === undefined || change === undefined) {
@@ -185,124 +221,68 @@ const outcomeItemsOfCall = (
     {
       case: itemCase,
       ...meteredItemOf(call),
-      ownerLine:
-        named?.ownerLine ?? `${labelOfCase[itemCase]}: 1 ${change.words}`,
-      ...(named === undefined ? {} : { listedAs: named.listedAs }),
+      ...(named ?? outcomeLineOf(itemCase, change.words, label)),
     },
   ];
 };
 
+export type TargetLabels = ReadonlyMap<string, TargetLabel>;
+
 const itemsOfCall = (
   tools: AgentTools,
   call: ToolCallPart,
-  output: ToolOutput | undefined
+  { output, label }: Pick<RecordedCall, "label"> & { output?: ToolOutput }
 ): readonly ReceiptItem[] => {
   const tool = toolNamed(tools, call.toolName);
-  return tool === undefined || output === undefined
-    ? []
-    : [
-        ...savedItemsOfCall(tool, call, output),
-        ...undoneItemsOfCall(tool, call, output),
-        ...outcomeItemsOfCall(tool, call, output),
-      ];
+  if (tool === undefined || output === undefined) {
+    return [];
+  }
+  const recorded = { tool, call, output, label };
+  return [
+    ...savedItemsOfCall(recorded),
+    ...undoneItemsOfCall(recorded),
+    ...outcomeItemsOfCall(recorded),
+  ];
 };
-
-const succeededResults: ReadonlySet<ChangeResult> = new Set([
-  "ran",
-  "changed_nothing",
-  "listed_as_saved",
-]);
-
-const isFailedOrDeniedTry = (tool: AgentTool, output: ToolOutput | undefined) =>
-  output !== undefined &&
-  (output.type === "error-json" ||
-    (output.type === "error-text" && !isUnconfirmedToolMessage(output.value)) ||
-    (tool.fixesEveryTry &&
-      (output.type === "execution-denied" ||
-        (output.type === "json" &&
-          tool.changeResultOf(output.value) === "not_run"))));
-
-const failureMessageOf = (output: ToolOutput | undefined) =>
-  output?.type === "error-text" ? output.value : "";
-
-interface FailedTry {
-  readonly call: ToolCallPart;
-  readonly output: ToolOutput | undefined;
-}
-
-const isSameChange = (
-  tool: AgentTool,
-  { call, output }: FailedTry,
-  later: ToolCallPart
-) =>
-  tool.createsNew ||
-  tool.isMissingTarget(failureMessageOf(output)) ||
-  tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
-
-const isFixableChange = (tool: AgentTool, input: unknown) =>
-  tool.createsNew || tool.fixesEveryTry || tool.isUndoable(input);
-
-const isSucceededChange = (tool: AgentTool, output: ToolOutput | undefined) =>
-  output?.type === "json" &&
-  succeededResults.has(tool.changeResultOf(output.value));
-
-const succeededFixableCall = (
-  tool: AgentTool,
-  call: ToolCallPart,
-  outputs: ReadonlyMap<string, ToolOutput>
-) =>
-  isFixableChange(tool, call.input) &&
-  isSucceededChange(tool, outputs.get(call.toolCallId));
-
-const fixedTryCallIds = (
-  tools: AgentTools,
-  calls: readonly ToolCallPart[],
-  outputs: ReadonlyMap<string, ToolOutput>
-) =>
-  new Set(
-    calls.flatMap((failed, index) => {
-      const tool = toolNamed(tools, failed.toolName);
-      const failedOutput = outputs.get(failed.toolCallId);
-      const isFixedLater =
-        tool !== undefined &&
-        isFailedOrDeniedTry(tool, failedOutput) &&
-        isFixableChange(tool, failed.input) &&
-        calls
-          .slice(index + 1)
-          .some(
-            (later) =>
-              later.toolName === failed.toolName &&
-              isSameChange(
-                tool,
-                { call: failed, output: failedOutput },
-                later
-              ) &&
-              succeededFixableCall(tool, later, outputs)
-          );
-      return isFixedLater ? [failed.toolCallId] : [];
-    })
-  );
 
 const itemsOfCase = (items: readonly ReceiptItem[], itemCase: ReceiptCase) =>
   items.filter((item) => item.case === itemCase);
 
-export const receiptItemsOf = (
-  tools: AgentTools,
-  steps: readonly ModelMessage[],
-  scope: ReceiptScope
-) => {
+interface ScopedSteps {
+  readonly tools: AgentTools;
+  readonly steps: readonly ModelMessage[];
+  readonly scope: ReceiptScope;
+  readonly labels?: TargetLabels | undefined;
+}
+
+const labelledItemsOf = ({
+  tools,
+  steps,
+  scope,
+  labels = new Map(),
+}: ScopedSteps) => {
   const outputs = toolOutputsOf(steps);
   const calls = steps.flatMap((message) =>
     assistantPartsOf(message).filter(isToolCall)
   );
   const fixedTries = fixedTryCallIds(tools, calls, outputs);
-  const items = calls.flatMap((call) =>
-    itemsOfCall(tools, call, outputs.get(call.toolCallId)).filter(
+  const items = calls.flatMap((call) => {
+    const output = outputs.get(call.toolCallId);
+    return itemsOfCall(tools, call, {
+      label: labels.get(call.toolCallId) ?? {},
+      ...(output === undefined ? {} : { output }),
+    }).filter(
       (item) => namesItem(scope, call, item) && !fixedTries.has(call.toolCallId)
-    )
-  );
+    );
+  });
   return receiptCases.flatMap((itemCase) => itemsOfCase(items, itemCase));
 };
+
+export const receiptItemsOf = (
+  tools: AgentTools,
+  steps: readonly ModelMessage[],
+  scope: ReceiptScope
+) => labelledItemsOf({ tools, steps, scope });
 
 export const undoableCallsOf = (
   tools: AgentTools,
@@ -334,6 +314,7 @@ interface RecordedRun {
   readonly steps: readonly ModelMessage[];
   readonly scope: ReceiptScope;
   readonly maxItems: number;
+  readonly labels?: TargetLabels;
 }
 
 export const receiptOf = ({
@@ -341,8 +322,9 @@ export const receiptOf = ({
   steps,
   scope,
   maxItems,
+  labels,
 }: RecordedRun): Option.Option<Receipt> => {
-  const [first, ...rest] = receiptItemsOf(tools, steps, scope);
+  const [first, ...rest] = labelledItemsOf({ tools, steps, scope, labels });
   if (first === undefined) {
     return Option.none();
   }

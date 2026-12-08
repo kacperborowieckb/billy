@@ -20,6 +20,7 @@ import {
   turnReceipts,
   turnUnallowedChanges,
   turnStoredInputs,
+  turnTargetLabels,
   writeBackMarkers,
 } from "./turn-progress-schema.ts";
 import type { WriteBackMarker } from "./write-back.ts";
@@ -309,6 +310,33 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     );
   }, Effect.orDie);
 
+  const keepTargetLabel = (
+    eventId: string,
+    toolCallId: string,
+    label: string
+  ) =>
+    database
+      .insert(turnTargetLabels)
+      .values({ eventId, toolCallId, label })
+      .onConflictDoNothing()
+      .pipe(Effect.asVoid, Effect.orDie);
+
+  const targetLabelsFor = (eventId: string) =>
+    database
+      .select({
+        toolCallId: turnTargetLabels.toolCallId,
+        label: turnTargetLabels.label,
+      })
+      .from(turnTargetLabels)
+      .where(eq(turnTargetLabels.eventId, eventId))
+      .pipe(
+        Effect.map(
+          (rows) =>
+            new Map(rows.map(({ toolCallId, label }) => [toolCallId, label]))
+        ),
+        Effect.orDie
+      );
+
   const keepWriteBackMarker = Effect.fnUntraced(function* keepWriteBackMarker(
     eventId: string,
     marker: WriteBackMarker
@@ -359,6 +387,11 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
         ),
         Effect.andThen(
           database
+            .delete(turnTargetLabels)
+            .where(inArray(turnTargetLabels.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
             .delete(writeBackMarkers)
             .where(inArray(writeBackMarkers.eventId, [...eventIds]))
         )
@@ -376,6 +409,8 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     unallowedChangesFor,
     keepStoredInputs,
     storedInputsFor,
+    keepTargetLabel,
+    targetLabelsFor,
     forgetSettled,
     markModelStep,
     usedStepCount,

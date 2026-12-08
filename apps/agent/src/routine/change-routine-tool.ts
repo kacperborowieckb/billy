@@ -53,6 +53,7 @@ import {
   setUpSavedOf,
 } from "./routine-receipt.ts";
 import { routineBeforeChangeOf } from "./routine-restore.ts";
+import { routineTargetLabelOf } from "./routine-target-label.ts";
 import { routineTargetState } from "./routine-target-state.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
@@ -389,6 +390,7 @@ export const changeRoutineTool = (
       resolve,
       approvalSummary: routineCallSummary,
       targetState: routineTargetState,
+      targetLabel: routineTargetLabelOf,
       ownerSummaryOf: (input, { trustLevel }) =>
         trustLevel === "owner"
           ? Effect.succeedNone

@@ -3,6 +3,7 @@ import { Cause, DateTime, Effect, Option, Schema } from "effect";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
@@ -110,6 +111,8 @@ export const closeOpenLoopTool = (
       },
       resolve: resolveClose(notes, eventId),
       targetState: ({ note }) => noteTargetState(note),
+      targetLabel: ({ note }) =>
+        sameTarget(`close of the Open Loop ${targetTitle(note.text)}`),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,
       description:

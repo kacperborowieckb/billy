@@ -4,6 +4,7 @@ import { quoted } from "../approval/approval-summary.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { profileEntryKinds } from "../personal-agent/storage-values.ts";
+import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { isStyleRule } from "./learned-style-rule.ts";
@@ -150,6 +151,12 @@ export const updateProfileTool = (
       riskClass: "change",
       storesStandingInstruction: () => true,
       resolve: resolveChange(services),
+      targetLabel: (change) =>
+        change._tag === "Add"
+          ? { ran: `change to the Profile, ${targetTitle(change.text)}` }
+          : sameTarget(
+              `removal from the Profile of ${targetTitle(change.entry.text)}`
+            ),
       approvalSummary: (change) =>
         change._tag === "Add"
           ? `Add to the Profile: ${quoted(change.text)}`

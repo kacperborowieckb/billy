@@ -242,6 +242,12 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("input", "event_id"),
     export: exportNone("Working state that keeps the input of a tool call"),
   }),
+  personalAgentTable("turn_target_labels", {
+    scope: perOwnerObject,
+    content: ownerContent("label"),
+    forget: deleteRows("label", "event_id"),
+    export: exportNone("Working state that names the target of a tool call"),
+  }),
   personalAgentTable("turn_receipts", {
     scope: perOwnerObject,
     content: ownerContent("receipt"),

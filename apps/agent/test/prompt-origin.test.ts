@@ -570,7 +570,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines("change to an Open Loop").join("\n")
+        doneLines('close of the Open Loop "Renew the passport"').join("\n")
       );
       expect(
         await openLoopIdsAmong(ownerId, [gift.noteId, passport.noteId])
@@ -607,7 +607,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines("change to an Open Loop").join("\n")
+        doneLines('close of the Open Loop "Renew the passport"').join("\n")
       );
     });
 
@@ -679,7 +679,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines("change to an Open Loop").join("\n")
+        doneLines('close of the Open Loop "Buy a gift for Ana"').join("\n")
       );
     });
 

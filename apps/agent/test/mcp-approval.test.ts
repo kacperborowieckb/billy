@@ -48,7 +48,6 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
-import { withReceipt } from "./receipt-lines.ts";
 
 const callOf = (tool: string, args: Record<string, unknown> = {}) =>
   mcpCallOf(testMcpCatalogId, tool, args);
@@ -457,7 +456,7 @@ describe("The answer after an approved MCP call", { timeout: 40_000 }, () => {
       `${untrustedContentOpening}\\nThe page cannot be written\\n${untrustedContentClosing}`
     );
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      withReceipt("The write failed.", "change in a connected service")
+      "The write failed.\n\nNot done: change in Test server"
     );
     expect(fakeTelegram.edits.at(-1)?.body.text).not.toContain(
       "The page cannot be written"

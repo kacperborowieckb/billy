@@ -4,6 +4,7 @@ import { countOf, quoted } from "../approval/approval-summary.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf, noteDoesNotExistReasonForOwner } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
@@ -134,6 +135,10 @@ export const updateNoteTool = (
             first.noteId.localeCompare(second.noteId)
           )
           .map(noteTargetState),
+      targetLabel: ({ note, text }) => ({
+        ran: `change to Note ${targetTitle(text ?? note.text)}`,
+        notRun: `change to Note ${targetTitle(note.text)}`,
+      }),
       approvalSummary: ({
         note,
         text,

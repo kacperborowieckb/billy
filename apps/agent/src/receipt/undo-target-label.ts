@@ -1,0 +1,134 @@
+import { DateTime, Effect, Option, Schema } from "effect";
+
+import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
+import { earlierPreferenceText } from "./reversed-change.ts";
+import { targetTitle, targetTitles } from "./target-label.ts";
+import type { InverseServices } from "./undo-inverse-state.ts";
+import type { UndoInverse } from "./undo-inverse.ts";
+
+export interface UndoLabelServices extends InverseServices {
+  readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
+}
+
+const scheduleLabelOf = Effect.fnUntraced(function* scheduleLabelOf(
+  { schedules, ownerTimeZone }: UndoLabelServices,
+  scheduleId: string
+) {
+  const stored = yield* schedules.byId(scheduleId);
+  const timeZone = Option.getOrElse(yield* ownerTimeZone, () =>
+    DateTime.zoneMakeOffset(0)
+  );
+  return Option.getOrUndefined(
+    Option.map(stored, ({ action, nextDueAt, repeat }) =>
+      scheduleTargetText({
+        action,
+        dueAt: nextDueAt,
+        timeZone: repeat?.timeZone ?? timeZone,
+      })
+    )
+  );
+});
+
+const routineLabelOfId = ({ routines }: UndoLabelServices, routineId: string) =>
+  routines
+    .byId(routineId)
+    .pipe(
+      Effect.map((stored) =>
+        Option.getOrUndefined(
+          Option.map(stored, ({ name }) => targetTitle(name))
+        )
+      )
+    );
+
+const decodeMutes = Schema.decodeUnknownOption(
+  Schema.fromJsonString(ProactiveMutesSchema)
+);
+
+const mutesOf = (stored: string | undefined) =>
+  Option.getOrElse(decodeMutes(stored), () => ({ openLoopIds: [], kinds: [] }));
+
+const inOnlyOne = (
+  first: readonly string[],
+  second: readonly string[]
+): readonly string[] => [
+  ...first.filter((value) => !second.includes(value)),
+  ...second.filter((value) => !first.includes(value)),
+];
+
+const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
+  { notes }: UndoLabelServices,
+  { earlier, after }: Extract<UndoInverse, { _tag: "RestorePreference" }>
+) {
+  const before = mutesOf(earlier?.value);
+  const changed = mutesOf(after.value);
+  const loops = yield* notes.byIds(
+    inOnlyOne(before.openLoopIds, changed.openLoopIds)
+  );
+  const named = [
+    ...loops.map(({ text }) => targetTitle(text)),
+    ...inOnlyOne(before.kinds, changed.kinds).map(
+      (kind) => `all Open Loops of kind ${targetTitle(kind)}`
+    ),
+  ];
+  return named.length === 0 ? undefined : named.join(", ");
+});
+
+const labelOfInverse = (
+  services: UndoLabelServices,
+  inverse: UndoInverse
+): Effect.Effect<string | undefined, unknown> => {
+  switch (inverse._tag) {
+    case "CancelSchedule":
+    case "RestoreSchedule": {
+      return scheduleLabelOf(services, inverse.scheduleId);
+    }
+    case "ReopenOpenLoop": {
+      return services.notes
+        .byIds([inverse.noteId])
+        .pipe(
+          Effect.map(([note]) =>
+            note === undefined ? undefined : targetTitle(note.text)
+          )
+        );
+    }
+    case "RestorePreference": {
+      return inverse.key === "muted_proactive_messages"
+        ? muteLabelOf(services, inverse)
+        : Effect.succeed(earlierPreferenceText(inverse));
+    }
+    case "DeleteRoutine": {
+      return routineLabelOfId(services, inverse.routineId);
+    }
+    case "RestoreRoutine": {
+      return Effect.succeed(targetTitle(inverse.earlier.name));
+    }
+    case "RestoreStyleRules": {
+      return services.profile.read.pipe(
+        Effect.map((entries) => {
+          const texts = [
+            ...inverse.putBack,
+            ...inverse.removedAgain.flatMap((removedId) =>
+              entries.filter(({ entryId }) => entryId === removedId)
+            ),
+          ].map(({ text }) => text);
+          return texts.length === 0 ? undefined : targetTitles(texts);
+        })
+      );
+    }
+    case "RestoreCoaching": {
+      return Effect.succeed(undefined);
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
+export const undoTargetLabelOf = (
+  services: UndoLabelServices,
+  inverse: UndoInverse
+): Effect.Effect<string | undefined> =>
+  labelOfInverse(services, inverse).pipe(
+    Effect.orElseSucceed((): string | undefined => undefined)
+  );

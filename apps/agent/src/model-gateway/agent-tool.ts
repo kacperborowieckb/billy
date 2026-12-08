@@ -47,6 +47,8 @@ import type { OwnerWordsCheck, OwnerWordsChecks } from "./input-owner-words.ts";
 import type { RunToolEffect } from "./run-tool-effect.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
+import { targetReportOf } from "./target-report.ts";
+import type { TargetReport } from "./target-report.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
 import { reportingUntappedRun } from "./untapped-run.ts";
@@ -65,7 +67,7 @@ export interface RunObservers {
 }
 
 export interface AgentTool
-  extends GatedTool, ChangeReport, ShownLines, OwnerWordsChecks {
+  extends GatedTool, ChangeReport, ShownLines, OwnerWordsChecks, TargetReport {
   readonly description: string;
   readonly inputJsonSchema: InputJsonSchema;
   readonly approvalSummaryOf: ApprovalSummaryOf;
@@ -206,6 +208,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
   Partial<ChangeReport> &
   ShownLineDefinitions<Input> & {
     readonly description: string;
+    readonly targetLabelOf?: TargetReport["targetLabelOf"];
     readonly inputSchema: FlexibleSchema<Input>;
     readonly marksItsWorkUntrusted?: InputCheck<Input>;
     readonly writesOnlyFromOwnerWords?: true;
@@ -362,6 +365,7 @@ export const agentTool = <Input, Output>(
     executeApproved: executeApprovedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
+    ...targetReportOf(definition),
     storesStandingInstruction: inputCheckOf(definition.standingInstruction),
     changesRoutine: inputCheckOf(definition.routineChange),
     ...ownerWordsCheckOf(definition.ownerWordsCheck),
