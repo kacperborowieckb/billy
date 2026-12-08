@@ -49,10 +49,8 @@ const valueSourcesOfCall = ({ tool, input, ownerWords }: ObservedCall) =>
       );
 
 const callSourceOf = (
-  sources: Option.Option<readonly TracedValueSource[]>,
-  ownerWords: string | undefined
+  sources: Option.Option<readonly TracedValueSource[]>
 ): ValueSource =>
-  ownerWords !== undefined &&
   Option.isSome(sources) &&
   sources.value.every(({ source }) => source === "OwnerWords")
     ? "OwnerWords"
@@ -67,6 +65,6 @@ export const observedValueSourceOf = (
       if (Option.isSome(sources)) {
         log?.record(call.toolCallId, sources.value);
       }
-      return callSourceOf(sources, call.ownerWords);
+      return callSourceOf(sources);
     })
   );

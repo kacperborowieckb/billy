@@ -1,16 +1,15 @@
 import { Option } from "effect";
+import type { Effect } from "effect";
 
 import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
+import type { DecidingArguments } from "./deciding-values.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
 import { holdsTextOutsideOwnerWords } from "./standing-instruction.ts";
 import type { StandingInstruction } from "./standing-instruction.ts";
 
 export interface GatedTool extends CallClassified {
-  readonly marksItsWorkUntrusted: (input: unknown) => boolean;
-  readonly writesOnlyFromOwnerWords: boolean;
-  readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly storesStandingInstruction: (
@@ -18,15 +17,10 @@ export interface GatedTool extends CallClassified {
   ) => StandingInstruction | undefined;
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
   readonly ownerTurnOnly?: true;
-  readonly changesRoutine?: (input: unknown) => boolean;
-  readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
+  readonly ownerValuesNeededOf: (
+    input: unknown
+  ) => Effect.Effect<DecidingArguments, unknown> | undefined;
 }
-
-export type OwnerWordsRule =
-  | "RunsAtOnce"
-  | "RunsWhenValuesInWords"
-  | "LogsValuesInWords"
-  | "AsksOwner";
 
 export interface FollowUpCall {
   readonly focus: string | undefined;
@@ -51,11 +45,8 @@ export interface GatedCall {
 
 export type SettledGateDecision =
   | { readonly _tag: "Run" }
-  | { readonly _tag: "RunCodeWrittenInput" }
-  | { readonly _tag: "RunMarkedUntrusted"; readonly ownerWords?: string }
   | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
-  | { readonly _tag: "RunNewWork" }
   | { readonly _tag: "RunUndoableChange"; readonly ownerWords?: string }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
@@ -69,12 +60,10 @@ export type GateDecision =
   | SettledGateDecision
   | { readonly _tag: "AskReviewer" }
   | { readonly _tag: "AskFocusReviewer" }
-  | { readonly _tag: "CheckOwnerWords" };
+  | { readonly _tag: "CheckOwnerWords"; readonly ownerWords: string };
 
 export const untappedPaths = [
   "call_class",
-  "code_input",
-  "marked_untrusted",
   "undoable_change",
   "auto_review",
   "bounded_read",
@@ -88,10 +77,7 @@ const untappedPathOfDecision: Readonly<
   Record<GateDecision["_tag"], UntappedPath | undefined>
 > = {
   Run: "call_class",
-  RunCodeWrittenInput: "code_input",
-  RunMarkedUntrusted: "marked_untrusted",
   RunBoundedRead: "bounded_read",
-  RunNewWork: "marked_untrusted",
   RunUndoableChange: "undoable_change",
   RunFollowUp: "follow_up",
   RunInOwnerWords: "owner_words",
@@ -124,8 +110,8 @@ export const operatorSecretChangeReason =
 export const ownerTurnOnlyReason =
   "This tool works only in a reply to a message that the Owner wrote in this chat. It did not run. Do not call it again in this run.";
 
-export const routineChangeWithoutOwnerReason =
-  "This run has no words of the Owner for this change of a Routine, so it waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
+export const changeWithoutOwnerWordsReason =
+  "This run has no words of the Owner for this change, so it waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
 
 export const lastingChangeWithoutOwnerReason =
   "This change cannot be undone, so it waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
@@ -137,22 +123,14 @@ export const outsideStandingInstructionReason = `Code stores a Standing Instruct
 
 const run: SettledGateDecision = { _tag: "Run" };
 
-const runCodeWrittenInput: SettledGateDecision = {
-  _tag: "RunCodeWrittenInput",
-};
-
-const runMarkedUntrusted: SettledGateDecision = { _tag: "RunMarkedUntrusted" };
-
-const runNewWork: SettledGateDecision = { _tag: "RunNewWork" };
-
-const withOwnerWords = <Tag extends "RunInOwnerWords" | "RunUndoableChange">(
-  _tag: Tag,
-  { ownerWords }: Pick<GatedCall, "ownerWords">
-) => (ownerWords === undefined ? { _tag } : { _tag, ownerWords });
-
 export const runInOwnerWords: SettledGateDecision = { _tag: "RunInOwnerWords" };
 
-const checkOwnerWords: GateDecision = { _tag: "CheckOwnerWords" };
+const runUndoableChange = ({
+  ownerWords,
+}: Pick<GatedCall, "ownerWords">): SettledGateDecision =>
+  ownerWords === undefined
+    ? { _tag: "RunUndoableChange" }
+    : { _tag: "RunUndoableChange", ownerWords };
 
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
 
@@ -196,9 +174,9 @@ const notInOwnerTurn: SettledGateDecision = {
   code: "owner_turn_only",
 };
 
-const routineChangeWithoutOwner: SettledGateDecision = {
+const changeWithoutOwnerWords: SettledGateDecision = {
   _tag: "Deny",
-  reason: routineChangeWithoutOwnerReason,
+  reason: changeWithoutOwnerWordsReason,
   code: "review_asked_without_owner",
 };
 
@@ -214,34 +192,14 @@ const lastingChangeWithoutOwner: SettledGateDecision = {
   code: "review_asked_without_owner",
 };
 
-const ownerWordsRuleOfCall = ({
-  tool,
-  input,
+const ownerWordsNeededDecision = ({
   ownerWords,
-}: GatedCall): OwnerWordsRule =>
-  ownerWords === undefined || tool.ownerWordsRuleOf === undefined
-    ? "AsksOwner"
-    : tool.ownerWordsRuleOf(input);
-
-const routineChangeDecision = (call: GatedCall): GateDecision => {
-  const rule = ownerWordsRuleOfCall(call);
-  switch (rule) {
-    case "RunsAtOnce": {
-      return withOwnerWords("RunInOwnerWords", call);
-    }
-    case "RunsWhenValuesInWords": {
-      return checkOwnerWords;
-    }
-    case "LogsValuesInWords":
-    case "AsksOwner": {
-      return call.approvalMode === "Unavailable"
-        ? routineChangeWithoutOwner
-        : askOwner;
-    }
-    default: {
-      return rule satisfies never;
-    }
+  approvalMode,
+}: GatedCall): GateDecision => {
+  if (ownerWords !== undefined) {
+    return { _tag: "CheckOwnerWords", ownerWords };
   }
+  return approvalMode === "Unavailable" ? changeWithoutOwnerWords : askOwner;
 };
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
@@ -264,16 +222,6 @@ export const sendsOutsideTextElsewhere = ({
     .outsideDestinationsOf(input)
     .some((destination) => !sourceConnections.includes(destination));
 
-const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
-  ownerWords === undefined &&
-  tool.ownerWordsRuleOf?.(input) === "LogsValuesInWords";
-
-const makesNewWorkWithoutOwnerWords = ({
-  tool,
-  input,
-  ownerWords,
-}: GatedCall) => ownerWords === undefined && tool.marksItsWorkUntrusted(input);
-
 const lastingChangeDecision = ({ approvalMode }: GatedCall): GateDecision => {
   if (approvalMode === "AskOwner") {
     return askReviewer;
@@ -282,22 +230,13 @@ const lastingChangeDecision = ({ approvalMode }: GatedCall): GateDecision => {
 };
 
 const changeDecision = (call: GatedCall): GateDecision => {
-  const { tool, input, approvalMode, ownerWords } = call;
-  if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {
-    return runCodeWrittenInput;
-  }
+  const { tool, input, ownerWords } = call;
   const followUp = tool.followUpOf(input);
   if (Option.isSome(followUp)) {
     return followUpDecision(followUp.value, ownerWords);
   }
-  if (tool.changesRoutine?.(input) === true) {
-    return routineChangeDecision(call);
-  }
-  if (logsWithoutOwnerWords(call)) {
-    return runMarkedUntrusted;
-  }
-  if (tool.writesOnlyFromOwnerWords) {
-    return run;
+  if (tool.ownerValuesNeededOf(input) !== undefined) {
+    return ownerWordsNeededDecision(call);
   }
   if (
     holdsTextOutsideOwnerWords(
@@ -307,11 +246,8 @@ const changeDecision = (call: GatedCall): GateDecision => {
   ) {
     return outsideStandingInstruction;
   }
-  if (makesNewWorkWithoutOwnerWords(call)) {
-    return runNewWork;
-  }
   return tool.callClassOf(input) === "Undoable"
-    ? withOwnerWords("RunUndoableChange", call)
+    ? runUndoableChange(call)
     : lastingChangeDecision(call);
 };
 

@@ -43,10 +43,10 @@ import type { InputFollowUp } from "./input-follow-up.ts";
 import {
   tappedMarkOf,
   marksWorkUntrusted,
-  ownerWordsCheckOf,
+  ownerValuesNeededCheckOf,
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
-import type { OwnerWordsCheck, OwnerWordsChecks } from "./input-owner-words.ts";
+import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
 import type { RunToolEffect } from "./run-tool-effect.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
@@ -72,7 +72,7 @@ export interface RunObservers {
 }
 
 export interface AgentTool
-  extends GatedTool, ChangeReport, ShownLines, OwnerWordsChecks, TargetReport {
+  extends GatedTool, ChangeReport, ShownLines, TargetReport {
   readonly description: string;
   readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
@@ -203,21 +203,17 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly description: string;
     readonly targetLabelOf?: TargetReport["targetLabelOf"];
     readonly inputSchema: FlexibleSchema<Input>;
-    readonly marksItsWorkUntrusted?: InputCheck<Input>;
-    readonly writesOnlyFromOwnerWords?: true;
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
     readonly storedInput?: InputStored<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
     readonly actionInput?: InputChoice<Input>;
-    readonly codeWrittenInput?: (input: Input) => Input;
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly externalEffectOfInput?: InputExternalEffect<Input>;
     readonly undoable?: InputCheck<Input>;
-    readonly routineChange?: InputCheck<Input>;
-    readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
+    readonly ownerValuesNeeded?: InputOwnerValuesNeeded<Input>;
     readonly standingInstruction?: InputStandingInstruction<Input>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly execute: (
@@ -344,8 +340,7 @@ export const agentTool = <Input, Output>(
     storesStandingInstruction: standingInstructionCheckOf(
       definition.standingInstruction
     ),
-    changesRoutine: inputCheckOf(definition.routineChange),
-    ...ownerWordsCheckOf(definition.ownerWordsCheck),
+    ownerValuesNeededOf: ownerValuesNeededCheckOf(definition.ownerValuesNeeded),
     storedInputOf: storedInputChoiceOf(
       definition.storedInput,
       () => asSchema(definition.inputSchema).jsonSchema
@@ -356,9 +351,6 @@ export const agentTool = <Input, Output>(
       ? {}
       : { offeredActionTools: definition.offeredActionTools }),
     ...classified,
-    marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
-    hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
-    writesOnlyFromOwnerWords: definition.writesOnlyFromOwnerWords === true,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),

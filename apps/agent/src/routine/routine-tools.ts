@@ -8,8 +8,13 @@ import { routinesTool } from "./routines-tool.ts";
 
 export const routineToolsOf = (
   services: RoutineToolServices,
-  eventId: string
+  eventId: string,
+  turnHasOwnerWords: boolean
 ) => ({
   [routinesToolName]: routinesTool(services, eventId),
-  [changeRoutineToolName]: changeRoutineTool(services, eventId),
+  [changeRoutineToolName]: changeRoutineTool(
+    services,
+    eventId,
+    turnHasOwnerWords
+  ),
 });

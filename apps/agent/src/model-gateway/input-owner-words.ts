@@ -1,75 +1,47 @@
-import { Effect } from "effect";
+import type { Effect } from "effect";
 
-import type { GateDecision, OwnerWordsRule } from "../approval/tool-gate.ts";
+import type { DecidingArguments } from "../approval/deciding-values.ts";
+import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import type { OwnerApproval } from "./tool-call.ts";
 
-export interface OwnerWordsCheck<Input> {
+export interface InputOwnerValuesNeeded<Input> {
   readonly isInput: (value: unknown) => value is Input;
-  readonly ruleOf: (input: Input) => OwnerWordsRule;
-  readonly valuesFoundIn: (
-    input: Input,
-    ownerWords: string
-  ) => Effect.Effect<boolean>;
+  readonly of: (
+    input: Input
+  ) => Effect.Effect<DecidingArguments, unknown> | undefined;
 }
 
-export interface OwnerWordsChecks {
-  readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
-  readonly valuesInOwnerWords: (
-    input: unknown,
-    ownerWords: string
-  ) => Effect.Effect<boolean>;
-}
-
-export const ownerWordsCheckOf = <Input>(
-  check: OwnerWordsCheck<Input> | undefined
-): OwnerWordsChecks => ({
-  ownerWordsRuleOf: (input) =>
-    check !== undefined && check.isInput(input)
-      ? check.ruleOf(input)
-      : "AsksOwner",
-  valuesInOwnerWords: (input, ownerWords) =>
-    check !== undefined && check.isInput(input)
-      ? check.valuesFoundIn(input, ownerWords)
-      : Effect.succeed(false),
-});
+export const ownerValuesNeededCheckOf =
+  <Input>(
+    needed: InputOwnerValuesNeeded<Input> | undefined
+  ): GatedTool["ownerValuesNeededOf"] =>
+  (input) =>
+    needed !== undefined && needed.isInput(input)
+      ? needed.of(input)
+      : undefined;
 
 export const ownerWordsOfDecision = (decision: GateDecision) =>
   (decision._tag === "RunUndoableChange" ||
-    decision._tag === "RunInOwnerWords") &&
+    decision._tag === "CheckOwnerWords") &&
   decision.ownerWords !== undefined
     ? { ownerWords: decision.ownerWords }
     : {};
 
 const decisionsThatKeepTheTurnTrust: ReadonlySet<GateDecision["_tag"]> =
-  new Set([
-    "RunUndoableChange",
-    "RunNewWork",
-    "RunInOwnerWords",
-    "CheckOwnerWords",
-  ]);
+  new Set(["RunUndoableChange", "CheckOwnerWords"]);
 
 export const marksWorkUntrusted = (
   decision: GateDecision,
   turnIsUntrusted: boolean
-) =>
-  decision._tag === "RunMarkedUntrusted" ||
-  (turnIsUntrusted && decisionsThatKeepTheTurnTrust.has(decision._tag));
+) => turnIsUntrusted && decisionsThatKeepTheTurnTrust.has(decision._tag);
 
 export const tappedMarkOf = <Input>(
-  {
-    marksItsWorkUntrusted,
-    undoable,
-  }: {
-    readonly marksItsWorkUntrusted?: InputCheck<Input> | undefined;
-    readonly undoable?: InputCheck<Input> | undefined;
-  },
+  { undoable }: { readonly undoable?: InputCheck<Input> | undefined },
   input: Input,
   { questionTurn }: OwnerApproval
 ) => ({
   markedUntrusted:
-    questionTurn.trustLevel === "untrusted" &&
-    (inputCheckOf(marksItsWorkUntrusted)(input) ||
-      inputCheckOf(undoable)(input)),
+    questionTurn.trustLevel === "untrusted" && inputCheckOf(undoable)(input),
 });

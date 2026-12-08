@@ -79,7 +79,7 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
-import { trustLevelOfBurst, turnEventOf } from "./burst.ts";
+import { ownerWordsOfBurst, trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { preferenceToolsOf } from "./preference-tools-of.ts";
@@ -247,7 +247,11 @@ const callToolsOf = (
         redactor,
         ownerTimeZone: scheduleServices.ownerTimeZone,
       },
-      eventId
+      eventId,
+      Option.exists(
+        burst,
+        (messages) => ownerWordsOfBurst(messages) !== undefined
+      )
     ),
     [undoReceiptItemToolName]: undoReceiptItemTool(
       {

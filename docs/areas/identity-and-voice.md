@@ -111,8 +111,8 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - `learn_style` takes no input, so it carries one bit. The chat model cannot pass text to the style writer.
 - Only the main Conversation has it. A Side Session does not get it. It is not an action tool of `make_proposal`.
 - It works only in the reply to an Owner message. In a Turn with no Owner message Burst, for example the reply Turn after a tap, it fails with a reason that says that nothing was saved.
-- Its call class is `Undoable`, and it declares that it writes only from the Owner's own words (`writesOnlyFromOwnerWords`). The gate runs it in every run, with no Auto-review and no Approval. It stores a Standing Instruction.
-- The refusal limit of Auto-review stops it. The change limit (`maxUnaskedChangesPerRun`) stops it only when its values are `Outside`, as in a Turn with no Owner words ([approvals-and-trust.md](approvals-and-trust.md)). A call of `learn_style` does not add to the count of unasked changes.
+- Its call class is `Undoable`. It takes no input, so it has no deciding value, and its call is never `Outside`. The gate runs it like each other `Undoable` call, with no Auto-review and no Approval. It stores a Standing Instruction with no text of the model, so the Standing Instruction rule does not refuse it.
+- The refusal limit of Auto-review stops it. The change limit (`maxUnaskedChangesPerRun`) does not stop it, and a call of `learn_style` does not add to the count ([approvals-and-trust.md](approvals-and-trust.md)).
 - **Prompt rule.** In the reply to an Owner message, the model calls `learn_style` when:
   - the Owner corrects the style, such as "too long" or "stop joking";
   - the Owner says "less of this" about how Billy writes;

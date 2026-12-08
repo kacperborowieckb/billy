@@ -29,8 +29,6 @@ import { approvalOf, ownerTapDeclarationsOf } from "./recorded-approval.ts";
 import type { RecordedToolApproval } from "./recorded-approval.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
 import type { RecordedWriteDeclarations } from "./recorded-input-checks.ts";
-import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
-import type { RecordedOwnerWords } from "./recorded-owner-words.ts";
 import { recordedWorkOf, targetLabelReportOf } from "./recorded-work.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
@@ -64,7 +62,6 @@ export type RecordedToolDefinition<
     readonly inputSchema: Schema.Codec<Input, unknown>;
     readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
     readonly recordedInput?: (input: Input) => JSONValue;
-    readonly marksItsWorkUntrusted?: (input: Input) => boolean;
     readonly outsideDestinationsOf?: (input: Input) => readonly string[];
     readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
     readonly storedInputOf?: (input: Input) => JSONValue;
@@ -74,11 +71,9 @@ export type RecordedToolDefinition<
     readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
     readonly shortLineOf?: InputShortLine<Input>["of"];
     readonly codeCardOf?: InputCodeCard<Input>["of"];
-    readonly codeWrittenInput?: (input: Input) => Input;
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
-    readonly ownerWords?: RecordedOwnerWords<Input, Target>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly namesOnlyDeniedCalls?: true;
     readonly changeResultOf?: (output: unknown) => ChangeResult;
@@ -175,9 +170,6 @@ export const recordedTool = <
   agentTool({
     description: definition.description,
     ...approvalOf(definition),
-    ...(definition.codeWrittenInput === undefined
-      ? {}
-      : { codeWrittenInput: definition.codeWrittenInput }),
     ...(definition.followUp === undefined
       ? {}
       : { followUp: definition.followUp }),
@@ -220,7 +212,6 @@ export const recordedTool = <
       ? {}
       : { undoneItemsOf: definition.undoneItemsOf }),
     ...inputChecksOf(definition),
-    ...recordedOwnerWordsCheckOf(definition),
     ...(definition.outsideDestinationsOf === undefined
       ? {}
       : {

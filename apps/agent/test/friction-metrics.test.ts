@@ -174,7 +174,7 @@ describe(
       expect(metricPoints()).toEqual([]);
     });
 
-    it("records the marked untrusted path for a new Note of an untrusted Turn", async () => {
+    it("records the undoable change path for a new Note of a forward", async () => {
       await ownerInWarsaw(9906);
       scriptModel([
         {
@@ -188,11 +188,11 @@ describe(
       await waitForSends(1);
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        { path: "marked_untrusted", tool: captureNoteToolName },
+        { path: "undoable_change", tool: captureNoteToolName },
       ]);
     });
 
-    it("records the code input path for a follow-up of an untrusted Side Session", async () => {
+    it("records the follow-up path for a follow-up of an untrusted Side Session", async () => {
       const ownerId = await addOwner(9907);
       scriptModel([
         { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
@@ -232,7 +232,7 @@ describe(
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
         {
-          path: "code_input",
+          path: "follow_up",
           tool: setScheduleToolName,
           callClass: "Undoable",
         },

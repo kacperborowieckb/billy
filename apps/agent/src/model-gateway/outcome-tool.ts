@@ -8,7 +8,7 @@ import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
-import { ownerWordsCheckOf } from "./input-owner-words.ts";
+import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
 
 export const outcomeToolRunMessage =
@@ -25,14 +25,11 @@ export const outcomeTool = <Input>(
   description: definition.description,
   inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
   ...callClassified({ callClass: "Read" }),
-  marksItsWorkUntrusted: () => false,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
   expectedFingerprintOf: noExpectedFingerprint,
   targetFingerprintOf: noTargetFingerprint,
   hasExternalEffectOf: () => Effect.succeed(false),
-  hasCodeWrittenInput: false,
-  writesOnlyFromOwnerWords: false,
   isUndoable: () => false,
   storesStandingInstruction: storingNoStandingInstruction,
   storedInputOf: (input) =>
@@ -51,7 +48,7 @@ export const outcomeTool = <Input>(
   ownerSummaryOf: () => Effect.succeedNone,
   shortLineOf: () => Effect.succeedNone,
   codeCardOf: () => Effect.succeedNone,
-  ...ownerWordsCheckOf(undefined),
+  ownerValuesNeededOf: ownerValuesNeededCheckOf(undefined),
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   toAiSdkTool: () =>

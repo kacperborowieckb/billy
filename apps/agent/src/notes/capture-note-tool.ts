@@ -1,10 +1,15 @@
 import { Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
-import { targetArguments, textArgument } from "../approval/deciding-values.ts";
+import {
+  noDecidingValues,
+  targetArguments,
+  textArgument,
+} from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   noteSourceOfBurst,
+  ownerWordsOfBurst,
   trustLevelOfBurst,
 } from "../personal-agent/burst.ts";
 import type { Burst, BurstNoteSource } from "../personal-agent/burst.ts";
@@ -147,6 +152,13 @@ const recordedTextOf = (
     },
   });
 
+const keepsOnlyTheSentMessage = (
+  burst: Option.Option<Burst>,
+  { linkedNoteIds = [] }: typeof CaptureNoteInput.Type
+) =>
+  linkedNoteIds.length === 0 &&
+  Option.exists(burst, (messages) => ownerWordsOfBurst(messages) === undefined);
+
 export const captureNoteTool = (
   { notes, ownerTimeZone, progress, redactor, undos }: NoteToolServices,
   burst: Option.Option<Burst>,
@@ -160,22 +172,22 @@ export const captureNoteTool = (
       change: changing("new Note"),
       createsNew: true,
       undoable: () => true,
-      marksItsWorkUntrusted: ({ linkedNoteIds }) =>
-        (linkedNoteIds ?? []).length === 0,
       resolve: resolveCapture({ notes, ownerTimeZone }, burst),
       decidingValues: (input) =>
-        noteRecordsOf(notes).pipe(
-          Effect.map((records) => [
-            ...textArgument("text", recordedTextOf(burst, input).text),
-            ...textArgument("url", input.url),
-            ...targetArguments(
-              "linkedNoteIds",
-              input.linkedNoteIds ?? [],
-              records
+        keepsOnlyTheSentMessage(burst, input)
+          ? noDecidingValues()
+          : noteRecordsOf(notes).pipe(
+              Effect.map((records) => [
+                ...textArgument("text", recordedTextOf(burst, input).text),
+                ...textArgument("url", input.url),
+                ...targetArguments(
+                  "linkedNoteIds",
+                  input.linkedNoteIds ?? [],
+                  records
+                ),
+                ...newOpenLoopArguments(input.openLoop),
+              ])
             ),
-            ...newOpenLoopArguments(input.openLoop),
-          ])
-        ),
       targetLabel: ({ text }) => ({ ran: `Note ${targetTitle(text)}` }),
       approvalSummary: ({ text, url, openLoop, linkedNotes }) =>
         [

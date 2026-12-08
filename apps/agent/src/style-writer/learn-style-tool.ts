@@ -158,7 +158,6 @@ export const learnStyleTool = (
       "Tell code that the messages of the Owner call for a change of your style rules. It takes no input. Code then reads only the Owner's own messages, writes, changes, or removes the style rules, and returns what changed. Call it only in the reply to a message of the Owner.",
     inputSchema: effectInputSchema(NoToolInput),
     callClass: "Undoable",
-    writesOnlyFromOwnerWords: true,
     decidingValues: noDecidingValues,
     standingInstruction: {
       isInput: Schema.is(NoToolInput),
