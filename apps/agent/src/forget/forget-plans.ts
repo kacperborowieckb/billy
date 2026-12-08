@@ -209,7 +209,12 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
             Duration.millis(forgetPlanExpiryMillis)
           ),
         });
-        const plan: ForgetPlan = { forgetId, previewEventIds, scope };
+        const plan: ForgetPlan = {
+          forgetId,
+          previewEventIds,
+          picked: { noteIds, profileEntryIds, routineIds, fileIds },
+          scope,
+        };
         const row = {
           forgetId,
           pendingApprovalId: draft.pendingApprovalId,

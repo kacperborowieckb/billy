@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "bd7ea0af-4155-4349-98ae-452f386e5184",
+  "id": "be6e156d-d9ba-4a44-a15e-3a548bbe0c4c",
   "prevIds": ["9ca88df8-f47a-4d10-a3ea-bce32f1365fd"],
   "ddl": [
     {
@@ -218,6 +218,10 @@
     },
     {
       "name": "coaching_signals",
+      "entityType": "tables"
+    },
+    {
+      "name": "file_record_copies",
       "entityType": "tables"
     },
     {
@@ -3719,6 +3723,26 @@
       "entityType": "columns"
     },
     {
+      "table": "file_record_copies",
+      "name": "file_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "file_record_copies",
+      "name": "record_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "file_text_reads",
       "name": "file_id",
       "type": "text",
@@ -4553,6 +4577,13 @@
       "table": "tracker_versions",
       "name": "tracker_versions_pk",
       "columns": ["tracker_id", "version"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "file_record_copies",
+      "name": "file_record_copies_pk",
+      "columns": ["file_id", "record_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },

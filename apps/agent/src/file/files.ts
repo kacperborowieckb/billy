@@ -73,7 +73,7 @@ const makeFiles = (ownerId: OwnerId) =>
         mediaType: row.mediaType,
         bytes: request.bytes,
       });
-      if ((yield* rowOfSource(request.sourceEventId)) === undefined) {
+      if ((yield* rowOfSource(request.sourceEventId))?.fileId !== row.fileId) {
         yield* objects.deleteEveryVersion(row.fileId);
       }
       return row;

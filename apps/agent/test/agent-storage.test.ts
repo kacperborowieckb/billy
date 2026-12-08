@@ -142,6 +142,14 @@ describe("Personal Agent migrations", () => {
         .map((trigger) => trigger.name);
 
       expect(triggers).toEqual([
+        "file_copies_before_text_read",
+        "file_copy_of_entry_revision",
+        "file_copy_of_note",
+        "file_copy_of_schedule",
+        "file_copy_of_tracker_entry",
+        "file_text_read_in_context",
+        "file_text_read_in_proactive",
+        "file_text_read_in_progress",
         "journal_entries_no_delete",
         "journal_entries_no_update",
         "notes_fts_delete",

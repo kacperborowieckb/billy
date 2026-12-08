@@ -1,3 +1,9 @@
+CREATE TABLE `file_record_copies` (
+	`file_id` text NOT NULL,
+	`record_id` text NOT NULL,
+	CONSTRAINT `file_record_copies_pk` PRIMARY KEY(`file_id`, `record_id`)
+);
+--> statement-breakpoint
 CREATE TABLE `file_text_reads` (
 	`file_id` text NOT NULL,
 	`event_id` text NOT NULL,

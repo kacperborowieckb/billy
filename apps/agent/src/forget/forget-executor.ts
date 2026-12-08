@@ -10,7 +10,7 @@ import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
-import { decodeForgetPlan, sameForgetScope } from "./forget-plan.ts";
+import { decodeForgetPlan, pickedOf, sameForgetScope } from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
 import type { ForgetResult } from "./forget-result.ts";
@@ -212,6 +212,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.routineIds,
       ...scope.scheduleIds,
       ...scope.fileIds,
+      ...scope.trackerEntryIds,
     ]);
     const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
     const staleApprovals = yield* database.all<{ rowId: number }>(
@@ -318,10 +319,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   ) {
     const previewed = yield* forgetPlansService
       .preview({
-        noteIds: plan.scope.noteIds,
-        profileEntryIds: plan.scope.profileEntryIds,
-        routineIds: plan.scope.routineIds,
-        fileIds: plan.scope.fileIds,
+        ...pickedOf(plan),
         turnEventId: request.pressEventId,
         toolCallId: request.toolCallId,
         trustLevel: "owner",
@@ -356,10 +354,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
           }
           const plan = decodeForgetPlan(row.plan);
           const rescanned = yield* forgetScopeOf({
-            noteIds: plan.scope.noteIds,
-            profileEntryIds: plan.scope.profileEntryIds,
-            routineIds: plan.scope.routineIds,
-            fileIds: plan.scope.fileIds,
+            ...pickedOf(plan),
             previewEventIds: plan.previewEventIds,
           }).pipe(
             Effect.catchTag(

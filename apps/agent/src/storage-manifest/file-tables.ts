@@ -22,4 +22,10 @@ export const fileTables: readonly StorageEntry[] = [
     forget: deleteRows("file_id", "event_id"),
     export: exportRows,
   }),
+  tableEntry("personal-agent", "file_record_copies", {
+    scope: perOwnerObject,
+    content: noOwnerContent("A File id and the id of a record made from it"),
+    forget: deleteRows("file_id", "record_id"),
+    export: exportRows,
+  }),
 ];

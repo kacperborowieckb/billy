@@ -61,7 +61,12 @@
 
 File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The File store and its Forget are built; no Channel takes a file yet.
 
-- `test/forget-file.test.ts` proves with the local R2 bucket, through the Edge, the scripted model, and the fake Telegram API: one source Event keeps one File; with a delete that fails once, the step stays open in `forget_runs`, the Tombstone lists it, the reply says that it is not finished, and the alarm ends it; after the Forget no table holds the file id or the extract; the Notes and the Proactive Message that quote the extract go, also a Note made from a Note in a later Turn, and an unrelated Note stays; one File over the cap of 200 Turns is not refused, and the same File with a second pick is refused.
+- `test/forget-file.test.ts` proves the Forget of a File with the local R2 bucket, through the Edge, the scripted model, and the fake Telegram API:
+  - One source Event keeps one File.
+  - With a delete that fails once, the step stays open in `forget_runs`, the Tombstone lists it, the reply says that it is not finished, and the alarm ends it.
+  - After the Forget, no row but the Tombstone and the Journal Entries of the step holds the file id or the extract.
+  - The Notes and the Proactive Message that quote the extract go, also a Note made from a Note in a later Turn. An unrelated Note stays, also one from the Turn that first made a Note that later became a copy.
+  - One File over the cap of 200 Turns is not refused, at the preview and at the tap. The same File with a second pick is refused.
 - The control CLI has no command that keeps a File, because no Channel takes one yet.
 
 Each later ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:

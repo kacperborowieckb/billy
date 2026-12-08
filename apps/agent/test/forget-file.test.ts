@@ -27,6 +27,9 @@ import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const extractText = "The notice period is 90 days";
 
+const progressRow = (eventId: string, message: string) =>
+  `INSERT INTO turn_progress (event_id, message, recorded_at) VALUES ('${eventId}', '${message}', '2026-12-08T10:00:00.000Z')`;
+
 const keepLease = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
@@ -157,16 +160,26 @@ describe("a Forget of a File", () => {
 
   it("deletes the Notes and Proactive Messages that quote the extract, also a copy made through a Note in a later Turn", async () => {
     const ownerId = await addOwner(310_002);
+    await keepNote(ownerId, "Apartment", "turn-before");
+    await keepNote(ownerId, "Buy milk", "turn-before");
+    const apartment = await noteIdOf(ownerId, "Apartment");
+    await execute(ownerId, [
+      progressRow("turn-before", `capture_note returned ${apartment}`),
+      conversationRow("turn-before", `Remembered ${apartment}`),
+    ]);
     const fileId = await keepLease(ownerId);
     await keepNote(ownerId, "Notice period: 90 days", "turn-file");
     const first = await noteIdOf(ownerId, "Notice period: 90 days");
+    await execute(ownerId, [
+      progressRow("turn-later", `search_notes returned ${first}`),
+    ]);
     await keepNote(ownerId, "Move out needs 90 days", "turn-later");
-    await keepNote(ownerId, "Buy milk", "turn-milk");
     await execute(ownerId, [
       conversationRow("turn-later", `search_notes returned ${first}`),
-      conversationRow("turn-proactive", "Your notice period is 90 days"),
       `INSERT INTO proactive_messages (event_id, open_loop_ids, planned_at) VALUES ('turn-proactive', '["${first}"]', '2026-12-01T10:00:00.000Z')`,
-      conversationRow("turn-milk", "Remembered milk"),
+      conversationRow("turn-proactive", "Your notice period is 90 days"),
+      `INSERT INTO journal_entries (owner_id, recorded_at, kind, event_id, record) VALUES ('owner', '2026-12-08T10:00:00.000Z', 'NoteUpdated', 'turn-file', '{"_tag":"NoteUpdated","eventId":"turn-file","noteId":"${apartment}","change":"text"}')`,
+      `UPDATE notes SET text = 'Apartment: 90 days notice' WHERE note_id = '${apartment}'`,
     ]);
 
     const preview = await previewAndApprove(310_002, ownerId, fileId);
@@ -174,6 +187,7 @@ describe("a Forget of a File", () => {
     expect(preview).toContain("lease.jpg");
     expect(preview).toContain("Notice period: 90 days");
     expect(preview).toContain("Move out needs 90 days");
+    expect(preview).toContain("Apartment: 90 days notice");
     expect(await rowsOf(ownerId, "SELECT text FROM notes")).toEqual([
       { text: "Buy milk" },
     ]);
@@ -182,9 +196,28 @@ describe("a Forget of a File", () => {
     ).toHaveLength(0);
     const kept = await everyStoreText(ownerId);
     expect(kept.filter((row) => row.includes("90 days"))).toEqual([]);
-    expect(kept.some((row) => row.includes("Remembered milk"))).toBe(true);
     expect(await storedObjectsOf(ownerId)).toHaveLength(0);
     expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("not finished");
+  }, 20_000);
+
+  it("runs the approved plan of one File over the Turn cap that has a derived Note", async () => {
+    const ownerId = await addOwner(310_004);
+    const fileId = await keepLease(ownerId);
+    await keepNote(ownerId, "Notice period: 90 days", "turn-file");
+    await execute(
+      ownerId,
+      Array.from({ length: 201 }, (_, index) =>
+        conversationRow(`turn-${index}`, `Stub of File ${fileId}`)
+      )
+    );
+
+    await previewAndApprove(310_004, ownerId, fileId);
+
+    expect(await rowsOf(ownerId, "SELECT * FROM files")).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM notes")).toHaveLength(0);
+    expect(
+      await rowsOf(ownerId, "SELECT * FROM file_record_copies")
+    ).toHaveLength(0);
   }, 20_000);
 
   it("does not refuse a plan of one File over the Turn cap, and refuses it with a second pick", async () => {

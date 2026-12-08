@@ -237,7 +237,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   ) {
     return yield* new ForgetScopeRefused({ reason: "unknown_ids" });
   }
-  const derived = yield* fileDerivedRecordsOf(fileIds, previewEventIds);
+  const derived = yield* fileDerivedRecordsOf(fileIds);
   const noteIds = sorted([...storedNoteIds, ...derived.noteIds]);
   const { trackerEntryIds } = derived;
   const picksOneFileOnly =

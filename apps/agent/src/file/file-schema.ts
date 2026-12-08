@@ -56,3 +56,12 @@ export const fileTextReads = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.fileId, table.eventId] })]
 );
+
+export const fileRecordCopies = sqliteTable(
+  "file_record_copies",
+  {
+    fileId: text("file_id").notNull(),
+    recordId: text("record_id").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.fileId, table.recordId] })]
+);
