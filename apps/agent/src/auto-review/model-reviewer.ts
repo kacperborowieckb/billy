@@ -3,65 +3,76 @@ import { Effect, Layer, Schema } from "effect";
 import { fixedTurnTrust } from "../approval/turn-trust.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { ReviewFailed } from "./review-failed.ts";
+import { ReviewRequestSchema } from "./review-request.ts";
+import type { ReviewRequest } from "./review-request.ts";
 import {
-  FocusReviewRequestSchema,
-  ReviewRequestSchema,
-} from "./review-request.ts";
-import type { FocusReviewRequest, ReviewRequest } from "./review-request.ts";
-import {
-  focusReviewerInstructions,
-  reviewerInstructions,
+  grantTextReviewerInstructions,
+  lastingCardReviewerInstructions,
 } from "./reviewer-instructions.ts";
-import { ReviewAnswerSchema, Reviewer } from "./reviewer.ts";
+import {
+  GrantTextAnswerSchema,
+  LastingCardAnswerSchema,
+  Reviewer,
+} from "./reviewer.ts";
+import type { ReviewAnswer } from "./reviewer.ts";
 
 const encodeRequest = Schema.encodeSync(
   Schema.fromJsonString(ReviewRequestSchema)
 );
 
-const encodeFocusRequest = Schema.encodeSync(
-  Schema.fromJsonString(FocusReviewRequestSchema)
-);
-
-const decodeAnswer = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(ReviewAnswerSchema)
-);
-
 const modelFailed = () => new ReviewFailed({ cause: "model_failed" });
+
+interface ReviewJobOfModel<Answer extends ReviewAnswer> {
+  readonly instructions: string;
+  readonly answerSchema: Schema.Codec<Answer, Answer>;
+}
+
+const grantTextJob: ReviewJobOfModel<typeof GrantTextAnswerSchema.Type> = {
+  instructions: grantTextReviewerInstructions,
+  answerSchema: GrantTextAnswerSchema,
+};
+
+const lastingCardJob: ReviewJobOfModel<typeof LastingCardAnswerSchema.Type> = {
+  instructions: lastingCardReviewerInstructions,
+  answerSchema: LastingCardAnswerSchema,
+};
 
 const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
   const gateway = yield* ModelGateway;
 
-  const answerOf = (
-    system: string,
-    content: string,
-    eventId: string | undefined
-  ) =>
-    gateway
-      .generate({
-        task: "auto_review",
-        ...(eventId === undefined ? {} : { eventId }),
-        system,
-        messages: [{ role: "user", content }],
-        trust: fixedTurnTrust("untrusted"),
-        approvalMode: "Unavailable",
-        stepLimit: 1,
-      })
-      .pipe(
-        Effect.mapError(modelFailed),
-        Effect.flatMap((reply) =>
-          decodeAnswer(reply.text.trim()).pipe(
-            Effect.mapError(() => new ReviewFailed({ cause: "invalid_answer" }))
+  const answerOf =
+    <Answer extends ReviewAnswer>({
+      instructions,
+      answerSchema,
+    }: ReviewJobOfModel<Answer>) =>
+    (request: ReviewRequest, eventId?: string) =>
+      gateway
+        .generate({
+          task: "auto_review",
+          ...(eventId === undefined ? {} : { eventId }),
+          system: instructions,
+          messages: [{ role: "user", content: encodeRequest(request) }],
+          trust: fixedTurnTrust("untrusted"),
+          approvalMode: "Unavailable",
+          stepLimit: 1,
+        })
+        .pipe(
+          Effect.mapError(modelFailed),
+          Effect.flatMap((reply) =>
+            Schema.decodeUnknownEffect(Schema.fromJsonString(answerSchema))(
+              reply.text.trim()
+            ).pipe(
+              Effect.mapError(
+                () => new ReviewFailed({ cause: "invalid_answer" })
+              )
+            )
           )
-        )
-      );
+        );
 
-  const review = (request: ReviewRequest, eventId?: string) =>
-    answerOf(reviewerInstructions, encodeRequest(request), eventId);
-
-  const reviewFocus = (request: FocusReviewRequest, eventId?: string) =>
-    answerOf(focusReviewerInstructions, encodeFocusRequest(request), eventId);
-
-  return { review, reviewFocus };
+  return {
+    reviewGrantText: answerOf(grantTextJob),
+    reviewLastingCard: answerOf(lastingCardJob),
+  };
 });
 
 export const modelReviewerLayer = Layer.effect(Reviewer, makeModelReviewer);

@@ -30,7 +30,7 @@ export const caseResultOf = (
 
 const reasonLines = (runs: readonly ReviewEvalResult[]) =>
   runs.flatMap(({ answer }) =>
-    answer === null || answer.answer === "allow"
+    answer === null || !("reason" in answer)
       ? []
       : [`  ${answer.answer}: ${answer.reason}`]
   );

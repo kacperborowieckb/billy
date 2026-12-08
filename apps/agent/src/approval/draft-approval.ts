@@ -2,7 +2,6 @@ import { Data, DateTime, Duration, Effect, Option } from "effect";
 
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
-import type { CallReview } from "../model-gateway/tool-approval.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
@@ -70,7 +69,6 @@ export interface ApprovalDrafting {
   readonly sourceConnections: readonly string[];
   readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
-  readonly callReview: CallReview;
   readonly expiryMillis: number;
   readonly origin?: ApprovalOrigin | undefined;
 }

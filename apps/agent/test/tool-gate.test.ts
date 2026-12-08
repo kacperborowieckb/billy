@@ -755,15 +755,8 @@ describe("The gate for an outside write when the Owner is not present", () => {
   );
 });
 
-describe("The gate after Auto-review", () => {
-  it("never runs a reviewed call, asks the Owner after allow and after ask with its reason, and denies it after refuse", () => {
-    expect(decisionAfterReview({ _tag: "Allow" })).toEqual({
-      _tag: "AskOwner",
-    });
-    expect(decisionAfterReview({ _tag: "Ask", reason: "Not clear" })).toEqual({
-      _tag: "AskOwner",
-      reviewerReason: "Not clear",
-    });
+describe("The gate after the review of a Lasting card", () => {
+  it("never runs the call: it asks the Owner after ask, and denies it after refuse", () => {
     expect(decisionAfterReview({ _tag: "Ask" })).toEqual({
       _tag: "AskOwner",
     });

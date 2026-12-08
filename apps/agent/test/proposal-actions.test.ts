@@ -20,7 +20,6 @@ import {
   disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
-import { alwaysAskReview } from "../src/model-gateway/tool-approval.ts";
 import {
   captureNoteToolName,
   noOwnerMessageMessage,
@@ -691,7 +690,6 @@ describe("each local change as an action", multiTurnTimeout, () => {
                 sourceConnections: [],
                 ownerWords: undefined,
                 tools,
-                callReview: alwaysAskReview,
                 expiryMillis: defaultBehaviorConfig.pendingApprovalExpiryMillis,
               },
               tools,

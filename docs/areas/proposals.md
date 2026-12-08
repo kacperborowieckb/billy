@@ -27,12 +27,12 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 
 - A **write** is a call that is not `read` and not `blocked` and that sends data to an outside destination.
 - In a Side Session, `call_mcp_tool` uses the normal gate and the normal call classes.
-- A write never runs without a tap. No Trust Level, call class, or reviewer answer changes this.
+- A write never runs without a tap. No Trust Level or call class changes this.
 - In a Turn that can propose, the gate asks the Owner for a write at every Trust Level. The Approval is the Proposal. In an `owner` run this includes a `write` call and a `destructive` call of a service, and a call that a rule of the MCP Catalog raises.
 - In a Turn that cannot propose, the gate denies a write with the reason of a `blocked` call. No draft and no review exist.
-- The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/archive/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
+- The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/archive/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted`.
 - A Side Session makes no Server Question for a direct call. A tap can make one, because the Owner is present.
-- Local changes of a Side Session follow the gate rules of [approvals-and-trust.md](approvals-and-trust.md): an undoable local change runs with a Receipt item, and a follow-up runs with its Focus check. A `Lasting` local change cannot run in a Side Session: in a Turn that can propose it becomes a Proposal. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
+- Local changes of a Side Session follow the gate rules of [approvals-and-trust.md](approvals-and-trust.md): an undoable local change runs with a Receipt item, and a follow-up runs with no Focus, because a Side Session has no Owner words. A `Lasting` local change cannot run in a Side Session: in a Turn that can propose it becomes a Proposal. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
 
 ## make_proposal
 
@@ -76,34 +76,15 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - An action is **quick** when its call is undoable and sends nothing outside. A service action is never quick.
 - When every action of every Choice is quick, the Proposal shows only its Choice buttons. Example: the offer of the three Identity Presets. Otherwise code adds Details, and a Proposal with a single Choice also gets Reject.
 - Button data holds only the Pending Approval id and the index of the Choice.
-- Expiry: the default expiry, or the shortest expiry of a tool of an action when that is shorter. Expiry and buttons come from the Choices that stay after review.
+- Expiry: the default expiry, or the shortest expiry of a tool of an action when that is shorter. Expiry and buttons come from the Choices that stay.
 
-## Auto-review
+## No review
 
-Before the review, code removes each Choice of an `untrusted` Proposal with an action that stores a Standing Instruction whose text the Owner words do not hold ([approvals-and-trust.md](approvals-and-trust.md#standing-instructions-from-outside-text)). When no Choice with an action stays, code stores nothing.
+A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap of the Owner decides it ([approvals-and-trust.md](approvals-and-trust.md#auto-review), issue [#695](https://github.com/kacperborowieckb/billy/issues/695)).
 
-A Proposal that stores `owner` gets no review. A Proposal that stores `untrusted` gets the reviewer of [0039](../decisions/archive/0039-auto-review.md) before code stores it, in each Turn kind, for every call class, also `AlwaysAsk` and a Connection that is not a source.
-
-`maxProposalsPerRun` is checked before the review, so a call over the limit gets no review.
-
-### MCP write Proposal
-
-- `refuse`: no draft. The model gets the reason. It counts against `autoReviewMaxRefusals`.
-- `ask`: code drafts the Proposal and keeps the reason on the Approval message. A failed, late, or invalid review, a spent budget, and no Owner message are `ask`.
-- `allow`: code drafts the Proposal. No answer runs the call.
-
-### Choice Proposal
-
-- Code reviews the actions one at a time, in the order of the Choices and their actions, never in parallel. A Choice with no action gets no review.
-- The reviewer gets the tool and frozen input of one action and the name of its Choice, with the markers of Untrusted Content. It gets no code summary, no Owner Summary, no other Choice, no tool result, and no other model text. Its instructions say to refuse a name that says another thing than the call does.
-- `refuse`: code removes that Choice and reviews no later action of it. The tool result names the button that is not offered and gives the reason. When no Choice with an action stays, code stores nothing.
-- `ask`: the Choice stays. The message has one reason line for each Choice that asks, in Choice order, with each different reason of its actions. With more than one Choice with an action, the line starts with the Choice name. When code lines and reason lines are longer than 3,900 characters, code cuts each reason line to the same share. It never cuts a code line. A failed, late, or invalid review and a spent budget are `ask` with no reason.
-- `allow`: the Choice stays.
-- In a run that can only propose, a direct write gets one review, and `make_proposal` gets only the reviews of its actions.
-
-### Refusal limit
-
-Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores nothing of the Proposal under review, also a Choice that the reviewer allowed, reviews and drafts no later Proposal of the run, and sends the fixed line of 0039. A Proposal that code drafted before keeps its buttons.
+- Code removes each Choice of an `untrusted` Proposal with an action that stores a Standing Instruction whose text the Owner words do not hold ([approvals-and-trust.md](approvals-and-trust.md#standing-instructions)). The tool result names the button that is not offered and gives the reason. When no Choice with an action stays, code stores nothing.
+- A Proposal has no reason line of a reviewer.
+- The refusal limit of a Turn ([approvals-and-trust.md](approvals-and-trust.md#the-refusal-limit)) does not remove a Proposal of the step that reaches it, as it removes no other card of that step.
 
 ## Draft and delivery
 
@@ -180,12 +161,12 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Known limits
 
-- No real model run measured the reviewer on Proposals, or when a real model offers in a Side Session.
+- No real model run measured when a real model offers in a Side Session.
 - The model can set `ownerAskedForSchedule` in an offered call that the Owner did not ask for. That Schedule then runs in Quiet Hours and does not count against the send Budget.
 - The schema of `make_proposal` adds input tokens to each Side Session, which count against the daily token Budgets. A short form holds no field descriptions, so a Side Session does not see them for a tool that it does not have.
 - A Side Session does not list the open Approvals, so it can offer a change that an earlier Proposal still offers.
-- The reviewer sees data only by id, so it cannot see if a name fits that data. The name is model text and can try to steer the reviewer. The tap and the code lines are the protection.
-- Reviews and Owner Summary reads run one action after the other. A slow reviewer or service holds the Turn for each action, up to `autoReviewTimeoutMillis` (45 seconds) for each review.
+- No check of code or of a model compares the name of a Choice with its action. The name is model text. The tap and the code lines are the protection.
+- Owner Summary reads run one action after the other. A slow service holds the Turn for each action.
 - A tap compares only local records. A call to a Connection keeps its Call Fingerprint check, but a tap does not check the data of the service that its line names. A Profile entry, a preference, and a new record have no Target Fingerprint.
 - A Proposal that was stored before the Target Fingerprint has none, so its tap does not check.
 - An action that sends data outside records its result after its work. A reset between the two gives `unconfirmed`. An action of a Connection that needs a new sign-in at the tap sends nothing and ends as `failed` with the reason "The call was not sent".
@@ -193,8 +174,8 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Why
 
-- **A tap is the one way to run an offer.** The Owner is not present at the draft, so a write that no person saw must never run. A Proposal arrives unasked and looks like a recommendation of Billy, so an offer that outside text planted works like phishing. The reviewer and the code lines stop it before the Owner sees it, and the tap is the last check ([0052](../decisions/archive/0052-proposals.md), [0055](../decisions/archive/0055-auto-review-of-proposals.md)).
-- **Code says what a tap does.** The model writes only the name of a Choice. A name that says one thing and an action that does another is the main risk, so the reviewer reads both, and a refusal removes only that Choice ([0061](../decisions/archive/0061-auto-review-of-choices.md)).
+- **A tap is the one way to run an offer.** The Owner is not present at the draft, so a write that no person saw must never run. A Proposal arrives unasked and looks like a recommendation of Billy, so an offer that outside text planted works like phishing. The code lines show what a tap does, and the tap is the check. A review of a Proposal is gone, because a Proposal needs a tap anyway ([0052](../decisions/archive/0052-proposals.md), [#670](https://github.com/kacperborowieckb/billy/issues/670)).
+- **Code says what a tap does.** The model writes only the name of a Choice. A name that says one thing and an action that does another is the main risk, so the code lines under the name say what the tap does ([0061](../decisions/archive/0061-auto-review-of-choices.md), [#670](https://github.com/kacperborowieckb/billy/issues/670)).
 - **One tool definition for a direct call and an action.** One list and one resolve path keep the line that the Owner sees true, and a new tool gets a button with no second change ([0062](../decisions/archive/0062-local-changes-as-actions.md), [0065](../decisions/archive/0065-side-sessions-offer-choices.md)).
 - **Check every line before the first action.** The Owner taps on the lines that they read. A tap that changes data that differs from its line can cancel or close the wrong thing. One check before any change keeps a Choice whose later action follows an earlier one valid ([#417](https://github.com/kacperborowieckb/billy/issues/417)).
 - **Stop at the first action that does not end as done.** The actions of one Choice are related, and a service call cannot be rolled back. One run row for each started action makes recovery exact ([0058](../decisions/archive/0058-choice-proposals.md), [0060](../decisions/archive/0060-choice-with-several-actions.md)).

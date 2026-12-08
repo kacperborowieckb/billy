@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0105](0105-auto-review-has-two-jobs.md) widens decision 3: a Grant also covers a call whose other values are text that the model wrote, when the Grant text job of Auto-review allows it.
+
 Date: 2026-12-08
 
 Issue [#692](https://github.com/kacperborowieckb/billy/issues/692), spec [#668](https://github.com/kacperborowieckb/billy/issues/668). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#grants). Terms follow [CONTEXT.md](../../CONTEXT.md).
@@ -24,7 +26,7 @@ It decides Standing Permission, which was not decided.
 
 ## Consequences
 
-- Text that the model wrote still waits. The spec also allows it after Auto-review; that is not built.
+- Text that the model wrote waits, unless the Grant text job of Auto-review allows it ([0105](0105-auto-review-has-two-jobs.md)).
 - Text from outside can lead the model to send words of the Owner's own message to an allowed target. The Receipt line shows each such send.
 - No Reviewed Profile of a real server names a `grantTarget` yet, so only the test server offers the button.
 - A covered call runs at once. The Outbox of [#669](https://github.com/kacperborowieckb/billy/issues/669) adds a time to undo.

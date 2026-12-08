@@ -845,11 +845,7 @@ const askUntrustedBatch = async (userId: number) => {
   ]);
   fakeLastingTools.delete("set_schedule");
   fakeLastingTools.add("update_profile");
-  scriptReviewer([
-    { answer: "ask", reason: "REASON-B the Owner did not name it" },
-    { answer: "ask", reason: "REASON-C the Owner did not name it" },
-    { answer: "allow" },
-  ]);
+  scriptReviewer([{ answer: "ask" }, { answer: "ask" }]);
   await seedUntrustedHistory(ownerId);
   await telegramWebhook(
     textUpdate({
@@ -877,7 +873,7 @@ const profileFactCall = (text: string) => ({
 });
 
 describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
-  it("runs an Undoable call at once, and joins the two calls that it sent to the Owner with their reasons in Details only", async () => {
+  it("runs an Undoable call at once, and joins the two calls that it sent to the Owner, with no reason of the Lasting card review", async () => {
     const userId = 3_890_030;
     const { ownerId, batch } = await askUntrustedBatch(userId);
 
@@ -896,7 +892,6 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
       await rowsOf(ownerId, "SELECT count(*) AS count FROM profile_entries")
     ).toEqual([{ count: 0 }]);
     const message = fakeTelegram.sent.at(-1)?.body.text ?? "";
-    expect(message).not.toContain("REASON-");
     expect(message).not.toContain("Why this asks");
 
     await press(
@@ -909,8 +904,8 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
       whyThisAsks?: string;
     }[];
     expect(details.map(({ whyThisAsks }) => whyThisAsks)).toEqual([
-      "REASON-B the Owner did not name it",
-      "REASON-C the Owner did not name it",
+      undefined,
+      undefined,
     ]);
   });
 

@@ -3,7 +3,6 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { proposalLimitRefusal } from "../src/approval/draft-approval.ts";
-import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -14,9 +13,8 @@ import {
   fakeTelegram,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
-import type { ModelPrompt, ScriptedReview } from "./fakes.ts";
+import type { ModelPrompt } from "./fakes.ts";
 import {
   agentOf,
   approvalsOf,
@@ -215,49 +213,27 @@ const readPages = mcpCallOf(testMcpCatalogId, "search", { query: "pages" });
 
 const searchedOnly = [{ tool: "search", arguments: { query: "pages" } }];
 
-const proposedCalls = [{ callClass: "Undoable", call: renamePage }];
-
-const refusal: ScriptedReview = {
-  answer: "refuse",
-  reason: "You did not ask for it.",
-};
-
-const stepShapes = [
-  {
-    shape: "after the step that read the text",
-    stepsOf: (call: ReturnType<typeof mcpCallOf>) => [readPages, call],
-  },
-  {
-    shape: "in the step that first reads the text",
-    stepsOf: (call: ReturnType<typeof mcpCallOf>) => [
-      { callTools: [asScriptedCall(readPages), asScriptedCall(call)] },
-    ],
-  },
-];
-
 describe(
   "a Proposal of an untrusted Scheduled Task run",
   multiTurnTimeout,
   () => {
     const drafted = [
       {
-        name: "a change call after the step that read the text after allow",
+        name: "a change call after the step that read the text",
         userId: 9500,
         steps: [readPages, renamePage],
-        review: { reason: null },
       },
       {
-        name: "a change call in the step that first reads the text after allow",
+        name: "a change call in the step that first reads the text",
         userId: 9502,
         steps: [
           {
             callTools: [asScriptedCall(readPages), asScriptedCall(renamePage)],
           },
         ],
-        review: { reason: null },
       },
       {
-        name: "a destructive call in the step that first reads the text after ask",
+        name: "a destructive call in the step that first reads the text",
         userId: 9507,
         steps: [
           {
@@ -267,18 +243,12 @@ describe(
             ],
           },
         ],
-        review: { reason: "The title is not yours." },
       },
     ];
 
     it.each(drafted)(
-      "is reviewed once and drafted as untrusted for $name, with no write before the tap",
-      async ({ userId, steps, review }) => {
-        scriptReviewer([
-          review.reason === null
-            ? { answer: "allow" }
-            : { answer: "ask", reason: review.reason },
-        ]);
+      "is drafted as untrusted with no review for $name, with no write before the tap",
+      async ({ userId, steps }) => {
         const ownerId = await runTaskWith(userId, [
           ...steps,
           { say: "I can do it, tap Approve." },
@@ -286,56 +256,23 @@ describe(
 
         const [proposal] = await pendingProposals(ownerId, 1);
 
-        expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+        expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
         expect(fakeMcpServer.calls).toEqual(searchedOnly);
         expect(proposal?.trust_level).toBe("untrusted");
-        expect(proposal?.reviewer_reason).toBe(review.reason);
+        expect(proposal?.reviewer_reason).toBeNull();
         expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeDefined();
-        expect(
-          fakeTelegram.sent.at(-1)?.body.text?.includes("Why this asks")
-        ).toBe(review.reason !== null);
-      }
-    );
-
-    const refused = proposedCalls.flatMap(({ callClass, call }) =>
-      stepShapes.map(({ shape, stepsOf }) => ({
-        name: `a ${callClass} call ${shape}`,
-        steps: stepsOf(call),
-      }))
-    );
-
-    it.each(refused.map((row, index) => ({ ...row, userId: 9520 + index })))(
-      "has no draft after refuse for $name, and the model gets the reason",
-      async ({ userId, steps }) => {
-        scriptReviewer([refusal]);
-        const ownerId = await runTaskWith(
-          userId,
-          [...steps, { say: "I did not do it." }],
-          1
-        );
-        await settledRunEvents(ownerId, "done");
-
-        expect(toolOutputOf()).toContain(
-          refusedByReviewReason("You did not ask for it.")
-        );
-        expect(await approvalsOf(ownerId)).toEqual([]);
-        expect(fakeMcpServer.calls).toEqual(searchedOnly);
-        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-          "I did not do it.\n\nNot done: change in Test server"
+        expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain(
+          "Why this asks"
         );
       }
     );
 
     const limit = defaultBehaviorConfig.maxProposalsPerRun;
-    const refusalLimit = defaultBehaviorConfig.autoReviewMaxRefusals;
-    const pages = Array.from({ length: refusalLimit + 1 }, (_, index) =>
+    const pages = Array.from({ length: limit + 1 }, (_, index) =>
       createPage(`Page ${index}`)
     );
 
-    it("does not review a call that is over the Proposal limit", async () => {
-      scriptReviewer(
-        Array.from({ length: limit + 1 }, () => ({ answer: "allow" }))
-      );
+    it("drafts no call that is over the Proposal limit", async () => {
       const ownerId = await runTaskWith(9533, [
         readPages,
         {
@@ -348,13 +285,12 @@ describe(
 
       await pendingProposals(ownerId, limit);
 
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(toolOutputOf()).toContain(proposalLimitRefusal(limit));
       expect(fakeMcpServer.calls).toEqual(searchedOnly);
     });
 
     it("runs the stored call once after Approve, and the reply Turn is untrusted", async () => {
-      scriptReviewer([{ answer: "allow" }]);
       const ownerId = await runTaskWith(9534, [
         readPages,
         createPage("Plan"),

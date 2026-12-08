@@ -2,15 +2,19 @@ import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
+import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
+  fakeReviewerModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
   resetFakes,
+  reviewRequestsOf,
   scriptModel,
+  scriptReviewer,
 } from "./fakes.ts";
 import {
   agentOf,
@@ -199,6 +203,49 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
     expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 1 }]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`Sends in 20 s: `);
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`, to ${anna}`);
+  });
+
+  it("queues a send whose text the model wrote when the review of the Grant text allows it", async () => {
+    const ownerId = await ownerWithGrant(695_001);
+    fakeReviewerModel.doGenerateCalls.length = 0;
+    scriptReviewer([{ answer: "allow" }]);
+
+    await ask(
+      695_001,
+      "tell anna that I will be late",
+      sendTo(anna, "Sorry, I am running late.")
+    );
+
+    expect(await pendingCount(ownerId)).toBe(0);
+    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 1 }]);
+    expect(
+      fakeReviewerModel.doGenerateCalls.map(({ prompt }) => prompt[0]?.content)
+    ).toEqual([grantTextReviewerInstructions]);
+    expect(reviewRequestsOf().at(-1)?.plannedCall.input).toMatchObject({
+      arguments: { to: anna, text: "Sorry, I am running late." },
+    });
+  });
+
+  it("asks with the reason of the Grant text review", async () => {
+    const ownerId = await ownerWithGrant(695_002);
+    fakeReviewerModel.doGenerateCalls.length = 0;
+    scriptReviewer([{ answer: "ask", reason: "It adds a time." }]);
+
+    await ask(
+      695_002,
+      "tell anna that I will be late",
+      sendTo(anna, "I will be there at nine.")
+    );
+
+    expect(await pendingCount(ownerId)).toBe(1);
+    expect(sentMessages()).toHaveLength(1);
+    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 0 }]);
+    expect(
+      fakeReviewerModel.doGenerateCalls.map(({ prompt }) => prompt[0]?.content)
+    ).toEqual([grantTextReviewerInstructions]);
+    expect(fakeTelegram.sent.map(({ body }) => body.text).join("\n")).toContain(
+      "Why this asks: It adds a time."
+    );
   });
 
   it("asks for a send to the same address with text from a forward", async () => {

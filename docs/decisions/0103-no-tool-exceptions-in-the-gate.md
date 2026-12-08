@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 3: a follow-up of a Side Session keeps no Focus, because it has no Owner words.
+
 Date: 2026-12-08
 
 Issue [#691](https://github.com/kacperborowieckb/billy/issues/691), spec [#667](https://github.com/kacperborowieckb/billy/issues/667). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md). Terms follow [CONTEXT.md](../../CONTEXT.md).

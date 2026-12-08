@@ -131,9 +131,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             sourceConnections: request.trust.sourceConnections(),
             ownerWords: Option.getOrUndefined(request.trust.ownerWords()),
             tools,
-            callReview,
             earlierDrafts: drafts,
-            deniedCall: request.deniedCall,
           },
           reply.awaitingApproval
         );

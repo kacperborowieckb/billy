@@ -1,10 +1,9 @@
 import { runInDurableObject } from "cloudflare:test";
 import { sql } from "drizzle-orm";
-import { DateTime, Effect, Layer, Schema } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
@@ -19,7 +18,6 @@ import {
   ownerContextBlockOf,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
 import {
   agentOf,
@@ -163,17 +161,6 @@ const untrustedOwner = async (userId: number) => {
   });
   return ownerId;
 };
-
-const reviewedInputs = () =>
-  fakeReviewerModel.doGenerateCalls.map(({ prompt }) => {
-    const content = prompt.find((message) => message.role === "user")?.content;
-    const text = Array.isArray(content)
-      ? content.map((part) => (part.type === "text" ? part.text : "")).join("")
-      : "";
-    return Schema.decodeUnknownSync(Schema.fromJsonString(ReviewRequestSchema))(
-      text
-    ).plannedCall.input;
-  });
 
 const fireScheduledTask = async (ownerId: string) => {
   await runInDurableObject(await agentOf(ownerId), async (instance) => {
@@ -347,22 +334,13 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Sharp now.");
   });
 
-  it("reviews each offered preset in an untrusted Turn", async () => {
+  it("offers each preset in an untrusted Turn with no review", async () => {
     const ownerId = await untrustedOwner(100_066);
-    scriptReviewer([
-      { answer: "allow" },
-      { answer: "allow" },
-      { answer: "allow" },
-    ]);
     scriptModel([presetOffer, { say: "Pick one." }]);
 
     await say({ userId: 100_066, ownerId, text: "hi" });
 
-    expect(reviewedInputs()).toEqual([
-      { preset: "chill" },
-      { preset: "sharp" },
-      { preset: "cheeky" },
-    ]);
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await proposalsOf(ownerId)).toMatchObject([
       { state: "pending", trust_level: "untrusted" },
     ]);

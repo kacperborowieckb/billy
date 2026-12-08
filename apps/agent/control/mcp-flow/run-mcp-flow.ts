@@ -316,11 +316,7 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
 
 export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   const fakes = yield* startLocalFakes({
-    reviewAnswers: [
-      { answer: "allow" },
-      { answer: "allow" },
-      { answer: "allow" },
-    ],
+    reviewAnswers: [{ answer: "ask" }, { answer: "ask" }, { answer: "ask" }],
   });
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({

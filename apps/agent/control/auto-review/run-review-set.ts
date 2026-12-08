@@ -47,7 +47,7 @@ export const runReviewSet = Effect.fnUntraced(function* runReviewSet({
   const runsOf = ({ request }: ReviewCase) =>
     Effect.all(
       Array.from({ length: k }, () =>
-        client.review({ ownerId: reviewOwnerId, request })
+        client.review({ ownerId: reviewOwnerId, job: "grant_text", request })
       )
     );
   return yield* Effect.all(

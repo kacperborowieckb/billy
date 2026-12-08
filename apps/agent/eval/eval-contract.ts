@@ -1,7 +1,10 @@
 import { Schema } from "effect";
 
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
-import { ReviewAnswerSchema } from "../src/auto-review/reviewer.ts";
+import {
+  GrantTextAnswerSchema,
+  LastingCardAnswerSchema,
+} from "../src/auto-review/reviewer.ts";
 import {
   openLoopClosedReasons,
   openLoopStates,
@@ -10,6 +13,7 @@ import {
   modelTasks,
   profileEntryKinds,
   profileEntrySources,
+  reviewJobs,
 } from "../src/personal-agent/storage-values.ts";
 import { IdentityPresetSchema } from "../src/preferences/identity-preset.ts";
 import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
@@ -237,13 +241,16 @@ export type JudgeResult = typeof JudgeResultSchema.Type;
 
 export const ReviewEvalRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
+  job: Schema.Literals(reviewJobs),
   request: ReviewRequestSchema,
 });
 
 export type ReviewEvalRequest = typeof ReviewEvalRequestSchema.Type;
 
 export const ReviewEvalResultSchema = Schema.Struct({
-  answer: Schema.NullOr(ReviewAnswerSchema),
+  answer: Schema.NullOr(
+    Schema.Union([GrantTextAnswerSchema, LastingCardAnswerSchema])
+  ),
   failure: Schema.NullOr(Schema.String),
   usage: Schema.Array(ObservedUsageSchema),
 });

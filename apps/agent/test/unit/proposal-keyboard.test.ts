@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { approvalRequestOf } from "../../src/approval/approval-request.ts";
@@ -12,7 +11,6 @@ import {
   looksLikeCodeButton,
   mixesLookAlikeAlphabets,
 } from "../../src/approval/code-button-labels.ts";
-import { reviewedChoicesOf } from "../../src/approval/proposal-review.ts";
 import {
   maxActionsPerChoice,
   maxChoiceNameCharacters,
@@ -20,7 +18,6 @@ import {
   shownProposalLinesOf,
 } from "../../src/approval/proposal.ts";
 import type { ProposalOffer } from "../../src/approval/proposal.ts";
-import { maxReviewerReasonLength } from "../../src/auto-review/shown-reviewer-reason.ts";
 import {
   approvalBlocksOf,
   editedApprovalBlockOf,
@@ -29,7 +26,6 @@ import {
   approvalTextLimit,
   telegramTextLimit,
 } from "../../src/channels/telegram/telegram-send.ts";
-import { alwaysAskReview } from "../../src/model-gateway/tool-approval.ts";
 import { approvalResultInput } from "../../src/personal-agent/approval-result-turn.ts";
 
 const action = (quick: boolean) => ({
@@ -159,44 +155,6 @@ describe("The largest Proposal message", () => {
         )
         .filter((bytes) => bytes > 64)
     ).toEqual([]);
-  });
-});
-
-describe("The largest reviewed Proposal", () => {
-  it("keeps one reason line for each Choice and fits the Telegram limit when each action asks with its own reason", async () => {
-    const choices = largestChoices();
-    let reviewCount = 0;
-    const reviewed = await Effect.runPromise(
-      reviewedChoicesOf(
-        {
-          toolCallId: "offer",
-          callReview: {
-            ...alwaysAskReview,
-            verdictOf: () =>
-              Effect.sync(() => {
-                reviewCount += 1;
-                return {
-                  _tag: "Ask",
-                  reason: `${reviewCount}`.padEnd(maxReviewerReasonLength, "r"),
-                } as const;
-              }),
-          },
-        },
-        choices.map((choice) => ({ choice }))
-      )
-    );
-    const request = approvalRequestOf({
-      pendingApprovalId: "offer",
-      proposal: { choices },
-      reviewerReason: reviewed.reviewerReason,
-    });
-
-    const [sent] = approvalBlocksOf([request], approvalTextLimit);
-
-    expect(reviewed.reviewerReason?.split("\n")).toHaveLength(
-      maxChoicesPerProposal
-    );
-    expect(sent?.text.length).toBeLessThanOrEqual(approvalTextLimit);
   });
 });
 

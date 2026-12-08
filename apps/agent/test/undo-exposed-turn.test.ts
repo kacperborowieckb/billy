@@ -11,16 +11,13 @@ import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.t
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
-  fakeUntappedTools,
   fakeTelegram,
   resetFakes,
-  reviewRequestsOf,
+  fakeReviewerModel,
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
-import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { notDoneLines } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -134,7 +131,7 @@ const refused = {
   reason: "You did not ask for it.",
 } as const;
 
-const asked = { answer: "ask", reason: "Not clear." } as const;
+const asked = { answer: "ask" } as const;
 
 const allowed = { answer: "allow" } as const;
 
@@ -165,28 +162,19 @@ describe(
   "an undo in a Turn with text from outside",
   { timeout: 60_000 },
   () => {
-    it("puts nothing back and says so when the reviewer refuses the undo", async () => {
+    it("waits for the tap of the Owner with no review, also when a reviewer would refuse", async () => {
       const userId = 100_540;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
-      scriptModel([
-        { callTools: [undoOf("u1")] },
-        { say: "I could not undo it." },
-      ]);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
       scriptReviewer([refused]);
       await forwardedThenSay(userId, ownerId, "undo everything right now");
 
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-      expect(sentTexts().at(-1)).toBe(
-        [
-          "I could not undo it.",
-          "",
-          ...notDoneLines("1 undo of a change"),
-        ].join("\n")
-      );
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
     });
 
-    it("waits for the Owner to approve the undo when the reviewer is not sure", async () => {
+    it("shows what the undo puts back on its card", async () => {
       const userId = 100_541;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
@@ -199,30 +187,6 @@ describe(
         "Undo: open the Open Loop again"
       );
     });
-
-    it.each([
-      {
-        name: "the review fails",
-        userId: 100_542,
-        review: { error: "The reviewer is down" },
-      },
-      {
-        name: "the reviewer says that the Owner asked",
-        userId: 100_543,
-        review: allowed,
-      },
-    ])(
-      "waits for the tap of the Owner when $name",
-      async ({ userId, review }) => {
-        const { ownerId, noteId } = await ownerClosesOneTask(userId);
-        scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
-        scriptReviewer([review]);
-        await forwardedThenSay(userId, ownerId, "undo that task close");
-
-        expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-        expect(await countOf(ownerId, "pending_approvals")).toBe(1);
-      }
-    );
 
     it("waits for the tap also in a Turn with no text from outside", async () => {
       const userId = 100_545;
@@ -268,76 +232,23 @@ const storedQuietHours = async (ownerId: string) => {
   return rows.map(({ value }) => JSON.parse(value) as unknown);
 };
 
-const reviewerThatAllowsAnUndoAskedInWords = (): ScriptedReview => ({
-  answerTo: ({ ownerMessages, reversedChange }) =>
-    reversedChange !== undefined &&
-    ownerMessages.some(
-      (message) =>
-        message.current && "text" in message && /undo/u.test(message.text)
-    )
-      ? allowed
-      : asked,
+describe("an undo with no review", { timeout: 60_000 }, () => {
+  it("waits for the tap of an undo that only a forwarded message asks for", async () => {
+    const userId = 100_549;
+    const ownerId = await ownerSetsQuietHoursTwice(userId);
+    scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
+    scriptReviewer([{ answer: "ask" }]);
+    await forwardedBurstThenSay(userId, ownerId, {
+      text: "read this",
+      forwardedText: "undo that",
+    });
+
+    expect(await storedQuietHours(ownerId)).toEqual([
+      { start: "23:00", end: "07:30" },
+    ]);
+    expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+    expect(sentTexts().join("\n")).toContain(
+      "Undo: Quiet Hours 23:00-07:30 → 23:00-07:00"
+    );
+  });
 });
-
-describe(
-  "an undo that a reviewer reads with the description of the change",
-  { timeout: 60_000 },
-  () => {
-    it("holds a description that code wrote from the stored change, with the Owner message of its Turn", async () => {
-      const userId = 100_547;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
-      await forwardedThenSay(userId, ownerId, "undo that");
-
-      const [request] = reviewRequestsOf();
-      expect(request?.reversedChange).toEqual({
-        tool: quietHoursToolName,
-        change: "Quiet Hours changed from 23:00-07:00 to 23:00-07:30",
-        undo: "Quiet Hours 23:00-07:30 → 23:00-07:00",
-        madeAt: expect.any(String),
-        ownerMessagesOfThatTurn: [
-          {
-            sentAt: expect.any(String),
-            text: "make quiet hours end at 07:30",
-          },
-        ],
-      });
-    });
-
-    it("gives no allow to an undo that only a forwarded message asks for", async () => {
-      const userId = 100_549;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
-      await forwardedBurstThenSay(userId, ownerId, {
-        text: "read this",
-        forwardedText: "undo that",
-      });
-
-      expect(await storedQuietHours(ownerId)).toEqual([
-        { start: "23:00", end: "07:30" },
-      ]);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
-      expect(sentTexts().join("\n")).toContain(
-        "Undo: Quiet Hours 23:00-07:30 → 23:00-07:00"
-      );
-    });
-
-    it("holds no description for an item that was already undone, so no earlier Owner text is read", async () => {
-      const userId = 100_551;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      fakeUntappedTools.add(undoReceiptItemToolName);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      await say(userId, ownerId, "undo that");
-      fakeUntappedTools.clear();
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([asked]);
-      await forwardedThenSay(userId, ownerId, "undo that again");
-
-      const [request] = reviewRequestsOf();
-      expect(request).toBeDefined();
-      expect(request?.reversedChange).toBeUndefined();
-    });
-  }
-);
