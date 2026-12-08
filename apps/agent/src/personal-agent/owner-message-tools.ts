@@ -4,6 +4,7 @@ import type { Grants } from "../approval/grants.ts";
 import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
 import { listGrantsTool } from "../approval/list-grants-tool.ts";
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
+import type { Outbox } from "../approval/outbox.ts";
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
   makeProposalToolName,
@@ -93,6 +94,7 @@ export interface OwnerMessageToolServices
   extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
   readonly journal: Journal["Service"];
   readonly grants: Grants["Service"];
+  readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];
   readonly forgetExecutor: ForgetExecutor["Service"];
   readonly profile: Profile["Service"];
@@ -111,6 +113,7 @@ export interface OwnerMessageToolServices
     | "journal"
     | "ownerTimeZone"
     | "progress"
+    | "queueSend"
     | "recordUndo"
     | "redactor"
   >;
@@ -179,6 +182,7 @@ const callToolsOf = (
     forgetPlans: _forgetPlans,
     forgetExecutor: _forgetExecutor,
     grants: _grants,
+    outbox,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -203,6 +207,7 @@ const callToolsOf = (
     behavior,
     preferences,
     undos,
+    outbox,
   });
   const noteTools = noteToolsFor(
     { ...noteServices, ownerTimeZone: scheduleServices.ownerTimeZone },

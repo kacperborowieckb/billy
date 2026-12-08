@@ -14,12 +14,14 @@ import {
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
 import type { ListedCall } from "./change-undos.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
+import { queuedLinePrefix } from "./queued-send-line.ts";
 import type { TargetLabel } from "./target-label.ts";
 import type { ChangeResult } from "./tool-change.ts";
 
 export const receiptCases = [
   "saved",
   "undone",
+  "queued",
   "done",
   "unconfirmed",
   "not_done",
@@ -49,6 +51,7 @@ const namesItem = (
   itemCase === "saved" ||
   itemCase === "undone" ||
   itemCase === "not_done" ||
+  itemCase === "queued" ||
   (itemCase === "done" && scope.outsideCalls.has(toolCallId));
 
 type OutcomeCase = Exclude<ReceiptCase, "saved" | "undone">;
@@ -56,6 +59,7 @@ type OutcomeCase = Exclude<ReceiptCase, "saved" | "undone">;
 const labelOfCase: Readonly<Record<ReceiptCase, string>> = {
   saved: "Saved",
   undone: "Undone",
+  queued: "Waits to send",
   done: "Done",
   unconfirmed: "Not confirmed",
   not_done: "Not done",
@@ -70,6 +74,7 @@ const caseOfChangeResult: Readonly<
   not_run: "not_done",
   unconfirmed: "unconfirmed",
   waits: undefined,
+  queued: "queued",
 };
 
 const itemFields = {
@@ -94,7 +99,7 @@ const ReceiptItemSchema = Schema.Union([
     undoneTool: Schema.String,
   }),
   Schema.Struct({
-    case: Schema.Literals(["done", "unconfirmed", "not_done"]),
+    case: Schema.Literals(["queued", "done", "unconfirmed", "not_done"]),
     ...itemFields,
   }),
 ]);
@@ -187,19 +192,23 @@ const undoneItemsOfCall = ({
       }))
     : [];
 
+const prefixOfCase = (itemCase: OutcomeCase, label: TargetLabel) =>
+  itemCase === "queued" && label.sendsInSeconds !== undefined
+    ? queuedLinePrefix(label.sendsInSeconds)
+    : labelOfCase[itemCase];
+
 const outcomeLineOf = (
   itemCase: OutcomeCase,
   words: string,
   label: TargetLabel
 ) => {
-  const kindLine = `${labelOfCase[itemCase]}: 1 ${words}`;
-  const target = itemCase === "done" ? label.ran : label.notRun;
+  const prefix = prefixOfCase(itemCase, label);
+  const kindLine = `${prefix}: 1 ${words}`;
+  const target =
+    itemCase === "done" || itemCase === "queued" ? label.ran : label.notRun;
   return target === undefined
     ? { ownerLine: kindLine }
-    : {
-        ownerLine: `${labelOfCase[itemCase]}: ${target}`,
-        listedAs: kindLine,
-      };
+    : { ownerLine: `${prefix}: ${target}`, listedAs: kindLine };
 };
 
 const outcomeItemsOfCall = ({
@@ -223,10 +232,8 @@ const outcomeItemsOfCall = ({
       case: itemCase,
       ...meteredItemOf(call),
       ...line,
-      ...(itemCase === "done" && label.allowedAlwaysTo !== undefined
-        ? {
-            ownerLine: `${line.ownerLine}, to ${label.allowedAlwaysTo} (allowed always)`,
-          }
+      ...(itemCase === "queued" && label.allowedAlwaysTo !== undefined
+        ? { ownerLine: `${line.ownerLine}, to ${label.allowedAlwaysTo}` }
         : {}),
     },
   ];

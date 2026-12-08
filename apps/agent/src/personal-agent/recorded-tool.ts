@@ -41,6 +41,7 @@ export type WorkCall = Pick<
   | "boundedRead"
   | "ownerApproval"
   | "followUpFocus"
+  | "granted"
 >;
 
 export interface RecordedToolServices {

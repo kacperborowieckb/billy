@@ -1,6 +1,7 @@
 import { Layer } from "effect";
 
 import { Grants } from "../approval/grants.ts";
+import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
@@ -74,6 +75,10 @@ export const personalAgentLayer = (
   const forgetPlans = ForgetPlans.layer.pipe(
     Layer.provide(Layer.merge(journal, pendingApprovals))
   );
+  const grants = Grants.layer.pipe(Layer.provide(journal));
+  const outbox = Outbox.layer.pipe(
+    Layer.provide(Layer.mergeAll(journal, grants, schedules))
+  );
   const forgetSteppedLayer = ForgetSteps.layer(forgetSteps);
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
@@ -93,7 +98,8 @@ export const personalAgentLayer = (
     OwnerPreferences.layer.pipe(Layer.provide(journal)),
     ProactiveMessages.layer.pipe(Layer.provide(journal)),
     pendingApprovals,
-    Grants.layer.pipe(Layer.provide(journal)),
+    grants,
+    outbox,
     forgetPlans,
     ProposalActionRuns.layer.pipe(Layer.provide(journal)),
     Conversation.layer,

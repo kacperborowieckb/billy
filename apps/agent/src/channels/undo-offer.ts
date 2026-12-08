@@ -1,6 +1,9 @@
 import type { ShownUndoButton } from "@repo/contracts/transcript";
 import { Option } from "effect";
 
+import { settledSendLineOf } from "../receipt/queued-send-line.ts";
+import type { SettledSendState } from "../receipt/queued-send-line.ts";
+
 export interface UndoOffer {
   readonly receiptItemId: string;
   readonly lines: readonly string[];
@@ -9,6 +12,7 @@ export interface UndoOffer {
 
 export interface ShownUndoOffer extends UndoOffer {
   readonly undone?: true;
+  readonly sendSettledAs?: SettledSendState;
 }
 
 const donePrefix = "Done: ";
@@ -25,6 +29,18 @@ export const grantIdOfOfferId = (offerId: string): Option.Option<string> =>
     ? Option.some(offerId.slice(grantOfferPrefix.length))
     : Option.none();
 
+const queuedSendOfferPrefix = "o";
+
+export const queuedSendOfferIdOf = (sendId: number) =>
+  `${queuedSendOfferPrefix}${sendId}`;
+
+export const sendIdOfOfferId = (offerId: string): Option.Option<number> => {
+  const digits = offerId.slice(queuedSendOfferPrefix.length);
+  return offerId.startsWith(queuedSendOfferPrefix) && /^\d+$/u.test(digits)
+    ? Option.some(Number(digits))
+    : Option.none();
+};
+
 const revokesGrant = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(grantIdOfOfferId(receiptItemId));
 
@@ -35,8 +51,15 @@ export const undoneLineOf = (line: string) => `Undone: ${targetOf(line)}`;
 
 export const revokedLineOf = (line: string) => `Revoked: ${line}`;
 
-const settledLineOf = (offer: UndoOffer, line: string) =>
-  revokesGrant(offer) ? revokedLineOf(line) : undoneLineOf(line);
+const settledLineOf = (offer: ShownUndoOffer, line: string) => {
+  if (offer.sendSettledAs !== undefined) {
+    return settledSendLineOf(offer.sendSettledAs, line);
+  }
+  return revokesGrant(offer) ? revokedLineOf(line) : undoneLineOf(line);
+};
+
+const isSettled = (offer: ShownUndoOffer) =>
+  offer.undone === true || offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
   if (text.length <= buttonTargetLength) {
@@ -60,7 +83,7 @@ export const undoButtonsOf = (
   offers: readonly ShownUndoOffer[]
 ): readonly ShownUndoButton[] =>
   offers.flatMap((offer) =>
-    offer.undone === true
+    isSettled(offer)
       ? []
       : [
           {
@@ -76,7 +99,7 @@ export const textWithUndoneLines = (
 ) => {
   const settled = new Map(
     offers.flatMap((offer) =>
-      offer.undone === true
+      isSettled(offer)
         ? offer.lines.map((line) => [line, settledLineOf(offer, line)] as const)
         : []
     )

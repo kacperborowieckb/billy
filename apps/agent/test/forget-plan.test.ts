@@ -551,6 +551,7 @@ describe("the Forget Plan", () => {
       preferences: {},
       notes: {},
       undos: {},
+      outbox: {},
       progress: {},
       redactor: {},
       forgetPlans: { preview: () => Effect.die("not run") },

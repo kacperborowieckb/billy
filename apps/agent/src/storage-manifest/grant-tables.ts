@@ -21,4 +21,10 @@ export const grantTables: readonly StorageEntry[] = [
     forget: deleteRows("target", "event_id"),
     export: exportNone("Working state that marks a call that a Grant ran"),
   }),
+  tableEntry("personal-agent", "outbox_sends", {
+    scope: perOwnerObject,
+    content: ownerContent("arguments", "target"),
+    forget: deleteRows("target", "arguments", "event_id"),
+    export: exportRows,
+  }),
 ];

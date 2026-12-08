@@ -29,11 +29,24 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
 
-  const isLive = (granted: GrantedKind) =>
+  const liveIdOf = (granted: GrantedKind) =>
     database
       .select({ createdFrom: grants.createdFrom })
       .from(grants)
       .where(liveRow(granted))
+      .pipe(
+        Effect.map(([row]) => Option.fromNullishOr(row?.createdFrom)),
+        Effect.orDie
+      );
+
+  const isLive = (granted: GrantedKind) =>
+    liveIdOf(granted).pipe(Effect.map(Option.isSome));
+
+  const isLiveId = (grantId: string) =>
+    database
+      .select({ createdFrom: grants.createdFrom })
+      .from(grants)
+      .where(and(eq(grants.createdFrom, grantId), isNull(grants.revokedAt)))
       .pipe(
         Effect.map((rows) => rows.length > 0),
         Effect.orDie
@@ -113,7 +126,7 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
       )
       .pipe(Effect.orDie);
 
-  return { isLive, store, countUse, listLive, revoke };
+  return { isLive, liveIdOf, isLiveId, store, countUse, listLive, revoke };
 });
 
 export class Grants extends Context.Service<

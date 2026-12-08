@@ -258,6 +258,17 @@ export const mcpCallStatuses = [
 
 export type McpCallStatus = (typeof mcpCallStatuses)[number];
 
+export const outboxSendStates = [
+  "waiting",
+  "sending",
+  "sent",
+  "failed",
+  "unconfirmed",
+  "cancelled",
+] as const;
+
+export type OutboxSendState = (typeof outboxSendStates)[number];
+
 export const webSearchProviders = ["ceramic", "exa", "linkup"] as const;
 
 export type WebSearchProvider = (typeof webSearchProviders)[number];

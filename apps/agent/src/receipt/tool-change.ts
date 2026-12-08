@@ -28,7 +28,8 @@ export type ChangeResult =
   | "listed_as_saved"
   | "not_run"
   | "unconfirmed"
-  | "waits";
+  | "waits"
+  | "queued";
 
 export interface ToolChange {
   readonly words: ChangeWords;

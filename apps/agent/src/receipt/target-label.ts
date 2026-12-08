@@ -8,6 +8,7 @@ export interface TargetLabel {
   readonly ran?: string;
   readonly notRun?: string;
   readonly allowedAlwaysTo?: string;
+  readonly sendsInSeconds?: number;
 }
 
 export type TargetLabelOf = (

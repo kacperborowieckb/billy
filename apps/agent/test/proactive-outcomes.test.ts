@@ -3,6 +3,8 @@ import { DateTime, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Grants } from "../src/approval/grants.ts";
+import { Outbox } from "../src/approval/outbox.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { DeviceSockets } from "../src/display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
@@ -410,15 +412,23 @@ const withStore = async <A, E>(
     | OwnerChannelConversation
     | DisplayTranscript
     | DeviceSockets
+    | Outbox
   >
 ) => {
   const agent = await agentOf(agentName);
   return runInDurableObject(agent, (_, state) => {
     const ownerId = OwnerIdSchema.make(agentName);
     const journal = Journal.layer(ownerId);
+    const schedules = Schedules.layer(ownerId, alarmClock).pipe(
+      Layer.provide(journal)
+    );
+    const grants = Grants.layer.pipe(Layer.provide(journal));
     const services = Layer.mergeAll(
       ProactiveMessages.layer.pipe(Layer.provide(journal)),
-      Schedules.layer(ownerId, alarmClock).pipe(Layer.provide(journal)),
+      schedules,
+      Outbox.layer.pipe(
+        Layer.provide(Layer.mergeAll(journal, grants, schedules))
+      ),
       Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
       OwnerChannelConversation.layer,
       DisplayTranscript.layer,

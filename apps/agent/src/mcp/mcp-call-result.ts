@@ -35,13 +35,14 @@ const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
     "The service asks for input that Billy cannot show yet, so the call was not made. Tell the Owner that it was not done.",
 };
 
-const reasonsOfCallsNotMade: ReadonlySet<FailedOutcome["reason"]> = new Set([
-  "not_connected",
-  "needs_sign_in",
-  "insufficient_scope",
-  "definition_changed",
-  "input_unsupported",
-]);
+export const reasonsOfCallsNotMade: ReadonlySet<FailedOutcome["reason"]> =
+  new Set([
+    "not_connected",
+    "needs_sign_in",
+    "insufficient_scope",
+    "definition_changed",
+    "input_unsupported",
+  ]);
 
 export const statusOf = (outcome: McpCallOutcome): McpCallStatus => {
   switch (outcome._tag) {

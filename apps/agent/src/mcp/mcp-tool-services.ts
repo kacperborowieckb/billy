@@ -3,6 +3,7 @@ import { Effect } from "effect";
 
 import type { CallClass, OwnerTap } from "../approval/call-class.ts";
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
+import type { Outbox } from "../approval/outbox.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
@@ -47,6 +48,7 @@ export interface McpToolServices {
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
   readonly hub: McpHubPort["Service"];
   readonly recordUndo: ChangeUndos["Service"]["record"];
+  readonly queueSend: Outbox["Service"]["queue"];
   readonly requestConnect: McpConnections["Service"]["requestConnect"];
   readonly removeConnection: (
     catalogId: string,
@@ -66,6 +68,7 @@ export interface McpToolServices {
     | "mcpCallTimeoutMillis"
     | "mcpConnectTimeoutMillis"
     | "mcpResultMaxCharacters"
+    | "outboxDelayMillis"
   >;
 }
 

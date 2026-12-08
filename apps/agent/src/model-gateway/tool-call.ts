@@ -34,4 +34,5 @@ export interface ToolCall {
   readonly ownerWords?: string;
   readonly boundedRead: boolean;
   readonly ownerApproval: OwnerApproval | undefined;
+  readonly granted?: true;
 }

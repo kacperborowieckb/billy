@@ -39,6 +39,7 @@ export interface BehaviorConfig {
   readonly burstMaxWaitMillis: number;
   readonly burstMaxRestarts: number;
   readonly pendingApprovalExpiryMillis: number;
+  readonly outboxDelayMillis: number;
   readonly maxProposalsPerRun: number;
   readonly maxReceiptItems: number;
   readonly maxListedUndoItems: number;
@@ -95,6 +96,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   burstMaxWaitMillis: 10_000,
   burstMaxRestarts: 2,
   pendingApprovalExpiryMillis: 24 * 60 * 60 * 1000,
+  outboxDelayMillis: 20_000,
   maxProposalsPerRun: 3,
   maxReceiptItems: 5,
   maxListedUndoItems: 5,

@@ -16,6 +16,7 @@ import type {
   OutgoingMessage,
   ReactionDelivery,
 } from "../channels/channel.ts";
+import { textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
@@ -26,6 +27,11 @@ import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
+import {
+  isSettledOffer,
+  shownOfferOf,
+  showWhenSettled,
+} from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
 export const noOwnerConversationReason =
@@ -160,13 +166,16 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     });
     return { _tag: "Failed", reason: noOwnerConversationReason } as const;
   }
-  const offers = [
-    ...(yield* undoOffersOf(event.eventId, receipt)),
-    ...Option.match(grantList, {
-      onNone: () => [],
-      onSome: (list) => list.offers,
-    }),
-  ];
+  const offers = yield* Effect.forEach(
+    [
+      ...(yield* undoOffersOf(event.eventId, receipt)),
+      ...Option.match(grantList, {
+        onNone: () => [],
+        onSome: (list) => list.offers,
+      }),
+    ],
+    shownOfferOf
+  );
   const sentText = [
     messageWithReceipt(text, receipt).trimEnd(),
     ...Option.toArray(grantList).map(({ lines }) => lines),
@@ -177,7 +186,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     event,
     attempt({
       ...destination,
-      text: sentText,
+      text: textWithUndoneLines(sentText, offers),
       ...(offers.length === 0 ? {} : { undoOffers: offers }),
     }),
     recordConfirmed
@@ -193,6 +202,11 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
       text: sentText,
       offers,
     });
+    yield* Effect.forEach(
+      offers.filter((offer) => !isSettledOffer(offer)),
+      ({ receiptItemId }) => showWhenSettled(receiptItemId),
+      { discard: true }
+    );
   }
   if (delivery._tag !== "Failed") {
     yield* recordReceiptMetrics(event.eventId, receipt);

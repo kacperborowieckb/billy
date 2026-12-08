@@ -6,9 +6,12 @@ import {
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Grants } from "../src/approval/grants.ts";
+import type { Outbox } from "../src/approval/outbox.ts";
 import type { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
+import { Channels } from "../src/channels/channels.ts";
 import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
 import type { JournalEntry, JournalRecord } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -254,8 +257,17 @@ const testChannel = Layer.succeed(Channel, {
   sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
 });
 
+const testChannels = Layer.effect(
+  Channels,
+  Effect.gen(function* testChannelsEffect() {
+    const channel = yield* Channel;
+    return { adapterOf: () => channel };
+  })
+).pipe(Layer.provide(testChannel));
+
 const testServices = Layer.mergeAll(
   testChannel,
+  testChannels,
   Redactor.layer([]),
   OperatorMetrics.layer(fakeMetrics.dataset)
 );
@@ -267,10 +279,13 @@ const inAgent = async <A, E>(
     E,
     | ChangeUndos
     | Channel
+    | Channels
     | Conversation
+    | Grants
     | Inbox
     | Journal
     | OperatorMetrics
+    | Outbox
     | OwnerChannelConversation
     | PendingApprovals
     | Redactor

@@ -6,7 +6,7 @@ The current rules for the lines that code writes under a message of Billy about 
 
 - A **Receipt** is the lines that code writes under a message of Billy about the changes of the run. A line of an undoable change has an [Undo button](#the-undo-button). The model never writes or changes it.
 - An **item** is one line of a Receipt. Each call with an item gives one item. A call of the style writer can give one item for each rule that it changed.
-- The **case** of an item is one of `saved`, `undone`, `done`, `unconfirmed`, or `not_done`.
+- The **case** of an item is one of `saved`, `undone`, `queued`, `done`, `unconfirmed`, or `not_done`.
 - An **inverse** is a frozen call, stored as data, that puts back the state from before one change.
 
 ## What is a change
@@ -52,7 +52,7 @@ Only the refusal limit names them, as `unconfirmed`.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
-- A call that a [Grant](approvals-and-trust.md#grants) ran always has a `done` item, and its line ends with `, to <target> (allowed always)`.
+- A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Sends in 20 s: <target of the line>, to <target>`, with an Undo button that stops the send. Its line changes when the send settles ([Outbox](approvals-and-trust.md#outbox)).
 
 ### `saved`: a change that Billy made by itself
 

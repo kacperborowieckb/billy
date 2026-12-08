@@ -20,6 +20,16 @@ export const earlierOf = (
   return Option.some(DateTime.min(first.value, second.value));
 };
 
+export const earliestOf = (
+  dueTimes: readonly Option.Option<DateTime.Utc>[]
+) => {
+  let earliest = Option.none<DateTime.Utc>();
+  for (const dueAt of dueTimes) {
+    earliest = earlierOf(earliest, dueAt);
+  }
+  return earliest;
+};
+
 export const makeOutcomeAlarmQueries = (
   database: AgentStorage["Service"]["database"]
 ) => {

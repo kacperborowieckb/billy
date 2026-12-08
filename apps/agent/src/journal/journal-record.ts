@@ -288,6 +288,11 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     catalogId: IdText,
     tool: CodeText,
   },
+  OutboxSendCancelled: {
+    eventId: IdText,
+    catalogId: IdText,
+    tool: CodeText,
+  },
   McpToolCalled: {
     eventId: IdText,
     catalogId: IdText,

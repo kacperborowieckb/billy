@@ -109,10 +109,22 @@ A **Grant** is the Owner's permission for one kind of send to one target ([0104]
 - The card of such a call has the button `Always for <target>` when no live Grant has that kind and target. A Proposal of a Side Session and a Batch have no such button.
 - A press approves the call and stores the Grant in one transaction, with the Journal Entry `GrantStored`. A press that runs nothing (a changed target, an expired card) stores none.
 - The gate checks a Grant before its other rules, so a covered call needs no tap although it is destructive for the service, and the source rule does not apply. It covers a call when all of these are true: the run is in `AskOwner` mode and has Owner words, the Turn was not stopped by refusals, each deciding value other than the target is `OwnerWords`, and a live Grant has the kind and target.
-- A covered call counts as one use of the Grant and as one change of the change limit. Its Receipt line is `Done: <target of the line>, to <target> (allowed always)`.
+- A covered call counts as one use of the Grant and as one change of the change limit. It does not call the service in the Turn: it waits in the [Outbox](#outbox).
 - The `Read` tool `list_grants` gives each live Grant with its use count. It is in the main Conversation only, and a Proposal cannot hold it. Code puts the line `Allowed without asking:` and one line for each Grant under the message of that Turn, with one `Revoke` button for each (`Revoke: <target>` when there are two or more). With no live Grant, code adds nothing.
 - A Revoke is a button press, never a call of the model: no tool creates or revokes a Grant. It uses the press path of the [Undo button](receipts-and-undo.md#the-undo-button) with the item id `g<id of the Grant>`. `Grants.revoke` sets `revoked_at` and writes the Journal Entry `GrantRevoked` in one transaction, and code appends one line to the Conversation. The message line becomes `Revoked: <line>` and its button goes away. The next send to that target waits for a card.
 - The app screen "Allowed without asking" lists each live Grant with its target, service, tool, use count, and last use. Its Revoke button uses the same `Grants.revoke` ([Mobile Channel](mobile-channel.md#allowed-without-asking)).
+
+### Outbox
+
+The **Outbox** gives the Owner 20 s to stop a send that a Grant covers (spec [#669](https://github.com/kacperborowieckb/billy/issues/669)).
+
+- Code stores the covered call in the table `outbox_sends`, keyed by the Turn Event id and the tool call id: the arguments as they would be sent (with no Confirmation Argument), the Call Fingerprint, the Grant id, the target, and `sendAt` (now + `outboxDelayMillis`, 20 000 ms). The state is `waiting`. The tool result tells the model that code sends it in 20 s, and that it must not say that it is sent.
+- The Receipt always has its line `Sends in 20 s: <target of the line>, to <target>`, with an Undo button (item id `o<send id>`).
+- The alarm of the Personal Agent sends each due row once, on the exactly-once path of an approved call: it commits `sending` first, calls the service outside the transaction, and then commits the result. A result gives `sent`. A result with an error, a Server Question, and a failure for which the call was not made give `failed`. A timeout or a lost call gives `unconfirmed`. When the Grant was revoked, the row is `failed` with no call.
+- A row in `sending` that no running call holds, after a reset, becomes `unconfirmed` at the next alarm (2 minutes after the claim at the latest). It is never sent again. A second alarm skips a row that another alarm sends.
+- `Undo` before the send cancels a `waiting` row: the state is `cancelled`, with the Journal Entry `OutboxSendCancelled`, and the service gets no call. The Personal Agent cancels when it stores the press, so a running Turn does not delay it. The press answer is "Not sent", and code appends one line to the Conversation. `Undo` after the alarm claimed the row answers "Already sent" and changes nothing.
+- When a row settles, code edits each message that shows its line to `Sent: …`, `Not sent: …`, `Not sent, it failed: …`, or `Not confirmed: …`, and removes its button. A reply that goes out after the row settled shows the settled line. A settled send also appends one `receipt` row to the Conversation with the tool, the catalog id, the target, and the result.
+- Only a `Lasting` send under a Grant uses the Outbox. A send that the Owner approved on a card runs at once, because the tap is the confirmation.
 
 ### Changes that need the Owner words
 

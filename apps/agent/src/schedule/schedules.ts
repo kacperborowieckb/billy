@@ -1,5 +1,6 @@
 import { DateTime, Effect, Layer, Option, Context } from "effect";
 
+import { outboxAlarmAt } from "../approval/outbox-alarm.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { forgetStepsAlarmAt } from "../forget/forget-steps.ts";
 import { Journal } from "../journal/journal.ts";
@@ -13,7 +14,7 @@ import type { BurstWait } from "../personal-agent/burst-wait.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { traceRetentionAlarmAt } from "../tracing/trace-retention.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
-import { earlierOf } from "./outcome-alarm-queries.ts";
+import { earliestOf } from "./outcome-alarm-queries.ts";
 import { promptOriginOf } from "./prompt-origin.ts";
 import { actionColumnOfTag, columnsOfAction } from "./schedule-action.ts";
 import { makeScheduleEdits } from "./schedule-edits.ts";
@@ -86,13 +87,9 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     Effect.suspend(() => burstAlarmAt(burstWait())),
     Effect.suspend(() => traceRetentionAlarmAt(database, traceRetention())),
     Effect.suspend(() => forgetStepsAlarmAt(database)),
+    Effect.suspend(() => outboxAlarmAt(database)),
   ]).pipe(
-    Effect.map(([scheduleAt, burstAt, retentionAt, forgetStepsAt]) =>
-      earlierOf(
-        earlierOf(earlierOf(scheduleAt, burstAt), retentionAt),
-        forgetStepsAt
-      )
-    ),
+    Effect.map(earliestOf),
     Effect.flatMap((dueAt) => Effect.promise(() => clock.setAt(dueAt)))
   );
 

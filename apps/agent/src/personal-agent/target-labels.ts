@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { Outbox } from "../approval/outbox.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
@@ -38,6 +39,12 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
         ...labels.get(callId),
         allowedAlwaysTo: redact(target),
       });
+    }
+    for (const [
+      callId,
+      { sendsInSeconds },
+    ] of yield* (yield* Outbox).queuedOfEvent(eventId)) {
+      labels.set(callId, { ...labels.get(callId), sendsInSeconds });
     }
     return labels;
   }
