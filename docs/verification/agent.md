@@ -1079,7 +1079,7 @@ What the tests prove now:
   - It stores one `pending` Pending Approval with the exact decoded input as frozen input, the code-written summary, and the Channel message id of its Approval message.
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
-  - A forwarded Burst scripts one call of each `change` tool that the Owner cannot undo or that stores a Standing Instruction, and of `search_web` and the test-only `keep_note`.
+  - A forwarded Burst scripts one call of each `change` tool that the Owner cannot undo or that stores a Standing Instruction, except `capture_note` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
   - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls.
   - The test fails when a `change` tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
   - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
