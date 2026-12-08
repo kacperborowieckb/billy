@@ -93,6 +93,38 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       summary: "write a failing page",
     },
     {
+      name: "add_card",
+      fingerprint: "6FFjjNXyvLlFj7qk9_Bvc1c_-hbxFE-B8M8UDFwRuZE",
+      pinnedDefinition: {
+        description: "Add a card to a board",
+        inputSchema: {
+          type: "object",
+          properties: { id: { type: "string" }, board: { type: "string" } },
+          required: ["id"],
+        },
+      },
+      inverse: {
+        tool: "remove_card",
+        arguments: {
+          cardId: { _tag: "ResultField", field: "id" },
+          board: { _tag: "CallArgument", argument: "board" },
+        },
+      },
+    },
+    {
+      name: "remove_card",
+      fingerprint: "Bb5PFkp_iF1y8TIDz49itRxray3wPEihTPHNuPhq5QY",
+      pinnedDefinition: {
+        description: "Remove a card from a board",
+        inputSchema: {
+          type: "object",
+          properties: { cardId: { type: "string" }, board: { type: "string" } },
+          required: ["cardId"],
+        },
+      },
+      deletion: { _tag: "Always" },
+    },
+    {
       name: "wipe_workspace",
       fingerprint: "k0KQKV82KQ7XwDR843HIBzB_pw0BEns4n8HPSicHVWU",
       riskClass: "blocked",

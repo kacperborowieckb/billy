@@ -1,5 +1,7 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { mcpTargetLabelOf } from "../mcp/mcp-target-label.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { actionOfColumns } from "../schedule/schedule-action.ts";
 import type { ScheduleFields } from "../schedule/schedule-edits.ts";
@@ -14,6 +16,7 @@ import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 export interface UndoLabelServices extends InverseServices {
+  readonly mcp: Pick<McpToolServices, "catalog">;
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
 }
 
@@ -157,6 +160,11 @@ const labelOfInverse = (
     }
     case "RestoreCoaching": {
       return Effect.succeed(undefined);
+    }
+    case "ReverseServiceChange": {
+      return Effect.succeed(
+        mcpTargetLabelOf(services.mcp.catalog, inverse.catalogId).ran
+      );
     }
     default: {
       return inverse satisfies never;

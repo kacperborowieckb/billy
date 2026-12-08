@@ -13,7 +13,11 @@ import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarOrigin } from "./fake-calendar.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
-import { calendarBatch, calendarLinesNameTheEvent } from "./flow-calendar.ts";
+import {
+  calendarAddIsUndone,
+  calendarBatch,
+  calendarLinesNameTheEvent,
+} from "./flow-calendar.ts";
 import { changedToolsRunNothing } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
@@ -125,6 +129,8 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
     yield* calendarLinesNameTheEvent(run);
     yield* Console.log("\n== 15b. Five calendar calls wait as one Batch");
     yield* calendarBatch(run);
+    yield* Console.log("\n== 15e. Undo of an added calendar event");
+    yield* calendarAddIsUndone(run);
   }
 );
 

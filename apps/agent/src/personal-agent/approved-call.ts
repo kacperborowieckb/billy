@@ -2,7 +2,10 @@ import { Cause, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
-import { toolNamesOf } from "../approval/pending-approval.ts";
+import {
+  holdsStoredActions,
+  toolNamesOf,
+} from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
   PendingApproval,
@@ -149,12 +152,18 @@ export const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
   approval: PendingApproval
 ) {
   const turnTools = yield* turnToolsOf(settings, approval);
-  return (
-    Option.isSome(turnTools) &&
-    toolNamesOf(approval).some(
-      (toolName) =>
-        toolNamed(turnTools.value, toolName)?.hasExternalEffect === true
-    )
+  if (Option.isNone(turnTools)) {
+    return false;
+  }
+  if (!holdsStoredActions(approval)) {
+    const tool = toolNamed(turnTools.value, approval.toolName);
+    return tool === undefined
+      ? false
+      : yield* tool.hasExternalEffectOf(approval.frozenInput);
+  }
+  return toolNamesOf(approval).some(
+    (toolName) =>
+      toolNamed(turnTools.value, toolName)?.hasExternalEffect === true
   );
 });
 

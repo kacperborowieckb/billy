@@ -115,6 +115,12 @@ export const UndoInverseSchema = Schema.Union([
     }),
     timeZone: Schema.String,
   }),
+  Schema.TaggedStruct("ReverseServiceChange", {
+    catalogId: Schema.String,
+    changedBy: Schema.String,
+    tool: Schema.String,
+    arguments: Schema.Record(Schema.String, Schema.Json),
+  }),
   Schema.TaggedStruct("RestoreStyleRules", {
     removedAgain: Schema.Array(Schema.String),
     putBack: Schema.Array(StoredProfileEntrySchema),

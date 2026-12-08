@@ -9,6 +9,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
 import type { ToolChange } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { missingMcpArgumentOf } from "./mcp-argument-requirement.ts";
@@ -43,6 +44,7 @@ export interface McpToolServices {
   readonly readIds: ReadonlyMap<string, ReadonlySet<string>>;
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
   readonly hub: McpHubPort["Service"];
+  readonly recordUndo: ChangeUndos["Service"]["record"];
   readonly requestConnect: McpConnections["Service"]["requestConnect"];
   readonly removeConnection: (
     catalogId: string,

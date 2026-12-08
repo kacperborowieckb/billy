@@ -41,10 +41,17 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
 - A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
 - An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
-- For each tool, the Operator writes only the exceptions: `riskClass`, `riskClassBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, and `reasonToKeep`.
+- For each tool, the Operator writes only the exceptions: `riskClass`, `riskClassBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
 - **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
 - **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
 - **Removal of an entry.** Disconnect every Owner before you remove an entry. The disconnect tool refuses an unknown entry, so its sealed tokens stay and nothing is revoked. If the entry is already gone, put it back, then disconnect.
+
+### The inverse of a write
+
+- A tool can have `inverse: { tool, arguments }`: the tool that reverses its call. Each argument of the inverse comes from one argument of the call (`CallArgument`) or from one top-level field of the result (`ResultField`).
+- Only a tool with a pin can have it, and the inverse tool needs a pin too. Each of the two holds its `pinnedDefinition`: the description and the input schema that the pin covers. A test fails when a definition does not have the fingerprint of its pin.
+- Code checks the mapping against the two pinned definitions when it loads the catalog. The catalog does not load when the mapping does not fit: an inverse tool that the profile does not list, a `read` or `blocked` inverse tool, an argument that a schema does not declare, a call argument with another type, with a value outside the list of the inverse, or without a limit of the inverse (for example `maxLength`, `pattern`, or `items`), a result field for an argument that is not a string or an integer with no limit, or a required argument of the inverse that the mapping does not always give.
+- The draft command never writes `inverse` or `pinnedDefinition`. When you move a pin of one of the two tools, copy the new definition from the draft output.
 
 ### The draft command
 
@@ -67,6 +74,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - **Google Calendar** (`google_calendar`, `https://calendarmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`). It asks for the four Calendar scopes and sends `access_type=offline` and `prompt=consent`.
   - Five reads have a pin. `get_event` has the class `read`.
   - `delete_event` has `deletion`. `respond_to_event` has `send`.
+  - `create_event` and `delete_event` have a pin. `create_event` names `delete_event` as its inverse: `eventId` is the `id` of the result, and `calendarId` and `notificationLevel` are those of the call.
   - `create_event` has `send` when it has attendees. `update_event` has `send` when it adds or removes attendees.
   - `create_event` and `update_event` have `permissionChange` when they set `visibility` or `guestPermissions` (`WhenAnySet`).
   - A move or an edit of the Owner's own event follows the annotations, also when Google emails the guests about it.
@@ -126,6 +134,20 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the Risk Class, and the status. It holds no argument and no result.
 - The stored Conversation keeps a Stub of the call ([conversation-and-turns.md](conversation-and-turns.md)). The Stub keeps at most 50 ordered result ids that match the declared shape.
 - **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A call that was never sent because the Connection was not ready at the run (for example it needs a new sign-in) gives the reason "The call was not sent" and the notice, so a retry is safe. A timeout gives the unconfirmed text, never "done".
+
+### The undo of a service write
+
+The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#undo).
+
+- After a `call_mcp_tool` call that is not an error, code stores the inverse call when the tool has an `inverse`, the definitions of both tools equal their pins, and the result holds each id that the mapping names. An id is a safe integer, or 1 to 256 letters, digits, `_`, `@`, `.`, `:`, or `-`. Code reads it from the structured result, else from the text as JSON, and only from the top level, so a text of another field never gives an id.
+- A call with no stored inverse cannot be undone. This also holds when the result was not confirmed.
+- An approved call stores its inverse too.
+- The undo sends the inverse call with the rules of an approved call: code sets the Confirmation Argument to `true`. The marks and the class of the inverse tool do not apply, so an inverse with `deletion`, as `delete_event`, makes no Pending Approval of its own and no Owner Summary. The gate decides the `undo_receipt_item` call as for each undo ([receipts-and-undo.md](receipts-and-undo.md#an-undo-in-an-untrusted-turn)): the request to undo is the Owner's answer.
+- Code sends it only when the Connection is `ready` and the inverse tool still equals its pin, with its Call Fingerprint.
+- The model gets only code text. It never gets the result or the error text of the inverse call, so the undo adds no Untrusted Content and no Source Connection.
+- The call names no destination for the gate: it sends only values of the first call and ids of its result back to the same Connection.
+- An error of the service, a Server Question, a changed tool, and a Connection that is not `ready` change nothing, and the item stays. A Connection that needs a new sign-in also gets the Reconnect button. A timeout or a transport failure is not confirmed, and the item stays.
+- Each sent inverse call writes one `McpToolCalled` Journal Entry.
 
 ## Source Connections
 
@@ -392,6 +414,12 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - `notion-update-sidebar-tabs` can remove tabs and shortcuts. It has no `deletion` mark, so a server that marks it not destructive makes it `change`. The draft shows that change.
 - The Owner Summary and the `server_question` column hold server text. A later Forget flow must delete them.
 - The search provider sees each query, also one that an instruction made. AI Gateway logs of the Operator can keep the query. A Trace whose tail held a search has a tail that differs from what was sent, so a replay reports the tail as changed. No test calls a real provider.
+
+- The undo of a service write cannot see a later change of the item in the service. It removes a calendar event also after the Owner or a guest changed it.
+- An undo of a created event with guests runs with no button, and Google can email the guests about the delete.
+- A reset after the service call and before the end of an undo in words, or of a tap on an Undo button, can send the inverse call a second time, because code runs the Turn or the press again. The service then reports an error, and Billy says that it could not undo it. An undo that the Owner approved with a tap runs at most once: after a reset it is not confirmed.
+- The Turn Context Block leaves out a service change whose inverse tool no longer equals its pin or whose Connection was removed. It keeps one whose Connection needs a new sign-in, so that an undo of it gives the Reconnect button.
+- No real Google Calendar server ran an inverse call. A result that holds the event id in another place gives no undo.
 
 ## Why
 

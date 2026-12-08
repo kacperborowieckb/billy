@@ -1,5 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
+import { reverseServiceChange } from "../mcp/mcp-service-undo.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -44,6 +46,7 @@ export const undoPutBackWords = [
   "Routine removed",
   "Routine put back",
   "Coaching put back",
+  "Service change reversed",
 ] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
@@ -102,6 +105,7 @@ export interface UndoToolServices
   readonly profile: Profile["Service"];
   readonly profileLimits: ProfileLimits;
   readonly routines: Routines["Service"];
+  readonly mcp: McpToolServices;
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
@@ -153,6 +157,9 @@ const putBackWordsOf = ({
     case "RestoreCoaching": {
       return "Coaching put back";
     }
+    case "ReverseServiceChange": {
+      return "Service change reversed";
+    }
     default: {
       return inverse satisfies never;
     }
@@ -202,13 +209,15 @@ const restoreTimeZone = (
       )
     );
 
-const runInverse = (
+type LocalInverse = Exclude<UndoInverse, { _tag: "ReverseServiceChange" }>;
+
+const runLocalInverse = (
   services: InverseServices &
     QuietHoursBriefServices &
     ScheduleLimits &
     Pick<UndoToolServices, "profileLimits">,
   eventId: string,
-  { inverse }: RecordedUndo
+  inverse: LocalInverse
 ): Effect.Effect<boolean, unknown> => {
   switch (inverse._tag) {
     case "CancelSchedule": {
@@ -306,11 +315,43 @@ const runInverse = (
   }
 };
 
+const reversesServiceChange = (recorded: Option.Option<RecordedUndo>) =>
+  Option.isSome(recorded) &&
+  recorded.value.inverse._tag === "ReverseServiceChange";
+
+const runInverse = Effect.fnUntraced(function* runInverse(
+  services: UndoToolServices,
+  eventId: string,
+  { inverse }: RecordedUndo
+) {
+  if (inverse._tag === "ReverseServiceChange") {
+    return yield* reverseServiceChange(services.mcp, eventId, inverse);
+  }
+  const done = yield* runLocalInverse(services, eventId, inverse).pipe(
+    Effect.mapError(() => new ToolFailed({ message: undoNotCompletedMessage }))
+  );
+  if (!done) {
+    return yield* new ToolFailed({
+      message: changedSinceMessage,
+      reasonForOwner: "The change was changed again after it was made",
+    });
+  }
+});
+
 interface ResolvedUndo {
   readonly itemId: string;
   readonly recorded: Option.Option<RecordedUndo>;
   readonly label: string | undefined;
 }
+
+const recordedUndoOf = (
+  { undos }: Pick<UndoToolServices, "undos">,
+  itemId: string
+) =>
+  Option.match(sequenceOfReceiptItemId(itemId), {
+    onNone: () => Effect.succeedNone,
+    onSome: (sequence) => undos.find(sequence).pipe(Effect.orDie),
+  });
 
 export const undoReceiptItemTool = (
   services: UndoToolServices,
@@ -333,11 +374,12 @@ export const undoReceiptItemTool = (
       change: changing("undo of a change"),
       namesOnlyDeniedCalls: true,
       changeResultOf: () => "changed_nothing",
+      hasExternalEffectOf: ({ itemId }) =>
+        recordedUndoOf(services, itemId).pipe(
+          Effect.map(reversesServiceChange)
+        ),
       resolve: Effect.fnUntraced(function* resolveItem({ itemId }) {
-        const sequence = sequenceOfReceiptItemId(itemId);
-        const recorded = Option.isNone(sequence)
-          ? Option.none<RecordedUndo>()
-          : yield* services.undos.find(sequence.value).pipe(Effect.orDie);
+        const recorded = yield* recordedUndoOf(services, itemId);
         const label = Option.isNone(recorded)
           ? undefined
           : yield* undoTargetLabelOf(services, recorded.value.inverse);
@@ -361,17 +403,7 @@ export const undoReceiptItemTool = (
         if (recorded.value.undone) {
           return yield* new ToolFailed({ message: alreadyUndoneMessage });
         }
-        const done = yield* runInverse(services, eventId, recorded.value).pipe(
-          Effect.mapError(
-            () => new ToolFailed({ message: undoNotCompletedMessage })
-          )
-        );
-        if (!done) {
-          return yield* new ToolFailed({
-            message: changedSinceMessage,
-            reasonForOwner: "The change was changed again after it was made",
-          });
-        }
+        yield* runInverse(services, eventId, recorded.value);
         yield* services.undos
           .markUndone(recorded.value.itemSequence)
           .pipe(Effect.orDie);

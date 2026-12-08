@@ -29,9 +29,12 @@ import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
+import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
 import type { DeniedRunObserver } from "./denied-run.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
+import { externalEffectOf } from "./input-external-effect.ts";
+import type { InputExternalEffect } from "./input-external-effect.ts";
 import {
   followUpFocusOf,
   followUpOf,
@@ -75,6 +78,7 @@ export interface AgentTool
   readonly actionSummaryOf: ApprovalSummaryOf;
   readonly approvalExpiryMillis?: number;
   readonly hasExternalEffect?: true;
+  readonly hasExternalEffectOf: (input: unknown) => Effect.Effect<boolean>;
   readonly storedInputOf: (input: unknown) => Effect.Effect<JSONValue>;
   readonly offeredActionTools?: AgentTools;
   readonly decodedInputOf: (
@@ -222,6 +226,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly codeWrittenInput?: (input: Input) => Input;
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
+    readonly externalEffectOfInput?: InputExternalEffect<Input>;
     readonly undoable?: InputCheck<Input>;
     readonly routineChange?: InputCheck<Input>;
     readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
@@ -232,25 +237,6 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
       call: ToolCall
     ) => Effect.Effect<Output, ToolFailed>;
   };
-
-const anyInputWithSchemaOf = <Input>(
-  schema: FlexibleSchema<Input>
-): FlexibleSchema<Input> =>
-  jsonSchema<Input>(() => asSchema(schema).jsonSchema);
-
-const blockedAiSdkTool = <Input>(
-  definition: Pick<
-    AgentToolDefinition<Input, unknown>,
-    "description" | "inputSchema"
-  >,
-  runEffect: RunToolEffect
-): Tool =>
-  tool<Input, unknown, Record<string, unknown>>({
-    description: definition.description,
-    inputSchema: anyInputWithSchemaOf(definition.inputSchema),
-    execute: () =>
-      runEffect(Effect.fail(new ToolFailed({ message: blockedCallReason }))),
-  });
 
 export const frozenInputMismatchMessage =
   "The approved input no longer matches the input of this tool";
@@ -392,6 +378,7 @@ export const agentTool = <Input, Output>(
     ...(definition.hasExternalEffect === true
       ? { hasExternalEffect: true as const }
       : {}),
+    hasExternalEffectOf: externalEffectOf(definition),
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : {

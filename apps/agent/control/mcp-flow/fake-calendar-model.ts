@@ -8,6 +8,8 @@ export const fakeCalendarDeletePrefix = "calendar delete ";
 
 export const fakeCalendarCreatePrefix = "calendar create ";
 
+export const fakeCalendarAddPrefix = "calendar add ";
+
 export const fakeCalendarBatchMessage = "calendar create five events";
 
 export const fakeCalendarBatchEvents = [
@@ -42,7 +44,17 @@ const newEventArguments = (summary: string) => ({
   attendeeEmails: ["ana@example.com"],
 });
 
+const ownEventArguments = (summary: string) => {
+  const { attendeeEmails: _guests, ...own } = newEventArguments(summary);
+  return own;
+};
+
 const commands = [
+  {
+    prefix: fakeCalendarAddPrefix,
+    tool: "create_event",
+    argumentsOf: ownEventArguments,
+  },
   {
     prefix: fakeCalendarReadPrefix,
     tool: "get_event",

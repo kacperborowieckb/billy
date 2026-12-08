@@ -108,6 +108,7 @@ export type RecordedToolDefinition<
   readonly codeWrittenInput?: (input: Input) => Input;
   readonly followUp?: InputFollowUp<Input>;
   readonly hasExternalEffect?: true;
+  readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
   readonly undoable?: (input: Input) => boolean;
   readonly changesRoutine?: (input: Input) => boolean;
   readonly ownerWords?: RecordedOwnerWords<Input, Target>;
@@ -362,6 +363,10 @@ export const recordedTool = <
           input: definition.recordedInput?.(input) ?? input,
           redactor,
         };
+        const hasExternalEffect =
+          definition.hasExternalEffect === true ||
+          (definition.hasExternalEffectOf !== undefined &&
+            (yield* definition.hasExternalEffectOf(input)));
         return yield* progress
           .recordingToolCall(
             call,
@@ -376,14 +381,14 @@ export const recordedTool = <
                 ),
             }),
             {
-              runsOutsideTransaction: definition.hasExternalEffect === true,
+              runsOutsideTransaction: hasExternalEffect,
             }
           )
           .pipe(
             Effect.catchCause((cause) => {
               const failure = toolFailedFrom(
                 definition.failureMessage,
-                definition.hasExternalEffect === true
+                hasExternalEffect
               )(cause);
               return progress
                 .recordFailedToolCall(call, failure.message)

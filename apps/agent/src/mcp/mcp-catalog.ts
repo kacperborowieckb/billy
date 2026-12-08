@@ -10,6 +10,11 @@ import {
   McpAuthorizationRequestSchema,
   refusedParameterNamesOf,
 } from "./mcp-authorization-request.ts";
+import {
+  McpInverseSchema,
+  McpPinnedDefinitionSchema,
+  mcpInverseProblemsOf,
+} from "./mcp-inverse.ts";
 import { McpSelectedRiskClassSchema } from "./mcp-selected-risk-class.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
@@ -103,6 +108,8 @@ const McpCatalogToolSchema = Schema.Struct({
     )
   ),
   fingerprint: Schema.optionalKey(McpFingerprintSchema),
+  pinnedDefinition: Schema.optionalKey(McpPinnedDefinitionSchema),
+  inverse: Schema.optionalKey(McpInverseSchema),
   drafted: Schema.optionalKey(McpDraftedToolSchema),
   reasonToKeep: Schema.optionalKey(
     Schema.String.pipe(Schema.check(Schema.isMinLength(1)))
@@ -344,7 +351,8 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       names.add(tool.name);
       problems.push(
         ...summaryProblemsOf(catalogId, tool),
-        ...approvalReadProblemsOf(decoded.success, tool)
+        ...approvalReadProblemsOf(decoded.success, tool),
+        ...mcpInverseProblemsOf(catalogId, tools, tool)
       );
       if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(

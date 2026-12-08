@@ -8,15 +8,21 @@ import { editOf, itemLine, newestApprovalsItem } from "../device-approval.ts";
 import { pairedSocket } from "../device-chat.ts";
 import { newClientMessageId } from "../device-socket-client.ts";
 import type { DeviceSocket } from "../device-socket-client.ts";
+import { fakeUndoRequest } from "../fake-undo.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import {
+  fakeCalendarAddPrefix,
   fakeCalendarBatchEvents,
   fakeCalendarBatchMessage,
   fakeCalendarCreatePrefix,
   fakeCalendarDeletePrefix,
   fakeCalendarReadPrefix,
 } from "./fake-calendar-model.ts";
-import { fakeCalendarEventIds, fakeCalendarTeamId } from "./fake-calendar.ts";
+import {
+  fakeCalendarCreatedId,
+  fakeCalendarEventIds,
+  fakeCalendarTeamId,
+} from "./fake-calendar.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
@@ -130,6 +136,42 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
     );
     yield* Console.log(
       "Code read each event on the calendar of the call, and the fake calendar server deleted nothing."
+    );
+  }
+);
+
+const addedEventTitle = "Swim";
+
+export const calendarAddIsUndone = Effect.fnUntraced(
+  function* calendarAddIsUndone(run: FlowRun) {
+    const { owner } = run;
+    const approval = yield* approvalRequestOf(
+      run,
+      `${fakeCalendarAddPrefix}${addedEventTitle}`,
+      `create "${addedEventTitle}"`
+    );
+    yield* owner.press(approval, "Approve");
+    yield* owner.nextEdit("Approve of the calendar add");
+    yield* owner.nextMessage("answer after the calendar add");
+    yield* owner.say(fakeUndoRequest);
+    const undone = yield* owner.nextMessage("reply after the calendar undo");
+    yield* expectText("calendar undo", undone, "Service change reversed");
+    const deletes = yield* callsOf(run, "delete_event");
+    yield* flowCheck(
+      "calendar undo call",
+      isDeepStrictEqual(
+        deletes.map((call) => call.arguments),
+        [
+          {
+            eventId: fakeCalendarCreatedId(addedEventTitle),
+            calendarId: fakeCalendarTeamId,
+          },
+        ]
+      ),
+      `the server got ${JSON.stringify(deletes)}`
+    );
+    yield* Console.log(
+      "The undo deleted the event with the id of the create result, on the calendar of the create."
     );
   }
 );

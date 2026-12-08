@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
+import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
 import { Notes } from "../notes/notes.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
@@ -37,7 +39,10 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
   repliedToChannelMessageIds: readonly string[]
 ) {
   const undos = yield* ChangeUndos;
+  const mcpConnections = yield* McpConnections;
   const services = {
+    isPinnedServiceTool: (catalogId: string, tool: string) =>
+      isPinnedStoredTool(mcpConnections, catalogId, tool),
     schedules: yield* Schedules,
     notes: yield* Notes,
     preferences: yield* OwnerPreferences,

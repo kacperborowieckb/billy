@@ -10,7 +10,7 @@ import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { definitionChangedNotice } from "../src/mcp/call-mcp-tool-tool.ts";
+import { definitionChangedNotice } from "../src/mcp/mcp-call-result.ts";
 import { McpConnections } from "../src/mcp/mcp-connections.ts";
 import {
   testMcpCatalogEntry,

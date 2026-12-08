@@ -103,7 +103,12 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly mcp: Omit<
     McpToolServices,
-    "behavior" | "journal" | "ownerTimeZone" | "progress" | "redactor"
+    | "behavior"
+    | "journal"
+    | "ownerTimeZone"
+    | "progress"
+    | "recordUndo"
+    | "redactor"
   >;
 }
 
@@ -192,6 +197,7 @@ const callToolsOf = (
     redactor,
     behavior,
     preferences,
+    undos,
   });
   const noteTools = noteToolsFor(
     { ...noteServices, ownerTimeZone: scheduleServices.ownerTimeZone },
@@ -257,6 +263,7 @@ const callToolsOf = (
         defaultQuietHours: behavior.quietHours,
         maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
         maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,
+        mcp: mcpServices,
         progress,
         redactor,
       },
