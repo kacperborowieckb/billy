@@ -1,16 +1,12 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ForgetExecutor } from "../src/forget/forget-executor.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
-import type { NoteSource } from "../src/notes/note.ts";
-import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   fakeForgetSteps,
   fakeModel,
@@ -19,86 +15,20 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import {
-  addOwner,
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
-
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
-
-const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
-  ownerId: string,
-  query: string
-) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) =>
-    state.storage.sql.exec<Row>(query).toArray()
-  );
-
-const execute = async (ownerId: string, statements: readonly string[]) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) => {
-    for (const statement of statements) {
-      state.storage.sql.exec(statement);
-    }
-  });
-
-const sourceOf = (eventId: string): NoteSource => ({
-  eventId,
-  channel: "telegram",
-  conversationId: "1",
-  channelMessageId: eventId,
-  trustLevel: "owner",
-});
-
-const keepNote = async (ownerId: string, text: string, eventId: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Notes.pipe(
-        Effect.flatMap((notes) =>
-          notes.capture({ text, source: sourceOf(eventId) })
-        )
-      )
-    )
-  );
-
-const noteIdOf = async (ownerId: string, text: string) => {
-  const [row] = await rowsOf<{ note_id: string }>(
-    ownerId,
-    `SELECT note_id FROM notes WHERE text = '${text}'`
-  );
-  return row?.note_id ?? "";
-};
-
-const conversationRow = (eventId: string, message: string, kind = "step") =>
-  `INSERT INTO conversation_messages (event_id, kind, message, trust_level, recorded_at) VALUES ('${eventId}', '${kind}', '${JSON.stringify({ role: "assistant", content: message }).replaceAll("'", "''")}', 'owner', '2026-12-01T10:00:00.000Z')`;
+  agentOf,
+  conversationRow,
+  everyStoreText,
+  execute,
+  keepNote,
+  noteIdOf,
+  rowsOf,
+  tapApprove,
+  waitForReplies,
+} from "./forget-test-agent.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const traceRow = (eventId: string, record: string) =>
   `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', '2026-12-04T10:00:00.000Z', '${eventId}', 'model_replied', '${record}')`;
-
-const everyStoreText = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), (_, state) => {
-    const { sql } = state.storage;
-    const tables = sql
-      .exec<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'notes_fts_%'"
-      )
-      .toArray();
-    return tables.flatMap(({ name }) =>
-      sql
-        .exec<Record<string, SqlStorageValue>>(`SELECT * FROM ${name}`)
-        .toArray()
-        .filter(
-          (row) => !(name === "journal_entries" && row.kind === "Forgotten")
-        )
-        .map((row) => `${name}: ${JSON.stringify(row)}`)
-    );
-  });
-
-const waitForReplies = (count: number) =>
-  vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
-    timeout: 10_000,
-  });
 
 const falconText = "Project Falcon budget is 40k";
 
@@ -154,18 +84,6 @@ const previewWithLaterSteps =
   };
 
 const previewAndGetApproval = previewWithLaterSteps([]);
-
-const tapApprove = (
-  userId: number,
-  approval: { pendingApprovalId: string; messageId: number }
-) =>
-  telegramWebhook(
-    pressUpdate({
-      fromUserId: userId,
-      data: `approve:${approval.pendingApprovalId}`,
-      messageId: approval.messageId,
-    })
-  );
 
 beforeEach(() => {
   resetFakes();
@@ -381,6 +299,7 @@ describe("the Forget executor", () => {
               noteIds: [falcon],
               profileEntryIds: [],
               routineIds: [],
+              fileIds: [],
               turnEventId: "preview-turn",
               toolCallId: "call-forget",
               trustLevel: "owner",
@@ -453,10 +372,6 @@ describe("the Forget executor", () => {
     await waitForReplies(3);
 
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain("directory-copy");
-    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
-    await runInDurableObject(await agentOf(ownerId), async (instance) => {
-      await instance.fireDueSchedules();
-    });
     expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
     await runInDurableObject(await agentOf(ownerId), async (instance) => {
       await instance.fireDueSchedules();

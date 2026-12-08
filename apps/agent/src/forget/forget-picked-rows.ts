@@ -7,6 +7,7 @@ export interface PickedIds {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
   readonly scheduleIds: readonly string[];
+  readonly fileIds: readonly string[];
 }
 
 const pickedStores = (picked: PickedIds) => [
@@ -17,6 +18,8 @@ const pickedStores = (picked: PickedIds) => [
     ids: picked.profileEntryIds,
   },
   { store: "schedules", column: "schedule_id", ids: picked.scheduleIds },
+  { store: "files", column: "file_id", ids: picked.fileIds },
+  { store: "file_text_reads", column: "file_id", ids: picked.fileIds },
 ];
 
 export const keepOnlyPickedRows = Effect.fnUntraced(

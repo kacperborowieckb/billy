@@ -5,6 +5,7 @@ import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { Journal } from "../journal/journal.ts";
@@ -111,6 +112,7 @@ export const agentToolServices = Effect.gen(
       outbox: yield* Outbox,
       forgetPlans: yield* ForgetPlans,
       forgetExecutor: yield* ForgetExecutor,
+      files: yield* Files,
       notes: yield* Notes,
       profile: yield* Profile,
       proactiveMessages: yield* ProactiveMessages,

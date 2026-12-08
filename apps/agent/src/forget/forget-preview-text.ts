@@ -32,6 +32,7 @@ export interface PreviewTexts {
   readonly noteTexts: readonly string[];
   readonly profileTexts: readonly string[];
   readonly routineNames: readonly string[];
+  readonly fileNames: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
   readonly checkInCount: number;
@@ -51,6 +52,9 @@ export const forgetCountsLine = (scope: ForgetScope) =>
     ...(scope.routineIds.length === 0
       ? []
       : [countOf(scope.routineIds.length, "Routine", "Routines")]),
+    ...(scope.fileIds.length === 0
+      ? []
+      : [countOf(scope.fileIds.length, "File", "Files")]),
     countOf(scope.turnEventIds.length, "Turn", "Turns"),
   ].join(", ");
 
@@ -84,6 +88,7 @@ const previewWith = (
     noteTexts,
     profileTexts,
     routineNames,
+    fileNames,
     reminderTexts,
     taskTexts,
     checkInCount,
@@ -92,6 +97,16 @@ const previewWith = (
 ) =>
   [
     "I will delete this for good:",
+    ...(scope.fileIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.fileIds.length, "File", "Files")}: ${quotedTitles(fileNames, titleCharacters)}, with the original and the text that I read from it.`,
+        ]),
+    ...(scope.trackerEntryIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.trackerEntryIds.length, "logged day", "logged days")} that came from a File.`,
+        ]),
     ...(scope.noteIds.length === 0
       ? []
       : [

@@ -6,6 +6,7 @@ import { createFakeMcpServer } from "../control/fake-mcp-server.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import type { ReviewRequest } from "../src/auto-review/review-request.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import {
@@ -861,8 +862,23 @@ export const fakeReviewLimits = { ...defaultReviewLimits };
 
 export const fakeForgetSteps: ForgetStep[] = [];
 
+export const fakeFileDeletes = { failuresLeft: 0 };
+
+export const fakeFileBucketOf = (bucket: R2Bucket): FileBucket => ({
+  put: bucket.put.bind(bucket),
+  list: bucket.list.bind(bucket),
+  delete: async (keys) => {
+    if (fakeFileDeletes.failuresLeft > 0) {
+      fakeFileDeletes.failuresLeft -= 1;
+      throw new Error("The fake R2 delete failed");
+    }
+    await bucket.delete(keys);
+  },
+});
+
 export const resetFakes = () => {
   fakeForgetSteps.length = 0;
+  fakeFileDeletes.failuresLeft = 0;
   fakeApp.reset();
   fakeWebSearch.reset();
   fakeMcpServer.reset();

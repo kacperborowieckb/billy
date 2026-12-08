@@ -59,19 +59,22 @@
 
 ## Files
 
-File intake is decided in [decision 0106](../decisions/0106-file-intake.md) and not built. Each ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
+File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The File store and its Forget are built; no Channel takes a file yet.
+
+- `test/forget-file.test.ts` proves with the local R2 bucket, through the Edge, the scripted model, and the fake Telegram API: one source Event keeps one File; with a delete that fails once, the step stays open in `forget_runs`, the Tombstone lists it, the reply says that it is not finished, and the alarm ends it; after the Forget no table holds the file id or the extract; the Notes and the Proactive Message that quote the extract go, also a Note made from a Note in a later Turn, and an unrelated Note stays; one File over the cap of 200 Turns is not refused, and the same File with a second pick is refused.
+- The control CLI has no command that keeps a File, because no Channel takes one yet.
+
+Each later ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
 
 - Trust: with a recorded extractor and a recorded model, an extract that holds an instruction makes the run `untrusted`, each change waits for a tap, and no Routine entry is `confirmed`. A forwarded voice message is `untrusted`.
-- Forget: with a fake R2 that fails the first delete, the step stays open in `forget_runs`, the Tombstone lists it, and the alarm ends it.
-- Storage manifest: the test fails for an R2 binding or prefix with no entry.
 - Limits and cost: table tests for size, pages, and duration, and a test at the Owner Cost Limit.
 - Channels: Telegram update parsing for `photo`, `document`, `voice`, `audio`, and `caption`, and the Channel contract suite for the app upload.
 - Control CLI proof: send a PDF and a voice message, then ask about the PDF later.
 
 ## Storage manifest
 
-- `test/storage-manifest.test.ts` connects an Owner, then reads the tables of the migrated Personal Agent, the MCP Hub, and the Directory, the keys of both Durable Objects, and the bindings of `wrangler.jsonc`. It fails for a store with no entry in `storageManifest` and for an entry with no store.
-- `test/unit/storage-manifest-problems.test.ts` proves each rule on small manifests: no entry, no store, Owner content with no treatment, `content: none` with no reason, a `keep` with no reason, a `cancel` with no row ending, an external store that is not kept, and a duplicate entry.
+- `test/storage-manifest.test.ts` connects an Owner, then reads the tables of the migrated Personal Agent, the MCP Hub, and the Directory, the keys of both Durable Objects, the keys of the R2 bucket after it keeps a File, and the bindings of `wrangler.jsonc`. It fails for a store with no entry in `storageManifest` and for an entry with no store.
+- `test/unit/storage-manifest-problems.test.ts` proves each rule on small manifests: no entry (also for an R2 prefix), no store, Owner content with no treatment, `content: none` with no reason, a `keep` with no reason, a `cancel` with no row ending, an external store that is not kept, and a duplicate entry.
 - `control/hub-key-prefixes.test.ts` fails for a literal key prefix in `src/mcp` (also one that a helper builds) instead of a prefix of `hubKeyPrefixes`, and for a prefix of `hubKeyPrefixes` that no code in `src/mcp` uses.
 - `test/unit/journal-field-marks.test.ts` fails for a string field of a Journal record that is not marked as an id, a code, a time, or content.
 - `test/forget-plan.test.ts` proves the Forget Plan: the expansion and the reference scan with the records of the preview Turn skipped, the caps of 50 Notes and 200 Turns, the Pending Approval of the kind `forget_plan` with its frozen hash and expiry of 10 minutes, the replacement of an open plan with the same Forget id, the tool in an Owner message Turn, its refusal in a forwarded message, its absence from a Scheduled Task and a Proactive Turn, the same tool set in the Turn after a tap, and the call class `AlwaysAsk` and the Owner tap `InTheRun` of the tool.
@@ -92,7 +95,7 @@ File intake is decided in [decision 0106](../decisions/0106-file-intake.md) and 
 - `test/unit/metric-engine.test.ts` proves each filter operator, aggregate, group, derived field, limit, and refusal of the query engine, the expression parser, and volume and estimated 1RM for fixed sets. `test/unit/metric-properties.test.ts` proves with seeded random series that the streak equals the run of done days that ends today or yesterday, that daily logs across both days that the clocks change in Europe/Warsaw give one period for each day, and that each period group splits the entries and the days exactly once.
 - `test/unit/forget-treatments.test.ts` fails for a table of the Personal Agent that has a treatment and columns to search in the manifest and no code in the executor.
 - `pnpm control request --message "keep: Project Falcon budget is 40k" --message "forget: Falcon" --approve` shows the path on the local Worker: the preview with its buttons, the press, the edit of the message, and the reply that code writes, with the counts and the lines of what stays.
-- A new table, key prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)). The binding list also reads the names of the `ratelimits` entries.
+- A new table, key prefix, R2 prefix, or binding fails these tests until its entry exists ([storage and Forget](../areas/storage-and-forget.md)). The binding list also reads the names of the `ratelimits` entries.
 
 ## Routines (later tickets)
 

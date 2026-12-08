@@ -359,6 +359,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     profileEntryIds: Schema.Array(IdText),
     routineIds: Schema.optionalKey(Schema.Array(IdText)),
     scheduleIds: Schema.Array(IdText),
+    fileIds: Schema.optionalKey(Schema.Array(IdText)),
     openSteps: Schema.Array(CodeText),
   },
   ForgetStepDone: {

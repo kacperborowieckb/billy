@@ -22,6 +22,7 @@
       "migrations_pattern": "src/directory/migrations/*/migration.sql",
     },
   ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "assistant-files" }],
   "ai": { "binding": "AI" },
   "ratelimits": [
     {

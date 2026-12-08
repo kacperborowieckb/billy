@@ -19,6 +19,7 @@ import {
 import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
+import type { FileBucket } from "../file/file-objects.ts";
 import { runOpenForgetSteps } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
@@ -63,8 +64,8 @@ import {
 } from "./device-socket.ts";
 import type { RevokedSockets } from "./device-socket.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
+import { dueTurnWork } from "./due-turn-work.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
-import { Inbox } from "./inbox.ts";
 import { showPickedLines } from "./line-selection-press.ts";
 import type { LineSelectionPress } from "./line-selection-press.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
@@ -109,6 +110,8 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly forgetSteps: readonly ForgetStep[] = [];
 
+  protected readonly fileBucket: FileBucket = this.env.FILES;
+
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;
 
   protected readonly mcpCatalog: McpCatalog = mcpCatalogFor(this.env);
@@ -136,6 +139,7 @@ export class PersonalAgent extends Agent<Env> {
         storedFormLimits: () => this.behavior,
         mcpCatalog: () => this.mcpCatalog,
         forgetSteps: () => this.forgetSteps,
+        fileBucket: () => this.fileBucket,
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
         notifyDevices: notifyConnections(() => this.getConnections()),
@@ -144,7 +148,6 @@ export class PersonalAgent extends Agent<Env> {
   );
 
   private turnsRunning = 0;
-
   private readonly acknowledgedPresses = new Set<string>();
 
   private async acknowledgePress(
@@ -391,22 +394,7 @@ export class PersonalAgent extends Agent<Env> {
 
   private async queueTurnWhenDue() {
     const { dueBurstChannels, otherEventIsPending } =
-      await this.runtime.runPromise(
-        Inbox.pipe(
-          Effect.flatMap((inbox) =>
-            Effect.all({
-              dueBurstChannels: inbox.dueBurstChannels(
-                burstWaitOf(this.behavior)
-              ),
-              otherEventIsPending: inbox.pending.pipe(
-                Effect.map((events) =>
-                  events.some((event) => event._tag !== "OwnerMessage")
-                )
-              ),
-            })
-          )
-        )
-      );
+      await this.runtime.runPromise(dueTurnWork(this.behavior));
     if (dueBurstChannels.length > 0 || otherEventIsPending) {
       await this.queueTurn();
     }

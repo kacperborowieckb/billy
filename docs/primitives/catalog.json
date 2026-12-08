@@ -305,7 +305,8 @@
       "purpose": [
         "The Forget executor of apps/agent runs when the Owner taps Approve on a forget_plan: it rescans, refuses when the scan result differs from the plan, with a new preview when the scope grew and with no preview when a picked item is gone or a cap is passed, and otherwise applies each treatment of the storage manifest and writes the Forgotten Tombstone in one transaction behind the Forget guard. Code writes the reply that names what stays.",
         "A step outside the Personal Agent is a ForgetStep. Its open run is a row of forget_runs, the alarm retries it, and ForgetStepDone closes it.",
-        "The Forget Plan of apps/agent: forget_preview expands the Note and Profile entry ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
+        "The Forget Plan of apps/agent: forget_preview expands the Note, Profile entry, Routine, and File ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
+        "A plan of Files also picks the Notes, Schedules, and Tracker entries that a Turn with the text of the File wrote, and a plan of one File alone has no cap.",
         "The plan has a cap of 50 Notes and 200 Turns, expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
         "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps."
       ],
@@ -319,9 +320,21 @@
       ]
     },
     {
+      "id": "files",
+      "purpose": [
+        "The File store of apps/agent: Files.keep writes the row of a photo, PDF, or voice File before its original in R2, once for each source Event.",
+        "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, so that a Forget follows its copies."
+      ],
+      "roots": ["apps/agent/src/file"],
+      "docs": [
+        "docs/areas/storage-and-forget.md",
+        "docs/decisions/0106-file-intake.md"
+      ]
+    },
+    {
       "id": "storage-manifest",
       "purpose": [
-        "The typed storage manifest of apps/agent: one entry for each table of the Personal Agent, the MCP Hub, and the Directory, each key prefix of Durable Object storage, each binding of wrangler.jsonc, and each external store.",
+        "The typed storage manifest of apps/agent: one entry for each table of the Personal Agent, the MCP Hub, and the Directory, each key prefix of Durable Object storage, each R2 prefix, each binding of wrangler.jsonc, and each external store.",
         "An entry has the store, its scope, its content fields or a reason for none, its Forget treatment with the columns that a Forget searches for ids, and its export.",
         "storageManifestProblems fails for a store with no entry, an entry with no store, Owner content with no treatment, and no content with no reason, and a test runs it on the real stores of a connected Owner."
       ],

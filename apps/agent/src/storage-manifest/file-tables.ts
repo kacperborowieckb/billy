@@ -1,0 +1,25 @@
+import {
+  deleteRows,
+  exportRows,
+  noOwnerContent,
+  ownerColumn,
+  ownerContent,
+  perOwnerObject,
+  tableEntry,
+} from "./storage-entry-builders.ts";
+import type { StorageEntry } from "./storage-entry.ts";
+
+export const fileTables: readonly StorageEntry[] = [
+  tableEntry("personal-agent", "files", {
+    scope: ownerColumn("owner_id"),
+    content: ownerContent("name", "extract"),
+    forget: deleteRows("file_id"),
+    export: exportRows,
+  }),
+  tableEntry("personal-agent", "file_text_reads", {
+    scope: perOwnerObject,
+    content: noOwnerContent("A File id and the Event id of a Turn"),
+    forget: deleteRows("file_id", "event_id"),
+    export: exportRows,
+  }),
+];

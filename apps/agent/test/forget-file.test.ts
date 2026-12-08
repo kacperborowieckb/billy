@@ -1,0 +1,206 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect } from "effect";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { Files } from "../src/file/files.ts";
+import { ForgetPlans } from "../src/forget/forget-plans.ts";
+import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import {
+  fakeFileDeletes,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import {
+  agentOf,
+  conversationRow,
+  everyStoreText,
+  execute,
+  keepNote,
+  noteIdOf,
+  rowsOf,
+  tapApprove,
+  waitForReplies,
+} from "./forget-test-agent.ts";
+import { keptPhoto } from "./kept-files.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+
+const extractText = "The notice period is 90 days";
+
+const keepLease = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Effect.gen(function* keepLeaseEffect() {
+        const files = yield* Files;
+        const { fileId } = yield* files.keep(keptPhoto);
+        yield* files.keep(keptPhoto);
+        yield* files.recordExtract(fileId, {
+          state: "done",
+          text: extractText,
+        });
+        yield* files.recordTextRead(fileId, "turn-file");
+        return fileId;
+      })
+    )
+  );
+
+const storedObjectsOf = async (ownerId: string) => {
+  const { objects } = await env.FILES.list({
+    prefix: `owners/${ownerId}/files/`,
+  });
+  return objects;
+};
+
+const previewAndApprove = async (
+  userId: number,
+  ownerId: string,
+  fileId: string
+) => {
+  scriptModel([
+    {
+      callTool: forgetPreviewToolName,
+      input: { noteIds: [], profileEntryIds: [], fileIds: [fileId] },
+    },
+    { say: "Tap Approve to delete it." },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "Forget my lease" })
+  );
+  await waitForReplies(2);
+  const [approval] = await rowsOf<{
+    pending_approval_id: string;
+    channel_message_id: string;
+    owner_summary: string;
+  }>(
+    ownerId,
+    "SELECT pending_approval_id, channel_message_id, owner_summary FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
+  );
+  const preview = approval?.owner_summary ?? "";
+  await tapApprove(userId, {
+    pendingApprovalId: approval?.pending_approval_id ?? "",
+    messageId: Number(approval?.channel_message_id),
+  });
+  await waitForReplies(3);
+  return preview;
+};
+
+const planFor = async (ownerId: string, noteIds: string[], fileIds: string[]) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      ForgetPlans.pipe(
+        Effect.flatMap((plans) =>
+          plans.preview({
+            noteIds,
+            profileEntryIds: [],
+            routineIds: [],
+            fileIds,
+            turnEventId: "turn-preview",
+            toolCallId: "call",
+            trustLevel: "owner",
+          })
+        ),
+        Effect.map(({ turnCount }) => turnCount),
+        Effect.catchTag("ForgetScopeRefused", ({ reason }) =>
+          Effect.succeed(reason)
+        )
+      )
+    )
+  );
+
+beforeEach(() => {
+  resetFakes();
+});
+
+afterEach(() => {
+  resetFakes();
+});
+
+describe("a Forget of a File", () => {
+  it("keeps one File for one Event, and keeps the R2 delete open until the alarm finishes it", async () => {
+    const ownerId = await addOwner(310_001);
+    const fileId = await keepLease(ownerId);
+    expect(await rowsOf(ownerId, "SELECT * FROM files")).toHaveLength(1);
+    expect(await storedObjectsOf(ownerId)).toHaveLength(1);
+    fakeFileDeletes.failuresLeft = 1;
+
+    await previewAndApprove(310_001, ownerId, fileId);
+
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+      "This is not finished: delete the stored files"
+    );
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
+    const [tombstone] = await rowsOf<{ record: string }>(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'Forgotten'"
+    );
+    expect(JSON.parse(tombstone?.record ?? "{}")).toMatchObject({
+      fileIds: [fileId],
+      openSteps: ["delete the stored files"],
+    });
+    expect(await storedObjectsOf(ownerId)).toHaveLength(1);
+
+    await runInDurableObject(await agentOf(ownerId), async (instance) => {
+      await instance.fireDueSchedules();
+    });
+
+    expect(await storedObjectsOf(ownerId)).toHaveLength(0);
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(0);
+    const kept = await everyStoreText(ownerId);
+    expect(
+      kept.filter(
+        (row) =>
+          !row.includes("ForgetStepDone") &&
+          (row.includes(fileId) || row.includes(extractText))
+      )
+    ).toEqual([]);
+  }, 20_000);
+
+  it("deletes the Notes and Proactive Messages that quote the extract, also a copy made through a Note in a later Turn", async () => {
+    const ownerId = await addOwner(310_002);
+    const fileId = await keepLease(ownerId);
+    await keepNote(ownerId, "Notice period: 90 days", "turn-file");
+    const first = await noteIdOf(ownerId, "Notice period: 90 days");
+    await keepNote(ownerId, "Move out needs 90 days", "turn-later");
+    await keepNote(ownerId, "Buy milk", "turn-milk");
+    await execute(ownerId, [
+      conversationRow("turn-later", `search_notes returned ${first}`),
+      conversationRow("turn-proactive", "Your notice period is 90 days"),
+      `INSERT INTO proactive_messages (event_id, open_loop_ids, planned_at) VALUES ('turn-proactive', '["${first}"]', '2026-12-01T10:00:00.000Z')`,
+      conversationRow("turn-milk", "Remembered milk"),
+    ]);
+
+    const preview = await previewAndApprove(310_002, ownerId, fileId);
+
+    expect(preview).toContain("lease.jpg");
+    expect(preview).toContain("Notice period: 90 days");
+    expect(preview).toContain("Move out needs 90 days");
+    expect(await rowsOf(ownerId, "SELECT text FROM notes")).toEqual([
+      { text: "Buy milk" },
+    ]);
+    expect(
+      await rowsOf(ownerId, "SELECT * FROM proactive_messages")
+    ).toHaveLength(0);
+    const kept = await everyStoreText(ownerId);
+    expect(kept.filter((row) => row.includes("90 days"))).toEqual([]);
+    expect(kept.some((row) => row.includes("Remembered milk"))).toBe(true);
+    expect(await storedObjectsOf(ownerId)).toHaveLength(0);
+    expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("not finished");
+  }, 20_000);
+
+  it("does not refuse a plan of one File over the Turn cap, and refuses it with a second pick", async () => {
+    const ownerId = await addOwner(310_003);
+    const fileId = await keepLease(ownerId);
+    await keepNote(ownerId, "Buy milk", "turn-milk");
+    await execute(
+      ownerId,
+      Array.from({ length: 201 }, (_, index) =>
+        conversationRow(`turn-${index}`, `Stub of File ${fileId}`)
+      )
+    );
+
+    expect(await planFor(ownerId, [], [fileId])).toBeGreaterThan(200);
+    expect(
+      await planFor(ownerId, [await noteIdOf(ownerId, "Buy milk")], [fileId])
+    ).toBe("too_many");
+  }, 20_000);
+});
