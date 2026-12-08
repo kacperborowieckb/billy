@@ -459,7 +459,7 @@ describe(
       await forwardThenSay(userId, "keep this");
       await advanceWhile(waitForSends(1));
 
-      expect(await countOf(ownerId, "notes")).toBe(notesBefore + 1);
+      expect(await countOf(ownerId, "notes")).toBe((notesBefore ?? 0) + 1);
       expect(sentTexts()).toEqual([
         withDoneReceipt(
           "Kept.",
