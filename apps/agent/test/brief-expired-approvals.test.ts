@@ -17,6 +17,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   failModel,
   fakeMcpServer,
   fakeModel,
@@ -241,6 +242,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
   fakeMcpServer.speakModernEra(true);
 });
 
@@ -338,6 +340,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       const expiresAt = await expireNow(ownerId, asked);
       await failBrief(ownerId, breakIt);
       resetFakes();
+      fakeLastingTools.add("set_schedule").add("change_schedule");
 
       const next = await fireBrief(ownerId, briefReply);
 
@@ -373,6 +376,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       await expireNow(ownerId, asked);
       await endBrief(ownerId);
       resetFakes();
+      fakeLastingTools.add("set_schedule").add("change_schedule");
 
       const next = await fireBrief(ownerId, "Good morning.");
 

@@ -22,6 +22,7 @@ import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
 import {
+  fakeUntappedTools,
   fakeMcpServer,
   fakeMetrics,
   fakeModel,
@@ -186,6 +187,7 @@ const sourcesOfReplies = (ownerId: string) =>
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("call_mcp_tool");
 });
 
 const multiTurnTimeout = { timeout: 40_000 };

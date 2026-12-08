@@ -97,7 +97,7 @@ The kind then gives the call class and the Owner tap ([approvals-and-trust.md](a
 4. A `write` tool whose profile names an inverse, with both tools pinned, is `Undoable`.
 5. Each other call is `Lasting`.
 
-A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it runs in an `owner` Turn.
+A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it follows its call class, so an `Undoable` one runs and a `Lasting` one waits for the Owner.
 
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
 - A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
@@ -381,7 +381,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Disconnect
 
-- `disconnect_mcp_connection` (`change`, Owner message Turns only) asks the hub to disconnect. In an `untrusted` Turn it first waits for the Approval of the Owner ([approvals-and-trust.md](approvals-and-trust.md)). Then the Personal Agent removes its record, tool copy, connect requests, and read ids, makes each open Pending Approval of that Connection due at once, and writes `McpConnectionRemoved` (the Connection and the revocation result) in one transaction. It drops the Connection from the tool snapshot of the Turn.
+- `disconnect_mcp_connection` (`change`, Owner message Turns only) asks the hub to disconnect. It first waits for the Approval of the Owner ([approvals-and-trust.md](approvals-and-trust.md)). Then the Personal Agent removes its record, tool copy, connect requests, and read ids, makes each open Pending Approval of that Connection due at once, and writes `McpConnectionRemoved` (the Connection and the revocation result) in one transaction. It drops the Connection from the tool snapshot of the Turn.
 - The hub never calls the Personal Agent for this. A tool with an external effect runs its work outside the transaction and records its result in a transaction after it.
 - **The hub steps, in the queue:** (1) read the sealed tokens and the client record; (2) in one write, delete the tokens, the client record, the Connection record, the last error, `latest-exchange`, each pending request and settled marker of the entry, and write the removal marker `removing:<catalog id>`; (3) end the live connection, with a deadline of 3 seconds; (4) revoke at the provider.
 - The tool then calls `acknowledgeRemoval`. The marker holds `pending`, then the revocation result. A repeated disconnect with no credentials returns that stored result. The marker has no time limit. While it lives, an OAuth start and the Operator add answer "unavailable". A repeated disconnect, or a connect request when the Personal Agent has no record, clears it.
@@ -416,7 +416,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - A pin covers the description and the input schema, not the title or the annotations. A server can change a hint of a pinned tool, and the call follows it unless the profile sets a class or a mark. Neither the pin nor the check at call time sees a server that changes what a tool does and keeps its definition.
 - A new version of the AI SDK that computes fingerprints in another way makes each pin differ and makes each waiting Pending Approval of an MCP call run nothing. This fails closed.
 - Pins and marks come from one Notion workspace and one Calendar tool list. A workspace with another definition gets no match.
-- A server that nobody reviewed can mark a send, a payment, or a delete as not destructive. Then the call runs with no button in an `owner` Turn, and after Auto-review in an `untrusted` Turn. A new tool of a reviewed server has no marks until the Operator adds them.
+- A server that nobody reviewed can mark a send, a payment, or a delete as not destructive. The call still waits for the Owner when it is `Lasting`, but an `Undoable` one runs. A new tool of a reviewed server has no marks until the Operator adds them.
 - The Notion mention mark reads only the arguments. It does not see a template or a copied page. `notion-create-attachment` with a source URL makes Notion request that URL, and it is `change`.
 - The destination rule does not stop data that goes to a source. An instruction in content of A can send data to B when both are sources, and a `read` to A can carry Owner data to A. A forwarded message next to a source Connection can steer a call to that Connection with no button.
 - A Pending Approval that a Turn Context Block lists adds no source. The reply row of the Turn that made it holds the sources.

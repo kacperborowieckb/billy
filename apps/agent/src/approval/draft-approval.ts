@@ -14,7 +14,7 @@ import {
 } from "./pending-approval-id.ts";
 import { PendingApprovals } from "./pending-approvals.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
-import { sendsUntrustedDataElsewhere } from "./tool-gate.ts";
+import { sendsOutsideTextElsewhere } from "./tool-gate.ts";
 
 const waitingForApprovalOpening =
   "This call did not run. It waits for the Owner's Approval, id ";
@@ -132,10 +132,10 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   }
   const access = {
     trustLevel,
-    mayReachDestinations: !sendsUntrustedDataElsewhere({
+    mayReachDestinations: !sendsOutsideTextElsewhere({
       tool,
       input,
-      trustLevel,
+      readOutsideText: trustLevel === "untrusted",
       sourceConnections,
     }),
   };

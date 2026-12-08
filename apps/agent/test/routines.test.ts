@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { periodText } from "../src/routine/routine-period.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeUntappedTools,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { press, say } from "./mcp-approval-flow.ts";
 import {
   checkInPeriod,
@@ -24,6 +30,7 @@ import {
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 const multiTurnTimeout = { timeout: 30_000 };

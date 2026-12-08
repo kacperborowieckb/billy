@@ -53,6 +53,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
+  fakeUntappedTools,
   fakeModel,
   fakeTelegram,
   resetFakes,
@@ -196,7 +197,7 @@ const ownerWith = async (
       ...seed.map(({ tool, input }) => ({ callTool: tool, input })),
       { say: "Done." },
     ]);
-    await say(userId, ownerId, "set this up");
+    await say(userId, ownerId, "set this up: Likes tea");
   }
   return ownerId;
 };
@@ -527,6 +528,7 @@ const multiTurnTimeout = { timeout: 30_000 };
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("disconnect_mcp_connection");
 });
 
 describe("each local change as an action", multiTurnTimeout, () => {

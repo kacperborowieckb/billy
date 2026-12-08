@@ -103,6 +103,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
 });
 
 describe("One outcome for each Event: a reply", () => {

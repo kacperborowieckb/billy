@@ -12,7 +12,7 @@ import type {
 import { draftApproval } from "../approval/draft-pending-approval.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import {
-  proposalDecisionAfterReview,
+  decisionAfterReview,
   reviewStoppedReason,
 } from "../approval/tool-gate.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -68,7 +68,7 @@ const draftReviewedCall = Effect.fnUntraced(function* draftReviewedCall(
     yield* recordDenial("review_stopped");
     return yield* refused(reviewStoppedReason);
   }
-  const decision = proposalDecisionAfterReview(
+  const decision = decisionAfterReview(
     yield* callReview.verdictOf({
       toolCallId: call.callId,
       toolName: call.name,

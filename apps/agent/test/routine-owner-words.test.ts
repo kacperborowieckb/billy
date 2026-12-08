@@ -6,6 +6,7 @@ import { codeStatusOpening } from "../src/personal-agent/approval-status-row.ts"
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import {
+  fakeUntappedTools,
   fakeModel,
   fakeTelegram,
   resetFakes,
@@ -105,6 +106,7 @@ const logIn = (
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe(

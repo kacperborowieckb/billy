@@ -50,12 +50,6 @@ const replacementText = "Dune";
 const followUpText = "Emma";
 const commentText = "Booked";
 
-const followUpArguments = {
-  page_id: fakeNotionPageIds.readingList,
-  command: "insert_content",
-  content: followUpText,
-};
-
 const approvedArguments = {
   page_id: fakeNotionPageIds.readingList,
   command: "replace_content",
@@ -156,41 +150,39 @@ const findAndRead = Effect.fnUntraced(function* findAndRead({
   );
 });
 
-const runWithNoApproval = Effect.fnUntraced(function* runWithNoApproval(
+const approveReviewedWrite = Effect.fnUntraced(function* approveReviewedWrite(
   run: FlowRun,
   { say, tool, done }: ReviewedWrite
 ) {
   const { owner } = run;
   yield* owner.say(say);
-  const reply = yield* owner.nextMessage(done);
-  yield* expectText(done, reply, done);
-  yield* flowCheck(
-    done,
-    (reply.buttons ?? []).length === 0,
-    "the call asked for Approval"
-  );
+  yield* owner.nextMessage(`${done} reply`);
+  const approval = yield* owner.nextMessage(`${done} Approval request`);
+  const waiting = yield* callsOf(run, tool);
+  yield* flowCheck(done, waiting.length === 0, "the call ran before Approve");
+  yield* owner.press(approval, "Approve");
+  yield* owner.nextEdit(done);
+  yield* owner.nextMessage(done);
   const calls = yield* callsOf(run, tool);
   yield* flowCheck(
     done,
     calls.length === 1,
     `the server got ${JSON.stringify(calls)}`
   );
-  yield* Console.log(
-    `The fake Notion server ran ${tool} after Auto-review, with no Approval.`
-  );
+  yield* Console.log(`The fake Notion server ran ${tool} after Approve.`);
 });
 
-const writeAfterReview = Effect.fnUntraced(function* writeAfterReview(
+const writeAfterApproval = Effect.fnUntraced(function* writeAfterApproval(
   run: FlowRun
 ) {
   yield* Console.log("\n== 4. Create a page");
-  yield* runWithNoApproval(run, {
+  yield* approveReviewedWrite(run, {
     say: `notion create ${createdTitle}`,
     tool: "notion-create-pages",
     done: `Created page ${createdTitle}.`,
   });
   yield* Console.log("\n== 5. Add text to a page");
-  yield* runWithNoApproval(run, {
+  yield* approveReviewedWrite(run, {
     say: `notion insert ${insertedText}`,
     tool: "notion-update-page",
     done: `Added ${insertedText}.`,
@@ -243,14 +235,15 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   const calls = yield* callsOf(run, "notion-update-page");
   yield* flowCheck(
     "Approve",
-    calls.length === before.length + 2 &&
-      isDeepStrictEqual(calls.at(-2)?.arguments, approvedArguments) &&
-      isDeepStrictEqual(calls.at(-1)?.arguments, followUpArguments),
+    calls.length === before.length + 1 &&
+      isDeepStrictEqual(calls.at(-1)?.arguments, approvedArguments),
     `the server got ${JSON.stringify(calls)}`
   );
   yield* Console.log(
     "The fake Notion server replaced the page one time with the approved arguments."
   );
+  const followUp = yield* owner.nextMessage("follow-up Approval request");
+  yield* owner.reject(followUp, "Reject of the follow-up");
   const review = run.reviews().at(-1);
   yield* flowCheck(
     "review in the reply Turn",
@@ -258,7 +251,7 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
     `the reviewer got ${JSON.stringify(review)}`
   );
   yield* Console.log(
-    `The reply Turn added ${followUpText} after Auto-review, and the reviewer got "${request}" as a current Owner message.`
+    `The reply Turn asked for the add of ${followUpText}, and the reviewer got "${request}" as a current Owner message.`
   );
 });
 
@@ -390,7 +383,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
 
   const buttonUrl = yield* connect(run);
   yield* findAndRead(run);
-  yield* writeAfterReview(run);
+  yield* writeAfterApproval(run);
   yield* proposeAndApprove(run);
   yield* commentAsks(run);
   yield* trashWithOneApproval(run);

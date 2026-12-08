@@ -830,7 +830,12 @@ export const fakeTool = {
   kept: [] as string[],
   failWith: undefined as string | undefined,
   namesItsChange: false,
+  callClass: "Lasting" as "Lasting" | "Undoable",
 };
+
+export const fakeLastingTools = new Set<string>();
+
+export const fakeUntappedTools = new Set<string>();
 
 export const defaultTestMaxRestarts = 2;
 
@@ -872,9 +877,12 @@ export const resetFakes = () => {
   refusedInputCallIds.clear();
   undecodedToolCalls.length = 0;
   fakeTool.kept = [];
+  fakeLastingTools.clear();
+  fakeUntappedTools.clear();
   fakeTool.description = defaultFakeToolDescription;
   fakeTool.failWith = undefined;
   fakeTool.namesItsChange = false;
+  fakeTool.callClass = "Lasting";
   modelFailure.remaining = 0;
   modelFailure.message = defaultModelFailureMessage;
   recordedDataPoints.length = 0;

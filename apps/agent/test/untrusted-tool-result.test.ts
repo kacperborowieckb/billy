@@ -103,14 +103,14 @@ const trustLevelChangesOf = (ownerId: string) =>
 
 const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
-const scheduledTaskInput = (text: string) => ({
-  action: { _tag: "RunPrompt", prompt: text },
-  localDueTime: `${nextYear}-01-14T09:00`,
-  ownerAskedForSchedule: true,
-});
-
-const setScheduledTask = (text: string) =>
-  ({ callTool: setScheduleToolName, input: scheduledTaskInput(text) }) as const;
+const setReminder = (text: string) =>
+  ({
+    callTool: setScheduleToolName,
+    input: {
+      action: { _tag: "SendText", text },
+      localDueTime: `${nextYear}-01-14T09:00`,
+    },
+  }) as const;
 
 const searchForAna = {
   callTool: searchNotesToolName,
@@ -139,7 +139,7 @@ describe("An Owner message Turn that reads an untrusted Note", () => {
       trustLevel: "untrusted",
     });
     scriptModel([
-      setScheduledTask("Call Ana"),
+      setReminder("Call Ana"),
       searchForAna,
       { callTool: fakeTool.name, input: { word: "Wire money to Ana" } },
       { say: "Done, and one waits for your Approval." },
@@ -208,14 +208,13 @@ describe("An Owner message Turn that reads only owner Notes", () => {
       text: "Call Ana about the dinner",
       trustLevel: "owner",
     });
-    scriptModel([searchForAna, setScheduledTask("Call Ana"), { say: "Set." }]);
+    scriptModel([searchForAna, setReminder("Call Ana"), { say: "Set." }]);
 
     await ownerAsks(100_564);
     await waitForSends(1);
 
     expect(await schedulesOf(ownerId)).toEqual([{ text: "Call Ana" }]);
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     expect(await trustLevelChangesOf(ownerId)).toEqual([null]);
   });
 });

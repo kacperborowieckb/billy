@@ -61,6 +61,7 @@ import { handleUndoPressed } from "./undo-press.ts";
 interface TurnSettings {
   readonly behavior: BehaviorConfig;
   readonly tools: AgentTools;
+  readonly shapeOwnerTools: (tools: AgentTools) => AgentTools;
 }
 
 const settleSilentBurst = Effect.fnUntraced(function* settleSilentBurst(
@@ -130,7 +131,7 @@ const settleAnswer = Effect.fnUntraced(function* settleAnswer(
 
 const answer = (
   ownerId: OwnerId,
-  { behavior, tools }: TurnSettings,
+  { behavior, tools, shapeOwnerTools }: TurnSettings,
   burst: Burst
 ) => {
   const event = turnEventOf(burst);
@@ -160,7 +161,7 @@ const answer = (
           ...mainConversationInstructions(channel.reactionChoices),
           ...connectPhoneInstructionsFor(channel.showsOwnerProofLinks),
         ],
-        tools: { ...tools, ...ownerTools },
+        tools: shapeOwnerTools({ ...tools, ...ownerTools }),
         trustLevel: trustLevelOfBurst(burst),
         ownerWords: ownerWordsOfBurst(burst),
         approvals: { _tag: "AskOwner" },
@@ -232,15 +233,22 @@ const answerBurst = (ownerId: OwnerId, settings: TurnSettings, burst: Burst) =>
     inChannel(turnEventOf(burst).channel)
   );
 
+export const unshapedTools = (tools: AgentTools) => tools;
+
 interface TurnOptions {
   readonly tools?: AgentTools;
+  readonly shapeOwnerTools?: TurnSettings["shapeOwnerTools"];
   readonly acknowledgedPresses?: Set<string>;
 }
 
 export const takeTurn = (
   ownerId: OwnerId,
   behavior: BehaviorConfig,
-  { tools = noTools, acknowledgedPresses }: TurnOptions = {}
+  {
+    tools = noTools,
+    shapeOwnerTools = unshapedTools,
+    acknowledgedPresses,
+  }: TurnOptions = {}
 ) =>
   Effect.gen(function* takeTurnEffect() {
     const inbox = yield* Inbox;
@@ -291,7 +299,7 @@ export const takeTurn = (
       (event) => !inBursts.has(event.eventId) && waiting.has(event.eventId)
     );
     for (const burst of bursts) {
-      yield* answerBurst(ownerId, { behavior, tools }, burst);
+      yield* answerBurst(ownerId, { behavior, tools, shapeOwnerTools }, burst);
     }
     for (const event of events) {
       if (event._tag === "ScheduleFired" && stillPending.has(event.eventId)) {

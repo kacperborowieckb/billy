@@ -13,14 +13,12 @@ import type {
 } from "../model-gateway/tool-approval.ts";
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
 import type { ReviewFallback } from "../personal-agent/storage-values.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { followUpFocusReviewOf } from "./follow-up-focus-review.ts";
 import type { FocusToReview } from "./follow-up-focus-review.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
 import { holdsOwnerWords } from "./review-request.ts";
-import type { ReviewRequest } from "./review-request.ts";
 import { Reviewer, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
@@ -45,29 +43,6 @@ const askBecause = (fallback: ReviewFallback): Reviewed => ({
   answer: "ask",
   fallback,
 });
-
-const reviewCouldNotRunReason = "The safety check could not run.";
-
-const undoNeedsAnAnswer = (
-  { toolName }: ReviewedCall,
-  outcome: Reviewed
-): Reviewed =>
-  toolName === undoReceiptItemToolName && outcome.fallback !== undefined
-    ? { ...outcome, answer: "refuse", reason: reviewCouldNotRunReason }
-    : outcome;
-
-const holdsCurrentOwnerWords = ({ ownerMessages }: ReviewRequest) =>
-  ownerMessages.some((message) => message.current && "text" in message);
-
-const undoAllowNeedsContext = (
-  request: ReviewRequest,
-  reviewed: Reviewed
-): Reviewed =>
-  request.plannedCall.tool === undoReceiptItemToolName &&
-  reviewed.answer === "allow" &&
-  !holdsCurrentOwnerWords(request)
-    ? { answer: "ask" }
-    : reviewed;
 
 const verdictOfReviewed = ({ answer, reason }: Reviewed): ReviewVerdict => {
   if (answer === "allow") {
@@ -108,7 +83,7 @@ const reviewByReviewer = Effect.fnUntraced(function* reviewByReviewer(
   ).pipe(
     Effect.map((answer): Reviewed =>
       answer.answer === "allow"
-        ? undoAllowNeedsContext(request, answer)
+        ? answer
         : {
             answer: answer.answer,
             reason: shownReviewerReason(redactor, answer.reason),
@@ -169,16 +144,10 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
           Effect.as(askBecause("review_failed"))
         )
       ),
-      Effect.flatMap((outcome) =>
-        recorded(call, undoNeedsAnAnswer(call, outcome))
-      ),
+      Effect.flatMap((outcome) => recorded(call, outcome)),
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review was not recorded", cause).pipe(
-          Effect.as(
-            verdictOfReviewed(
-              undoNeedsAnAnswer(call, askBecause("review_failed"))
-            )
-          )
+          Effect.as(verdictOfReviewed(askBecause("review_failed")))
         )
       )
     );

@@ -30,6 +30,7 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeTool,
   failModel,
   fakeMetrics,
   fakeModel,
@@ -377,6 +378,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
 });
 
 describe("Compaction", () => {
@@ -462,12 +464,17 @@ describe("Compaction", () => {
       { say: "This waits for your Approval." },
     ]);
 
-    await ownerSays(100_017, "remind me: Wire money to Ana", 6);
+    await ownerSays(100_017, "remind me: Wire money to Ana", 5);
 
     expect(currentSummaryOf(rows).trust_level).toBe("untrusted");
-    expect(
-      await query(ownerId, "SELECT tool_name FROM pending_approvals")
-    ).toEqual([{ tool_name: setScheduleToolName }]);
+    await vi.waitFor(async () =>
+      expect(
+        await query(
+          ownerId,
+          "SELECT trust_level FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence DESC LIMIT 1"
+        )
+      ).toEqual([{ trust_level: "untrusted" }])
+    );
   });
 
   it("keeps a Summary untrusted, with its source Connections, when an untrusted earlier Summary goes into the next one with owner rows", () => {

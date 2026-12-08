@@ -31,6 +31,7 @@ import {
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   fakeMetrics,
   fakeModel,
   fakeTelegram,
@@ -305,6 +306,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
 });
 
 describe("Approve or Reject with a button", { timeout: 40_000 }, () => {

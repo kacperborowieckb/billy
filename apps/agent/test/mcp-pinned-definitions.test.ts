@@ -146,25 +146,23 @@ beforeEach(() => {
 });
 
 describe("a pinned MCP tool definition", () => {
-  it("keeps a Turn that only finds tools owner, so a write call runs and a destructive call asks", async () => {
+  it("keeps a Turn that only finds tools owner, and a write call still waits for the Owner", async () => {
     const ownerId = await ownerWithConnection(100_153);
     scriptModel([
       find("rename create"),
       callOf("create_page", { title: "New" }),
       callOf("rename_page", { id: "1", title: "Plans" }),
-      { say: "Renamed. The create waits." },
+      { say: "Both wait." },
     ]);
 
     await say(100_153, "rename the page and create a page");
 
-    await vi.waitFor(() =>
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "rename_page", arguments: { id: "1", title: "Plans" } },
+    await vi.waitFor(async () =>
+      expect(await pendingApprovalsOf(ownerId)).toEqual([
+        expect.objectContaining({ trust_level: "owner" }),
       ])
     );
-    expect(await pendingApprovalsOf(ownerId)).toEqual([
-      { summary: 'Test server: create page "New"', trust_level: "owner" },
-    ]);
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 
   it("comes with no Untrusted Content marker and stays in the history", async () => {
@@ -260,7 +258,7 @@ describe("a changed MCP tool definition", () => {
   });
 
   it.each([
-    { userId: 100_160, answer: "allow" as const, calls: 1, approvals: 0 },
+    { userId: 100_160, answer: "allow" as const, calls: 0, approvals: 1 },
     { userId: 100_161, answer: "ask" as const, calls: 0, approvals: 1 },
   ])(
     "makes the Turn untrusted, so Auto-review decides a change call: $answer",

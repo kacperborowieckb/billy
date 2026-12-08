@@ -23,6 +23,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeUntappedTools,
   fakeModel,
   fakeTelegram,
   holdModel,
@@ -338,6 +339,8 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
+  fakeUntappedTools.add("change_routine");
 });
 
 describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
@@ -435,7 +438,7 @@ describe("the transaction of an undoable change", { timeout: 60_000 }, () => {
       holdModel(callsBefore + 1);
 
       await telegramWebhook(
-        textUpdate({ fromUserId: userId, text: "change it" })
+        textUpdate({ fromUserId: userId, text: "change it: I have a dog" })
       );
       await advanceUntil(() =>
         expect(fakeModel.doGenerateCalls).toHaveLength(callsBefore + 2)

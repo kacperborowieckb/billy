@@ -81,7 +81,6 @@ export const disconnectMcpConnectionTool = (
           )
         ),
       callClass: "AlwaysAsk",
-      ownerTap: "BeforeUntrustedRun",
       resolve: Effect.fnUntraced(function* resolveDisconnect({ connection }) {
         const entry = yield* entryOrFail(services.catalog, connection);
         yield* stateOrFail(services, entry);

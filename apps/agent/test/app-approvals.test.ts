@@ -33,6 +33,7 @@ import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   fakeModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
@@ -182,6 +183,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
   fakeApp.useMobileChannel();
 });
 

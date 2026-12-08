@@ -110,6 +110,7 @@ const aiSdkToolsOf = (
       agentTool.toAiSdkTool(runTool, toolInputGateOf(agentTool, turnGate), {
         ranWithoutTap: untappedRunObserverOf(name, turnGate),
         denied: deniedRunObserverOf(name, turnGate),
+        turnIsUntrusted: () => turnGate.trust.current() === "untrusted",
       }),
     ])
   );

@@ -21,7 +21,6 @@ export interface TurnTrust {
   readonly change: () => Option.Option<TrustLevelChange>;
   readonly sourceConnections: () => readonly string[];
   readonly ownerWords: () => Option.Option<string>;
-  readonly unexposedOwnerWords: () => Option.Option<string>;
   readonly readToolResults: (results: readonly ToolResultOfTurn[]) => void;
 }
 
@@ -42,7 +41,6 @@ interface TurnStart {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly ownerWords: Option.Option<string>;
-  readonly unexposedOwnerWords: Option.Option<string>;
 }
 
 const turnTrust = (
@@ -51,7 +49,7 @@ const turnTrust = (
   earlierMessagesOfTurn: readonly ModelMessage[]
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
-  let { sourceConnections, unexposedOwnerWords } = start;
+  let { sourceConnections } = start;
   const readToolResults = (results: readonly ToolResultOfTurn[]) => {
     if (!followsToolResults) {
       return;
@@ -60,12 +58,8 @@ const turnTrust = (
       sourceConnections,
       sourceConnectionsOfResults(results),
     ]);
-    const untrustedResult = untrustedChangeOf(results);
-    if (Option.isSome(untrustedResult)) {
-      unexposedOwnerWords = Option.none();
-    }
     if (start.trustLevel === "owner" && Option.isNone(change)) {
-      change = untrustedResult;
+      change = untrustedChangeOf(results);
     }
   };
   readToolResults(toolResultsOf(earlierMessagesOfTurn));
@@ -74,7 +68,6 @@ const turnTrust = (
     change: () => change,
     sourceConnections: () => sourceConnections,
     ownerWords: () => start.ownerWords,
-    unexposedOwnerWords: () => unexposedOwnerWords,
     readToolResults,
   };
 };
@@ -89,7 +82,6 @@ export const turnTrustFollowingToolResults = (
       trustLevel,
       sourceConnections,
       ownerWords: Option.none(),
-      unexposedOwnerWords: Option.none(),
     },
     true,
     earlierMessagesOfTurn
@@ -101,7 +93,6 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
       trustLevel,
       sourceConnections: [],
       ownerWords: Option.none(),
-      unexposedOwnerWords: Option.none(),
     },
     false,
     []
@@ -117,20 +108,6 @@ export interface TurnTrustSource {
   readonly ownerWords?: string | undefined;
   readonly ownerContext?: unknown;
 }
-
-const holdsOutsideTextOfThisTurn = ({
-  trustLevel,
-  inputs,
-  turnContext,
-}: TurnTrustSource) =>
-  trustLevel === "untrusted" || holdsUntrustedContent([inputs, turnContext]);
-
-const unexposedOwnerWordsOf = (
-  source: TurnTrustSource
-): Option.Option<string> =>
-  holdsOutsideTextOfThisTurn(source)
-    ? Option.none()
-    : Option.fromNullishOr(source.ownerWords);
 
 const startTrustLevelOf = ({
   trustLevel,
@@ -156,7 +133,6 @@ export const turnTrustGiven = (
       trustLevel: startTrustLevelOf(source),
       sourceConnections: source.requestSourceConnections,
       ownerWords: Option.fromNullishOr(source.ownerWords),
-      unexposedOwnerWords: unexposedOwnerWordsOf(source),
     },
     true,
     earlierMessagesOfTurn

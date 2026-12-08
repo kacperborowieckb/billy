@@ -129,9 +129,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             turnEventId: eventId,
             trustLevel: request.trust.current(),
             sourceConnections: request.trust.sourceConnections(),
-            ownerWords: Option.getOrUndefined(
-              request.trust.unexposedOwnerWords()
-            ),
+            ownerWords: Option.getOrUndefined(request.trust.ownerWords()),
             tools,
             callReview,
             earlierDrafts: drafts,

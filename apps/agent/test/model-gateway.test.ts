@@ -831,7 +831,7 @@ describe("The gate in the Model Gateway", () => {
     expect(kept).toEqual([]);
   });
 
-  it("runs a change tool in an owner Turn", async () => {
+  it("stops a Lasting call also in an owner Turn", async () => {
     resetFakes();
     scriptModel([
       { callTool: "keep_word", input: { word: "milk" } },
@@ -856,7 +856,7 @@ describe("The gate in the Model Gateway", () => {
       )
     );
 
-    expect(kept).toEqual(["milk"]);
+    expect(kept).toEqual([]);
   });
 
   it("stops a change call in an untrusted Turn before it runs, and returns its decoded input for Approval", async () => {

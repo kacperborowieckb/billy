@@ -521,7 +521,7 @@ describe("Scheduled Tasks in the Schedule controls", () => {
       },
       { say: "Changed" },
     ]);
-    await askAndWaitForReply(9141, "list notes instead");
+    await askAndWaitForReply(9141, "list my notes instead");
     const sentBefore = fakeTelegram.sent.length;
     await changeAt(ownerId, "list my notes", dueSecondsAgo(5));
 
@@ -595,7 +595,7 @@ describe("Scheduled Tasks in the Schedule controls", () => {
       { say: "Changed" },
     ]);
 
-    await askAndWaitForReply(9144, "reword the first task");
+    await askAndWaitForReply(9144, "reword the first one: Reworded task");
 
     const [call] = await toolCallsOf(ownerId);
     expect(call?.failed).toBe(false);

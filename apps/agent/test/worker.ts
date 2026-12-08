@@ -14,7 +14,7 @@ import { recordedInTranscript } from "../src/channels/transcript-recorded-channe
 import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
-import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
+import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
 import {
   ModelAttemptTimeout,
   ModelRetryDelay,
@@ -45,6 +45,8 @@ import {
   fakeStyleWriterModel,
   fakeTelegram,
   fakeTelegramApiUrl,
+  fakeLastingTools,
+  fakeUntappedTools,
   fakeTool,
   fakeToolApprovalExpiryMillis,
   fakeTraceRetention,
@@ -111,7 +113,7 @@ const keepWordTool = (description: string) =>
   agentTool({
     description,
     inputSchema: z.object({ word: z.string() }),
-    callClass: "Lasting",
+    callClass: fakeTool.callClass,
     decidingValues: noDecidingValues,
     changeOf: () =>
       fakeTool.namesItsChange ? changing("new Note") : undefined,
@@ -135,6 +137,23 @@ const fakeTools: AgentTools = {
     return keepWordTool(fakeTool.description);
   },
 };
+
+const withFakeOwnerTap = (name: string, tool: AgentTool): AgentTool => {
+  if (fakeLastingTools.has(name)) {
+    return { ...tool, callClassOf: () => "Lasting" };
+  }
+  return fakeUntappedTools.has(name)
+    ? { ...tool, ownerTapOf: () => "InTheRun" }
+    : tool;
+};
+
+const withFakeOwnerTaps = (tools: AgentTools): AgentTools =>
+  Object.fromEntries(
+    Object.entries(tools).map(([name, tool]) => [
+      name,
+      withFakeOwnerTap(name, tool),
+    ])
+  );
 
 const entriesWithFakeReadPins = [
   pinnedToFakeNotion(["notion-fetch", "notion-get-version-changes"]),
@@ -171,6 +190,7 @@ export class PersonalAgent extends LivePersonalAgent {
   protected override readonly turnServices = useFakeTurnServices;
   protected override readonly operatorClientsSecret = operatorClientsOfFakes;
   protected override readonly turnTools = fakeTools;
+  protected override readonly shapeOwnerTools = withFakeOwnerTaps;
   protected override readonly forgetSteps = fakeForgetSteps;
   protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
     (entry) =>

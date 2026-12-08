@@ -142,7 +142,7 @@ describe("Profile in every Turn", () => {
       },
       { say: "Noted" },
     ]);
-    await ownerSays(8104, "first long fact", 1);
+    await ownerSays(8104, `first long fact: ${"a".repeat(limit - 10)}`, 1);
     scriptModel([
       {
         callTool: updateProfileToolName,
@@ -155,7 +155,7 @@ describe("Profile in every Turn", () => {
       { say: "The Profile is full, so I added nothing." },
     ]);
 
-    await ownerSays(8104, "one more fact", 2);
+    await ownerSays(8104, `one more fact: ${"b".repeat(11)}`, 2);
 
     expect(await profileOf(ownerId)).toHaveLength(1);
     expect(lastToolResultText()).toContain("The Profile is full");

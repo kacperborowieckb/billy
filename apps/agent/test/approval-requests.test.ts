@@ -39,6 +39,7 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
@@ -260,6 +261,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
 });
 
 describe("Approval for a forwarded message", () => {

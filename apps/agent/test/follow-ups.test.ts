@@ -353,7 +353,7 @@ describe("a Schedule set in an owner message Turn", () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 160_009, text: "check on that gift for me" })
+      textUpdate({ fromUserId: 160_009, text: `${followUpPrompt} for me` })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
@@ -392,7 +392,7 @@ describe("a Schedule set in an owner message Turn", () => {
     ]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 160_014, text: "every day check on the gift" })
+      textUpdate({ fromUserId: 160_014, text: `every day: ${followUpPrompt}` })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 

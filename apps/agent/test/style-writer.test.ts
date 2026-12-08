@@ -487,7 +487,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
       { say: "Not changed." },
     ]);
 
-    await say(userId, ownerId, "change my rules");
+    await say(userId, ownerId, "change my rules to Rhyme");
 
     expect(lastToolResults().split(styleRuleWriteMessage)).toHaveLength(3);
     expect(await profileOf(ownerId)).toHaveLength(2);

@@ -7,7 +7,12 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeLastingTools,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -129,6 +134,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
 });
 
 describe("the reminder before a card expires", { timeout: 40_000 }, () => {

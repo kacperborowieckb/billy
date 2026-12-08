@@ -5,6 +5,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import {
+  fakeUntappedTools,
   fakeMcpServer,
   fakeTelegram,
   resetFakes,
@@ -45,6 +46,7 @@ const askAndWaitForReply = async (userId: number, reply: string) => {
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("call_mcp_tool");
 });
 
 describe(

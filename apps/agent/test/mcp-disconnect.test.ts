@@ -12,6 +12,7 @@ import {
 import { removeMcpConnection } from "../src/mcp/receive-mcp-copy.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeUntappedTools,
   fakeMcpServer,
   fakeModel,
   fakeTelegram,
@@ -53,6 +54,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("disconnect_mcp_connection");
   oauth.issueFreshTokens(true);
   oauth.requireToken(true);
 });
@@ -205,6 +207,7 @@ describe("disconnect in an owner Turn", () => {
   it(
     "needs Approval in an untrusted Turn and revokes only after Approve",
     async () => {
+      fakeUntappedTools.clear();
       const { ownerId, telegramUserId } = await connectedOwner();
       scriptModel([
         {
