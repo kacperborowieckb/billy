@@ -16,6 +16,8 @@ type McpServices = Pick<McpToolServices, "catalog" | "copies" | "readIds">;
 
 type McpCall = ChosenMcpCall<typeof CallMcpToolInput.Type>;
 
+const idArgumentName = /(?:^id|Id|_id)s?$/u;
+
 const targetNamesOf = (
   { catalog }: McpServices,
   { connection, tool }: McpCall
@@ -68,7 +70,7 @@ export const mcpDecidingValues = (
     ([name, value]): DecidingArgument => {
       const argument = `arguments.${name}`;
       const unlabelled = { labels: [], otherRecordLabels: [] };
-      if (targets.has(name)) {
+      if (targets.has(name) || idArgumentName.test(name)) {
         return { argument, deciding: { _tag: "Target", ...unlabelled } };
       }
       if (bounded.has(name)) {

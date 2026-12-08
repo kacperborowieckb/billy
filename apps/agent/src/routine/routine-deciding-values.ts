@@ -23,6 +23,16 @@ const routineArguments = (
   records: readonly LabelledRecord[]
 ) => targetArguments("values.routineId", routineIds, records);
 
+const entryArguments = (
+  argument: string,
+  entries: readonly { readonly entryId: string }[]
+) =>
+  targetArguments(
+    argument,
+    entries.map(({ entryId }) => entryId),
+    []
+  );
+
 const labelArguments = (
   argument: string,
   labelled: readonly { readonly label: string }[]
@@ -37,6 +47,20 @@ const unitArguments = (
   argument: string,
   withUnits: readonly { readonly unit?: string | undefined }[]
 ) => withUnits.flatMap(({ unit }) => textArgument(argument, unit));
+
+const checkInArguments = ({
+  rhythm,
+  onlyIfNotLogged,
+  nudge,
+}: {
+  readonly rhythm?: unknown;
+  readonly onlyIfNotLogged?: boolean | undefined;
+  readonly nudge?: boolean | undefined;
+}) => [
+  ...valueArgument("values.rhythm", Schema.Unknown, rhythm),
+  ...valueArgument("values.onlyIfNotLogged", Schema.Boolean, onlyIfNotLogged),
+  ...valueArgument("values.nudge", Schema.Boolean, nudge),
+];
 
 const trackerArguments = Effect.fnUntraced(function* trackerArguments(
   { routines }: RoutineToolServices,
@@ -73,6 +97,7 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
           LocalClockTimeSchema,
           target.checkIn.time
         ),
+        ...checkInArguments(target.checkIn),
         ...keyArguments("values.fields.key", target.writtenFields),
         ...unitArguments("values.fields.unit", target.writtenFields),
       ];
@@ -92,6 +117,7 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
     }
     case "correct": {
       return [
+        ...entryArguments("values.entryId", [target.entry]),
         ...routineArguments([target.entry.routineId], records),
         ...(yield* trackerArguments(
           services,
@@ -101,13 +127,19 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
       ];
     }
     case "delete_entry": {
-      return routineArguments([target.entry.routineId], records);
+      return [
+        ...entryArguments("values.entryId", [target.entry]),
+        ...routineArguments([target.entry.routineId], records),
+      ];
     }
     case "confirm": {
-      return routineArguments(
-        target.entries.map(({ routineId }) => routineId),
-        records
-      );
+      return [
+        ...entryArguments("values.entryIds", target.entries),
+        ...routineArguments(
+          target.entries.map(({ routineId }) => routineId),
+          records
+        ),
+      ];
     }
     case "change": {
       const {
@@ -119,6 +151,7 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
       return [
         ...routineArguments([target.routine.routineId], records),
         ...textArgument("values.name", name),
+        ...checkInArguments(target.change),
         ...keyArguments("values.addFields.key", addFields),
         ...unitArguments("values.addFields.unit", addFields),
         ...labelArguments("values.renameFields.label", renameFields),

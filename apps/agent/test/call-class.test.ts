@@ -301,6 +301,21 @@ describe("The call class", () => {
     ]);
   });
 
+  it("never reads an id of a service call as the Owner words", async () => {
+    const input = serviceInput("google_calendar", "create_event", {
+      calendarId: "primary",
+    });
+    const decidingArguments = await Effect.runPromise(
+      serviceTool.decidingValuesOf?.(input) ?? Effect.succeed([])
+    );
+
+    expect(
+      tracedValueSourcesOf(decidingArguments, "put it in my primary calendar")
+    ).toEqual([
+      { argument: "arguments.calendarId", role: "Target", source: "Outside" },
+    ]);
+  });
+
   it("is Lasting for a write with an inverse whose definition is not pinned", () => {
     const changed = callMcpToolTool(
       {

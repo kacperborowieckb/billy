@@ -36,8 +36,8 @@ export const makeValueSourceLog = (): ValueSourceLog => {
                 })
             ),
             Effect.asVoid,
-            Effect.catchCause((cause) =>
-              Effect.logWarning("A value source was not traced", cause)
+            Effect.catchCause(() =>
+              Effect.logWarning("A value source was not traced")
             )
           ),
     sourcesOf: (toolCallId) => observed.get(toolCallId),
