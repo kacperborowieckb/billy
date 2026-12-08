@@ -8,7 +8,6 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile, ProfileLimits } from "../profile/profile.ts";
-import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -25,35 +24,11 @@ import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
+import { putBackWordsOf, undoPutBackWords } from "./undo-put-back-words.ts";
 import { undoTargetLabelOf } from "./undo-target-label.ts";
 import type { UndoLabelServices } from "./undo-target-label.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
-
-export const undoPutBackWords = [
-  "Schedule cancelled",
-  "Reminder put back",
-  "Scheduled Task put back",
-  "Schedule put back",
-  "Time zone put back",
-  "Profile put back",
-  "Open Loop opened again",
-  "Note put back",
-  "Note removed",
-  "Log removed",
-  "Entry put back",
-  "Correction removed",
-  "Log back to draft",
-  "Quiet Hours put back",
-  "Budget put back",
-  "Identity Preset put back",
-  "Mute put back",
-  "Style rules put back",
-  "Routine removed",
-  "Routine put back",
-  "Coaching put back",
-  "Service change reversed",
-] as const;
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
 
@@ -115,75 +90,6 @@ export interface UndoToolServices
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
-
-const putBackWordsOfPreference = {
-  quiet_hours: "Quiet Hours put back",
-  proactive_message_budget: "Budget put back",
-  identity_preset: "Identity Preset put back",
-  muted_proactive_messages: "Mute put back",
-} as const;
-
-const putBackWordsOfEntryChange = {
-  logged: "Log removed",
-  deleted: "Entry put back",
-  corrected: "Correction removed",
-  confirmed: "Log back to draft",
-} as const;
-
-const putBackWordsOf = ({
-  inverse,
-}: RecordedUndo): (typeof undoPutBackWords)[number] => {
-  switch (inverse._tag) {
-    case "CancelSchedule": {
-      return "Schedule cancelled";
-    }
-    case "RestoreSchedule": {
-      return `${inverse.kind} put back`;
-    }
-    case "RestoreScheduleEdit": {
-      return "Schedule put back";
-    }
-    case "RestoreTimeZone": {
-      return "Time zone put back";
-    }
-    case "RestoreProfileEntry": {
-      return "Profile put back";
-    }
-    case "ReopenOpenLoop": {
-      return "Open Loop opened again";
-    }
-    case "RestoreNote": {
-      return "Note put back";
-    }
-    case "RemoveNote": {
-      return "Note removed";
-    }
-    case "RestoreEntries": {
-      return putBackWordsOfEntryChange[entryChangeKindOf(inverse.changes)];
-    }
-    case "RestorePreference": {
-      return putBackWordsOfPreference[inverse.key];
-    }
-    case "RestoreStyleRules": {
-      return "Style rules put back";
-    }
-    case "DeleteRoutine": {
-      return "Routine removed";
-    }
-    case "RestoreRoutine": {
-      return "Routine put back";
-    }
-    case "RestoreCoaching": {
-      return "Coaching put back";
-    }
-    case "ReverseServiceChange": {
-      return "Service change reversed";
-    }
-    default: {
-      return inverse satisfies never;
-    }
-  }
-};
 
 const putBackOf = (recorded: RecordedUndo) => ({
   putBack: putBackWordsOf(recorded),

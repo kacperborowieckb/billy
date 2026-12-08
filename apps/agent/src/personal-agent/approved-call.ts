@@ -197,6 +197,10 @@ const listForUndo = Effect.fnUntraced(function* listForUndo(
     undoableCallsOfApproved(tools, call, output),
     (listed) => undos.list(turnEventId, listed),
     { discard: true }
+  ).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logError("The tapped call was not listed for an undo", cause)
+    )
   );
 });
 
