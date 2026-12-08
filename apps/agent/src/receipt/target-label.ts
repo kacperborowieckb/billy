@@ -15,10 +15,13 @@ export type TargetLabelOf = (
 
 const maxTitleLength = 60;
 
-export const targetTitle = (text: string) => {
+export const titleLineOf = (text: string) => {
   const [firstLine = ""] = unmarkUntrustedContent(text).trim().split("\n");
-  return quoted(shortenedTo(maxTitleLength, quotedInLine(firstLine)));
+  return firstLine;
 };
+
+export const targetTitle = (text: string) =>
+  quoted(shortenedTo(maxTitleLength, quotedInLine(titleLineOf(text))));
 
 export const targetTitles = (texts: readonly string[]) =>
   texts.map(targetTitle).join(", ");

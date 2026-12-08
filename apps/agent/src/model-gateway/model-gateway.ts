@@ -52,6 +52,7 @@ import type {
 import type { UntappedRunObserver } from "./untapped-run.ts";
 import { sumUsage, UsageLedger } from "./usage-ledger.ts";
 import type { Usage } from "./usage-ledger.ts";
+import type { ValueSourceLog } from "./value-source-log.ts";
 
 export interface ModelRequest {
   readonly task: ModelTask;
@@ -64,6 +65,7 @@ export interface ModelRequest {
   readonly callReview?: CallReview;
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
+  readonly valueSourceLog?: ValueSourceLog;
   readonly stepLimit: number;
   readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;

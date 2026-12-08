@@ -1,5 +1,6 @@
 import { Cause, Effect, Option, Schema, Semaphore } from "effect";
 
+import { noDecidingValues } from "../approval/deciding-values.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import {
   agentTool,
@@ -158,6 +159,7 @@ export const learnStyleTool = (
     inputSchema: effectInputSchema(NoToolInput),
     callClass: "Undoable",
     writesOnlyFromOwnerWords: true,
+    decidingValues: noDecidingValues,
     standingInstruction: {
       isInput: Schema.is(NoToolInput),
       of: () => ({ texts: [] }),

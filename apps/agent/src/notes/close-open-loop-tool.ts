@@ -1,5 +1,6 @@
 import { Cause, DateTime, Effect, Option, Schema } from "effect";
 
+import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -7,6 +8,7 @@ import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
+import { noteRecordsOf } from "./note-records.ts";
 import { noteText } from "./note-summary.ts";
 import { noteTargetState } from "./note-target-state.ts";
 import {
@@ -110,6 +112,13 @@ export const closeOpenLoopTool = (
           isUnknownNotesMessage(message) || isNoOpenLoopMessage(message),
       },
       resolve: resolveClose(notes, eventId),
+      decidingValues: ({ noteId, reason }) =>
+        noteRecordsOf(notes).pipe(
+          Effect.map((records) => [
+            ...targetArguments("noteId", [noteId], records),
+            ...valueArgument("reason", OpenLoopClosedReasonSchema, reason),
+          ])
+        ),
       targetState: ({ note }) => noteTargetState(note),
       targetLabel: ({ note }) =>
         sameTarget(`close of the Open Loop ${targetTitle(note.text)}`),

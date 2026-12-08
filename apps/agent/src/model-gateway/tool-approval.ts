@@ -24,6 +24,7 @@ import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
 import type { DeniedRun } from "./denied-run.ts";
 import type { UntappedRun } from "./untapped-run.ts";
+import type { ValueSourceLog } from "./value-source-log.ts";
 
 export interface TurnGate {
   readonly trust: TurnTrust;
@@ -31,6 +32,7 @@ export interface TurnGate {
   readonly callReview?: CallReview;
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
+  readonly valueSourceLog?: ValueSourceLog;
 }
 
 export interface UntappedCall extends UntappedRun {
@@ -242,6 +244,16 @@ export const approvalStatusOf =
     const tool = toolNamed(tools, toolCall.toolName);
     if (tool === undefined) {
       return "not-applicable";
+    }
+    if (turnGate.valueSourceLog !== undefined) {
+      await runPromise(
+        turnGate.valueSourceLog.observe({
+          tool,
+          toolCallId: toolCall.toolCallId,
+          input: toolCall.input,
+          ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
+        })
+      );
     }
     const decision = await runPromise(
       settledDecisionOf({ tool, call: toolCall, turnGate, callReview })

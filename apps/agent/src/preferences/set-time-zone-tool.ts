@@ -1,5 +1,6 @@
 import { Cause, DateTime, Effect, Option, Schema } from "effect";
 
+import { textArgument } from "../approval/deciding-values.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -83,6 +84,8 @@ export const setTimeZoneTool = (
       undoable: () => true,
       fixTarget: { keyOf: () => "time_zone", isMiss: () => false },
       resolve: ({ timeZone }) => requestedTimeZone(timeZone),
+      decidingValues: ({ timeZone }) =>
+        Effect.succeed(textArgument("timeZone", timeZone)),
       targetLabel: (zone) =>
         sameTarget(`change to the time zone, ${DateTime.zoneToString(zone)}`),
       approvalSummary: (zone) =>

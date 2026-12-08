@@ -1,14 +1,19 @@
 import type { JSONValue } from "ai";
 import { Effect, Schema } from "effect";
 
-import type { CallClass, OwnerTap } from "../approval/call-class.ts";
+import type {
+  CallClass,
+  InputCallClass,
+  OwnerTap,
+} from "../approval/call-class.ts";
+import type { DecidingDeclaration } from "../approval/deciding-values.ts";
 import { fingerprintOfOptionalState } from "../approval/target-fingerprint.ts";
 import type { ToolApproval, ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
 import type { DeclaredChange } from "../receipt/tool-change.ts";
 import type { WorkCall } from "./recorded-tool.ts";
 
-export type RecordedToolApproval<Input, Output, Failure, Target> =
+type RecordedApprovalShape<Input, Output, Failure, Target> =
   | {
       readonly callClass: "Read";
       readonly callClassOfInput?: undefined;
@@ -53,6 +58,33 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       ) => Effect.Effect<Output, Failure>;
     };
 
+export type RecordedToolApproval<Input, Output, Failure, Target> =
+  RecordedApprovalShape<Input, Output, Failure, Target> &
+    DecidingDeclaration<Input, (input: Input) => CallClass>;
+
+const classDeclarationOf = <Input>(
+  declared: DecidingDeclaration<Input, (input: Input) => CallClass>,
+  isInput: (value: unknown) => value is Input
+): DecidingDeclaration<Input, InputCallClass<Input>> => {
+  if (declared.callClass !== "Read") {
+    const { callClass, callClassOfInput, decidingValues } = declared;
+    return {
+      callClass,
+      decidingValues,
+      ...(callClassOfInput === undefined
+        ? {}
+        : { callClassOfInput: { isInput, of: callClassOfInput } }),
+    };
+  }
+  return declared.callClassOfInput === undefined
+    ? { callClass: declared.callClass }
+    : {
+        callClass: declared.callClass,
+        decidingValues: declared.decidingValues,
+        callClassOfInput: { isInput, of: declared.callClassOfInput },
+      };
+};
+
 export const approvalOf = <
   Input extends JSONValue,
   Output extends JSONValue,
@@ -65,7 +97,12 @@ export const approvalOf = <
 ): ToolApproval<Input> => {
   const isInput = Schema.is(definition.inputSchema);
   if (definition.approvalSummary === undefined) {
-    return { callClass: definition.callClass };
+    return definition.callClass === "Read"
+      ? { callClass: definition.callClass }
+      : {
+          callClass: definition.callClass,
+          decidingValues: definition.decidingValues,
+        };
   }
   const { resolve, approvalSummary, actionSummary, targetState } = definition;
   const summaryOf = (textOf: (target: Target) => string) => ({
@@ -73,12 +110,7 @@ export const approvalOf = <
     of: (input: Input) => resolve(input).pipe(Effect.map(textOf)),
   });
   return {
-    callClass: definition.callClass,
-    ...(definition.callClassOfInput === undefined
-      ? {}
-      : {
-          callClassOfInput: { isInput, of: definition.callClassOfInput },
-        }),
+    ...classDeclarationOf(definition, isInput),
     approvalSummary: summaryOf(approvalSummary),
     ...(actionSummary === undefined
       ? {}

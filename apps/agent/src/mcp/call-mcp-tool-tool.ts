@@ -22,6 +22,7 @@ import {
 import type { FailedOutcome } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { mcpDecidingValues } from "./mcp-deciding-values.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
@@ -212,6 +213,10 @@ export const callMcpToolTool = (
       chosenInputOf: (input) => chosenCallOrRefusal(services, input),
       actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
+      decidingValues: (input) =>
+        chosenCallOrRefusal(services, input).pipe(
+          Effect.map((call) => mcpDecidingValues(services, call))
+        ),
       approvalSummary: (call) => approvalSummaryOf(services, call),
       targetLabel: ({ connection }) =>
         mcpTargetLabelOf(services.catalog, connection),

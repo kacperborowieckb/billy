@@ -128,6 +128,10 @@ The gate is one function of code. It decides each call from the call class of th
 
 Code can say where one deciding value of a call came from: `OwnerWords` or `Outside` (`approval/value-source.ts`, spec [#667](https://github.com/kacperborowieckb/billy/issues/667)). The gate does not use it yet.
 
+- Each tool that can change something declares the deciding values of an input (`approval/deciding-values.ts`), and the type makes the declaration required. A tool that stores or sends no value of its input, such as `make_proposal` or `learn_style`, declares none.
+- Before the gate decides, code takes the source of each deciding value of a call that is not `Read` and writes it to the Trace, with the argument name and the role of the value. It changes no decision, and a failure to take it only writes a warning. The Trace skeleton shows the same, with `unknown` for an argument that the service does not declare.
+- A call of a service has no stored record to name, so its id arguments and its target argument are `Outside`. So is each argument that holds an address, a link, or a phone number and is not a Bounded value.
+
 - A value is `OwnerWords` only when one of these is true, and else `Outside`. With no Owner words, each value is `Outside`.
   - An argument that is a Bounded value, or a text that the text match of Routines finds in the Owner words. A Tracker value and a Routine label follow the [Routine match](routines.md#owner-words).
   - A target or a recipient whose stored record has a label that stands whole in the Owner words.

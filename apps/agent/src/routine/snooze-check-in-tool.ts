@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
@@ -15,6 +16,7 @@ import {
   PeriodSchema,
   periodText,
 } from "./routine-period.ts";
+import { routineRecordsOf } from "./routine-records.ts";
 import { snoozeCheckInToolName } from "./routine-tool-names.ts";
 import type { Routines } from "./routines.ts";
 
@@ -86,6 +88,13 @@ export const snoozeCheckInTool = ({
     callClass: "Undoable",
     change: changing("change to a Schedule"),
     resolve: (input: SnoozeCheckInCall) => Effect.succeed(input),
+    decidingValues: ({ routineId, snooze }) =>
+      routineRecordsOf(routines).pipe(
+        Effect.map((records) => [
+          ...targetArguments("routineId", [routineId], records),
+          ...valueArgument("snooze", SnoozeCheckInInput.fields.snooze, snooze),
+        ])
+      ),
     approvalSummary: snoozeLineOf,
     targetLabel: ({ routineName }) => ({
       ran: `change to the check-in of ${targetTitle(routineName)}`,

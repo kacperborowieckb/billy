@@ -1,8 +1,14 @@
 import { Effect, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
+import {
+  targetArguments,
+  textArgument,
+  valueArgument,
+} from "../approval/deciding-values.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { noteRecordsOf } from "../notes/note-records.ts";
 import { noteText } from "../notes/note-summary.ts";
 import type { Note, Notes } from "../notes/notes.ts";
 import { textForModel } from "../notes/recalled-note.ts";
@@ -229,6 +235,15 @@ export const muteProactiveMessageTool = (
       callClassOfInput: ({ action }) =>
         action === "list" ? "Lasting" : "Undoable",
       resolve: resolveMute,
+      decidingValues: ({ action, scope, openLoopIds = [], kind }) =>
+        noteRecordsOf(notes).pipe(
+          Effect.map((records) => [
+            ...valueArgument("action", MuteInput.fields.action, action),
+            ...valueArgument("scope", MuteInput.fields.scope, scope),
+            ...targetArguments("openLoopIds", openLoopIds, records),
+            ...textArgument("kind", kind),
+          ])
+        ),
       targetLabel: muteTargetLabelOf,
       approvalSummary: (request) =>
         muteLineOf(request, ({ targets }) => targets.kinds.map(allOfKindText)),

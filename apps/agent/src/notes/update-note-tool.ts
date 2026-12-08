@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { countOf, quoted } from "../approval/approval-summary.ts";
+import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -8,6 +9,7 @@ import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf, noteDoesNotExistReasonForOwner } from "./known-notes.ts";
 import { noteIdListSchema } from "./note-id-list-schema.ts";
+import { noteRecordsOf } from "./note-records.ts";
 import { noteListText, noteText, openLoopText } from "./note-summary.ts";
 import { noteTargetState } from "./note-target-state.ts";
 import {
@@ -16,7 +18,11 @@ import {
   unknownEditedNoteMessage,
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
-import { OpenLoopInputSchema, openLoopRequestOf } from "./open-loop-input.ts";
+import {
+  openLoopArguments,
+  OpenLoopInputSchema,
+  openLoopRequestOf,
+} from "./open-loop-input.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
 
 export const updateNoteToolName = "update_note";
@@ -141,6 +147,22 @@ export const updateNoteTool = (
       recordsOf: ({ noteId, openLoop }) =>
         openLoop === undefined ? [] : [openLoopRecordKey(noteId)],
       resolve: resolveUpdate({ notes, ownerTimeZone }),
+      decidingValues: ({
+        noteId,
+        text,
+        linkedNoteIds = [],
+        unlinkedNoteIds = [],
+        openLoop,
+      }) =>
+        noteRecordsOf(notes).pipe(
+          Effect.map((records) => [
+            ...targetArguments("noteId", [noteId], records),
+            ...textArgument("text", text),
+            ...targetArguments("linkedNoteIds", linkedNoteIds, records),
+            ...targetArguments("unlinkedNoteIds", unlinkedNoteIds, records),
+            ...openLoopArguments(openLoop),
+          ])
+        ),
       targetState: ({ knownNotes }) =>
         knownNotes
           .toSorted((first, second) =>

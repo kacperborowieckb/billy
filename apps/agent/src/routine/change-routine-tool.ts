@@ -28,6 +28,7 @@ import {
   routineCardOf,
   routineCodeCardOf,
 } from "./routine-card.ts";
+import { routineDecidingValues } from "./routine-deciding-values.ts";
 import { replacesEveryWrittenLabel } from "./routine-labels.ts";
 import { entryValuesFoundIn, ownerWordsRuleOf } from "./routine-owner-words.ts";
 import { listedRoutineOf, routineLabelOf } from "./routine-presentation.ts";
@@ -263,6 +264,7 @@ export const changeRoutineTool = (
       callClass: "Undoable",
       change: changeOfCall,
       resolve,
+      decidingValues: routineDecidingValues(services, resolve),
       approvalSummary: routineCallSummary,
       targetState: routineTargetState,
       targetLabel: routineTargetLabelOf,

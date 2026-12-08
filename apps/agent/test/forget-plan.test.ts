@@ -484,6 +484,9 @@ describe("the Forget Plan", () => {
     const previewTool = forgetPreviewTool({
       forgetPlans: { preview: () => Effect.die("not run") },
       inOwnerMessageTurn: true,
+      notes: undefined as never,
+      profile: undefined as never,
+      routines: undefined as never,
       eventId: "event",
       progress: {} as never,
       redactor: {} as never,

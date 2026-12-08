@@ -312,10 +312,20 @@ const burstEventIdsOf = ([first, ...rest]: Burst): readonly [
 
 const forgetToolOf = (
   { answeredBurst, eventId }: MainConversationScope,
-  { forgetPlans, progress, redactor }: OwnerMessageToolServices
+  {
+    forgetPlans,
+    notes,
+    profile,
+    routines,
+    progress,
+    redactor,
+  }: OwnerMessageToolServices
 ) => ({
   [forgetPreviewToolName]: forgetPreviewTool({
     forgetPlans,
+    notes,
+    profile,
+    routines,
     inOwnerMessageTurn: Option.exists(
       answeredBurst,
       (burst) => trustLevelOfBurst(burst) === "owner"

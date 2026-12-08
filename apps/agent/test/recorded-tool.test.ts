@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { runToolEffect, ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import {
@@ -69,6 +70,7 @@ const inRecordedTool = async <A>(
               {
                 name: "keep_word",
                 callClass: "Undoable",
+                decidingValues: noDecidingValues,
                 change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
@@ -217,6 +219,7 @@ describe("Recorded tool", () => {
               {
                 name: captureNoteToolName,
                 callClass: "Undoable",
+                decidingValues: noDecidingValues,
                 change: changing("change to a Note"),
                 resolve: Effect.succeed,
                 approvalSummary: ({ word }) => `Keep the word "${word}"`,
@@ -314,6 +317,7 @@ const lostRecordToolOf = (
     {
       name: "write_outside",
       callClass: "Undoable",
+      decidingValues: noDecidingValues,
       change: changing("change to a Note"),
       resolve: Effect.succeed,
       approvalSummary: ({ word }) => `Write "${word}"`,

@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
+import { textArgument, valueArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   instantOfLocalDueTime,
@@ -76,3 +77,17 @@ export const openLoopRequestOf = Effect.fnUntraced(function* openLoopRequestOf(
   }
   return { kind, dueAt: dueAt.value } satisfies OpenLoopRequest;
 });
+
+export const openLoopArguments = (
+  openLoop: typeof OpenLoopInputSchema.Type | undefined
+) =>
+  openLoop === undefined
+    ? []
+    : [
+        ...textArgument("openLoop.kind", openLoop.kind),
+        ...valueArgument(
+          "openLoop.localDueTime",
+          LocalDueTimeSchema,
+          openLoop.localDueTime
+        ),
+      ];

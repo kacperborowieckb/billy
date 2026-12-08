@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -16,6 +17,10 @@ import {
 } from "./active-schedule.ts";
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
+import {
+  scheduleActionArguments,
+  scheduleDueArguments,
+} from "./schedule-deciding-values.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
 import { sameScheduleFields } from "./schedule-edits.ts";
 import {
@@ -23,6 +28,7 @@ import {
   listedScheduleOf,
   scheduleOf,
 } from "./schedule-presentation.ts";
+import { scheduleRecordsOf } from "./schedule-records.ts";
 import { requireRoomForScheduledTask } from "./schedule-room.ts";
 import {
   scheduleActionText,
@@ -157,6 +163,14 @@ export const changeScheduleTool = (
       storesStandingInstruction: ({ action }) =>
         action?._tag === "RunPrompt" ? { texts: [action.prompt] } : undefined,
       resolve: resolveChange(services),
+      decidingValues: ({ scheduleId, action, localDueTime, repeat }) =>
+        scheduleRecordsOf(schedules).pipe(
+          Effect.map((records) => [
+            ...targetArguments("scheduleId", [scheduleId], records),
+            ...scheduleActionArguments(action),
+            ...scheduleDueArguments({ localDueTime, repeat }),
+          ])
+        ),
       targetState: ({ schedule }) => scheduleTargetState(schedule),
       targetLabel: ({ schedule, action, due, timeZone }) => {
         const labelOf = (

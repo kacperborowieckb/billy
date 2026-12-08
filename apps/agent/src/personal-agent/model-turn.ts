@@ -5,6 +5,7 @@ import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
@@ -115,6 +116,7 @@ export const runModelTurn = <Failure, Requirements>({
     );
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
+    const valueSourceLog = makeValueSourceLog();
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);
     const deniedCall = yield* deniedCallRecorder(
       ownerId,
@@ -132,6 +134,7 @@ export const runModelTurn = <Failure, Requirements>({
         trust,
         ranWithoutTap,
         deniedCall,
+        valueSourceLog,
         stepLimit: stepsLeft,
         deadlineAtMillis: startedAt + behavior.turnTimeLimitMillis,
       },
@@ -183,6 +186,7 @@ export const runModelTurn = <Failure, Requirements>({
       rejectedStubReplies: decided.rejectedStubReplies,
       trustLevelChange: Option.getOrUndefined(trust.change()),
       reviews: callReview.records(),
+      valueSourceLog,
     };
     const recordTrace = (delivered: boolean) =>
       traces.recordModelTurn({

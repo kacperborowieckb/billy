@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
+import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
@@ -111,6 +112,7 @@ const keepWordTool = (description: string) =>
     description,
     inputSchema: z.object({ word: z.string() }),
     callClass: "Lasting",
+    decidingValues: noDecidingValues,
     changeOf: () =>
       fakeTool.namesItsChange ? changing("new Note") : undefined,
     approvalSummary: {

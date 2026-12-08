@@ -1,5 +1,6 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
+import { targetArguments } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -30,6 +31,8 @@ export const forgetExecuteTool = ({
     inputSchema: ForgetExecuteInput,
     callClass: "AlwaysAsk",
     ownerTap: "BeforeEveryRun",
+    decidingValues: ({ forgetId }) =>
+      Effect.succeed(targetArguments("forgetId", [forgetId], [])),
     failureMessage: forgetNotRunMessage,
     work: ({ forgetId, planHash }, { toolCallId, ownerApproval }) =>
       ownerApproval === undefined
