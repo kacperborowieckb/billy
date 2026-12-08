@@ -6,7 +6,7 @@ import type { ExtractionInput } from "./file-extractor.ts";
 
 export const voiceModelId = "@cf/openai/whisper-large-v3-turbo";
 
-const usdPerAudioMinute = 0.00051;
+const usdPerAudioMinute = 0.000513;
 
 const secondsPerMinute = 60;
 

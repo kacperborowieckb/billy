@@ -128,7 +128,7 @@ describe("a recording from Telegram", () => {
         ownerId,
         "SELECT cost_usd FROM model_usage WHERE task = 'file_extract'"
       )
-    ).toEqual([{ cost_usd: 0.00051 }]);
+    ).toEqual([{ cost_usd: 0.000513 }]);
     expect(await rowsOf(ownerId, "SELECT * FROM file_text_reads")).toHaveLength(
       1
     );
