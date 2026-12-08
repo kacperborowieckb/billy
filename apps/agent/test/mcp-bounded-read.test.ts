@@ -240,7 +240,7 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
         "list_events",
         expect.any(String),
         calendarId,
-        "read",
+        "Read",
       ],
     });
     const deniedPoints = fakeMetrics.frictionDataPoints.filter(
@@ -256,7 +256,7 @@ describe("a read with only Bounded values", multiTurnTimeout, () => {
           "list_events",
           expect.any(String),
           calendarId,
-          "read",
+          "Read",
         ],
       },
     ]);

@@ -38,7 +38,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 | Tracing | A replayable Trace for every Turn. | MVP |
 | Evals | Eval Cases for full Turn sequences, run as pass^k. | MVP |
 | Helpers | Durable workflows for long work. | Later |
-| Approval | Risk Class, Trust Level, the gate, Auto-review of `change` calls ([0039](../decisions/archive/0039-auto-review.md)), Pending Approvals, and Owner approval in the Channel. | MVP |
+| Approval | Call class, Trust Level, the gate, Auto-review of changes ([0039](../decisions/archive/0039-auto-review.md)), Pending Approvals, and Owner approval in the Channel. | MVP |
 | Integrations | MCP Connections: the MCP Hub, the MCP Catalog, and OAuth tokens per Owner. | MVP |
 | Routines | Repeated personal work: Routines, Trackers, Metrics (typed queries that code runs), Check-ins, and coaching signals in the Personal Agent ([0094](../decisions/0094-routines-trackers-and-coaching.md)). | MVP |
 | Onboarding | The first conversation: goals and habits, daily rhythm, connected services, and the Identity Preset. | MVP |

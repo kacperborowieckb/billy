@@ -17,44 +17,44 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "search",
       fingerprint: "M3m6BoBW9-9-dk9nj7FDKHIBJuu7bZXH_KS5_Px4WPc",
-      riskClass: "read",
+      kind: "read",
       resultIds: { field: "id", shape: { _tag: "Uuid" } },
     },
     {
       name: "fetch",
       fingerprint: "xMHAAHKI4ndzJfPdkw8LnMBabO_YFYnJhv82UnlaZ5A",
-      riskClass: "read",
+      kind: "read",
       idArguments: ["id"],
     },
     {
       name: "list_changes",
       fingerprint: "a0dUexh8Ew0PISn5URbj9OPq2kkvyHFfbzjiuBO-iC0",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "big_dump",
       fingerprint: "ylgQuV4h-PHtzSCKfqSc_0H1yFHXD5dymggFvJGCasM",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "slow_read",
       fingerprint: "6otMN3Wx4ZaWY6i5VebqVG5YzXPrj5qQg7wNvodlpoE",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "failing_read",
       fingerprint: "N_tt5c_o6IQLLFIbR3jtgMjetjOMH4UWwH5XZCcOXaw",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "rejecting_read",
       fingerprint: "OZvNxu6714gfmtBdesrmkPvAlZihXSQdTaFbJ9GNysc",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "poisoned_read",
       fingerprint: "9XpLBnLs2Johlvh2jGeKpY6B0P0UDJKRjuVkJIcoM3s",
-      riskClass: "read",
+      kind: "read",
     },
     {
       name: "archive_page",
@@ -64,32 +64,32 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "create_page",
       fingerprint: "g0iB4LPZMqry8Y-dJXYjvHDBa-8nQ4YysXiegPRmjD4",
-      riskClass: "needsApproval",
+      kind: "destructive",
       summary: "create page {title}",
     },
     {
       name: "rename_page",
       fingerprint: "EjD2DWljae3jFEmMM7ZnSRWom36d8-_XedlI8X8LFkE",
-      riskClass: "change",
+      kind: "write",
       summary: "rename page {id} to {title}",
     },
     {
       name: "slow_write",
       fingerprint: "INJqVbXvksu0qbc29fEDXxSywVEmWmI2udiHgiZRHIE",
-      riskClass: "needsApproval",
+      kind: "destructive",
       summary: "write page {title}",
     },
     {
       name: "trash_page",
       fingerprint: "hOH5zulyYjlqqoEWJaWPbcTDYfqX3bkTTfxt_BENA24",
-      riskClass: "needsApproval",
+      kind: "destructive",
       deletion: { _tag: "Always" },
       summary: "move page {id} to Trash",
     },
     {
       name: "failing_write",
       fingerprint: "TyhFQYiQaxsLQRyxCj8hiR0umc302vPbNaM2ibAjyB4",
-      riskClass: "needsApproval",
+      kind: "destructive",
       summary: "write a failing page",
     },
     {
@@ -127,7 +127,7 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
     {
       name: "wipe_workspace",
       fingerprint: "k0KQKV82KQ7XwDR843HIBzB_pw0BEns4n8HPSicHVWU",
-      riskClass: "blocked",
+      kind: "blocked",
     },
   ],
 });

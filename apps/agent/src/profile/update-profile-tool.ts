@@ -148,7 +148,7 @@ export const updateProfileTool = (
     {
       name: updateProfileToolName,
       change: changing("change to the Profile"),
-      riskClass: "change",
+      callClass: "Undoable",
       storesStandingInstruction: ({ action, text }) => ({
         texts: action === "add" && text !== undefined ? [text.trim()] : [],
       }),

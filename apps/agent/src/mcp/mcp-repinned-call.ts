@@ -6,7 +6,7 @@ import {
   mcpCallFingerprintOf,
 } from "./mcp-tool-fingerprint.ts";
 import { keepsMcpToolMeaning } from "./mcp-tool-meaning.ts";
-import { mcpCallRiskClass, mcpCopyOf } from "./mcp-tool-services.ts";
+import { mcpCallKind, mcpCopyOf } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
 export interface RepinnableCall {
@@ -48,8 +48,7 @@ const repinnedFingerprintOf = Effect.fnUntraced(function* repinnedFingerprintOf(
       )
     ),
   };
-  return mcpCallRiskClass(liveServices, input) ===
-    mcpCallRiskClass(services, input)
+  return mcpCallKind(liveServices, input) === mcpCallKind(services, input)
     ? mcpCallFingerprintOf(live)
     : undefined;
 });

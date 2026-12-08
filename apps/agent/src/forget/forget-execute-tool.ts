@@ -28,7 +28,8 @@ export const forgetExecuteTool = ({
     description:
       "Runs an approved Forget Plan. Only the Owner's tap on the button of the plan runs it. The model never calls it.",
     inputSchema: ForgetExecuteInput,
-    riskClass: "read",
+    callClass: "AlwaysAsk",
+    ownerTap: "BeforeEveryRun",
     failureMessage: forgetNotRunMessage,
     work: ({ forgetId, planHash }, { toolCallId, ownerApproval }) =>
       ownerApproval === undefined

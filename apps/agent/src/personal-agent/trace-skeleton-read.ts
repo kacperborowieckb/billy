@@ -115,7 +115,9 @@ const journalFactsOf = Effect.fnUntraced(function* journalFactsOf(
             connection?.toolNames.has(record.tool) === true
               ? record.tool
               : "unknown",
-          riskClass: record.riskClass,
+          ...(record.callClass === undefined
+            ? {}
+            : { callClass: record.callClass }),
           status: record.status,
         },
       ];

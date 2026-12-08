@@ -221,7 +221,7 @@ export const setScheduleTool = (
     {
       name: setScheduleToolName,
       change: changing("new Schedule"),
-      riskClass: "change",
+      callClass: "Undoable",
       resolve: resolveSet(services, eventId),
       targetLabel: ({
         action,

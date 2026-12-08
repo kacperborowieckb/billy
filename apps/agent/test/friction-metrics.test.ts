@@ -41,7 +41,7 @@ const agentOf = (ownerId: string) =>
 
 const metricPoints = () =>
   fakeMetrics.frictionDataPoints.map(({ indexes, blobs = [] }) => {
-    const [kind, result, path, tool, eventId, connection, riskClass] = blobs;
+    const [kind, result, path, tool, eventId, connection, callClass] = blobs;
     return {
       ownerId: indexes?.[0],
       kind,
@@ -50,7 +50,7 @@ const metricPoints = () =>
       tool,
       eventId,
       connection,
-      riskClass,
+      callClass,
     };
   });
 
@@ -125,7 +125,7 @@ describe(
   "Operator metric of a call that ran with no tap",
   manyTurnsTimeout,
   () => {
-    it("records the Risk Class path for each call of an owner Turn, with no argument and no result", async () => {
+    it("records the call class path for each call of an owner Turn, with no argument and no result", async () => {
       const ownerId = await ownerInWarsaw(9901);
       scriptModel([searchCall, scheduledTaskCall, { say: "PRIVATE-REPLY" }]);
 
@@ -137,15 +137,15 @@ describe(
       const points = await waitForPoints("untapped_call", 2);
       expect(points).toEqual(
         [
-          { tool: searchNotesToolName, riskClass: "read" },
-          { tool: setScheduleToolName, riskClass: "change" },
-        ].map(({ tool, riskClass }) => ({
+          { tool: searchNotesToolName, callClass: "Read" },
+          { tool: setScheduleToolName, callClass: "Undoable" },
+        ].map(({ tool, callClass }) => ({
           ownerId,
           kind: "untapped_call",
           result: "ran",
-          path: "risk_class",
+          path: "call_class",
           tool,
-          riskClass,
+          callClass,
           connection: "",
           eventId: points[0]?.eventId,
         }))
@@ -184,7 +184,11 @@ describe(
       await waitForSends(1);
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        { path: "auto_review", tool: setScheduleToolName, riskClass: "change" },
+        {
+          path: "auto_review",
+          tool: setScheduleToolName,
+          callClass: "Undoable",
+        },
       ]);
     });
 
@@ -245,7 +249,11 @@ describe(
       await waitForSends(1);
 
       expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        { path: "code_input", tool: setScheduleToolName, riskClass: "change" },
+        {
+          path: "code_input",
+          tool: setScheduleToolName,
+          callClass: "Undoable",
+        },
       ]);
     });
   }
@@ -280,7 +288,7 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
         path: "expiry",
         tool: "create_page",
         connection: testMcpCatalogId,
-        riskClass: "needsApproval",
+        callClass: "Lasting",
       },
     ]);
   });
@@ -329,13 +337,13 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
           path: "button",
           tool: "update_profile",
           connection: "",
-          riskClass: "change",
+          callClass: "Undoable",
         },
       ]);
     }
   );
 
-  it("records one answer with each tool and the highest Risk Class of a rejected Proposal", async () => {
+  it("records one answer with each tool and the highest call class of a rejected Proposal", async () => {
     const ownerId = await ownerWithConnection(9916);
     scriptModel([
       offerOf(
@@ -376,7 +384,7 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
         result: "rejected",
         tool: "rename_page,create_page",
         connection: testMcpCatalogId,
-        riskClass: "needsApproval",
+        callClass: "Lasting",
       },
     ]);
   });

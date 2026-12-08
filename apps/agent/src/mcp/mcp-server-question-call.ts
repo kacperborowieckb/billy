@@ -1,7 +1,7 @@
 import { DateTime, Duration, Effect } from "effect";
 
+import type { CallClass } from "../approval/call-class.ts";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { QuestionTurn } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/tool-call.ts";
@@ -54,7 +54,7 @@ export interface AskedCall {
   readonly outcome: InputRequiredOutcome;
   readonly expectedFingerprint: string;
   readonly ownerApproval: OwnerApproval | undefined;
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly questionTurn: QuestionTurn;
   readonly round: number;
 }
@@ -120,7 +120,7 @@ export const askOwner = Effect.fnUntraced(function* askOwner(
     summary: questionSummaryOf(services, asked),
     expectedFingerprint: asked.expectedFingerprint,
     ...(ownerSummary === undefined ? {} : { ownerSummary }),
-    riskClass: asked.riskClass,
+    callClass: asked.callClass,
     trustLevel: asked.questionTurn.trustLevel,
     expiresAt: DateTime.addDuration(
       now,

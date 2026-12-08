@@ -373,7 +373,7 @@ describe("An answer to a Server Question", { timeout: 30_000 }, () => {
         "search",
         expect.any(String),
         testMcpCatalogId,
-        "read",
+        "Read",
       ],
     ]);
   });

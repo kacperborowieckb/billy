@@ -32,7 +32,7 @@ describe("a Journal Entry that an allow rule left", () => {
       eventId: "turn-event",
       catalogId: "notion",
       tool: "notion-create-pages",
-      riskClass: "needsApproval",
+      callClass: "Lasting",
       status: "done",
     },
     {

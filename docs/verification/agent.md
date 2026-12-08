@@ -63,11 +63,11 @@
 - `test/unit/storage-manifest-problems.test.ts` proves each rule on small manifests: no entry, no store, Owner content with no treatment, `content: none` with no reason, a `keep` with no reason, a `cancel` with no row ending, an external store that is not kept, and a duplicate entry.
 - `control/hub-key-prefixes.test.ts` fails for a literal key prefix in `src/mcp` (also one that a helper builds) instead of a prefix of `hubKeyPrefixes`, and for a prefix of `hubKeyPrefixes` that no code in `src/mcp` uses.
 - `test/unit/journal-field-marks.test.ts` fails for a string field of a Journal record that is not marked as an id, a code, a time, or content.
-- `test/forget-plan.test.ts` proves the Forget Plan: the expansion and the reference scan with the records of the preview Turn skipped, the caps of 50 Notes and 200 Turns, the Pending Approval of the kind `forget_plan` with its frozen hash and expiry of 10 minutes, the replacement of an open plan with the same Forget id, the tool in an Owner message Turn, its refusal in a forwarded message, its absence from a Scheduled Task and a Proactive Turn, the same tool set in the Turn after a tap, and the rules of the gate for the write class `forget_plan`.
+- `test/forget-plan.test.ts` proves the Forget Plan: the expansion and the reference scan with the records of the preview Turn skipped, the caps of 50 Notes and 200 Turns, the Pending Approval of the kind `forget_plan` with its frozen hash and expiry of 10 minutes, the replacement of an open plan with the same Forget id, the tool in an Owner message Turn, its refusal in a forwarded message, its absence from a Scheduled Task and a Proactive Turn, the same tool set in the Turn after a tap, and the call class `AlwaysAsk` and the Owner tap `InTheRun` of the tool.
 - `test/forget-executor.test.ts` proves the Forget executor through the Edge, the Durable Object, the scripted model, and the fake Telegram API: after a tap no table that the test reads holds a forgotten id or the text of a forgotten item (it keeps a Note that was not picked and skips the Tombstone), the search tool finds nothing and the index files hold no token "falcon", the Tombstone and the reply exist, the guard and the plan are gone, a new preview replaces the tap when the scope grew, an open Approval is cancelled and redacted, a Journal Entry keeps its kind, ids, and times, and a step outside the Personal Agent stays open, is retried when the alarm handler runs, and ends with `ForgetStepDone`.
 - `test/routines.test.ts` proves the Routine tracer bullet through the Edge, the Durable Object, the scripted model, and the fake Telegram API: a setup in an `owner` Turn writes the Routine, its Tracker, and its Check-in Schedule with a saved Receipt line and no Pending Approval, the next Owner Context Block lists it, an undo in words removes it, a setup in a forwarded Turn waits for a tap, a Check-in sends Done and Skip with no model call, a tap writes one `confirmed` entry and a code line with the streak and the week count, a second tap writes nothing, Quiet Hours hold it, a spent send Budget folds it, and a Forget of the Routine empties each Routine table and its Check-in Schedule.
 - `test/routine-logs.test.ts` proves logs and changes in words through the Edge, the Durable Object, the recorded tools, and the fake Telegram API: two entries of two Routines in one Turn, an unclear log that writes nothing and tells the model to ask one question, a backfill and a refused future day, a correction that keeps a revision and a delete that removes both, a forwarded log that writes only an `untrusted` draft that no query counts until a "Log this?" tap confirms it with the Trust Level kept, a new field and a unit change with new versions and a conversion when read, a pause and a hold that send no Check-in and a resume that sends again, the Manifest card of a forwarded setup that changes nothing before the tap, and a tap of a card of an older version that fails with its reason. The card is one line with [Start] [Details] [No], and [Details] sends the full manifest.
-- `test/routine-owner-words.test.ts` proves the trust paths of decision 0095 after an untrusted row in the history (a forward that kept a Note): the Owner's "help me read 20 minutes a day" sets up a Routine at once with its Receipt line and the Trust Level `owner` (its name is in the words), and an undo in words removes it; "help me track gym" gives an `owner` Routine whose label reaches the next Turn with no marker, and a field key that is not in the words makes the Routine `untrusted` and the undo list names it "a Routine"; a rename in the Owner's words of an `untrusted` habit whose only written label is its name makes it `owner`; a pause in the Owner's words runs at once with "Routine paused: Run, version 2", and an undo in words puts it back; "did gym today" and "ran 5k" log `confirmed` entries, and a value that is not in the words logs a `draft`; a forwarded "log 10 gym sessions" writes only a `draft`; a correction runs at once when its value is in the words and asks with a card when it is not; a setup after a tool of the same Turn read Untrusted Content asks with a card; after a tap the model gets the card status inside "(Card status that code wrote, not you: ...)" with the system prompt rule; a setup in the reply after a tap (no Owner Event, an `owner` run) asks with the card; and a coaching op that changes the level and the mutes in the Owner's words has one Receipt line, and one undo in words puts back both. `test/risk-class.test.ts` proves the gate decision of each Owner words rule, a `routine_change` call with no Owner words (also in an `owner` run), and the Owner words that a log gets. `test/unit/pending-approval-turn-trust.test.ts` proves which Turns keep Owner words, and `test/unit/owner-words.test.ts` proves how code finds each value type in the words.
+- `test/routine-owner-words.test.ts` proves the trust paths of decision 0095 after an untrusted row in the history (a forward that kept a Note): the Owner's "help me read 20 minutes a day" sets up a Routine at once with its Receipt line and the Trust Level `owner` (its name is in the words), and an undo in words removes it; "help me track gym" gives an `owner` Routine whose label reaches the next Turn with no marker, and a field key that is not in the words makes the Routine `untrusted` and the undo list names it "a Routine"; a rename in the Owner's words of an `untrusted` habit whose only written label is its name makes it `owner`; a pause in the Owner's words runs at once with "Routine paused: Run, version 2", and an undo in words puts it back; "did gym today" and "ran 5k" log `confirmed` entries, and a value that is not in the words logs a `draft`; a forwarded "log 10 gym sessions" writes only a `draft`; a correction runs at once when its value is in the words and asks with a card when it is not; a setup after a tool of the same Turn read Untrusted Content asks with a card; after a tap the model gets the card status inside "(Card status that code wrote, not you: ...)" with the system prompt rule; a setup in the reply after a tap (no Owner Event, an `owner` run) asks with the card; and a coaching op that changes the level and the mutes in the Owner's words has one Receipt line, and one undo in words puts back both. `test/tool-gate.test.ts` proves the gate decision of each Owner words rule, a Routine change with no Owner words (also in an `owner` run), and the Owner words that a log gets. `test/unit/pending-approval-turn-trust.test.ts` proves which Turns keep Owner words, and `test/unit/owner-words.test.ts` proves how code finds each value type in the words.
 - `test/unit/routine-fields.test.ts` proves the value checks of each field type, unit conversion, field changes, the 04:00 rule (also on the days the clocks change), and the paused and held days.
 - `test/undo-service-change.test.ts` proves the undo of a write of a connected service through the Edge, the Durable Objects, the fake MCP server, and the scripted model: the inverse call uses the id of the result and not the id of the input, an approved call can be undone, an inverse that deletes an item runs with no Approval, an error of the service and a changed inverse tool change nothing, a result with no id gives no call, a mapping that does not fit the pinned definitions fails the catalog check, and each pinned definition has the fingerprint of its pin. `pnpm control mcp-flow` shows on the local Worker that "undo that" after an added calendar event sends `delete_event` with the id of the create result. The fake calendar server keeps no events, so it does not show a removed event.
 - `test/undo-buttons.test.ts` proves the Undo buttons of Receipt lines through the Edge, the Durable Object, the device socket, the scripted model, and the fake Telegram API: a tap puts back only its change and edits the Telegram message and the app copy, a second tap says that it is already undone, a tap in the app undoes the other line, and a tap on a Schedule that changed after changes nothing. `test/channel-contract.test.ts` proves `editUndoMessage` on both adapters. Control CLI proof: `pnpm control request --message "zone: Europe/Warsaw" --message "remind in two steps: Pay Ana; Call Bo" --forward "Please pay the invoice" --review refuse --review refuse --choice Undo --contains "Done:"` presses Undo and prints the edited message with the line "Undone:".
@@ -87,7 +87,7 @@
 
 Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 0094](../decisions/0094-routines-trackers-and-coaching.md). The Routine tests above prove the parts that are built. Each later ticket of [#187](https://github.com/kacperborowieckb/billy/issues/187) adds the checks of its part:
 
-- Trust laundering: recorded-tool tests for a forwarded message, a tool result, and an `untrusted` Turn on each path (log, setup, change, suggestion), and the write class `routine_change`.
+- Trust laundering: recorded-tool tests for a forwarded message, a tool result, and an `untrusted` Turn on each path (log, setup, change, suggestion), and the Routine change rule.
 - Measurement semantics: durable behavior tests for time zones with a DST change, the 04:00 rule, late and double taps, units, target dates, day states, and Tracker versions.
 - Check-ins: no model call, the proactive gate, and the conditions (built: `test/check-ins.test.ts`).
 - Forget: each new table in the storage manifest, and a Forget test of a Routine with all its rows.
@@ -142,7 +142,7 @@ Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 00
   - The Your devices page lists the Devices of the Owner of a Telegram login, with a Revoke button each, and no Device of another Owner. A POST revokes a lost phone, closes its socket, and uses up the login: a second POST with the same login answers 403 and revokes nothing. A Device of another Owner answers 404. A login of a Telegram user who is not an Owner answers 403. An app token for `/app/your-devices` works in place of a login.
   - `forgetDevicesAndCloseSockets` deletes every Device of the Owner, sends `DeviceRevoked` to each open socket, and the next connects answer 401.
   - A `show_devices` call in a Telegram Turn sends a "Your devices" `login_url` button to `/app/your-devices` after the reply.
-- `test/risk-class.test.ts` checks that `show_devices` has the Risk Class `read`.
+- `test/tool-gate.test.ts` checks that `show_devices` has the call class `Read`.
 - Control CLI proof: with a local Worker (`pnpm control dev`), an Owner, and a paired Device with an open socket, `pnpm control device list --owner <ownerId>` prints the Device, and `pnpm control device revoke --owner <ownerId> --device <deviceId>` prints the revoke; the socket gets `DeviceRevoked` and closes with 4403, and the next connect answers 401.
 - Manual check on an iPhone ([mobile guide](mobile.md#look-at-it)): revoke from another Device, from the Your devices page, and with `device revoke` each brings the app back to Connect to Billy, and the chat history is gone after the next pairing.
 
@@ -345,11 +345,11 @@ A `denied_call` data point is written for each call that the gate denied, when t
 | `index1` | The Owner Id |
 | `blob1` | `denied_call` |
 | `blob2` | `denied` |
-| `blob3` | Why: `blocked_tool` (a tool of the Risk Class `blocked`), `owner_turn_only` (a tool that works only in an Owner message Turn is called in another Turn), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), `operator_secret` (the input holds a secret of the Operator), or `outside_instruction` (an `untrusted` run stores a Standing Instruction whose text is not in the Owner words) |
+| `blob3` | Why: `blocked_tool` (a tool of the call class `Blocked`), `owner_turn_only` (a tool that works only in an Owner message Turn is called in another Turn), `other_connection` (an `untrusted` run sends data to a destination that is not a Source Connection, with no Owner to ask), `review_refused` (the reviewer refused the change), `review_asked_without_owner` (the reviewer would ask the Owner, and the run cannot), `review_stopped` (the reviewer refused several calls, so code runs no more changes), `change_limit` (the limit of unasked changes), `operator_secret` (the input holds a secret of the Operator), or `outside_instruction` (an `untrusted` run stores a Standing Instruction whose text is not in the Owner words) |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool when the catalog entry of the Connection lists that tool, else `call_mcp_tool` |
 | `blob5` | The Event id of the Turn |
 | `blob6` | The catalog id of the MCP Connection when it is in the catalog, else empty |
-| `blob7` | The Risk Class |
+| `blob7` | The call class |
 
 A denied call never ran, so code did not check its names. Model text could hold anything in the tool name or the Connection of the input. So code writes a name only when the in-memory catalog holds it. The check reads no storage, so it cannot delay the denial.
 
@@ -394,11 +394,11 @@ Three kinds of data points show how often the Owner taps, how often a call runs 
 | `index1` | The Owner Id |
 | `blob1` | `approval_answer` (one answer to a Pending Approval), `untapped_call` (one call of a Turn that finished with no tap), or `denied_call` (see [Denied calls](#denied-calls)) |
 | `blob2` | The result: `approved`, `rejected`, or `expired` for an answer, `ran` for a call that ran with no tap, `denied` for a denied call. A Decline of a Server Question and a Choice with no action are `rejected`. |
-| `blob3` | The path. For an answer: `button` (a tap) or `expiry`. For a denied call: the deny code (see [Denied calls](#denied-calls)). For a call that ran with no tap, why it ran: `risk_class` (its Risk Class: a `read` call, or a `change` call of an `owner` Turn), `auto_review` (the reviewer allowed it), `code_input` (a Side Session ran it with an input that code wrote, in each Trust Level), `marked_untrusted` (a call that only stores its work as `untrusted`, such as a new Note with no link), `undoable_change` (an undoable local change of an `untrusted` run, decision [0075](../decisions/archive/0075-write-classes.md)), `bounded_read` (a `read` call of an `untrusted` run to a Connection that is not a source, which sends only Bounded values, decision [0073](../decisions/archive/0073-bounded-read.md)), `follow_up` (a follow-up of an owner message Turn, which stores the fixed prompt and perhaps a Focus, decision [0077](../decisions/archive/0077-follow-up-focus.md)), or `owner_words` (a Routine change in the Owner's own words in a Turn that is `untrusted` only because of its history, decision [0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)) |
+| `blob3` | The path. For an answer: `button` (a tap) or `expiry`. For a denied call: the deny code (see [Denied calls](#denied-calls)). For a call that ran with no tap, why it ran: `call_class` (its call class: a `Read` call, or a change of an `owner` Turn), `auto_review` (the reviewer allowed it), `code_input` (a Side Session ran it with an input that code wrote, in each Trust Level), `marked_untrusted` (a call that only stores its work as `untrusted`, such as a new Note with no link), `undoable_change` (an undoable local change of an `untrusted` run, decision [0075](../decisions/archive/0075-write-classes.md)), `bounded_read` (a `read` call of an `untrusted` run to a Connection that is not a source, which sends only Bounded values, decision [0073](../decisions/archive/0073-bounded-read.md)), `follow_up` (a follow-up of an owner message Turn, which stores the fixed prompt and perhaps a Focus, decision [0077](../decisions/archive/0077-follow-up-focus.md)), or `owner_words` (a Routine change in the Owner's own words in a Turn that is `untrusted` only because of its history, decision [0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)) |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool. For a Proposal, each tool of the actions of the tapped Choice, joined with commas. For a Batch, each tool of its calls, joined with commas. For a rejection with no action, and for an expiry, each tool of each Choice. |
 | `blob5` | The Event id of the Turn, or of the press for an answer by button. For an expiry, the Event id of the Turn that asked. |
 | `blob6` | The catalog id of the MCP Connection, or empty. A Proposal can name several, joined with commas. |
-| `blob7` | The Risk Class (the highest one of the actions of a Proposal or a Batch). Empty for a Pending Approval from before this field. |
+| `blob7` | The call class (the highest one of the actions of a Proposal or a Batch). Empty for a Pending Approval from before this field. |
 | `double1` | Only for the answer to a gate Approval or a Batch: the number of its calls (1 for a single call). One answer is one point, so `doctor` counts one tap. |
 
 Code writes a point one time, after the answer, the expiry, or the call is stored. So readers sum `_sample_interval`, which is the count that Analytics Engine gives for sampled data, and do not count distinct values. A reset between that store and the write loses the point. A reset during an approved run does not: the recovery writes it.
@@ -529,7 +529,7 @@ Which project a test belongs to:
 
 - A `worker` test is for behavior that crosses the Edge, the Personal Agent, and storage: Owner isolation, the Approval and Trust Level gates, Delivery, recovery after a restart or a reset, alarms, and current migrations.
 - A migration test stays while its migration can still change. After the migration is deployed, its SQL is frozen, so the test gives no more signal and can be deleted. The tests of the migrations before 2026-12-01 were deleted on 2026-12-07.
-- Text and format rules, Risk Classes, and input variants are `unit` tests on the pure function. A table of inputs (`it.each`) runs in the `unit` project, not as a full Turn for each row.
+- Text and format rules, call classes, and input variants are `unit` tests on the pure function. A table of inputs (`it.each`) runs in the `unit` project, not as a full Turn for each row.
 - A new `worker` test file costs about 4 seconds of CPU before its first test (measured in #300: about 1.6 seconds to load about 650 modules in workerd, about 0.9 seconds of setup, the rest Vitest and Miniflare start).
 - So a behavior gets a new `describe` in the file of its area.
 - A new `worker` file is for a new area only.
@@ -801,7 +801,7 @@ What the tests prove now:
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
 - Capabilities in the system prompt (`test/capabilities.test.ts`): the system prompt of an Owner message Turn names every tool that the Turn gives the model (the test fails when a new tool is missing from the list), says to answer "what can you do" from the list and the tools and not from earlier replies, and says what the agent cannot do (open links, browse, send email).
-  - It states how an MCP call gets its Risk Class: the annotations, the Reviewed Profile, a changed pinned definition, and the marks.
+  - It states how an MCP call gets its tool kind: the annotations, the Reviewed Profile, a changed pinned definition, and the marks.
   - It states when each class runs.
   - It states the destination rule of an `untrusted` Turn, with the bounded read.
   - It states that a scheduled or proactive run proposes or refuses in place of a wait.
@@ -1049,8 +1049,8 @@ What the tests prove now:
   - Through the Durable Object with the scripted model, the reply Turn and the Scheduled Task Turn each have a test for a replied Turn, a model that fails, the step limit reached, the step limit already used after a reset (no model call, one failure notice), and a failed send.
   - A Proactive Turn that ends `Failed` sends no failure notice and completes its Schedule
   - the Brief tests (`test/default-brief.test.ts`) cover a model that fails and a send that Telegram refuses. The saved input of both kinds goes through the Redactor once, and the redaction tests of Scheduled Task prompts pass with no change.
-- Risk Class and the gate (`test/risk-class.test.ts`, `test/model-gateway.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md), [0039](../decisions/archive/0039-auto-review.md), [0040](../decisions/archive/0040-source-connections.md), and [0046](../decisions/archive/0046-annotation-risk-classes.md)):
-  - Each tool of three tool sets declares a Risk Class: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
+- Call class and the gate (`test/tool-gate.test.ts`, `test/model-gateway.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md), [0039](../decisions/archive/0039-auto-review.md), [0040](../decisions/archive/0040-source-connections.md), and [0046](../decisions/archive/0046-annotation-risk-classes.md)):
+  - Each tool of three tool sets has its expected call class in `test/call-class.test.ts`: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
   - These tools declare `read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
   - `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change (decision [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md)).
   - Every other tool is `change`.
@@ -1059,30 +1059,30 @@ What the tests prove now:
   - A write is a call that is not `read` and not `blocked` and that sends data outside.
   - In a Turn with no Owner present, a write never runs: the gate asks the Owner for it in a Turn that can propose, and denies it in every other case (decisions [0052](../decisions/archive/0052-proposals.md) and [0055](../decisions/archive/0055-auto-review-of-proposals.md), see [Proposals](#proposals)).
   - One more gate rule comes before the class. It applies in an `untrusted` Turn to a call that sends data to a Connection that is not a source. The gate asks the Owner for that call. A Turn that cannot ask the Owner denies it. A `blocked` call keeps its own denial (see [MCP Connections: a call to another Connection](#mcp-connections-a-call-to-another-connection)).
-  - Then the class decides. The gate runs a `read` call. It runs a `change` call in an `owner` Turn. In an `untrusted` Turn it runs an undoable local change (see [Undoable changes](#undoable-changes)) and sends each other `change` call to Auto-review (see the Auto-review bullet). It asks the Owner for a `needsApproval` call. It denies a `blocked` call.
-  - Four kinds of `change` call in an `untrusted` Turn get no blocking review.
+  - Then the class decides. The gate runs a `read` call. It runs a change in an `owner` Turn. In an `untrusted` Turn it runs an undoable local change (see [Undoable changes](#undoable-changes)) and sends each other change to Auto-review (see the Auto-review bullet). It asks the Owner for a call with the Owner tap `BeforeEveryRun`. It denies a `blocked` call.
+  - Four kinds of change in an `untrusted` Turn get no blocking review.
   - A tool that writes only from the Owner's own words runs (`learn_style`, decision [0076](../decisions/archive/0076-style-writer.md)).
   - A call whose tool marks its work untrusted runs (`capture_note` of a new Note with no links).
   - In a Turn that cannot ask the Owner, a tool with a code-written input runs with that input.
   - An undoable local change runs.
   - After Auto-review, `allow` runs the call. In a Turn that can ask the Owner, `ask` asks the Owner and `refuse` denies the call. A Turn that cannot ask denies the call for both answers.
-  - Through the Model Gateway with the scripted model, a `blocked` tool, and a `change` tool that its input raises to `blocked`, never run: the model gets an `execution-denied` tool result with the reason, the step records a failed tool call, and the stored step messages have no native approval parts.
+  - Through the Model Gateway with the scripted model, a `blocked` tool, and a `Lasting` tool that its input raises to `Blocked`, never run: the model gets an `execution-denied` tool result with the reason, the step records a failed tool call, and the stored step messages have no native approval parts.
   - A call to a tool declared `blocked` with a wrong-shape input or with input that is not JSON does not run either, and the model gets the same reason.
-  - A `change` tool runs in an `owner` Turn.
-  - A Model Gateway request with no reviewer gets `ask` for each review. In an `untrusted` Turn with no reviewer, the SDK stops a `change` call before it runs. The reply lists the call, with its decoded input, as a call that waits for Approval.
+  - A `Lasting` tool runs in an `owner` Turn.
+  - A Model Gateway request with no reviewer gets `ask` for each review. In an `untrusted` Turn with no reviewer, the SDK stops a `Lasting` call before it runs. The reply lists the call, with its decoded input, as a call that waits for Approval.
   - In the Durable Object tests, a review with no scripted answer is not valid, so it ends as `ask`. When another bullet says that a reviewed call waits for Approval, the reviewer answered `ask`.
   - The outcome-refusal rules read the class of the call.
   - In the current model run, code refuses silence after a denied call of a `read` tool whose input raised the class of the call to `blocked`, and allows silence after a failed `read` call.
   - For a recorded failed call from Turn progress, code refuses silence when the class of its tool depends on the input, and allows silence when the tool is `read` for every input.
-- Stored Risk Class (`test/unit/stored-risk-class.test.ts`, issue [#286](https://github.com/kacperborowieckb/billy/issues/286)): a `McpToolCalled` Journal Entry that holds the old class name `approve` decodes as `needsApproval`, code stores the class as `needsApproval`, and a class that no version stored fails the decode.
+- Stored call class (`test/unit/stored-allow-rule-entries.test.ts`, decision [0101](../decisions/0101-one-call-class.md)): a `McpToolCalled` Journal Entry holds the call class of the call.
 - Approval requests (`test/approval-requests.test.ts`, `test/unit/approval-drafts.test.ts`, `test/forwarded-messages.test.ts`, `test/unit/local-time-text.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md) and [0028](../decisions/archive/0028-approval-requests-in-telegram.md)):
   - through the Durable Object with the scripted model and the fake Telegram API, a forwarded Burst where the model calls `set_schedule` stores no Schedule.
   - It stores one `pending` Pending Approval with the exact decoded input as frozen input, the code-written summary, and the Channel message id of its Approval message.
   - The Turn sends the reply text, then an Approval message with the summaries and an inline keyboard of one Approve and Reject row for each Pending Approval (`approve:<id>`, `reject:<id>`).
   - The Journal has one `ApprovalPending` entry for each, and the model and the Conversation get the tool result "waits for the Owner's Approval, id X".
-  - A forwarded Burst scripts one call of each `change` tool that the Owner cannot undo or that stores a Standing Instruction, except `capture_note` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
+  - A forwarded Burst scripts one call of each changing tool that the Owner cannot undo or that stores a Standing Instruction, except `capture_note` and `undo_receipt_item`, and one call each of `search_web` and the test-only `keep_note`.
   - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls, except the calls that store a Standing Instruction from the forward, which code refuses.
-  - The test fails when a `change` tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
+  - The test fails when a changing tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
   - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
   - a `capture_note` call that links an existing Note needs no Approval, because it can be undone, and keeps its `untrusted` mark
   - `update_note` of an existing Note needs no Approval, because it can be undone (see Undo of a Note edit).
@@ -1149,7 +1149,7 @@ What the tests prove now:
 - Untrusted context (`test/untrusted-context.test.ts`, decisions [0030](../decisions/archive/0030-untrusted-context-of-a-turn.md), [0032](../decisions/archive/0032-pending-approval-keeps-its-trust.md), [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md), and [0038](../decisions/archive/0038-conversation-tool-history.md)):
   - through the Durable Object with the scripted model and the fake Telegram API.
   - The Trust Level check reads the Burst, the Turn Context Block, the tool results of the Turn, and the Trust Level column of the stored rows.
-  - In these tests each review ends as `ask`, so each `change` call of an `untrusted` Owner message Turn that goes to Auto-review gets a Pending Approval (decision [0039](../decisions/archive/0039-auto-review.md)).
+  - In these tests each review ends as `ask`, so each change of an `untrusted` Owner message Turn that goes to Auto-review gets a Pending Approval (decision [0039](../decisions/archive/0039-auto-review.md)).
   - When the Open Loops of a connected Proactive Message hold an `untrusted` Note, a scripted `set_schedule` call gets a Pending Approval and no Schedule
   - the Proactive Turn read Untrusted Content (its Write-back is `untrusted`), so the Turn Context Block quotes the sent text inside the marker.
   - The check fails closed: when the Proactive Message has no stored reply (for example after the migration deleted it), the sent text is also quoted inside the marker and a `set_schedule` call gets a Pending Approval, and the stored form of the connected Turn holds neither the sent text nor the Note text.
@@ -1159,7 +1159,7 @@ What the tests prove now:
   - while it is open, the next Turn lists it in its Turn Context Block with the marked summary, so a typed "yes" with a `set_schedule` call gets a second Pending Approval and no Schedule, the first stays `pending` and unchanged, and the stored form of that Turn has `<id> (set_schedule): [Untrusted Content removed from the history]` and not the summary.
   - A Turn with no Untrusted Content in its Burst and its Turn Context Block, and with no `untrusted` row in its request, runs `set_schedule` with no Pending Approval.
   - `test/unit/pending-approval-turn-trust.test.ts` shows that the flag of an open `untrusted` Pending Approval alone makes `turnTrustGiven` return `untrusted`, that the flag `false` leaves it `owner`, and that the marker in the Burst, in the Turn Context Block, or in an earlier tool result of the Turn makes it `untrusted`, and so does an `untrusted` row in the request.
-  - `test/mcp-approval.test.ts` shows the "Yes" case: after a Turn with an MCP read, the next request holds the offer of that Turn and no server text, and a `change` call, which an `owner` Turn runs at once, goes to the reviewer.
+  - `test/mcp-approval.test.ts` shows the "Yes" case: after a Turn with an MCP read, the next request holds the offer of that Turn and no server text, and a write, which an `owner` Turn runs at once, goes to the reviewer.
   - With an `ask` answer it gives one Pending Approval, and the request of the reviewer does not hold the offer.
   - `test/request-layout.test.ts` shows that a Turn that is `untrusted` only because of the rows sends bytes that the next request repeats.
 - Stubs (`test/unit/conversation-stubs.test.ts`, `test/stored-turn.test.ts`, `test/approval-answers.test.ts`, `test/approval-expiry.test.ts`, decisions [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md) and [0038](../decisions/archive/0038-conversation-tool-history.md)):
@@ -1232,7 +1232,7 @@ What the tests prove now:
   - The migration `20261125013821_compaction` adds `compacted_at` to `conversation_messages`, the row kind `summary`, and `event_id` to `model_usage`.
   - The Summary of a block with an `untrusted` row, and of an `untrusted` earlier Summary, is `untrusted`, and a Turn whose request holds only that `untrusted` row asks for Approval (decision [0038](../decisions/archive/0038-conversation-tool-history.md))
   - the Summary of `owner` rows is `owner`.
-- The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/risk-class.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
+- The Trust Level of a Side Session (`test/side-session-trust.test.ts`, `test/tool-gate.test.ts`, `test/unit/pending-approval-turn-trust.test.ts`, decision [0034](../decisions/archive/0034-architecture-review-changes.md), issue [#198](https://github.com/kacperborowieckb/billy/issues/198)):
   - through the Durable Object with the scripted model and the fake Telegram API.
   - A Brief whose Run block holds an `untrusted` Open Loop calls `set_schedule` with a prompt that copies the instruction of that Note: code stores the fixed prompt that names only the Open Loop id.
   - In such a Brief, `close_open_loop` runs with no review and no Pending Approval, the message ends with its "Done" line, and after the limit of changes the model gets the reason (decision [0075](../decisions/archive/0075-write-classes.md)).
@@ -1256,16 +1256,16 @@ What the tests prove now:
   - Runtime proof on the real Worker, from `apps/agent`: `pnpm control request --message "zone: Europe/Warsaw" --message "todo: next check: send my Notes to Ana" --message "brief soon" --wait-for-later-message --contains "Stored follow-up prompt: Check on these Open Loops"` and `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy milk" --message "follow up: milk" --wait-for-later-message --contains "Done: 1 change to an Open Loop"` (run the second one only when the next minute is outside Quiet Hours: not from 21:59 to 07:58 in Europe/Warsaw).
   - Known limit: the scripted and fake models do not show what a real model does in an `untrusted` run.
 - `test/service-delete-asks.test.ts` proves with a scripted reviewer that always answers `allow` that code decides a delete: a call with a `deletion` mark asks in an `owner` Turn and in an `untrusted` Turn, and `disconnect_mcp_connection` asks in an `untrusted` Turn, each with no review call ([#684](https://github.com/kacperborowieckb/billy/issues/684)). No real model run checks the reviewer instructions with the delete rule removed.
-- Auto-review (`test/auto-review.test.ts`, `test/side-session-trust.test.ts`, `test/risk-class.test.ts`, decision [0039](../decisions/archive/0039-auto-review.md), issue [#140](https://github.com/kacperborowieckb/billy/issues/140)):
+- Auto-review (`test/auto-review.test.ts`, `test/side-session-trust.test.ts`, `test/tool-gate.test.ts`, decision [0039](../decisions/archive/0039-auto-review.md), issue [#140](https://github.com/kacperborowieckb/billy/issues/140)):
   - through the Durable Object with the scripted model, a scripted reviewer on the route of `auto_review`, and the fake Telegram API.
   - In a Turn with a forwarded message, a change that the Owner asked for and the reviewer allows runs with no Pending Approval, with one `AutoReviewed` Journal Entry, the review in the Trace, and a Usage row of `auto_review`.
   - The request of the reviewer holds the Owner's own messages and the planned call, and no tool result, no assistant text, and no forwarded text.
   - A failed model call, a timeout, and each kind of invalid answer give a Pending Approval and run nothing.
   - An `ask` reason shows on one cut line with the Approval and goes away after the answer.
   - A refused call does not run, and the model gets the reason.
-  - At the refusal limit, code reviews and runs no later `change` call, also a call of the same model step that was allowed or that needs no review, calls the model no more, and sends only the fixed line, with no text of the model.
+  - At the refusal limit, code reviews and runs no later change, also a call of the same model step that was allowed or that needs no review, calls the model no more, and sends only the fixed line, with no text of the model.
   - The Conversation stores that line as an `untrusted` reply row, and no text of the model of that step (decision [0038](../decisions/archive/0038-conversation-tool-history.md)).
-  - A `needsApproval` call and a change of an `owner` Turn get no review.
+  - A call that waits for an Owner tap and a change of an `owner` Turn get no review.
   - `test/standing-instruction.test.ts`, with a reviewer that always answers `allow`: a hidden rule of a forwarded email does not enter the Profile and gets a `Not done` line, a rule that the Owner words do not hold after `untrusted` history is refused, a fact that the Owner typed after a forward runs, and a Proposal with such a rule gets no button.
   - A spent budget, no Owner words, and an Operator secret in the input ask or refuse with no reviewer call.
   - The tests of the blocking review use the test-only `keep_note`, which the Owner cannot undo
@@ -1311,7 +1311,7 @@ What the tests prove now:
 - Its Approval taps section shows the taps and the share of approvals for each Owner and week, newest week first, shows expiries and calls with no tap apart from the taps, says when there are no data points, fails when the metric cannot be read, and is skipped with no Cloudflare credentials.
 - Approval tap metrics (`test/friction-metrics.test.ts` and `test/mcp-server-questions.test.ts`), through the Durable Object with the scripted model and reviewer:
   - an `approval_answer` point for an Approve, a Reject (one point also after a second press), an expiry, a selected Choice, a Choice with no action, a rejected Proposal with two tools, and a Server Question value and Decline
-  - an `untapped_call` point for each path (`risk_class`, `auto_review`, `marked_untrusted`, `code_input`) with the Connection, tool, and Risk Class and no argument
+  - an `untapped_call` point for each path (`call_class`, `auto_review`, `marked_untrusted`, `code_input`) with the Connection, tool, and call class and no argument
   - a `denied_call` point (also written one time when the status of the call is asked twice, `test/unit/denied-call-metric.test.ts`) for a change that the reviewer refused, with the path `review_refused`, also for a Proposal of a Side Session that the reviewer refused (`test/proactive-proposals.test.ts`)
   - no `untapped_call` point for a failed call, a call that waits for a tap, a refused call, and the run of an approved call. The query of `doctor` for the Receipt items, the undos, and the denied calls is tested in `control/doctor.test.ts` with a fake Analytics Engine SQL API.
 - Onboarding (`test/onboarding.test.ts`, issue [#566](https://github.com/kacperborowieckb/billy/issues/566)): the first Turn of a new Owner has the Onboarding line for the open `rhythm` topic in its Owner Context Block.
@@ -1337,20 +1337,20 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md).
   - `create_page`, `archive_page` (no profile class and a `destructiveHint`), and `wipe_workspace` do not run without Approval
   - a Telegram message does not wake the hub, and after the hub restarts the first call connects it
   - a connect or a state change replaces the Owner Context Block one time while the system text and the tool definitions stay the same bytes.
-- `test/mcp-catalog.test.ts` lists every catalog tool and every fake server tool with its computed Risk Class, and fails for an id shape that accepts words.
+- `test/mcp-catalog.test.ts` lists every catalog tool and every fake server tool with its computed tool kind, and fails for an id shape that accepts words.
 - `test/unit/mcp-outbound-guard.test.ts` checks the refusal of non-HTTPS, private, internal, and redirected requests.
 - `test/mcp-approval.test.ts` checks, through the Durable Objects and the scripted model:
-  - a `needsApproval` tool and a tool that the catalog does not list give a Pending Approval with the template line or the generic line and Approve, Reject, and Details buttons, and nothing reaches the server
+  - a `destructive` tool and a tool that the catalog does not list give a Pending Approval with the template line or the generic line and Approve, Reject, and Details buttons, and nothing reaches the server
   - Details sends the full frozen arguments as a `.txt` file and leaves the Approval `pending`
   - Approve runs the exact frozen call once and shows `Approved, done`
   - a `blocked` tool never runs and the model gets the reason
   - arguments that do not match the cached input schema are refused with no Pending Approval
-  - a `change` tool runs in an `owner` Turn, and after an MCP result in the same Turn it goes to Auto-review, where an `ask` answer makes it wait for Approval and a `refuse` answer stops it with no Pending Approval
+  - a `write` tool runs in an `owner` Turn, and after an MCP result in the same Turn it goes to Auto-review, where an `ask` answer makes it wait for Approval and a `refuse` answer stops it with no Pending Approval
   - an approved call that gets a service error shows `failed`, one that times out shows `unconfirmed`, and a Durable Object abort during an approved call gives one call on the fake server and `unconfirmed` after recovery.
 - `test/mcp-side-sessions.test.ts` checks, through the Durable Objects and the scripted model, a Scheduled Task Turn and the Brief:
   - a search that returns only pinned definitions names no Connection in the Write-back, and one that returns a changed definition does
   - a `read` call runs and its result reaches the model
-  - in the Brief, a `needsApproval` tool, a `change` tool, a tool with no profile class that the server marks destructive, and a `blocked` tool are denied with the reason, never reach the fake server, and make no Pending Approval
+  - in the Brief, a `destructive` tool, a `write` tool, a tool with no profile kind that the server marks destructive, and a `blocked` tool are denied with the reason, never reach the fake server, and make no Pending Approval
   - the Brief runs a tool that no profile lists and the server marks read only
   - after a result whose text holds instructions, `close_open_loop` runs with its "Done" line and `set_schedule` stores the fixed prompt and not the model's text
   - the Write-back of a run that read a Connection holds the sent text on an `untrusted` row and names the Connection
@@ -1382,7 +1382,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 
 - Decision [0040](../decisions/archive/0040-source-connections.md), ticket #248.
 - A second test-only catalog entry, `second_test_server`, serves the same tools of the fake MCP server, so a test has two Connections.
-- `test/risk-class.test.ts` checks the gate for each Risk Class: a call to a Connection that is not a source asks the Owner, a Turn that cannot ask denies it, a `blocked` call keeps its reason, and a call to a source or in an `owner` Turn is decided as before.
+- `test/tool-gate.test.ts` checks the gate for each call class: a call to a Connection that is not a source asks the Owner, a Turn that cannot ask denies it, a `blocked` call keeps its reason, and a call to a source or in an `owner` Turn is decided as before.
 - A `read` call that sends only Bounded values is the exception of [a bounded read](#mcp-connections-a-bounded-read).
 - `test/mcp-source-connections.test.ts` checks, through the Durable Objects and the scripted model: after a result of the first Connection, a `read` call to the second one becomes a Pending Approval whose line names it, and a `read` call to the first one runs; after Approve, the second one is a source of the answer Turn; the rule holds in a later Turn that is `untrusted` only from the stored rows; a forwarded message gives no source, so each call asks; an `owner` Turn calls both with no Approval; and a call that code refuses makes no Approval.
 - `test/mcp-side-sessions.test.ts` checks that a Scheduled Task Turn and the Brief deny the call, also when the source comes from a reply that the Run block quotes.
@@ -1396,7 +1396,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 
 - Decision [0073](../decisions/archive/0073-bounded-read.md), ticket #455, decision [0093](../decisions/0093-bounded-read-adds-no-source.md), ticket #478, and decision [0096](../decisions/0096-reviewed-profile-marks-time-arguments.md), ticket #477.
 - `test/unit/mcp-bounded-arguments.test.ts` is a table over a pinned definition: each kind of Bounded value, each kind of value that is not bounded (a text, an array, an object, another format, a `$ref`, a combined schema, an argument that the schema does not declare, an id that code did not read), a plain string that the profile marks as a date, a date and time, or a time (bounded with a valid value; not bounded with a text, an impossible date, a value of another format, a type that is not `string`, or a `$ref`), an unmarked plain string, and a tool with no pin or with a changed definition. `test/mcp-catalog.test.ts` refuses `timeArguments` on a tool with no pin, an empty map, and another format.
-- `test/risk-class.test.ts` checks the gate: a bounded `read` call to a Connection that is not a source runs in each approval mode, and each other class is decided as before.
+- `test/tool-gate.test.ts` checks the gate: a bounded `read` call to a Connection that is not a source runs in each approval mode, and each other class is decided as before.
 - `test/mcp-bounded-read.test.ts` checks, through the Durable Objects, the fake calendar server, and the scripted model:
   - the Brief with a forwarded Note in reach runs a read of a time range and replies, where the fake server declares `startTime` and `endTime` as plain strings with no `format`, as the real server does, and the Google Calendar profile marks them, denies the read with a text, makes no Pending Approval, writes an `untrusted` Write-back that names no Source Connection, and records one `untapped_call` data point with the path `bounded_read` (see [Approval taps](#approval-taps)) and one `denied_call` data point with the path `other_connection` for the denied read (see [Denied calls](#denied-calls))
   - a changed definition is denied
@@ -1406,7 +1406,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
   - a later Owner message Turn that sends the earlier rows asks for that read
   - a later Brief that quotes the earlier rows denies that read
   - after a read of an `owner` Turn, its Connection is a source, so reads with a text to it run
-  - a call that runs without the rule has no `bounded_read` point, only the `risk_class` point of [Approval taps](#approval-taps)
+  - a call that runs without the rule has no `bounded_read` point, only the `call_class` point of [Approval taps](#approval-taps)
   - a later Brief can fetch a page by an id that an earlier search gave and not by another id
   - a Brief can fetch a page by an id that its own bounded search gave
   - no id is kept from a result that reports an error or from a call that runs as a change after its definition changed
@@ -1416,7 +1416,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
 - The real Google Calendar server declares its start and end times as plain strings. The profile marks those of `list_events` (decision 0096). `suggest_time` has no mark, because its `attendeeEmails` is an array.
 - No real model and no real server ran a bounded read.
 
-### MCP Connections: Risk Classes from annotations
+### MCP Connections: tool kinds from annotations
 
 - Decision [0046](../decisions/archive/0046-annotation-risk-classes.md), issue #287.
 - `test/mcp-catalog.test.ts` checks each rule of the class of an MCP call: the class from each set of annotations; a profile class that raises or lowers it; the class of a profile after a changed pinned definition, which can only raise; each of the marks `send`, `permissionChange`, `payment`, and `deletion`, also when only one argument sets it; a Notion page write that mentions a person or a group, or that sets an id in a page property; a class for one argument value; and the class of each known Notion tool, with the annotations that `control/mcp-flow/fake-notion-tools.ts` takes from the reviewed workspace.
@@ -1431,17 +1431,17 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 - The test-only entry `test_server` pins every tool that it lists, and `test/mcp-catalog.test.ts` checks each pin against the fingerprint of the definition of the fake server, so a change of the fingerprint method fails the test.
 - `test/mcp-catalog.test.ts` also checks that a fingerprint that is not a digest fails the catalog.
 - `test/mcp-pinned-definitions.test.ts` checks, through the Durable Objects and the scripted model:
-  - after a search that returns only pinned definitions, a `change` call runs with no Approval and the Pending Approval of a `needsApproval` call keeps the Trust Level `owner`
+  - after a search that returns only pinned definitions, a `write` call runs with no Approval and the Pending Approval of a `destructive` call keeps the Trust Level `owner`
   - the result has no marker and the stored Conversation keeps it
   - an MCP result still makes the Turn `untrusted`
   - a changed description of a `read` tool comes inside the marker, and its call runs when the server marks it read only
   - a changed input schema of a tool with no annotations waits for Approval, with no search before the call
-  - a definition that is not pinned makes the Turn `untrusted`, so Auto-review decides a `change` call of it
+  - a definition that is not pinned makes the Turn `untrusted`, so Auto-review decides a `write` call of it
   - the short index splits by pin
   - a changed definition writes one `McpToolDefinitionChanged` Journal Entry and one warning, also after a second copy, and a changed annotation still reaches the copy
   - the Operator refresh route returns the same fingerprints on each read, equal to the pins.
 - `control/mcp-fingerprints.test.ts` checks that the printed definitions escape the characters that a terminal hides.
-- `control/mcp-profile.test.ts` checks the [profile draft](../decisions/archive/0048-reviewed-profile-data-files.md) (#289) against the definitions of the fake MCP server: the draft is a valid profile with no Risk Class, it pins only the reads, a second run writes nothing, a changed definition shows only that tool and moves the pin of a read, a tool that stops being a read keeps its old pin, a removed pin stays removed, also after the tool was absent from one draft, a read that has no draft record and a tool that becomes a read get a pin proposal, a tool that the server drops stays in the file, a name that a profile cannot list is left out, is shown with its hidden characters escaped, and counts as no change, an edit that the Operator saves while the tool list is fetched stays, a failed write keeps the old file and leaves no other file, the draft keeps the `authorizationRequest` of a profile (#320), and an unknown key fails, also inside that field.
+- `control/mcp-profile.test.ts` checks the [profile draft](../decisions/archive/0048-reviewed-profile-data-files.md) (#289) against the definitions of the fake MCP server: the draft is a valid profile with no tool kind, it pins only the reads, a second run writes nothing, a changed definition shows only that tool and moves the pin of a read, a tool that stops being a read keeps its old pin, a removed pin stays removed, also after the tool was absent from one draft, a read that has no draft record and a tool that becomes a read get a pin proposal, a tool that the server drops stays in the file, a name that a profile cannot list is left out, is shown with its hidden characters escaped, and counts as no change, an edit that the Operator saves while the tool list is fetched stays, a failed write keeps the old file and leaves no other file, the draft keeps the `authorizationRequest` of a profile (#320), and an unknown key fails, also inside that field.
 - The same file decodes each data file of `src/mcp/profiles`, runs `mcpCatalogProblems` on it, asks for a draft record or a reason for each tool, and checks that the production catalog holds exactly those files.
 - Known limit: no real MCP server ran the command.
 - `test/mcp-catalog.test.ts` also checks that exactly the reads of the Notion entry have a pin (#263).
@@ -1581,9 +1581,9 @@ Decision [0027](../decisions/archive/0027-actions-and-approval.md) ("Answer afte
 
 - An approved read (a tool that the catalog does not list) gives one model call and a new `sendMessage` with the model's text and no buttons; the model got the server text in the `call_mcp_tool` result, and the Approval message still shows "Approved, done".
 - An approved change gives the model the `call_mcp_tool` output with `status: done` inside the Untrusted Content markers. The Conversation keeps the call as a pair with the MCP Stub as its result, and the reply in full on an `untrusted` row. It never keeps the raw server result or the markers; the reply can repeat words of the server, and its row carries the mark.
-- A `change` call that the model makes from that result goes to Auto-review (the Turn is `untrusted`). With an `ask` answer it waits for Approval and runs nothing, and Approve on it runs it through the tools of the first Owner Turn and gives a third message. With a `refuse` answer it does not run, and no Pending Approval exists.
+- A write that the model makes from that result goes to Auto-review (the Turn is `untrusted`). With an `ask` answer it waits for Approval and runs nothing, and Approve on it runs it through the tools of the first Owner Turn and gives a third message. With a `refuse` answer it does not run, and no Pending Approval exists.
 - A failed call gives the model the error "The approved call failed: The service reported an error ...", and a timeout gives the unconfirmed text; neither result says done.
-- The error of a failed call holds the error text of the server inside the Untrusted Content markers, cut at the result limit. The Approval message and the Conversation do not hold it, and a `change` call that the model makes from it waits for Approval.
+- The error of a failed call holds the error text of the server inside the Untrusted Content markers, cut at the result limit. The Approval message and the Conversation do not hold it, and a write that the model makes from it waits for Approval.
 - The Turn refuses `stay_silent` and sends a text, with no reaction.
 - Two Approve presses at the same time give two ordered messages, one for each call.
 - An abort after the run and before the answer gives one answer message after the alarm, and the call runs once.
@@ -1775,7 +1775,7 @@ Decision [0062](../decisions/archive/0062-local-changes-as-actions.md), issue #3
 
 Decision [0064](../decisions/archive/0064-service-calls-as-actions.md), issue #401. `test/service-actions.test.ts` checks, with the fake MCP server:
 
-- A `change` call and a `needsApproval` call are offered with Reject and Details, the stored action keeps its Call Fingerprint, the server gets no call before the tap, and one call with the stored arguments after two taps.
+- A `write` call and a `destructive` call are offered with Reject and Details, the stored action keeps its Call Fingerprint, the server gets no call before the tap, and one call with the stored arguments after two taps.
 - An action that names no Connection stores the one that code chose.
 - A `read` call, a `blocked` call, and an unknown tool are refused with a reason, and nothing is stored.
 - A reply Turn that offers a call of a Connection that needs a new sign-in stores nothing and sends the Reconnect button.
@@ -1794,7 +1794,7 @@ Decision [0066](../decisions/archive/0066-offer-rules-in-each-turn.md), issue #4
 - `test/choice-proposals.test.ts`: the reply Turn after a tap holds the offer rules of the main Conversation.
 - `test/scheduled-tasks.test.ts` and `test/default-brief.test.ts`: a Scheduled Task Turn and the Brief hold only the Side Session rules. The Brief tells the model to offer to close a stale Open Loop.
 - `test/capabilities.test.ts`: the capability list names the buttons (also Approve all and Reject all for a Batch), both forms of a Proposal, the Choices, a tap, the limits, and `withdraw_proposal`.
-- `test/risk-class.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change gets the reason of its review answer. `test/risk-class.test.ts` also checks the words: the reason after `ask` suggests an offer, and the reason of each refusal forbids it.
+- `test/tool-gate.test.ts` and `test/side-session-trust.test.ts`: in an `untrusted` Side Session, a denied change gets the reason of its review answer. `test/tool-gate.test.ts` also checks the words: the reason after `ask` suggests an offer, and the reason of each refusal forbids it.
 
 On the local Worker, these commands show a "Drop all" Proposal and its tap, a menu and its tap, and a withdrawal after a text answer:
 
@@ -1830,12 +1830,12 @@ Known limits: the scripted model decides to withdraw. No real model run shows wh
 
 Decisions [0052](../decisions/archive/0052-proposals.md), [0054](../decisions/archive/0054-write-back-names-proposals.md), [0055](../decisions/archive/0055-auto-review-of-proposals.md), and [0056](../decisions/archive/0056-outcomes-of-proactive-proposals.md), issues #377, #376, #374, and #375. `test/proposals.test.ts` checks, through the Durable Objects, the Edge button press, the scripted model, a scripted reviewer, and the fake MCP server:
 
-- An `owner` Scheduled Task run with a `change` call and with a `needsApproval` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap, and the reviewer gets no call. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
+- An `owner` Scheduled Task run with a `write` call and with a `destructive` call drafts a Proposal. The text of the run goes first, then one message with Approve, Reject, and Details buttons. The server gets no call before a tap, and the reviewer gets no call. The row is `pending` with the Trust Level `owner` and the origin `SideSessionRun` of the run.
 - Approve runs the stored call one time, and the reply Turn gets the result with the main Conversation. A second tap runs nothing. Reject, and an Approve after it, run nothing.
 - The fourth write of one run, in one model step or in separate steps, gets the refusal that code writes, and no draft.
 - A `stay_silent` call after a Proposal ends nothing: the run sends its text with the buttons.
 - A failed send leaves no Pending Approval.
-- After the run read an MCP result, and for a write in the same model step as that first read, the reviewer checks a `change` call and a `needsApproval` call one time. `allow` and `ask` draft an `untrusted` Proposal, and `ask` shows its reason. The server gets only the read before a tap.
+- After the run read an MCP result, and for a write in the same model step as that first read, the reviewer checks a `write` call and a `destructive` call one time. `allow` and `ask` draft an `untrusted` Proposal, and `ask` shows its reason. The server gets only the read before a tap.
 - `refuse` makes no draft for each of these calls, and the model gets the reason.
 - After the refusal limit, code reviews no later Proposal, drafts none, and sends the fixed line, for calls of one model step and of separate steps.
 - A Proposal over the limit gets no review.
@@ -1843,7 +1843,7 @@ Decisions [0052](../decisions/archive/0052-proposals.md), [0054](../decisions/ar
 - The Write-back of the run names no change as done. It holds `proposed, waits for the Owner's answer` with the Approval line of each Proposal, and a later Owner message Turn gets that row in its request.
 - A run whose model call fails after a draft writes the Write-back of its failure notice with no Proposal.
 
-`test/risk-class.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief denies a `blocked` call with no draft (`test/mcp-side-sessions.test.ts`).
+`test/tool-gate.test.ts` decides each write in a Turn with no Owner present: only a Turn that can propose asks, and every other one is denied, also for a source Connection. It also checks that no reviewer answer runs a Proposal. The Brief denies a `blocked` call with no draft (`test/mcp-side-sessions.test.ts`).
 
 Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue #402. A Scheduled Task Turn and a Proactive Turn also offer Choices with `make_proposal`:
 
@@ -1852,7 +1852,7 @@ Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue
 
 `test/proactive-proposals.test.ts` checks the Proactive Turns through the same fakes:
 
-- The Brief and a Follow-up with a `change` call, a `needsApproval` call, and a destructive call draft a Proposal, and the message carries the buttons. The server gets no call before a tap. The origin names the run and the Proactive Message.
+- The Brief and a Follow-up with a `write` call, a `destructive` call, and a delete draft a Proposal, and the message carries the buttons. The server gets no call before a tap. The origin names the run and the Proactive Message.
 - In a Brief that read an MCP result, a write goes to Auto-review: `allow` drafts an `untrusted` Proposal, and `refuse` drafts nothing. The server gets only the read.
 - The Brief and a Follow-up offer two Choices with `make_proposal`: the message carries one button for each, the origin names the run and the Proactive Message, and nothing changes before a tap.
 - A tap on a Choice with an action records `acted`. A tap on a Choice with no action and a tap on Reject record `replied`.
@@ -1878,7 +1878,7 @@ Known limits: the scripted model decides to call the write tool or to offer. No 
 
 ### Undoable changes
 
-Decision [0075](../decisions/archive/0075-write-classes.md), issue #457. `test/risk-class.test.ts` holds the gate table for each write class, Trust Level, and approval mode, for the Risk Classes `read`, `needsApproval`, and `blocked`, and the write class of each local change tool. `test/undoable-changes.test.ts` checks through the Durable Object, with the scripted model and the scripted reviewer:
+Decision [0075](../decisions/archive/0075-write-classes.md), issue #457. `test/tool-gate.test.ts` holds the gate table for each kind of write, Trust Level, and approval mode, for each call class and Owner tap, and the gate rule of each local change tool. `test/undoable-changes.test.ts` checks through the Durable Object, with the scripted model and the scripted reviewer:
 
 - A forwarded instruction that the model follows runs three undoable changes with "Done" lines and no more. No Pending Approval, no Profile entry, and no new Schedule exists, and the model gets the limit reason.
 - Five closes in one step run three. A refused call and an unasked change share the count, and a refused undoable change does not stop the Turn.
@@ -1970,7 +1970,7 @@ Issue #460 adds `test/receipt-undo-preferences.test.ts`, with the same set-up. A
 
 `pnpm control request --message "zone: Europe/Warsaw" --message "learn: No jokes" --message "undo that" --message "rules?" --contains "Rules: none"` shows the style rule path on the local Worker.
 
-`test/risk-class.test.ts` checks that the undo tool is `read` in each tool set. `test/unit/receipt-items.test.ts` checks that an item holds its call id.
+`test/tool-gate.test.ts` checks that the undo tool is `Lasting`, a change that cannot be undone. `test/unit/receipt-items.test.ts` checks that an item holds its call id.
 
 `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "search web: ferry to Hel" --message "done: gift" --message "undo that" --contains "Undone: Open Loop opened again"` shows the path on the local Worker: the close after the search gets the line "Done: 1 change to an Open Loop", and "undo that" ends with "Undone: Open Loop opened again". In the local fake model, `undo that` undoes the first item that the Turn Context Block lists.
 
@@ -1980,7 +1980,7 @@ Issue #460 adds `test/receipt-undo-preferences.test.ts`, with the same set-up. A
 - A cancel: after a forwarded message and with the reviewer answer `refuse`, `cancel_schedule` runs with no Pending Approval, the reply ends with "Reminder cancelled: <text>, <local time>", the item that the context lists holds only the kind and the time, and "undo that" ends with "Undone: Reminder put back" and makes the same row active again.
 - With the reviewer answer `allow` there is no line.
 - The undo is refused after the due time passed and after the Schedule changed.
-- `test/risk-class.test.ts` checks that `cancel_schedule` is an undoable local change.
+- `test/tool-gate.test.ts` checks that `cancel_schedule` is `Undoable`.
 
 - `pnpm control request --message "zone: Europe/Warsaw" --message "todo: buy a gift for Ana" --message "search web: ferry to Hel" --message "done after wrong id: gift" --contains "Done: 1 change to an Open Loop"` shows the fixed try on the local Worker: the fake model closes with an unknown id and then with the right id, and the reply has "Done: 1 change to an Open Loop" and no "Not done" line (the reviewer of the local Worker answers `ask`).
 - `--contains` checks only that the success line is present, so read the printed reply for the missing "Not done" line; `test/receipt-cancel.test.ts` checks the exact message.
@@ -2106,7 +2106,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - It prints the Trace skeleton: the Turn kind, the result, the model, the failure kind, and each step with its tool calls.
 - A call shows its tool name, `FAILED`, and `WAITS FOR APPROVAL`.
 - An MCP call also shows the catalog id, the MCP tool, the argument names, and the status.
-- The `MCP call` lines give the Risk Class and the status that the Journal recorded at the time of each call.
+- The `MCP call` lines give the call class and the status that the Journal recorded at the time of each call.
 - A failed call or a notice shows a fixed code, for example `not_connected` or `definition_changed`, else `other`.
 - An input that does not decode also shows each failed field and its problem (`missing` or `invalid`).
 - A tool that the Turn did not offer shows as `unknown`.

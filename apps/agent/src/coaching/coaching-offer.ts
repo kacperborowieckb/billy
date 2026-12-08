@@ -26,7 +26,7 @@ const changeAction = (
   frozenInput: { op, values },
   summary: line,
   shortLine: unmarkUntrustedContent(line),
-  riskClass: "change",
+  callClass: "Undoable",
   quick: false,
 });
 

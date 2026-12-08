@@ -28,7 +28,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 10. **Plan.** No spec yet ([#563](https://github.com/kacperborowieckb/billy/issues/563)). The Owner asks "plan my week", or Billy offers it on its own. Billy uses the goals, the calendar, open items, and Routines, and offers the plan as a Proposal. Nothing changes before a tap.
 11. **Less of this.** The Owner replies "less of this" to a Proactive Message. Billy saves a Mute and records the Outcome.
 12. **Approval.** The Owner forwards a message from another person and asks for a change that the Owner cannot undo, for example to send an answer through a connected service. Billy shows what it will do, with Approve and Reject buttons, and runs the exact call only after the Owner approves. The rules are in [approvals and trust](../areas/approvals-and-trust.md).
-13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its Risk Class waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
+13. **Connected service.** The Owner writes "connect Google Calendar" and finishes the sign-in. Billy then reads the service when it needs to. A call that needs Approval by its kind waits for the Owner ([MCP Connections](../areas/mcp-connections.md)).
 14. **Proposal.** Billy offers a change that the Owner did not ask for, for example to close an Open Loop, to start a habit, or to move an event, as buttons. Nothing changes before a tap ([Proposals and Choices](../areas/proposals.md)).
 15. **Undo.** The Owner says "undo that". Billy reverses the last undoable change and says what it undid ([Receipts and undo](../areas/receipts-and-undo.md)).
 16. **Forget.** The Owner says "forget everything about project X." Billy shows what it will delete, with Approve and Reject buttons, deletes the content for good after the Owner approves, and leaves a Tombstone in the Journal ([Storage and Forget](../areas/storage-and-forget.md)).
@@ -51,8 +51,8 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Model Gateway: the providers behind one interface, through Cloudflare AI Gateway ([0005](../decisions/0005-model-transport-and-billing.md), [0082](../decisions/0082-model-route-format.md)).
 - Usage metering for each Owner.
 - Reliability base: a Trace for every Turn and a starter Eval set measured as pass^k.
-- Approval: Risk Classes, Trust Levels, one gate in code, Auto-review, Batches, and Pending Approvals with Channel buttons ([approvals and trust](../areas/approvals-and-trust.md)).
-- Write classes and Receipts: an undoable local change runs with no button and shows in a Receipt, and the Owner can undo it ([Receipts and undo](../areas/receipts-and-undo.md)).
+- Approval: call classes, Trust Levels, one gate in code, Auto-review, Batches, and Pending Approvals with Channel buttons ([approvals and trust](../areas/approvals-and-trust.md)).
+- Call classes and Receipts: an undoable local change runs with no button and shows in a Receipt, and the Owner can undo it ([Receipts and undo](../areas/receipts-and-undo.md)).
 - Proposals and Choices: offers that wait for a tap ([Proposals and Choices](../areas/proposals.md)).
 - MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion and Google Calendar, then Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)).
 - Web Search ([Web Search](../areas/mcp-connections.md#web-search)).
@@ -103,7 +103,7 @@ The MVP is done when all of these are true:
 ## Order of the work
 
 1. Measure: the production Instance with daily use, and Eval Cases for the built journeys. Done.
-2. Extend: MCP Connections, Proposals, Receipts and write classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
+2. Extend: MCP Connections, Proposals, Receipts and call classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
 3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and Routines ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)), so that Billy can write first without a request.
 4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)) and the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), so that friends can use Billy safely. Forget is done.
 5. The Mobile Channel ([#578](https://github.com/kacperborowieckb/billy/issues/578)). It started on 2026-12-04, in parallel with steps 3 and 4. New features (Routines, check-ins, progress) name how they show in both Channels.

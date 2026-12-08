@@ -33,7 +33,7 @@ export const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
   runInDurableObject(
     await personalAgentFor(
       env.PERSONAL_AGENT,
-      OwnerIdSchema.make("risk-class-owner")
+      OwnerIdSchema.make("every-tool-set-owner")
     ),
     (instance) =>
       instance.runtime.runPromise(
@@ -50,7 +50,7 @@ export const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
           };
         }).pipe(
           Effect.provide(
-            fakeTurnServicesOf(OwnerIdSchema.make("risk-class-owner"))
+            fakeTurnServicesOf(OwnerIdSchema.make("every-tool-set-owner"))
           )
         )
       )

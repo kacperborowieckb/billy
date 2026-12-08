@@ -70,9 +70,8 @@ export const disconnectMcpConnectionTool = (
         "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted. When this Turn read Untrusted Content, it can wait for the Owner's Approval or be refused.",
       inputSchema: DisconnectMcpConnectionInput,
       change: changing("disconnect of a service"),
-      riskClass: "change",
-      cannotBeUndone: true,
-      alwaysAsks: true as const,
+      callClass: "AlwaysAsk",
+      ownerTap: "BeforeUntrustedRun",
       resolve: Effect.fnUntraced(function* resolveDisconnect({ connection }) {
         const entry = yield* entryOrFail(services.catalog, connection);
         yield* stateOrFail(services, entry);

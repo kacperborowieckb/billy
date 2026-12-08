@@ -103,7 +103,7 @@ const denialRecorderOf =
           toolName: name,
           toolCallId: callId,
           input,
-          riskClass: tool.riskClassOf(input),
+          callClass: tool.callClassOf(input),
           code,
         });
   };

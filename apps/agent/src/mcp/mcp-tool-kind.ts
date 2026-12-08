@@ -1,10 +1,12 @@
-import { higherRiskClass } from "../approval/risk-class.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
 import { mcpCallAlwaysAsks } from "./mcp-always-ask.ts";
-import { mcpAnnotationRiskClassOf } from "./mcp-annotation-risk-class.ts";
+import {
+  higherMcpToolKind,
+  mcpAnnotationKindOf,
+} from "./mcp-annotation-kind.ts";
+import type { McpToolKind } from "./mcp-annotation-kind.ts";
 import { mcpCatalogToolOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
-import { selectedMcpRiskClassOf } from "./mcp-selected-risk-class.ts";
+import { selectedMcpKindOf } from "./mcp-selected-kind.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 
 export type McpClassifiedTool = Pick<
@@ -22,30 +24,28 @@ const changedSinceReview = (
   tool: McpClassifiedTool
 ) => fingerprint !== undefined && fingerprint !== tool.fingerprint;
 
-const profiledRiskClassOf = (
+const profiledKindOf = (
   listed: McpCatalogTool,
   { tool, args }: McpClassifiedCall
 ) => {
-  const annotated = mcpAnnotationRiskClassOf(tool.annotations);
+  const annotated = mcpAnnotationKindOf(tool.annotations);
   const profiled =
-    selectedMcpRiskClassOf(listed.riskClassBySelection, args) ??
-    listed.riskClass ??
-    annotated;
+    selectedMcpKindOf(listed.kindBySelection, args) ?? listed.kind ?? annotated;
   return changedSinceReview(listed, tool)
-    ? higherRiskClass(annotated, profiled)
+    ? higherMcpToolKind(annotated, profiled)
     : profiled;
 };
 
-export const mcpRiskClassOf = (
+export const mcpToolKindOf = (
   entry: McpCatalogEntry,
   call: McpClassifiedCall
-): RiskClass => {
+): McpToolKind => {
   const listed = mcpCatalogToolOf(entry, call.tool.name);
   if (listed === undefined) {
-    return mcpAnnotationRiskClassOf(call.tool.annotations);
+    return mcpAnnotationKindOf(call.tool.annotations);
   }
-  const profiled = profiledRiskClassOf(listed, call);
+  const profiled = profiledKindOf(listed, call);
   return mcpCallAlwaysAsks(listed, call.args)
-    ? higherRiskClass(profiled, "needsApproval")
+    ? higherMcpToolKind(profiled, "destructive")
     : profiled;
 };

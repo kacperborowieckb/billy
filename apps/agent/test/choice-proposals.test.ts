@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { alreadyAnsweredNotice } from "../src/approval/approval-status.ts";
 import { maxSummaryLength } from "../src/approval/approval-summary.ts";
+import type { CallClass } from "../src/approval/call-class.ts";
 import {
   operatorSecretRefusal,
   proposalLimitRefusal,
@@ -35,7 +36,6 @@ import {
   maxActionsPerChoice,
   ProposalOfferSchema,
 } from "../src/approval/proposal.ts";
-import type { RiskClass } from "../src/approval/risk-class.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import {
   refusedByReviewReason,
@@ -299,14 +299,14 @@ const proposalOutputOf = () => proposalOutputsOf().at(-1);
 const choice = (name: string, ...actions: unknown[]) => ({ name, actions });
 
 interface ProbeTool {
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly undoable?: true;
   readonly destinations?: readonly string[];
   readonly approvalExpiryMillis?: number;
 }
 
 const probeTool = ({
-  riskClass,
+  callClass,
   undoable,
   destinations,
   approvalExpiryMillis,
@@ -315,7 +315,7 @@ const probeTool = ({
   return agentTool({
     description: "A probe",
     inputSchema: effectInputSchema(Schema.Struct({})),
-    riskClass,
+    callClass,
     approvalSummary: { isInput, of: () => Effect.succeed("Probe") },
     ...(approvalExpiryMillis === undefined ? {} : { approvalExpiryMillis }),
     ...(undoable === undefined
@@ -383,10 +383,10 @@ beforeEach(() => {
 });
 
 describe("an action of a Proposal", () => {
-  it.each(["read"] as const)("is refused for a %s call", async (riskClass) => {
-    const ownerId = await addOwner(riskClass === "read" ? 8820 : 8821);
+  it.each(["Read"] as const)("is refused for a %s call", async (callClass) => {
+    const ownerId = await addOwner(callClass === "Read" ? 8820 : 8821);
 
-    expect(await probeDraftOf(ownerId, { riskClass })).toEqual({
+    expect(await probeDraftOf(ownerId, { callClass })).toEqual({
       _tag: "Refused",
       reason: unchangingActionRefusal,
     });
@@ -397,20 +397,20 @@ describe("an action of a Proposal", () => {
     {
       name: "a tool that declares nothing",
       userId: 8822,
-      probe: { riskClass: "change" },
+      probe: { callClass: "Undoable" },
       quick: false,
     },
     {
       name: "an undoable tool",
       userId: 8823,
-      probe: { riskClass: "change", undoable: true },
+      probe: { callClass: "Undoable", undoable: true },
       quick: true,
     },
     {
       name: "an undoable call that sends data outside",
       userId: 8824,
       probe: {
-        riskClass: "change",
+        callClass: "Undoable",
         undoable: true,
         destinations: ["service"],
       },
@@ -684,7 +684,7 @@ describe("a Proposal that make_proposal offers", multiTurnTimeout, () => {
               toolName: closeOpenLoopToolName,
               frozenInput: { noteId, reason: "dropped" },
               summary: 'Close the Open Loop of Note "buy milk" as dropped',
-              riskClass: "change",
+              callClass: "Undoable",
               targetFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/u),
               quick: true,
             },
@@ -1456,7 +1456,7 @@ describe(
               ownerWords: undefined,
               tools: {
                 [makeProposalToolName]: makeProposalTool({
-                  probe: probeTool({ riskClass: "change" }),
+                  probe: probeTool({ callClass: "Undoable" }),
                 }),
               },
               callReview,

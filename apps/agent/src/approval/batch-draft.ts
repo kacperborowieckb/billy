@@ -23,7 +23,7 @@ const batchCallOf = (draft: CallApproval): ProposedAction => ({
   ...(draft.targetFingerprint === null
     ? {}
     : { targetFingerprint: draft.targetFingerprint }),
-  ...(draft.riskClass === null ? {} : { riskClass: draft.riskClass }),
+  ...(draft.callClass === null ? {} : { callClass: draft.callClass }),
   ...(draft.reviewerReason === null
     ? {}
     : { reviewerReason: draft.reviewerReason }),

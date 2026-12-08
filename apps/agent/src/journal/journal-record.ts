@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { riskClasses } from "../approval/risk-class.ts";
+import { callClasses } from "../approval/call-class.ts";
 import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
 import {
@@ -43,11 +43,6 @@ export const RestartRecordSchema = Schema.Struct({
   coveredEventIds: Schema.Array(IdText),
   newEventIds: Schema.Array(IdText),
 });
-
-const StoredRiskClassSchema = Schema.Union([
-  Schema.Literals(riskClasses),
-  Schema.Literal("approve").transform("needsApproval"),
-]);
 
 const TurnFailureRecordSchema = Schema.Struct({
   kind: Schema.Literals(failureKinds),
@@ -285,7 +280,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: IdText,
     catalogId: IdText,
     tool: CodeText,
-    riskClass: StoredRiskClassSchema,
+    callClass: Schema.optionalKey(Schema.Literals(callClasses)),
     status: Schema.Literals(mcpCallStatuses),
     ...retiredAllowRuleCallFields,
   },

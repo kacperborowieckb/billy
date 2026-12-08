@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
+import { changesNothing } from "../approval/call-class.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -97,7 +98,7 @@ const isReadCall = (
     return false;
   }
   return callInput === "exact"
-    ? tool.riskClassOf(call.input) === "read"
+    ? changesNothing(tool, call.input)
     : tool.readsForEveryInput;
 };
 

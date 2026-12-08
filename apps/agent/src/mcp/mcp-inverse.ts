@@ -30,7 +30,7 @@ type PinnedInputSchema = (typeof McpPinnedDefinitionSchema.Type)["inputSchema"];
 
 export interface McpInverseTool {
   readonly name: string;
-  readonly riskClass?: string | undefined;
+  readonly kind?: string | undefined;
   readonly fingerprint?: string | undefined;
   readonly pinnedDefinition?: typeof McpPinnedDefinitionSchema.Type | undefined;
   readonly inverse?: McpInverse | undefined;
@@ -159,10 +159,10 @@ export const mcpInverseProblemsOf = (
   if (target === undefined) {
     return [`${declared} with ${inverse.tool}, which it does not list`];
   }
-  if (source.riskClass === "read") {
+  if (source.kind === "read") {
     return [`${declared}, which is a read tool`];
   }
-  if (target.riskClass === "read" || target.riskClass === "blocked") {
+  if (target.kind === "read" || target.kind === "blocked") {
     return [`${declared} with ${target.name}, which cannot reverse a change`];
   }
   const unpinned = [source, target].filter(

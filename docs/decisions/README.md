@@ -39,3 +39,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0098: A Receipt line of an undoable change has an Undo button](0098-undo-button-on-receipt-lines.md)
 - [0099: The Owner can choose the lines of a Batch](0099-choose-lines-of-a-batch.md)
 - [0100: Code sends one reminder before a card expires, and the Brief names every expired card](0100-reminder-before-a-card-expires.md)
+- [0101: One call class says what a call does](0101-one-call-class.md)

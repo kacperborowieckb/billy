@@ -1,6 +1,6 @@
 # MCP Connections
 
-The current rules for the outside services of an Owner: MCP Connections, the MCP Hub, the MCP Catalog and its Reviewed Profiles, the Risk Class of an MCP call, Source Connections, Owner Summaries from service reads, Server Questions, and Web Search. Terms follow [CONTEXT.md](../../CONTEXT.md). The general gate, Trust Levels, Auto-review, and Bounded values are in [approvals-and-trust.md](approvals-and-trust.md). Proposals are in [proposals.md](proposals.md).
+The current rules for the outside services of an Owner: MCP Connections, the MCP Hub, the MCP Catalog and its Reviewed Profiles, the call class of an MCP call, Source Connections, Owner Summaries from service reads, Server Questions, and Web Search. Terms follow [CONTEXT.md](../../CONTEXT.md). The general gate, Trust Levels, Auto-review, and Bounded values are in [approvals-and-trust.md](approvals-and-trust.md). Proposals are in [proposals.md](proposals.md).
 
 ## Terms
 
@@ -41,7 +41,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
 - A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
 - An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
-- For each tool, the Operator writes only the exceptions: `riskClass`, `riskClassBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
+- For each tool, the Operator writes only the exceptions: `kind`, `kindBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
 - **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
 - **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
 - **Removal of an entry.** Disconnect every Owner before you remove an entry. The disconnect tool refuses an unknown entry, so its sealed tokens stay and nothing is revoked. If the entry is already gone, put it back, then disconnect.
@@ -57,8 +57,8 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 - `pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --write-profile` drafts the file. It calls the Operator refresh route, which fetches the tool list again and answers with each definition of the stored copy and its fingerprint. It needs no token of the service.
 - The command escapes each character that a terminal hides, so hidden instructions are visible in the review.
-- For each tool the draft writes the name and a `drafted` record: the class of the annotations and the fingerprint. Run-time code does not read the record.
-- The draft writes no `riskClass`.
+- For each tool the draft writes the name and a `drafted` record: the tool kind of the annotations and the fingerprint. Run-time code does not read the record.
+- The draft writes no `kind`.
 - The draft proposes a pin for a new `read` tool and for a tool that became `read`. It moves the pin of a `read` tool whose definition changed. It keeps the old pin of each other tool, which fails closed. It does not pin again a `read` tool whose pin the Operator removed.
 - The draft never removes a tool. A tool that the server no longer lists keeps its `drafted` record, marked `absent`. A test requires, for each tool, a `drafted` record that is not `absent`, or a `reasonToKeep`.
 - A second draft with no change writes nothing and says so. After a change, it prints only the changes and the changed definitions. Each draft prints the tool names that a profile cannot list.
@@ -79,17 +79,30 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
   - `create_event` and `update_event` have `permissionChange` when they set `visibility` or `guestPermissions` (`WhenAnySet`).
   - A move or an edit of the Owner's own event follows the annotations, also when Google emails the guests about it.
 
-## The Risk Class of an MCP call
+## The class of an MCP call
 
-- **Annotations.** `readOnlyHint: true` gives `read`. A tool that is not read only and has `destructiveHint: false` gives `change`. Each other tool, also one with no hints, gives `needsApproval`. This holds for each Connection.
-- **Profile.** A Reviewed Profile can set the class of a tool higher or lower than the annotations (`riskClass`). It can also set a class for each value of one argument (`riskClassBySelection`). A value with no class takes the class of the tool. A tool with no class takes the class of the annotations.
-- **A changed pinned definition.** When a tool has a pin and its definition differs, the profile can only raise the class of the annotations. A tool with no pin keeps the class of the profile.
-- **A tool that the profile does not list** takes the class of the annotations.
-- **Always asks.** A call that a mark covers is at least `needsApproval`, whatever the annotations and the profile say. A `blocked` tool stays `blocked`. A mark covers each call (`Always`), a call that sets one argument (`WhenSet`), a call that sets any one of several arguments (`WhenAnySet`), or a call whose text matches a pattern, also only under one argument (`WhenTextMatches`).
-- A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `needsApproval` by itself.
-- A call that code refuses before the server is classed `read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
-- The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `blocked` call never runs, and the model gets the reason of the gate.
-- The system text of the main Conversation gives a short form of these rules. It also says when each class runs. It also gives the destination rule with the bounded read. `test/capabilities.test.ts` reads the text.
+Code first finds the **tool kind** of the call: `read`, `write`, `destructive`, or `blocked`.
+
+- **Annotations.** `readOnlyHint: true` gives `read`. A tool that is not read only and has `destructiveHint: false` gives `write`. Each other tool, also one with no hints, gives `destructive`. This holds for each Connection.
+- **Profile.** A Reviewed Profile can set the kind of a tool stricter or weaker than the annotations (`kind`). It can also set a kind for each value of one argument (`kindBySelection`). A value with no kind takes the kind of the tool. A tool with no kind takes the kind of the annotations.
+- **A changed pinned definition.** When a tool has a pin and its definition differs, the profile can only make the kind of the annotations stricter. A tool with no pin keeps the kind of the profile.
+- **A tool that the profile does not list** takes the kind of the annotations.
+- **Always asks.** A call that a mark covers is at least `destructive`, whatever the annotations and the profile say. A `blocked` tool stays `blocked`. A mark covers each call (`Always`), a call that sets one argument (`WhenSet`), a call that sets any one of several arguments (`WhenAnySet`), or a call whose text matches a pattern, also only under one argument (`WhenTextMatches`).
+
+The kind then gives the call class and the Owner tap ([approvals-and-trust.md](approvals-and-trust.md#call-class)). The first line that matches gives the class:
+
+1. `read` is `Read`, and `blocked` is `Blocked`.
+2. A `payment` or `permissionChange` mark that matches gives `AlwaysAsk`.
+3. A `deletion` or `send` mark that matches gives `Lasting` (a calendar write with guests matches `send`).
+4. A `write` tool whose profile names an inverse, with both tools pinned, is `Undoable`.
+5. Each other call is `Lasting`.
+
+A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it runs in an `owner` Turn.
+
+- A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
+- A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
+- The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `Blocked` call never runs, and the model gets the reason of the gate.
+- The system text of the main Conversation gives a short form of these rules. It also says when each kind runs. It also gives the destination rule with the bounded read. `test/capabilities.test.ts` reads the text.
 
 ## find_mcp_tools
 
@@ -105,7 +118,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 ### Before the call
 
-- `connection` is optional. With none, code chooses the one `ready` Connection whose tool copy has a tool with that exact name. Code chooses it when the AI SDK reads the tool call, before the gate. Each reader of the input sees the chosen catalog id: the Risk Class, the gate, Auto-review, the frozen input, the Call Fingerprint, the Source Connections, the Stub, the Write-back, and the Trace skeleton.
+- `connection` is optional. With none, code chooses the one `ready` Connection whose tool copy has a tool with that exact name. Code chooses it when the AI SDK reads the tool call, before the gate. Each reader of the input sees the chosen catalog id: the call class, the gate, Auto-review, the frozen input, the Call Fingerprint, the Source Connections, the Stub, the Write-back, and the Trace skeleton.
 - When no `ready` Connection has the tool, or more than one has it, code refuses the call with a fixed text. The Trace codes are `no_connection_has_tool` and `many_connections_have_tool`.
 - Code checks the arguments against the cached input schema (`@cfworker/json-schema`) before the gate.
 - Code refuses an argument name that the input schema does not declare in `properties`, with no request. The check applies when the root of the schema has `properties`, sets `additionalProperties` to `false` or leaves it out, and has no `patternProperties`, `allOf`, `anyOf`, `oneOf`, `$ref`, `if`, `dependentSchemas`, `dependencies`, or `unevaluatedProperties`. The refusal names the declared arguments only for a pinned definition. For another definition, it sends the model to `find_mcp_tools`.
@@ -122,7 +135,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
   - No tap approved the call, and the call answers no Server Question. A Pending Approval stores only the fingerprint, so code cannot compare the meaning of an approved call.
   - The live copy has the same name, `readOnlyHint`, and `destructiveHint`.
   - Its input schema is the same when code leaves out the wording keywords `description`, `title`, `examples`, and `$comment`. A property with such a name, and the values of `enum`, `const`, and `default`, still count (`mcp-tool-meaning.ts`).
-  - The Risk Class of the call, computed from the live copy and the pin state of the live definition, equals the class that the gate used. So a pinned tool whose wording changed loses its pin, its class can rise, and then the call stops.
+  - The tool kind of the call, computed from the live copy and the pin state of the live definition, equals the kind that the gate used. So a pinned tool whose wording changed loses its pin, its kind can become stricter, and then the call stops.
 - Each other difference that the Call Fingerprint covers stops the call: a new or removed property, another type, another list of values, another required property, another annotation, or a tool that the server no longer lists. A change of the top-level `title` of the tool only does not change the fingerprint, so the call runs. A `title` inside the input schema is part of the fingerprint, so its change goes through the wording check above. The retry is the only one. When the live list differs again, the call stops with the same notice. A Server Question of the retried call stores the fingerprint of the live copy.
 - A JSON-RPC error that the server sends for `tools/call` is a failed result. Its message comes inside the Untrusted Content markers. A transport failure, a timeout, and a sign-in error keep their own outcomes.
 - **Exactly once.** `call_mcp_tool`, `search_web`, and `disconnect_mcp_connection` declare an external effect, so they follow the exactly-once rule of [Approvals and trust](approvals-and-trust.md).
@@ -131,7 +144,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 - The result comes inside the Untrusted Content markers, so the Turn becomes `untrusted`. Code cuts it at `mcpResultMaxCharacters` (8,000) with a visible notice.
 - A call that times out or fails returns a status and a notice to the model.
-- Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the Risk Class, and the status. It holds no argument and no result.
+- Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the call class, and the status. It holds no argument and no result.
 - The stored Conversation keeps a Stub of the call ([conversation-and-turns.md](conversation-and-turns.md)). The Stub keeps at most 50 ordered result ids that match the declared shape.
 - **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A call that was never sent because the Connection was not ready at the run (for example it needs a new sign-in) gives the reason "The call was not sent" and the notice, so a retry is safe. A timeout gives the unconfirmed text, never "done".
 
@@ -162,12 +175,12 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ### The destination rule
 
-- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each Risk Class except `blocked`, also for `read`.
+- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`.
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
 - The rule comes before Auto-review. The reviewer never sees such a call. The reviewer of an `untrusted` Proposal is different: it also checks a Proposal to a destination that is not a source ([proposals.md](proposals.md)).
-- A call to a source runs by its Risk Class.
+- A call to a source runs by its call class and its Owner tap.
 - A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
-- An `owner` Turn can call each Connection by its Risk Class until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
+- An `owner` Turn can call each Connection by the call class and the Owner tap of each call until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
 - After the Owner approves a call to a destination, that destination is a source of the reply Turn and of the later Turns that send its rows.
 
 ## Side Sessions
@@ -274,7 +287,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Web Search
 
-- `search_web` is our own tool, with the same wrapper and gate as each other tool. Its Risk Class is `read`.
+- `search_web` is our own tool, with the same wrapper and gate as each other tool. Its call class is `Read`.
 - One module, `WebSearch`, calls the Workers AI binding (`env.AI.websearch()`) through the AI Gateway. It sends the gateway id, the provider, the query, and the limit, and no `byokAlias`. It has a timeout (`webSearchTimeoutMillis`, 15 seconds) and no retry.
 - The query is at most 1,024 characters. The limit is 1 to 10, default `webSearchDefaultLimit` (5).
 - The Operator sets the provider in `WEB_SEARCH_PROVIDER`: `ceramic` (shipped), `exa`, or `linkup`. A Turn with a missing or unknown value fails and names the value.
@@ -425,7 +438,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - **A separate hub and a lazy connect.** Wakes, alarms, and presses stay free of network work, and SDK types stay behind one port. One queue for each entry makes each sign-in, refresh, and disconnect one state machine. See [0036](../decisions/archive/0036-mcp-connections.md).
 - **Code decides where data goes.** Sent data cannot be taken back, and a reviewer model is weakest against text in arguments. The source rule keeps the reads of one service free and asks when data can move to a second service. See [0040](../decisions/archive/0040-source-connections.md).
-- **Annotations give the class, marks keep the button.** When every write asks, the Owner taps without reading. Sends, permission changes, payments, and deletes reach other people or cannot be undone, so they always ask. See [0046](../decisions/archive/0046-annotation-risk-classes.md).
+- **Annotations give the kind, marks keep the button.** When every write asks, the Owner taps without reading. Sends, permission changes, payments, and deletes reach other people or cannot be undone, so they always ask. See [0046](../decisions/archive/0046-annotation-risk-classes.md).
 - **One data file for each server.** A server review must be one command and one diff, and the draft takes no safety decision. See [0048](../decisions/archive/0048-reviewed-profile-data-files.md).
 - **Two stored lines.** The Owner can confirm only what the Owner sees, and the model must never get server text through a Pending Approval. See [0049](../decisions/archive/0049-owner-summary-from-service-reads.md) and [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md).
 - **The server asks its own question.** Only the server knows when it asks, and only the Owner can answer what the Owner saw. A kind of Pending Approval reuses its delivery, expiry, and answer rules. See [0050](../decisions/archive/0050-server-questions.md) and [0081](../decisions/archive/0081-live-test-fixes-507.md).

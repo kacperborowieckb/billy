@@ -38,6 +38,7 @@ const messageCopiesMigration = "20261208082857_approval_message_copies";
 const lineSelectionMigration = "20261208092745_approval_line_selection";
 
 const reminderMigration = "20261208094654_approval_reminder";
+const callClassMigration = "20261208140102_approval_call_class";
 
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
@@ -155,6 +156,7 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
       messageCopiesMigration,
       lineSelectionMigration,
       reminderMigration,
+      callClassMigration,
     ]
       .flatMap((migration) =>
         String(personalAgentMigrations.migrations[migration]).split(
@@ -169,6 +171,12 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
           )
       );
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec(
+        "ALTER TABLE `pending_approvals` ADD `risk_class` text"
+      );
+      state.storage.sql.exec(
+        "ALTER TABLE `pending_approvals` DROP COLUMN `call_class`"
+      );
       for (const statement of statements) {
         state.storage.sql.exec(statement);
       }

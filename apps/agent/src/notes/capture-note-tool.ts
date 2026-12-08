@@ -150,7 +150,7 @@ export const captureNoteTool = (
     { eventId, progress, redactor },
     {
       name: captureNoteToolName,
-      riskClass: "change",
+      callClass: "Undoable",
       change: changing("new Note"),
       createsNew: true,
       undoable: () => true,

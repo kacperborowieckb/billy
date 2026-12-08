@@ -5,11 +5,7 @@ import { isPinnedMcpTool, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
-import {
-  callRefusalOf,
-  mcpCallRiskClass,
-  mcpCopyOf,
-} from "./mcp-tool-services.ts";
+import { callRefusalOf, mcpCallKind, mcpCopyOf } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
 export interface McpOwnerReading {
@@ -32,7 +28,7 @@ const reviewedReadOf = (
         isPinnedMcpTool(entry, copy) &&
         copy.annotations.readOnlyHint === true &&
         callRefusalOf(services, call) === undefined &&
-        mcpCallRiskClass(services, call) === "read"
+        mcpCallKind(services, call) === "read"
     )
   );
 };
@@ -78,7 +74,7 @@ export const readForOwner = Effect.fnUntraced(function* readForOwner(
     eventId,
     catalogId: call.connection,
     tool: call.tool,
-    riskClass: "read",
+    callClass: "Read",
     status: statusOfRead(outcome),
   });
   return outcome.pipe(

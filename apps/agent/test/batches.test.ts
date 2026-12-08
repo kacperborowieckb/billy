@@ -499,7 +499,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
               toolName: callMcpToolToolName,
               frozenInput: serviceCall("create_page", { title: "A" }).input,
               summary: "create page A",
-              riskClass: "needsApproval" as const,
+              callClass: "AlwaysAsk" as const,
               trustLevel: "owner" as const,
             };
             const first = yield* pendingApprovals.draft({
@@ -553,7 +553,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
             toolName: callMcpToolToolName,
             frozenInput: serviceCall("create_page", { title: "A" }).input,
             summary: "create page A",
-            riskClass: "needsApproval" as const,
+            callClass: "AlwaysAsk" as const,
             trustLevel: "owner" as const,
             expiresAt: DateTime.makeUnsafe("2026-11-22T09:00:00Z"),
           };

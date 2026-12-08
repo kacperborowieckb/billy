@@ -381,7 +381,7 @@
         }
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "8FL5ZKx54FRY7Jv6lyJZYTxGrCMFhUS-6PhQA4k24PI"
       }
     },
@@ -442,16 +442,16 @@
         }
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "BlPXIVSw8sAEpi_faRmxQZ6YNsDlKwp8JrNveODgYaQ"
       }
     },
     {
       "name": "get_event",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "gURW2E_BgLOgfTxyUxLLmwrjemmM6iIcUjBdeOZsSck",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "gURW2E_BgLOgfTxyUxLLmwrjemmM6iIcUjBdeOZsSck"
       }
     },
@@ -459,7 +459,7 @@
       "name": "list_calendars",
       "fingerprint": "wwVwPBJKklJPtN7YxQ8E2RfMEN68dftr0rA8MsoBPbY",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "wwVwPBJKklJPtN7YxQ8E2RfMEN68dftr0rA8MsoBPbY"
       }
     },
@@ -471,7 +471,7 @@
         "endTime": "date-time"
       },
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "8GG1UQqUj-DcroJUhdlGfknfuv0h3I9PucMSEdX5f2s"
       }
     },
@@ -497,7 +497,7 @@
         "one": "event"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "glwj1dubLT7YLGXkVsR8Oqa_ZdDGgqx1w4y4aVJa6Bs"
       }
     },
@@ -505,7 +505,7 @@
       "name": "search_events",
       "fingerprint": "KG9ualncFgp1KxdX3S_SIi2rVzBnQs6LbfL2t5vN1aA",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "KG9ualncFgp1KxdX3S_SIi2rVzBnQs6LbfL2t5vN1aA"
       }
     },
@@ -513,7 +513,7 @@
       "name": "suggest_time",
       "fingerprint": "ORqIptfEHNzcBOS_Fs_QWT1qQz8wpyXV8wpem1TtCpE",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "ORqIptfEHNzcBOS_Fs_QWT1qQz8wpyXV8wpem1TtCpE"
       }
     },
@@ -557,7 +557,7 @@
         "one": "event"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "htNOXmP6WMz0Axx93M3RZ57iO7KDny2qykj-vQLORPU"
       }
     }

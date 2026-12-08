@@ -1,8 +1,8 @@
+import { Predicate } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { callClassOf } from "../src/approval/call-class-of.ts";
 import type { CallClass } from "../src/approval/call-class.ts";
-import { riskClassified } from "../src/approval/risk-class.ts";
+import { callClassified } from "../src/approval/call-class.ts";
 import { gateDecisionOf } from "../src/approval/tool-gate.ts";
 import type { ApprovalMode, GatedTool } from "../src/approval/tool-gate.ts";
 import { callMcpToolTool } from "../src/mcp/call-mcp-tool-tool.ts";
@@ -69,7 +69,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   mute_proactive_message: [
     row("Undoable", { action: "mute" }),
     row("Undoable", { action: "undo" }),
-    row("Undoable", { action: "list" }),
+    row("Lasting", { action: "list" }),
   ],
   quiet_hours: [row("Read"), row("Undoable", { start: "22:00", end: "07:00" })],
   proactive_message_budget: [row("Read"), row("Undoable", { sends: 2 })],
@@ -84,11 +84,11 @@ const reviewedEntries = reviewedMcpProfiles.map((profile) =>
 );
 
 const annotationsOf = ({ drafted }: McpCatalogTool) => {
-  const annotated = drafted?.annotationRiskClass;
+  const annotated = drafted?.annotationKind;
   if (annotated === "read") {
     return { readOnlyHint: true };
   }
-  return annotated === "change" ? { destructiveHint: false } : {};
+  return annotated === "write" ? { destructiveHint: false } : {};
 };
 
 const copyOf = (tool: McpCatalogTool): FingerprintedMcpToolCopy => ({
@@ -167,7 +167,7 @@ const approvalModes: readonly ApprovalMode[] = [
   "Unavailable",
 ];
 
-const asksToday = (tool: GatedTool, input: unknown) => {
+const asksTheOwner = (tool: GatedTool, input: unknown) => {
   const destinations = tool.outsideDestinationsOf(input);
   const modes =
     destinations.length === 0 ? approvalModes : approvalModes.slice(0, 1);
@@ -185,12 +185,66 @@ const asksToday = (tool: GatedTool, input: unknown) => {
   );
 };
 
-const runsOnItsClass: ReadonlySet<CallClass> = new Set(["Read", "Undoable"]);
+const localCallsThatAsked = [
+  "change_routine change",
+  "change_routine coaching",
+  "change_routine confirm",
+  "change_routine correct",
+  "change_routine delete_entry",
+  "change_routine hold",
+  "change_routine pause",
+  "change_routine resume",
+  "change_routine set_up",
+  "disconnect_mcp_connection",
+  "make_proposal",
+];
 
-const wouldRunACallThatAsksToday = (tool: GatedTool, input: unknown) =>
-  asksToday(tool, input) &&
-  runsOnItsClass.has(callClassOf(tool, input)) &&
-  tool.changesRoutine?.(input) !== true;
+const serviceToolsThatAsked = new Set([
+  "google_calendar delete_event",
+  "google_calendar respond_to_event",
+  ...[
+    "ai-search",
+    "calendar-cancel-events",
+    "calendar-create-events",
+    "calendar-update-events",
+    "connector-search",
+    "create-comment",
+    "create-suggested-edit",
+    "delete-comment",
+    "delete-databases",
+    "delete-pages",
+    "move-pages",
+    "resolve-suggested-edit",
+    "restore-version",
+    "send-message-to-session",
+    "set-comment-reaction",
+    "spawn-session",
+    "stop-session",
+    "update-comment",
+    "update-data-source",
+    "update-enabled-skills",
+    "update-folder",
+    "update-page",
+    "update-sidebar-tabs",
+    "update-skill-settings",
+    "upload-skill",
+  ].map((name) => `notion notion-${name}`),
+]);
+
+const serviceArgumentsThatAsked = new Set(
+  [
+    serviceInput("google_calendar", "create_event", guest),
+    serviceInput("google_calendar", "create_event", { visibility: "public" }),
+    serviceInput("google_calendar", "update_event", { visibility: "public" }),
+  ].map((input) => JSON.stringify(input))
+);
+
+const askedBefore = (input: ReturnType<typeof serviceInput>) =>
+  serviceToolsThatAsked.has(`${input.connection} ${input.tool}`) ||
+  serviceArgumentsThatAsked.has(JSON.stringify(input));
+
+const opOf = (input: unknown) =>
+  Predicate.hasProperty(input, "op") ? ` ${String(input.op)}` : "";
 
 describe("The call class", () => {
   it("is in the table for every tool of every tool set", async () => {
@@ -202,14 +256,14 @@ describe("The call class", () => {
         const where = `${toolName} in ${toolSetName}`;
         expect(rows, where).not.toEqual([]);
         for (const { input, callClass } of rows) {
-          expect(callClassOf(tool, input), where).toBe(callClass);
+          expect(tool.callClassOf(input), where).toBe(callClass);
         }
       }
     }
   });
 
   it.each(serviceTable)("is $callClass for $name", ({ input, callClass }) => {
-    expect(callClassOf(serviceTool, input)).toBe(callClass);
+    expect(serviceTool.callClassOf(input)).toBe(callClass);
   });
 
   it("is Lasting for a write with an inverse whose definition is not pinned", () => {
@@ -230,7 +284,7 @@ describe("The call class", () => {
     );
 
     expect(
-      callClassOf(changed, serviceInput("google_calendar", "create_event"))
+      changed.callClassOf(serviceInput("google_calendar", "create_event"))
     ).toBe("Lasting");
   });
 
@@ -247,40 +301,40 @@ describe("The call class", () => {
       "event-1"
     );
 
-    expect(
-      callClassOf(tool, serviceInput("google_calendar", "new_write"))
-    ).toBe("Lasting");
+    expect(tool.callClassOf(serviceInput("google_calendar", "new_write"))).toBe(
+      "Lasting"
+    );
   });
 
   it("is Blocked for a blocked call", () => {
     expect(
-      callClassOf(
-        { ...serviceTool, ...riskClassified("blocked"), alwaysAsks: true },
-        {}
-      )
+      callClassified({
+        callClass: "Blocked",
+        ownerTap: "InTheRun",
+      }).callClassOf({})
     ).toBe("Blocked");
   });
 
-  it("never lets a local call that asks today run, except a Routine change, which keeps its own rule", async () => {
+  it("still asks the Owner for each local call that asked before", async () => {
     const toolSets = await everyToolSet();
+    const asking = new Set<string>();
 
     for (const tools of Object.values(toolSets)) {
       for (const [toolName, tool] of Object.entries(tools)) {
         for (const { input } of localTable[toolName] ?? []) {
-          expect(wouldRunACallThatAsksToday(tool, input), toolName).toBe(false);
+          if (asksTheOwner(tool, input)) {
+            asking.add(`${toolName}${opOf(input)}`);
+          }
         }
       }
     }
+
+    expect([...asking].toSorted()).toEqual(localCallsThatAsked);
   });
 
-  it("never lets a service call that asks today run", () => {
+  it("still asks the Owner for each service call that asked before", () => {
     expect(
-      everyServiceCall.filter((input) =>
-        wouldRunACallThatAsksToday(serviceTool, input)
-      )
-    ).toEqual([]);
-    expect(
-      everyServiceCall.filter((input) => asksToday(serviceTool, input)).length
-    ).toBeGreaterThan(0);
+      everyServiceCall.filter((input) => asksTheOwner(serviceTool, input))
+    ).toEqual(everyServiceCall.filter(askedBefore));
   });
 });

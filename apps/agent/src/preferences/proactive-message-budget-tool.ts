@@ -74,9 +74,9 @@ export const proactiveMessageBudgetTool = (
     { eventId, progress, redactor },
     {
       name: proactiveMessageBudgetToolName,
-      riskClass: "read",
-      riskClassOfInput: ({ sends }) =>
-        sends === undefined ? "read" : "change",
+      callClass: "Read",
+      callClassOfInput: ({ sends }) =>
+        sends === undefined ? "Read" : "Undoable",
       change: {
         words: "change to the message Budget",
         reads: ({ sends }) => sends === undefined,

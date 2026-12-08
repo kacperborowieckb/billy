@@ -192,7 +192,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           frozenInput: { forgetId, planHash },
           summary: forgetPlanSummary(scope),
           ownerSummary: forgetPreviewText(scope, texts),
-          riskClass: "needsApproval",
+          callClass: "AlwaysAsk",
           trustLevel,
           forgetPlan: true,
           expiresAt: DateTime.addDuration(

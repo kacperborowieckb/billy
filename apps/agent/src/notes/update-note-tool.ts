@@ -132,7 +132,7 @@ export const updateNoteTool = (
     {
       name: updateNoteToolName,
       change: changing("change to a Note"),
-      riskClass: "change",
+      callClass: "Undoable",
       undoable: () => true,
       fixTarget: {
         keyOf: ({ noteId }) => noteId,

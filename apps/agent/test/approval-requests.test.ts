@@ -526,7 +526,7 @@ describe("Approval messages", () => {
                 toolName: setScheduleToolName,
                 frozenInput: scheduledTaskInput,
                 summary: scheduledTaskSummary,
-                riskClass: "change" as const,
+                callClass: "Undoable" as const,
                 trustLevel: "owner" as const,
                 expiresAt: DateTime.makeUnsafe("2026-11-22T09:00:00Z"),
               };

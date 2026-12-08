@@ -309,7 +309,7 @@ describe("the Trace route", () => {
     expect(skeleton.steps?.[0]?.toolCalls).toEqual([
       {
         name: fakeTool.name,
-        callClass: "Undoable",
+        callClass: "Lasting",
         failed: true,
         failure: "service_error",
       },

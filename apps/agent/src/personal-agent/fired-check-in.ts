@@ -91,7 +91,7 @@ const answerActionOf = (call: CheckInAnswerCall): ProposedAction => ({
   frozenInput: call,
   summary: checkInLineOf(call),
   shortLine: unmarkUntrustedContent(checkInLineOf(call)),
-  riskClass: "change",
+  callClass: "Undoable",
   quick: true,
 });
 
@@ -100,7 +100,7 @@ const snoozeActionOf = (call: SnoozeCheckInCall): ProposedAction => ({
   frozenInput: call,
   summary: snoozeLineOf(call),
   shortLine: unmarkUntrustedContent(snoozeLineOf(call)),
-  riskClass: "change",
+  callClass: "Undoable",
   quick: true,
 });
 

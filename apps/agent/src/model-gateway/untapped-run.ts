@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
-import type { RiskClass } from "../approval/risk-class.ts";
+import type { CallClass } from "../approval/call-class.ts";
 import { untappedPathOf } from "../approval/tool-gate.ts";
 import type { GateDecision, UntappedPath } from "../approval/tool-gate.ts";
 
 export interface UntappedRun {
   readonly input: unknown;
-  readonly riskClass: RiskClass;
+  readonly callClass: CallClass;
   readonly path: UntappedPath;
 }
 

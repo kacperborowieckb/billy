@@ -17,10 +17,10 @@ import {
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
 import { mcpResultIdsOf } from "../src/mcp/mcp-result-ids.ts";
-import { mcpRiskClassOf } from "../src/mcp/mcp-risk-class.ts";
-import type { McpClassifiedTool } from "../src/mcp/mcp-risk-class.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
+import { mcpToolKindOf } from "../src/mcp/mcp-tool-kind.ts";
+import type { McpClassifiedTool } from "../src/mcp/mcp-tool-kind.ts";
 import { findMcpToolsToolName } from "../src/mcp/mcp-tool-names.ts";
 import { callRefusalOf } from "../src/mcp/mcp-tool-services.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
@@ -74,7 +74,7 @@ const notionClassOf = (
   args: Record<string, unknown> = {},
   fingerprint = reviewedFingerprint
 ) =>
-  mcpRiskClassOf(pinnedNotionEntry, {
+  mcpToolKindOf(pinnedNotionEntry, {
     tool: { name, fingerprint, annotations: notionAnnotationsOf(name) },
     args,
   });
@@ -83,7 +83,7 @@ const classOf = (
   catalogEntry: typeof entry,
   tool: McpClassifiedTool,
   args: Record<string, unknown> = {}
-) => mcpRiskClassOf(catalogEntry, { tool, args });
+) => mcpToolKindOf(catalogEntry, { tool, args });
 
 const profileOf = (listed: Omit<McpCatalogTool, "name">) => ({
   ...entry,
@@ -111,7 +111,7 @@ const googleCalendarClassOf = (
   if (googleCalendarEntry === undefined) {
     throw new Error("The production catalog has no Google Calendar entry");
   }
-  return mcpRiskClassOf(googleCalendarEntry, {
+  return mcpToolKindOf(googleCalendarEntry, {
     tool: { name, fingerprint: changedFingerprint, annotations },
     args,
   });
@@ -124,17 +124,17 @@ describe("the Google Calendar profile", () => {
         eventId: "e1",
         startTime: "2026-12-01T10:00:00",
       })
-    ).toBe("change");
+    ).toBe("write");
     expect(
       googleCalendarClassOf("update_event", { eventId: "e1", summary: "Lunch" })
-    ).toBe("change");
+    ).toBe("write");
     expect(
       googleCalendarClassOf("create_event", {
         summary: "Lunch",
         startTime: "2026-12-01T12:00:00",
         endTime: "2026-12-01T13:00:00",
       })
-    ).toBe("change");
+    ).toBe("write");
   });
 
   it.each([
@@ -157,7 +157,7 @@ describe("the Google Calendar profile", () => {
     ],
     ["respond_to_event", { eventId: "e1", responseStatus: "accepted" }],
   ] as const)("always asks for %s with %j", (name, args) => {
-    expect(googleCalendarClassOf(name, args)).toBe("needsApproval");
+    expect(googleCalendarClassOf(name, args)).toBe("destructive");
   });
 
   it("always asks for a delete", () => {
@@ -167,7 +167,7 @@ describe("the Google Calendar profile", () => {
         { eventId: "e1" },
         { destructiveHint: true, readOnlyHint: false }
       )
-    ).toBe("needsApproval");
+    ).toBe("destructive");
   });
 });
 
@@ -292,7 +292,7 @@ describe("the MCP Catalog", () => {
       tools: [
         {
           name: "search",
-          riskClass: "read",
+          kind: "read",
           resultIds: { field: "id", shape: { _tag: "Slug" } },
         },
       ],
@@ -302,7 +302,7 @@ describe("the MCP Catalog", () => {
       tools: [
         {
           name: "search",
-          riskClass: "read",
+          kind: "read",
           resultIds: { field: "id", shape: { _tag: "Hex", length: 4 } },
         },
       ],
@@ -314,7 +314,7 @@ describe("the MCP Catalog", () => {
 
   it.each([
     { name: "not listed", tools: [] },
-    { name: "not pinned", tools: [{ name: "fetch", riskClass: "read" }] },
+    { name: "not pinned", tools: [{ name: "fetch", kind: "read" }] },
     {
       name: "not a read tool",
       tools: [{ name: "fetch", fingerprint: "a".repeat(43) }],
@@ -361,7 +361,7 @@ describe("the MCP Catalog", () => {
       tools: [
         {
           name: "create_page",
-          riskClass: "needsApproval",
+          kind: "destructive",
           resultIds: { field: "id", shape: { _tag: "Uuid" } },
         },
       ],
@@ -403,10 +403,10 @@ describe("an id shape", () => {
   });
 });
 
-describe("the Risk Class of an MCP tool", () => {
+describe("the kind of an MCP tool", () => {
   const expectedClasses: Readonly<Record<string, string>> = {
-    add_card: "change",
-    remove_card: "needsApproval",
+    add_card: "write",
+    remove_card: "destructive",
     search: "read",
     fetch: "read",
     list_changes: "read",
@@ -415,14 +415,14 @@ describe("the Risk Class of an MCP tool", () => {
     failing_read: "read",
     rejecting_read: "read",
     poisoned_read: "read",
-    archive_page: "needsApproval",
-    create_page: "needsApproval",
-    trash_page: "needsApproval",
+    archive_page: "destructive",
+    create_page: "destructive",
+    trash_page: "destructive",
     wipe_workspace: "blocked",
-    rename_page: "change",
-    slow_write: "needsApproval",
-    failing_write: "needsApproval",
-    hidden_new_tool: "needsApproval",
+    rename_page: "write",
+    slow_write: "destructive",
+    failing_write: "destructive",
+    hidden_new_tool: "destructive",
   };
 
   it("lists every catalog tool and every server tool with its computed class", () => {
@@ -450,8 +450,8 @@ describe("the Risk Class of an MCP tool", () => {
 
   it.each([
     { annotations: { readOnlyHint: true }, expected: "read" },
-    { annotations: { destructiveHint: false }, expected: "change" },
-    { annotations: {}, expected: "needsApproval" },
+    { annotations: { destructiveHint: false }, expected: "write" },
+    { annotations: {}, expected: "destructive" },
   ])(
     "takes $expected from the annotations $annotations for a tool that the profile does not list or classify",
     ({ annotations, expected }) => {
@@ -463,19 +463,19 @@ describe("the Risk Class of an MCP tool", () => {
   it("lets a profile raise or lower the class of the annotations", () => {
     expect(
       classOf(
-        profileOf({ riskClass: "change" }),
+        profileOf({ kind: "write" }),
         annotatedTool({ destructiveHint: true })
       )
-    ).toBe("change");
+    ).toBe("write");
     expect(
       classOf(
-        profileOf({ riskClass: "needsApproval" }),
+        profileOf({ kind: "destructive" }),
         annotatedTool({ readOnlyHint: true })
       )
-    ).toBe("needsApproval");
+    ).toBe("destructive");
     expect(
       classOf(
-        profileOf({ riskClass: "blocked" }),
+        profileOf({ kind: "blocked" }),
         annotatedTool({ readOnlyHint: true })
       )
     ).toBe("blocked");
@@ -488,28 +488,28 @@ describe("the Risk Class of an MCP tool", () => {
     );
     const pinned = { fingerprint: reviewedFingerprint };
 
-    expect(classOf(profileOf({ ...pinned, riskClass: "read" }), changed)).toBe(
-      "needsApproval"
+    expect(classOf(profileOf({ ...pinned, kind: "read" }), changed)).toBe(
+      "destructive"
     );
     expect(
       classOf(
-        profileOf({ ...pinned, riskClass: "blocked" }),
+        profileOf({ ...pinned, kind: "blocked" }),
         annotatedTool({ readOnlyHint: true }, changedFingerprint)
       )
     ).toBe("blocked");
     expect(
       classOf(
-        profileOf({ ...pinned, riskClass: "read" }),
+        profileOf({ ...pinned, kind: "read" }),
         annotatedTool({ destructiveHint: false }, changedFingerprint)
       )
-    ).toBe("change");
+    ).toBe("write");
   });
 
   it.each(["deletion", "send", "permissionChange", "payment"] as const)(
     "asks for a call with the %s mark, whatever the annotations and the profile class say",
     (mark) => {
       const always = profileOf({
-        riskClass: "change",
+        kind: "write",
         [mark]: { _tag: "Always" },
       });
       const whenSet = profileOf({
@@ -517,24 +517,24 @@ describe("the Risk Class of an MCP tool", () => {
       });
       const readOnly = annotatedTool({ readOnlyHint: true });
 
-      expect(classOf(always, readOnly)).toBe("needsApproval");
+      expect(classOf(always, readOnly)).toBe("destructive");
       expect(classOf(whenSet, readOnly, { data: { notify: true } })).toBe(
-        "needsApproval"
+        "destructive"
       );
       expect(classOf(whenSet, readOnly, { notify: false })).toBe("read");
       const whenAnySet = profileOf({
         [mark]: { _tag: "WhenAnySet", arguments: ["visibility", "share"] },
       });
       expect(classOf(whenAnySet, readOnly, { visibility: "public" })).toBe(
-        "needsApproval"
+        "destructive"
       );
       expect(classOf(whenAnySet, readOnly, { share: { edit: true } })).toBe(
-        "needsApproval"
+        "destructive"
       );
       expect(classOf(whenAnySet, readOnly, { title: "Lunch" })).toBe("read");
       expect(
         classOf(
-          profileOf({ riskClass: "blocked", [mark]: { _tag: "Always" } }),
+          profileOf({ kind: "blocked", [mark]: { _tag: "Always" } }),
           readOnly
         )
       ).toBe("blocked");
@@ -543,19 +543,19 @@ describe("the Risk Class of an MCP tool", () => {
 
   it("takes the class of the selected value of an argument, else the class of the annotations", () => {
     const selected = profileOf({
-      riskClassBySelection: { selector: "command", classes: { add: "change" } },
+      kindBySelection: { selector: "command", kinds: { add: "write" } },
     });
     const destructive = annotatedTool({ destructiveHint: true });
 
-    expect(classOf(selected, destructive, { command: "add" })).toBe("change");
+    expect(classOf(selected, destructive, { command: "add" })).toBe("write");
     expect(classOf(selected, destructive, { command: "remove" })).toBe(
-      "needsApproval"
+      "destructive"
     );
     expect(classOf(selected, destructive, { command: ["add"] })).toBe(
-      "needsApproval"
+      "destructive"
     );
     expect(classOf(selected, destructive, { command: "toString" })).toBe(
-      "needsApproval"
+      "destructive"
     );
   });
 
@@ -564,7 +564,7 @@ describe("the Risk Class of an MCP tool", () => {
       mcpCatalogProblems([
         {
           ...entry,
-          tools: [{ name: "search", riskClass: "read", fingerprint: "short" }],
+          tools: [{ name: "search", kind: "read", fingerprint: "short" }],
         },
       ])
     ).toHaveLength(1);
@@ -774,9 +774,9 @@ const askingNotionTools: ReadonlySet<string> = new Set([
 
 const expectedNotionClassOf = (name: string) => {
   if (askingNotionTools.has(name)) {
-    return "needsApproval";
+    return "destructive";
   }
-  return changeNotionTools.has(name) ? "change" : "read";
+  return changeNotionTools.has(name) ? "write" : "read";
 };
 
 const pageUpdateClassOf = (
@@ -799,7 +799,7 @@ describe("the Notion entry of the MCP Catalog", () => {
       expect(notionClassOf(name), name).toBe(expectedNotionClassOf(name));
     }
     expect(
-      notionCatalogEntry.tools.filter((tool) => tool.riskClass !== undefined)
+      notionCatalogEntry.tools.filter((tool) => tool.kind !== undefined)
     ).toEqual(
       notionCatalogEntry.tools.filter((tool) =>
         readNotionTools.includes(tool.name)
@@ -826,16 +826,16 @@ describe("the Notion entry of the MCP Catalog", () => {
         annotations: destructive,
       };
       expect(
-        mcpRiskClassOf(pinnedNotionEntry, { tool: reviewed, args: {} }),
+        mcpToolKindOf(pinnedNotionEntry, { tool: reviewed, args: {} }),
         name
       ).toBe("read");
       expect(
-        mcpRiskClassOf(pinnedNotionEntry, {
+        mcpToolKindOf(pinnedNotionEntry, {
           tool: { ...reviewed, fingerprint: changedFingerprint },
           args: {},
         }),
         name
-      ).toBe("needsApproval");
+      ).toBe("destructive");
     }
     expect(
       mcpApprovalSummaryOf(notionCatalogEntry, "notion-list-recent-pages", {})
@@ -843,13 +843,13 @@ describe("the Notion entry of the MCP Catalog", () => {
   });
 
   it("lets a page update run with no Approval only when it adds content and cannot delete any", () => {
-    expect(pageUpdateClassOf("insert_content")).toBe("change");
+    expect(pageUpdateClassOf("insert_content")).toBe("write");
     expect(
       pageUpdateClassOf("insert_content", { allow_deleting_content: false })
-    ).toBe("change");
+    ).toBe("write");
     expect(
       pageUpdateClassOf("insert_content", { allow_deleting_content: true })
-    ).toBe("needsApproval");
+    ).toBe("destructive");
     for (const command of [
       "update_properties",
       "update_content",
@@ -857,7 +857,7 @@ describe("the Notion entry of the MCP Catalog", () => {
       "apply_template",
       "update_verification",
     ]) {
-      expect(pageUpdateClassOf(command), command).toBe("needsApproval");
+      expect(pageUpdateClassOf(command), command).toBe("destructive");
     }
   });
 
@@ -868,7 +868,7 @@ describe("the Notion entry of the MCP Catalog", () => {
   ])("asks for a page write that mentions people: %s", (mention) => {
     expect(
       pageUpdateClassOf("insert_content", { content: `Ask ${mention}` })
-    ).toBe("needsApproval");
+    ).toBe("destructive");
     for (const name of [
       "notion-create-pages",
       "notion-create-meeting-note",
@@ -877,7 +877,7 @@ describe("the Notion entry of the MCP Catalog", () => {
       expect(
         notionClassOf(name, { pages: [{ content: `Ask ${mention}` }] }),
         name
-      ).toBe("needsApproval");
+      ).toBe("destructive");
     }
   });
 
@@ -892,7 +892,7 @@ describe("the Notion entry of the MCP Catalog", () => {
         notionClassOf("notion-create-pages", {
           pages: [{ properties: { title: "Task", Assignee: assignee } }],
         })
-      ).toBe("needsApproval");
+      ).toBe("destructive");
     }
   );
 
@@ -902,16 +902,16 @@ describe("the Notion entry of the MCP Catalog", () => {
         parent: { data_source_id: "9f8b1c3e-5d2a-4c7b-9e1f-6a4d2b8c0e13" },
         pages: [{ properties: { title: "Task", Priority: "High" } }],
       })
-    ).toBe("change");
+    ).toBe("write");
   });
 
   it("keeps a page write that mentions only a page as change", () => {
     const content =
       '<mention-page url="https://www.notion.so/1f2e">Plan</mention-page>';
 
-    expect(pageUpdateClassOf("insert_content", { content })).toBe("change");
+    expect(pageUpdateClassOf("insert_content", { content })).toBe("write");
     expect(notionClassOf("notion-create-pages", { pages: [{ content }] })).toBe(
-      "change"
+      "write"
     );
   });
 
@@ -920,8 +920,8 @@ describe("the Notion entry of the MCP Catalog", () => {
     (name) => {
       expect(
         notionClassOf(name, { configure: "FORM PERMISSIONS editor" })
-      ).toBe("needsApproval");
-      expect(notionClassOf(name, { name: "Board" })).toBe("change");
+      ).toBe("destructive");
+      expect(notionClassOf(name, { name: "Board" })).toBe("write");
     }
   );
 
@@ -1186,9 +1186,7 @@ describe("summary templates of the MCP Catalog", () => {
   it("reports a bracket with no partner", () => {
     const withOpenBracket = {
       ...entry,
-      tools: [
-        { name: "x", riskClass: "needsApproval", summary: "make [ {title}" },
-      ],
+      tools: [{ name: "x", kind: "destructive", summary: "make [ {title}" }],
     };
 
     expect(mcpCatalogProblems([withOpenBracket])).toEqual([
@@ -1199,9 +1197,7 @@ describe("summary templates of the MCP Catalog", () => {
   it("reports a placeholder that is not a field path", () => {
     const withBadTemplate = {
       ...entry,
-      tools: [
-        { name: "x", riskClass: "needsApproval", summary: "make {bad path}" },
-      ],
+      tools: [{ name: "x", kind: "destructive", summary: "make {bad path}" }],
     };
 
     expect(mcpCatalogProblems([withBadTemplate])).toEqual([

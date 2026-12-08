@@ -83,7 +83,7 @@ export const snoozeCheckInTool = ({
 }: SnoozeCheckInServices) =>
   recordedTool(recording, {
     name: snoozeCheckInToolName,
-    riskClass: "change",
+    callClass: "Undoable",
     change: changing("change to a Schedule"),
     resolve: (input: SnoozeCheckInCall) => Effect.succeed(input),
     approvalSummary: snoozeLineOf,

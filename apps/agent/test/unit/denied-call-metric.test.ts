@@ -20,7 +20,7 @@ import { OperatorMetrics } from "../../src/tracing/operator-metrics.ts";
 const blockedTool = agentTool({
   description: "A blocked tool",
   inputSchema: z.object({}),
-  riskClass: "blocked",
+  callClass: "Blocked",
   approvalSummary: {
     isInput: (value): value is Record<string, never> => value !== null,
     of: () => Effect.succeed(""),
@@ -86,7 +86,7 @@ describe("the denied call data point", () => {
         "blocked_tool",
         "event-1",
         "",
-        "blocked",
+        "Blocked",
       ],
       [
         "denied_call",
@@ -95,7 +95,7 @@ describe("the denied call data point", () => {
         "blocked_tool",
         "event-1",
         "",
-        "blocked",
+        "Blocked",
       ],
     ]);
   });
@@ -105,7 +105,7 @@ describe("the denied call data point", () => {
     const guarded = agentTool({
       description: "A change",
       inputSchema: z.object({}),
-      riskClass: "change",
+      callClass: "Undoable",
       approvalSummary: {
         isInput: (value): value is Record<string, never> => value !== null,
         of: () => Effect.succeed(""),
@@ -132,7 +132,7 @@ describe("the denied call data point", () => {
       {
         toolCallId: "call-9",
         input: {},
-        riskClass: "change",
+        callClass: "Undoable",
         code: "review_stopped",
       },
     ]);
@@ -155,7 +155,7 @@ describe("the denied call data point", () => {
           toolCallId,
           toolName: callMcpToolToolName,
           input: { connection, tool },
-          riskClass: "read",
+          callClass: "Read",
           code: "other_connection",
         })
       );
@@ -191,7 +191,7 @@ describe("the denied call data point", () => {
           toolCallId: "d",
           toolName: callMcpToolToolName,
           input: { connection: "calendar", tool: "list_events" },
-          riskClass: "read",
+          callClass: "Read",
           code: "other_connection",
         })
       )

@@ -6,7 +6,7 @@ import { Effect, Exit, Layer, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import type { RiskClass } from "../src/approval/risk-class.ts";
+import type { CallClass } from "../src/approval/call-class.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
@@ -608,20 +608,20 @@ const isWordInput = (value: unknown): value is z.infer<typeof WordInput> =>
 
 const keepWordTool = (
   kept: string[],
-  riskClass: RiskClass,
-  riskClassOf?: (input: z.infer<typeof WordInput>) => RiskClass
+  callClass: CallClass,
+  callClassOf?: (input: z.infer<typeof WordInput>) => CallClass
 ) =>
   agentTool({
     description: "Keep a word",
     inputSchema: WordInput,
-    riskClass,
+    callClass,
     approvalSummary: {
       isInput: isWordInput,
       of: ({ word }) => Effect.succeed(`Keep the word "${word}"`),
     },
-    ...(riskClassOf === undefined
+    ...(callClassOf === undefined
       ? {}
-      : { riskClassOfInput: { isInput: isWordInput, of: riskClassOf } }),
+      : { callClassOfInput: { isInput: isWordInput, of: callClassOf } }),
     execute: ({ word }) =>
       Effect.sync(() => {
         kept.push(word);
@@ -654,23 +654,23 @@ const approvalPartsOf = (steps: readonly ModelStep[]) =>
 
 describe("The gate in the Model Gateway", () => {
   it.each([
-    { name: "a blocked tool", riskClass: "blocked" as const },
+    { name: "a blocked tool", callClass: "Blocked" as const },
     {
       name: "a tool raised to blocked by its input",
-      riskClass: "change" as const,
-      riskClassOfInput: ({ word }: { readonly word: string }) =>
-        word === "secret" ? ("blocked" as const) : ("change" as const),
+      callClass: "Lasting" as const,
+      callClassOfInput: ({ word }: { readonly word: string }) =>
+        word === "secret" ? ("Blocked" as const) : ("Lasting" as const),
     },
   ])(
     "never runs $name and gives the model the reason",
-    async ({ riskClass, riskClassOfInput }) => {
+    async ({ callClass, callClassOfInput }) => {
       resetFakes();
       scriptModel([
         { callTool: "keep_word", input: { word: "secret" } },
         { say: "I cannot keep that word." },
       ]);
       const kept: string[] = [];
-      const tool = keepWordTool(kept, riskClass, riskClassOfInput);
+      const tool = keepWordTool(kept, callClass, callClassOfInput);
 
       const reply = await Effect.runPromise(
         ModelGateway.pipe(
@@ -748,7 +748,7 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep secret" }],
-            tools: { keep_word: keepWordTool(kept, "blocked") },
+            tools: { keep_word: keepWordTool(kept, "Blocked") },
             trust: fixedTurnTrust("owner"),
             approvalMode: "AskOwner",
             stepLimit: 4,
@@ -813,7 +813,7 @@ describe("The gate in the Model Gateway", () => {
 
   it("never runs the work of a blocked tool, even when execute is called without the gate", async () => {
     const kept: string[] = [];
-    const { execute } = keepWordTool(kept, "blocked").toAiSdkTool(
+    const { execute } = keepWordTool(kept, "Blocked").toAiSdkTool(
       runToolEffect(Effect.runPromise),
       () => ({ _tag: "Run" })
     );
@@ -844,7 +844,7 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep milk" }],
-            tools: { keep_word: keepWordTool(kept, "change") },
+            tools: { keep_word: keepWordTool(kept, "Lasting") },
             trust: fixedTurnTrust("owner"),
             approvalMode: "AskOwner",
             stepLimit: 4,
@@ -872,7 +872,7 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep milk" }],
-            tools: { keep_word: keepWordTool(kept, "change") },
+            tools: { keep_word: keepWordTool(kept, "Lasting") },
             trust: fixedTurnTrust("untrusted"),
             approvalMode: "AskOwner",
             stepLimit: 4,

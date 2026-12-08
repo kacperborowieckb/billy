@@ -77,7 +77,7 @@ export const cancelScheduleTool = (
     { eventId, progress, redactor },
     {
       name: cancelScheduleToolName,
-      riskClass: "change",
+      callClass: "Undoable",
       resolve: ({ scheduleId }) =>
         Effect.all({
           schedule: activeScheduleOf(

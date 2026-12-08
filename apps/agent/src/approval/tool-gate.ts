@@ -2,28 +2,22 @@ import { Option } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
-import type { CallClass } from "./call-class.ts";
+import type { CallClass, CallClassified } from "./call-class.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
-import type { RiskClass, RiskClassified } from "./risk-class.ts";
 import { holdsTextOutsideOwnerWords } from "./standing-instruction.ts";
 import type { StandingInstruction } from "./standing-instruction.ts";
 
-export interface GatedTool extends RiskClassified {
+export interface GatedTool extends CallClassified {
   readonly marksItsWorkUntrusted: (input: unknown) => boolean;
   readonly writesOnlyFromOwnerWords: boolean;
   readonly hasCodeWrittenInput: boolean;
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
-  readonly isUndoable: (input: unknown) => boolean;
   readonly storesStandingInstruction: (
     input: unknown
   ) => StandingInstruction | undefined;
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
   readonly ownerTurnOnly?: true;
-  readonly writesForgetPlan?: true;
-  readonly cannotBeUndone?: true;
-  readonly alwaysAsks?: true;
-  readonly outsideWriteClassOf?: (input: unknown) => CallClass | undefined;
   readonly changesRoutine?: (input: unknown) => boolean;
   readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
 }
@@ -43,30 +37,6 @@ export type FocusOutcome =
   | { readonly _tag: "NoFocus" }
   | { readonly _tag: "FocusKept" }
   | { readonly _tag: "FocusDropped"; readonly reason: string };
-
-export type WriteClass =
-  | "undoable_local"
-  | "standing_instruction"
-  | "forget_plan"
-  | "routine_change"
-  | "irreversible_local"
-  | "outbound";
-
-export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
-  if (tool.writesForgetPlan === true) {
-    return "forget_plan";
-  }
-  if (tool.changesRoutine?.(input) === true) {
-    return "routine_change";
-  }
-  if (tool.outsideDestinationsOf(input).length > 0) {
-    return "outbound";
-  }
-  if (tool.storesStandingInstruction(input) !== undefined) {
-    return "standing_instruction";
-  }
-  return tool.isUndoable(input) ? "undoable_local" : "irreversible_local";
-};
 
 export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
 
@@ -101,7 +71,7 @@ export type GateDecision =
   | { readonly _tag: "CheckOwnerWords" };
 
 export const untappedPaths = [
-  "risk_class",
+  "call_class",
   "code_input",
   "marked_untrusted",
   "undoable_change",
@@ -116,7 +86,7 @@ export type UntappedPath = (typeof untappedPaths)[number];
 const untappedPathOfDecision: Readonly<
   Record<GateDecision["_tag"], UntappedPath | undefined>
 > = {
-  Run: "risk_class",
+  Run: "call_class",
   RunCodeWrittenInput: "code_input",
   RunMarkedUntrusted: "marked_untrusted",
   RunBoundedRead: "bounded_read",
@@ -306,15 +276,13 @@ const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
 const runsInOwnerTurn = ({ trustLevel, ownerWords }: GatedCall) =>
   trustLevel === "owner" && ownerWords !== undefined;
 
-const asksBeforeAnyReview = ({ tool, input, trustLevel }: GatedCall) =>
-  writeClassOf(tool, input) === "forget_plan" ||
-  (tool.alwaysAsks === true && trustLevel === "untrusted");
+const runsOnItsInverse = ({ tool, input }: GatedCall) =>
+  tool.callClassOf(input) === "Undoable" &&
+  tool.outsideDestinationsOf(input).length === 0 &&
+  tool.storesStandingInstruction(input) === undefined;
 
 const changeDecision = (call: GatedCall): GateDecision => {
   const { tool, input, trustLevel, approvalMode } = call;
-  if (asksBeforeAnyReview(call)) {
-    return askOwner;
-  }
   if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {
     return runCodeWrittenInput;
   }
@@ -322,10 +290,7 @@ const changeDecision = (call: GatedCall): GateDecision => {
   if (Option.isSome(followUp)) {
     return followUpDecision(followUp.value, trustLevel);
   }
-  if (
-    writeClassOf(tool, input) === "routine_change" &&
-    !runsInOwnerTurn(call)
-  ) {
+  if (tool.changesRoutine?.(input) === true && !runsInOwnerTurn(call)) {
     return routineChangeDecision(call);
   }
   if (logsWithoutOwnerWords(call)) {
@@ -345,26 +310,39 @@ const changeDecision = (call: GatedCall): GateDecision => {
   if (tool.marksItsWorkUntrusted(input)) {
     return runMarkedUntrustedIn(call);
   }
-  return writeClassOf(tool, input) === "undoable_local"
-    ? runUndoableChange
-    : askReviewer;
+  return runsOnItsInverse(call) ? runUndoableChange : askReviewer;
+};
+
+const writeCallDecision = (call: GatedCall): GateDecision => {
+  const tap = call.tool.ownerTapOf(call.input);
+  if (tap === "InTheRun") {
+    return run;
+  }
+  if (
+    tap === "BeforeEveryRun" ||
+    (tap === "BeforeUntrustedRun" && call.trustLevel === "untrusted")
+  ) {
+    return askOwner;
+  }
+  return changeDecision(call);
 };
 
 const decisionOfClass: Readonly<
-  Record<RiskClass, (call: GatedCall) => GateDecision>
+  Record<CallClass, (call: GatedCall) => GateDecision>
 > = {
-  read: () => run,
-  change: changeDecision,
-  needsApproval: () => askOwner,
-  blocked: () => blocked,
+  Read: () => run,
+  Undoable: writeCallDecision,
+  Lasting: writeCallDecision,
+  AlwaysAsk: writeCallDecision,
+  Blocked: () => blocked,
 };
 
 const writesOutside = (
   { tool, input }: Pick<GatedCall, "tool" | "input">,
-  riskClass: RiskClass
+  callClass: CallClass
 ) =>
-  riskClass !== "read" &&
-  riskClass !== "blocked" &&
+  callClass !== "Read" &&
+  callClass !== "Blocked" &&
   tool.outsideDestinationsOf(input).length > 0;
 
 const unattendedOutsideWriteDecision = ({
@@ -374,9 +352,9 @@ const unattendedOutsideWriteDecision = ({
 
 const untrustedDataElsewhereDecision = (
   { tool, input, approvalMode }: GatedCall,
-  riskClass: RiskClass
+  callClass: CallClass
 ): SettledGateDecision => {
-  if (riskClass === "read" && tool.sendsOnlyBoundedValues(input)) {
+  if (callClass === "Read" && tool.sendsOnlyBoundedValues(input)) {
     return runBoundedRead;
   }
   return approvalMode === "AskOwner"
@@ -392,14 +370,14 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   if (outsideOwnerTurn(call)) {
     return notInOwnerTurn;
   }
-  const riskClass = call.tool.riskClassOf(call.input);
-  if (call.approvalMode !== "AskOwner" && writesOutside(call, riskClass)) {
+  const callClass = call.tool.callClassOf(call.input);
+  if (call.approvalMode !== "AskOwner" && writesOutside(call, callClass)) {
     return unattendedOutsideWriteDecision(call);
   }
-  if (riskClass !== "blocked" && sendsUntrustedDataElsewhere(call)) {
-    return untrustedDataElsewhereDecision(call, riskClass);
+  if (callClass !== "Blocked" && sendsUntrustedDataElsewhere(call)) {
+    return untrustedDataElsewhereDecision(call, callClass);
   }
-  return decisionOfClass[riskClass](call);
+  return decisionOfClass[callClass](call);
 };
 
 type ProposalDecision = Extract<

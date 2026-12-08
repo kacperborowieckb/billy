@@ -13,7 +13,7 @@ import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import {
   callRefusalOf,
-  mcpCallRiskClass,
+  mcpCallClass,
   pinnedMcpCopyOf,
   reconnectInstruction,
   usableMcpInverseOf,
@@ -167,7 +167,7 @@ export const reverseServiceChange = Effect.fnUntraced(
       eventId,
       catalogId,
       tool,
-      riskClass: mcpCallRiskClass(services, input),
+      callClass: mcpCallClass(services, input),
       status: failed === undefined ? "done" : "failed",
     });
     if (failed?.needsSignIn) {

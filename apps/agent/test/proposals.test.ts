@@ -215,7 +215,7 @@ const readPages = mcpCallOf(testMcpCatalogId, "search", { query: "pages" });
 
 const searchedOnly = [{ tool: "search", arguments: { query: "pages" } }];
 
-const proposedCalls = [{ riskClass: "change", call: renamePage }];
+const proposedCalls = [{ callClass: "Undoable", call: renamePage }];
 
 const refusal: ScriptedReview = {
   answer: "refuse",
@@ -257,7 +257,7 @@ describe(
         review: { reason: null },
       },
       {
-        name: "a needsApproval call in the step that first reads the text after ask",
+        name: "a destructive call in the step that first reads the text after ask",
         userId: 9507,
         steps: [
           {
@@ -297,9 +297,9 @@ describe(
       }
     );
 
-    const refused = proposedCalls.flatMap(({ riskClass, call }) =>
+    const refused = proposedCalls.flatMap(({ callClass, call }) =>
       stepShapes.map(({ shape, stepsOf }) => ({
-        name: `a ${riskClass} call ${shape}`,
+        name: `a ${callClass} call ${shape}`,
         steps: stepsOf(call),
       }))
     );

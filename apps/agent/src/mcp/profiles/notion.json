@@ -6,7 +6,7 @@
   "tools": [
     {
       "name": "notion-search",
-      "riskClass": "read",
+      "kind": "read",
       "resultIds": {
         "field": "id",
         "shape": {
@@ -15,16 +15,16 @@
       },
       "fingerprint": "aBUl4tpt9R2IdWZtKyiOvQu81t23b2LsOChI8wgcSus",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "aBUl4tpt9R2IdWZtKyiOvQu81t23b2LsOChI8wgcSus"
       }
     },
     {
       "name": "notion-fetch",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk"
       }
     },
@@ -44,7 +44,7 @@
         ]
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "87KcOBbYW5TxushrrbAOHTt7x1Spm3fi0sPgI7Gx8g8"
       }
     },
@@ -67,10 +67,10 @@
         "_tag": "WhenSet",
         "argument": "allow_deleting_content"
       },
-      "riskClassBySelection": {
+      "kindBySelection": {
         "selector": "command",
-        "classes": {
-          "insert_content": "change"
+        "kinds": {
+          "insert_content": "write"
         }
       },
       "approvalRead": {
@@ -95,7 +95,7 @@
         }
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "NB7rJfNRwIHdx3wizhuLllo9G_kMGd5wCOcWs4z8eBM"
       }
     },
@@ -106,7 +106,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "Vv8Wz7qzDB4ggTBGnCo4qhMpNK_QtVq-dx8iemFAR8o"
       }
     },
@@ -114,7 +114,7 @@
       "name": "notion-duplicate-page",
       "summary": "duplicate page {page_id}",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "4oH5FTWO6BfxBvluaEepMVMQ5e8zoIcDh96MYaJiWTE"
       }
     },
@@ -136,7 +136,7 @@
         "many": "pages"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "Q0H9PvmOB4R841sWyeH832-bD2aNQZkdVHNpWmL0p0c"
       }
     },
@@ -144,7 +144,7 @@
       "name": "notion-restore-pages",
       "summary": "restore from Trash: {page_ids|pages.id|pages|ids}",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "syltNiu2HO62FDxWvvUvqRE5rWMEfPOCZvHbeNq4x9U"
       }
     },
@@ -152,7 +152,7 @@
       "name": "notion-get-async-task",
       "summary": "check task {task_id}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "vSvbQ8LPTLqS8QW4oK8Z3fXhN1S4L7D4n9lO8gfpUoE"
       }
     },
@@ -172,7 +172,7 @@
         ]
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "avtLRk7_oas5adT7EJCgdRJqBQ6hJuiv08zrjbvC2Po"
       }
     },
@@ -180,7 +180,7 @@
       "name": "notion-link-meeting-note-to-calendar-event",
       "summary": "link meeting note {meetingNote} to calendar event {calendarEvent|calendarEvent.eventId}",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "7iwdSPeZ5bSmP70RsPZ2HZQLCgkHS7w4bqATLE_S5Xk"
       }
     },
@@ -200,7 +200,7 @@
         ]
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "WjfA6rorXasmAgKbFDKnb45zvuDvyK_mly7Hx3DEnc0"
       }
     },
@@ -208,7 +208,7 @@
       "name": "notion-convert-to-meetings-database",
       "summary": "turn database {databaseUrl} into a meetings database[, date property {dateProperty}][, attendees property {attendeesProperty}]",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "vZ5WVpqiQRek39soxS9j-AII9bPV9fD0ElcaTHIJnI8"
       }
     },
@@ -219,7 +219,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "AK_-EZubnAmAoVWgK61z53ZP9Rbzq3d_JNZ5MhBUKq0"
       }
     },
@@ -231,7 +231,7 @@
         "argument": "configure"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "aeU7imzK6ufH2ytuaJ5L6yELMq37Lx6whTQXnGz-TmA"
       }
     },
@@ -243,27 +243,27 @@
         "argument": "configure"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "1LQ1CgqK7WQ3v2MZhv_XRdQGrSA0SwhsC7EJjjEORQo"
       }
     },
     {
       "name": "notion-query-data-sources",
       "summary": "read database rows[ from {data_source_url|view_url|data.data_source_urls|data.view_url}][ with query {query|data.query}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "Ep0qjm2vqyfNQn_Gjanfa4g3qJkkjogt4-dROAPeqY8",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "Ep0qjm2vqyfNQn_Gjanfa4g3qJkkjogt4-dROAPeqY8"
       }
     },
     {
       "name": "notion-query-multiple-data-sources",
       "summary": "query data sources {data_source_urls}[ with {query}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "D6PoqyHOYUHAZMRm6Kkod99EBakzxXP_7SQRKI_szOo",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "D6PoqyHOYUHAZMRm6Kkod99EBakzxXP_7SQRKI_szOo"
       }
     },
@@ -285,7 +285,7 @@
         "many": "databases"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "zXS6CTwpP9X7wgHz-VVlZFN_8Hcu-UQZrPaIOQfuW-o"
       }
     },
@@ -293,7 +293,7 @@
       "name": "notion-create-folder",
       "summary": "create a folder[ {title|name}][ under {page_id|parent|parent.page_id}]",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "jCSdoPb5LUuWQrQC06DN2mKYjm88Di-YOBRDFvINQbI"
       }
     },
@@ -304,7 +304,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "_FcLC9arDVnYA_t7_8r2dSCCtyOQdzXPVCG7VsV-Uuk"
       }
     },
@@ -312,7 +312,7 @@
       "name": "notion-create-file-upload",
       "summary": "create a file upload[ for {filename|file_name|name}]",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "bd56vbZyYczZ7Uk6FpQMSK95rOP4zqwnIDDUsOIi7RA"
       }
     },
@@ -320,7 +320,7 @@
       "name": "notion-create-attachment",
       "summary": "create an attachment[ {filename|name}][ from {url|source_url|source_file_id}]",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "0J5b3aMVqP8eIQvu7aF0g60J_i688soyU82K-_HnO8s"
       }
     },
@@ -328,7 +328,7 @@
       "name": "notion-download-attachment",
       "summary": "read attachment {file_upload_id}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "a_UmSbC1tuQo8WJQHmcbB12BVmcFQ8H6FN7uTDf0eik"
       }
     },
@@ -336,7 +336,7 @@
       "name": "notion-get-file-download-urls",
       "summary": "get download links for {references}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "-kDOE4ntMeSkmEBIXxSY87tER6G_j7GQPpX0TjcrxUc"
       }
     },
@@ -347,17 +347,17 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "G_-waqc-wniTf0yCVsJxmYkqTczOQCP4lX72PjFkM0I"
       }
     },
     {
       "name": "notion-get-comments",
       "summary": "read the comments of page {page_id}",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "PcNHAYqG8STYJmgNmwSx3rWdwAQA9vmvvFz_j7xr80s",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "PcNHAYqG8STYJmgNmwSx3rWdwAQA9vmvvFz_j7xr80s"
       }
     },
@@ -368,7 +368,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "sLKTuf5ePhipcS7UYh2reGpPIksfPi8PnCVZMoC4Ymo"
       }
     },
@@ -379,7 +379,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "AOoWNV96-sWb4BceQcrsOTqoBOKT81wqaxAamFRBhuM"
       }
     },
@@ -387,7 +387,7 @@
       "name": "notion-set-discussion-resolved",
       "summary": "set discussion {discussion_id} to resolved: {resolved}",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "NOs_tzp8Hf5e4yvkYgf5Sq62WqZlr4CoVBuBAye58GU"
       }
     },
@@ -398,7 +398,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "iyTiTprn3f-cTPqmqY-MKRnzVtBip5ncCveFSE3x92I"
       }
     },
@@ -409,17 +409,17 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "7sdl7Dik7zN20cXvzghaZ-9hOOAwis9Hzvub1MRQ_dg"
       }
     },
     {
       "name": "notion-get-suggested-edit",
       "summary": "read suggested edit {suggested_edit_url}",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "9fBKw2f7HslMEMhHz5Pzr9Esp6ft8l92LgDruh1w2ss",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "9fBKw2f7HslMEMhHz5Pzr9Esp6ft8l92LgDruh1w2ss"
       }
     },
@@ -427,27 +427,27 @@
       "name": "notion-resolve-suggested-edit",
       "summary": "{action} suggested edit {suggested_edit_url}",
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "RKrPGsCoGZ9oDecWusiCKo0-rOsJRMpxNI_9T5gqfCM"
       }
     },
     {
       "name": "notion-view-version",
       "summary": "read {page_id|page|url} as of {time}",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "ux0tCMzb4JfOsmmZEZhIel8Yunv9G5pGf5Dn3xWH600",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "ux0tCMzb4JfOsmmZEZhIel8Yunv9G5pGf5Dn3xWH600"
       }
     },
     {
       "name": "notion-get-version-changes",
       "summary": "read the changes of {page_id|page|url}[ since {start_time|from}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "6WFU5itGptVIzgvyHa-n25I-1BrDkvzWDtOOiclouf4",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "6WFU5itGptVIzgvyHa-n25I-1BrDkvzWDtOOiclouf4"
       }
     },
@@ -466,7 +466,7 @@
         "note": "The restore undoes every edit after that time, also the edits of other people, and removes later comments. This line shows no comments and no changes inside inline databases."
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "38Je2HPMhSGduvWTbbH1Ykqe8CbQaNlc_isIbJhDF7g"
       }
     },
@@ -483,50 +483,50 @@
     {
       "name": "notion-query-meeting-notes",
       "summary": "read meeting notes[ matching {query|title|filter.title}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "7I1cAp1QPVKA9r4KbcrMmaE_HTB452YiNw8ptCRHaFU",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "7I1cAp1QPVKA9r4KbcrMmaE_HTB452YiNw8ptCRHaFU"
       }
     },
     {
       "name": "notion-get-self",
       "summary": "read the connected workspace and user",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "oX5faluk7UOibTewHRHuENOrbXzYBJCH_YBg6x2uiWI",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "oX5faluk7UOibTewHRHuENOrbXzYBJCH_YBg6x2uiWI"
       }
     },
     {
       "name": "notion-get-teams",
       "summary": "list teamspaces[ matching {query}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "EYndsjgSHEUsdU9AwYcyi09bQPYHl4yM3U_2GWKYx_0",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "EYndsjgSHEUsdU9AwYcyi09bQPYHl4yM3U_2GWKYx_0"
       }
     },
     {
       "name": "notion-get-groups",
       "summary": "look up groups[ matching {query}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "w-SosXEtzaEKCNziJhMJoVK26m6ilSitjsKaf1oHhok",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "w-SosXEtzaEKCNziJhMJoVK26m6ilSitjsKaf1oHhok"
       }
     },
     {
       "name": "notion-get-users",
       "summary": "look up users[ matching {query|user_id}]",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "R7GCfarJPIUBcQyOW5j1PHLF_yqGR7zkBpDBYO__3dE",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "R7GCfarJPIUBcQyOW5j1PHLF_yqGR7zkBpDBYO__3dE"
       }
     },
@@ -534,57 +534,57 @@
       "name": "notion-get-tool-access",
       "summary": "check tool access[ for {tool_names}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "dBG9NRVwCJgnvoWsjzy4omXOvgIcfDkL7G6SUs63VIg"
       }
     },
     {
       "name": "notion-list-private-pages",
       "summary": "list private pages",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "XpBXWm9w6M2lDc0F6mSXhZpSkImAPHvHUxDyPazpdEI",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "XpBXWm9w6M2lDc0F6mSXhZpSkImAPHvHUxDyPazpdEI"
       }
     },
     {
       "name": "notion-list-shared-pages",
       "summary": "list shared pages",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "sf6_zeLxXfzb5XHC_0rTLqnbvqQWH42Tmrg0NiB3nds",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "sf6_zeLxXfzb5XHC_0rTLqnbvqQWH42Tmrg0NiB3nds"
       }
     },
     {
       "name": "notion-list-favorite-pages",
       "summary": "list favorite pages",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "H4pqp7BRTigWO2bh3mqV-X9MkvMgggPOs7xMppIouBI",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "H4pqp7BRTigWO2bh3mqV-X9MkvMgggPOs7xMppIouBI"
       }
     },
     {
       "name": "notion-list-recent-pages",
       "summary": "list recent pages",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "rXbUOwfnMkVjVD7R2NAzH7w0a2g5uygpkPxNjvOR77I",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "rXbUOwfnMkVjVD7R2NAzH7w0a2g5uygpkPxNjvOR77I"
       }
     },
     {
       "name": "notion-list-page-backlinks",
       "summary": "list pages that link to {page_id}",
-      "riskClass": "read",
+      "kind": "read",
       "fingerprint": "Q0Dn2dacP12E_H_S1wq6WIx1XuqwxsXxV4fpQZs8lnk",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "Q0Dn2dacP12E_H_S1wq6WIx1XuqwxsXxV4fpQZs8lnk"
       }
     },
@@ -592,7 +592,7 @@
       "name": "notion-convert-page-to-skill",
       "summary": "turn page {page_url|url|page_id} into a Skill",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "utJKBhA12R0gHVrcUlPJcVJ0rHkwX2IKwEM3JrjTinw"
       }
     },
@@ -600,7 +600,7 @@
       "name": "notion-download-skill",
       "summary": "download Skill {id|page_id}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "5ChGvDZ6F9iAT-4K05IVA2C5DNvwewsnOOzh_77LAQA"
       }
     },
@@ -608,7 +608,7 @@
       "name": "notion-upload-skill",
       "summary": "replace page {page_id} with an uploaded Skill: {action}",
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "1Ys00SzBoC_G_tH5X-Osodw1jV-XZEVXUMyJfp_Cewg"
       }
     },
@@ -616,7 +616,7 @@
       "name": "notion-get-enabled-skills",
       "summary": "list enabled Skills",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "UZiACnEkdUEDzLJVKeU2y_kqyKdudmNEzFOSbti8TiE"
       }
     },
@@ -629,7 +629,7 @@
       "name": "notion-memory-search",
       "summary": "search saved memories for {query}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "_SRhyUbQlD_ipMXE9IKcqpI7bzqCncpfrm9fmsAZgG0"
       }
     },
@@ -637,7 +637,7 @@
       "name": "notion-search-agents",
       "summary": "search Custom Agents[ for {query}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "rpUKmVUFGbXI0ja6H3wISZVo34M6g0wIvlP89-YO1_g"
       }
     },
@@ -645,7 +645,7 @@
       "name": "notion-query-sessions",
       "summary": "list agent sessions",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "wUPpEAP9Ojji7vnOqWCk584HY1DbRS00LCRigitJJ3c"
       }
     },
@@ -653,7 +653,7 @@
       "name": "notion-search-sessions",
       "summary": "search agent sessions[ for {question}][, lookback {lookback}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "k4HdXa1FeIcHMRWAzw7PrEtz9EqK7-A3noqHkAruvFI"
       }
     },
@@ -664,7 +664,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "AcThtEDsf7QjjPBvsISUF7HLor1WPy8LGuoV72_EoFE"
       }
     },
@@ -675,7 +675,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "tBKCQBgOedeccBqnTd6B5na5SFwbFVsKqZ7zCNWsb5o"
       }
     },
@@ -686,7 +686,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "hMqyP5DIsePltfZbPd8cED01htFFIcBuL1jpfabkKXs"
       }
     },
@@ -694,7 +694,7 @@
       "name": "notion-get-session-status",
       "summary": "check session {session_url}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "z02GlbkeR1A8mysdWKC3macNTcEwApduWsEs2xozkqM"
       }
     },
@@ -702,7 +702,7 @@
       "name": "notion-wait-session",
       "summary": "wait for session {session_url}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "kiQt6Pf7l47InRo6SFItQCNo5hVluhBXqBZmhFNZuFo"
       }
     },
@@ -710,7 +710,7 @@
       "name": "notion-stop-session",
       "summary": "stop session {session_url}",
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "WvZrUFHVhDDr5_rVeyfOc3E5hptPWCvpLT7Uz_NntgM"
       }
     },
@@ -718,7 +718,7 @@
       "name": "notion-list-session-events",
       "summary": "list the activity of session {session_url}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "EH4cgcR840E914mXrwL-3HlK8kPDeH79LMW7988Xdz8"
       }
     },
@@ -726,7 +726,7 @@
       "name": "notion-read-session-event",
       "summary": "read an event of session {session_url}",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "1lvDRx9N_QMswgQQJ5VIeHp0riWItDuaZOGMncxKTRY"
       }
     },
@@ -734,7 +734,7 @@
       "name": "notion-calendar-list-calendars",
       "summary": "list calendars",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "bB9cK9ZS6TsYJsrnlrqHLRUyLRQzpTDwMzyfZoMuzlE"
       }
     },
@@ -742,7 +742,7 @@
       "name": "notion-calendar-list-events",
       "summary": "list calendar events[ from {timeMin}][ to {timeMax}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "cIO_VXWxzQePYYjQCWGzkl49WbobsqXXejsNcLiZDi4"
       }
     },
@@ -750,14 +750,14 @@
       "name": "notion-calendar-list-coworkers-events",
       "summary": "read events of coworkers[ from {timeMin}][ to {timeMax}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "jHqx7DXXRBIYqeKxIwmFj-5Qe13TO4TGEmIcetAiDrs"
       }
     },
     {
       "name": "notion-calendar-list-calendar-resources",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "qNYondJtG1iEpxaIbywPyfcJ29EsXdytxaVTw1_z9Gw"
       }
     },
@@ -765,7 +765,7 @@
       "name": "notion-calendar-list-contacts",
       "summary": "find contacts[ matching {queries}]",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "PLLarZm42R94XVSe8NwaN3yOfVBDgQMXTd9cnRXsiPY"
       }
     },
@@ -776,7 +776,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "p-pY17OKEt2LooH6c00lMJqtyU-iIxYVKeRQWlo95jI"
       }
     },
@@ -787,7 +787,7 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "8CwAB4BoWMJqJzZazhCWLTf6wci8aeAmfgMh8gYqwnA"
       }
     },
@@ -798,28 +798,28 @@
         "_tag": "Always"
       },
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "eB1jqtcL8ItTkpa79fkqRvvyBwfL9R58CZBiDGqTPoI"
       }
     },
     {
       "name": "notion-complete-mcp-setup",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "o1OzVYkeIJDFMOuEOaMspurgv2J5V1wrm1gLH4ASJhM"
       }
     },
     {
       "name": "notion-get-setup-guide",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "yh45ZO0lZTWKqtMPAW_X7tbpgDP5XjGBZsgAKl0cAhQ"
       }
     },
     {
       "name": "notion-get-sidebar-tabs",
       "drafted": {
-        "annotationRiskClass": "read",
+        "annotationKind": "read",
         "fingerprint": "OQDY4dnislNGqrwNDlIpiQur3h6KxmfC78rPR2aXLMk"
       }
     },
@@ -827,7 +827,7 @@
       "name": "notion-update-page-favorites",
       "summary": "change Favorites for {page_urls}[, favorite: {favorited}]",
       "drafted": {
-        "annotationRiskClass": "change",
+        "annotationKind": "write",
         "fingerprint": "bkwt1R87HDmHMSU_cl1EdqilNokasNjFNPRjIelnD4Y"
       }
     },
@@ -835,7 +835,7 @@
       "name": "notion-update-sidebar-tabs",
       "summary": "replace the whole sidebar tab list with the tabs {tabs.name}",
       "drafted": {
-        "annotationRiskClass": "needsApproval",
+        "annotationKind": "destructive",
         "fingerprint": "HyiA9mwZYDO2X8SWXw2zNIPwOoHlgU2C6UMUv-Ad_uQ"
       }
     }
