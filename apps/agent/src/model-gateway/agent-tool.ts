@@ -328,6 +328,7 @@ const gatedRun = <Input, Output>(
       ...ownerWordsOfDecision(decision),
       boundedRead: decision._tag === "RunBoundedRead",
       ownerApproval: undefined,
+      ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
       ...followUpFocusOf(decision),
     })
     .pipe(

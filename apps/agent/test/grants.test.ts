@@ -147,7 +147,7 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
       sendTo(anna, "see you at eight")
     );
     expect(await pendingCount(ownerId)).toBe(1);
-    expect(sentMessages()).toHaveLength(2);
+    expect(sentMessages()).toHaveLength(1);
   });
 
   it("keeps the Grant when the model names it in the undo tool", async () => {
@@ -184,7 +184,7 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
 });
 
 describe("a Grant from an Always press", { timeout: 60_000 }, () => {
-  it("sends once, stores one Grant, and runs the next send in Owner words with no card", async () => {
+  it("sends once, stores one Grant, and queues the next send in Owner words with no card", async () => {
     const ownerId = await ownerWithGrant(692_001);
     expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 0 }]);
 
@@ -194,12 +194,11 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
       sendTo(anna, "see you at eight")
     );
 
-    expect(sentMessages()).toHaveLength(2);
+    expect(sentMessages()).toHaveLength(1);
     expect(await pendingCount(ownerId)).toBe(0);
     expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 1 }]);
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-      `to ${anna} (allowed always)`
-    );
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`Sends in 20 s: `);
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`, to ${anna}`);
   });
 
   it("asks for a send to the same address with text from a forward", async () => {

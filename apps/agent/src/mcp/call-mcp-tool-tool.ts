@@ -26,6 +26,7 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
+import { queuedSendOutputOf } from "./mcp-queued-send.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
 import { mcpRecordKeysOf } from "./mcp-record-keys.ts";
 import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
@@ -114,6 +115,32 @@ const checkCallable = Effect.fnUntraced(function* checkCallable(
     return yield* refusal(blockedCallReason);
   }
   return yield* entryOrFail(services.catalog, input.connection);
+});
+
+interface CallToPrepare {
+  readonly eventId: string;
+  readonly input: CallInput;
+  readonly ownerApproval: OwnerApproval | undefined;
+}
+
+const readyCallOf = Effect.fnUntraced(function* readyCallOf(
+  services: McpToolServices,
+  { eventId, input, ownerApproval }: CallToPrepare
+) {
+  const notReady = notReadyOutputOf(services, input);
+  if (notReady !== undefined) {
+    yield* requestReconnect(services, eventId, input.connection);
+    return { _tag: "NotReady", output: notReady } as const;
+  }
+  const entry = yield* checkCallable(services, input);
+  const expectedFingerprint =
+    ownerApproval === undefined
+      ? expectedMcpFingerprintOf(services, input)
+      : ownerApproval.expectedFingerprint;
+  if (expectedFingerprint === undefined) {
+    return yield* changedToolRefusal(ownerApproval);
+  }
+  return { _tag: "Ready", entry, expectedFingerprint } as const;
 });
 
 const approvalSummaryOf = (services: McpToolServices, input: CallInput) => {
@@ -236,24 +263,34 @@ export const callMcpToolTool = (
       failureMessage: "The call failed. Tell the Owner that it failed.",
       work: (
         input: CallInput,
-        { ownerApproval, toolCallId, boundedRead }: WorkCall
+        { ownerApproval, toolCallId, boundedRead, granted }: WorkCall
       ) =>
         Effect.gen(function* callEffect(): Effect.fn.Return<
           McpCallOutput,
           ToolFailed
         > {
-          const notReady = notReadyOutputOf(services, input);
-          if (notReady !== undefined) {
-            yield* requestReconnect(services, eventId, input.connection);
-            return notReady;
+          const ready = yield* readyCallOf(services, {
+            eventId,
+            input,
+            ownerApproval,
+          });
+          if (ready._tag === "NotReady") {
+            return ready.output;
           }
-          const entry = yield* checkCallable(services, input);
-          const expectedFingerprint =
-            ownerApproval === undefined
-              ? expectedMcpFingerprintOf(services, input)
-              : ownerApproval.expectedFingerprint;
-          if (expectedFingerprint === undefined) {
-            return yield* changedToolRefusal(ownerApproval);
+          const { entry, expectedFingerprint } = ready;
+          if (granted === true) {
+            return yield* queuedSendOutputOf(services, {
+              eventId,
+              toolCallId,
+              entry,
+              input,
+              sentArguments: sentArgumentsOf(services, {
+                entry,
+                input,
+                approvedByOwner: false,
+              }),
+              expectedFingerprint,
+            });
           }
           const answered = ownerApproval?.serverAnswer;
           const call = {

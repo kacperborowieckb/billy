@@ -16,6 +16,7 @@ export default defineConfig({
     "./src/schedule/schedule-open-loops-schema.ts",
     "./src/approval/pending-approvals-schema.ts",
     "./src/approval/grants-schema.ts",
+    "./src/approval/outbox-schema.ts",
     "./src/mcp/mcp-schema.ts",
     "./src/tracing/trace-storage-schema.ts",
     "./src/personal-agent/forget-schema.ts",

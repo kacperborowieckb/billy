@@ -1,6 +1,7 @@
 import { Data, Effect, Schedule } from "effect";
 
 import { settledDelivery } from "./delivery.ts";
+import { EditNotShown } from "./edit-not-shown.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "./telegram-update.ts";
@@ -12,6 +13,7 @@ const firstMessageId = 2000;
 const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
+const waitEditPrefix = "wait-edit: ";
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
   readonly label: string;
@@ -72,12 +74,45 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
   return [`Press of [${label}]`, `Telegram editMessageText: "${edit?.text}"`];
 });
 
+const mcpCallsLine = (fakeMcp: AfterPress["fakeMcp"]) =>
+  `Fake MCP server tool calls: ${(fakeMcp?.calls() ?? []).join(", ")}`;
+
+const waitForEdit = Effect.fnUntraced(function* waitForEdit(
+  seconds: number,
+  { fakes, fakeMcp }: AfterPress
+) {
+  const editsBefore = fakes.edits().length;
+  const edit = yield* Effect.sync(() => fakes.edits()[editsBefore]).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(pollInterval),
+      until: (found) => found !== undefined,
+    }),
+    Effect.timeoutOrElse({
+      duration: `${seconds} seconds`,
+      orElse: () => Effect.fail(new EditNotShown({ seconds })),
+    })
+  );
+  return [
+    `Telegram editMessageText within ${seconds} s: "${edit?.text}"`,
+    mcpCallsLine(fakeMcp),
+  ];
+});
+
 export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   afterPress: AfterPress
 ) {
   const { messages, workerUrl, secrets, ownerId, fakes, fakeMcp } = afterPress;
   const lines: string[] = [];
   for (const [index, text] of messages.entries()) {
+    if (text.startsWith(waitEditPrefix)) {
+      lines.push(
+        ...(yield* waitForEdit(
+          Number(text.slice(waitEditPrefix.length)),
+          afterPress
+        ))
+      );
+      continue;
+    }
     if (text.startsWith(pressPrefix)) {
       lines.push(
         ...(yield* pressShownButton(
@@ -110,7 +145,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
     lines.push(
       `Message after the press: "${text}"`,
       ...fakes.sentTelegramMessages().slice(sentBefore).map(sentLine),
-      `Fake MCP server tool calls: ${(fakeMcp?.calls() ?? []).join(", ")}`
+      mcpCallsLine(fakeMcp)
     );
   }
   return lines;

@@ -5,13 +5,13 @@ import type { Effect } from "effect";
 
 import type { ChannelName } from "./channel-name.ts";
 import type { TypingNotShown } from "./typing-not-shown.ts";
-import type { ShownUndoOffer, UndoOffer } from "./undo-offer.ts";
+import type { ShownUndoOffer } from "./undo-offer.ts";
 
 export interface OutgoingMessage {
   readonly conversationId: string;
   readonly inReplyTo?: string;
   readonly text: string;
-  readonly undoOffers?: readonly UndoOffer[];
+  readonly undoOffers?: readonly ShownUndoOffer[];
 }
 
 export interface ShownServerQuestion {
@@ -81,7 +81,7 @@ export interface OutgoingApprovalMessage {
   readonly conversationId: string;
   readonly inReplyTo?: string;
   readonly text: string;
-  readonly undoOffers?: readonly UndoOffer[];
+  readonly undoOffers?: readonly ShownUndoOffer[];
   readonly approvals: readonly [ApprovalRequest, ...ApprovalRequest[]];
 }
 

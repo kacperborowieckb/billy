@@ -6,7 +6,7 @@ import type { ChangeResult } from "../receipt/tool-change.ts";
 export const McpCallOutputSchema = Schema.Struct({
   connection: Schema.String,
   tool: Schema.String,
-  status: Schema.Literals(mcpCallStatuses),
+  status: Schema.Literals([...mcpCallStatuses, "queued"]),
   result: Schema.optionalKey(Schema.String),
   truncated: Schema.optionalKey(Schema.Literal(true)),
   notice: Schema.optionalKey(Schema.String),
@@ -40,6 +40,9 @@ export const mcpChangeResultOf = (output: unknown): ChangeResult => {
   switch (output.status) {
     case "done": {
       return "ran";
+    }
+    case "queued": {
+      return "queued";
     }
     case "asks_owner": {
       return output.pendingApprovalId === undefined ? "not_run" : "waits";

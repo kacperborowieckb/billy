@@ -13,11 +13,13 @@ export const mcpToolServicesOf = ({
   behavior,
   preferences,
   undos,
+  outbox,
 }: Pick<
   OwnerMessageToolServices,
   | "behavior"
   | "journal"
   | "mcp"
+  | "outbox"
   | "preferences"
   | "progress"
   | "redactor"
@@ -25,6 +27,7 @@ export const mcpToolServicesOf = ({
 >): McpToolServices => ({
   ...mcp,
   recordUndo: undos.record,
+  queueSend: outbox.queue,
   ownerTimeZone: ownerTimeZone(behavior).pipe(
     Effect.provideService(OwnerPreferences, preferences),
     Effect.orDie

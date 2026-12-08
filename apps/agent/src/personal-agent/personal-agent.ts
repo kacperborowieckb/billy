@@ -72,7 +72,7 @@ import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
 import { receiveEvent } from "./receive-event.ts";
 import type { McpConnectionState } from "./storage-values.ts";
-import { tendPendingApprovals } from "./tend-pending-approvals.ts";
+import { tendApprovals } from "./tend-approvals.ts";
 import {
   newestTraceSkeletons,
   traceSkeletonFor,
@@ -341,9 +341,7 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
     await this.runtime.runPromise(
-      tendPendingApprovals(this.ownerId, this.behavior).pipe(
-        this.withTurnServices
-      )
+      tendApprovals(this.ownerId, this.behavior).pipe(this.withTurnServices)
     );
     await this.runtime.runPromise(
       recordOutcomesDueAtAlarm(

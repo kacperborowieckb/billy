@@ -105,7 +105,7 @@ export const request = Command.make(
     ),
     afterPress: Flag.String("after-press").pipe(
       Flag.withDescription(
-        "With --approve or --choice, send this message after the press, wait for the reply, and print it with its buttons and the fake MCP server calls. The flag repeats. Example: --mcp --choice 'Always for anna@example.com' --after-press 'mcp-send: anna@example.com|see you'."
+        "With --approve or --choice, send this message after the press, wait for the reply, and print it with its buttons and the fake MCP server calls. The flag repeats. 'press: <label>' presses a shown button and prints the edit; 'wait-edit: <seconds>' waits for the next message edit, for example of an Outbox send. Example: --mcp --choice 'Always for anna@example.com' --after-press 'mcp-send: anna@example.com|see you' --after-press 'wait-edit: 30'."
       ),
       Flag.atLeast(0)
     ),

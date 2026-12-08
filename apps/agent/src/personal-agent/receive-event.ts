@@ -7,6 +7,7 @@ import type { Event } from "../event.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
+import { cancelQueuedSendOfPress } from "./outbox-sender.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
@@ -31,6 +32,9 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
       return true;
     })
   );
+  if (event._tag === "UndoPressed") {
+    yield* cancelQueuedSendOfPress(event);
+  }
   if (storedOwnerMessage) {
     yield* transcriptChanged(sockets);
   }
