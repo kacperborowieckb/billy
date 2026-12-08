@@ -132,7 +132,7 @@ Code says where one deciding value of a call came from: `OwnerWords` or `Outside
 - Before the gate decides, code takes the source of each deciding value of a call that is not `Read` and writes it to the Trace, with the argument name and the role of the value. The Trace skeleton shows the same, with `unknown` for an argument that the service does not declare.
 - A call is `OwnerWords` when the Turn has Owner words and each of its deciding values is `OwnerWords`. Each other call is `Outside`, also one whose values code could not read.
 - The Owner words of the value source are the text of the Owner's own messages of a Burst with no forward. What the Turn Context Block or a tool of the Turn holds does not remove them, so a request runs the same way after a web search. A Side Session, the reply after a tap, and a Burst with a forward have none.
-- A kind of an Open Loop that the tool names (`task`, `waiting`, `project`) is a Bounded value.
+- For a new Note, a kind of an Open Loop that the tool names (`task`, `waiting`, `project`) is a Bounded value. For an edit of a Note, the kind is a text.
 - A call of a service has no stored record to name, so its id arguments and its target argument are `Outside`. So is each argument that holds an address, a link, or a phone number and is not a Bounded value.
 
 - A value is `OwnerWords` only when one of these is true, and else `Outside`. With no Owner words, each value is `Outside`.

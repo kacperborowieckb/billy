@@ -19,7 +19,7 @@ import {
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import {
-  openLoopArguments,
+  openLoopEditArguments,
   OpenLoopInputSchema,
   openLoopRequestOf,
 } from "./open-loop-input.ts";
@@ -166,7 +166,7 @@ export const updateNoteTool = (
             ...textArgument("text", text),
             ...targetArguments("linkedNoteIds", linkedNoteIds, records),
             ...targetArguments("unlinkedNoteIds", unlinkedNoteIds, records),
-            ...openLoopArguments(openLoop),
+            ...openLoopEditArguments(openLoop),
           ])
         ),
       targetState: ({ knownNotes }) =>

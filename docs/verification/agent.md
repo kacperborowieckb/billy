@@ -394,7 +394,7 @@ Three kinds of data points show how often the Owner taps, how often a call runs 
 | `index1` | The Owner Id |
 | `blob1` | `approval_answer` (one answer to a Pending Approval), `untapped_call` (one call of a Turn that finished with no tap), or `denied_call` (see [Denied calls](#denied-calls)) |
 | `blob2` | The result: `approved`, `rejected`, or `expired` for an answer, `ran` for a call that ran with no tap, `denied` for a denied call. A Decline of a Server Question and a Choice with no action are `rejected`. |
-| `blob3` | The path. For an answer: `button` (a tap) or `expiry`. For a denied call: the deny code (see [Denied calls](#denied-calls)). For a call that ran with no tap, why it ran: `call_class` (its call class: a `Read` call, or a change of an `owner` Turn), `auto_review` (the reviewer allowed it), `code_input` (a Side Session ran it with an input that code wrote, in each Trust Level), `marked_untrusted` (a call that only stores its work as `untrusted`, such as a new Note with no link), `undoable_change` (an undoable local change of an `untrusted` run, decision [0075](../decisions/archive/0075-write-classes.md)), `bounded_read` (a `read` call of an `untrusted` run to a Connection that is not a source, which sends only Bounded values, decision [0073](../decisions/archive/0073-bounded-read.md)), `follow_up` (a follow-up of an owner message Turn, which stores the fixed prompt and perhaps a Focus, decision [0077](../decisions/archive/0077-follow-up-focus.md)), or `owner_words` (a Routine change in the Owner's own words in a Turn that is `untrusted` only because of its history, decision [0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)) |
+| `blob3` | The path. For an answer: `button` (a tap) or `expiry`. For a denied call: the deny code (see [Denied calls](#denied-calls)). For a call that ran with no tap, why it ran: `call_class` (its call class: a `Read` call, or a change of an `owner` Turn), `auto_review` (the reviewer allowed it), `code_input` (a Side Session ran it with an input that code wrote, in each Trust Level), `marked_untrusted` (a call that only stores its work as `untrusted`, such as a new Note with no link), `undoable_change` (an undoable change in each Trust Level, [#689](https://github.com/kacperborowieckb/billy/issues/689)), `bounded_read` (a `read` call of an `untrusted` run to a Connection that is not a source, which sends only Bounded values, decision [0073](../decisions/archive/0073-bounded-read.md)), `follow_up` (a follow-up of an owner message Turn, which stores the fixed prompt and perhaps a Focus, decision [0077](../decisions/archive/0077-follow-up-focus.md)), or `owner_words` (a Routine change in the Owner's own words in a Turn that is `untrusted` only because of its history, decision [0095](../decisions/0095-routine-changes-in-the-owners-own-words.md)) |
 | `blob4` | The tool. For a call of a connected service, the name of the MCP tool. For a Proposal, each tool of the actions of the tapped Choice, joined with commas. For a Batch, each tool of its calls, joined with commas. For a rejection with no action, and for an expiry, each tool of each Choice. |
 | `blob5` | The Event id of the Turn, or of the press for an answer by button. For an expiry, the Event id of the Turn that asked. |
 | `blob6` | The catalog id of the MCP Connection, or empty. A Proposal can name several, joined with commas. |
@@ -794,7 +794,7 @@ What the tests prove now:
   - A Scheduled Task run holds the voice of the active preset and never the line.
   - A Reminder sends its stored text with no model call
   - the unit test checks only the rule that tells the model to write that text plain.
-  - In an `untrusted` Turn a direct call runs, and `ask` or `refuse` of the reviewer adds a Receipt line (decision [0075](../decisions/archive/0075-write-classes.md)).
+  - In an `untrusted` Turn a direct call runs with no review. The preset is a Bounded value, so a message of the Owner gives no Receipt line ([#689](https://github.com/kacperborowieckb/billy/issues/689)).
   - Each offered preset gets a review.
   - The migration keeps the stored Owner Preferences and accepts the new key.
   - `pnpm control request --message "offer voices" --message "voice?" --contains "An Identity offer is not due."` and `pnpm control request --approve --message "offer voices" --contains "Pick how I sound"` show the offer and a tap on the local Worker.
@@ -1915,7 +1915,7 @@ Known limits: only a scripted reviewer checked the containment question. The fix
 
 Decision [0071](../decisions/archive/0071-receipts.md), issues #453 and #456. `test/receipts.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer:
 
-- A refused, a denied, and a failed change each give one "not done" line under the text of the model, with no button. A change that the Owner asked for and a call that waits for a tap give none. The test compares the lines with the change entries that the Journal got in the run.
+- A refused, a denied, and a failed change each give one "not done" line under the text of the model, with no button. A change with an `Outside` value gives a "Done" line. A call that waits for a tap gives none. The test compares the lines with the change entries that the Journal got in the run.
 - The message shows at most `maxReceiptItems` lines and then the count of the others. The next request holds the `receipt` row, and the system text holds the rule.
 - `stay_silent` and `react` are refused, and a run with an empty text sends the lines alone, with no reply row.
 - A failed model call sends the lines with the failure notice and stores the row.
@@ -1926,7 +1926,7 @@ Decision [0071](../decisions/archive/0071-receipts.md), issues #453 and #456. `t
 - The test compares the "Done" lines with the change entries of the Journal, reads the reply row and the `receipt` row, finds no text of the model in the rows, and finds the Approval buttons of the same step.
 - A reset after the send stores the same rows and sends nothing again.
 
-- `test/unit/receipt-items.test.ts` is the table of recorded results that give an item and that give none in both scopes, with the calls that code cannot confirm, the calls that changed nothing, the order of the lines, and the items of a change with no `allow`.
+- `test/unit/receipt-items.test.ts` is the table of recorded results that give an item and that give none in both scopes, with the calls that code cannot confirm, the calls that changed nothing, the order of the lines, and the items of a change with an `Outside` value.
 - `test/unit/tool-change.test.ts` checks that an input that a tool cannot read is a change, also for a tool that reads for some inputs.
 - `test/mcp-side-sessions.test.ts` checks a Proactive Turn: the message, the Write-back, the data point with the Connection, and the request of the later Turn.
 - `test/proposals.test.ts` checks a Scheduled Task Turn.

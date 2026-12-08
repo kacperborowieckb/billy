@@ -66,7 +66,7 @@ describe("Capabilities in the system prompt", () => {
       "A read call of an unchanged pinned tool can run at once when each argument is a number, a date, a yes or no, or a value from a fixed list.",
       "An id that an earlier read of that service returned can also count.",
       "When only this rule lets it run, its result does not make the service a source.",
-      "In an untrusted Turn, a safety check decides a write call to a source.",
+      "In an untrusted Turn, a safety check decides each other write call to a source.",
       "There, a call that changes a connected service becomes a Proposal or is refused.",
       "There, a read call that would wait is refused.",
     ]) {
