@@ -18,7 +18,9 @@ import { useDeviceSocket } from "../pairing/use-device-socket";
 import { useRoutineProgress } from "../progress/use-routine-progress";
 import {
   noPresses,
+  noUntickedLines,
   unstoredPresses,
+  withLineToggled,
   withPress,
   withPressAnswered,
   withPressStored,
@@ -113,6 +115,7 @@ export const useTranscriptChat = (
   const syncGate = useRef<SyncGate>(idleSync);
   const [presses, setPresses] = useState<ApprovalPresses>(noPresses);
   const currentPresses = useRef<ApprovalPresses>(noPresses);
+  const [untickedLines, setUntickedLines] = useState(noUntickedLines);
   const typing = useTypingSignal();
   const documentWaiters = useRef(
     new Map<string, (document: DocumentFrame | undefined) => void>()
@@ -183,6 +186,9 @@ export const useTranscriptChat = (
       pendingApprovalId,
       answer: action.answer,
       ...(action.choice === undefined ? {} : { choice: action.choice }),
+      ...(action.selection === undefined
+        ? {}
+        : { selection: action.selection }),
     });
   };
 
@@ -373,6 +379,12 @@ export const useTranscriptChat = (
     sendPress(press);
   };
 
+  const toggleLine = (pendingApprovalId: string, lineIndex: number) => {
+    setUntickedLines((unticked) =>
+      withLineToggled(unticked, pendingApprovalId, lineIndex)
+    );
+  };
+
   const readOlder = () => {
     const pageRead = olderRead(current.current);
     if (pageRead !== undefined && socket.send(pageRead)) {
@@ -405,6 +417,8 @@ export const useTranscriptChat = (
     presses,
     sendText,
     pressApproval,
+    untickedLines,
+    toggleLine,
     undoPresses: undo.presses,
     pressUndo: undo.press,
     showApprovalDetails,

@@ -144,7 +144,10 @@ export class PersonalAgent extends Agent<Env> {
   private readonly acknowledgedPresses = new Set<string>();
 
   private async acknowledgePress(
-    event: Pick<ApprovalAnswered, "pressId" | "pendingApprovalId" | "channel">
+    event: Pick<
+      ApprovalAnswered,
+      "pressId" | "pendingApprovalId" | "channel" | "lineSelection"
+    >
   ) {
     const acknowledged = await this.runtime.runPromise(
       acknowledgePressAtOnce(event).pipe(

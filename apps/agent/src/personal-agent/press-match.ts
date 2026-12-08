@@ -1,6 +1,11 @@
+import type { DateTime } from "effect";
+import { Option } from "effect";
+
+import { lateNoticeOf } from "../approval/approval-status.ts";
 import {
   isRunnableSelection,
   selectedLineCountOf,
+  unknownLinesNotice,
 } from "../approval/line-selection.ts";
 import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type {
@@ -99,6 +104,24 @@ const batchPressMatchOf = (
       }
     : otherKind;
 };
+
+const selectsUnknownLines = (
+  { lineSelection }: Pick<ApprovalAnsweredEvent, "lineSelection">,
+  approval: PendingApproval
+) =>
+  lineSelection !== undefined &&
+  isBatch(approval) &&
+  !isRunnableSelection(lineSelection, callsOfBatch(approval.proposal).length);
+
+export const pressNoticeOf = (
+  event: Pick<ApprovalAnsweredEvent, "lineSelection">,
+  approval: Option.Option<PendingApproval>,
+  now: DateTime.Utc
+): string | undefined =>
+  lateNoticeOf(approval, now) ??
+  (Option.isSome(approval) && selectsUnknownLines(event, approval.value)
+    ? unknownLinesNotice
+    : undefined);
 
 export const pressMatchOf = (
   event: ApprovalAnsweredEvent,

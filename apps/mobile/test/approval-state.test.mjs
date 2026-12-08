@@ -8,8 +8,10 @@ import {
   buttonKeyOf,
   buttonsOf,
   noPresses,
+  noUntickedLines,
   shownStateOf,
   unstoredPresses,
+  withLineToggled,
   withPress,
   withPressAnswered,
   withPressStored,
@@ -55,6 +57,32 @@ const labelsOf = (approval) =>
 
 const pressIdOf = (fill) =>
   clientMessageIdOf(Date.UTC(2026, 11, 4), new Uint8Array(10).fill(fill));
+
+test("a Batch runs the ticked lines, and offers no run with no ticked line", () => {
+  const batch = {
+    ...gate,
+    isBatch: true,
+    batchLines: [{ text: "1. a" }, { text: "2. b" }, { text: "3. c" }],
+  };
+  const runOf = (unticked) => buttonsOf(batch, unticked)[0];
+  const untick = (...lines) => {
+    let unticked = noUntickedLines;
+    for (const line of lines) {
+      unticked = withLineToggled(unticked, batch.pendingApprovalId, line);
+    }
+    return unticked;
+  };
+
+  assert.equal(runOf(noUntickedLines).label, "Run 3");
+  assert.deepEqual(runOf(noUntickedLines).action, { answer: "approve" });
+  assert.equal(runOf(untick(1)).label, "Run 2");
+  assert.deepEqual(runOf(untick(1)).action, {
+    answer: "approve",
+    selection: [0, 2],
+  });
+  assert.deepEqual(runOf(untick(1, 1)).action, { answer: "approve" });
+  assert.equal(runOf(untick(0, 1, 2)).label, "Reject all");
+});
 
 test("each kind of Pending Approval gets the buttons that Telegram shows", () => {
   assert.deepEqual(labelsOf(gate), [

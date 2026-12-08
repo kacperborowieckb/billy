@@ -3,9 +3,9 @@ import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import { shownSummaryOf } from "./approval-summary.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
 import {
-  callsOfBatch,
   isQuickOffer,
   shownBatchLinesOf,
+  shownBatchSummaryOf,
   shownProposalLinesOf,
 } from "./proposal.ts";
 import type { ProposalOffer, ProposalRun } from "./proposal.ts";
@@ -24,11 +24,12 @@ export const approvalRequestOf = (
   run?: ProposalRun
 ): ApprovalRequest => {
   if (draft.batch !== undefined) {
+    const batchLines = shownBatchLinesOf(draft.batch, run);
     return {
       pendingApprovalId: draft.pendingApprovalId,
-      summary: shownBatchLinesOf(draft.batch, run),
+      summary: shownBatchSummaryOf(batchLines),
       isBatch: true,
-      lineCount: callsOfBatch(draft.batch).length,
+      batchLines,
     };
   }
   const { pendingApprovalId, reviewerReason } = draft;

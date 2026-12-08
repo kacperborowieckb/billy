@@ -1,4 +1,5 @@
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
+import type { ShownBatchLine } from "@repo/contracts/transcript";
 import { Context } from "effect";
 import type { Effect } from "effect";
 
@@ -38,7 +39,7 @@ export interface ApprovalRequest {
   readonly serverQuestion?: ShownServerQuestion;
   readonly proposal?: ShownProposal;
   readonly isBatch?: true;
-  readonly lineCount?: number;
+  readonly batchLines?: readonly ShownBatchLine[];
 }
 
 export interface ApprovalMessage {

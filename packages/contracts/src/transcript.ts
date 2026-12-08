@@ -166,6 +166,13 @@ const ShownProposalSchema = Schema.Struct({
   offersDetails: Schema.Boolean,
 });
 
+const ShownBatchLineSchema = Schema.Struct({
+  header: Schema.optionalKey(Schema.String),
+  text: Schema.String,
+});
+
+export type ShownBatchLine = typeof ShownBatchLineSchema.Type;
+
 export const ShownApprovalSchema = Schema.Struct({
   pendingApprovalId: Schema.String,
   summary: Schema.String,
@@ -177,7 +184,7 @@ export const ShownApprovalSchema = Schema.Struct({
   serverQuestion: Schema.optionalKey(ShownServerQuestionSchema),
   proposal: Schema.optionalKey(ShownProposalSchema),
   isBatch: Schema.optionalKey(Schema.Literal(true)),
-  lineCount: Schema.optionalKey(Schema.Int),
+  batchLines: Schema.optionalKey(Schema.Array(ShownBatchLineSchema)),
   status: Schema.optionalKey(Schema.String),
 });
 

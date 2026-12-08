@@ -219,7 +219,11 @@ const channelContract: ChannelContract = {
   },
   showLineSelection: async (subject) => {
     const sent = await sentApprovalMessage(subject, [
-      { ...plainApproval, isBatch: true, lineCount: 3 },
+      {
+        ...plainApproval,
+        isBatch: true,
+        batchLines: [{ text: "1. a" }, { text: "2. b" }, { text: "3. c" }],
+      },
     ]);
     const shownIn =
       sent._tag === "Confirmed"

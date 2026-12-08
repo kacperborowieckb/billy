@@ -15,6 +15,8 @@ import type { PageRead, SendTextFrame } from "@repo/contracts/transcript";
 import type { Connection } from "agents";
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { lineSelectionOfIndexes } from "../approval/line-selection.ts";
+import { maxCallsPerBatch } from "../approval/proposal.ts";
 import {
   appChannelName,
   appConversationId,
@@ -116,6 +118,14 @@ export const appApprovalAnsweredOf = (
   pendingApprovalId: frame.pendingApprovalId,
   answer: frame.answer,
   ...(frame.choice === undefined ? {} : { choice: frame.choice }),
+  ...(frame.selection === undefined
+    ? {}
+    : {
+        lineSelection: lineSelectionOfIndexes(
+          frame.selection,
+          maxCallsPerBatch
+        ),
+      }),
 });
 
 export const appUndoPressedOf = (frame: PressUndoFrame): UndoPressed => ({

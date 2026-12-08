@@ -8,6 +8,7 @@ import type {
 export interface PressAction {
   readonly answer: ApprovalAnswer;
   readonly choice?: number;
+  readonly selection?: readonly number[];
 }
 
 export type PressProgress = "sent" | "stored" | "answered";
@@ -127,8 +128,59 @@ const detailsButton: ApprovalButton = {
   label: approvalButtonLabels.details,
 };
 
+export type UntickedLines = Readonly<Record<string, readonly number[]>>;
+
+export const noUntickedLines: UntickedLines = {};
+
+export const isLineTicked = (
+  unticked: UntickedLines,
+  pendingApprovalId: string,
+  lineIndex: number
+) => unticked[pendingApprovalId]?.includes(lineIndex) !== true;
+
+export const withLineToggled = (
+  unticked: UntickedLines,
+  pendingApprovalId: string,
+  lineIndex: number
+): UntickedLines => {
+  const lines = unticked[pendingApprovalId] ?? [];
+  return {
+    ...unticked,
+    [pendingApprovalId]: lines.includes(lineIndex)
+      ? lines.filter((line) => line !== lineIndex)
+      : [...lines, lineIndex],
+  };
+};
+
+const runButtonsOf = (
+  { pendingApprovalId, batchLines }: ShownApproval,
+  unticked: UntickedLines
+): readonly ApprovalButton[] => {
+  if (batchLines === undefined) {
+    return [answerButton(approvalButtonLabels.approveAll, "approve", true)];
+  }
+  const selection = [...batchLines.keys()].filter((lineIndex) =>
+    isLineTicked(unticked, pendingApprovalId, lineIndex)
+  );
+  if (selection.length === 0) {
+    return [];
+  }
+  return [
+    {
+      _tag: "Answer",
+      label: `${approvalButtonLabels.run} ${selection.length}`,
+      action:
+        selection.length === batchLines.length
+          ? { answer: "approve" }
+          : { answer: "approve", selection },
+      prominent: true,
+    },
+  ];
+};
+
 export const buttonsOf = (
-  approval: ShownApproval
+  approval: ShownApproval,
+  unticked: UntickedLines = noUntickedLines
 ): readonly ApprovalButton[] => {
   if (approval.serverQuestion !== undefined) {
     return [
@@ -148,7 +200,7 @@ export const buttonsOf = (
   }
   if (approval.isBatch === true) {
     return [
-      answerButton(approvalButtonLabels.approveAll, "approve", true),
+      ...runButtonsOf(approval, unticked),
       answerButton(approvalButtonLabels.rejectAll, "reject"),
       detailsButton,
     ];

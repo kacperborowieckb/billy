@@ -6,6 +6,7 @@ import {
   approvalCardHeader,
   buttonKeyOf,
   buttonsOf,
+  isLineTicked,
   reviewerReasonLabel,
   shownStateOf,
 } from "./approval-state";
@@ -13,7 +14,9 @@ import type {
   ApprovalPresses,
   ApprovalShownState,
   PressAction,
+  UntickedLines,
 } from "./approval-state";
+import { BatchLineCheckbox } from "./batch-line-checkbox";
 import { CardButton } from "./card-button";
 import type { ApprovalCardEntry } from "./messages";
 import { screenEdgeInset, singleLineBubbleHeight } from "./metrics";
@@ -27,6 +30,7 @@ export interface ApprovalPressHandlers {
     action: PressAction
   ) => void;
   readonly onDetails: (pendingApprovalId: string) => void;
+  readonly onToggleLine: (pendingApprovalId: string, lineIndex: number) => void;
 }
 
 const CardText = ({
@@ -69,12 +73,45 @@ const StateLine = ({ state }: { state: ApprovalShownState }) => {
   );
 };
 
+const ApprovalSummary = ({
+  approval,
+  index,
+  count,
+  state,
+  unticked,
+  onToggleLine,
+}: {
+  approval: ShownApproval;
+  index: number;
+  count: number;
+  state: ApprovalShownState;
+  unticked: UntickedLines;
+  onToggleLine: ApprovalPressHandlers["onToggleLine"];
+}) => {
+  const { pendingApprovalId, batchLines } = approval;
+  if (batchLines === undefined || state._tag === "Answered") {
+    return <CardText text={summaryLineOf(approval, index, count)} tone="ink" />;
+  }
+  return batchLines.map(({ header, text }, lineIndex) => (
+    <View key={text} style={{ gap: tokens.space["space-1"] }}>
+      {header === undefined ? null : <CardText text={header} tone="muted" />}
+      <BatchLineCheckbox
+        text={text}
+        checked={isLineTicked(unticked, pendingApprovalId, lineIndex)}
+        disabled={state._tag === "Pressed"}
+        onPress={() => onToggleLine(pendingApprovalId, lineIndex)}
+      />
+    </View>
+  ));
+};
+
 const ApprovalRow = ({
   itemId,
   approval,
   index,
   count,
   presses,
+  unticked,
   handlers,
 }: {
   itemId: string;
@@ -82,12 +119,20 @@ const ApprovalRow = ({
   index: number;
   count: number;
   presses: ApprovalPresses;
+  unticked: UntickedLines;
   handlers: ApprovalPressHandlers;
 }) => {
   const state = shownStateOf(approval, presses);
   return (
     <View style={{ gap: tokens.space["space-1"] }}>
-      <CardText text={summaryLineOf(approval, index, count)} tone="ink" />
+      <ApprovalSummary
+        approval={approval}
+        index={index}
+        count={count}
+        state={state}
+        unticked={unticked}
+        onToggleLine={handlers.onToggleLine}
+      />
       {approval.serverQuestion ? (
         <CardText text={approval.serverQuestion.line} tone="ink" />
       ) : null}
@@ -105,7 +150,7 @@ const ApprovalRow = ({
             paddingTop: tokens.space["space-1"],
           }}
         >
-          {buttonsOf(approval).map((button) => (
+          {buttonsOf(approval, unticked).map((button) => (
             <CardButton
               key={buttonKeyOf(button)}
               text={button.label}
@@ -131,10 +176,12 @@ const ApprovalRow = ({
 export const ApprovalCard = ({
   card,
   presses,
+  unticked,
   handlers,
 }: {
   card: ApprovalCardEntry;
   presses: ApprovalPresses;
+  unticked: UntickedLines;
   handlers: ApprovalPressHandlers;
 }) => {
   const colors = useColors();
@@ -167,6 +214,7 @@ export const ApprovalCard = ({
             index={index}
             count={card.approvals.length}
             presses={presses}
+            unticked={unticked}
             handlers={handlers}
           />
         ))}

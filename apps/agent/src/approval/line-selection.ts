@@ -16,6 +16,18 @@ export const selectedLineCountOf = (lineSelection: number, lineCount: number) =>
 export const isRunnableSelection = (lineSelection: number, lineCount: number) =>
   lineSelection > 0 && lineSelection <= everyLineOf(lineCount);
 
+export const lineSelectionOfIndexes = (
+  lineIndexes: readonly number[],
+  firstUnknownIndex: number
+) =>
+  [
+    ...new Set(
+      lineIndexes.map((lineIndex) => Math.min(lineIndex, firstUnknownIndex))
+    ),
+  ].reduce((lineSelection, lineIndex) => lineSelection + 2 ** lineIndex, 0);
+
+export const unknownLinesNotice = "These lines are not in this list";
+
 const selectionRadix = 16;
 
 export const lineSelectionTextOf = (lineSelection: number) =>

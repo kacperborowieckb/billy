@@ -8,7 +8,7 @@ Issue [#672](https://github.com/kacperborowieckb/billy/issues/672), part of [#66
 
 ## Decision
 
-- A Batch can be answered with a selection of its lines. In Telegram, Choose shows one toggle for each line and `Run <n>`. Only the ticked calls run, in order, and each unticked line ends as `Skipped`.
+- A Batch can be answered with a selection of its lines. In Telegram, Choose shows one toggle for each line and `Run <n>`. In the app, each line has a checkbox, and `PressApproval` carries the indexes of the ticked lines ([#673](https://github.com/kacperborowieckb/billy/issues/673)). Only the ticked calls run, in order, and each unticked line ends as `Skipped`.
 - The selection is a bit mask over the lines (at most 10 lines). The button data holds it, so a toggle press stores nothing. `Run <n>` holds the shown mask, so the answer is exact.
 - The Pending Approval stores the selection of the answer. The run, the Target Fingerprint check, the status line, the Journal Entry, and the Operator metric use only the ticked calls.
 
@@ -31,6 +31,6 @@ To approve 3 of 4 lines, the Owner had to type a message, and the model withdrew
 
 ## Known limits
 
-- The app has no checkboxes yet; it shows Approve all, Reject all, and Details.
+- The ticks of the app are local to the app. A restart of the app ticks every line again.
 - A toggle press that arrives while `Run` closes the card can bring the toggle buttons back. A later press runs nothing and gets "This was already answered".
 - A version before this record ignores the stored selection. Answer each running Batch before a rollback.

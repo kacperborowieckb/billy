@@ -376,24 +376,20 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     telegramUserId: flowTelegramUserId,
     fakes,
   });
-  const observe = readFlowObservation({
+  const operator = {
     workerUrl,
     token: secrets.OPERATOR_TOKEN,
     ownerId: added.ownerId,
-  });
+  };
+  const observe = readFlowObservation(operator);
   const run: FlowRun = {
     owner,
     workerUrl,
     botToken: secrets.TELEGRAM_BOT_TOKEN,
+    device: { ...operator, workerUrl: workerUrl.origin },
     observe,
     reviews: fakes.reviews,
-    changeTool: (tool) =>
-      changeFlowTool({
-        workerUrl,
-        token: secrets.OPERATOR_TOKEN,
-        ownerId: added.ownerId,
-        tool,
-      }),
+    changeTool: (tool) => changeFlowTool({ ...operator, tool }),
   };
 
   const buttonUrl = yield* connect(run);

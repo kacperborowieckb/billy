@@ -1,7 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
 
+import type { ServerFrame } from "@repo/contracts/device-socket";
 import { Console, Effect, Schema } from "effect";
 
+import { unknownLinesNotice } from "../../src/approval/line-selection.ts";
+import { editOf, itemLine, newestApprovalsItem } from "../device-approval.ts";
+import { pairedSocket } from "../device-chat.ts";
+import { newClientMessageId } from "../device-socket-client.ts";
+import type { DeviceSocket } from "../device-socket-client.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import {
   fakeCalendarBatchEvents,
@@ -243,12 +249,99 @@ const calendarChosenLines = Effect.fnUntraced(function* calendarChosenLines(
   );
 });
 
+const pressInApp = Effect.fnUntraced(function* pressInApp(
+  socket: DeviceSocket,
+  item: { readonly itemId: string; readonly pendingApprovalId: string },
+  selection: readonly number[]
+) {
+  const pressId = yield* newClientMessageId;
+  const after = socket.frames.length;
+  socket.send({
+    _tag: "PressApproval",
+    pressId,
+    ...item,
+    answer: "approve",
+    selection,
+  });
+  yield* Console.log(
+    `App PressApproval approve, selection ${JSON.stringify(selection)}`
+  );
+  return yield* socket.frameAfter(
+    after,
+    "PressAnswered",
+    (frame): frame is Extract<ServerFrame, { _tag: "PressAnswered" }> =>
+      frame._tag === "PressAnswered" && frame.pressId === pressId
+  );
+});
+
+const calendarChosenInApp = Effect.fnUntraced(function* calendarChosenInApp(
+  run: FlowRun
+) {
+  const { owner } = run;
+  const before = yield* createdEventNames(run);
+  yield* owner.say(fakeCalendarBatchMessage);
+  yield* owner.nextMessage("calendar reply");
+  yield* owner.nextMessage("calendar Batch");
+  const { socket } = yield* pairedSocket(run.device);
+  const card = yield* newestApprovalsItem(socket);
+  const [approval] = card.approvals;
+  yield* flowCheck(
+    "app Batch card",
+    approval?.batchLines?.length === fakeCalendarBatchEvents.length,
+    `the card is ${JSON.stringify(approval)}`
+  );
+  yield* Console.log(`App card:${itemLine(card).slice(1)}`);
+  const item = {
+    itemId: card.itemId,
+    pendingApprovalId: approval?.pendingApprovalId ?? "",
+  };
+
+  const refused = yield* pressInApp(socket, item, [
+    0,
+    fakeCalendarBatchEvents.length,
+  ]);
+  yield* Console.log(`App notice: ${refused.notice}`);
+  yield* flowCheck(
+    "app selection outside the Batch",
+    refused.notice === unknownLinesNotice &&
+      (yield* createdEventNames(run)).length === before.length,
+    `the notice is ${refused.notice}`
+  );
+
+  yield* pressInApp(socket, item, [0, 2, 3]);
+  const telegramEdit = yield* owner.nextEdit("the app selection in Telegram");
+  yield* expectText("app selection", telegramEdit, "Approved 3 of 5");
+  yield* expectText("app selection", telegramEdit, "2. Skipped: ");
+  const appEdit = yield* editOf(socket, card);
+  const appLine = itemLine(appEdit);
+  yield* Console.log(`App card edit:${appLine.slice(1)}`);
+  yield* flowCheck(
+    "app selection in the app",
+    appLine.includes("2. Skipped: "),
+    appLine
+  );
+  const chosen = fakeCalendarBatchEvents
+    .filter((_, index) => index === 0 || index === 2 || index === 3)
+    .map(({ summary }) => summary);
+  const created = (yield* createdEventNames(run)).slice(before.length);
+  yield* flowCheck(
+    "app selection calls",
+    isDeepStrictEqual(created, chosen),
+    `the server got ${JSON.stringify(created)}`
+  );
+  yield* Console.log(
+    "The app ran three ticked lines once, and both cards show Skipped."
+  );
+}, Effect.scoped);
+
 export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
   run: FlowRun
 ) {
   yield* calendarBatchApprovedWhole(run);
   yield* Console.log("\n== 15c. The Owner chooses the lines of a Batch");
   yield* calendarChosenLines(run);
+  yield* Console.log("\n== 15d. The Owner chooses the lines in the app");
+  yield* calendarChosenInApp(run);
 });
 
 const isNewEvent = Schema.is(
