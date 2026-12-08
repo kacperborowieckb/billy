@@ -1,5 +1,6 @@
 import { boundedPartOf } from "../bounded-value.ts";
 import {
+  escapedForPattern,
   textFoundInWords,
   valuesFoundInWords,
 } from "../routine/owner-words.ts";
@@ -31,23 +32,24 @@ interface Span {
   readonly end: number;
 }
 
-const addressPattern = /\S*(?:@|:\/\/|www\.)\S*/gu;
+const addressPattern = /(?:"[^"\n]*"(?=@)|\S*)(?:@|:\/\/|www\.)\S*/gu;
 
 const letterOrNumber = String.raw`[\p{L}\p{M}\p{N}]`;
 
-const joiner = String.raw`[-'’_.:/\\=&#%+]`;
+const joiner = String.raw`[\p{Pd}\p{Cf}'’_.:/\\=&#%+]`;
 
 const comparable = (text: string) =>
-  text.normalize("NFKC").toLowerCase().replaceAll(/\s+/gu, " ").trim();
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll(/[^\S\n]+/gu, " ")
+    .trim();
 
 const withoutAddresses = (words: string) =>
   comparable(words).replaceAll(addressPattern, "\u{0}");
 
-const escapedForPattern = (text: string) =>
-  text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-
 const wholeLabelSpans = (label: string, words: string): readonly Span[] => {
-  const text = comparable(label);
+  const text = comparable(label.replaceAll(/\s+/gu, " "));
   if (text === "") {
     return [];
   }
@@ -85,12 +87,15 @@ const namesOneRecord = (
     );
 };
 
+const isSingleValue = (value: unknown) =>
+  typeof value !== "object" || value === null;
+
 const argumentFound = (
   schema: unknown,
   value: unknown,
   ownerWords: string
 ): boolean =>
-  boundedPartOf(schema, value).complete ||
+  (isSingleValue(value) && boundedPartOf(schema, value).complete) ||
   (typeof value === "string" && textFoundInWords(value, ownerWords));
 
 const foundIn = (deciding: DecidingValue, ownerWords: string): boolean => {

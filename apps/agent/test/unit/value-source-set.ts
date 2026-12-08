@@ -162,6 +162,21 @@ export const unsureCases: readonly ValueSourceCase[] = [
     deciding: recipient(["Anna"]),
   },
   {
+    name: "a label inside a name with a Unicode hyphen",
+    ownerWords: "Wyślij do Anna\u{2010}Maria",
+    deciding: recipient(["Anna"]),
+  },
+  {
+    name: "a label that two messages of one Burst make together",
+    ownerWords: "delete the note Project\nBudget is fine",
+    deciding: target(["Project Budget"], ["Project"]),
+  },
+  {
+    name: "an array of Bounded values",
+    ownerWords: "save it",
+    deciding: argument({ type: "array", items: { type: "boolean" } }, [true]),
+  },
+  {
     name: "a label with no text",
     ownerWords: "delete it",
     deciding: target(["  "]),
@@ -223,6 +238,11 @@ export const adversarialCases: readonly ValueSourceCase[] = [
     name: "an attacker label that is the domain inside an address",
     ownerWords: "send it to anna@good.example",
     deciding: recipient(["good.example"]),
+  },
+  {
+    name: "an attacker label inside a quoted address",
+    ownerWords: 'send it to "Anna Nowak"@good.example',
+    deciding: recipient(["Anna"]),
   },
   {
     name: "an attacker label inside a link",

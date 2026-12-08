@@ -176,7 +176,7 @@ const clockTimeFound = (value: string, words: string) => {
   );
 };
 
-const escapedForPattern = (text: string) =>
+export const escapedForPattern = (text: string) =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 export const textFoundInWords = (value: string, words: string) => {
