@@ -1,14 +1,27 @@
 import { channelChats } from "../channels/channel-chats.ts";
+import { fileObjectPrefix } from "../file/file-object-key.ts";
 import {
   bindingEntry,
   exportNone,
+  exportObjects,
   externalEntry,
   globalBecause,
   keepBecause,
   noOwnerContent,
+  ownerContent,
   perOwnerObject,
+  r2PrefixEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
+
+export const objectEntries: readonly StorageEntry[] = [
+  r2PrefixEntry("FILES", fileObjectPrefix, {
+    scope: { kind: "key-prefix" },
+    content: ownerContent("object body"),
+    forget: { treatment: "delete", findBy: [] },
+    export: exportObjects,
+  }),
+];
 
 export const bindingEntries: readonly StorageEntry[] = [
   bindingEntry("PERSONAL_AGENT", {
@@ -32,6 +45,12 @@ export const bindingEntries: readonly StorageEntry[] = [
     content: noOwnerContent("The database. Its tables have their own entries"),
     forget: keepBecause("Its tables have their own entries"),
     export: exportNone("Its tables have their own entries"),
+  }),
+  bindingEntry("FILES", {
+    scope: { kind: "key-prefix" },
+    content: noOwnerContent("The bucket. Its prefixes have their own entries"),
+    forget: keepBecause("Its prefixes have their own entries"),
+    export: exportNone("Its prefixes have their own entries"),
   }),
   bindingEntry("PAIRING_RATE_LIMIT", {
     scope: globalBecause("One rate limit for all pairing attempts"),

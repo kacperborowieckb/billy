@@ -9,6 +9,7 @@ import type { ApprovalAnsweredEvent } from "../personal-agent/inbox.ts";
 import { forgetStaysLines } from "./forget-preview-text.ts";
 import { decodeForgottenResult } from "./forget-result.ts";
 import type { ForgottenResult } from "./forget-result.ts";
+import { openStepNamesOf, runOpenForgetSteps } from "./forget-steps.ts";
 
 export const forgetReplyText = ({
   notes,
@@ -18,9 +19,21 @@ export const forgetReplyText = ({
   cancelledApprovals,
   cancelledEvents,
   turns,
+  files,
+  trackerEntries,
   openSteps,
 }: ForgottenResult) =>
   [
+    ...(files === 0
+      ? []
+      : [
+          `I deleted ${countOf(files, "File", "Files")} from my records, with the text that I read from ${files === 1 ? "it" : "them"}.`,
+        ]),
+    ...(trackerEntries === 0
+      ? []
+      : [
+          `I deleted ${countOf(trackerEntries, "logged day", "logged days")} that came from ${files === 1 ? "the File" : "the Files"}.`,
+        ]),
     routines === 0
       ? `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`
       : `I deleted ${countOf(notes, "Note", "Notes")}, ${countOf(profileEntries, "Profile entry", "Profile entries")}, and ${countOf(routines, "Routine", "Routines")}, with the check-ins and logged days.`,
@@ -48,6 +61,17 @@ export interface ForgetReply {
 export const forgottenResultOf = ({ result }: PendingApproval) =>
   result === null ? Option.none() : decodeForgottenResult(result);
 
+const finishOpenSteps = Effect.fnUntraced(function* finishOpenSteps(
+  result: ForgottenResult
+) {
+  if (result.openSteps.length === 0 || result.forgetId === undefined) {
+    return result;
+  }
+  yield* runOpenForgetSteps();
+  const stillOpen = yield* openStepNamesOf(result.forgetId);
+  return { ...result, openSteps: stillOpen };
+});
+
 export const answerWithForgetReply = Effect.fnUntraced(
   function* answerWithForgetReply({ event, approval }: ForgetReply) {
     const forgotten =
@@ -59,7 +83,7 @@ export const answerWithForgetReply = Effect.fnUntraced(
     }
     const inbox = yield* Inbox;
     const conversation = yield* Conversation;
-    const text = forgetReplyText(forgotten.value);
+    const text = forgetReplyText(yield* finishOpenSteps(forgotten.value));
     const earlier = yield* deliveryStateOf(event.eventId);
     if (earlier._tag !== "Unsent" && earlier._tag !== "Sent") {
       return false;

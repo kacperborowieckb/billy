@@ -10,7 +10,7 @@ import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
-import { decodeForgetPlan, sameForgetScope } from "./forget-plan.ts";
+import { decodeForgetPlan, pickedOf, sameForgetScope } from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
 import type { ForgetResult } from "./forget-result.ts";
@@ -151,6 +151,8 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.profileEntryIds,
       ...scope.routineIds,
       ...scope.scheduleIds,
+      ...scope.fileIds,
+      ...scope.trackerEntryIds,
       ...scope.pendingApprovalIds,
     ];
     const counts: StoreCount[] = [];
@@ -209,6 +211,8 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.profileEntryIds,
       ...scope.routineIds,
       ...scope.scheduleIds,
+      ...scope.fileIds,
+      ...scope.trackerEntryIds,
     ]);
     const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
     const staleApprovals = yield* database.all<{ rowId: number }>(
@@ -259,6 +263,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       profileEntryIds: scope.profileEntryIds,
       routineIds: scope.routineIds,
       scheduleIds: scope.scheduleIds,
+      fileIds: scope.fileIds,
       openSteps,
     });
     for (const step of openSteps) {
@@ -277,7 +282,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const { scope } = plan;
       const turnEventIds = [...scope.turnEventIds, ...plan.previewEventIds];
       const extraInbox = yield* inboxRowsOfAnsweredEvents(turnEventIds);
-      const openSteps = forgetSteps.steps.map(({ name }) => name);
+      const openSteps = forgetSteps.steps
+        .filter(({ isNeededFor }) => isNeededFor?.(scope) ?? true)
+        .map(({ name }) => name);
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* cancelOpenWork(scope);
       const usesBefore = yield* countOfTraceUses();
@@ -312,9 +319,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   ) {
     const previewed = yield* forgetPlansService
       .preview({
-        noteIds: plan.scope.noteIds,
-        profileEntryIds: plan.scope.profileEntryIds,
-        routineIds: plan.scope.routineIds,
+        ...pickedOf(plan),
         turnEventId: request.pressEventId,
         toolCallId: request.toolCallId,
         trustLevel: "owner",
@@ -349,9 +354,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
           }
           const plan = decodeForgetPlan(row.plan);
           const rescanned = yield* forgetScopeOf({
-            noteIds: plan.scope.noteIds,
-            profileEntryIds: plan.scope.profileEntryIds,
-            routineIds: plan.scope.routineIds,
+            ...pickedOf(plan),
             previewEventIds: plan.previewEventIds,
           }).pipe(
             Effect.catchTag(
@@ -372,6 +375,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
           );
           return {
             status: "forgotten",
+            forgetId: request.forgetId,
+            files: plan.scope.fileIds.length,
+            trackerEntries: plan.scope.trackerEntryIds.length,
             notes: plan.scope.noteIds.length,
             profileEntries: plan.scope.profileEntryIds.length,
             routines: plan.scope.routineIds.length,

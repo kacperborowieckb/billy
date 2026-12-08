@@ -1,3 +1,4 @@
+import { fileTables } from "./file-tables.ts";
 import { grantTables } from "./grant-tables.ts";
 import {
   cancelThen,
@@ -113,13 +114,13 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("tracker_entries", {
     scope: perOwnerObject,
     content: ownerContent("values"),
-    forget: deleteRows("routine_id", "tracker_id"),
+    forget: deleteRows("routine_id", "tracker_id", "entry_id"),
     export: exportRows,
   }),
   personalAgentTable("entry_revisions", {
     scope: perOwnerObject,
     content: ownerContent("values"),
-    forget: deleteRows("routine_id", "tracker_id"),
+    forget: deleteRows("routine_id", "tracker_id", "entry_id"),
     export: exportRows,
   }),
   personalAgentTable("query_misses", {
@@ -141,7 +142,7 @@ const applicationTables: readonly StorageEntry[] = [
     content: noOwnerContent(
       "A Routine id and version, a period, and an entry id"
     ),
-    forget: deleteRows("routine_id"),
+    forget: deleteRows("routine_id", "entry_id"),
     export: exportRows,
   }),
   personalAgentTable("schedule_open_loops", {
@@ -399,6 +400,7 @@ export const agentsLibraryTables: readonly StorageEntry[] =
 
 export const personalAgentTables: readonly StorageEntry[] = [
   ...grantTables,
+  ...fileTables,
   ...applicationTables,
   ...agentsLibraryTables,
 ];

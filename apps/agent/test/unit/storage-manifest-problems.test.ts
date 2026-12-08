@@ -34,6 +34,15 @@ describe("storageManifestProblems", () => {
     ]);
   });
 
+  it("fails for an R2 prefix that has no entry", () => {
+    expect(
+      storageManifestProblems(
+        [],
+        [{ kind: "r2-prefix", binding: "FILES", prefix: "owners/{ownerId}/x/" }]
+      )
+    ).toEqual(["R2 prefix FILES/owners/{ownerId}/x/ has no manifest entry"]);
+  });
+
   it("fails for an entry that has no store", () => {
     expect(storageManifestProblems([entryOf({})], [])).toEqual([
       "table personal-agent/notes has an entry and no store",

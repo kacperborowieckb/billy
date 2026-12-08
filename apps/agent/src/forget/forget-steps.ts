@@ -1,12 +1,16 @@
 import { and, asc, eq } from "drizzle-orm";
 import { Context, DateTime, Duration, Effect, Layer, Option } from "effect";
 
+import { FileObjects } from "../file/file-objects.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetRuns } from "../personal-agent/forget-schema.ts";
+import { fileObjectsStep } from "./file-objects-step.ts";
+import type { ForgetScope } from "./forget-plan.ts";
 
 export interface ForgetStep {
   readonly name: string;
+  readonly isNeededFor?: (scope: ForgetScope) => boolean;
   readonly run: (forgetId: string) => Effect.Effect<void, unknown>;
 }
 
@@ -18,12 +22,19 @@ export class ForgetSteps extends Context.Service<
   ForgetSteps,
   { readonly steps: readonly ForgetStep[] }
 >()("ForgetSteps") {
-  static readonly layer = (stepsOf: () => readonly ForgetStep[]) =>
-    Layer.sync(ForgetSteps, () => ({
-      get steps() {
-        return stepsOf();
-      },
-    }));
+  static readonly layer = (extraStepsOf: () => readonly ForgetStep[]) =>
+    Layer.effect(
+      ForgetSteps,
+      Effect.gen(function* makeForgetSteps() {
+        const { database } = yield* AgentStorage;
+        const fileStep = fileObjectsStep(database, yield* FileObjects);
+        return {
+          get steps() {
+            return [fileStep, ...extraStepsOf()];
+          },
+        };
+      })
+    );
 }
 
 type Database = AgentStorage["Service"]["database"];
@@ -56,6 +67,17 @@ export const forgetStepsAlarmAt = Effect.fnUntraced(
   }
 );
 
+export const openStepNamesOf = Effect.fnUntraced(function* openStepNamesOf(
+  forgetId: string
+) {
+  const { database } = yield* AgentStorage;
+  const runs = yield* database
+    .select({ step: forgetRuns.step })
+    .from(forgetRuns)
+    .where(eq(forgetRuns.forgetId, forgetId));
+  return runs.map(({ step }) => step);
+});
+
 export const runOpenForgetSteps = Effect.fnUntraced(
   function* runOpenForgetSteps() {
     const { database } = yield* AgentStorage;
@@ -79,20 +101,23 @@ export const runOpenForgetSteps = Effect.fnUntraced(
       if (done) {
         yield* database.transaction(() =>
           Effect.gen(function* closeStep() {
-            yield* database
+            const closed = yield* database
               .delete(forgetRuns)
               .where(
                 and(
                   eq(forgetRuns.forgetId, forgetId),
                   eq(forgetRuns.step, step)
                 )
-              );
-            yield* journal.append({
-              _tag: "ForgetStepDone",
-              eventId: forgetId,
-              forgetId,
-              step,
-            });
+              )
+              .returning();
+            if (closed.length > 0) {
+              yield* journal.append({
+                _tag: "ForgetStepDone",
+                eventId: forgetId,
+                forgetId,
+                step,
+              });
+            }
           })
         );
       }

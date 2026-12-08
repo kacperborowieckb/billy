@@ -8,6 +8,9 @@ import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
+import { FileObjects } from "../file/file-objects.ts";
+import type { FileBucket } from "../file/file-objects.ts";
+import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { ForgetSteps } from "../forget/forget-steps.ts";
@@ -49,6 +52,7 @@ export interface AgentSettings {
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
+  readonly fileBucket: () => FileBucket;
   readonly notifyDevices: DeviceSockets["Service"]["notify"];
 }
 
@@ -63,6 +67,7 @@ export const personalAgentLayer = (
     mcpCatalog,
     operatorClients,
     forgetSteps,
+    fileBucket,
     notifyDevices,
   }: AgentSettings
 ) => {
@@ -79,7 +84,10 @@ export const personalAgentLayer = (
   const outbox = Outbox.layer.pipe(
     Layer.provide(Layer.mergeAll(journal, grants, schedules))
   );
-  const forgetSteppedLayer = ForgetSteps.layer(forgetSteps);
+  const fileObjects = FileObjects.layer(ownerId, fileBucket);
+  const forgetSteppedLayer = ForgetSteps.layer(forgetSteps).pipe(
+    Layer.provide(fileObjects)
+  );
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
       Layer.mergeAll(journal, schedules, forgetPlans, forgetSteppedLayer)
@@ -91,6 +99,7 @@ export const personalAgentLayer = (
     CoachingSignals.layer,
     forgetSteppedLayer,
     forgetExecutor,
+    Files.layer(ownerId).pipe(Layer.provide(fileObjects)),
     Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),

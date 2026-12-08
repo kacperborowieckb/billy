@@ -13,6 +13,10 @@ export const ForgetScopeSchema = Schema.Struct({
   noteIds: IdsSchema,
   profileEntryIds: IdsSchema,
   routineIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  fileIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  trackerEntryIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
   scheduleIds: IdsSchema,
   cancelledScheduleIds: IdsSchema,
   pendingApprovalIds: IdsSchema,
@@ -23,13 +27,26 @@ export const ForgetScopeSchema = Schema.Struct({
 
 export type ForgetScope = typeof ForgetScopeSchema.Type;
 
+const ForgetPickedSchema = Schema.Struct({
+  noteIds: IdsSchema,
+  profileEntryIds: IdsSchema,
+  routineIds: IdsSchema,
+  fileIds: IdsSchema,
+});
+
+export type ForgetPicked = typeof ForgetPickedSchema.Type;
+
 export const ForgetPlanSchema = Schema.Struct({
   forgetId: Schema.String,
   previewEventIds: IdsSchema,
+  picked: Schema.optionalKey(ForgetPickedSchema),
   scope: ForgetScopeSchema,
 });
 
 export type ForgetPlan = typeof ForgetPlanSchema.Type;
+
+export const pickedOf = ({ picked, scope }: ForgetPlan): ForgetPicked =>
+  picked ?? scope;
 
 export const encodeForgetPlan = Schema.encodeSync(
   Schema.fromJsonString(ForgetPlanSchema)

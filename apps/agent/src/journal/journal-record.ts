@@ -140,7 +140,11 @@ export const JournalRecordSchema = Schema.TaggedUnion({
   ProfileEntryRemoved: { eventId: IdText, entryId: IdText },
   StyleWriterStarted: { eventId: IdText },
   ScheduleSet: { eventId: IdText, scheduleId: IdText },
-  ScheduleChanged: { eventId: IdText, scheduleId: IdText },
+  ScheduleChanged: {
+    eventId: IdText,
+    scheduleId: IdText,
+    changesText: Schema.optionalKey(Schema.Boolean),
+  },
   ScheduleCancelled: { eventId: IdText, scheduleId: IdText },
   ScheduleFired: {
     eventId: IdText,
@@ -359,6 +363,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     profileEntryIds: Schema.Array(IdText),
     routineIds: Schema.optionalKey(Schema.Array(IdText)),
     scheduleIds: Schema.Array(IdText),
+    fileIds: Schema.optionalKey(Schema.Array(IdText)),
     openSteps: Schema.Array(CodeText),
   },
   ForgetStepDone: {

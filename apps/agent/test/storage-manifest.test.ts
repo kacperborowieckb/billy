@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, inject, it } from "vitest";
 
+import { Files } from "../src/file/files.ts";
 import { hubKeyPrefixes } from "../src/mcp/hub-key-prefixes.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import type {
@@ -12,6 +13,7 @@ import type {
 import { storageManifestProblems } from "../src/storage-manifest/storage-manifest-problems.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { resetFakes } from "./fakes.ts";
+import { keptPhoto } from "./kept-files.ts";
 import { agentOf, connectedOwner, hubOf } from "./mcp-oauth-flow.ts";
 
 const tableNamesQuery = `
@@ -65,6 +67,25 @@ const keyPrefixStores = (
     ]),
   ].map((prefix) => ({ kind: "key-prefix", durableObject, prefix }));
 
+const ownerKey = /^owners\/[^/]+\/(?<area>[^/]+)\//u;
+
+const objectPrefixOf = (key: string) => {
+  const area = ownerKey.exec(key)?.groups?.["area"];
+  return area === undefined ? key : `owners/{ownerId}/${area}/`;
+};
+
+const objectStores = async (ownerId: string): Promise<Store[]> => {
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Files.pipe(Effect.flatMap((files) => files.keep(keptPhoto)))
+    )
+  );
+  const { objects } = await env.FILES.list();
+  return [...new Set(objects.map(({ key }) => objectPrefixOf(key)))].map(
+    (prefix) => ({ kind: "r2-prefix", binding: "FILES", prefix })
+  );
+};
+
 const foundStores = async () => {
   const { ownerId } = await connectedOwner();
   const agentStub = await agentOf(ownerId);
@@ -97,6 +118,7 @@ const foundStores = async () => {
     ...tableStores("directory", withoutShadowTables(directory.results)),
     ...keyPrefixStores("personal-agent", agent.keys, []),
     ...keyPrefixStores("mcp-hub", hub.keys, Object.values(hubKeyPrefixes)),
+    ...(await objectStores(ownerId)),
     ...inject("bindingNames").map((name): Store => ({ kind: "binding", name })),
   ];
 };

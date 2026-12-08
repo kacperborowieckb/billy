@@ -17,6 +17,11 @@ export type Store =
       readonly durableObject: KeyValueStore;
       readonly prefix: string;
     }
+  | {
+      readonly kind: "r2-prefix";
+      readonly binding: string;
+      readonly prefix: string;
+    }
   | { readonly kind: "binding"; readonly name: string }
   | { readonly kind: "external"; readonly name: string };
 
@@ -53,6 +58,7 @@ export interface Forget {
 
 export type Export =
   | { readonly kind: "rows" }
+  | { readonly kind: "objects" }
   | { readonly kind: "none"; readonly reason: string };
 
 export interface StorageEntry {
@@ -70,6 +76,9 @@ export const storeLabelOf = (store: Store) => {
     }
     case "key-prefix": {
       return `key prefix ${store.durableObject}/${store.prefix}`;
+    }
+    case "r2-prefix": {
+      return `R2 prefix ${store.binding}/${store.prefix}`;
     }
     case "binding": {
       return `binding ${store.name}`;

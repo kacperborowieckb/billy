@@ -48,6 +48,8 @@ export const keepBecause = (reason: string): Forget => ({
 
 export const exportRows: Export = { kind: "rows" };
 
+export const exportObjects: Export = { kind: "objects" };
+
 export const exportNone = (reason: string): Export => ({
   kind: "none",
   reason,
@@ -77,6 +79,15 @@ export const keyPrefixEntry = (
   rest: Omit<StorageEntry, "store">
 ): StorageEntry => ({
   store: { kind: "key-prefix", durableObject, prefix },
+  ...rest,
+});
+
+export const r2PrefixEntry = (
+  binding: string,
+  prefix: string,
+  rest: Omit<StorageEntry, "store">
+): StorageEntry => ({
+  store: { kind: "r2-prefix", binding, prefix },
   ...rest,
 });
 

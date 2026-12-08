@@ -13,6 +13,7 @@ import {
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
+import type { Files } from "../file/files.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
 import {
@@ -97,6 +98,7 @@ export interface OwnerMessageToolServices
   readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];
   readonly forgetExecutor: ForgetExecutor["Service"];
+  readonly files: Files["Service"];
   readonly profile: Profile["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
@@ -328,6 +330,7 @@ const forgetToolOf = (
   { answeredBurst, eventId }: MainConversationScope,
   {
     forgetPlans,
+    files,
     notes,
     profile,
     routines,
@@ -337,6 +340,7 @@ const forgetToolOf = (
 ) => ({
   [forgetPreviewToolName]: forgetPreviewTool({
     forgetPlans,
+    files,
     notes,
     profile,
     routines,

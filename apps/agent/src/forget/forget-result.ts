@@ -2,6 +2,11 @@ import { Effect, Schema } from "effect";
 
 export const ForgottenResultSchema = Schema.Struct({
   status: Schema.Literal("forgotten"),
+  forgetId: Schema.optionalKey(Schema.String),
+  files: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  trackerEntries: Schema.Int.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(0))
+  ),
   notes: Schema.Int,
   profileEntries: Schema.Int,
   routines: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
