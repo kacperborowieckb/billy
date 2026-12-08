@@ -94,6 +94,10 @@ const mcpPartOf = ({
 const renderToolCall = (call: ToolCallSkeleton) =>
   [
     `    ${call.name}${mcpPartOf(call)}${call.callClass === undefined ? "" : ` [class ${call.callClass}]`}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
+    ...(call.valueSources ?? []).map(
+      ({ argument, role, source }) =>
+        `      value ${argument} (${role}): ${source}`
+    ),
     ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
     ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),
     ...(call.invalidFields ?? []).map(
