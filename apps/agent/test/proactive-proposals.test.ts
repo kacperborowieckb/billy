@@ -25,9 +25,8 @@ import {
   fakeTelegram,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
-import type { ScriptedModelStep, ScriptedReview } from "./fakes.ts";
+import type { ScriptedModelStep } from "./fakes.ts";
 import {
   agentOf,
   approvalsOf,
@@ -284,43 +283,26 @@ describe("a Proposal of a Proactive Turn", multiTurnTimeout, () => {
     }
   );
 
-  it.each([
-    {
-      name: "drafts it as untrusted when the reviewer allows it",
-      userId: 100_329,
-      review: { answer: "allow" } as const,
-      drafts: ["untrusted"],
-      deniedPaths: [],
-    },
-  ])(
-    "of a Brief that read from a service goes to Auto-review and $name",
-    async ({ userId, review, drafts, deniedPaths }) => {
-      const ownerId = await ownerWithBrief(userId);
-      scriptReviewer([review]);
-      scriptModel([
-        mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
-        createPage("Plan"),
-        { say: proposalText },
-      ]);
-      const sentBefore = fakeTelegram.sent.length;
+  it("of a Brief that read from a service drafts it as untrusted with no review", async () => {
+    const ownerId = await ownerWithBrief(100_329);
+    scriptModel([
+      mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
+      createPage("Plan"),
+      { say: proposalText },
+    ]);
+    const sentBefore = fakeTelegram.sent.length;
 
-      await fireBrief(ownerId);
-      await waitForSentAfter(sentBefore, 1 + drafts.length);
-      await sentProactiveMessage(ownerId);
+    await fireBrief(ownerId);
+    await waitForSentAfter(sentBefore, 2);
+    await sentProactiveMessage(ownerId);
 
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
-      const proposals = await proposalsOf(ownerId);
-      expect(proposals.map((row) => row.trust_level)).toEqual(drafts);
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "search", arguments: { query: "pages" } },
-      ]);
-      expect(
-        fakeMetrics.frictionDataPoints
-          .filter(({ blobs }) => blobs?.[0] === "denied_call")
-          .map(({ blobs }) => blobs?.[2])
-      ).toEqual(deniedPaths);
-    }
-  );
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+    const proposals = await proposalsOf(ownerId);
+    expect(proposals.map((row) => row.trust_level)).toEqual(["untrusted"]);
+    expect(fakeMcpServer.calls).toEqual([
+      { tool: "search", arguments: { query: "pages" } },
+    ]);
+  });
 
   it.each(proposalKinds)(
     "counts as one send for the Budget, with two Proposals of $kind",
@@ -831,51 +813,22 @@ describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
     expect(await outcomesJournaled(ownerId)).toEqual(["acted"]);
   });
 
-  it.each<{
-    name: string;
-    userId: number;
-    review: ScriptedReview;
-    stored: readonly string[];
-  }>([
-    {
-      name: "stores it as untrusted when the reviewer allows it",
-      userId: 7618,
-      review: { answer: "allow" },
-      stored: ["untrusted"],
-    },
-    {
-      name: "stores it as untrusted when the reviewer asks",
-      userId: 7619,
-      review: { answer: "ask", reason: "You did not ask for it." },
-      stored: ["untrusted"],
-    },
-    {
-      name: "stores nothing when the reviewer refuses it",
-      userId: 7620,
-      review: { answer: "refuse", reason: "Not from the Owner." },
-      stored: [],
-    },
-  ])(
-    "of a run that read from a service reviews the action and $name",
-    async ({ userId, review, stored }) => {
-      const { ownerId, noteId } = await ownerWithStaleTask(userId);
-      scriptReviewer([review]);
-      scriptModel([
-        mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
-        offerOf(choice("Drop it", dropAction(noteId))),
-        { say: proposalText },
-      ]);
-      const sentBefore = fakeTelegram.sent.length;
+  it("of a run that read from a service stores the action as untrusted with no review", async () => {
+    const { ownerId, noteId } = await ownerWithStaleTask(7618);
+    scriptModel([
+      mcpCallOf(testMcpCatalogId, "search", { query: "pages" }),
+      offerOf(choice("Drop it", dropAction(noteId))),
+      { say: proposalText },
+    ]);
+    const sentBefore = fakeTelegram.sent.length;
 
-      await fireBrief(ownerId);
-      await waitForSentAfter(sentBefore, 1 + stored.length);
-      await sentProactiveMessage(ownerId);
+    await fireBrief(ownerId);
+    await waitForSentAfter(sentBefore, 2);
+    await sentProactiveMessage(ownerId);
 
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
-      expect(fakeReviewerModel.doGenerateCalls[0]?.tools ?? []).toEqual([]);
-      const proposals = await proposalsOf(ownerId);
-      expect(proposals.map((row) => row.trust_level)).toEqual(stored);
-      expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
-    }
-  );
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+    const proposals = await proposalsOf(ownerId);
+    expect(proposals.map((row) => row.trust_level)).toEqual(["untrusted"]);
+    expect(await openLoopStatesOf(ownerId)).toEqual(["open"]);
+  });
 });

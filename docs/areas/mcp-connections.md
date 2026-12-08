@@ -177,7 +177,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`.
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
-- The rule comes before Auto-review. The reviewer never sees such a call. The reviewer of an `untrusted` Proposal is different: it also checks a Proposal to a destination that is not a source ([proposals.md](proposals.md)).
+- The rule comes before Auto-review. The reviewer never sees such a call.
 - A call to a source runs by its call class and its Owner tap.
 - A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
 - An `owner` Turn can call each Connection by the call class and the Owner tap of each call until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.

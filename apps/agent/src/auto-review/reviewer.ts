@@ -1,39 +1,45 @@
 import { Context, Effect, Schema } from "effect";
 
 import { ReviewFailed } from "./review-failed.ts";
-import type { FocusReviewRequest, ReviewRequest } from "./review-request.ts";
+import type { ReviewRequest } from "./review-request.ts";
 
 const NonBlankString = Schema.String.pipe(
   Schema.check(Schema.isPattern(/\S/u))
 );
 
-export const ReviewAnswerSchema = Schema.Union([
+export const GrantTextAnswerSchema = Schema.Union([
   Schema.Struct({ answer: Schema.Literal("allow") }),
-  Schema.Struct({
-    answer: Schema.Literals(["ask", "refuse"]),
-    reason: NonBlankString,
-  }),
+  Schema.Struct({ answer: Schema.Literal("ask"), reason: NonBlankString }),
 ]);
 
-export type ReviewAnswer = typeof ReviewAnswerSchema.Type;
+export type GrantTextAnswer = typeof GrantTextAnswerSchema.Type;
+
+export const LastingCardAnswerSchema = Schema.Union([
+  Schema.Struct({ answer: Schema.Literal("ask") }),
+  Schema.Struct({ answer: Schema.Literal("refuse"), reason: NonBlankString }),
+]);
+
+export type LastingCardAnswer = typeof LastingCardAnswerSchema.Type;
+
+export type ReviewAnswer = GrantTextAnswer | LastingCardAnswer;
 
 export class Reviewer extends Context.Service<
   Reviewer,
   {
-    readonly review: (
+    readonly reviewGrantText: (
       request: ReviewRequest,
       eventId?: string
-    ) => Effect.Effect<ReviewAnswer, ReviewFailed>;
-    readonly reviewFocus: (
-      request: FocusReviewRequest,
+    ) => Effect.Effect<GrantTextAnswer, ReviewFailed>;
+    readonly reviewLastingCard: (
+      request: ReviewRequest,
       eventId?: string
-    ) => Effect.Effect<ReviewAnswer, ReviewFailed>;
+    ) => Effect.Effect<LastingCardAnswer, ReviewFailed>;
   }
 >()("Reviewer") {}
 
-export const reviewWithin = (
+export const reviewWithin = <Answer extends ReviewAnswer>(
   timeoutMillis: number,
-  review: Effect.Effect<ReviewAnswer, ReviewFailed>
+  review: Effect.Effect<Answer, ReviewFailed>
 ) =>
   review.pipe(
     Effect.timeoutOrElse({

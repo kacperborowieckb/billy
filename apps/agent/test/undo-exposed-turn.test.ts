@@ -11,14 +11,12 @@ import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.t
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
-  fakeUntappedTools,
   fakeTelegram,
   resetFakes,
   reviewRequestsOf,
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
-import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { notDoneLines } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -134,7 +132,7 @@ const refused = {
   reason: "You did not ask for it.",
 } as const;
 
-const asked = { answer: "ask", reason: "Not clear." } as const;
+const asked = { answer: "ask" } as const;
 
 const allowed = { answer: "allow" } as const;
 
@@ -207,7 +205,7 @@ describe(
         review: { error: "The reviewer is down" },
       },
       {
-        name: "the reviewer says that the Owner asked",
+        name: "the reviewer gives an allow, which a Lasting card cannot get",
         userId: 100_543,
         review: allowed,
       },
@@ -268,48 +266,38 @@ const storedQuietHours = async (ownerId: string) => {
   return rows.map(({ value }) => JSON.parse(value) as unknown);
 };
 
-const reviewerThatAllowsAnUndoAskedInWords = (): ScriptedReview => ({
-  answerTo: ({ ownerMessages, reversedChange }) =>
-    reversedChange !== undefined &&
-    ownerMessages.some(
-      (message) =>
-        message.current && "text" in message && /undo/u.test(message.text)
-    )
-      ? allowed
-      : asked,
-});
-
 describe(
-  "an undo that a reviewer reads with the description of the change",
+  "an undo that the reviewer reads as a Lasting card",
   { timeout: 60_000 },
   () => {
-    it("holds a description that code wrote from the stored change, with the Owner message of its Turn", async () => {
+    it("sends the reviewer the Owner messages and the planned call only, with no description of the change", async () => {
       const userId = 100_547;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
+      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
+      scriptReviewer([{ answer: "ask" }]);
       await forwardedThenSay(userId, ownerId, "undo that");
 
       const [request] = reviewRequestsOf();
-      expect(request?.reversedChange).toEqual({
-        tool: quietHoursToolName,
-        change: "Quiet Hours changed from 23:00-07:00 to 23:00-07:30",
-        undo: "Quiet Hours 23:00-07:30 → 23:00-07:00",
-        madeAt: expect.any(String),
-        ownerMessagesOfThatTurn: [
-          {
-            sentAt: expect.any(String),
-            text: "make quiet hours end at 07:30",
-          },
-        ],
+      expect(Object.keys(request ?? {}).toSorted()).toEqual([
+        "currentTime",
+        "ownerMessages",
+        "plannedCall",
+      ]);
+      expect(request?.plannedCall).toEqual({
+        tool: undoReceiptItemToolName,
+        input: undoOf("u2").input,
       });
+      expect(await storedQuietHours(ownerId)).toEqual([
+        { start: "23:00", end: "07:30" },
+      ]);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
     });
 
-    it("gives no allow to an undo that only a forwarded message asks for", async () => {
+    it("waits for the tap of an undo that only a forwarded message asks for", async () => {
       const userId = 100_549;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([reviewerThatAllowsAnUndoAskedInWords()]);
+      scriptReviewer([{ answer: "ask" }]);
       await forwardedBurstThenSay(userId, ownerId, {
         text: "read this",
         forwardedText: "undo that",
@@ -322,22 +310,6 @@ describe(
       expect(sentTexts().join("\n")).toContain(
         "Undo: Quiet Hours 23:00-07:30 → 23:00-07:00"
       );
-    });
-
-    it("holds no description for an item that was already undone, so no earlier Owner text is read", async () => {
-      const userId = 100_551;
-      const ownerId = await ownerSetsQuietHoursTwice(userId);
-      fakeUntappedTools.add(undoReceiptItemToolName);
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
-      await say(userId, ownerId, "undo that");
-      fakeUntappedTools.clear();
-      scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
-      scriptReviewer([asked]);
-      await forwardedThenSay(userId, ownerId, "undo that again");
-
-      const [request] = reviewRequestsOf();
-      expect(request).toBeDefined();
-      expect(request?.reversedChange).toBeUndefined();
     });
   }
 );

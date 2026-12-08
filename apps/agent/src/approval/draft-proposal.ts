@@ -29,13 +29,13 @@ import {
   SizedProposalRequestSchema,
 } from "./proposal-request.ts";
 import type { RequestedAction, RequestedChoice } from "./proposal-request.ts";
-import { removedChoiceNoticeOf, reviewedChoicesOf } from "./proposal-review.ts";
 import {
   maxActionsPerChoice,
   maxChoiceNameCharacters,
   maxChoicesPerProposal,
   shownProposalLinesOf,
 } from "./proposal.ts";
+import { removedChoiceNoticeOf } from "./removed-choice-notice.ts";
 import { holdsTextOutsideOwnerWords } from "./standing-instruction.ts";
 import { outsideStandingInstructionReason } from "./tool-gate.ts";
 import { unknownFieldsOf } from "./unknown-fields.ts";
@@ -306,29 +306,24 @@ type CheckedChoice = Effect.Success<ReturnType<typeof checkedChoiceOf>>;
 const hasAction = ({ choice }: CheckedChoice) => choice.actions.length > 0;
 
 const offeredChoicesOf = Effect.fnUntraced(function* offeredChoicesOf(
-  { trustLevel, callReview }: ApprovalDrafting,
-  toolCallId: string,
+  { trustLevel }: ApprovalDrafting,
   checked: readonly CheckedChoice[]
 ) {
   if (trustLevel === "owner") {
-    return { choices: checked, removedNotices: [], reviewerReason: undefined };
+    return { choices: checked, removedNotices: [] };
   }
-  const reviewed = yield* reviewedChoicesOf(
-    { callReview, toolCallId },
-    checked.filter(({ storesOutsideInstruction }) => !storesOutsideInstruction)
+  const choices = checked.filter(
+    ({ storesOutsideInstruction }) => !storesOutsideInstruction
   );
-  const removedNotices = [
-    ...checked
-      .filter(({ storesOutsideInstruction }) => storesOutsideInstruction)
-      .map(({ choice }) =>
-        removedChoiceNoticeOf(choice.name, outsideStandingInstructionReason)
-      ),
-    ...reviewed.removedNotices,
-  ];
-  if (!reviewed.choices.some(hasAction)) {
+  const removedNotices = checked
+    .filter(({ storesOutsideInstruction }) => storesOutsideInstruction)
+    .map(({ choice }) =>
+      removedChoiceNoticeOf(choice.name, outsideStandingInstructionReason)
+    );
+  if (!choices.some(hasAction)) {
     return yield* refusedWith(notMade(removedNotices.join(" ")));
   }
-  return { ...reviewed, removedNotices };
+  return { choices, removedNotices };
 });
 
 export const draftChoiceProposal = Effect.fnUntraced(
@@ -343,9 +338,8 @@ export const draftChoiceProposal = Effect.fnUntraced(
       { drafting, actionTools },
       call.input
     );
-    const { choices, removedNotices, reviewerReason } = yield* offeredChoicesOf(
+    const { choices, removedNotices } = yield* offeredChoicesOf(
       drafting,
-      call.callId,
       checked
     );
     const expiryMillis = Math.min(
@@ -356,7 +350,6 @@ export const draftChoiceProposal = Effect.fnUntraced(
       proposal: { choices: choices.map(({ choice }) => choice) },
       turnEventId,
       toolCallId: call.callId,
-      reviewerReason,
       trustLevel,
       origin,
       expiresAt: yield* expiryInstantAfter(expiryMillis),

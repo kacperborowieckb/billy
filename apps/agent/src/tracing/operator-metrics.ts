@@ -2,7 +2,6 @@ import { Context, Effect, Layer } from "effect";
 
 import type { CallClass } from "../approval/call-class.ts";
 import type { UntappedPath } from "../approval/tool-gate.ts";
-import type { ReviewAnswer } from "../auto-review/reviewer.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { proactiveOutcomes } from "../personal-agent/storage-values.ts";
@@ -10,7 +9,6 @@ import type {
   FailureKind,
   OutcomeKind,
   PlannedMiss,
-  ReviewFallback,
   SessionTask,
 } from "../personal-agent/storage-values.ts";
 import type { receiptCases } from "../receipt/receipt.ts";
@@ -119,14 +117,6 @@ export interface StyleWriterRunMetric extends Omit<
   readonly result: "saved" | "no_change" | StyleNotSavedCause;
 }
 
-export interface FollowUpFocusReviewMetric extends Omit<
-  FrictionFields,
-  "callClass"
-> {
-  readonly kind: "follow_up_focus_review";
-  readonly result: ReviewAnswer["answer"] | ReviewFallback;
-}
-
 export type OperatorMetric =
   | ModelStepMetric
   | FrictionMetric
@@ -183,7 +173,6 @@ export type OperatorMetric =
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
-  | FollowUpFocusReviewMetric
   | {
       readonly kind: "refused";
       readonly ownerId: OwnerId | undefined;
@@ -256,7 +245,6 @@ type TurnLevelMetric = Exclude<
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
-  | FollowUpFocusReviewMetric
 >;
 
 const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
@@ -304,8 +292,7 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   }
   return metric.kind === "receipt_item" ||
     metric.kind === "undo" ||
-    metric.kind === "style_writer_run" ||
-    metric.kind === "follow_up_focus_review"
+    metric.kind === "style_writer_run"
     ? trustDataPointOf({ ...metric, path: "", callClass: undefined })
     : turnLevelDataPointOf(metric);
 };

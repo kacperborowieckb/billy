@@ -664,7 +664,7 @@ export const fakeModel = new MockLanguageModelV4({
 });
 
 export type ScriptedReview =
-  | { readonly answer: "allow" }
+  | { readonly answer: "allow" | "ask" }
   | { readonly answer: "ask" | "refuse"; readonly reason: string }
   | { readonly text: string }
   | { readonly error: string }

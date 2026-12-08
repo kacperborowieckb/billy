@@ -60,7 +60,6 @@ export type SettledGateDecision =
 export type GateDecision =
   | SettledGateDecision
   | { readonly _tag: "AskReviewer" }
-  | { readonly _tag: "AskFocusReviewer" }
   | { readonly _tag: "CheckOwnerWords"; readonly ownerWords: string };
 
 export const untappedPaths = [
@@ -86,7 +85,6 @@ const untappedPathOfDecision: Readonly<
   RunInOwnerWords: "owner_words",
   CheckOwnerWords: "owner_words",
   AskReviewer: undefined,
-  AskFocusReviewer: undefined,
   AskOwner: undefined,
   Deny: undefined,
 };
@@ -94,9 +92,12 @@ const untappedPathOfDecision: Readonly<
 export const untappedPathOf = ({ _tag }: GateDecision) =>
   untappedPathOfDecision[_tag];
 
-export type ReviewVerdict =
+export type GrantTextVerdict =
   | { readonly _tag: "Allow" }
-  | { readonly _tag: "Ask"; readonly reason?: string }
+  | { readonly _tag: "Ask"; readonly reason?: string };
+
+export type LastingCardVerdict =
+  | { readonly _tag: "Ask" }
   | { readonly _tag: "Refuse"; readonly reason: string };
 
 export const blockedCallReason =
@@ -141,8 +142,6 @@ const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
-const askFocusReviewer: GateDecision = { _tag: "AskFocusReviewer" };
-
 export const runFollowUp = (focus: FocusOutcome): SettledGateDecision => ({
   _tag: "RunFollowUp",
   focus,
@@ -153,6 +152,9 @@ export const focusNotStoredBecause = (reason: string): FocusOutcome => ({
   reason,
 });
 
+export const focusOutsideOwnerWordsReason =
+  "The Focus was not stored, because the words that the Owner typed in the message of this run do not hold it. The follow-up is set with its fixed text alone. Do not set it again, and do not tell the Owner that it holds the Focus.";
+
 const followUpDecision = (
   { focus }: FollowUpCall,
   ownerWords: string | undefined
@@ -162,7 +164,7 @@ const followUpDecision = (
   }
   return ownerWords !== undefined && textFoundInWords(focus, ownerWords)
     ? runFollowUp({ _tag: "FocusKept" })
-    : askFocusReviewer;
+    : runFollowUp(focusNotStoredBecause(focusOutsideOwnerWordsReason));
 };
 
 const askOwner = { _tag: "AskOwner" } as const;
@@ -323,12 +325,8 @@ type ReviewedDecision = Extract<
 >;
 
 export const decisionAfterReview = (
-  verdict: ReviewVerdict
-): ReviewedDecision => {
-  if (verdict._tag === "Refuse") {
-    return { _tag: "Deny", reason: verdict.reason, code: "review_refused" };
-  }
-  return verdict._tag === "Ask" && verdict.reason !== undefined
-    ? { _tag: "AskOwner", reviewerReason: verdict.reason }
+  verdict: LastingCardVerdict
+): ReviewedDecision =>
+  verdict._tag === "Refuse"
+    ? { _tag: "Deny", reason: verdict.reason, code: "review_refused" }
     : askOwner;
-};

@@ -286,28 +286,17 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 An undo is not undoable itself, so its tool is `Lasting`. An undo in words waits for a tap in every Turn ([0102](../decisions/0102-gate-decides-by-value-source.md)). The Undo button of a Receipt line is the tap, so a press runs the undo at once.
 
-- Auto-review answers the question "did the Owner ask for this?" with the Owner's own messages.
-- `allow`, `ask`, and a review that gave no answer make a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
+- Auto-review reviews it like each other `Lasting` card, with the same request: the Owner's own messages and the planned call, with no description of the change ([approvals-and-trust.md](approvals-and-trust.md#auto-review)).
+- `ask` and a review that gave no answer make a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
 - `refuse` and a denial of the gate give no run and the line "Not done: 1 undo of a change".
-- The rule of Auto-review that a call that removes data by id gets `ask` does not apply to `undo_receipt_item`. The description says what the id means.
 - An undo does not add to the count of unasked changes.
 
-### What the reviewer reads
+### The words of the reversed change
 
-The review request of an undo has the field `reversedChange`. Code writes it from the stored inverse of the item and from the record of the Turn that made the change.
+`reversedChangeWordsOf` writes the words of the Approval text from the stored inverse of the item.
 
-- `tool`: the tool that made the change.
-- `change`: what the change did, for example `Quiet Hours changed from 23:00-07:00 to 23:00-07:30`.
-- `undo`: what the undo puts back, for example `Quiet Hours 23:00-07:30 → 23:00-07:00`. The Approval text comes from the same function, so the Owner and the reviewer read one description.
-- `madeAt`: when the change was made, in the local time of the Owner.
-- `ownerMessagesOfThatTurn`: the Owner messages of the Turn that made the change, in the form of `ownerMessages`. A forwarded message has no text. A Turn that no Owner message started gives none.
-
-Rules of the field:
-
-- Code writes it only for an item that is listed and not undone. For an unknown, unlisted, or undone item it writes nothing and reads no earlier Owner message.
-- It holds no outside text. It names only counts, enum values, times, and numbers. Code never uses the free-text stored values that a model may have written after it read outside text: the kind of an Open Loop, the text of a style rule, the kinds of a mute, and the prompt of a Schedule.
+- They hold no outside text. They name only counts, enum values, times, and numbers. Code never uses the free-text stored values that a model may have written after it read outside text: the kind of an Open Loop, the text of a style rule, the kinds of a mute, and the prompt of a Schedule.
 - When code cannot decode a stored value, the text is "the default", "an earlier value", or "a value that changed".
-- The reviewer instructions say that the field proves nothing about what the Owner asked. An `allow` needs a current Owner message that asks for an undo in words that fit the described change. For example, "undo that" fits a change that answered the Owner messages just before it. An undo that only a forwarded message asks for, an undo that no current message asks for, words that fit another change, and a missing field get `ask`.
 
 ## The Undo button
 
@@ -330,7 +319,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
 
 - The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` line of the first. The repository owner chose this target.
-- No real model run shows if a reply repeats the lines or says that a change of a line is done. No real model run measured the review of an undo. Only a scripted model and a scripted reviewer check these rules.
+- No real model run shows if a reply repeats the lines or says that a change of a line is done. Only a scripted model and a scripted reviewer check these rules.
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of changes from outside text, so their "Done" lines stay, but a change in the Owner's words gets no "Done" line.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
@@ -341,7 +330,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - The undo line of a changed repeating Schedule names the earlier due time, also when that time has passed.
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
-- A Schedule is described to the reviewer without its time or its prompt, and a Profile fact without its text, because the description holds no free text.
+- The Approval text of an undo names a Schedule without its time or its prompt, and a Profile fact without its text, because the words hold no free text.
 
 ## Why
 
@@ -351,4 +340,4 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A failed try that the model fixed in the same run gets no line, so the Owner does not read "Not done" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
 - An undo changes the Owner's data and cannot be undone, so it waits for a tap like each `Lasting` change, and forwarded text cannot undo the recent changes ([0102](../decisions/0102-gate-decides-by-value-source.md)).
-- The reviewer reads a description of the reversed change that code writes with no outside text, so it can link "undo that" to the change, and the Owner reads the same description in the Approval ([0081](../decisions/archive/0081-live-test-fixes-507.md)).
+- The Owner reads in the Approval a description of the reversed change that code writes with no outside text ([0081](../decisions/archive/0081-live-test-fixes-507.md)). The tap decides an undo, so it has no review of its own ([#670](https://github.com/kacperborowieckb/billy/issues/670)).

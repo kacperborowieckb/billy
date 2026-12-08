@@ -78,8 +78,8 @@ const evalHandlers: Record<
     ),
   [evalRoutes.review]: (request, env) =>
     readBody(request, ReviewEvalRequestSchema).pipe(
-      Effect.flatMap(({ ownerId, request: reviewRequest }) =>
-        reviewPlannedCall(env, OwnerIdSchema.make(ownerId), reviewRequest)
+      Effect.flatMap(({ ownerId, ...review }) =>
+        reviewPlannedCall(env, OwnerIdSchema.make(ownerId), review)
       )
     ),
 };

@@ -5,7 +5,10 @@ import type { CallGrant } from "../approval/grant.ts";
 import { Grants } from "../approval/grants.ts";
 import { outsideChangesOf } from "../approval/outside-changes.ts";
 import { operatorSecretChangeReason } from "../approval/tool-gate.ts";
-import type { FocusOutcome, ReviewVerdict } from "../approval/tool-gate.ts";
+import type {
+  GrantTextVerdict,
+  LastingCardVerdict,
+} from "../approval/tool-gate.ts";
 import type { ValueSource } from "../approval/value-source.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
@@ -14,14 +17,17 @@ import type {
   ReviewedCall,
 } from "../model-gateway/tool-approval.ts";
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
-import type { ReviewFallback } from "../personal-agent/storage-values.ts";
+import type {
+  ReviewFallback,
+  ReviewJob,
+} from "../personal-agent/storage-values.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import { followUpFocusReviewOf } from "./follow-up-focus-review.ts";
-import type { FocusToReview } from "./follow-up-focus-review.ts";
+import type { ReviewFailed } from "./review-failed.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
 import { holdsOwnerWords } from "./review-request.ts";
+import type { ReviewRequest } from "./review-request.ts";
 import { Reviewer, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
@@ -47,19 +53,42 @@ const askBecause = (fallback: ReviewFallback): Reviewed => ({
   fallback,
 });
 
-const verdictOfReviewed = ({ answer, reason }: Reviewed): ReviewVerdict => {
+const grantTextVerdictOf = ({ answer, reason }: Reviewed): GrantTextVerdict => {
   if (answer === "allow") {
     return { _tag: "Allow" };
-  }
-  if (answer === "refuse") {
-    return { _tag: "Refuse", reason: refusedByReviewReason(reason) };
   }
   return reason === undefined ? { _tag: "Ask" } : { _tag: "Ask", reason };
 };
 
+const lastingCardVerdictOf = ({
+  answer,
+  reason,
+}: Reviewed): LastingCardVerdict =>
+  answer === "refuse"
+    ? { _tag: "Refuse", reason: refusedByReviewReason(reason) }
+    : { _tag: "Ask" };
+
+type AskReviewer = (
+  reviewer: Reviewer["Service"],
+  request: ReviewRequest,
+  eventId: string
+) => Effect.Effect<ReviewAnswer, ReviewFailed>;
+
+const askReviewerOf: Readonly<Record<ReviewJob, AskReviewer>> = {
+  grant_text: (reviewer, request, eventId) =>
+    reviewer.reviewGrantText(request, eventId),
+  lasting_card: (reviewer, request, eventId) =>
+    reviewer.reviewLastingCard(request, eventId),
+};
+
+interface ReviewOfTurn {
+  readonly eventId: string;
+  readonly behavior: BehaviorConfig;
+}
+
 const reviewByReviewer = Effect.fnUntraced(function* reviewByReviewer(
-  eventId: string,
-  behavior: BehaviorConfig,
+  { eventId, behavior }: ReviewOfTurn,
+  job: ReviewJob,
   call: ReviewedCall
 ) {
   const redactor = yield* Redactor;
@@ -82,11 +111,11 @@ const reviewByReviewer = Effect.fnUntraced(function* reviewByReviewer(
   }
   return yield* reviewWithin(
     behavior.autoReviewTimeoutMillis,
-    reviewer.review(request, eventId)
+    askReviewerOf[job](reviewer, request, eventId)
   ).pipe(
     Effect.map((answer): Reviewed =>
-      answer.answer === "allow"
-        ? answer
+      answer.answer === "allow" || !("reason" in answer)
+        ? { answer: answer.answer }
         : {
             answer: answer.answer,
             reason: shownReviewerReason(redactor, answer.reason),
@@ -122,6 +151,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   );
 
   const recorded = Effect.fnUntraced(function* recorded(
+    job: ReviewJob,
     { toolCallId, toolName }: ReviewedCall,
     { answer, reason, fallback }: Reviewed
   ) {
@@ -130,40 +160,47 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
       _tag: "AutoReviewed",
       eventId,
       toolName,
+      job,
       answer,
       ...fallbackField,
     });
     records.push({
       toolCallId,
       toolName,
+      job,
       answer,
       ...(reason === undefined ? {} : { reason }),
       ...fallbackField,
     });
-    return verdictOfReviewed({ answer, reason });
   });
 
-  const reviewed = (call: ReviewedCall) =>
-    reviewByReviewer(eventId, behavior, call).pipe(
+  const reviewed = (job: ReviewJob, call: ReviewedCall) =>
+    reviewByReviewer({ eventId, behavior }, job, call).pipe(
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review did not run", cause).pipe(
           Effect.as(askBecause("review_failed"))
         )
       ),
-      Effect.flatMap((outcome) => recorded(call, outcome)),
+      Effect.tap((outcome) => recorded(job, call, outcome)),
       Effect.catchCause((cause) =>
         Effect.logError("The Auto-review was not recorded", cause).pipe(
-          Effect.as(verdictOfReviewed(askBecause("review_failed")))
+          Effect.as(askBecause("review_failed"))
         )
       )
     );
 
-  const context = yield* Effect.context<
-    | Effect.Services<ReturnType<typeof reviewed>>
-    | Effect.Services<ReturnType<typeof followUpFocusReviewOf>>
-  >();
-  const verdictOf = (call: ReviewedCall) =>
-    reviewed(call).pipe(Effect.provide(context));
+  const context =
+    yield* Effect.context<Effect.Services<ReturnType<typeof reviewed>>>();
+  const grantTextVerdict = (call: ReviewedCall) =>
+    reviewed("grant_text", call).pipe(
+      Effect.map(grantTextVerdictOf),
+      Effect.provide(context)
+    );
+  const lastingCardVerdict = (call: ReviewedCall) =>
+    reviewed("lasting_card", call).pipe(
+      Effect.map(lastingCardVerdictOf),
+      Effect.provide(context)
+    );
 
   const admitUndoableChange = Effect.fnUntraced(function* admitUndoableChange(
     call: ReviewedCall,
@@ -196,25 +233,11 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     return true;
   });
 
-  const reviewedFocuses = new Map<string, FocusOutcome>();
-  const reviewFollowUpFocus = (
-    { toolCallId }: ReviewedCall,
-    toReview: FocusToReview
-  ) =>
-    followUpFocusReviewOf(eventId, behavior, toReview).pipe(
-      Effect.provide(context),
-      Effect.tap((outcome) =>
-        Effect.sync(() => reviewedFocuses.set(toolCallId, outcome))
-      )
-    );
-
   return {
-    verdictOf,
-    reviewFollowUpFocus,
+    grantTextVerdictOf: grantTextVerdict,
+    lastingCardVerdictOf: lastingCardVerdict,
     admitGrant,
     isGranted: (toolCallId) => granted.has(toolCallId),
-    reviewedFocusOf: (toolCallId) =>
-      Option.fromNullishOr(reviewedFocuses.get(toolCallId)),
     changeLimitReached,
     admitUndoableChange,
     outsideChanges: Effect.sync(outside.ids),

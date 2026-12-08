@@ -1,20 +1,39 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 
-import { tracedValueSourcesOf } from "./deciding-values.ts";
-import type { DecidingArguments } from "./deciding-values.ts";
+import type { DecidingArgument, DecidingArguments } from "./deciding-values.ts";
 import type { CallGrant } from "./grant.ts";
+import { valueSourceOf } from "./value-source.ts";
 
-export const restIsInOwnerWords = (
+export type GrantCover = "Covered" | "ModelTextToReview" | "NotCovered";
+
+const isModelText = ({ deciding }: DecidingArgument) =>
+  deciding._tag === "Text" ||
+  (deciding._tag === "Argument" && Predicate.isString(deciding.value));
+
+const coverOfRest = (
+  rest: DecidingArguments,
+  ownerWords: string
+): GrantCover => {
+  const outside = rest.filter(
+    ({ deciding }) => valueSourceOf(deciding, ownerWords) === "Outside"
+  );
+  if (outside.length === 0) {
+    return "Covered";
+  }
+  return outside.every(isModelText) ? "ModelTextToReview" : "NotCovered";
+};
+
+export const grantCoverOf = (
   decidingArguments: Effect.Effect<DecidingArguments, unknown>,
   { argument }: CallGrant,
   ownerWords: string
 ) =>
   decidingArguments.pipe(
     Effect.map((all) =>
-      tracedValueSourcesOf(
+      coverOfRest(
         all.filter((deciding) => deciding.argument !== argument),
         ownerWords
-      ).every(({ source }) => source === "OwnerWords")
+      )
     ),
-    Effect.orElseSucceed(() => false)
+    Effect.orElseSucceed((): GrantCover => "NotCovered")
   );

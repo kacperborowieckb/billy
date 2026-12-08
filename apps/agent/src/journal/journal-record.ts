@@ -24,6 +24,7 @@ import {
   profileEntryKinds,
   reviewAnswers,
   reviewFallbacks,
+  reviewJobs,
   retiredAllowRuleEndReasons,
   sendFailureKinds,
   turnModelTasks,
@@ -222,6 +223,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
   AutoReviewed: {
     eventId: IdText,
     toolName: CodeText,
+    job: Schema.optionalKey(Schema.Literals(reviewJobs)),
     answer: Schema.Literals(reviewAnswers),
     fallback: Schema.optionalKey(Schema.Literals(reviewFallbacks)),
     ...retiredAllowRuleCallFields,

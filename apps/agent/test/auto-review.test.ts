@@ -3,8 +3,7 @@ import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
-import { reviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
-import { maxReviewerReasonLength } from "../src/auto-review/shown-reviewer-reason.ts";
+import { lastingCardReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import {
   refusedByReviewReason,
   reviewStoppedNotice,
@@ -20,7 +19,7 @@ import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeModel,
@@ -172,11 +171,11 @@ beforeEach(() => {
   fakeTool.namesItsChange = true;
 });
 
-describe("Auto-review of a change call in an untrusted Turn", () => {
-  it("asks the Owner also when the reviewer allows the change, and records the review", async () => {
+describe("Auto-review of a Lasting card", () => {
+  it("asks the Owner after an ask answer, and records the review with its job", async () => {
     const ownerId = await ownerInWarsaw(9601);
     scriptModel([reviewedCall(), { say: "Reminder set." }]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
 
     await forwardWithRequest(9601, ownerRequest);
     await advanceWhile(waitForSends(2));
@@ -188,7 +187,8 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
         _tag: "AutoReviewed",
         eventId: expect.any(String),
         toolName: fakeTool.name,
-        answer: "allow",
+        job: "lasting_card",
+        answer: "ask",
       },
     ]);
     const traces = await inAgent(
@@ -199,7 +199,8 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       {
         toolCallId: expect.any(String),
         toolName: fakeTool.name,
-        answer: "allow",
+        job: "lasting_card",
+        answer: "ask",
       },
     ]);
     const usage = await inAgent(
@@ -240,7 +241,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       reviewedCall(),
       { say: "Reminder set." },
     ]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
 
     await say(9602, ownerRequest);
     await waitForSends(4);
@@ -249,7 +250,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     const [prompt, ...others] = reviewPrompts();
     expect(others).toEqual([]);
     expect(prompt?.map((message) => message.role)).toEqual(["system", "user"]);
-    expect(prompt?.[0]?.content).toBe(reviewerInstructions);
+    expect(prompt?.[0]?.content).toBe(lastingCardReviewerInstructions);
     const sent = JSON.stringify(prompt);
     expect(sent).not.toContain("TOOL-RESULT-TEXT");
     expect(sent).not.toContain("ASSISTANT-REPLY-TEXT");
@@ -320,41 +321,24 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     20_000
   );
 
-  it("shows the reason of an ask answer on one line with the Approval, until the Owner answers", async () => {
+  it("cannot run a call: an allow answer is not valid for a Lasting card, so the Owner gets the card", async () => {
     const ownerId = await ownerInWarsaw(9609);
     scriptModel([reviewedCall(), { say: "This waits for you." }]);
-    scriptReviewer([
-      { answer: "ask", reason: `The day is\nnot clear. ${"x".repeat(300)}` },
-    ]);
+    scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9609, ownerRequest);
     await advanceWhile(waitForSends(2));
 
-    const shown = fakeTelegram.sent[1]?.body.text ?? "";
-    const reasonLine = shown.split("\n").at(-1) ?? "";
-    expect(reasonLine).toMatch(
-      /^Why this asks: The day is not clear\. x+\.\.\.$/u
+    expect(fakeTool.kept).toEqual([]);
+    await vi.waitFor(async () =>
+      expect(await pendingApprovalsOf(ownerId)).toMatchObject([
+        { state: "pending" },
+      ])
     );
-    expect(reasonLine).toHaveLength(
-      "Why this asks: ".length + maxReviewerReasonLength + "...".length
-    );
-    const [approval] = await vi.waitFor(async () => {
-      const rows = await pendingApprovalsOf(ownerId);
-      expect(rows[0]?.state).toBe("pending");
-      return rows;
-    });
-
-    await telegramWebhook(
-      pressUpdate({
-        fromUserId: 9609,
-        data: `reject:${approval?.pending_approval_id}`,
-        messageId: Number(approval?.channel_message_id),
-      })
-    );
-    await advanceUntil(() => expect(fakeTelegram.edits).toHaveLength(1));
-
-    expect(fakeTelegram.edits[0]?.body.text).toContain("Rejected");
-    expect(fakeTelegram.edits[0]?.body.text).not.toContain("Why this asks");
+    expect(fakeTelegram.sent[1]?.body.text).not.toContain("Why this asks");
+    expect(await reviewEntriesOf(ownerId)).toMatchObject([
+      { job: "lasting_card", answer: "ask", fallback: "invalid_answer" },
+    ]);
   });
 
   it("runs nothing for a refused call and gives the model the reason", async () => {
@@ -409,7 +393,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(await reviewEntriesOf(ownerId)).toHaveLength(limit);
   });
 
-  it("runs no change of the step that reaches the refusal limit, also a call with no review, and keeps the card of an allowed call", async () => {
+  it("runs no change of the step that reaches the refusal limit, also a call with no review, and keeps the card of an asked call", async () => {
     const ownerId = await ownerInWarsaw(9618);
     scriptModel([
       {
@@ -422,7 +406,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
         ],
       },
     ]);
-    scriptReviewer([{ answer: "allow" }, refusal, refusal, refusal]);
+    scriptReviewer([{ answer: "ask" }, refusal, refusal, refusal]);
 
     await forwardWithRequest(9618, ownerRequest);
     await advanceWhile(waitForSends(2));
@@ -516,7 +500,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       reviewedCall(),
       { say: "Reminder set." },
     ]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
     await forwardWithRequest(9640, request);
     await advanceWhile(waitForSends(2));
     await say(9640, "A message sent while the Approval waits");
@@ -564,7 +548,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     const ownerId = await ownerInWarsaw(9615);
     fakeReviewLimits.dailyTokenBudget = 0;
     scriptModel([reviewedCall(), { say: "This waits for you." }]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
 
     await forwardWithRequest(9615, ownerRequest);
     await advanceWhile(waitForSends(2));
@@ -585,7 +569,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       },
       { say: "This waits for you." },
     ]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
 
     await forward(9616);
     await waitForSends(2);
@@ -602,7 +586,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       reviewedCall(`The token is ${env.TELEGRAM_BOT_TOKEN}`),
       { say: "I could not do it." },
     ]);
-    scriptReviewer([{ answer: "allow" }]);
+    scriptReviewer([{ answer: "ask" }]);
 
     await forwardWithRequest(9617, ownerRequest);
     await advanceWhile(waitForSends(1));

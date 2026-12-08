@@ -624,7 +624,7 @@
         "The function runs only on an input that matches the input schema of the tool; any other input keeps the declared class, because the tool cannot run with it.",
         "valueSourceOf (value-source) says if one deciding value of a call (a target, a recipient, an argument, a text, or Tracker values) is OwnerWords or Outside (#667).",
         "Each tool that can change something declares the deciding values of an input (deciding-values, required by the type); before the gate decides, the Trace records the value source of each deciding value of a call that is not Read. An Undoable call with no Standing Instruction and no Routine change runs with no review (RunUndoableChange); when one of its values is Outside, code admits it (approval/outside-changes), so it gets a done Receipt item and counts toward maxUnaskedChangesPerRun (#689).",
-        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskFocusReviewer, AskReviewer, AskOwner, or Deny with a reason that the model reads. It does not get the Trust Level (decision 0102).",
+        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads. It does not get the Trust Level (decision 0102).",
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf). Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
         "An approval_status row of the Conversation starts with \"(Card status that code wrote, not you:\" (approval-status-row), and the system prompt says that card statuses and Receipt lines are code text that the model never repeats, claims, or apologizes for.",
@@ -638,11 +638,11 @@
         "Next to the class, a tool declares where a call sends data and whether it stores a Standing Instruction (storesStandingInstruction defaults to no, and the model cannot set it); a test requires the class Undoable for each local change with an inverse and a higher class for each other one.",
         "In each run an Undoable call that is no follow-up and needs no Owner words runs (RunUndoableChange) with no Pending Approval and no review, also a service write after the source rule (#689).",
         "In every run the gate denies a call that stores a Standing Instruction whose texts the Owner words do not hold (approval/standing-instruction.ts, denial code outside_instruction, decision 0102), and code removes a Choice with such an action from an untrusted Proposal.",
-        "Each Lasting call in a Turn that can ask the Owner goes to Auto-review, and decisionAfterReview maps its verdict: allow and ask ask the Owner, for ask with the reason of the reviewer (the column reviewer_reason), and refuse denies it. No Lasting call runs with no tap (decision 0102).",
+        "Each Lasting call in a Turn that can ask the Owner goes to the Lasting card job of Auto-review, and decisionAfterReview maps its verdict: ask asks the Owner and refuse denies it; the answer schema of the job has no allow, so the job never runs a call. No Lasting call runs with no tap, except under a Grant (decisions 0102 and 0104, #695).",
         "A write (a call that is not read and not blocked and that sends data to an outside destination) never runs without a tap in a Turn with no Owner present: the gate asks the Owner for it in a Turn that can propose (a Scheduled Task Turn or a Proactive Turn), which makes a Proposal, and denies it with the reason of a blocked call in every other such Turn (decision 0052).",
-        "Before code drafts an untrusted Proposal, Auto-review checks it, also a call that waits for an Owner tap, and decisionAfterReview maps its verdict: allow and ask draft it and never run it, and refuse makes no draft (decision 0055).",
-        "For make_proposal in an untrusted Turn, reviewedChoicesOf (proposal-review) reviews each action with the name of its Choice in place of the call: refuse removes the Choice, a Proposal with no Choice with an action left is not stored, the message keeps the different reasons of each Choice that asks in one line for the Choice, with each line cut to a share of the room when the message would be too long, and the refusal limit stores nothing (decision 0061).",
-        "In a Side Session, a follow-up gets the Focus check and code writes its prompt from one fixed template that names only the Open Loop ids (fixed-follow-up-prompt, decisions 0072 and 0103), an undoable change (close_open_loop) runs with no review (#689), and a Lasting call becomes a Proposal (decisions 0034 and 0102).",
+        "Code drafts a Proposal of a run that can only propose, and a Proposal of make_proposal, with no review: the tap of the Owner decides it (#695).",
+        "For make_proposal in an untrusted Turn, code removes each Choice with an action that stores a Standing Instruction whose text the Owner words do not hold (removed-choice-notice), and a Proposal with no Choice with an action left is not stored.",
+        "In a Side Session, a follow-up has no Owner words, so code stores no Focus and code writes its prompt from one fixed template that names only the Open Loop ids (fixed-follow-up-prompt, decisions 0072 and 0103), an undoable change (close_open_loop) runs with no review (#689), and a Lasting call becomes a Proposal (decisions 0034 and 0102).",
         "Every tool that can need Approval gives a code function that writes its decoded input in plain words (the summary); texts are quoted as JSON strings, and a summary longer than 3,500 characters gives a refusal.",
         "When the SDK stops a call for Approval, code writes a draft Pending Approval (table pending_approvals, read through an Effect Schema) with the exact decoded input as frozen input, its summary, the expected fingerprint that its tool gives for the input (the column expected_fingerprint, only call_mcp_tool gives one, and executeApproved hands it back to the tool), the call class of the call (the column call_class, and the callClass of each action of a Choice; metered-call reads from them what an Operator metric of the answer names), and an expiry (the tool's own approvalExpiryMillis, else pendingApprovalExpiryMillis of the Behavior Config), and the model gets the tool result that it waits for the Approval.",
         "A call whose input holds an Operator secret gets no Pending Approval and a refusal.",
@@ -714,7 +714,7 @@
         "A tool can state the target of a call and its state (targetState of a recorded tool: the Schedule of change_schedule and cancel_schedule, the Notes of update_note and close_open_loop, and the Routine or the entries of change_routine); the draft stores the Target Fingerprint, a SHA-256 hash of that state (the column target_fingerprint, and the targetFingerprint of each action of a Choice or a Batch).",
         "Before the first call of an approved answer runs, code reads the Target Fingerprint of every call again (changed-targets in the Personal Agent, issue 417); when one differs or its target cannot be read, no call runs, each such call ends as failed with its reason, and the others show Did not run, so an earlier action of a Choice can still change the target of a later one.",
         "After a run, the edit of the message puts the state of each action of the selected Choice before its line (Done, Failed, Not confirmed, The service asks, or Did not run for an action with no row), and the input of the reply Turn names the code summaries of the actions that did not run.",
-        "A call that the tool declares as a follow-up (followUpOf) gets the gate decision RunFollowUp when it has no Focus or the Owner words hold its Focus, or AskFocusReviewer otherwise, and never becomes a Pending Approval (decision 0077)."
+        "A call that the tool declares as a follow-up (followUpOf) gets the gate decision RunFollowUp: with its Focus when the Owner words hold it, else with the fixed text alone and the reason focusOutsideOwnerWordsReason for the model. It never gets a review and never becomes a Pending Approval (decision 0077, #695)."
       ],
       "roots": ["apps/agent/src/approval"],
       "docs": [
@@ -737,18 +737,12 @@
     {
       "id": "auto-review",
       "purpose": [
-        "The reviewer of a change call in an untrusted Turn (decision 0039), of an untrusted MCP write that a Side Session proposes (decision 0055), and of each action of an untrusted Proposal of make_proposal (decision 0061).",
-        "The Reviewer service takes a review request (the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text, except the name of a Choice, marked as Untrusted Content (decision 0061); the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047) and answers allow, ask, or refuse.",
-        "The model reviewer is its layer over the Model Task auto_review and decodes one JSON answer.",
-        "turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record for each review, and stops the Turn after autoReviewMaxRefusals refused calls with a fixed line for the Owner.",
+        "The reviewer of Auto-review has two jobs and no other use (#695). The Grant text job: before a Grant covers a Lasting call whose text values the model wrote (an Outside value of the role Text, or a string Argument, and no other Outside value than the target), it checks that the text says what the Owner asked, and answers allow or ask. The Lasting card job: for each Lasting call of rule 6.9 in a Turn that can ask the Owner, it answers refuse or ask, never allow.",
+        "The Reviewer service takes a review request (the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text; the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047) and has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard), so the Lasting card job cannot decode allow.",
+        "The model reviewer is its layer over the Model Task auto_review, with the instructions of each job, and decodes one JSON answer.",
+        "turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record with the job for each review, and stops the Turn after autoReviewMaxRefusals refused calls with a fixed line for the Owner.",
         "For an undoable change with an Outside value it keeps the call id in Turn progress with no review (approval/outside-changes): at maxUnaskedChangesPerRun code runs no more such changes in the run (#689).",
-        "At the refusal limit, the Receipt follows the fixed line and also names the changes that ran (decision 0071).",
-        "The Reviewer service has a second question, reviewFocus: the containment question of the Focus of a follow-up in an untrusted owner message Turn (decision 0077).",
-        "followUpFocusReviewOf runs it with the same budget, timeout, and Operator secret rules, stores the Focus only for allow, gives the model the reason otherwise, and writes one follow_up_focus_review Operator metric data point.",
-        "The review request of an undo_receipt_item call also holds reversedChange (decision 0081).",
-        "Code writes it from the stored inverse and the record of the Turn that made the change (reversed-change.ts).",
-        "It holds the tool, the change, what the undo puts back, when it was made, and the Owner messages of that Turn.",
-        "It holds no outside text."
+        "At the refusal limit, the Receipt follows the fixed line and also names the changes that ran (decision 0071)."
       ],
       "roots": [
         "apps/agent/src/auto-review",
@@ -807,7 +801,7 @@
         "Turn progress marks the inverses of the items of a kept Receipt as listed, so only a Receipt item can be undone.",
         "undo_receipt_item (call class Lasting, decision 0080) runs the inverse of one listed item once.",
         "An undo in words is Lasting, so it waits for a tap of the Owner in every Turn; a press of the Undo button runs it at once (decision 0102).",
-        "Auto-review checks that the Owner asked for it, and a refused undo counts toward the refusal limit.",
+        "Auto-review reviews it as a Lasting card (refuse or ask), and a refused undo counts toward the refusal limit.",
         "An undo cancels a new Schedule, puts back a changed Schedule, the time zone, or a Profile fact, opens a closed Open Loop again with its earlier fields, puts back the earlier stored value of Quiet Hours, the Budget, the Identity Preset, or the mutes (or removes it when none existed), or puts back the earlier style rules of a call of the style writer, and code refuses an unknown or undone item and a state that changed after the change.",
         "A successful undo gives one item of the case undone, and delivery writes one data point of the kind undo.",
         "reversedChangeWordsOf (reversed-change.ts, decision 0081) writes the code words of the reversed change from the stored inverse.",
@@ -819,7 +813,6 @@
         "The Routine inverses are DeleteRoutine for a setup, RestoreRoutine for a change, pause, hold, or resume (a new version with the earlier manifest, name, and Tracker fields), and RestoreCoaching for a coaching op, which puts back both coaching preferences in one transaction (decision 0095).",
         "They name the tool, what the change did, and what the undo puts back, with Bounded values only.",
         "The undo Approval text is Undo: and what the undo puts back.",
-        "The review request of an undo holds the same words as reversedChange.",
         "The Turn Context Block of an Owner message Turn lists the newest maxListedUndoItems items that can be undone and names the item of the message that the Owner replies to (undo-items-section.ts)."
       ],
       "roots": ["apps/agent/src/receipt"],
@@ -859,7 +852,7 @@
         "It has no model fields.",
         "A Reminder delivery has a record with the Schedule id, the due instant, the text, and the result, and no model fields.",
         "The records are in the Personal Agent SQLite.",
-        "A model-answered record has the request pointer, the model settings, tool calls, the reviews of Auto-review, the refused Stub replies, the reply or the error, Usage, and latency.",
+        "A model-answered record has the request pointer, the model settings, tool calls, the reviews of Auto-review with their job, the refused Stub replies, the reply or the error, Usage, and latency.",
         "The pointer holds hashes of the system text, the serialized tool definitions, and the Owner Context Block, the range and hash of the Conversation rows that the request sent, and in full only the tail (the Turn Context Block or Run block with the new input) with its hash.",
         "Each version of those three parts is stored once under its hash in trace_request_parts.",
         "replayTurn builds the exact request from the versions and rows, checks each hash, and reports a part that is missing or changed.",
@@ -886,8 +879,7 @@
         "A held Proactive Message has a Trace with the task proactive_hold, the result proactive_message_held, the Schedule id, the old and new due instant, and the reason, and no model fields.",
         "The seventh blob of a Turn data point is the failure kind, and the reminder data point of a failed Reminder has it too (decision 0045).",
         "The Worker logs are objects from the structured console logger of Effect (worker-logs): runLogged runs an Effect with it outside the Personal Agent runtime.",
-        "Each Receipt item of a sent message has an Operator metric of the kind receipt_item in the layout of the friction points: the case in blob2, the tool in blob4 (for a connected service the tool of the service), the Event id in blob5, and the catalog id of the Connection in blob6 (decision 0071).",
-        "The Operator metric kind follow_up_focus_review has the layout of style_writer_run (decision 0077)."
+        "Each Receipt item of a sent message has an Operator metric of the kind receipt_item in the layout of the friction points: the case in blob2, the tool in blob4 (for a connected service the tool of the service), the Event id in blob5, and the catalog id of the Connection in blob6 (decision 0071)."
       ],
       "roots": ["apps/agent/src/tracing"],
       "docs": [

@@ -31,34 +31,19 @@ import {
   unchangingActionRefusal,
 } from "../src/approval/draft-proposal.ts";
 import { makeProposalTool } from "../src/approval/make-proposal-tool.ts";
-import { removedChoiceNoticeOf } from "../src/approval/proposal-review.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import {
   maxActionsPerChoice,
   ProposalOfferSchema,
 } from "../src/approval/proposal.ts";
-import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
-import {
-  refusedByReviewReason,
-  reviewStoppedNotice,
-} from "../src/auto-review/turn-review.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
   agentTool,
   effectInputSchema,
 } from "../src/model-gateway/agent-tool.ts";
 import { modelAttempts } from "../src/model-gateway/model-call-policy.ts";
-import { alwaysAskReview } from "../src/model-gateway/tool-approval.ts";
-import type {
-  CallReview,
-  ReviewedCall,
-} from "../src/model-gateway/tool-approval.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
-import {
-  markUntrustedContent,
-  untrustedContentOpening,
-} from "../src/notes/note.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
@@ -69,7 +54,6 @@ import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
-import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   mainConversationRulePhrases,
   fakeBurstWait,
@@ -352,7 +336,6 @@ const probeChoicesDraftOf = async (
           sourceConnections: [],
           ownerWords: undefined,
           tools: {},
-          callReview: alwaysAskReview,
           expiryMillis: 24 * hourMillis,
         },
         Object.fromEntries(
@@ -1189,25 +1172,10 @@ const untrustedOwnerWithTasks = async (userId: number, ...texts: string[]) => {
   return { ownerId, noteIds };
 };
 
-const reviewRequestsSent = () =>
-  fakeReviewerModel.doGenerateCalls.map(({ prompt }) => {
-    const content = prompt.find((message) => message.role === "user")?.content;
-    const text = Array.isArray(content)
-      ? content.map((part) => (part.type === "text" ? part.text : "")).join("")
-      : "";
-    return Schema.decodeUnknownSync(Schema.fromJsonString(ReviewRequestSchema))(
-      text
-    );
-  });
-
 const offeredNamesOf = ({ proposal }: ProposalRow) =>
   Schema.decodeUnknownSync(Schema.fromJsonString(ProposalOfferSchema))(
     proposal
   ).choices.map(({ name }) => name);
-
-const allow = { answer: "allow" } as const;
-
-const refuse = (reason: string) => ({ answer: "refuse", reason }) as const;
 
 const dropMenuOf = (noteIds: readonly string[]) =>
   offerMenu(
@@ -1229,267 +1197,77 @@ const offeredAfterOutsideText = async (
   return { ownerId, noteIds };
 };
 
-const offeredWithTwoActionsFirst = async (
-  userId: number,
-  reviews: readonly ScriptedReview[]
-) => {
-  const { ownerId, noteIds } = await untrustedOwnerWithTasks(
-    userId,
-    "buy milk",
-    "call Ana",
-    "pay rent"
-  );
-  const [milk = "", call = "", rent = ""] = noteIds;
-  scriptReviewer(reviews);
-  scriptModel([
-    offerMenu(
-      choice("Drop two", closeAction(milk), closeAction(call)),
-      choice("Drop rent", closeAction(rent)),
-      choice("Keep all")
-    ),
-    { say: "These are old." },
-  ]);
-  await say(userId, ownerId, "what is old?");
-  return { ownerId };
-};
+describe("a Proposal in an untrusted Turn", multiTurnTimeout, () => {
+  it("offers each Choice with no review and runs nothing before the tap", async () => {
+    const userId = 8851;
+    const { ownerId } = await offeredAfterOutsideText(userId, [], "buy milk");
 
-const reviewedButtonNames = () =>
-  reviewRequestsSent().map(({ plannedCall }) => plannedCall.buttonName);
-
-describe(
-  "Auto-review of a Proposal in an untrusted Turn",
-  multiTurnTimeout,
-  () => {
-    it("reviews each action with the marked name of its Choice, and nothing else that the model or a tool wrote", async () => {
-      const { noteIds } = await offeredAfterOutsideText(
-        8850,
-        [allow, allow],
-        "buy milk",
-        "call Ana"
-      );
-
-      const requests = reviewRequestsSent();
-      expect(requests.map(({ plannedCall }) => plannedCall)).toEqual(
-        noteIds.map((noteId, index) => ({
-          tool: closeOpenLoopToolName,
-          input: { noteId, reason: "dropped" },
-          buttonName: markUntrustedContent(`Drop ${taskTexts[index]}`),
-        }))
-      );
-      const sent = JSON.stringify(requests);
-      expect(sent).not.toContain("FORWARDED-ONLY-TEXT");
-      expect(sent).not.toContain("I read it.");
-      expect(sent).not.toContain("Close the Open Loop of Note");
-      expect(
-        sent.split(JSON.stringify(untrustedContentOpening).slice(1, -1))
-      ).toHaveLength(3);
+    const [proposal] = (await approvalsOf(ownerId)) as ProposalRow[];
+    expect(proposal).toMatchObject({
+      state: "pending",
+      trust_level: "untrusted",
+      reviewer_reason: null,
     });
+    expect(offeredNamesOf(proposal as ProposalRow)).toEqual([
+      "Drop buy milk",
+      "Keep all",
+    ]);
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+    expect(await journalOf(ownerId, "AutoReviewed")).toEqual([]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
 
-    it("stores each allowed Choice and runs nothing before the tap", async () => {
-      const userId = 8851;
-      const { ownerId } = await offeredAfterOutsideText(
-        userId,
-        [allow],
-        "buy milk"
-      );
+    scriptModel([{ say: "Dropped." }]);
+    await tap({ userId, ownerId, proposal: proposal as ProposalRow });
 
-      const [proposal] = (await approvalsOf(ownerId)) as ProposalRow[];
-      expect(proposal).toMatchObject({
-        state: "pending",
-        trust_level: "untrusted",
-        reviewer_reason: null,
-      });
-      expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
-      expect(await journalOf(ownerId, "AutoReviewed")).toMatchObject([
-        { toolName: closeOpenLoopToolName, answer: "allow" },
-      ]);
+    expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "closed"]]);
+  });
 
-      scriptModel([{ say: "Dropped." }]);
-      await tap({ userId, ownerId, proposal: proposal as ProposalRow });
+  it("drafts each call of a run that can only propose with no review", async () => {
+    const ownerId = await addOwner(8859);
 
-      expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "closed"]]);
-    });
-
-    it("removes a refused Choice, gives the model the reason, and offers the others", async () => {
-      const { ownerId } = await offeredAfterOutsideText(
-        8852,
-        [refuse("Not what the name says."), allow],
-        "buy milk",
-        "call Ana"
-      );
-
-      const [proposal] = (await approvalsOf(ownerId)) as ProposalRow[];
-      expect(offeredNamesOf(proposal as ProposalRow)).toEqual([
-        "Drop call Ana",
-        "Keep all",
-      ]);
-      expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("buy milk");
-      expect(proposalOutputOf()).toContain(
-        JSON.stringify(
-          removedChoiceNoticeOf(
-            "Drop buy milk",
-            refusedByReviewReason("Not what the name says.")
-          )
-        ).slice(1, -1)
-      );
-    });
-
-    it("stores nothing when no Choice with an action stays", async () => {
-      const { ownerId } = await offeredAfterOutsideText(
-        8853,
-        [refuse("No.")],
-        "buy milk"
-      );
-
-      expect(await approvalsOf(ownerId)).toEqual([]);
-      expect(proposalOutputOf()).toContain("No Proposal was made");
-      expect(fakeTelegram.sent.at(-1)?.body.text).toBe("These are old.");
-    });
-
-    it.each([
-      {
-        name: "first",
-        userId: 8860,
-        reviews: [refuse("No."), allow],
-        reviewed: ["Drop two", "Drop rent"],
-      },
-      {
-        name: "second",
-        userId: 8861,
-        reviews: [allow, refuse("No."), allow],
-        reviewed: ["Drop two", "Drop two", "Drop rent"],
-      },
-    ])(
-      "removes a Choice with several actions when the reviewer refuses its $name action",
-      async ({ userId, reviews, reviewed }) => {
-        const { ownerId } = await offeredWithTwoActionsFirst(userId, reviews);
-
-        const [proposal] = (await approvalsOf(ownerId)) as ProposalRow[];
-        expect(reviewedButtonNames()).toEqual(
-          reviewed.map(markUntrustedContent)
-        );
-        expect(offeredNamesOf(proposal as ProposalRow)).toEqual([
-          "Drop rent",
-          "Keep all",
-        ]);
-        expect(await journalOf(ownerId, "OpenLoopClosed")).toEqual([]);
-      }
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runtime.runPromise(
+        answerApprovalRequests(
+          {
+            asking: {
+              _tag: "Propose",
+              origin: { _tag: "SideSessionRun", runEventId: "run" },
+              expiryMillis: hourMillis,
+              maxProposals: 3,
+            },
+            turnEventId: "run",
+            trustLevel: "untrusted",
+            sourceConnections: [],
+            ownerWords: undefined,
+            tools: {
+              [makeProposalToolName]: makeProposalTool({
+                probe: probeTool({ callClass: "Undoable" }),
+              }),
+              probe: probeTool({ callClass: "Lasting" }),
+            },
+            earlierDrafts: [],
+          },
+          [
+            {
+              callId: "call-offer",
+              name: makeProposalToolName,
+              input: {
+                choices: [
+                  choice("Do it", { tool: "probe", input: {} }),
+                  choice("Leave it"),
+                ],
+              },
+            },
+            { callId: "call-probe", name: "probe", input: {} },
+          ]
+        ).pipe(Effect.provide(Redactor.layer([])))
+      )
     );
 
-    it.each<{ name: string; userId: number; review: ScriptedReview }>([
-      { name: "a failed review", userId: 8855, review: { error: "down" } },
-    ])("offers the Choice for $name", async ({ userId, review }) => {
-      const { ownerId } = await offeredAfterOutsideText(
-        userId,
-        [review, review, review],
-        "buy milk"
-      );
-
-      expect(await approvalsOf(ownerId)).toMatchObject([
-        { state: "pending", reviewer_reason: null },
-      ]);
-      expect(await journalOf(ownerId, "AutoReviewed")).toMatchObject([
-        { answer: "ask" },
-      ]);
-      expect(await openLoopsOf(ownerId)).toEqual([["buy milk", "open"]]);
-    });
-
-    it("stores nothing and stops the Turn when the refusals reach the limit", async () => {
-      const limit = defaultBehaviorConfig.autoReviewMaxRefusals;
-      const { ownerId } = await offeredAfterOutsideText(
-        8857,
-        Array.from({ length: limit }, () => refuse("No.")),
-        ...taskTexts
-      );
-
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
-      expect(await approvalsOf(ownerId)).toEqual([]);
-      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(reviewStoppedNotice);
-    });
-
-    it("reviews a Proposal of the model step that first read text from outside", async () => {
-      const userId = 8858;
-      const ownerId = await ownerWithTasks(userId, "buy milk");
-      const noteId = await noteIdOf(ownerId, "buy milk");
-      scriptReviewer([refuse("No.")]);
-      scriptModel([
-        {
-          callTools: [
-            { tool: searchWebToolName, input: { query: "milk" } },
-            {
-              tool: makeProposalToolName,
-              input: offer("Drop it", noteId).input,
-            },
-          ],
-        },
-        { say: "No offer." },
-      ]);
-
-      await say(userId, ownerId, "what is old?");
-
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
-      expect(await approvalsOf(ownerId)).toEqual([]);
-    });
-
-    it("reviews each action of a Proposal of a run that can only propose", async () => {
-      const ownerId = await addOwner(8859);
-      const reviewedCalls: ReviewedCall[] = [];
-      const callReview: CallReview = {
-        ...alwaysAskReview,
-        verdictOf: (call) =>
-          Effect.sync(() => {
-            reviewedCalls.push(call);
-            return { _tag: "Allow" } as const;
-          }),
-      };
-
-      await runInDurableObject(await agentOf(ownerId), (instance) =>
-        instance.runtime.runPromise(
-          answerApprovalRequests(
-            {
-              asking: {
-                _tag: "Propose",
-                origin: { _tag: "SideSessionRun", runEventId: "run" },
-                expiryMillis: hourMillis,
-                maxProposals: 3,
-              },
-              turnEventId: "run",
-              trustLevel: "untrusted",
-              sourceConnections: [],
-              ownerWords: undefined,
-              tools: {
-                [makeProposalToolName]: makeProposalTool({
-                  probe: probeTool({ callClass: "Undoable" }),
-                }),
-              },
-              callReview,
-              earlierDrafts: [],
-            },
-            [
-              {
-                callId: "call-offer",
-                name: makeProposalToolName,
-                input: {
-                  choices: [
-                    choice("Do it", { tool: "probe", input: {} }),
-                    choice("Leave it"),
-                  ],
-                },
-              },
-            ]
-          ).pipe(Effect.provide(Redactor.layer([])))
-        )
-      );
-
-      expect(reviewedCalls).toEqual([
-        {
-          toolCallId: "call-offer",
-          toolName: "probe",
-          input: {},
-          buttonName: "Do it",
-        },
-      ]);
-      expect(await approvalsOf(ownerId)).toMatchObject([{ state: "draft" }]);
-    });
-  }
-);
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+    expect(await approvalsOf(ownerId)).toMatchObject([
+      { state: "draft" },
+      { state: "draft" },
+    ]);
+  });
+});
