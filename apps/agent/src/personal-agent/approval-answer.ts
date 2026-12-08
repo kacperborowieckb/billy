@@ -18,6 +18,7 @@ import type {
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { Channel } from "../channels/channel.ts";
+import { Files } from "../file/files.ts";
 import { Journal } from "../journal/journal.ts";
 import type { ServerAnswer } from "../mcp/mcp-server-question.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -111,6 +112,8 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     });
     return Option.none();
   }
+  const files = yield* Files;
+  yield* files.carryTextReads(approval.turnEventId, event.eventId);
   const outcome = yield* recordOutcomeOfProposalAnswer({
     approval,
     event,

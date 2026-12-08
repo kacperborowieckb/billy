@@ -62,6 +62,13 @@ const forwardOriginName = (origin: ForwardOrigin): string => {
   return unknownForwardOrigin;
 };
 
+const TelegramRecordingSchema = Schema.Struct({
+  file_id: Schema.String,
+  duration: Schema.optionalKey(Schema.Int),
+  mime_type: Schema.optionalKey(Schema.String),
+  file_size: Schema.optionalKey(Schema.Int),
+});
+
 const TelegramUpdateSchema = Schema.Struct({
   update_id: Schema.Int,
   message: Schema.optionalKey(
@@ -73,6 +80,9 @@ const TelegramUpdateSchema = Schema.Struct({
         Schema.Struct({ id: Schema.Int, is_bot: Schema.Boolean })
       ),
       text: Schema.optionalKey(Schema.String),
+      caption: Schema.optionalKey(Schema.String),
+      voice: Schema.optionalKey(TelegramRecordingSchema),
+      audio: Schema.optionalKey(TelegramRecordingSchema),
       forward_origin: Schema.optionalKey(ForwardOriginSchema),
       reply_to_message: Schema.optionalKey(
         Schema.Struct({ message_id: Schema.Int })
@@ -101,45 +111,106 @@ export interface TelegramTextMessage {
 
 const millisecondsPerSecond = 1000;
 
+type TelegramUpdate = typeof TelegramUpdateSchema.Type;
+
+type TelegramMessage = NonNullable<TelegramUpdate["message"]>;
+
+const ownerMessageOf = (
+  updateId: number,
+  message: TelegramMessage,
+  text: string
+): OwnerMessage => ({
+  _tag: "OwnerMessage",
+  channel: "telegram",
+  channelUpdateId: String(updateId),
+  conversationId: String(message.chat.id),
+  channelMessageId: String(message.message_id),
+  ...(message.reply_to_message === undefined
+    ? {}
+    : {
+        repliedToChannelMessageId: String(message.reply_to_message.message_id),
+      }),
+  text,
+  sentAt: new Date(message.date * millisecondsPerSecond).toISOString(),
+  ...(message.forward_origin === undefined
+    ? {}
+    : {
+        forwardOrigin:
+          singleLine(forwardOriginName(message.forward_origin)) ||
+          unknownForwardOrigin,
+      }),
+});
+
+const privateMessageFrom = (body: unknown) =>
+  Schema.decodeUnknownOption(TelegramUpdateSchema)(body).pipe(
+    Option.flatMap(({ update_id: updateId, message }) =>
+      message?.from === undefined ||
+      message.from.is_bot ||
+      message.chat.type !== "private"
+        ? Option.none()
+        : Option.some({ updateId, message, senderId: message.from.id })
+    )
+  );
+
 export const textMessageFrom = (
   body: unknown
 ): Option.Option<TelegramTextMessage> =>
-  Schema.decodeUnknownOption(TelegramUpdateSchema)(body).pipe(
-    Option.flatMap(({ update_id: updateId, message }) => {
-      if (
-        message?.text === undefined ||
-        message.from === undefined ||
-        message.from.is_bot ||
-        message.chat.type !== "private"
-      ) {
-        return Option.none();
-      }
-      return Option.some({
-        senderId: message.from.id,
-        message: {
-          _tag: "OwnerMessage",
-          channel: "telegram",
-          channelUpdateId: String(updateId),
-          conversationId: String(message.chat.id),
-          channelMessageId: String(message.message_id),
-          ...(message.reply_to_message === undefined
-            ? {}
-            : {
-                repliedToChannelMessageId: String(
-                  message.reply_to_message.message_id
-                ),
-              }),
-          text: message.text,
-          sentAt: new Date(message.date * millisecondsPerSecond).toISOString(),
-          ...(message.forward_origin === undefined
-            ? {}
-            : {
-                forwardOrigin:
-                  singleLine(forwardOriginName(message.forward_origin)) ||
-                  unknownForwardOrigin,
-              }),
-        },
-      });
+  privateMessageFrom(body).pipe(
+    Option.flatMap(({ updateId, message, senderId }) =>
+      message.text === undefined
+        ? Option.none()
+        : Option.some({
+            senderId,
+            message: ownerMessageOf(updateId, message, message.text),
+          })
+    )
+  );
+
+export interface TelegramAttachment {
+  readonly telegramFileId: string;
+  readonly byteSize: number | undefined;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly durationSeconds: number | undefined;
+  readonly ownerRecorded: boolean;
+}
+
+export interface TelegramFileMessage extends TelegramTextMessage {
+  readonly attachment: TelegramAttachment;
+}
+
+const minuteOf = (sentAt: string) => sentAt.slice(0, 16).replace("T", " ");
+
+const attachmentOf = (
+  { voice, audio }: TelegramMessage,
+  sentAt: string
+): TelegramAttachment | undefined => {
+  const recording = voice ?? audio;
+  if (recording === undefined) {
+    return;
+  }
+  const ownerRecorded = voice !== undefined;
+  return {
+    telegramFileId: recording.file_id,
+    byteSize: recording.file_size,
+    mediaType:
+      recording.mime_type ?? (ownerRecorded ? "audio/ogg" : "audio/mpeg"),
+    name: `${ownerRecorded ? "Voice message" : "Audio file"} ${minuteOf(sentAt)} UTC`,
+    durationSeconds: recording.duration,
+    ownerRecorded,
+  };
+};
+
+export const fileMessageFrom = (
+  body: unknown
+): Option.Option<TelegramFileMessage> =>
+  privateMessageFrom(body).pipe(
+    Option.flatMap(({ updateId, message, senderId }) => {
+      const owned = ownerMessageOf(updateId, message, message.caption ?? "");
+      const attachment = attachmentOf(message, owned.sentAt);
+      return attachment === undefined
+        ? Option.none()
+        : Option.some({ senderId, message: owned, attachment });
     })
   );
 

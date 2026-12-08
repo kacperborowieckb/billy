@@ -96,9 +96,34 @@ const makeFiles = (ownerId: OwnerId) =>
         .onConflictDoNothing()
         .pipe(Effect.asVoid);
 
+    const ofSourceEvent = rowOfSource;
+
+    const carryTextReads = Effect.fnUntraced(function* carryTextReads(
+      fromEventId: string,
+      toEventId: string
+    ) {
+      const read = yield* database
+        .select()
+        .from(fileTextReads)
+        .where(eq(fileTextReads.eventId, fromEventId));
+      yield* Effect.forEach(
+        read,
+        ({ fileId }) => recordTextRead(fileId, toEventId),
+        { discard: true }
+      );
+    });
+
     const list = database.select().from(files);
 
-    return { keep, recordExtract, recordTextRead, list };
+    return {
+      keep,
+      ofSourceEvent,
+      bytesOf: objects.bytesOf,
+      recordExtract,
+      recordTextRead,
+      carryTextReads,
+      list,
+    };
   });
 
 export class Files extends Context.Service<

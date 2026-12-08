@@ -1,20 +1,23 @@
 import { Clock, Effect, Option } from "effect";
 
 import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
+import { downloadedTelegramFile } from "../channels/telegram/telegram-file.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import {
   approvalPressFrom,
   detailsPressFrom,
+  fileMessageFrom,
   lineSelectionPressFrom,
   textMessageFrom,
   undoPressFrom,
 } from "../channels/telegram/update.ts";
 import type {
+  TelegramAttachment,
   TelegramDetailsPress,
   TelegramLineSelectionPress,
 } from "../channels/telegram/update.ts";
 import { Directory } from "../directory/directory.ts";
-import type { Event } from "../event.ts";
+import type { Event, OwnerMessage } from "../event.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { recordRefusal } from "./refusal-metric.ts";
 import { matchesSecret } from "./secret.ts";
@@ -25,6 +28,11 @@ const accepted = () => new Response(null, { status: 200 });
 
 type TelegramInput =
   | { readonly _tag: "Event"; readonly event: Event }
+  | {
+      readonly _tag: "FileMessage";
+      readonly message: OwnerMessage;
+      readonly attachment: TelegramAttachment;
+    }
   | { readonly _tag: "Details"; readonly press: TelegramDetailsPress }
   | {
       readonly _tag: "LineSelection";
@@ -42,6 +50,14 @@ const telegramEventFrom = (body: unknown): Option.Option<TelegramEvent> =>
       senderId,
       input: { _tag: "Event", event: message },
     })),
+    Option.orElse(() =>
+      fileMessageFrom(body).pipe(
+        Option.map(({ senderId, message, attachment }): TelegramEvent => ({
+          senderId,
+          input: { _tag: "FileMessage", message, attachment },
+        }))
+      )
+    ),
     Option.orElse(() =>
       approvalPressFrom(body).pipe(
         Option.map(({ senderId, answered }): TelegramEvent => ({
@@ -112,6 +128,16 @@ export const handleTelegramUpdate = (request: Request, env: Env) =>
       personalAgentFor(env.PERSONAL_AGENT, owner.value.ownerId)
     );
     const { input } = telegramEvent.value;
+    if (input._tag === "FileMessage") {
+      const file = yield* downloadedTelegramFile(
+        { apiUrl: env.TELEGRAM_API_URL, botToken: env.TELEGRAM_BOT_TOKEN },
+        input.attachment
+      );
+      yield* Effect.tryPromise(() =>
+        personalAgent.receive(input.message, file)
+      );
+      return accepted();
+    }
     yield* Effect.tryPromise(async () => {
       if (input._tag === "Event") {
         await personalAgent.receive(input.event);

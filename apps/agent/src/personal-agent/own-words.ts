@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, lt, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
@@ -27,7 +27,8 @@ const columns = {
 
 const isOwnWords = and(
   eq(inboxEvents.kind, "OwnerMessage"),
-  isNull(inboxEvents.forwardOrigin)
+  isNull(inboxEvents.forwardOrigin),
+  ne(inboxEvents.text, "")
 );
 
 const sequenceOf = (database: Database, eventId: string) =>

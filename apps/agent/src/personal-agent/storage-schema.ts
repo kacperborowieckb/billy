@@ -12,6 +12,7 @@ import {
 
 import { valueIn } from "../check-values.ts";
 import type { OwnerMessage } from "../event.ts";
+import { fileRefusals } from "../file/message-file.ts";
 import type { OwnerId } from "../owner-id.ts";
 import {
   approvalAnswers,
@@ -42,6 +43,7 @@ export const inboxEvents = sqliteTable(
     repliedToChannelMessageId: text("replied_to_channel_message_id"),
     text: text("text"),
     forwardOrigin: text("forward_origin"),
+    fileRefusal: text("file_refusal", { enum: fileRefusals }),
     sentAt: text("sent_at"),
     scheduleId: text("schedule_id"),
     dueAt: text("due_at"),

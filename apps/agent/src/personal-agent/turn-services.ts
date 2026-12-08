@@ -7,6 +7,10 @@ import {
   liveChannels,
 } from "../channels/live-channels.ts";
 import { HttpUrl, NonEmpty } from "../config-values.ts";
+import {
+  voiceExtractorLayer,
+  workersAiTranscribe,
+} from "../file/voice-extractor.ts";
 import { mcpHubClient } from "../mcp/mcp-hub-client.ts";
 import {
   aiGatewayModelProvider,
@@ -89,6 +93,7 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           Layer.provideMerge(liveModelGateway(config, ownerId))
         ),
         mcpHubClient(env.MCP_HUB, ownerId),
+        voiceExtractorLayer(workersAiTranscribe(() => env.AI)),
         bindingWebSearch(env.AI, {
           gatewayId: config.AI_GATEWAY_ID,
           provider: config.WEB_SEARCH_PROVIDER,

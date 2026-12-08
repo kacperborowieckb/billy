@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
@@ -14,6 +14,8 @@ import type {
   ScheduleFired,
   UndoPressed,
 } from "../event.ts";
+import { files } from "../file/file-schema.ts";
+import { MessageFileSchema } from "../file/message-file.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { makeBurstWaitQueries } from "./burst-wait.ts";
@@ -33,6 +35,7 @@ export const InboxEventSchema = Schema.TaggedUnion({
   OwnerMessage: {
     ...ownerMessageFields,
     ...inboxFields,
+    file: Schema.optionalKey(MessageFileSchema),
   },
   ScheduleFired: {
     ...scheduleFiredFields,
@@ -68,11 +71,35 @@ const decodeInboxEvent = Schema.decodeUnknownSync(InboxEventSchema);
 const withoutNulls = (row: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null));
 
-const toInboxEvent = (row: typeof inboxEvents.$inferSelect): InboxEvent =>
+const messageFileOf = (row: typeof files.$inferSelect | null) =>
+  row === null
+    ? {}
+    : {
+        file: {
+          fileId: row.fileId,
+          extractState: row.extractState,
+          trustLevel: row.trustLevel,
+          extract: row.trustLevel === "owner" ? null : row.extract,
+        },
+      };
+
+const toInboxEvent = (
+  row: typeof inboxEvents.$inferSelect,
+  file: typeof files.$inferSelect | null = null
+): InboxEvent =>
   decodeInboxEvent({
     ...withoutNulls(row),
+    ...messageFileOf(file),
     _tag: row.kind,
   });
+
+const toJoinedInboxEvent = ({
+  inbox_events: row,
+  files: file,
+}: {
+  readonly inbox_events: typeof inboxEvents.$inferSelect;
+  readonly files: typeof files.$inferSelect | null;
+}) => toInboxEvent(row, file);
 
 const hasOwnerPriority = (event: InboxEvent) => event._tag !== "ScheduleFired";
 
@@ -94,13 +121,19 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
   const journal = yield* Journal;
   const progress = yield* TurnProgress;
 
-  const insertOwnerMessage = Effect.fnUntraced(function* insertOwnerMessage({
-    _tag,
-    ...message
-  }: OwnerMessage) {
+  const insertOwnerMessage = Effect.fnUntraced(function* insertOwnerMessage(
+    { _tag, ...message }: OwnerMessage,
+    givenEventId: string | undefined
+  ) {
+    const pendingRow = yield* newPendingRow();
     return yield* database
       .insert(inboxEvents)
-      .values({ ...(yield* newPendingRow()), kind: _tag, ...message })
+      .values({
+        ...pendingRow,
+        eventId: givenEventId ?? pendingRow.eventId,
+        kind: _tag,
+        ...message,
+      })
       .onConflictDoNothing({
         target: [inboxEvents.channel, inboxEvents.channelUpdateId],
       })
@@ -133,21 +166,23 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .returning({ eventId: inboxEvents.eventId });
   });
 
-  const inserted = (event: Event) => {
+  const inserted = (event: Event, givenEventId: string | undefined) => {
     if (event._tag === "OwnerMessage") {
-      return insertOwnerMessage(event);
+      return insertOwnerMessage(event, givenEventId);
     }
     return event._tag === "ScheduleFired"
       ? insertScheduleFired(event)
       : insertPress(event);
   };
 
-  const insert = (event: Event) =>
-    inserted(event).pipe(Effect.map((rows) => rows.at(0)?.eventId));
+  const insert = (event: Event, givenEventId: string | undefined) =>
+    inserted(event, givenEventId).pipe(
+      Effect.map((rows) => rows.at(0)?.eventId)
+    );
 
-  const storeEvent = (event: Event) =>
+  const storeEvent = (event: Event, givenEventId?: string) =>
     Effect.gen(function* storeEventEffect() {
-      const eventId = yield* insert(event);
+      const eventId = yield* insert(event, givenEventId);
       if (eventId === undefined) {
         return Option.none<string>();
       }
@@ -170,23 +205,45 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       )
     );
 
-  const pending = database
-    .select()
-    .from(inboxEvents)
-    .where(eq(inboxEvents.state, "pending"))
-    .orderBy(asc(inboxEvents.sequence))
-    .pipe(Effect.map((rows) => ownerEventsFirst(rows.map(toInboxEvent))));
-
-  const ownerMessageRowsWithId = (eventId: string) =>
+  const withFiles = () =>
     database
       .select()
       .from(inboxEvents)
+      .leftJoin(files, eq(files.sourceEventId, inboxEvents.eventId));
+
+  const hasOwnerMessage = ({ channel, channelUpdateId }: OwnerMessage) =>
+    database
+      .select({ eventId: inboxEvents.eventId })
+      .from(inboxEvents)
       .where(
         and(
-          eq(inboxEvents.kind, "OwnerMessage"),
-          eq(inboxEvents.eventId, eventId)
+          eq(inboxEvents.channel, channel),
+          eq(inboxEvents.channelUpdateId, channelUpdateId)
         )
-      );
+      )
+      .pipe(Effect.map((rows) => rows.length > 0));
+
+  const appendTranscript = (eventId: string, transcript: string) =>
+    database
+      .update(inboxEvents)
+      .set({
+        text: sql`trim(${inboxEvents.text} || char(10) || ${transcript}, char(10))`,
+      })
+      .where(eq(inboxEvents.eventId, eventId))
+      .pipe(Effect.asVoid);
+
+  const pending = withFiles()
+    .where(eq(inboxEvents.state, "pending"))
+    .orderBy(asc(inboxEvents.sequence))
+    .pipe(Effect.map((rows) => ownerEventsFirst(rows.map(toJoinedInboxEvent))));
+
+  const ownerMessageRowsWithId = (eventId: string) =>
+    withFiles().where(
+      and(
+        eq(inboxEvents.kind, "OwnerMessage"),
+        eq(inboxEvents.eventId, eventId)
+      )
+    );
 
   const answeredApprovalIdOf = (eventId: string) =>
     database
@@ -201,7 +258,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .pipe(
         Effect.map((rows) =>
           Option.fromNullishOr(rows[0]).pipe(
-            Option.map(toInboxEvent),
+            Option.map((row) => toInboxEvent(row)),
             Option.flatMap((event) =>
               event._tag === "ApprovalAnswered"
                 ? Option.some(event.pendingApprovalId)
@@ -216,8 +273,8 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       Effect.map((rows) =>
         rows
           .flat()
+          .map(toJoinedInboxEvent)
           .toSorted((left, right) => left.sequence - right.sequence)
-          .map(toInboxEvent)
           .filter(
             (event): event is OwnerMessageEvent => event._tag === "OwnerMessage"
           )
@@ -248,6 +305,8 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
   return {
     store,
     storeEvent,
+    hasOwnerMessage,
+    appendTranscript,
     pending,
     ownerMessagesWithIds,
     ...ownWordsQueriesOf(database),

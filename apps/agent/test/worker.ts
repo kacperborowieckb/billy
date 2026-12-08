@@ -11,6 +11,7 @@ import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
 import { Channels } from "../src/channels/channels.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
+import { voiceExtractorLayer } from "../src/file/voice-extractor.ts";
 import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
 import { agentTool, ToolFailed } from "../src/model-gateway/agent-tool.ts";
@@ -50,6 +51,7 @@ import {
   fakeUntappedTools,
   fakeTool,
   fakeToolApprovalExpiryMillis,
+  fakeTranscription,
   fakeTraceRetention,
   fakeWebSearchLayer,
   testTypingRepeatMillis,
@@ -107,6 +109,15 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       )
     ),
     mcpHubClient(env.MCP_HUB, ownerId),
+    voiceExtractorLayer(() => {
+      fakeTranscription.calls += 1;
+      return fakeTranscription.fails
+        ? Promise.reject(new Error("The fake transcription failed"))
+        : Promise.resolve({
+            text: fakeTranscription.text,
+            transcription_info: { duration: 60 },
+          });
+    }),
     fakeWebSearchLayer
   );
 

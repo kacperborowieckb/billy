@@ -41,10 +41,13 @@ export const burstInputs = (burst: Burst) =>
 export const trustLevelOfBurst = (burst: Burst): TrustLevel =>
   leastTrusted(burst.map(trustLevelOfEvent));
 
-export const ownerWordsOfBurst = (burst: Burst): string | undefined =>
-  burst.some(({ forwardOrigin }) => forwardOrigin !== undefined)
-    ? undefined
-    : burst.map(({ text }) => text).join("\n");
+export const ownerWordsOfBurst = (burst: Burst): string | undefined => {
+  if (burst.some(({ forwardOrigin }) => forwardOrigin !== undefined)) {
+    return;
+  }
+  const words = burst.map(({ text }) => text).filter((text) => text !== "");
+  return words.length === 0 ? undefined : words.join("\n");
+};
 
 export type BurstNoteSource =
   | { readonly _tag: "Named"; readonly source: NoteSource }

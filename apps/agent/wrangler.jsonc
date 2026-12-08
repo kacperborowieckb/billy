@@ -87,6 +87,7 @@
       },
       "tasks": {
         "reply": "primary",
+        "file_extract": "primary",
         "scheduled_task": "secondary",
         "proactive": "secondary",
         "eval_judge": "secondary",

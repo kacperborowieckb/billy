@@ -37,6 +37,9 @@ export const pendingApprovals = sqliteTable(
     toolName: text("tool_name"),
     frozenInput: text("frozen_input"),
     summary: text("summary"),
+    fromFileText: integer("from_file_text", { mode: "boolean" })
+      .notNull()
+      .default(false),
     trustLevel: text("trust_level", { enum: trustLevels })
       .notNull()
       .default("untrusted"),

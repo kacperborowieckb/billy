@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Clock, Effect, Option } from "effect";
 
+import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
@@ -150,6 +151,7 @@ export const runModelTurn = <Failure, Requirements>({
       ...responseMessagesOf(decided.outcome),
     ]);
     yield* showProposalsWithdrawnBy(eventId);
+    yield* markDraftsFromFileText(trust, decided.drafts);
     const outsideChanges = yield* callReview.outsideChanges;
     const receiptOfSteps = (
       steps: readonly ModelMessage[],

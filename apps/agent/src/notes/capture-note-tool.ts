@@ -157,7 +157,12 @@ const keepsOnlyTheSentMessage = (
   { linkedNoteIds = [] }: typeof CaptureNoteInput.Type
 ) =>
   linkedNoteIds.length === 0 &&
-  Option.exists(burst, (messages) => ownerWordsOfBurst(messages) === undefined);
+  Option.exists(
+    burst,
+    (messages) =>
+      ownerWordsOfBurst(messages) === undefined &&
+      messages.every(({ file }) => file === undefined)
+  );
 
 export const captureNoteTool = (
   { notes, ownerTimeZone, progress, redactor, undos }: NoteToolServices,
