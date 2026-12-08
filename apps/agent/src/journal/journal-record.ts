@@ -282,6 +282,12 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     catalogId: IdText,
     tool: CodeText,
   },
+  GrantRevoked: {
+    eventId: IdText,
+    pendingApprovalId: IdText,
+    catalogId: IdText,
+    tool: CodeText,
+  },
   McpToolCalled: {
     eventId: IdText,
     catalogId: IdText,

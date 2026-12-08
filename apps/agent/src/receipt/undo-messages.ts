@@ -12,6 +12,7 @@ const OffersJsonSchema = Schema.fromJsonString(
     Schema.Struct({
       receiptItemId: Schema.String,
       lines: Schema.Array(Schema.String),
+      buttonTarget: Schema.optionalKey(Schema.String),
     })
   )
 );

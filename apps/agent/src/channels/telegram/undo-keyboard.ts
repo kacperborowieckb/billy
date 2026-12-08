@@ -5,7 +5,7 @@ import type { InlineKeyboard } from "./approval-keyboard.ts";
 export const undoCallbackData = (receiptItemId: string) =>
   `undo:${receiptItemId}`;
 
-const undoPattern = /^undo:(?<id>u\d{1,15})$/u;
+const undoPattern = /^undo:(?<id>u\d{1,15}|g[\w-]{12})$/u;
 
 export const undoPressDataOf = (data: string) =>
   undoPattern.exec(data)?.groups?.["id"];

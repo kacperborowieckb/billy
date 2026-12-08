@@ -325,7 +325,7 @@ describe("the Forget executor", () => {
   it("cancels an open Approval that holds a forgotten id", async () => {
     const { ownerId, falcon } = await seedFalcon(300_003);
     await execute(ownerId, [
-      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_details) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', 'Details: Falcon secret')`,
+      `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_details, grant_target) VALUES ('open-approval', 'approval', 900, 'turn-approval', 'c', 'update_note', '{"noteId":"${falcon}","text":"Falcon secret"}', 'Update Falcon', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', 'Details: Falcon secret', 'falcon@example.com')`,
       conversationRow("turn-approval", "Falcon update asked"),
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, trust_level, state, created_at, expires_at, proposal) VALUES ('open-proposal', 'choice_proposal', 902, 'turn-unrelated-proposal', 'c3', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', '{"choices":[{"name":"Update","actions":[{"toolName":"update_note","summary":"s","quick":false,"frozenInput":{"noteId":"${falcon}"}}]}]}')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, server_question) VALUES ('open-question', 'server_question', 901, 'turn-approval', 'c2', 'notion_update', '{"noteId":"${falcon}"}', 'Which Falcon page', 'owner', 'pending', '2026-12-04T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', '{"catalogId":"notion","tool":"update","serviceName":"Notion","form":{"inputKey":"k","message":"Pick ${falcon}","field":"f","choices":[{"value":"${falcon}","label":"Falcon"}]},"sentArguments":{},"round":0}')`,
@@ -340,14 +340,16 @@ describe("the Forget executor", () => {
       frozen_input: string;
       summary: string;
       owner_details: string;
+      grant_target: string | null;
     }>(
       ownerId,
-      "SELECT state, frozen_input, summary, owner_details FROM pending_approvals WHERE pending_approval_id = 'open-approval'"
+      "SELECT state, frozen_input, summary, owner_details, grant_target FROM pending_approvals WHERE pending_approval_id = 'open-approval'"
     );
     expect(open?.state).toBe("withdrawn");
     expect(open?.frozen_input).toBe("{}");
     expect(open?.summary).toBe("Forgotten");
     expect(open?.owner_details).toBe("Forgotten");
+    expect(open?.grant_target).toBeNull();
     const [question] = await rowsOf<{ server_question: string }>(
       ownerId,
       "SELECT server_question FROM pending_approvals WHERE pending_approval_id = 'open-question'"

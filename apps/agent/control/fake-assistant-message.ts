@@ -17,6 +17,10 @@ import {
   fakeRecallOrForgetMessage,
   isFakeRecallOrForget,
 } from "./fake-forget.ts";
+import {
+  fakeListGrantsMessage,
+  isFakeListGrantsRequest,
+} from "./fake-grants.ts";
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
@@ -149,7 +153,8 @@ const fakeScheduleOrFollowUpMessage = (
 const isFakeCancelOrUndo = (ownerText: string) =>
   ownerText.startsWith(fakeCancelReminderPrefix) ||
   ownerText.startsWith(fakeEditReminderPrefix) ||
-  isFakeUndoRequest(ownerText);
+  isFakeUndoRequest(ownerText) ||
+  isFakeListGrantsRequest(ownerText);
 
 const fakeCancelOrUndoMessage = (
   ownerText: string,
@@ -158,6 +163,9 @@ const fakeCancelOrUndoMessage = (
 ) => {
   if (ownerText.startsWith(fakeEditReminderPrefix)) {
     return fakeEditReminderMessage(ownerText, toolResult);
+  }
+  if (isFakeListGrantsRequest(ownerText)) {
+    return fakeListGrantsMessage(toolResult);
   }
   return ownerText.startsWith(fakeCancelReminderPrefix)
     ? fakeCancelReminderMessage(ownerText, toolResult)

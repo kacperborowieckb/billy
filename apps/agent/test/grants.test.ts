@@ -1,10 +1,13 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
+  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -86,6 +89,97 @@ const ask = async (
 
 beforeEach(() => {
   resetFakes();
+});
+
+const askForList = async (userId: number) => {
+  scriptModel([
+    { callTool: listGrantsToolName, input: {} },
+    { say: "Here it is." },
+  ]);
+  await say(
+    userId,
+    "what can you do without asking me?",
+    fakeTelegram.sent.length
+  );
+  await vi.waitFor(
+    () =>
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+        "Allowed without asking:"
+      ),
+    { timeout: 10_000 }
+  );
+  return {
+    body: fakeTelegram.sent.at(-1)?.body,
+    messageId: fakeTelegramMessageIdAt(fakeTelegram.sent.length - 1),
+  };
+};
+
+const grantIdsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec<{ id: string }>("SELECT created_from AS id FROM grants")
+      .toArray()
+      .map(({ id }) => id)
+  );
+
+describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
+  it("lists each live Grant with its uses and a Revoke button, and the next send after a press asks", async () => {
+    const ownerId = await ownerWithGrant(693_001);
+    await ask(693_001, "tell anna hi again", sendTo(anna, "hi again"));
+
+    const listed = await askForList(693_001);
+    expect(listed.body?.text).toContain(`Send to ${anna}`);
+    expect(listed.body?.text).toContain("used 1 time");
+    const [grantId] = await grantIdsOf(ownerId);
+    expect(JSON.stringify(listed.body?.reply_markup)).toContain(
+      `undo:g${grantId}`
+    );
+
+    await press(693_001, `undo:g${grantId}`, listed.messageId);
+    await vi.waitFor(async () => expect(await grantsOf(ownerId)).toEqual([]), {
+      timeout: 10_000,
+    });
+
+    await ask(
+      693_001,
+      "tell anna see you at eight",
+      sendTo(anna, "see you at eight")
+    );
+    expect(await pendingCount(ownerId)).toBe(1);
+    expect(sentMessages()).toHaveLength(2);
+  });
+
+  it("keeps the Grant when the model names it in the undo tool", async () => {
+    const ownerId = await ownerWithGrant(693_002);
+    const [grantId] = await grantIdsOf(ownerId);
+
+    scriptModel([
+      {
+        callTool: undoReceiptItemToolName,
+        input: { itemId: `g${grantId}` },
+      },
+      { say: "It waits." },
+    ]);
+    await say(693_002, "stop allowing anna", fakeTelegram.sent.length);
+    await vi.waitFor(async () => expect(await pendingCount(ownerId)).toBe(1), {
+      timeout: 10_000,
+    });
+    const rows = await approvalsOf(ownerId);
+    const waiting = rows.find((row) => row.state === "pending");
+    scriptModel([{ say: "I could not." }]);
+    await press(
+      693_002,
+      `approve:${waiting?.pending_approval_id}`,
+      Number(waiting?.channel_message_id)
+    );
+    await vi.waitFor(
+      () =>
+        expect(fakeTelegram.sent.at(-1)?.body.text).toContain("I could not."),
+      { timeout: 10_000 }
+    );
+
+    expect(await grantsOf(ownerId)).toHaveLength(1);
+  });
 });
 
 describe("a Grant from an Always press", { timeout: 60_000 }, () => {

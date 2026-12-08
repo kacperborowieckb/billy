@@ -499,6 +499,7 @@ const readTools = [
   "list_linked_notes",
   "list_open_loops",
   "list_schedules",
+  "list_grants",
   "routines",
   "find_mcp_tools",
   "call_mcp_tool",

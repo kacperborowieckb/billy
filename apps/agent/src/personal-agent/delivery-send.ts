@@ -1,6 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 
+import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
   appChannelName,
@@ -139,7 +140,11 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   recordConfirmed,
 }: PlannedSend) {
   const journal = yield* Journal;
-  const receipt = yield* (yield* TurnProgress).receiptFor(event.eventId);
+  const progress = yield* TurnProgress;
+  const receipt = yield* progress.receiptFor(event.eventId);
+  const grantList = grantListOfSteps(
+    yield* progress.completedFor(event.eventId)
+  );
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -155,8 +160,19 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     });
     return { _tag: "Failed", reason: noOwnerConversationReason } as const;
   }
-  const offers = yield* undoOffersOf(event.eventId, receipt);
-  const sentText = messageWithReceipt(text, receipt);
+  const offers = [
+    ...(yield* undoOffersOf(event.eventId, receipt)),
+    ...Option.match(grantList, {
+      onNone: () => [],
+      onSome: (list) => list.offers,
+    }),
+  ];
+  const sentText = [
+    messageWithReceipt(text, receipt).trimEnd(),
+    ...Option.toArray(grantList).map(({ lines }) => lines),
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
   const delivery = yield* recordSend(
     event,
     attempt({

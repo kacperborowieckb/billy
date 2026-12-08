@@ -34,6 +34,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   list_linked_notes: [row("Read", { noteId: "a" })],
   list_open_loops: [row("Read")],
   list_schedules: [row("Read")],
+  list_grants: [row("Read")],
   routines: [row("Read")],
   find_mcp_tools: [row("Read", { query: "a" })],
   call_mcp_tool: [row("Read", { connection: "a", tool: "b" })],
