@@ -5,11 +5,11 @@ import {
   summaryTooLongRefusal,
 } from "../approval/draft-approval.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
-import { definitionChangedNotice } from "../mcp/call-mcp-tool-tool.ts";
 import {
   manyConnectionsHaveToolText,
   noConnectionHasToolText,
 } from "../mcp/mcp-call-connection.ts";
+import { definitionChangedNotice } from "../mcp/mcp-call-result.ts";
 import {
   serverQuestionSecretReason,
   tooManyServerQuestionsReason,

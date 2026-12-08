@@ -199,6 +199,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
 | A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Undone: Routine put back" | `ScheduleChanged` when the check-in time moves back |
 | A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Undone: Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
+| A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, and its arguments | "Undone: Service change reversed" | `McpToolCalled` |
 | A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
 
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
@@ -207,8 +208,9 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 ### The inverse
 
-- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
+- A local undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
+- A write of a connected service happens outside the database. Code stores its inverse right after the result of the service, so a reset between the two keeps no inverse.
 - A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed. A `change_schedule` call that leaves each field as it was changes nothing here.
 
 ### Listing
@@ -262,7 +264,8 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### The run of an undo
 
-- The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
+- The undo of a service write sends one call to the service outside the database, and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
+- For a local change, the check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - A `RestoreNote` puts back the text, the Trust Level, and the Open Loop, and removes an Open Loop that the edit made on a Note with none. It removes the links that the edit added and adds the links that the edit removed, with their earlier link dates.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.

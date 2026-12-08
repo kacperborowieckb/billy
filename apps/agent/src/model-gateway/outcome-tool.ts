@@ -29,6 +29,7 @@ export const outcomeTool = <Input>(
   sendsOnlyBoundedValues: () => false,
   expectedFingerprintOf: noExpectedFingerprint,
   targetFingerprintOf: noTargetFingerprint,
+  hasExternalEffectOf: () => Effect.succeed(false),
   hasCodeWrittenInput: false,
   writesOnlyFromOwnerWords: false,
   isUndoable: () => false,

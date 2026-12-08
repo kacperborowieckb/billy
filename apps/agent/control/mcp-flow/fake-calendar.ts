@@ -29,6 +29,11 @@ const events = [
   },
 ] as const;
 
+export const fakeCalendarCreatedId = (summary: unknown) =>
+  `new-${String(summary)
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]/gu, "")}`;
+
 export const answerCalendarTool = (
   name: string,
   args: Record<string, unknown>
@@ -36,6 +41,11 @@ export const answerCalendarTool = (
   if (name === "list_events") {
     return textResult(
       JSON.stringify({ events: events.map(({ summary }) => ({ summary })) })
+    );
+  }
+  if (name === "create_event") {
+    return textResult(
+      JSON.stringify({ id: fakeCalendarCreatedId(args["summary"]) })
     );
   }
   if (name !== "get_event") {

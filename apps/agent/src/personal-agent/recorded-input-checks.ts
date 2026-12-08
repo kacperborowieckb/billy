@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import type { Effect } from "effect";
 
 type InputHolds<Input> = ((input: Input) => boolean) | undefined;
 
@@ -8,6 +9,9 @@ interface InputCheckDefinitions<Input> {
   readonly changesRoutine?: InputHolds<Input>;
   readonly storesStandingInstruction?: InputHolds<Input>;
   readonly marksItsWorkUntrusted?: InputHolds<Input>;
+  readonly hasExternalEffectOf?:
+    | ((input: Input) => Effect.Effect<boolean>)
+    | undefined;
 }
 
 const inputCheckOf = <Input>(
@@ -21,7 +25,16 @@ export const inputChecksOf = <Input>({
   changesRoutine,
   storesStandingInstruction,
   marksItsWorkUntrusted,
+  hasExternalEffectOf,
 }: InputCheckDefinitions<Input>) => ({
+  ...(hasExternalEffectOf === undefined
+    ? {}
+    : {
+        externalEffectOfInput: {
+          isInput: Schema.is(inputSchema),
+          of: hasExternalEffectOf,
+        },
+      }),
   ...(undoable === undefined
     ? {}
     : { undoable: inputCheckOf(inputSchema, undoable) }),

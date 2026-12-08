@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
@@ -65,6 +66,8 @@ const coachingKeyWords = {
   coaching_level: "the Coaching Level",
   muted_coaching_signals: "the muted coaching kinds",
 } as const;
+
+const spokenName = (name: string) => name.replaceAll(/[_-]/gu, " ");
 
 const countedText = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -236,6 +239,14 @@ export const reversedChangeWordsOf = (
         tool: learnStyleToolName,
         change: `Style rules changed: ${countedText(inverse.removedAgain.length, "rule", "rules")} added and ${countedText(inverse.putBack.length, "rule", "rules")} removed`,
         undo: `remove ${countedText(inverse.removedAgain.length, "Style rule", "Style rules")} and put back ${countedText(inverse.putBack.length, "Style rule", "Style rules")}`,
+      };
+    }
+    case "ReverseServiceChange": {
+      const changedBy = spokenName(inverse.changedBy);
+      return {
+        tool: callMcpToolToolName,
+        change: `A change was made in ${spokenName(inverse.catalogId)} with ${changedBy}`,
+        undo: `${spokenName(inverse.catalogId)}: ${spokenName(inverse.tool)}, to reverse ${changedBy}`,
       };
     }
     default: {

@@ -3,10 +3,8 @@ import { Effect, Result } from "effect";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
-import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
-import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import type { TurnSession } from "../personal-agent/turn-session.ts";
 import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
 import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
@@ -14,23 +12,28 @@ import { approvedRunOutcomeOf } from "./mcp-approved-run-outcome.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
-import { mcpReceiptReport, truncatedNotice } from "./mcp-call-output.ts";
+import { mcpReceiptReport } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
+import {
+  definitionChangedNotice,
+  outputOf,
+  statusOf,
+} from "./mcp-call-result.ts";
+import type { FailedOutcome } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
-import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
 import { mcpRecordKeysOf } from "./mcp-record-keys.ts";
 import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
-import { resultIdsOutput } from "./mcp-result-ids.ts";
 import {
   askOwner,
   sideSessionQuestionNotice,
   unsupportedInputReason,
 } from "./mcp-server-question-call.ts";
 import { inputResponseOf } from "./mcp-server-question.ts";
+import { keepServiceChangeUndo } from "./mcp-service-undo.ts";
 import { mcpShortLineOfInput } from "./mcp-short-line.ts";
 import { mcpTargetLabelOf } from "./mcp-target-label.ts";
 import { callMcpToolToolName } from "./mcp-tool-names.ts";
@@ -42,7 +45,6 @@ import {
   mcpCallChangeOf,
   mcpCallRiskClass,
   mcpCopyOf,
-  reconnectInstruction,
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 import { storedMcpCallInputOf } from "./stored-mcp-call-input.ts";
@@ -51,40 +53,8 @@ type ModelCallInput = typeof CallMcpToolInput.Type;
 
 type CallInput = ChosenMcpCall<ModelCallInput>;
 
-type FailedOutcome = Extract<McpCallOutcome, { readonly _tag: "Failed" }>;
-
-type InputRequiredOutcome = Extract<
-  McpCallOutcome,
-  { readonly _tag: "InputRequired" }
->;
-
-export const definitionChangedNotice =
-  "The service changed this tool after code checked the call, so the call was not made. Tell the Owner that it was not done. Do not try it again in this reply. The Owner can ask for it again.";
-
 export const approvedToolUnconfirmedReason =
   "Code cannot confirm that the tool is the same as at the Approval request, so the call was not made";
-
-const failureNotices: Readonly<Record<FailedOutcome["reason"], string>> = {
-  timed_out:
-    "The call timed out. Tell the Owner that the service did not answer in time.",
-  failed:
-    "The call failed. Tell the Owner that you could not reach the service.",
-  not_connected:
-    "The service is not connected. Tell the Owner that it is not connected.",
-  needs_sign_in: `The sign-in of the service is no longer valid. ${reconnectInstruction}`,
-  insufficient_scope: `The service asked for more permission than the Owner gave, so the call was not made. ${reconnectInstruction}`,
-  definition_changed: definitionChangedNotice,
-  input_unsupported:
-    "The service asks for input that Billy cannot show yet, so the call was not made. Tell the Owner that it was not done.",
-};
-
-const reasonsOfCallsNotMade: ReadonlySet<FailedOutcome["reason"]> = new Set([
-  "not_connected",
-  "needs_sign_in",
-  "insufficient_scope",
-  "definition_changed",
-  "input_unsupported",
-]);
 
 const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
   "needs_sign_in",
@@ -102,64 +72,6 @@ const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
           reasonForOwner: approvedToolUnconfirmedReason,
         })
       );
-
-const statusOf = (outcome: McpCallOutcome): McpCallStatus => {
-  switch (outcome._tag) {
-    case "Result": {
-      return outcome.isError ? "failed" : "done";
-    }
-    case "InputRequired": {
-      return "asks_owner";
-    }
-    default: {
-      return outcome.reason === "timed_out" ? "timed_out" : "failed";
-    }
-  }
-};
-
-interface OutputSource {
-  readonly entry: McpCatalogEntry;
-  readonly tool: string;
-  readonly outcome: Exclude<McpCallOutcome, InputRequiredOutcome>;
-  readonly limit: number;
-  readonly boundedRead: boolean;
-}
-
-const outcomeOutputOf = ({
-  entry,
-  tool,
-  outcome,
-  limit,
-}: OutputSource): McpCallOutput => {
-  const status = statusOf(outcome);
-  if (outcome._tag === "Failed") {
-    return {
-      connection: entry.displayName,
-      tool,
-      status,
-      notice: failureNotices[outcome.reason],
-      ...(reasonsOfCallsNotMade.has(outcome.reason)
-        ? { notMade: true as const }
-        : {}),
-    };
-  }
-  const truncated = outcome.text.length > limit;
-  return {
-    connection: entry.displayName,
-    tool,
-    status,
-    result: markUntrustedContent(
-      truncated ? outcome.text.slice(0, limit) : outcome.text
-    ),
-    ...(truncated ? { truncated: true, notice: truncatedNotice(limit) } : {}),
-    ...resultIdsOutput(mcpCatalogToolOf(entry, tool)?.resultIds, outcome.text),
-  };
-};
-
-const outputOf = (source: OutputSource): McpCallOutput => ({
-  ...outcomeOutputOf(source),
-  ...(source.boundedRead ? { boundedRead: true as const } : {}),
-});
 
 const requestReconnect = (
   services: McpToolServices,
@@ -418,6 +330,14 @@ export const callMcpToolTool = (
             boundedRead,
           });
           yield* rememberResultIds(services, input, output);
+          yield* keepServiceChangeUndo(services, {
+            entry,
+            input,
+            outcome,
+            turnEventId: eventId,
+            ownerApproval,
+            toolCallId,
+          });
           return output;
         }),
     }

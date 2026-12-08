@@ -405,6 +405,8 @@ describe("an id shape", () => {
 
 describe("the Risk Class of an MCP tool", () => {
   const expectedClasses: Readonly<Record<string, string>> = {
+    add_card: "change",
+    remove_card: "needsApproval",
     search: "read",
     fetch: "read",
     list_changes: "read",

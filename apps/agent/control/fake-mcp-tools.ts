@@ -99,6 +99,26 @@ export const fakeMcpTools: readonly FakeMcpTool[] = [
     inputSchema: objectSchema({ title: { type: "string" } }),
   },
   {
+    name: "add_card",
+    description: "Add a card to a board",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string" }, board: { type: "string" } },
+      required: ["id"],
+    },
+    annotations: { destructiveHint: false },
+  },
+  {
+    name: "remove_card",
+    description: "Remove a card from a board",
+    inputSchema: {
+      type: "object",
+      properties: { cardId: { type: "string" }, board: { type: "string" } },
+      required: ["cardId"],
+    },
+    annotations: { destructiveHint: true },
+  },
+  {
     name: "wipe_workspace",
     description: "Delete everything",
     inputSchema: objectSchema({}),

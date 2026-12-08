@@ -88,6 +88,9 @@ export const isInverseStillValid = (
     case "RestoreRoutine": {
       return routines.isUnchangedSinceChange(inverse);
     }
+    case "ReverseServiceChange": {
+      return Effect.succeed(true);
+    }
     default: {
       return inverse satisfies never;
     }

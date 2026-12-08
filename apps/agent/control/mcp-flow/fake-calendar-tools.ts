@@ -1,4 +1,17 @@
+import { mcpCatalogToolOf } from "../../src/mcp/mcp-catalog.ts";
 import type { FakeMcpTool } from "../fake-mcp-tools.ts";
+import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
+
+const pinnedDefinitionOf = (toolName: string) => {
+  const definition = mcpCatalogToolOf(
+    calendarCatalogEntry,
+    toolName
+  )?.pinnedDefinition;
+  if (definition === undefined) {
+    throw new Error(`The Google Calendar profile does not pin ${toolName}`);
+  }
+  return definition;
+};
 
 const text = { type: "string" };
 
@@ -38,20 +51,7 @@ export const fakeCalendarTools: readonly FakeMcpTool[] = [
   },
   {
     name: "create_event",
-    description: "Creates a calendar event.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        calendarId: text,
-        summary: text,
-        startTime: text,
-        endTime: text,
-        timeZone: text,
-        attendeeEmails: texts,
-        notificationLevel: text,
-      },
-      required: ["summary", "startTime", "endTime"],
-    },
+    ...pinnedDefinitionOf("create_event"),
     annotations: changing,
   },
   {
@@ -72,8 +72,7 @@ export const fakeCalendarTools: readonly FakeMcpTool[] = [
   },
   {
     name: "delete_event",
-    description: "Deletes a calendar event.",
-    inputSchema: eventSchema({ notificationLevel: text }, []),
+    ...pinnedDefinitionOf("delete_event"),
     annotations: { readOnlyHint: false, destructiveHint: true },
   },
   {
