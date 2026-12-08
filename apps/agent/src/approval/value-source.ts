@@ -34,6 +34,8 @@ interface Span {
 
 const addressPattern = /(?:"[^"\n]*"(?=@)|\S*)(?:@|:\/\/|www\.)\S*/gu;
 
+const phoneNumberPattern = /\+?\d(?:[\p{Zs}\p{Pd}().]*\d){6,}/u;
+
 const letterOrNumber = String.raw`[\p{L}\p{M}\p{N}]`;
 
 const joiner = String.raw`[\p{Pd}\p{Cf}'’_.:/\\=&#%+]`;
@@ -42,7 +44,7 @@ const comparable = (text: string) =>
   text
     .normalize("NFKC")
     .toLowerCase()
-    .replaceAll(/[^\S\n]+/gu, " ")
+    .replaceAll(/[^\S\n\r\u{2028}\u{2029}]+/gu, " ")
     .trim();
 
 const withoutAddresses = (words: string) =>
@@ -90,6 +92,13 @@ const namesOneRecord = (
 const isSingleValue = (value: unknown) =>
   typeof value !== "object" || value === null;
 
+const namesAnAddress = (words: string) =>
+  comparable(words).search(addressPattern) !== -1 ||
+  phoneNumberPattern.test(words);
+
+const namesOnlyTheRecipient = (labels: RecordLabels, ownerWords: string) =>
+  !namesAnAddress(ownerWords) && namesOneRecord(labels, ownerWords);
+
 const argumentFound = (
   schema: unknown,
   value: unknown,
@@ -100,9 +109,11 @@ const argumentFound = (
 
 const foundIn = (deciding: DecidingValue, ownerWords: string): boolean => {
   switch (deciding._tag) {
-    case "Target":
-    case "Recipient": {
+    case "Target": {
       return namesOneRecord(deciding, ownerWords);
+    }
+    case "Recipient": {
+      return namesOnlyTheRecipient(deciding, ownerWords);
     }
     case "Argument": {
       return argumentFound(deciding.schema, deciding.value, ownerWords);

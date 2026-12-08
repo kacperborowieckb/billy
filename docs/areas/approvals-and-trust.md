@@ -133,6 +133,7 @@ Code can say where one deciding value of a call came from: `OwnerWords` or `Outs
   - A target or a recipient whose stored record has a label that stands whole in the Owner words.
 - Code never matches an address or an id of a target or a recipient. The caller gives only the labels of the stored record that it resolves to, and the labels of the other records of that kind. A value with no record is `Outside`.
 - A label does not match inside an address, a link, a longer word, or a joined name such as "Anna-Maria", and not across two lines or two messages. It does not match when the same words can name another record: an equal label, or a longer or crossing label that also stands there.
+- A recipient is `Outside` when the Owner words also name an address, a link, or a phone number, because the label then does not say where to send.
 - Case endings, short forms, typing errors, and paraphrases are `Outside`.
 - `apps/agent/test/unit/value-source-set.ts` is a fixed set of Polish and English cases. Fix a failing case in the match, never in the set, so that a run cannot make its own result pass.
 

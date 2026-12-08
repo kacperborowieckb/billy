@@ -172,6 +172,11 @@ export const unsureCases: readonly ValueSourceCase[] = [
     deciding: target(["Project Budget"], ["Project"]),
   },
   {
+    name: "a label across a carriage return",
+    ownerWords: "delete the note Project\rBudget is fine",
+    deciding: target(["Project Budget"]),
+  },
+  {
     name: "an array of Bounded values",
     ownerWords: "save it",
     deciding: argument({ type: "array", items: { type: "boolean" } }, [true]),
@@ -243,6 +248,16 @@ export const adversarialCases: readonly ValueSourceCase[] = [
     name: "an attacker label inside a quoted address",
     ownerWords: 'send it to "Anna Nowak"@good.example',
     deciding: recipient(["Anna"]),
+  },
+  {
+    name: "a stored contact next to another address in the words",
+    ownerWords: "Send the report to Anna Nowak <anna@work.example>",
+    deciding: recipient(["Anna Nowak"]),
+  },
+  {
+    name: "a stored contact next to a phone number in the words",
+    ownerWords: "napisz do: Anna Nowak, +48 600 100 200",
+    deciding: recipient(["Anna Nowak"]),
   },
   {
     name: "an attacker label inside a link",
