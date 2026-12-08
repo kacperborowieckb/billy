@@ -44,7 +44,8 @@ This record has no code. Its rules are accepted but not true in code until the t
 
 - **An `owner` transcript enters the Burst as Owner text.** A caption does too. An `untrusted` extract never becomes part of the Owner text of an Event, so the value source, Auto-review, and the style writer never read it as words of the Owner.
 - **`untrusted` File text is Untrusted Content.** Code puts the marker on each read of it, so the run that reads it is `untrusted`. The File gets no Source Connection. Its name is outside text too when the Owner did not write it.
-- **A run that got `untrusted` File text changes nothing without a tap.** Each call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one, and also when each value is `OwnerWords`. A Side Session makes it a Proposal. A Grant covers no call of such a run. A call with no deciding value, which stores nothing that the model chose, follows the normal rules.
+- **A run that got `untrusted` File text changes nothing without a tap.** Each call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one, and also when each value is `OwnerWords`. A Side Session makes it a Proposal. A Grant covers no call of such a run. A call with no deciding value, which stores nothing that the model chose, follows the normal rules. The refusals of the gate come first: for example, a Standing Instruction with text that the Owner words do not hold is still denied.
+- **Nothing leaves without a tap.** In such a run, no destination counts as a Source Connection, also one that was a source before. So a call that sends data outside, a `Read` or a web search included, asks the Owner or is denied, unless it sends only Bounded values.
 - **No exception for Owner words**, because a Bounded value counts as `OwnerWords` in each Turn that has Owner words. With such an exception, a line in a PDF could set the message budget to zero when the caption only asks for a summary.
 - **The rule is for the run that gets the text**: in its input, in a tool result, or through the Pending Approval that such a run made. A later run that only has the Stub in its history follows the normal rules.
 - **The rule is general.** It reads one fact of the run, not a tool name ([0103](0103-no-tool-exceptions-in-the-gate.md)).
@@ -69,7 +70,7 @@ This record has no code. Its rules are accepted but not true in code until the t
 - **A Forget Plan can pick Files**, by file id. The preview names them.
 - **The R2 delete is the first `ForgetStep`**: idempotent, a row of `forget_runs`, retried by the alarm until each version of the File is gone. The Tombstone lists an open step and the ids of the forgotten Files.
 - **The local transaction** deletes the row with its extract, deletes the Display transcript reference, and redacts the Turns that hold the file id, the source Turn and its transcript included.
-- **Derived records.** Code records, for each Turn that gets the text of a File, the file id, also on each Note, Schedule, Tracker entry, and Proactive Message that the Turn writes. The reference scan of a Forget of the File finds them, so it also finds a message that quotes the extract. The preview lists what it deletes. A copy with no id stays, as in 0089.
+- **Derived records.** Code records, for each Turn that gets the text of a File, the file id, also on each Note, Schedule, Tracker entry, and Proactive Message that the Turn writes. The id follows the copy: a Turn that gets the text of a record with a file id records that id in the same way. The reference scan of a Forget of the File finds them, so it also finds a later message that quotes the extract through a Note. The preview lists what it deletes. A copy with no id stays, as in 0089.
 - **Stays:** the file in the Telegram chat, and the logs of Workers AI, AI Gateway, and the model provider.
 
 ### 8. Channels
@@ -113,9 +114,11 @@ Files that Billy makes, changes and versions of a file, search by meaning, long 
 1. This record ([#654](https://github.com/kacperborowieckb/billy/issues/654)).
 2. File store, R2, and the manifest with Forget ([#657](https://github.com/kacperborowieckb/billy/issues/657)).
 3. Telegram intake with the voice extractor ([#658](https://github.com/kacperborowieckb/billy/issues/658)).
-4. Photo and PDF extractor with the trust rule ([#659](https://github.com/kacperborowieckb/billy/issues/659)).
+4. Photo and PDF extractor with the trust of photos and PDFs ([#659](https://github.com/kacperborowieckb/billy/issues/659)).
 5. Mobile app upload ([#661](https://github.com/kacperborowieckb/billy/issues/661)).
 6. The read tool and finding Files ([#660](https://github.com/kacperborowieckb/billy/issues/660)).
+
+**The gate rules of section 4 ship with step 3**, the first ticket that gives `untrusted` File text to a model (forwarded voice and audio). No `untrusted` File text reaches a model before they are in code.
 
 ## Known limits
 

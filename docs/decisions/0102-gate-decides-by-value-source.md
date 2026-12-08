@@ -4,7 +4,7 @@ Status: accepted
 
 Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 5: no reviewer checks a Focus, and code keeps a Focus only when the Owner words hold it. It also changes the consequence that each `Lasting` call costs one review: an undo in words, a call with the Owner tap `BeforeEveryRun`, and a call that the source rule asks for get no card review.
 
-Partly superseded: [0106](0106-file-intake.md) supersedes in part decision 1: the gate also reads whether the run got `untrusted` File text. It is true in code only when #659 is built.
+Partly superseded: [0106](0106-file-intake.md) supersedes in part decision 1: the gate also reads whether the run got `untrusted` File text. It is true in code only when #658 is built.
 
 Date: 2026-12-08
 

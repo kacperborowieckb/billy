@@ -4,7 +4,7 @@ Status: accepted
 
 Partly superseded: [0105](0105-auto-review-has-two-jobs.md) widens decision 3: a Grant also covers a call whose other values are text that the model wrote, when the Grant text job of Auto-review allows it.
 
-Partly superseded: [0106](0106-file-intake.md): a Grant covers no call of a run that got `untrusted` File text, when #659 is built.
+Partly superseded: [0106](0106-file-intake.md): a Grant covers no call of a run that got `untrusted` File text, when #658 is built.
 
 Date: 2026-12-08
 

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0106](0106-file-intake.md): the Grant text job sees no call of a run that got `untrusted` File text, when #659 is built.
+Partly superseded: [0106](0106-file-intake.md): the Grant text job sees no call of a run that got `untrusted` File text, when #658 is built.
 
 Date: 2026-12-08
 
