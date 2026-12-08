@@ -6,9 +6,7 @@
         "Billy the Beaver, the Personal Agent mascot.",
         "The package exports a conversation portrait, a full-body sprite, registered accessory layers, icon artwork, an optional web greeting animation, and Billy's pixel world: scenery (hills, water, logs, the sun and moon, clouds, sparkles, a night star, a frame, a bird, a fish, reeds) and 32-pixel icons as static SVGs drawn on a 4-pixel grid."
       ],
-      "roots": [
-        "packages/mascot"
-      ],
+      "roots": ["packages/mascot"],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
         "docs/decisions/0026-marketing-site-stack.md"
@@ -20,9 +18,7 @@
         "The design tokens of the marketing site and the iOS app: one tokens.json (colors in light and dark, type, spacing, radii, sizes, shadows, and motion) in the Billy design system format.",
         "A build writes tokens.css (custom properties with a dark theme and reduced motion) and theme.json (resolved colors and point values for the native app), and refuses any color pair in contrast.pairs that is below its WCAG AA minimum in any theme."
       ],
-      "roots": [
-        "packages/tokens"
-      ],
+      "roots": ["packages/tokens"],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
         "docs/decisions/0043-mobile-app-stack.md",
@@ -78,9 +74,7 @@
         "It pairs a Device only with a stored, unexpired code of an active Owner.",
         "It finds the Owner of a Channel Identity in the primary database for the Owner proof check."
       ],
-      "roots": [
-        "apps/agent/src/directory"
-      ],
+      "roots": ["apps/agent/src/directory"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0006-directory-store.md",
@@ -264,9 +258,7 @@
         "The Inbox keeps one ScheduleFired Event for each Schedule id and due instant.",
         "The alarm of the Personal Agent creates it for each due Schedule."
       ],
-      "roots": [
-        "apps/agent/src/event.ts"
-      ],
+      "roots": ["apps/agent/src/event.ts"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0092-mobile-channel.md"
@@ -291,9 +283,7 @@
         "TurnFailed records the reason of a failed Turn and its failure kind, Turn kind, HTTP status, and model id, and ReplyFailed records the HTTP status of the Channel when there is one (decision 0045).",
         "Every string field of a Journal record is marked as an id, a code, a time, or content (journal-field.ts), and a test fails for an unmarked one."
       ],
-      "roots": [
-        "apps/agent/src/journal"
-      ],
+      "roots": ["apps/agent/src/journal"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -316,9 +306,7 @@
         "The plan has a cap of 50 Notes and 200 Turns, expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
         "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps."
       ],
-      "roots": [
-        "apps/agent/src/forget"
-      ],
+      "roots": ["apps/agent/src/forget"],
       "docs": [
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/decisions/0091-forget-preview-stays-in-the-tool-set.md",
@@ -333,9 +321,7 @@
         "An entry has the store, its scope, its content fields or a reason for none, its Forget treatment with the columns that a Forget searches for ids, and its export.",
         "storageManifestProblems fails for a store with no entry, an entry with no store, Owner content with no treatment, and no content with no reason, and a test runs it on the real stores of a connected Owner."
       ],
-      "roots": [
-        "apps/agent/src/storage-manifest"
-      ],
+      "roots": ["apps/agent/src/storage-manifest"],
       "docs": [
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/areas/storage-and-forget.md",
@@ -379,9 +365,7 @@
         "After a tap, capture_note counts a Note of the same Owner message as kept only while it has the requested text, link, Open Loop, and links.",
         "A tap of an untrusted Proposal marks the work of its action as a direct call of an untrusted Turn does, so a new Note with no linked Notes is stored as Untrusted Content (decision 0062)."
       ],
-      "roots": [
-        "apps/agent/src/notes"
-      ],
+      "roots": ["apps/agent/src/notes"],
       "docs": [
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
@@ -410,9 +394,7 @@
         "update_profile and learn_style declare that each call stores a Standing Instruction (decision 0075), and update_profile names the text of an add, which code must find in the Owner words in an untrusted run.",
         "update_profile declares each call undoable, so a Proposal action with it is quick, while the gate still treats it as a Standing Instruction."
       ],
-      "roots": [
-        "apps/agent/src/profile"
-      ],
+      "roots": ["apps/agent/src/profile"],
       "docs": [
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
@@ -485,9 +467,7 @@
         "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it.",
         "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it."
       ],
-      "roots": [
-        "apps/agent/src/schedule"
-      ],
+      "roots": ["apps/agent/src/schedule"],
       "docs": [
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -521,9 +501,7 @@
         "Smart Check-ins: a Routine version holds the Check-in rhythm (daily, weekdays, every n days), the conditions (only if not logged today, a nudge after 2 missed periods), and the Routine state; the Check-in runner in code applies them, merges Check-ins due together into one Proactive Message, and sends Done, Skip, Later, and Tomorrow; snooze_check_in (tap only) writes a one-off CheckIn Schedule that keeps the period; the days store gives each period the state done, skipped, missing, or paused.",
         "Progress (routine-progress, pinned-metrics): the ReadProgress frame of the device socket gets each Routine with its pinned Metrics. Code pins Done days for each Routine and Volume for a workout set Tracker; each Metric has a Week window (8 weeks) and a Month window (6 months), with each number from the query engine and a delta line that code writes."
       ],
-      "roots": [
-        "apps/agent/src/routine"
-      ],
+      "roots": ["apps/agent/src/routine"],
       "docs": [
         "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
@@ -556,10 +534,7 @@
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
         "The set_identity_preset tool (call class Undoable) stores it, and the code line of its action holds the sample."
       ],
-      "roots": [
-        "apps/agent/src/preferences",
-        "apps/agent/src/time"
-      ],
+      "roots": ["apps/agent/src/preferences", "apps/agent/src/time"],
       "docs": [
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
@@ -580,9 +555,7 @@
         "Code warns once for each window at the Behavior Config share (ownerCostLimitWarningShare), after a reply Turn that sent text.",
         "The Journal Entries OwnerCostLimitReached and OwnerCostLimitWarned and the Operator metric owner_cost_limit record each stop and warning."
       ],
-      "roots": [
-        "apps/agent/src/cost-limit"
-      ],
+      "roots": ["apps/agent/src/cost-limit"],
       "docs": [
         "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
@@ -620,9 +593,7 @@
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
         "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689)."
       ],
-      "roots": [
-        "apps/agent/src/model-gateway"
-      ],
+      "roots": ["apps/agent/src/model-gateway"],
       "docs": [
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0004-owners-and-channels.md",
@@ -744,9 +715,7 @@
         "After a run, the edit of the message puts the state of each action of the selected Choice before its line (Done, Failed, Not confirmed, The service asks, or Did not run for an action with no row), and the input of the reply Turn names the code summaries of the actions that did not run.",
         "A call that the tool declares as a follow-up (followUpOf) gets the gate decision RunFollowUp when it has no Focus or the Owner words hold its Focus, or AskFocusReviewer otherwise, and never becomes a Pending Approval (decision 0077)."
       ],
-      "roots": [
-        "apps/agent/src/approval"
-      ],
+      "roots": ["apps/agent/src/approval"],
       "docs": [
         "docs/decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md",
         "docs/areas/approvals-and-trust.md",
@@ -852,9 +821,7 @@
         "The review request of an undo holds the same words as reversedChange.",
         "The Turn Context Block of an Owner message Turn lists the newest maxListedUndoItems items that can be undone and names the item of the message that the Owner replies to (undo-items-section.ts)."
       ],
-      "roots": [
-        "apps/agent/src/receipt"
-      ],
+      "roots": ["apps/agent/src/receipt"],
       "docs": [
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
@@ -874,9 +841,7 @@
         "web-search-trace removes the query and the result text from what a Trace stores.",
         "The Owner message, Scheduled Task, and proactive tool sets have the tool; a Side Session cannot ask the Owner, so the gate denies a search there that would ask."
       ],
-      "roots": [
-        "apps/agent/src/web-search"
-      ],
+      "roots": ["apps/agent/src/web-search"],
       "docs": [
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
@@ -923,9 +888,7 @@
         "Each Receipt item of a sent message has an Operator metric of the kind receipt_item in the layout of the friction points: the case in blob2, the tool in blob4 (for a connected service the tool of the service), the Event id in blob5, and the catalog id of the Connection in blob6 (decision 0071).",
         "The Operator metric kind follow_up_focus_review has the layout of style_writer_run (decision 0077)."
       ],
-      "roots": [
-        "apps/agent/src/tracing"
-      ],
+      "roots": ["apps/agent/src/tracing"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -965,9 +928,7 @@
         "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind.",
         "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass."
       ],
-      "roots": [
-        "apps/agent/src/channels"
-      ],
+      "roots": ["apps/agent/src/channels"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
@@ -992,9 +953,7 @@
         "It stores an Owner proof link as a BillyOwnerProofLink item with its label and edge path (edge_path, set only for that kind).",
         "appendBillyApprovals stores the text and the Approval message of a send in one transaction; editBillyApprovals writes the Approvals of a BillyApprovals item again and adds an ApprovalsEdited item with a new cursor in the same transaction; appSendOfTurn gives the newest app text or Approval message of a Turn for recovery."
       ],
-      "roots": [
-        "apps/agent/src/display-transcript"
-      ],
+      "roots": ["apps/agent/src/display-transcript"],
       "docs": [
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
@@ -1011,9 +970,7 @@
         "maxUnaskedChangesPerRun (3) is the limit of undoable changes with an Outside value in one run (#689).",
         "followUpFocusMaxCharacters (200) caps the Focus of a follow-up (decision 0077)."
       ],
-      "roots": [
-        "apps/agent/src/behavior"
-      ],
+      "roots": ["apps/agent/src/behavior"],
       "docs": [
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/conversation-and-turns.md",
@@ -1031,12 +988,8 @@
         "The branded Owner Id schema.",
         "Every Owner-scoped resource uses it as its key."
       ],
-      "roots": [
-        "apps/agent/src/owner-id.ts"
-      ],
-      "docs": [
-        "docs/decisions/0004-owners-and-channels.md"
-      ]
+      "roots": ["apps/agent/src/owner-id.ts"],
+      "docs": ["docs/decisions/0004-owners-and-channels.md"]
     },
     {
       "id": "agent-control-cli",
@@ -1057,9 +1010,7 @@
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device."
       ],
-      "roots": [
-        "apps/agent/control"
-      ],
+      "roots": ["apps/agent/control"],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
@@ -1086,10 +1037,7 @@
         "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), and Schedules; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
         "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns; reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
-      "roots": [
-        "apps/agent/eval",
-        "apps/agent/control/eval"
-      ],
+      "roots": ["apps/agent/eval", "apps/agent/control/eval"],
       "docs": [
         "docs/decisions/0037-agent-merge-and-automations.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
@@ -1106,9 +1054,7 @@
         "It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed.",
         "One script switches day and night from the sun or moon with a View Transition and plays the chats; the scenery drifts and flows in CSS with scroll parallax, the hero water is a WebGL2 shader over the water artwork with the CSS water as fallback, the valley has a pause button, and all motion stops under reduced motion."
       ],
-      "roots": [
-        "apps/site"
-      ],
+      "roots": ["apps/site"],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
         "docs/decisions/0026-marketing-site-stack.md"
@@ -1184,10 +1130,7 @@
         "The verify script of apps/agent runs it.",
         "The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server, a fake Calendar server, and fake test servers; the deployed Worker does not include it."
       ],
-      "roots": [
-        "apps/agent/mcp-flow",
-        "apps/agent/control/mcp-flow"
-      ],
+      "roots": ["apps/agent/mcp-flow", "apps/agent/control/mcp-flow"],
       "docs": [
         "docs/decisions/0037-agent-merge-and-automations.md",
         "docs/areas/mcp-connections.md",
@@ -1211,9 +1154,7 @@
         "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
         "The Progress screen (app/progress.tsx, src/progress) opens from the ... menu: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache."
       ],
-      "roots": [
-        "apps/mobile"
-      ],
+      "roots": ["apps/mobile"],
       "docs": [
         "docs/decisions/0043-mobile-app-stack.md",
         "docs/decisions/0092-mobile-channel.md",
@@ -1229,9 +1170,7 @@
         "The end_onboarding_topic tool (call class Read) appends OnboardingTopicEnded with the outcome answered or skipped.",
         "The Owner Context Block of an Owner message Turn names the open rhythm topic, and the Run block of the Brief names one follow-up topic that no earlier Brief asked."
       ],
-      "roots": [
-        "apps/agent/src/onboarding"
-      ],
+      "roots": ["apps/agent/src/onboarding"],
       "docs": [
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/identity-and-voice.md"
@@ -1248,9 +1187,7 @@
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line."
       ],
-      "roots": [
-        "packages/contracts"
-      ],
+      "roots": ["packages/contracts"],
       "docs": [
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
@@ -1269,9 +1206,7 @@
         "On a Sunday the run sends the Sunday review: numbers of the week from code, Keep, Lower the target, and Pause for the most missed target, and at most one other suggestion.",
         "The code line after a Check-in tap and the result of a log in words add the news of the entry and the target progress with active and strong."
       ],
-      "roots": [
-        "apps/agent/src/coaching"
-      ],
+      "roots": ["apps/agent/src/coaching"],
       "docs": [
         "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md"
