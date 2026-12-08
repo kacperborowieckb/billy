@@ -70,7 +70,8 @@ This record has no code. Its rules are accepted but not true in code until the t
 - **A Forget Plan can pick Files**, by file id. The preview names them.
 - **The R2 delete is the first `ForgetStep`**: idempotent, a row of `forget_runs`, retried by the alarm until each version of the File is gone. The Tombstone lists an open step and the ids of the forgotten Files.
 - **The local transaction** deletes the row with its extract, deletes the Display transcript reference, and redacts the Turns that hold the file id, the source Turn and its transcript included.
-- **Derived records.** Code records, for each Turn that gets the text of a File, the file id, also on each Note, Schedule, Tracker entry, and Proactive Message that the Turn writes. The id follows the copy: a Turn that gets the text of a record with a file id records that id in the same way. The reference scan of a Forget of the File finds them, so it also finds a later message that quotes the extract through a Note. The preview lists what it deletes. A copy with no id stays, as in 0089.
+- **Derived records.** Code records, for each Turn that gets the text of a File, the file id, also on each Note, Schedule, Tracker entry, and Proactive Message that the Turn writes. The id follows the copy: a Turn that gets the text of a record with a file id records that id in the same way. The reference scan of a Forget of the File finds them, so it also finds a later message that quotes the extract through a Note.
+- **A File can always be forgotten.** The 200 Turn cap of a Forget Plan does not refuse a plan that picks one File and nothing else, because the Owner cannot pick a narrower scope. The preview shows the count of Turns. The preview lists what it deletes. A copy with no id stays, as in 0089.
 - **Stays:** the file in the Telegram chat, and the logs of Workers AI, AI Gateway, and the model provider.
 
 ### 8. Channels
@@ -86,7 +87,7 @@ Files that Billy makes, changes and versions of a file, search by meaning, long 
 ## What this changes in earlier records
 
 - [0004](0004-owners-and-channels.md): no rule changes. This is the first use of its R2 prefix `owners/{ownerId}/`.
-- [0089](0089-forget-contract-and-storage-manifest.md): adds the R2 prefix entry kind and the export `objects`, File ids in a Forget Plan, the derived records, and the first step outside the Personal Agent. All its other rules stay.
+- [0089](0089-forget-contract-and-storage-manifest.md): adds the R2 prefix entry kind and the export `objects`, an exception to the 200 Turn cap for one File, File ids in a Forget Plan, the derived records, and the first step outside the Personal Agent. All its other rules stay.
 - [0090](0090-owner-cost-limit.md): adds a check before each extraction, which is not a model Turn. The two windows and the defaults stay.
 - [0092](0092-mobile-channel.md): a message from a paired Device is no longer always `owner`, because a photo, a PDF, and an audio file are `untrusted`. It adds the upload next to the WebSocket and makes "Files go to R2" concrete.
 - [0104](0104-grants.md) and [0105](0105-auto-review-has-two-jobs.md): supersedes in part. A Grant, and so the Grant text job, covers no call of a run that got `untrusted` File text. All their other rules stay.
