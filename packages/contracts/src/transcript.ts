@@ -180,6 +180,7 @@ export const ShownApprovalSchema = Schema.Struct({
   answerLabels: Schema.optionalKey(
     Schema.Struct({ approve: Schema.String, reject: Schema.String })
   ),
+  alwaysFor: Schema.optionalKey(Schema.String),
   reviewerReason: Schema.optionalKey(Schema.String),
   serverQuestion: Schema.optionalKey(ShownServerQuestionSchema),
   proposal: Schema.optionalKey(ShownProposalSchema),

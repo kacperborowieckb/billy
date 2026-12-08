@@ -6,7 +6,7 @@ import { callClassified } from "../approval/call-class.ts";
 import { storingNoStandingInstruction } from "../approval/standing-instruction.ts";
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
-import { noExpectedFingerprint, ToolFailed } from "./agent-tool.ts";
+import { noExpectedFingerprint, noGrant, ToolFailed } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
 import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
@@ -38,6 +38,7 @@ export const outcomeTool = <Input>(
       input
     ),
   followUpOf: () => Option.none(),
+  grantOf: noGrant,
   ...changeReportOf({}),
   decodedInputOf: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

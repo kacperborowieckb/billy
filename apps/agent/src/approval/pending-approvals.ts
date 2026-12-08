@@ -74,6 +74,7 @@ export type DraftApproval =
       readonly answerLabels?: AnswerLabels | undefined;
       readonly reviewerReason?: string | undefined;
       readonly serverQuestion?: ServerQuestion | undefined;
+      readonly alwaysFor?: string | undefined;
       readonly proposal?: undefined;
       readonly batch?: undefined;
     }
@@ -118,6 +119,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         pendingApprovalId,
         summary: request.summary,
         shortLine: request.shortLine,
+        alwaysFor: request.grant?.target,
         ownerSummary: request.ownerSummary,
         answerLabels: request.answerLabels,
         reviewerReason: request.reviewerReason,

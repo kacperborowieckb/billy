@@ -33,6 +33,12 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
         labels.set(toolCallId, { notRun: redact(notRun) });
       }
     }
+    for (const [callId, target] of yield* progress.grantedCallsFor(eventId)) {
+      labels.set(callId, {
+        ...labels.get(callId),
+        allowedAlwaysTo: redact(target),
+      });
+    }
     return labels;
   }
 );

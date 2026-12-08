@@ -47,6 +47,7 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
+  | { readonly _tag: "RunGranted" }
   | { readonly _tag: "RunUndoableChange"; readonly ownerWords?: string }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
@@ -69,6 +70,7 @@ export const untappedPaths = [
   "bounded_read",
   "follow_up",
   "owner_words",
+  "grant",
 ] as const;
 
 export type UntappedPath = (typeof untappedPaths)[number];
@@ -78,6 +80,7 @@ const untappedPathOfDecision: Readonly<
 > = {
   Run: "call_class",
   RunBoundedRead: "bounded_read",
+  RunGranted: "grant",
   RunUndoableChange: "undoable_change",
   RunFollowUp: "follow_up",
   RunInOwnerWords: "owner_words",
@@ -122,6 +125,8 @@ export const untrustedCallToAnotherConnectionReason =
 export const outsideStandingInstructionReason = `Code stores a Standing Instruction only in the words that the Owner typed in the message of this run. The text of this call is not in those words, so it did not run. When that message holds what to store, call this tool again with exactly those words. Otherwise, do not call it again for this text, do not offer it with ${makeProposalToolName}, and tell the Owner that they can send the words in a new message.`;
 
 const run: SettledGateDecision = { _tag: "Run" };
+
+export const runGranted: SettledGateDecision = { _tag: "RunGranted" };
 
 export const runInOwnerWords: SettledGateDecision = { _tag: "RunInOwnerWords" };
 

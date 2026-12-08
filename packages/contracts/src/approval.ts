@@ -4,6 +4,7 @@ import { ClientMessageIdSchema } from "./transcript.ts";
 
 export const approvalAnswers = [
   "approve",
+  "always",
   "reject",
   "choose",
   "decline",
@@ -11,6 +12,7 @@ export const approvalAnswers = [
 
 export const approvalButtonLabels = {
   approve: "Approve",
+  alwaysFor: "Always for",
   reject: "Reject",
   details: "Details",
   decline: "Decline",

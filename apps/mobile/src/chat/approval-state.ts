@@ -216,6 +216,14 @@ export const buttonsOf = (
     answerButton(approvalButtonLabels.approve, "approve", true),
     answerButton(approvalButtonLabels.reject, "reject"),
     detailsButton,
+    ...(approval.alwaysFor === undefined
+      ? []
+      : [
+          answerButton(
+            `${approvalButtonLabels.alwaysFor} ${approval.alwaysFor}`,
+            "always"
+          ),
+        ]),
   ];
 };
 

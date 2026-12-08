@@ -1,6 +1,8 @@
 import { Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
+import type { CallGrant } from "../approval/grant.ts";
+import { Grants } from "../approval/grants.ts";
 import { outsideChangesOf } from "../approval/outside-changes.ts";
 import { operatorSecretChangeReason } from "../approval/tool-gate.ts";
 import type { FocusOutcome, ReviewVerdict } from "../approval/tool-gate.ts";
@@ -13,6 +15,7 @@ import type {
 } from "../model-gateway/tool-approval.ts";
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
 import type { ReviewFallback } from "../personal-agent/storage-values.ts";
+import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { followUpFocusReviewOf } from "./follow-up-focus-review.ts";
 import type { FocusToReview } from "./follow-up-focus-review.ts";
@@ -108,6 +111,9 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   const redactor = yield* Redactor;
   const outside = yield* outsideChangesOf(eventId);
   const records: ReviewRecord[] = [];
+  const grants = yield* Grants;
+  const progress = yield* TurnProgress;
+  const granted = new Set((yield* progress.grantedCallsFor(eventId)).keys());
   const stopsTurn = () =>
     records.filter(({ answer }) => answer === "refuse").length >=
     behavior.autoReviewMaxRefusals;
@@ -172,6 +178,24 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     return Option.none<string>();
   });
 
+  const admitGrant = Effect.fnUntraced(function* admitGrant(
+    toolCallId: string,
+    grant: CallGrant
+  ) {
+    if (
+      holdsOperatorSecret(redactor, grant.target) ||
+      !(yield* grants.isLive(grant))
+    ) {
+      return false;
+    }
+    if (yield* progress.keepGrantedCall(eventId, toolCallId, grant.target)) {
+      yield* grants.countUse(grant);
+      yield* outside.admit(toolCallId);
+    }
+    granted.add(toolCallId);
+    return true;
+  });
+
   const reviewedFocuses = new Map<string, FocusOutcome>();
   const reviewFollowUpFocus = (
     { toolCallId }: ReviewedCall,
@@ -187,6 +211,8 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   return {
     verdictOf,
     reviewFollowUpFocus,
+    admitGrant,
+    isGranted: (toolCallId) => granted.has(toolCallId),
     reviewedFocusOf: (toolCallId) =>
       Option.fromNullishOr(reviewedFocuses.get(toolCallId)),
     changeLimitReached,

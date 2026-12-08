@@ -84,6 +84,16 @@ export const fakeMcpTools: readonly FakeMcpTool[] = [
     },
   },
   {
+    name: "send_message",
+    description: "Send a message to one address",
+    inputSchema: {
+      type: "object",
+      properties: { to: { type: "string" }, text: { type: "string" } },
+      required: ["to", "text"],
+    },
+    annotations: { destructiveHint: true },
+  },
+  {
     name: "trash_page",
     description: "Move a page to the trash",
     inputSchema: objectSchema({ id: { type: "string" } }),

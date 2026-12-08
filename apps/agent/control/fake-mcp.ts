@@ -6,6 +6,7 @@ import {
 } from "../src/mcp/mcp-test-catalog.ts";
 
 export const fakeMcpPrefix = "mcp: ";
+export const fakeSendMcpPrefix = "mcp-send: ";
 
 export const fakeSecondMcpPrefix = "mcp-second: ";
 
@@ -49,6 +50,7 @@ const titlesOf = (result: string) => {
 
 export const isFakeMcpMessage = (ownerText: string) =>
   ownerText.startsWith(fakeMcpPrefix) ||
+  ownerText.startsWith(fakeSendMcpPrefix) ||
   ownerText.startsWith(fakeSecondMcpPrefix) ||
   ownerText.startsWith(fakeArchiveMcpPrefix) ||
   ownerText.startsWith(fakeRenameAfterMissMcpPrefix);
@@ -124,10 +126,36 @@ const renameAfterMissMessage = (
     : { role: "assistant", content: "Renamed the page." };
 };
 
+const sendMessageMessage = (
+  addressedText: string,
+  toolResult: string | undefined
+) => {
+  const [to = "", text = ""] = addressedText.split("|");
+  if (toolResult === undefined) {
+    return toolCall("call-mcp-send", "call_mcp_tool", {
+      connection: testMcpCatalogId,
+      tool: "send_message",
+      arguments: { to, text },
+    });
+  }
+  return {
+    role: "assistant",
+    content: Option.isSome(decodeCallOutput(toolResult))
+      ? "Sent the message."
+      : "The message waits, tap Approve.",
+  };
+};
+
 export const fakeMcpMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
+  if (ownerText.startsWith(fakeSendMcpPrefix)) {
+    return sendMessageMessage(
+      ownerText.slice(fakeSendMcpPrefix.length),
+      toolResult
+    );
+  }
   if (ownerText.startsWith(fakeRenameAfterMissMcpPrefix)) {
     return renameAfterMissMessage(
       ownerText.slice(fakeRenameAfterMissMcpPrefix.length),

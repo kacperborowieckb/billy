@@ -103,6 +103,12 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    afterPress: Flag.String("after-press").pipe(
+      Flag.withDescription(
+        "With --approve or --choice, send this message after the press, wait for the reply, and print it with its buttons and the fake MCP server calls. The flag repeats. Example: --mcp --choice 'Always for anna@example.com' --after-press 'mcp-send: anna@example.com|see you'."
+      ),
+      Flag.atLeast(0)
+    ),
     historyTokens: Flag.Int("history-tokens").pipe(
       Flag.withDescription(
         "The input tokens that the fake model reports for each Turn call. Above compactionHistoryTokenLimit (30000), the Turn after the first starts a Compaction after its Delivery, and the command waits for the Compaction call and prints it. It needs at least two messages and no --burst."
@@ -152,6 +158,7 @@ export const request = Command.make(
     mcpReworded,
     approve,
     choice,
+    afterPress,
     pairPhone,
     pairPhonePage,
     expireApprovals,
@@ -173,6 +180,7 @@ export const request = Command.make(
       reviewAnswers: review.map(scriptedReviewOf),
       approve,
       choice: Option.getOrUndefined(choice),
+      afterPress,
       pairPhone,
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       expireApprovals,

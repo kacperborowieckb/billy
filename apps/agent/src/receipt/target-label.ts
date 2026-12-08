@@ -7,6 +7,7 @@ import { quotedInLine } from "./quoted-in-line.ts";
 export interface TargetLabel {
   readonly ran?: string;
   readonly notRun?: string;
+  readonly allowedAlwaysTo?: string;
 }
 
 export type TargetLabelOf = (

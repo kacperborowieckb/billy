@@ -13,6 +13,7 @@ import { ReceiptSchema } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { dropGrantedCalls, grantedCallsIn } from "./turn-granted-calls.ts";
 import {
   turnContextBlocks,
   turnModelSteps,
@@ -384,6 +385,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
             .delete(turnTargetLabels)
             .where(inArray(turnTargetLabels.eventId, [...eventIds]))
         ),
+        Effect.andThen(dropGrantedCalls(database, eventIds)),
         Effect.andThen(
           database
             .delete(writeBackMarkers)
@@ -404,6 +406,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     storedInputsFor,
     keepTargetLabel,
     targetLabelsFor,
+    ...grantedCallsIn(database),
     forgetSettled,
     markModelStep,
     usedStepCount,

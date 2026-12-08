@@ -276,6 +276,12 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     reason: Schema.optionalKey(ContentText),
     actionIndex: Schema.optionalKey(Schema.Int),
   },
+  GrantStored: {
+    eventId: IdText,
+    pendingApprovalId: IdText,
+    catalogId: IdText,
+    tool: CodeText,
+  },
   McpToolCalled: {
     eventId: IdText,
     catalogId: IdText,

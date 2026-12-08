@@ -65,6 +65,8 @@ export const CallApprovalSchema = Schema.Struct({
   expectedFingerprint: Schema.NullOr(Schema.String),
   targetFingerprint: Schema.NullOr(Schema.String),
   callClass: Schema.NullOr(Schema.Literals(callClasses)),
+  grantKind: Schema.NullOr(Schema.String),
+  grantTarget: Schema.NullOr(Schema.String),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
   serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
 });

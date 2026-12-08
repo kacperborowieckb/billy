@@ -1,0 +1,39 @@
+# 0104: A Grant allows one send to one target with no tap
+
+Status: accepted
+
+Date: 2026-12-08
+
+Issue [#692](https://github.com/kacperborowieckb/billy/issues/692), spec [#668](https://github.com/kacperborowieckb/billy/issues/668). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#grants). Terms follow [CONTEXT.md](../../CONTEXT.md).
+
+It decides Standing Permission, which was not decided.
+
+## Decision
+
+1. **A Grant is authority for one kind of send to one target.** The kind is one tool of one MCP server with its `send` mark. The Reviewed Profile names the argument that holds the target (`grantTarget`).
+2. **Only a button of the Owner makes a Grant.** The card of such a call has the button `Always for <target>`. The press approves the call and stores the Grant in one transaction, with a Journal Entry.
+3. **A Grant covers a call only when each other deciding value is in the Owner words** of the run, in a run that can ask the Owner. Else the call waits as before.
+4. **An `AlwaysAsk` call has no Grant.** A delete has none.
+5. **A covered call is not under the source rule.** Its target is the one that the Owner allowed, and its other values are the Owner's words.
+
+## Why
+
+- Repeated cards for the same send make the Owner stop reading them.
+- The check of the values keeps text from outside out of a send with no tap.
+- The source rule stops data from outside on its way to another place. A covered call holds none.
+
+## Consequences
+
+- Text that the model wrote still waits. The spec also allows it after Auto-review; that is not built.
+- Text from outside can lead the model to send words of the Owner's own message to an allowed target. The Receipt line shows each such send.
+- No Reviewed Profile of a real server names a `grantTarget` yet, so only the test server offers the button.
+- A covered call runs at once. The Outbox of [#669](https://github.com/kacperborowieckb/billy/issues/669) adds a time to undo.
+
+## Considered options
+
+- **Let a Grant cover a whole tool.** One tap would then allow a send to anyone.
+- **Keep the source rule for a covered call.** One forwarded message in the history would turn off each Grant for many Turns.
+
+## Review when
+
+A Reviewed Profile gets a first `grantTarget`, or the Outbox lands.

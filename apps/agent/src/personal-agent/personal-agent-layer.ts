@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 
+import { Grants } from "../approval/grants.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
@@ -92,6 +93,7 @@ export const personalAgentLayer = (
     OwnerPreferences.layer.pipe(Layer.provide(journal)),
     ProactiveMessages.layer.pipe(Layer.provide(journal)),
     pendingApprovals,
+    Grants.layer.pipe(Layer.provide(journal)),
     forgetPlans,
     ProposalActionRuns.layer.pipe(Layer.provide(journal)),
     Conversation.layer,
