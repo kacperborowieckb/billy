@@ -16,6 +16,15 @@ Issue [#672](https://github.com/kacperborowieckb/billy/issues/672), part of [#66
 
 To approve 3 of 4 lines, the Owner had to type a message, and the model withdrew the Batch and drafted a new one, so one decision took two cards. Telegram buttons hold no local state. A stored draft of the selection would need a row for each tap and a rule for two fast taps. With the selection in the button data, the last shown buttons are the whole state.
 
+## Considered options
+
+- Store the selection on the Pending Approval for each toggle press. Rejected: each tap writes a row, and two fast taps need an order rule.
+- Let the Owner type which lines to skip. Rejected: this is the old flow with two cards.
+
+## Revisit if
+
+- A Batch can hold more lines than the button data can encode, or Owners want to change the input of a line before it runs.
+
 ## Supersedes
 
 - [0087](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md): "Approve all runs the calls in order" as the only way to run a part of a Batch, "the data of a button holds only the id and the answer", and the revisit condition about a selection of single calls. A Batch is still one Pending Approval with one answer.
