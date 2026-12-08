@@ -200,7 +200,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 ### The inverse
 
-- An undoable tool stores one inverse when its call ran and changed something, in a separate write right after the call. A call that changed nothing stores none.
+- An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
 - A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed.
 
@@ -250,11 +250,10 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 
 ### The run of an undo
 
-- The check of the state and the restore are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
+- The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
-- The move of the Brief and the mark that the item is undone are separate writes right after the restore. Code refuses an item that is marked, so an item is undone once.
 
 ### An undo in an `owner` Turn
 
@@ -314,7 +313,6 @@ Rules of the field:
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
-- Code writes an inverse right after the change, in a separate write. A reset between the two writes keeps the change and loses its inverse, so the item is refused as unknown. The undo and its mark of the item are also two writes.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 - A Schedule is described to the reviewer only by its kind, not by its time or its prompt, because the stored inverse holds only its id.
