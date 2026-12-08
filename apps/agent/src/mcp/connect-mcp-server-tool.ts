@@ -33,6 +33,7 @@ export const connectMcpServerTool = (
         "Offer the Owner a Connect button for a supported service that is not ready. It changes nothing. Code sends the button after your reply, and the Owner signs in at the service. Without a successful call of this tool in this Turn, no Connect button comes, so call it each time the Owner asks to connect, also after an earlier button. Never write a link yourself. After the call, tell the Owner to tap the button.",
       inputSchema: ConnectMcpServerInput,
       riskClass: "read",
+      alwaysAsks: true as const,
       failureMessage: "The Connect button could not be prepared.",
       work: Effect.fnUntraced(function* connectWork({
         connection,

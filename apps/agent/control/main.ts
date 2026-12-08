@@ -272,7 +272,7 @@ const trace = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, or for the newest Traces of the Owner (--last, --since), it prints each step with its tool calls. A call shows its tool, connection, argument names, status, and a fixed failure code. MCP calls also show the Risk Class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, or for the newest Traces of the Owner (--last, --since), it prints each step with its tool calls. A call shows its tool, connection, argument names, call class, status, and a fixed failure code. MCP calls also show the Risk Class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 

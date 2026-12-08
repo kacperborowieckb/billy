@@ -4,11 +4,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
 import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
-import {
-  isPinnedMcpTool,
-  mcpCatalogToolOf,
-  mcpEntryOf,
-} from "./mcp-catalog.ts";
+import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { mcpInverseArgumentsOf } from "./mcp-inverse.ts";
@@ -18,8 +14,9 @@ import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import {
   callRefusalOf,
   mcpCallRiskClass,
-  mcpCopyOf,
+  pinnedMcpCopyOf,
   reconnectInstruction,
+  usableMcpInverseOf,
 } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
@@ -36,15 +33,6 @@ export const serviceUndoSignInMessage = `The sign-in of the service is no longer
 export const serviceUndoUnconfirmedMessage =
   "It is not confirmed that the service reversed the change. Tell the Owner that you cannot confirm it, and never say that it is undone.";
 
-const pinnedCopyOf = (
-  services: McpToolServices,
-  entry: McpCatalogEntry,
-  tool: string
-) => {
-  const copy = mcpCopyOf(services.copies, entry.catalogId, tool);
-  return copy !== undefined && isPinnedMcpTool(entry, copy) ? copy : undefined;
-};
-
 interface ServiceWrite {
   readonly entry: McpCatalogEntry;
   readonly input: McpCallInput;
@@ -58,14 +46,8 @@ const serviceChangeOf = (
   services: McpToolServices,
   { entry, input, outcome }: ServiceWrite
 ): ServiceChange | undefined => {
-  const inverse = mcpCatalogToolOf(entry, input.tool)?.inverse;
-  if (
-    outcome._tag !== "Result" ||
-    outcome.isError ||
-    inverse === undefined ||
-    pinnedCopyOf(services, entry, input.tool) === undefined ||
-    pinnedCopyOf(services, entry, inverse.tool) === undefined
-  ) {
+  const inverse = usableMcpInverseOf(services, entry, input.tool);
+  if (outcome._tag !== "Result" || outcome.isError || inverse === undefined) {
     return;
   }
   const args = mcpInverseArgumentsOf(inverse, {
@@ -157,7 +139,7 @@ export const reverseServiceChange = Effect.fnUntraced(
       return yield* refused(serviceUndoUnavailableMessage);
     }
     const input = { connection: catalogId, tool, arguments: args };
-    const copy = pinnedCopyOf(services, entry, tool);
+    const copy = pinnedMcpCopyOf(services, entry, tool);
     if (copy === undefined || callRefusalOf(services, input) !== undefined) {
       if (services.states.get(catalogId) === "needs_sign_in") {
         yield* services.requestConnect(eventId, catalogId).pipe(Effect.orDie);

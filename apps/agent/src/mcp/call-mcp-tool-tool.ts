@@ -45,6 +45,7 @@ import {
   mcpCallChangeOf,
   mcpCallRiskClass,
   mcpCopyOf,
+  mcpWriteCallClass,
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 import { storedMcpCallInputOf } from "./stored-mcp-call-input.ts";
@@ -186,6 +187,9 @@ export const callMcpToolTool = (
       riskClass: "read",
       riskClassOfInput: ofChosenCall(services, "read", (call) =>
         mcpCallRiskClass(services, call)
+      ),
+      outsideWriteClassOf: ofChosenCall(services, "Lasting", (call) =>
+        mcpWriteCallClass(services, call)
       ),
       change: ofChosenCall(services, undefined, (call) =>
         mcpCallChangeOf(services, call)

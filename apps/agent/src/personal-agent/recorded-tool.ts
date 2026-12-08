@@ -32,6 +32,8 @@ import type {
   UndoneItem,
 } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
+import { recordedCallClassOf } from "./recorded-call-class.ts";
+import type { RecordedCallClass } from "./recorded-call-class.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
 import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
 import type { RecordedOwnerWords } from "./recorded-owner-words.ts";
@@ -89,41 +91,41 @@ export type RecordedToolDefinition<
   Output extends JSONValue,
   Failure,
   Target = Input,
-> = RecordedToolApproval<Input, Output, Failure, Target> & {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Schema.Codec<Input, unknown>;
-  readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
-  readonly recordedInput?: (input: Input) => JSONValue;
-  readonly marksItsWorkUntrusted?: (input: Input) => boolean;
-  readonly outsideDestinationsOf?: (input: Input) => readonly string[];
-  readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
-  readonly storedInputOf?: (input: Input) => JSONValue;
-  readonly expectedFingerprintOf?: (input: Input) => string | undefined;
-  readonly chosenInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
-  readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
-  readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
-  readonly shortLineOf?: InputShortLine<Input>["of"];
-  readonly codeCardOf?: InputCodeCard<Input>["of"];
-  readonly codeWrittenInput?: (input: Input) => Input;
-  readonly followUp?: InputFollowUp<Input>;
-  readonly hasExternalEffect?: true;
-  readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
-  readonly undoable?: (input: Input) => boolean;
-  readonly cannotBeUndone?: true;
-  readonly changesRoutine?: (input: Input) => boolean;
-  readonly ownerWords?: RecordedOwnerWords<Input, Target>;
-  readonly storesStandingInstruction?: (input: Input) => boolean;
-  readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
-  readonly namesOnlyDeniedCalls?: true;
-  readonly changeResultOf?: (output: unknown) => ChangeResult;
-  readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
-  readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
-  readonly fixTarget?: FixTarget<Input>;
-  readonly createsNew?: true;
-  readonly recordsOf?: (input: Input) => readonly string[];
-  readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
-};
+> = RecordedToolApproval<Input, Output, Failure, Target> &
+  RecordedCallClass<Input> & {
+    readonly name: string;
+    readonly description: string;
+    readonly inputSchema: Schema.Codec<Input, unknown>;
+    readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
+    readonly recordedInput?: (input: Input) => JSONValue;
+    readonly marksItsWorkUntrusted?: (input: Input) => boolean;
+    readonly outsideDestinationsOf?: (input: Input) => readonly string[];
+    readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
+    readonly storedInputOf?: (input: Input) => JSONValue;
+    readonly expectedFingerprintOf?: (input: Input) => string | undefined;
+    readonly chosenInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
+    readonly actionInputOf?: (input: Input) => Effect.Effect<Input, ToolFailed>;
+    readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
+    readonly shortLineOf?: InputShortLine<Input>["of"];
+    readonly codeCardOf?: InputCodeCard<Input>["of"];
+    readonly codeWrittenInput?: (input: Input) => Input;
+    readonly followUp?: InputFollowUp<Input>;
+    readonly hasExternalEffect?: true;
+    readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
+    readonly undoable?: (input: Input) => boolean;
+    readonly changesRoutine?: (input: Input) => boolean;
+    readonly ownerWords?: RecordedOwnerWords<Input, Target>;
+    readonly storesStandingInstruction?: (input: Input) => boolean;
+    readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
+    readonly namesOnlyDeniedCalls?: true;
+    readonly changeResultOf?: (output: unknown) => ChangeResult;
+    readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
+    readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
+    readonly fixTarget?: FixTarget<Input>;
+    readonly createsNew?: true;
+    readonly recordsOf?: (input: Input) => readonly string[];
+    readonly undoneItemsOf?: (output: unknown) => readonly UndoneItem[];
+  };
 
 const fixTargetReportOf = <Input>({
   fixTarget,
@@ -268,9 +270,7 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
-    ...(definition.cannotBeUndone === true
-      ? { cannotBeUndone: true as const }
-      : {}),
+    ...recordedCallClassOf(definition),
     ...(definition.change === undefined
       ? {}
       : {

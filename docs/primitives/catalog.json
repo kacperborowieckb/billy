@@ -618,6 +618,7 @@
       "purpose": [
         "The Risk Class of a tool call (read, change, needsApproval, or blocked) and the gate.",
         "Every agent tool declares a Risk Class, and an optional function from its input can only raise it.",
+        "callClassOf derives one call class for each call (Read, Undoable, Lasting, AlwaysAsk, or Blocked) from the declarations of its tool and, for a service write, from the Reviewed Profile; the Trace records it and the gate does not read it.",
         "The function runs only on an input that matches the input schema of the tool; any other input keeps the declared class, because the tool cannot run with it.",
         "The gate is one function from the tool, its input, the Trust Level of the Turn, the Source Connections of the Turn, and the approval mode of the Turn (ask the Owner, propose, or neither) to a decision: Run, RunCodeWrittenInput, RunMarkedUntrusted, RunBoundedRead, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
         "A tool can declare that it writes only from the Owner's own words (writesOnlyFromOwnerWords, now only learn_style); the gate runs such a change call in every Trust Level, with no Auto-review and no Approval (decision 0076).",

@@ -2,6 +2,7 @@ import { Option } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
+import type { CallClass } from "./call-class.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
 import type { RiskClass, RiskClassified } from "./risk-class.ts";
 
@@ -17,6 +18,8 @@ export interface GatedTool extends RiskClassified {
   readonly ownerTurnOnly?: true;
   readonly writesForgetPlan?: true;
   readonly cannotBeUndone?: true;
+  readonly alwaysAsks?: true;
+  readonly outsideWriteClassOf?: (input: unknown) => CallClass | undefined;
   readonly changesRoutine?: (input: unknown) => boolean;
   readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
 }

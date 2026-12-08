@@ -1,12 +1,16 @@
 import type { ModelMessage } from "ai";
+import { Option, Schema } from "effect";
 
+import { callClassOf } from "../approval/call-class-of.ts";
 import type { ReviewRecord } from "../auto-review/review-record.ts";
+import { toolNamed } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import {
   attemptTimeoutMillis,
   modelAttempts,
 } from "../model-gateway/model-call-policy.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
-import type { ModelStep } from "../model-gateway/model-step.ts";
+import type { ModelStep, ModelToolCall } from "../model-gateway/model-step.ts";
 import type { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import type { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { sumUsage } from "../model-gateway/usage-ledger.ts";
@@ -79,24 +83,49 @@ const traceUsageOf = (usage: Usage): ReplyTurnTrace["usage"] => ({
   costUsd: usage.costUsd ?? null,
 });
 
+const decodeToolInput = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
+
+const tracedCallClassOf = (
+  tools: AgentTools,
+  { name, input }: ModelToolCall
+) => {
+  const tool = toolNamed(tools, name);
+  return tool === undefined
+    ? {}
+    : {
+        callClass: callClassOf(
+          tool,
+          Option.getOrUndefined(decodeToolInput(input))
+        ),
+      };
+};
+
 const traceStepsOf = (
   outcome: ModelOutcome,
+  tools: AgentTools,
   redactor: Redactor["Service"]
 ): ReplyTurnTrace["steps"] =>
   stepsOf(outcome).map((step) => ({
-    toolCalls: step.toolCalls.map(tracedToolCallOf).map((call) => ({
-      callId: call.callId,
-      name: call.name,
-      input: redactor.redact(call.input),
-      output: redactor.redact(call.output),
-      failed: call.failed,
-    })),
+    toolCalls: step.toolCalls.map((called) => {
+      const call = tracedToolCallOf(called);
+      return {
+        ...tracedCallClassOf(tools, called),
+        callId: call.callId,
+        name: call.name,
+        input: redactor.redact(call.input),
+        output: redactor.redact(call.output),
+        failed: call.failed,
+      };
+    }),
     usage: traceUsageOf(step.usage),
   }));
 
 export interface ModelTraceInput {
   readonly request: PointedRequest;
   readonly outcome: ModelOutcome;
+  readonly tools: AgentTools;
   readonly modelLatencyMillis: number;
   readonly redactor: Redactor["Service"];
   readonly delivered?: boolean;
@@ -132,6 +161,7 @@ const traceOutcomeOf = (
 const modelTraceOf = ({
   request,
   outcome,
+  tools,
   modelLatencyMillis,
   redactor,
   outcomeKind,
@@ -153,7 +183,7 @@ const modelTraceOf = ({
       reasoningEffort,
     },
     request,
-    steps: traceStepsOf(outcome, redactor),
+    steps: traceStepsOf(outcome, tools, redactor),
     modelLatencyMillis,
     outcome: traceOutcomeOf(outcomeKind, reaction, redactor),
     refusedOutcomeTools: [...refusedOutcomeTools],
