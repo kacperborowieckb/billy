@@ -192,7 +192,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 
 ## Undoable changes
 
-- An undoable change of rule 6.8 runs. It never becomes a Pending Approval and gets no review. The source rule of an outside destination still comes first.
+- An undoable change of rule 6.4 runs. It never becomes a Pending Approval and gets no review. The source rule of an outside destination still comes first.
 - A call that is `OwnerWords` gives no Receipt item and does not count.
 - A call that is `Outside` gives a `done` Receipt item that names its target, with an Undo button ([receipts-and-undo.md](receipts-and-undo.md)). It counts toward the limit of the run.
 - In an `untrusted` Turn, a `capture_note` that links an existing Note stores the new Note with the Trust Level `untrusted`. An `update_note` that writes a new text or Open Loop stores the Note with the Trust Level `untrusted`, so a later Turn reads it as Untrusted Content. A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
@@ -203,7 +203,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 
 ### The change limit
 
-- Each run has one count: the undoable changes of rule 6.8 that are `Outside`.
+- Each run has one count: the undoable changes of rule 6.4 that are `Outside`.
 - At `maxUnaskedChangesPerRun` (3), code runs no more changes with an `Outside` value in that run. A change that is `OwnerWords` still runs, and a `Lasting` call still waits for the Owner. The model gets the reason `change_limit`. The Receipt names what ran and what did not. The Turn goes on.
 - A follow-up does not count, and this limit does not stop it ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - Code counts each change that it admits, also one that then fails or changes nothing.
@@ -218,12 +218,12 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 
 ## Auto-review
 
-Auto-review is a reviewer model with two jobs and no other use (spec [#670](https://github.com/kacperborowieckb/billy/issues/670), issue [#695](https://github.com/kacperborowieckb/billy/issues/695)). Each job has its own instructions and its own answer Schema.
+Auto-review is a reviewer model with two jobs and no other use ([0105](../decisions/0105-auto-review-has-two-jobs.md), spec [#670](https://github.com/kacperborowieckb/billy/issues/670)). Each job has its own instructions and its own answer Schema.
 
 ### When it runs
 
-- **The Grant text job.** Before a Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no review: the call does not get the Grant.
-- **The Lasting card job.** A `Lasting` call of rule 6.9 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call.
+- **The Grant text job.** Before a live Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no review: the call does not get the Grant.
+- **The Lasting card job.** A `Lasting` call of rule 6.5 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call.
 - Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap, no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo by itself ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
 
 ### What the reviewer reads
@@ -338,7 +338,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 
 A **Batch** is the ordered calls of one run that wait for one Approval of the gate. It is one Pending Approval with one answer, one expiry, and one origin. Decision [0087](../decisions/0087-batch-one-approval-for-the-waiting-calls-of-one-run.md) has the reasons.
 
-- **What joins.** Each draft of the gate that the Owner is asked about, in an Owner message Turn or the reply Turn after an answer: a call that waits for an Owner tap, a call for which Auto-review answered `ask`, and a call that the source rule asks for. A call that Auto-review allowed runs at once and is not in the Batch. A refused call never joins. A Server Question and a Proposal of `make_proposal` keep their own message parts and answers. An MCP write that a Side Session proposes is not part of a Batch.
+- **What joins.** Each draft of the gate that the Owner is asked about, in an Owner message Turn or the reply Turn after an answer: a call that waits for an Owner tap, a call for which Auto-review answered `ask`, and a call that the source rule asks for. A call that a Grant covers goes to the Outbox and is not in the Batch. A refused call never joins. A Server Question and a Proposal of `make_proposal` keep their own message parts and answers. An MCP write that a Side Session proposes is not part of a Batch.
 - **When it forms.** After the run, before Delivery, code orders the drafts so that the calls to one Connection stand together, in the order of the first call to each Connection, and replaces them with Batches in that order. A Batch stays a draft and becomes `pending` only when its Delivery is `Sent` or `Unconfirmed`. A Restart, a failed model call, or a failed send deletes it.
 - **Size.** A Batch holds at most 10 calls, and the lines of its calls together never pass 3,500 UTF-16 code units, so the message with the labels and the status line fits the Telegram text limit. The next calls form the next Batch with its own message and buttons. Code never hides or cuts a call. A group of one call stays one single Pending Approval with the buttons Approve, Reject, and Details, so a call alone is a Batch of one.
 - **Storage.** A Batch has the kind `batch`. It holds its calls in `proposal`, as one Choice with one action for each call, so its run and its states use the code of a Choice with several actions ([proposals.md](proposals.md)). The action also keeps the reason of Auto-review. Its Trust Level is `untrusted` when one of its calls was drafted `untrusted`. Its expiry is the earliest expiry of its calls.

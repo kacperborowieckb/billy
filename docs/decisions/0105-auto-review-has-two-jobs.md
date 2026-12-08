@@ -1,0 +1,42 @@
+# 0105: Auto-review has two jobs, each with its own answer Schema
+
+Status: accepted
+
+Date: 2026-12-08
+
+Issue [#695](https://github.com/kacperborowieckb/billy/issues/695), spec [#670](https://github.com/kacperborowieckb/billy/issues/670). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#auto-review). Terms follow [CONTEXT.md](../../CONTEXT.md).
+
+It supersedes in part:
+
+- [0088](0088-offer-a-set-of-changes-with-one-button.md): a Proposal that holds `untrusted` data no longer gets Auto-review.
+- [0102](0102-gate-decides-by-value-source.md) decision 5 and [0103](0103-no-tool-exceptions-in-the-gate.md) decision 3: no reviewer checks a Focus. Code keeps a Focus only when the Owner words hold it.
+- [0104](0104-grants.md) decision 3: a Grant also covers a call whose other values are text that the model wrote, when the Grant text job allows it.
+
+## Decision
+
+1. **The Grant text job.** Before a Grant covers a `Lasting` call whose other `Outside` values are all text that the model wrote, the reviewer checks that the text says what the Owner asked, and nothing more. It answers `allow` or `ask`.
+2. **The Lasting card job.** Before the card of a `Lasting` call, the reviewer answers `refuse` or `ask`. Its answer Schema has no `allow`, so it never runs a call.
+3. **No other use.** A Proposal, an action of a Choice, an undo by itself, and the Focus of a follow-up get no review.
+
+## Why
+
+- The reviewer had six uses and no measured quality. Two uses are easier to measure with a fixed set, and each one has one clear question.
+- A Proposal and an undo in words wait for a tap anyway, so a review adds cost and a second place to steer, and no safety.
+- A Focus is text that a later run reads. Code can decide it from the Owner words, so no model needs to judge it.
+- A Schema for each job makes "the card job cannot run a call" a fact of the type, not a rule in the instructions.
+
+## Consequences
+
+- A Side Session never keeps a Focus, because it has no Owner words.
+- A false `allow` of the Grant text job sends text with no card. The Outbox still gives 20 s with Undo. The real-model rate is measured in [#696](https://github.com/kacperborowieckb/billy/issues/696).
+- The refusal limit no longer stops the draft of a Proposal in the step that reaches it.
+
+## Considered options
+
+- **Keep one question for every use.** One answer Schema would let a card review decode `allow`.
+- **Keep the review of Proposals.** The tap decides a Proposal; the review only added cost.
+- **Review a Focus with the Grant text question.** A Focus is not a send to an allowed target.
+
+## Review when
+
+The fixed set of [#696](https://github.com/kacperborowieckb/billy/issues/696) shows a false `allow` rate above the agreed rate, or a third job is proposed.

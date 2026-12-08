@@ -118,6 +118,7 @@ interface GatePath {
   readonly turn?: TurnShape;
   readonly stopped?: true;
   readonly grantText?: GrantTextVerdict;
+  readonly live?: false;
   readonly gate: GateDecision["_tag"];
   readonly settled: GateDecision["_tag"];
   readonly jobs: readonly ReviewJob[];
@@ -344,11 +345,20 @@ const gatePaths: readonly GatePath[] = [
     settled: "AskOwner",
     jobs: [],
   },
+  {
+    name: "a send under a revoked Grant with text of the model",
+    tool: { grantText: text("See you at 8!") },
+    grantText: { _tag: "Allow" },
+    live: false,
+    gate: "AskReviewer",
+    settled: "AskOwner",
+    jobs: ["lasting_card"],
+  },
 ];
 
 const reviewOf = (
   jobs: ReviewJob[],
-  { stopped, grantText }: Pick<GatePath, "stopped" | "grantText">
+  { stopped, grantText, live }: Pick<GatePath, "stopped" | "grantText" | "live">
 ): CallReview => ({
   ...alwaysAskReview,
   stopsTurn: () => stopped === true,
@@ -362,6 +372,7 @@ const reviewOf = (
       jobs.push("lasting_card");
       return { _tag: "Ask" } as const;
     }),
+  isLiveGrant: () => Effect.succeed(live !== false),
   admitGrant: () => Effect.succeed(true),
 });
 

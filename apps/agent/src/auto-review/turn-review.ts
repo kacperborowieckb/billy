@@ -215,14 +215,18 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     return Option.none<string>();
   });
 
+  const isLiveGrant = (grant: CallGrant) =>
+    Effect.sync(() => holdsOperatorSecret(redactor, grant.target)).pipe(
+      Effect.flatMap((holdsSecret) =>
+        holdsSecret ? Effect.succeed(false) : grants.isLive(grant)
+      )
+    );
+
   const admitGrant = Effect.fnUntraced(function* admitGrant(
     toolCallId: string,
     grant: CallGrant
   ) {
-    if (
-      holdsOperatorSecret(redactor, grant.target) ||
-      !(yield* grants.isLive(grant))
-    ) {
+    if (!(yield* isLiveGrant(grant))) {
       return false;
     }
     if (yield* progress.keepGrantedCall(eventId, toolCallId, grant.target)) {
@@ -236,6 +240,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   return {
     grantTextVerdictOf: grantTextVerdict,
     lastingCardVerdictOf: lastingCardVerdict,
+    isLiveGrant,
     admitGrant,
     isGranted: (toolCallId) => granted.has(toolCallId),
     changeLimitReached,

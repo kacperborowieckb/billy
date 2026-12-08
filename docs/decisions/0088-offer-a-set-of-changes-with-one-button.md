@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0105](0105-auto-review-has-two-jobs.md) removes the Auto-review of a Proposal that holds `untrusted` data.
+
 Date: 2026-12-03
 
 Issue [#512](https://github.com/kacperborowieckb/billy/issues/512), part of [#504](https://github.com/kacperborowieckb/billy/issues/504). The issue names the number 0085, but `main` holds 0085 and 0086, and the Batch record of the same change takes 0087, so this record takes 0088.

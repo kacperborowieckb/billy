@@ -70,6 +70,7 @@ export interface CallReview {
     source: ValueSource
   ) => Effect.Effect<Option.Option<string>>;
   readonly outsideChanges: Effect.Effect<ReadonlySet<string>>;
+  readonly isLiveGrant: (grant: CallGrant) => Effect.Effect<boolean>;
   readonly admitGrant: (
     toolCallId: string,
     grant: CallGrant
@@ -84,6 +85,7 @@ export const alwaysAskReview: CallReview = {
   changeLimitReached: Effect.succeed(false),
   admitUndoableChange: () => Effect.succeedNone,
   outsideChanges: Effect.succeed(new Set<string>()),
+  isLiveGrant: () => Effect.succeed(false),
   admitGrant: () => Effect.succeed(false),
   isGranted: () => false,
 };
@@ -205,7 +207,7 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     grant,
     ownerWords
   );
-  if (cover === "NotCovered") {
+  if (cover === "NotCovered" || !(yield* callReview.isLiveGrant(grant))) {
     return notAdmitted;
   }
   if (cover === "Covered") {

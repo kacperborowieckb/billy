@@ -638,9 +638,10 @@
         "Next to the class, a tool declares where a call sends data and whether it stores a Standing Instruction (storesStandingInstruction defaults to no, and the model cannot set it); a test requires the class Undoable for each local change with an inverse and a higher class for each other one.",
         "In each run an Undoable call that is no follow-up and needs no Owner words runs (RunUndoableChange) with no Pending Approval and no review, also a service write after the source rule (#689).",
         "In every run the gate denies a call that stores a Standing Instruction whose texts the Owner words do not hold (approval/standing-instruction.ts, denial code outside_instruction, decision 0102), and code removes a Choice with such an action from an untrusted Proposal.",
-        "Each Lasting call in a Turn that can ask the Owner goes to the Lasting card job of Auto-review, and decisionAfterReview maps its verdict: ask asks the Owner and refuse denies it; the answer schema of the job has no allow, so the job never runs a call. No Lasting call runs with no tap, except under a Grant (decisions 0102 and 0104, #695).",
+        "A Lasting call that reaches the last change rule of the gate in a Turn that can ask the Owner goes to the Lasting card job of Auto-review, and decisionAfterReview maps its verdict: ask asks the Owner and refuse denies it (decision 0105).",
+        "The answer Schema of the Lasting card job has no allow, so the job never runs a call, and no Lasting call runs with no tap except under a Grant (decisions 0102 and 0104).",
         "A write (a call that is not read and not blocked and that sends data to an outside destination) never runs without a tap in a Turn with no Owner present: the gate asks the Owner for it in a Turn that can propose (a Scheduled Task Turn or a Proactive Turn), which makes a Proposal, and denies it with the reason of a blocked call in every other such Turn (decision 0052).",
-        "Code drafts a Proposal of a run that can only propose, and a Proposal of make_proposal, with no review: the tap of the Owner decides it (#695).",
+        "Code drafts a Proposal of a run that can only propose, and a Proposal of make_proposal, with no review, because the tap of the Owner decides it (decision 0105).",
         "For make_proposal in an untrusted Turn, code removes each Choice with an action that stores a Standing Instruction whose text the Owner words do not hold (removed-choice-notice), and a Proposal with no Choice with an action left is not stored.",
         "In a Side Session, a follow-up has no Owner words, so code stores no Focus and code writes its prompt from one fixed template that names only the Open Loop ids (fixed-follow-up-prompt, decisions 0072 and 0103), an undoable change (close_open_loop) runs with no review (#689), and a Lasting call becomes a Proposal (decisions 0034 and 0102).",
         "Every tool that can need Approval gives a code function that writes its decoded input in plain words (the summary); texts are quoted as JSON strings, and a summary longer than 3,500 characters gives a refusal.",
@@ -714,7 +715,8 @@
         "A tool can state the target of a call and its state (targetState of a recorded tool: the Schedule of change_schedule and cancel_schedule, the Notes of update_note and close_open_loop, and the Routine or the entries of change_routine); the draft stores the Target Fingerprint, a SHA-256 hash of that state (the column target_fingerprint, and the targetFingerprint of each action of a Choice or a Batch).",
         "Before the first call of an approved answer runs, code reads the Target Fingerprint of every call again (changed-targets in the Personal Agent, issue 417); when one differs or its target cannot be read, no call runs, each such call ends as failed with its reason, and the others show Did not run, so an earlier action of a Choice can still change the target of a later one.",
         "After a run, the edit of the message puts the state of each action of the selected Choice before its line (Done, Failed, Not confirmed, The service asks, or Did not run for an action with no row), and the input of the reply Turn names the code summaries of the actions that did not run.",
-        "A call that the tool declares as a follow-up (followUpOf) gets the gate decision RunFollowUp: with its Focus when the Owner words hold it, else with the fixed text alone and the reason focusOutsideOwnerWordsReason for the model. It never gets a review and never becomes a Pending Approval (decision 0077, #695)."
+        "A call that the tool declares as a follow-up (followUpOf) gets the gate decision RunFollowUp: with its Focus when the Owner words hold it, else with the fixed text alone and the reason focusOutsideOwnerWordsReason for the model.",
+        "A follow-up never gets a review and never becomes a Pending Approval (decisions 0077 and 0105)."
       ],
       "roots": ["apps/agent/src/approval"],
       "docs": [
@@ -731,14 +733,18 @@
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
         "docs/decisions/0102-gate-decides-by-value-source.md",
         "docs/decisions/0103-no-tool-exceptions-in-the-gate.md",
-        "docs/decisions/0104-grants.md"
+        "docs/decisions/0104-grants.md",
+        "docs/decisions/0105-auto-review-has-two-jobs.md"
       ]
     },
     {
       "id": "auto-review",
       "purpose": [
-        "The reviewer of Auto-review has two jobs and no other use (#695). The Grant text job: before a Grant covers a Lasting call whose text values the model wrote (an Outside value of the role Text, or a string Argument, and no other Outside value than the target), it checks that the text says what the Owner asked, and answers allow or ask. The Lasting card job: for each Lasting call of rule 6.9 in a Turn that can ask the Owner, it answers refuse or ask, never allow.",
-        "The Reviewer service takes a review request (the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text; the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047) and has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard), so the Lasting card job cannot decode allow.",
+        "The reviewer of Auto-review has two jobs and no other use (decision 0105).",
+        "The Grant text job runs before a Grant covers a Lasting call under a live Grant whose Outside values other than the target are all text that the model wrote (the role Text, or a string Argument), checks that the text says what the Owner asked, and answers allow or ask.",
+        "The Lasting card job runs before the card of a Lasting call and answers refuse or ask, never allow.",
+        "The Reviewer service takes a review request: the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text (the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047).",
+        "The Reviewer service has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard), so the Lasting card job cannot decode allow.",
         "The model reviewer is its layer over the Model Task auto_review, with the instructions of each job, and decodes one JSON answer.",
         "turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record with the job for each review, and stops the Turn after autoReviewMaxRefusals refused calls with a fixed line for the Owner.",
         "For an undoable change with an Outside value it keeps the call id in Turn progress with no review (approval/outside-changes): at maxUnaskedChangesPerRun code runs no more such changes in the run (#689).",
@@ -755,7 +761,8 @@
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
-        "docs/areas/schedules-and-proactivity.md"
+        "docs/areas/schedules-and-proactivity.md",
+        "docs/decisions/0105-auto-review-has-two-jobs.md"
       ]
     },
     {

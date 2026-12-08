@@ -43,3 +43,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0102: The gate decides from the value source, not from the Trust Level](0102-gate-decides-by-value-source.md)
 - [0103: The gate has no rule for one tool](0103-no-tool-exceptions-in-the-gate.md)
 - [0104: A Grant allows one send to one target with no tap](0104-grants.md)
+- [0105: Auto-review has two jobs, each with its own answer Schema](0105-auto-review-has-two-jobs.md)
