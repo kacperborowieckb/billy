@@ -306,9 +306,13 @@ const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
 const runsInOwnerTurn = ({ trustLevel, ownerWords }: GatedCall) =>
   trustLevel === "owner" && ownerWords !== undefined;
 
+const asksBeforeAnyReview = ({ tool, input, trustLevel }: GatedCall) =>
+  writeClassOf(tool, input) === "forget_plan" ||
+  (tool.alwaysAsks === true && trustLevel === "untrusted");
+
 const changeDecision = (call: GatedCall): GateDecision => {
   const { tool, input, trustLevel, approvalMode } = call;
-  if (writeClassOf(tool, input) === "forget_plan") {
+  if (asksBeforeAnyReview(call)) {
     return askOwner;
   }
   if (approvalMode !== "AskOwner" && tool.hasCodeWrittenInput) {

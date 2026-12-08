@@ -323,9 +323,22 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
 const disconnect = Effect.fnUntraced(function* disconnect({ owner }: FlowRun) {
   yield* Console.log("\n== 12. Disconnect");
   yield* owner.say("notion disconnect");
+  yield* owner.nextMessage("disconnect reply");
+  const approval = yield* owner.nextMessage("disconnect Approval request");
   yield* expectText(
-    "disconnect",
-    yield* owner.nextMessage("disconnect"),
+    "disconnect Approval request",
+    approval,
+    "Disconnect Notion"
+  );
+  yield* owner.press(approval, "Approve");
+  yield* expectText(
+    "Approve of the disconnect",
+    yield* owner.nextEdit("Approve of the disconnect"),
+    "Approved, done"
+  );
+  yield* expectText(
+    "answer after the disconnect",
+    yield* owner.nextMessage("answer after the disconnect"),
     "Notion is disconnected"
   );
 });

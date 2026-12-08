@@ -126,6 +126,15 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
     );
   });
 
+  it("runs an inverse that deletes an item of the service with no Approval", async () => {
+    const ownerId = await ownerWithConnection(100_686);
+
+    await addThenUndo(100_686);
+
+    expect(fakeMcpServer.calls.at(-1)?.tool).toBe("remove_card");
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+
   it("changes nothing and stays undoable when the service refuses the inverse call", async () => {
     const ownerId = await ownerWithConnection(100_682);
     fakeMcpServer.answerWith((name) =>
