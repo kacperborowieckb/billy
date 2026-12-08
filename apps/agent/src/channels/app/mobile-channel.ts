@@ -16,10 +16,14 @@ import type {
   Delivery,
   FailedDelivery,
   OutgoingApprovalMessage,
+  OutgoingMessage,
   ShownApproval,
+  UndoMessageEdit,
 } from "../channel.ts";
 import { allowedReactionFor, reactionChoices } from "../reactions.ts";
 import { TypingNotShown } from "../typing-not-shown.ts";
+import { textWithUndoneLines, undoButtonsOf } from "../undo-offer.ts";
+import type { UndoOffer } from "../undo-offer.ts";
 
 export const appChannelName: ChannelName = "app";
 
@@ -49,8 +53,19 @@ const storedThenSynced = (
 
 const notEdited: FailedDelivery = {
   _tag: "Failed",
-  reason: "The Display transcript has no Approval message to edit",
+  reason: "The Display transcript has no message to edit",
 };
+
+const buttonsOfOffers = (offers: readonly UndoOffer[] | undefined) =>
+  offers === undefined ? undefined : undoButtonsOf(offers);
+
+const undoMessagesOf = (
+  { undoOffers }: Pick<OutgoingMessage, "undoOffers">,
+  channelMessageId: string
+) =>
+  undoOffers === undefined
+    ? {}
+    : { undoMessages: [{ channel: appChannelName, channelMessageId }] };
 
 const transcriptApprovalOf = ({
   channelMessageId: _shownIn,
@@ -67,7 +82,10 @@ const storedApprovalMessage = (
   sinks.transcript
     .appendBillyApprovals(
       appChannelName,
-      message.text,
+      {
+        text: message.text,
+        undoButtons: buttonsOfOffers(message.undoOffers),
+      },
       message.approvals.map(requestedApprovalOf)
     )
     .pipe(
@@ -77,7 +95,10 @@ const storedApprovalMessage = (
         channelMessageId: approvalsItem.itemId,
         ...Option.match(textItem, {
           onNone: () => ({}),
-          onSome: ({ itemId }) => ({ earlierChannelMessageIds: [itemId] }),
+          onSome: ({ itemId }) => ({
+            earlierChannelMessageIds: [itemId],
+            ...undoMessagesOf(message, itemId),
+          }),
         }),
         approvalMessages: message.approvals.map(({ pendingApprovalId }) => ({
           pendingApprovalId,
@@ -87,12 +108,32 @@ const storedApprovalMessage = (
       Effect.catchCause(failedAsNotStored)
     );
 
+const confirmedEdit = <E>(
+  sinks: TranscriptSinks,
+  channelMessageId: string,
+  edit: Effect.Effect<Option.Option<TranscriptItem>, E>
+) =>
+  edit.pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.succeed<Delivery>(notEdited),
+        onSome: () =>
+          transcriptChanged(sinks.sockets).pipe(
+            Effect.as<Delivery>({ _tag: "Confirmed", channelMessageId })
+          ),
+      })
+    ),
+    Effect.catchCause(failedAsNotStored)
+  );
+
 const editedApprovalMessage = (
   sinks: TranscriptSinks,
   edit: ApprovalMessageEdit
 ) =>
-  sinks.transcript
-    .editBillyApprovals(
+  confirmedEdit(
+    sinks,
+    edit.channelMessageId,
+    sinks.transcript.editBillyApprovals(
       edit.channelMessageId,
       edit.turnApprovals
         .filter(
@@ -100,36 +141,43 @@ const editedApprovalMessage = (
         )
         .map(transcriptApprovalOf)
     )
-    .pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.succeed<Delivery>(notEdited),
-          onSome: () =>
-            transcriptChanged(sinks.sockets).pipe(
-              Effect.as<Delivery>({
-                _tag: "Confirmed",
-                channelMessageId: edit.channelMessageId,
-              })
-            ),
-        })
-      ),
-      Effect.catchCause(failedAsNotStored)
-    );
+  );
+
+const editedUndoMessage = (sinks: TranscriptSinks, edit: UndoMessageEdit) =>
+  confirmedEdit(
+    sinks,
+    edit.channelMessageId,
+    sinks.transcript.editBillyText(
+      edit.channelMessageId,
+      textWithUndoneLines(edit.text, edit.undoOffers),
+      undoButtonsOf(edit.undoOffers)
+    )
+  );
+
+const sentText = (sinks: TranscriptSinks, message: OutgoingMessage) =>
+  storedThenSynced(
+    sinks,
+    sinks.transcript.appendBillyText(appChannelName, message.text, {
+      repliedToChannelMessageId: message.inReplyTo,
+      undoButtons: buttonsOfOffers(message.undoOffers),
+    }),
+    ({ itemId }) => itemId
+  ).pipe(
+    Effect.map((delivery): Delivery =>
+      delivery._tag === "Confirmed"
+        ? { ...delivery, ...undoMessagesOf(message, delivery.channelMessageId) }
+        : delivery
+    )
+  );
 
 export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
   const { transcript, sockets } = sinks;
   return {
     name: appChannelName,
-    send: (message) =>
-      storedThenSynced(
-        sinks,
-        transcript.appendBillyText(appChannelName, message.text, {
-          repliedToChannelMessageId: message.inReplyTo,
-        }),
-        ({ itemId }) => itemId
-      ),
+    send: (message) => sentText(sinks, message),
     sendWithApprovals: (message) => storedApprovalMessage(sinks, message),
     editApprovalMessage: (edit) => editedApprovalMessage(sinks, edit),
+    editUndoMessage: (edit) => editedUndoMessage(sinks, edit),
     sendDocument: (document) =>
       storedThenSynced(
         sinks,

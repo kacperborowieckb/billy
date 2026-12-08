@@ -25,6 +25,7 @@ const channelAnswering = (delivery: Delivery) =>
       send: () => Effect.succeed(delivery),
       sendWithApprovals: unused,
       editApprovalMessage: unused,
+      editUndoMessage: unused,
       sendDocument: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,

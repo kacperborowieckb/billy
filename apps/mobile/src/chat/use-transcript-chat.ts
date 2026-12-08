@@ -4,7 +4,6 @@ import type {
   DocumentFrame,
   PageFrame,
   PageRead,
-  TranscriptCursor,
 } from "@repo/contracts/transcript";
 import * as Crypto from "expo-crypto";
 import {
@@ -36,7 +35,6 @@ import {
 } from "./read-marker";
 import type { ReadMarker } from "./read-marker";
 import {
-  answersTyping,
   emptyTranscript,
   followUpRead,
   idleSync,
@@ -64,37 +62,13 @@ import type {
   SyncGate,
   TranscriptState,
 } from "./transcript-state";
-
-const typingShownMillis = 6000;
+import { useTypingSignal } from "./use-typing-signal";
+import { useUndoPresses } from "./use-undo-presses";
 
 const documentWaitMillis = 10_000;
 
 const newClientMessageId = () =>
   clientMessageIdOf(Date.now(), Crypto.getRandomValues(new Uint8Array(10)));
-
-const useTypingSignal = () => {
-  const [isTyping, setIsTyping] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const typingAfter = useRef<TranscriptCursor | undefined>(undefined);
-
-  const show = useCallback((afterCursor: TranscriptCursor | undefined) => {
-    clearTimeout(timer.current);
-    typingAfter.current = afterCursor;
-    setIsTyping(true);
-    timer.current = setTimeout(() => setIsTyping(false), typingShownMillis);
-  }, []);
-
-  const stopWhenAnswered = useCallback((page: PageFrame) => {
-    if (answersTyping(page, typingAfter.current)) {
-      clearTimeout(timer.current);
-      setIsTyping(false);
-    }
-  }, []);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  return { isTyping, show, stopWhenAnswered };
-};
 
 const useReadMarker = (cache: PhoneCache | undefined) => {
   const [marker, setMarker] = useState(() => readMarkerOf(undefined));
@@ -224,6 +198,7 @@ export const useTranscriptChat = (
     for (const press of unstoredPresses(currentPresses.current)) {
       sendPress(press);
     }
+    undo.sendUnstored();
   };
 
   const sendUnstoredTexts = () => {
@@ -320,12 +295,14 @@ export const useTranscriptChat = (
       }
       case "PressStored": {
         updatePresses((shown) => withPressStored(shown, frame.pressId));
+        undo.markStored(frame.pressId);
         break;
       }
       case "PressAnswered": {
         updatePresses((shown) =>
           withPressAnswered(shown, frame.pressId, frame.notice)
         );
+        undo.markAnswered(frame.pressId, frame.notice);
         break;
       }
       case "Pong":
@@ -345,6 +322,8 @@ export const useTranscriptChat = (
   );
 
   const routineProgress = useRoutineProgress(cache, socket.send);
+
+  const undo = useUndoPresses(socket.send, newClientMessageId);
 
   const openChat = useEffectEvent(() => {
     readMarker.update(withChatOpened);
@@ -426,6 +405,8 @@ export const useTranscriptChat = (
     presses,
     sendText,
     pressApproval,
+    undoPresses: undo.presses,
+    pressUndo: undo.press,
     showApprovalDetails,
     readOlder,
     readDocument,

@@ -2,6 +2,10 @@ import { Effect } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import {
+  appChannelName,
+  appConversationId,
+} from "../channels/app/mobile-channel.ts";
 import { Channel } from "../channels/channel.ts";
 import type {
   ApprovalMessage,
@@ -15,6 +19,8 @@ import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
+import { UndoMessages } from "../receipt/undo-messages.ts";
+import { undoOffersOf } from "../receipt/undo-offers-of.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
@@ -77,6 +83,9 @@ export const recordSend = Effect.fnUntraced(function* recordSend<
   return {
     _tag: "Confirmed",
     channelMessageId: delivery.channelMessageId,
+    ...("undoMessages" in delivery && delivery.undoMessages !== undefined
+      ? { undoMessages: delivery.undoMessages }
+      : {}),
   } as const;
 });
 
@@ -146,11 +155,29 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     });
     return { _tag: "Failed", reason: noOwnerConversationReason } as const;
   }
+  const offers = yield* undoOffersOf(event.eventId, receipt);
+  const sentText = messageWithReceipt(text, receipt);
   const delivery = yield* recordSend(
     event,
-    attempt({ ...destination, text: messageWithReceipt(text, receipt) }),
+    attempt({
+      ...destination,
+      text: sentText,
+      ...(offers.length === 0 ? {} : { undoOffers: offers }),
+    }),
     recordConfirmed
   );
+  if (delivery._tag === "Confirmed" && delivery.undoMessages !== undefined) {
+    yield* (yield* UndoMessages).record({
+      eventId: event.eventId,
+      conversationIdOf: (channel) =>
+        channel === appChannelName
+          ? appConversationId
+          : destination.conversationId,
+      messages: delivery.undoMessages,
+      text: sentText,
+      offers,
+    });
+  }
   if (delivery._tag !== "Failed") {
     yield* recordReceiptMetrics(event.eventId, receipt);
   }

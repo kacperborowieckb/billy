@@ -468,7 +468,7 @@ describe(
                 expiresAt: DateTime.add(now, { days: 1 }),
               });
               const { approvalsItem } = yield* transcript
-                .appendBillyApprovals("app", text, [
+                .appendBillyApprovals("app", { text }, [
                   { pendingApprovalId, summary: "Set a Reminder" },
                 ])
                 .pipe(inTranscriptTurn(eventId));

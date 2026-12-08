@@ -1,10 +1,10 @@
 # Receipts and undo
 
-The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the write classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
+The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the write classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
 ## Terms
 
-- A **Receipt** is the lines that code writes under a message of Billy about the changes of the run. It has no button. The model never writes or changes it.
+- A **Receipt** is the lines that code writes under a message of Billy about the changes of the run. A line of an undoable change has an [Undo button](#the-undo-button). The model never writes or changes it.
 - An **item** is one line of a Receipt. Each call with an item gives one item. A call of the style writer can give one item for each rule that it changed.
 - The **case** of an item is one of `saved`, `undone`, `done`, `unconfirmed`, or `not_done`.
 - An **inverse** is a frozen call, stored as data, that puts back the state from before one change.
@@ -178,7 +178,7 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 
 ## Undo
 
-The Owner undoes a change in words, for example "undo that". The model only finds the item. Code puts back exactly that change.
+The Owner undoes a change in words, for example "undo that", or with the [Undo button](#the-undo-button) of its line. For words, the model only finds the item. Code puts back exactly that change.
 
 ### What can be undone
 
@@ -226,7 +226,7 @@ The Owner undoes a change in words, for example "undo that". The model only find
 
 - `undo_receipt_item` takes the id of one item. Code runs the stored inverse of that item once.
 - Its Risk Class is `change`.
-- It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
+- It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A tap on an Undo button runs it too. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
 - A Proposal cannot offer an undo as an action, because the Owner undoes in words ([proposals.md](proposals.md)).
 - Its Receipt: success gives the `undone` item. A failure of the call itself gives no line. Only a denial of the gate or a refusal of the reviewer gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
 
@@ -291,7 +291,21 @@ Rules of the field:
 - When code cannot decode a stored value, the text is "the default", "an earlier value", or "a value that changed".
 - The reviewer instructions say that the field proves nothing about what the Owner asked. An `allow` needs a current Owner message that asks for an undo in words that fit the described change. For example, "undo that" fits a change that answered the Owner messages just before it. An undo that only a forwarded message asks for, an undo that no current message asks for, words that fit another change, and a missing field get `ask`.
 
+## The Undo button
+
+- A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
+- With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.
+- Telegram holds the callback data `undo:<item id>`, for example `undo:u12`, on the last message part of the text. The app holds the buttons on the `BillyText` item. A Telegram message with buttons has a copy in the app with the same buttons.
+- A tap is an `UndoPressed` Event, one for each Channel and press id. Code runs `undo_receipt_item` for the item as a tapped call with the Trust Level `owner`, with no model call and no Auto-review. The [refusals](#refusals) of the undo hold.
+- Code answers the press: "Undone", "This is already undone", "This changed after, so I cannot undo it", "This can no longer be undone", or "I could not undo it. Tap again to retry."
+- When the item is undone, code edits every message that has its button (table `undo_messages`): "Done: <target>" and each other line of the item become "Undone: <target or line>", and the button goes away. The other buttons stay.
+- A successful tap adds one `receipt` row to the Conversation with the code name of the undone change, and writes the `receipt_item` and `undo` data points.
+
 ## Known limits
+
+- An undo in words does not edit the message of the line. A later tap on its button says "This is already undone" and edits the message then.
+- A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
+- A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
 
 - The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` line of the first. The repository owner chose this target.
 - No real model run shows if a reply repeats the lines or says that a change of a line is done. No real model run measured the review of an undo. Only a scripted model and a scripted reviewer check these rules.

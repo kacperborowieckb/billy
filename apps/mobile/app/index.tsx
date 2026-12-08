@@ -223,6 +223,10 @@ const ChatScreen = ({
                   onOpenOwnerProofLink={openLink}
                   onReply={setReplyTarget}
                   onOpenDocument={openDocumentItem}
+                  undo={{
+                    presses: chat.undoPresses,
+                    onUndo: chat.pressUndo,
+                  }}
                 />
               );
             }

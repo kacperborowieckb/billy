@@ -1,10 +1,15 @@
 import { Option, Schema } from "effect";
 
-import type { ApprovalAnswered, OwnerMessage } from "../../event.ts";
+import type {
+  ApprovalAnswered,
+  OwnerMessage,
+  UndoPressed,
+} from "../../event.ts";
 import {
   approvalPressDataOf,
   detailsPressDataOf,
 } from "./approval-keyboard.ts";
+import { undoPressDataOf } from "./undo-keyboard.ts";
 
 const ForwardOriginSchema = Schema.Union([
   Schema.Struct({
@@ -200,6 +205,40 @@ export const detailsPressFrom = (
         pressId: press.id,
         conversationId: String(press.message.chat.id),
         pendingApprovalId,
+      });
+    })
+  );
+
+export interface TelegramUndoPress {
+  readonly senderId: number;
+  readonly pressed: UndoPressed;
+}
+
+export const undoPressFrom = (
+  body: unknown
+): Option.Option<TelegramUndoPress> =>
+  Schema.decodeUnknownOption(TelegramUpdateSchema)(body).pipe(
+    Option.flatMap(({ callback_query: press }) => {
+      const receiptItemId =
+        press?.data === undefined ? undefined : undoPressDataOf(press.data);
+      if (
+        press?.message === undefined ||
+        receiptItemId === undefined ||
+        press.from.is_bot ||
+        press.message.chat.type !== "private"
+      ) {
+        return Option.none();
+      }
+      return Option.some({
+        senderId: press.from.id,
+        pressed: {
+          _tag: "UndoPressed",
+          channel: "telegram",
+          pressId: press.id,
+          conversationId: String(press.message.chat.id),
+          channelMessageId: String(press.message.message_id),
+          receiptItemId,
+        },
       });
     })
   );

@@ -56,6 +56,7 @@ import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
 import { restartOf, restartSection } from "./turn-restart.ts";
 import { mainConversation } from "./turn-session.ts";
 import { repliedToIdsOf, undoItemsSection } from "./undo-items-section.ts";
+import { handleUndoPressed } from "./undo-press.ts";
 
 interface TurnSettings {
   readonly behavior: BehaviorConfig;
@@ -251,6 +252,11 @@ export const takeTurn = (
     const newBurstIsDue = dueChannels.length > 0;
     const events = yield* inbox.pending;
     for (const event of events) {
+      if (event._tag === "UndoPressed") {
+        yield* handleUndoPressed({ behavior, tools }, event).pipe(
+          inChannel(event.channel)
+        );
+      }
       if (event._tag === "ApprovalAnswered") {
         yield* handleApprovalAnswered(
           ownerId,

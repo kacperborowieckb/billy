@@ -20,6 +20,8 @@ const textOf = (event: InboxEvent) =>
       `A Schedule fired. Schedule id: ${scheduleId}. It was due at ${dueAt}.`,
     ApprovalAnswered: ({ pendingApprovalId, answer }) =>
       `The Owner pressed ${answer} on the Approval ${pendingApprovalId}.`,
+    UndoPressed: ({ receiptItemId }) =>
+      `The Owner pressed Undo on the change ${receiptItemId}.`,
   });
 
 export const eventMessage = (event: InboxEvent): ModelMessage => ({

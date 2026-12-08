@@ -5,7 +5,6 @@ import type {
   PageRead,
   RepliedTo,
   SendTextFrame,
-  ShownApproval,
   TranscriptCursor,
   TranscriptItem,
 } from "@repo/contracts/transcript";
@@ -17,6 +16,11 @@ import type {
   ReplyTarget,
 } from "./messages";
 import { isUnreadItem } from "./read-marker.ts";
+import {
+  editedApprovalsOf,
+  editedTextsOf,
+  withTextEdit,
+} from "./transcript-edits.ts";
 
 export interface PendingText {
   readonly clientMessageId: ClientMessageId;
@@ -269,18 +273,14 @@ export const separatorText = (at: Date, now: Date) => {
 
 type ShownItem = Exclude<
   TranscriptItem,
-  { _tag: "BillyReaction" | "BillyApprovals" | "ApprovalsEdited" }
->;
-
-export const editedApprovalsOf = (items: readonly TranscriptItem[]) => {
-  const edited = new Map<string, readonly ShownApproval[]>();
-  for (const item of items) {
-    if (item._tag === "ApprovalsEdited") {
-      edited.set(item.editsItemId, item.approvals);
-    }
+  {
+    _tag:
+      | "BillyReaction"
+      | "BillyApprovals"
+      | "ApprovalsEdited"
+      | "BillyTextEdited";
   }
-  return edited;
-};
+>;
 
 export const earlierMessageText = "Earlier message";
 
@@ -375,6 +375,9 @@ const messageOf = (
     id: item.itemId,
     sender: item._tag === "OwnerText" ? "you" : "billy",
     ...contentOf(item),
+    ...(item._tag === "BillyText" && item.undoButtons !== undefined
+      ? { undoButtons: item.undoButtons }
+      : {}),
     ...(reaction === undefined ? {} : { reaction }),
     ...(replyTarget === undefined ? {} : { replyTarget }),
   };
@@ -388,10 +391,15 @@ export const chatEntriesOf = (
   const entries: ChatEntry[] = [];
   const reactions = reactionsOf(state.items);
   const editedApprovals = editedApprovalsOf(state.items);
+  const editedTexts = editedTextsOf(state.items);
   let previousAt: number | undefined;
   let unreadShown = false;
   for (const item of state.items) {
-    if (item._tag === "BillyReaction" || item._tag === "ApprovalsEdited") {
+    if (
+      item._tag === "BillyReaction" ||
+      item._tag === "ApprovalsEdited" ||
+      item._tag === "BillyTextEdited"
+    ) {
       continue;
     }
     if (!unreadShown && isUnreadItem(item, unreadAfter)) {
@@ -418,7 +426,7 @@ export const chatEntriesOf = (
             approvals: editedApprovals.get(item.itemId) ?? item.approvals,
           }
         : messageOf(
-            item,
+            withTextEdit(item, editedTexts.get(item.itemId)),
             reactions.get(reactionKeyOf(item.channel, item.channelMessageId))
           )
     );

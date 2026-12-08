@@ -162,6 +162,26 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
     return rows.map(toRecorded);
   });
 
+  const openItemsOfCalls = (eventId: string, callIds: readonly string[]) =>
+    database
+      .select()
+      .from(receiptUndos)
+      .where(
+        and(
+          stillUndoable,
+          eq(receiptUndos.eventId, eventId),
+          inArray(receiptUndos.toolCallId, [...callIds])
+        )
+      )
+      .pipe(
+        Effect.map(
+          (rows) =>
+            new Map(
+              rows.map((row) => [row.toolCallId, receiptItemIdOf(row.sequence)])
+            )
+        )
+      );
+
   const find = Effect.fnUntraced(function* find(sequence: number) {
     const [row] = yield* database
       .select()
@@ -183,6 +203,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
     record,
     undoablePage,
     undoableOfReplyTo,
+    openItemsOfCalls,
     find,
     markUndone,
   };

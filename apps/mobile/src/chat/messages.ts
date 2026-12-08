@@ -1,5 +1,8 @@
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
-import type { ShownApproval } from "@repo/contracts/transcript";
+import type {
+  ShownApproval,
+  ShownUndoButton,
+} from "@repo/contracts/transcript";
 
 import type { ServiceName } from "./service-icons";
 
@@ -69,6 +72,7 @@ export interface ChatMessage {
   quote?: MessageQuote;
   reaction?: string;
   replyTarget?: ReplyTarget;
+  undoButtons?: readonly ShownUndoButton[];
 }
 
 export interface TimeSeparator {

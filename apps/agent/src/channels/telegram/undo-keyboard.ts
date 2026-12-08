@@ -1,0 +1,18 @@
+import { undoButtonsOf } from "../undo-offer.ts";
+import type { ShownUndoOffer } from "../undo-offer.ts";
+import type { InlineKeyboard } from "./approval-keyboard.ts";
+
+export const undoCallbackData = (receiptItemId: string) =>
+  `undo:${receiptItemId}`;
+
+const undoPattern = /^undo:(?<id>u\d{1,15})$/u;
+
+export const undoPressDataOf = (data: string) =>
+  undoPattern.exec(data)?.groups?.["id"];
+
+export const undoKeyboardOf = (
+  offers: readonly ShownUndoOffer[]
+): InlineKeyboard =>
+  undoButtonsOf(offers).map(({ receiptItemId, label }) => [
+    { text: label, callback_data: undoCallbackData(receiptItemId) },
+  ]);

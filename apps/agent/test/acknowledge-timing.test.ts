@@ -45,6 +45,7 @@ const withRecordedTyping = <A>(
         ),
       react: () => confirmedAfterFiveIntervals,
       editApprovalMessage: unused,
+      editUndoMessage: unused,
       sendDocument: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,

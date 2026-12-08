@@ -4,6 +4,7 @@ import {
   PressAnsweredFrameSchema,
   PressApprovalFrameSchema,
   PressStoredFrameSchema,
+  PressUndoFrameSchema,
   ShowApprovalDetailsFrameSchema,
 } from "./approval.ts";
 import {
@@ -121,6 +122,7 @@ export const ClientFrameSchema = Schema.Union([
   ReadDocumentFrameSchema,
   PressApprovalFrameSchema,
   ShowApprovalDetailsFrameSchema,
+  PressUndoFrameSchema,
   ReadProgressFrameSchema,
 ]);
 

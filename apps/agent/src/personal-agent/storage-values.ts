@@ -2,6 +2,7 @@ export const eventKinds = [
   "OwnerMessage",
   "ScheduleFired",
   "ApprovalAnswered",
+  "UndoPressed",
 ] as const;
 
 export { approvalAnswers } from "@repo/contracts/approval";

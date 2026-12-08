@@ -47,6 +47,14 @@ export const ShowApprovalDetailsFrameSchema = Schema.TaggedStruct(
 export type ShowApprovalDetailsFrame =
   typeof ShowApprovalDetailsFrameSchema.Type;
 
+export const PressUndoFrameSchema = Schema.TaggedStruct("PressUndo", {
+  pressId: PressIdSchema,
+  itemId: Schema.String,
+  receiptItemId: Schema.String,
+});
+
+export type PressUndoFrame = typeof PressUndoFrameSchema.Type;
+
 export const PressStoredFrameSchema = Schema.TaggedStruct("PressStored", {
   pressId: PressIdSchema,
 });
