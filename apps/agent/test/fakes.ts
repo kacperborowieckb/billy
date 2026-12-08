@@ -883,7 +883,37 @@ export const fakeTranscription = {
   calls: 0,
 };
 
+export const fakeExtraction = {
+  text: "",
+  finishReason: "stop" as "stop" | "length",
+};
+
+export const fakeExtractorModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-extractor-model",
+  doGenerate: () =>
+    Promise.resolve({
+      content: [{ type: "text", text: fakeExtraction.text }],
+      finishReason: {
+        unified: fakeExtraction.finishReason,
+        raw: fakeExtraction.finishReason,
+      },
+      usage: {
+        inputTokens: {
+          total: 1000,
+          noCache: 1000,
+          cacheRead: 0,
+          cacheWrite: 0,
+        },
+        outputTokens: { total: 100, text: 100, reasoning: 0 },
+      },
+      warnings: [],
+    }),
+});
+
 export const resetFakes = () => {
+  Object.assign(fakeExtraction, { text: "", finishReason: "stop" });
+  fakeExtractorModel.doGenerateCalls.length = 0;
   Object.assign(fakeTranscription, { text: "", fails: false, calls: 0 });
   fakeForgetSteps.length = 0;
   fakeFileDeletes.failuresLeft = 0;

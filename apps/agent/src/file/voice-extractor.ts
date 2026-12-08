@@ -1,7 +1,6 @@
-import { Duration, Effect, Layer, Schema } from "effect";
+import { Duration, Effect, Schema } from "effect";
 
 import { ExtractionFailed } from "./extraction-failed.ts";
-import { FileExtractor } from "./file-extractor.ts";
 import type { ExtractionInput } from "./file-extractor.ts";
 
 export const voiceModelId = "@cf/openai/whisper-large-v3-turbo";
@@ -38,7 +37,14 @@ export const voiceCostUsd = (durationSeconds: number) =>
 
 export type Transcribe = (audioBase64: string) => Promise<unknown>;
 
-const transcriptionOf = (
+const usageOf = (durationSeconds: number) => ({
+  inputTokens: undefined,
+  outputTokens: undefined,
+  cachedInputTokens: undefined,
+  costUsd: voiceCostUsd(durationSeconds),
+});
+
+export const transcriptionOf = (
   transcribe: Transcribe,
   { bytes, durationSeconds }: ExtractionInput
 ) => {
@@ -48,24 +54,20 @@ const transcriptionOf = (
     Effect.timeout(transcriptionTimeout),
     Effect.map(({ text, transcription_info: info }) => ({
       text: text.trim(),
+      reachedOutputLimit: false,
       modelId: voiceModelId,
-      costUsd: voiceCostUsd(info?.duration ?? billedSeconds),
+      usage: usageOf(info?.duration ?? billedSeconds),
     })),
     Effect.mapError(
       (cause) =>
         new ExtractionFailed({
           modelId: voiceModelId,
-          costUsd: voiceCostUsd(billedSeconds),
+          usage: usageOf(billedSeconds),
           cause,
         })
     )
   );
 };
-
-export const voiceExtractorLayer = (transcribe: Transcribe) =>
-  Layer.succeed(FileExtractor, {
-    extract: (input) => transcriptionOf(transcribe, input),
-  });
 
 export const workersAiTranscribe =
   (ai: () => Ai): Transcribe =>

@@ -5,6 +5,7 @@ import type {
   OwnerMessage,
   UndoPressed,
 } from "../../event.ts";
+import type { FileKind } from "../../file/file.ts";
 import {
   approvalPressDataOf,
   detailsPressDataOf,
@@ -69,6 +70,19 @@ const TelegramRecordingSchema = Schema.Struct({
   file_size: Schema.optionalKey(Schema.Int),
 });
 
+const TelegramPhotoSizeSchema = Schema.Struct({
+  file_id: Schema.String,
+  width: Schema.Int,
+  height: Schema.Int,
+  file_size: Schema.optionalKey(Schema.Int),
+});
+
+const TelegramDocumentSchema = Schema.Struct({
+  file_id: Schema.String,
+  mime_type: Schema.optionalKey(Schema.String),
+  file_size: Schema.optionalKey(Schema.Int),
+});
+
 const TelegramUpdateSchema = Schema.Struct({
   update_id: Schema.Int,
   message: Schema.optionalKey(
@@ -83,6 +97,8 @@ const TelegramUpdateSchema = Schema.Struct({
       caption: Schema.optionalKey(Schema.String),
       voice: Schema.optionalKey(TelegramRecordingSchema),
       audio: Schema.optionalKey(TelegramRecordingSchema),
+      photo: Schema.optionalKey(Schema.Array(TelegramPhotoSizeSchema)),
+      document: Schema.optionalKey(TelegramDocumentSchema),
       forward_origin: Schema.optionalKey(ForwardOriginSchema),
       reply_to_message: Schema.optionalKey(
         Schema.Struct({ message_id: Schema.Int })
@@ -166,7 +182,9 @@ export const textMessageFrom = (
     )
   );
 
-export interface TelegramAttachment {
+export interface DownloadableAttachment {
+  readonly _tag: "Downloadable";
+  readonly kind: FileKind;
   readonly telegramFileId: string;
   readonly byteSize: number | undefined;
   readonly mediaType: string;
@@ -175,31 +193,92 @@ export interface TelegramAttachment {
   readonly ownerRecorded: boolean;
 }
 
+export type TelegramAttachment =
+  | DownloadableAttachment
+  | { readonly _tag: "Unsupported" };
+
 export interface TelegramFileMessage extends TelegramTextMessage {
   readonly attachment: TelegramAttachment;
 }
 
 const minuteOf = (sentAt: string) => sentAt.slice(0, 16).replace("T", " ");
 
-const attachmentOf = (
+const nameOf = (label: string, sentAt: string) =>
+  `${label} ${minuteOf(sentAt)} UTC`;
+
+const recordingAttachmentOf = (
   { voice, audio }: TelegramMessage,
   sentAt: string
-): TelegramAttachment | undefined => {
+): DownloadableAttachment | undefined => {
   const recording = voice ?? audio;
   if (recording === undefined) {
     return;
   }
   const ownerRecorded = voice !== undefined;
   return {
+    _tag: "Downloadable",
+    kind: "voice",
     telegramFileId: recording.file_id,
     byteSize: recording.file_size,
     mediaType:
       recording.mime_type ?? (ownerRecorded ? "audio/ogg" : "audio/mpeg"),
-    name: `${ownerRecorded ? "Voice message" : "Audio file"} ${minuteOf(sentAt)} UTC`,
+    name: nameOf(ownerRecorded ? "Voice message" : "Audio file", sentAt),
     durationSeconds: recording.duration,
     ownerRecorded,
   };
 };
+
+const photoAttachmentOf = (
+  { photo = [] }: TelegramMessage,
+  sentAt: string
+): DownloadableAttachment | undefined => {
+  const [largest] = photo.toSorted(
+    (left, right) => right.width * right.height - left.width * left.height
+  );
+  return largest === undefined
+    ? undefined
+    : {
+        _tag: "Downloadable",
+        kind: "photo",
+        telegramFileId: largest.file_id,
+        byteSize: largest.file_size,
+        mediaType: "image/jpeg",
+        name: nameOf("Photo", sentAt),
+        durationSeconds: undefined,
+        ownerRecorded: false,
+      };
+};
+
+const pdfMediaType = "application/pdf";
+
+const documentAttachmentOf = (
+  { document }: TelegramMessage,
+  sentAt: string
+): TelegramAttachment | undefined => {
+  if (document === undefined) {
+    return;
+  }
+  return document.mime_type === pdfMediaType
+    ? {
+        _tag: "Downloadable",
+        kind: "pdf",
+        telegramFileId: document.file_id,
+        byteSize: document.file_size,
+        mediaType: pdfMediaType,
+        name: nameOf("PDF", sentAt),
+        durationSeconds: undefined,
+        ownerRecorded: false,
+      }
+    : { _tag: "Unsupported" };
+};
+
+const attachmentOf = (
+  message: TelegramMessage,
+  sentAt: string
+): TelegramAttachment | undefined =>
+  recordingAttachmentOf(message, sentAt) ??
+  photoAttachmentOf(message, sentAt) ??
+  documentAttachmentOf(message, sentAt);
 
 export const fileMessageFrom = (
   body: unknown

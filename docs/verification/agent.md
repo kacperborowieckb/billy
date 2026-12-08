@@ -59,9 +59,10 @@
 
 ## Files
 
-File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The File store, its Forget, and Telegram recordings are built.
+File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The File store, its Forget, and the Telegram intake of recordings, photos, and PDFs are built.
 
 - `test/file-intake.test.ts` proves a recording through the Edge, the Durable Object, the scripted model, a fake transcription, and a stubbed Bot API: an Owner voice message is Owner words with a Usage row, a forwarded voice message and an audio file are Untrusted Content, a change and a send to a former Source Connection wait for a tap, a tapped Note joins the File copies, the limits and the Owner Cost Limit give their sentence, and a repeated delivery makes one File.
+- `test/file-documents.test.ts` proves a photo and a PDF the same way, with a recorded extractor model: store, extract, answer, token Usage, no tools in the extraction call, an injection in a PDF changes nothing without a tap (with and without a caption), the Batch card keeps the File text mark, no Routine entry is `confirmed`, the 30 page limit, an unreadable PDF, the output limit, and another document type.
 - `test/unit/telegram-file-message.test.ts` and `test/unit/file-limits.test.ts` prove the update parsing and the limits.
 - No test calls the real Whisper model or the real Bot API.
 
@@ -75,9 +76,7 @@ File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The
 
 Each later ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
 
-- Trust: with a recorded extractor and a recorded model, an extract that holds an instruction makes the run `untrusted`, each change waits for a tap, and no Routine entry is `confirmed`. A forwarded voice message is `untrusted`.
-- Limits and cost: table tests for size, pages, and duration, and a test at the Owner Cost Limit.
-- Channels: Telegram update parsing for `photo`, `document`, `voice`, `audio`, and `caption`, and the Channel contract suite for the app upload.
+- Channels: the Channel contract suite for the app upload.
 - Control CLI proof: send a PDF and a voice message, then ask about the PDF later.
 
 ## Storage manifest

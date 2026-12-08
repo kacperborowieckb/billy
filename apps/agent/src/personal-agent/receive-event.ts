@@ -10,11 +10,16 @@ import { Inbox } from "./inbox.ts";
 import { cancelQueuedSendOfPress } from "./outbox-sender.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
-const textlessMessageLabel = "(recording)";
+interface FileEventIdentity {
+  readonly eventId: string;
+  readonly textlessLabel: string;
+}
+
+const refusedFileLabel = "(file)";
 
 export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   event: Event,
-  givenEventId?: string
+  file?: FileEventIdentity
 ) {
   const { database } = yield* AgentStorage;
   const inbox = yield* Inbox;
@@ -25,14 +30,17 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
 
   const storedOwnerMessage = yield* database.transaction(() =>
     Effect.gen(function* storeAndConnect() {
-      const eventId = yield* inbox.storeEvent(event, givenEventId);
+      const eventId = yield* inbox.storeEvent(event, file?.eventId);
       if (event._tag !== "OwnerMessage" || Option.isNone(eventId)) {
         return false;
       }
       yield* ownerConversation.remember(event);
       yield* proactiveMessages.connect(eventId.value);
       yield* transcript.appendOwnerText(
-        { ...event, text: event.text || textlessMessageLabel },
+        {
+          ...event,
+          text: event.text || (file?.textlessLabel ?? refusedFileLabel),
+        },
         eventId.value
       );
       return true;

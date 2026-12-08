@@ -7,10 +7,8 @@ import {
   liveChannels,
 } from "../channels/live-channels.ts";
 import { HttpUrl, NonEmpty } from "../config-values.ts";
-import {
-  voiceExtractorLayer,
-  workersAiTranscribe,
-} from "../file/voice-extractor.ts";
+import { FileExtractor } from "../file/file-extractor.ts";
+import { workersAiTranscribe } from "../file/voice-extractor.ts";
 import { mcpHubClient } from "../mcp/mcp-hub-client.ts";
 import {
   aiGatewayModelProvider,
@@ -60,23 +58,22 @@ export const decodeTurnEnv = (env: Env) =>
     )
   );
 
-export const liveModelGateway = (config: TurnEnv, ownerId: OwnerId) =>
-  ModelGateway.layer.pipe(
-    Layer.provide(
-      aiGatewayModelProvider(
-        {
-          url: config.AI_GATEWAY_URL,
-          gatewayId: config.AI_GATEWAY_ID,
-          routes: config.MODEL_ROUTES,
-        },
-        {
-          token: config.AI_GATEWAY_TOKEN,
-          billing: config.MODEL_BILLING,
-        },
-        ownerId
-      )
-    )
+const liveModelProvider = (config: TurnEnv, ownerId: OwnerId) =>
+  aiGatewayModelProvider(
+    {
+      url: config.AI_GATEWAY_URL,
+      gatewayId: config.AI_GATEWAY_ID,
+      routes: config.MODEL_ROUTES,
+    },
+    {
+      token: config.AI_GATEWAY_TOKEN,
+      billing: config.MODEL_BILLING,
+    },
+    ownerId
   );
+
+export const liveModelGateway = (config: TurnEnv, ownerId: OwnerId) =>
+  ModelGateway.layer.pipe(Layer.provide(liveModelProvider(config, ownerId)));
 
 export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.unwrap(
@@ -93,7 +90,9 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           Layer.provideMerge(liveModelGateway(config, ownerId))
         ),
         mcpHubClient(env.MCP_HUB, ownerId),
-        voiceExtractorLayer(workersAiTranscribe(() => env.AI)),
+        FileExtractor.layer(workersAiTranscribe(() => env.AI)).pipe(
+          Layer.provide(liveModelProvider(config, ownerId))
+        ),
         bindingWebSearch(env.AI, {
           gatewayId: config.AI_GATEWAY_ID,
           provider: config.WEB_SEARCH_PROVIDER,

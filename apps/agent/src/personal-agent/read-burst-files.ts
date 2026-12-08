@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { Extraction } from "../file/file-extractor.ts";
-import { isTooLongToRead } from "../file/file-limits.ts";
+import { isTooLongToRead, lacksPageCount } from "../file/file-limits.ts";
 import { Files } from "../file/files.ts";
 import type { FileExtract } from "../file/files.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
@@ -16,18 +16,20 @@ import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
 
 const recordUsage = Effect.fnUntraced(function* recordUsage(
   eventId: string,
-  { modelId, costUsd }: Pick<Extraction, "modelId" | "costUsd">
+  { modelId, usage }: Pick<Extraction, "modelId" | "usage">
 ) {
-  const usage = yield* UsageLedger;
-  yield* usage.record({ task: "file_extract", eventId }, modelId, {
-    inputTokens: undefined,
-    outputTokens: undefined,
-    cachedInputTokens: undefined,
-    costUsd,
-  });
+  const ledger = yield* UsageLedger;
+  yield* ledger.record({ task: "file_extract", eventId }, modelId, usage);
 });
 
 const failed: FileExtract = { state: "failed" };
+
+const extractOf = ({ text, reachedOutputLimit }: Extraction): FileExtract => {
+  if (reachedOutputLimit) {
+    return { state: "too_large" };
+  }
+  return text === "" ? failed : { state: "done", text };
+};
 
 const extractionOf = Effect.fnUntraced(function* extractionOf(
   eventId: string,
@@ -39,8 +41,11 @@ const extractionOf = Effect.fnUntraced(function* extractionOf(
   if (file === undefined || file.extractState !== "pending") {
     return Option.none<FileExtract>();
   }
-  if (isTooLongToRead(file.durationSeconds)) {
+  if (isTooLongToRead(file)) {
     return Option.some<FileExtract>({ state: "too_large" });
+  }
+  if (lacksPageCount(file)) {
+    return Option.some(failed);
   }
   if ((yield* reachedCostLimit(behavior)) !== undefined) {
     return Option.none<FileExtract>();
@@ -51,15 +56,14 @@ const extractionOf = Effect.fnUntraced(function* extractionOf(
   }
   return yield* extractor
     .extract({
+      kind: file.kind,
       bytes: bytes.value,
       mediaType: file.mediaType,
       durationSeconds: file.durationSeconds,
     })
     .pipe(
       Effect.tap((extraction) => recordUsage(eventId, extraction)),
-      Effect.map(({ text }) =>
-        Option.some<FileExtract>(text === "" ? failed : { state: "done", text })
-      ),
+      Effect.map((extraction) => Option.some(extractOf(extraction))),
       Effect.catchTag("ExtractionFailed", (error) =>
         recordUsage(eventId, error).pipe(
           Effect.andThen(Effect.logWarning("A File was not read", error)),
