@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { riskClasses } from "../approval/risk-class.ts";
+import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
 import {
   OnboardingOutcomeSchema,
@@ -263,6 +264,11 @@ export const JournalRecordSchema = Schema.TaggedUnion({
   ApprovalExpired: {
     eventId: IdText,
     pendingApprovalId: IdText,
+  },
+  ApprovalReminded: {
+    eventId: IdText,
+    pendingApprovalId: IdText,
+    channel: ChannelNameSchema,
   },
   ApprovalWithdrawn: {
     eventId: IdText,

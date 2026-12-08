@@ -10,6 +10,7 @@ import { expiredApprovalsRule } from "../src/personal-agent/expired-approvals-se
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -226,11 +227,17 @@ const failBrief = async (ownerId: string, breakIt: () => void) => {
   });
 };
 
-const entryOf = (approval: ApprovalRow, expiresAt: string) =>
-  `- ${approval.pending_approval_id}: ${approval.tool_name}, expired ${localTimeOf(
+const lineOf = (approval: ApprovalRow, callText: string, expiresAt: string) =>
+  `- ${approval.pending_approval_id}: ${callText}, expired ${localTimeOf(
     DateTime.makeUnsafe(expiresAt),
     DateTime.zoneMakeNamedUnsafe(timeZone)
   )}`;
+
+const entryOf = (approval: ApprovalRow, expiresAt: string) =>
+  lineOf(approval, approval.tool_name ?? "", expiresAt);
+
+const proposalEntryOf = (approval: ApprovalRow, expiresAt: string) =>
+  lineOf(approval, `your Proposal with ${updateProfileToolName}`, expiresAt);
 
 useFakeClock();
 
@@ -240,7 +247,7 @@ beforeEach(() => {
 });
 
 describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
-  it("lists each unanswered gate Approval in one Brief only, and no expired Proposal or Server Question", async () => {
+  it("lists each unanswered card in one Brief only, also an expired Proposal and a Server Question", async () => {
     const ownerId = await ownerWithBrief(9801);
     const owner = { ownerId, telegramUserId: 9801 };
     const asked = await askInTurn(owner, archivePage);
@@ -288,11 +295,11 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
       [
         expiredApprovalsRule,
         entryOf(asked, expiresAt),
+        proposalEntryOf(proposal, expiresAt),
+        entryOf(question, expiresAt),
         entryOf(untrusted, expiresAt),
       ].join("\n")
     );
-    expect(first).not.toContain(proposal.pending_approval_id);
-    expect(first).not.toContain(question.pending_approval_id);
     expect(first).not.toContain("Call Ana about dinner");
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(briefReply);
 

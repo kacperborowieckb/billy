@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 
 import { approvalRequestOf } from "../approval/approval-request.ts";
+import { checkInToolCallIdOf } from "../approval/check-in-card.ts";
 import {
   draftApprovalOf,
   PendingApprovals,
@@ -140,7 +141,7 @@ const checkInDraftOf = Effect.fnUntraced(function* checkInDraftOf(
   checkIn: DueCheckIn
 ) {
   const pendingApprovals = yield* PendingApprovals;
-  const toolCallId = `${event.eventId}:check-in:${checkIn.scheduleId}`;
+  const toolCallId = checkInToolCallIdOf(event.eventId, checkIn.scheduleId);
   const earlier = (yield* pendingApprovals.forTurn(event.eventId)).find(
     (approval) =>
       approval.state === "draft" && approval.toolCallId === toolCallId

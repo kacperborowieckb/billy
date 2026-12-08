@@ -178,10 +178,14 @@ beforeEach(() => {
 });
 
 describe("Pending Approvals expire", { timeout: 40_000 }, () => {
-  it("arms the alarm at the expiry instant and expires the Pending Approval there with no model call, also after a reset", async () => {
+  it("arms the alarm at the reminder instant and expires the Pending Approval there with no model call, also after a reset", async () => {
     const { ownerId, id, turnEventId, expiresAt, messageId } =
       await askForScheduledTask(7301);
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(expiresAt)]);
+    const [asked] = await pendingApprovalsOf(ownerId);
+    expect(await alarmsOf(ownerId)).toEqual([
+      epochSecondsOf(String(asked?.remind_at)),
+    ]);
+    expect(asked?.expires_at).toBe(expiresAt);
     const modelCalls = fakeModel.doGenerateCalls.length;
     const traces = await countOf(ownerId, "turn_traces");
 
@@ -252,7 +256,7 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     expect(batch?.kind).toBe("batch");
     expect(lifetimeOf(batch)).toBe(fakeToolApprovalExpiryMillis);
     expect(await alarmsOf(ownerId)).toEqual([
-      epochSecondsOf(batch?.expires_at ?? ""),
+      epochSecondsOf(String(batch?.remind_at)),
     ]);
 
     await makeDue(ownerId, batch?.pending_approval_id ?? "");

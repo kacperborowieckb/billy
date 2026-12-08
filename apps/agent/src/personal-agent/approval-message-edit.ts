@@ -3,7 +3,11 @@ import { Data, DateTime, Duration, Effect, Option, Schedule } from "effect";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import { approvalRequestOf } from "../approval/approval-request.ts";
 import { shownStatusOf } from "../approval/approval-status.ts";
-import { channelsShowing, messageIdIn } from "../approval/pending-approval.ts";
+import {
+  channelsShowing,
+  messageIdIn,
+  reminderMessagesOf,
+} from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import {
   draftApprovalOf,
@@ -62,14 +66,14 @@ export interface PressedChat {
 }
 
 const shownApprovalsOf = Effect.fnUntraced(function* shownApprovalsOf(
-  channel: ChannelName,
+  messageIdOf: (row: PendingApproval) => string | undefined,
   turnApprovals: readonly PendingApproval[],
   now: DateTime.Utc
 ) {
   const actionRuns = yield* ProposalActionRuns;
   const shown: ShownApproval[] = [];
   for (const row of turnApprovals) {
-    const channelMessageId = messageIdIn(channel, row);
+    const channelMessageId = messageIdOf(row);
     if (channelMessageId === undefined) {
       continue;
     }
@@ -113,6 +117,7 @@ interface ShownMessage {
   readonly conversationId: string;
   readonly channelMessageId: string;
   readonly approval: PendingApproval;
+  readonly isReminder: boolean;
 }
 
 const editShownMessage = Effect.fnUntraced(function* editShownMessage({
@@ -120,6 +125,7 @@ const editShownMessage = Effect.fnUntraced(function* editShownMessage({
   conversationId,
   channelMessageId,
   approval,
+  isReminder,
 }: ShownMessage) {
   const pendingApprovals = yield* PendingApprovals;
   const channels = yield* Channels;
@@ -130,7 +136,14 @@ const editShownMessage = Effect.fnUntraced(function* editShownMessage({
       conversationId,
       channelMessageId,
       turnApprovals: yield* shownApprovalsOf(
-        channel,
+        (row) => {
+          if (!isReminder) {
+            return messageIdIn(channel, row);
+          }
+          return row.pendingApprovalId === approval.pendingApprovalId
+            ? channelMessageId
+            : undefined;
+        },
         turnApprovals,
         yield* DateTime.now
       ),
@@ -146,6 +159,19 @@ const editShownMessage = Effect.fnUntraced(function* editShownMessage({
   }
 });
 
+const shownMessagesOf = (approval: PendingApproval) => [
+  ...channelsShowing(approval).flatMap((channel) => {
+    const channelMessageId = messageIdIn(channel, approval);
+    return channelMessageId === undefined
+      ? []
+      : [{ channel, channelMessageId, isReminder: false }];
+  }),
+  ...reminderMessagesOf(approval).map((message) => ({
+    ...message,
+    isReminder: true,
+  })),
+];
+
 export const editApprovalMessage = Effect.fnUntraced(
   function* editApprovalMessage(
     pendingApprovalId: string,
@@ -153,11 +179,11 @@ export const editApprovalMessage = Effect.fnUntraced(
   ) {
     const pendingApprovals = yield* PendingApprovals;
     const found = yield* pendingApprovals.byId(pendingApprovalId);
-    const channels = Option.match(found, {
+    const messages = Option.match(found, {
       onNone: () => [],
-      onSome: channelsShowing,
+      onSome: shownMessagesOf,
     });
-    if (Option.isNone(found) || channels.length === 0) {
+    if (Option.isNone(found) || messages.length === 0) {
       yield* approvalPathLog({
         pendingApprovalId,
         step: "message_has_nothing_to_edit",
@@ -165,14 +191,13 @@ export const editApprovalMessage = Effect.fnUntraced(
       return;
     }
     const approval = found.value;
-    for (const channel of channels) {
-      const channelMessageId = messageIdIn(channel, approval);
+    for (const { channel, channelMessageId, isReminder } of messages) {
       const conversationId = yield* conversationIdOf(
         channel,
         approval.turnEventId,
         pressed
       );
-      if (channelMessageId === undefined || Option.isNone(conversationId)) {
+      if (Option.isNone(conversationId)) {
         yield* Effect.logWarning("The Approval message has no chat", {
           pendingApprovalId,
           channel,
@@ -184,6 +209,7 @@ export const editApprovalMessage = Effect.fnUntraced(
         conversationId: conversationId.value,
         channelMessageId,
         approval,
+        isReminder,
       });
     }
   }

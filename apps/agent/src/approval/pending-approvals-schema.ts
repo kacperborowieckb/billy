@@ -49,6 +49,8 @@ export const pendingApprovals = sqliteTable(
       .default(defaultPrimaryChannel),
     channelMessageId: text("channel_message_id"),
     copyMessageIds: text("copy_message_ids"),
+    remindAt: text("remind_at"),
+    reminderMessageIds: text("reminder_message_ids"),
     answeredChannel: text("answered_channel").$type<ChannelName>(),
     result: text("result"),
     reviewerReason: text("reviewer_reason"),
@@ -72,6 +74,7 @@ export const pendingApprovals = sqliteTable(
     uniqueIndex("pending_approvals_position").on(table.position),
     index("pending_approvals_turn").on(table.turnEventId, table.state),
     index("pending_approvals_state_expiry").on(table.state, table.expiresAt),
+    index("pending_approvals_state_reminder").on(table.state, table.remindAt),
     check(
       "pending_approvals_state_check",
       valueIn(table.state, pendingApprovalStates)

@@ -11,6 +11,7 @@ import {
 import { DateTime, Effect, Option } from "effect";
 
 import { earliestApprovalExpiryAt } from "../approval/approval-expiry.ts";
+import { earliestReminderAt } from "../approval/approval-reminder.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents, schedules } from "../personal-agent/storage-schema.ts";
@@ -159,9 +160,10 @@ export const makeScheduleQueries = Effect.fnUntraced(
       earliestUnfiredDueAt,
       earliestOutcomeAlarmAt,
       earliestApprovalExpiryAt(database),
+      earliestReminderAt(database),
     ]).pipe(
-      Effect.map(([dueAt, outcomeAt, expiryAt]) =>
-        earlierOf(earlierOf(dueAt, outcomeAt), expiryAt)
+      Effect.map(([dueAt, outcomeAt, expiryAt, reminderAt]) =>
+        earlierOf(earlierOf(dueAt, outcomeAt), earlierOf(expiryAt, reminderAt))
       )
     );
 
