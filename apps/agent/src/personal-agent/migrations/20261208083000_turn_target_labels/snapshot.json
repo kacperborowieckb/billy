@@ -2,7 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "9fffeb9b-0e26-4658-8898-8a9107e4c11c",
-  "prevIds": ["187ce5d1-1bcd-4234-a618-08560e2a2dfd"],
+  "prevIds": ["d48f78cf-315c-4404-9d85-6f1b08df0c9f"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -70,10 +70,6 @@
     },
     {
       "name": "turn_stored_inputs",
-      "entityType": "tables"
-    },
-    {
-      "name": "turn_target_labels",
       "entityType": "tables"
     },
     {
@@ -1375,36 +1371,6 @@
       "entityType": "columns"
     },
     {
-      "table": "turn_target_labels",
-      "name": "event_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "turn_target_labels",
-      "name": "tool_call_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "turn_target_labels",
-      "name": "label",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "turn_unallowed_changes",
       "name": "sequence",
       "type": "integer",
@@ -1947,6 +1913,26 @@
     {
       "table": "pending_approvals",
       "name": "channel_message_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_approvals",
+      "name": "copy_message_ids",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_approvals",
+      "name": "answered_channel",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -3806,13 +3792,6 @@
       "entityType": "pks"
     },
     {
-      "table": "turn_target_labels",
-      "name": "turn_target_labels_pk",
-      "columns": ["event_id", "tool_call_id"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "schedule_open_loops",
       "name": "schedule_open_loops_pk",
       "columns": ["schedule_id", "note_id"],
@@ -4515,6 +4494,47 @@
       "name": "coaching_signals_state_check",
       "value": "\"state\" IN ('new', 'sent', 'applied', 'rejected', 'ignored')",
       "entityType": "checks"
+    },
+    {
+      "name": "turn_target_labels",
+      "entityType": "tables"
+    },
+    {
+      "table": "turn_target_labels",
+      "name": "event_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "turn_target_labels",
+      "name": "tool_call_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "turn_target_labels",
+      "name": "label",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "turn_target_labels",
+      "name": "turn_target_labels_pk",
+      "columns": ["event_id", "tool_call_id"],
+      "nameExplicit": false,
+      "entityType": "pks"
     }
   ],
   "renames": []
