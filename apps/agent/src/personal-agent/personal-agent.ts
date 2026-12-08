@@ -11,8 +11,10 @@ import type {
   CostLimitWindow,
   LimitSetting,
 } from "../cost-limit/cost-limit-setting.ts";
-import { ownerCostLimitStatus } from "../cost-limit/cost-limit-status.ts";
-import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
+import {
+  ownerCostLimitStatus,
+  setOwnerCostLimit,
+} from "../cost-limit/cost-limit-status.ts";
 import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
@@ -41,10 +43,7 @@ import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import type { Redactor } from "../tracing/redactor.ts";
-import {
-  retentionRetryAfterFailure,
-  runTraceRetentionWhenDue,
-} from "../tracing/trace-retention.ts";
+import { retryNotBeforeAfterRetention } from "../tracing/trace-retention.ts";
 import { workerLogs } from "../tracing/worker-logs.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
 import { showTypingOnce } from "./acknowledge.ts";
@@ -66,6 +65,8 @@ import { fireDueSchedulesThen } from "./due-schedule-events.ts";
 import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import { Inbox } from "./inbox.ts";
+import { showPickedLines } from "./line-selection-press.ts";
+import type { LineSelectionPress } from "./line-selection-press.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
@@ -232,6 +233,15 @@ export class PersonalAgent extends Agent<Env> {
     return "stored";
   }
 
+  async showLineSelection(press: LineSelectionPress): Promise<void> {
+    await this.runtime.runPromise(
+      showPickedLines(press).pipe(
+        inChannel(press.channel),
+        this.withTurnServices
+      )
+    );
+  }
+
   async showApprovalDetails(press: ApprovalDetailsPress): Promise<void> {
     await this.runtime.runPromise(
       showApprovalDetails(press).pipe(
@@ -291,13 +301,8 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async setCostLimit(window: CostLimitWindow, setting: LimitSetting | null) {
-    const { behavior } = this;
     return await this.runtime.runPromise(
-      Effect.gen(function* setCostLimitEffect() {
-        const limits = yield* OwnerCostLimits;
-        yield* limits.set(window, setting ?? undefined);
-        return yield* ownerCostLimitStatus(behavior);
-      })
+      setOwnerCostLimit(this.behavior, window, setting)
     );
   }
 
@@ -307,19 +312,10 @@ export class PersonalAgent extends Agent<Env> {
 
   async fireDueSchedules(): Promise<void> {
     await this.runtime.runPromise(
-      runTraceRetentionWhenDue({
+      retryNotBeforeAfterRetention({
         days: this.behavior.traceRetentionDays,
         retryNotBefore: this.traceRetentionRetryNotBefore,
       }).pipe(
-        Effect.map((run) =>
-          run === "Ran" ? Option.none() : this.traceRetentionRetryNotBefore
-        ),
-        Effect.catchCause((cause) =>
-          Effect.logError("The Trace retention step failed", cause).pipe(
-            Effect.andThen(retentionRetryAfterFailure),
-            Effect.map(Option.some)
-          )
-        ),
         Effect.flatMap((retryNotBefore) =>
           Effect.sync(() => {
             this.traceRetentionRetryNotBefore = retryNotBefore;

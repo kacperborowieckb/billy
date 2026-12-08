@@ -6,6 +6,7 @@ import {
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
 import { quoted, shortenedTo } from "./approval-summary.ts";
+import { selectedLineCountOf } from "./line-selection.ts";
 import {
   isBatch,
   isChoiceProposal,
@@ -21,6 +22,8 @@ import {
   batchIdentitiesOf,
   proposalSummaryOf,
   batchSummaryLinesOf,
+  callsOfBatch,
+  maxCallsPerBatch,
   toolNamesOfOffer,
 } from "./proposal.ts";
 import type { ProposalRun } from "./proposal.ts";
@@ -90,8 +93,14 @@ const maxAnswerPlaceLength = Math.max(
   ...Object.values(answerPlaces).map(({ length }) => length)
 );
 
+const selectedOfTotalText = (selected: number, total: number) =>
+  ` ${selected} of ${total}`;
+
 export const maxStatusLength =
-  failedStatusPrefix.length + maxAnswerPlaceLength + maxFailureReasonLength;
+  failedStatusPrefix.length +
+  selectedOfTotalText(maxCallsPerBatch, maxCallsPerBatch).length +
+  maxAnswerPlaceLength +
+  maxFailureReasonLength;
 
 export const maxServerQuestionStatusLength =
   maxAnsweredPrefixLength +
@@ -119,6 +128,20 @@ const answerVerbPattern = /^(?:Approved|Rejected)/u;
 
 const placedStatusOf = (approval: AnswerPlaceSubject, status: string) =>
   status.replace(answerVerbPattern, `$&${answerPlaceOf(approval)}`);
+
+const selectionStatusOf = (batch: Batch, status: string) => {
+  const total = callsOfBatch(batch.proposal).length;
+  const selected =
+    batch.lineSelection === null
+      ? total
+      : selectedLineCountOf(batch.lineSelection, total);
+  return selected === total
+    ? status
+    : status.replace(
+        answerVerbPattern,
+        `$&${selectedOfTotalText(selected, total)}`
+      );
+};
 
 const statusOfState: Readonly<
   Record<Exclude<PendingApproval["state"], "failed">, string | undefined>
@@ -216,7 +239,11 @@ export const statusOfApproval = (approval: PendingApproval) => {
     approval.state === "failed"
       ? failedStatus(approval.result ?? "no reason")
       : statusOfState[approval.state];
-  return status === undefined ? undefined : placedStatusOf(approval, status);
+  if (status === undefined) {
+    return;
+  }
+  const placed = placedStatusOf(approval, status);
+  return isBatch(approval) ? selectionStatusOf(approval, placed) : placed;
 };
 
 const lowerFirst = (text: string) =>

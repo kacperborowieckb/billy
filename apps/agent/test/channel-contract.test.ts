@@ -217,6 +217,30 @@ const channelContract: ChannelContract = {
       'Set it\n\nUndone: Reminder "Pay Ana", Thu 09:00'
     );
   },
+  showLineSelection: async (subject) => {
+    const sent = await sentApprovalMessage(subject, [
+      { ...plainApproval, isBatch: true, lineCount: 3 },
+    ]);
+    const shownIn =
+      sent._tag === "Confirmed"
+        ? (sent.approvalMessages[0]?.channelMessageId ?? "")
+        : "";
+
+    const delivery = await subject.use((channel) =>
+      channel.showLineSelection({
+        conversationId: subject.conversationId,
+        channelMessageId: shownIn,
+        pendingApprovalId,
+        lineCount: 3,
+        lineSelection: 5,
+      })
+    );
+
+    expect(confirmedIdOf(delivery)).toBe(shownIn);
+    expect(await subject.ownerSees.buttonLabels(shownIn)).toEqual(
+      subject.name === "telegram" ? ["✓ 1", "2", "✓ 3", "Run 2", "Back"] : []
+    );
+  },
   sendDocument: async (subject) => {
     const document = {
       filename: "approval-1.txt",

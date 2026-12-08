@@ -3,6 +3,7 @@ import { shownServerQuestionOf } from "../mcp/mcp-server-question-text.ts";
 import { shownSummaryOf } from "./approval-summary.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
 import {
+  callsOfBatch,
   isQuickOffer,
   shownBatchLinesOf,
   shownProposalLinesOf,
@@ -27,6 +28,7 @@ export const approvalRequestOf = (
       pendingApprovalId: draft.pendingApprovalId,
       summary: shownBatchLinesOf(draft.batch, run),
       isBatch: true,
+      lineCount: callsOfBatch(draft.batch).length,
     };
   }
   const { pendingApprovalId, reviewerReason } = draft;

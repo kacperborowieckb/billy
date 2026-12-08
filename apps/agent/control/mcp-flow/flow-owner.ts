@@ -68,7 +68,7 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
       });
     }),
     press: Effect.fnUntraced(function* press(
-      message: FakeTelegramMessage,
+      message: Pick<FakeTelegramMessage, "buttons" | "messageId">,
       label: string
     ) {
       const button = message.buttons?.find(({ text }) => text.includes(label));
@@ -98,6 +98,14 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
           seen.push(text);
           return Console.log(`Billy edits the message: ${text}`);
         })
+      ),
+    nextKeyboard: (step: string) =>
+      within(step, fakes.nextKeyboard).pipe(
+        Effect.tap(({ buttons }) =>
+          Console.log(
+            `Billy changes the buttons: ${buttons.map(({ text }) => `[${text}]`).join(" ")}`
+          )
+        )
       ),
     nextDocument: (step: string) =>
       within(step, fakes.nextDocument).pipe(

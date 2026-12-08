@@ -252,6 +252,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     pendingApprovalId: IdText,
     answer: Schema.Literals(approvalAnswers),
     choice: Schema.optionalKey(Schema.Int),
+    selectionSize: Schema.optionalKey(Schema.Int),
     serverQuestion: Schema.optionalKey(
       Schema.Struct({
         ...ServerQuestionJournalFields.fields,

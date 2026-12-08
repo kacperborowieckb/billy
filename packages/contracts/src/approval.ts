@@ -16,6 +16,9 @@ export const approvalButtonLabels = {
   decline: "Decline",
   approveAll: "Approve all",
   rejectAll: "Reject all",
+  choose: "Choose",
+  back: "Back",
+  run: "Run",
 } as const;
 
 export const ApprovalAnswerSchema = Schema.Literals(approvalAnswers);

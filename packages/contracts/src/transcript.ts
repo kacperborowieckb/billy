@@ -177,6 +177,7 @@ export const ShownApprovalSchema = Schema.Struct({
   serverQuestion: Schema.optionalKey(ShownServerQuestionSchema),
   proposal: Schema.optionalKey(ShownProposalSchema),
   isBatch: Schema.optionalKey(Schema.Literal(true)),
+  lineCount: Schema.optionalKey(Schema.Int),
   status: Schema.optionalKey(Schema.String),
 });
 

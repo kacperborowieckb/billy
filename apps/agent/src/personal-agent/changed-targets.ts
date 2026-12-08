@@ -32,7 +32,7 @@ const changedTargetOutcome: ApprovalRunOutcome = {
 };
 
 export interface ChangedTarget {
-  readonly callIndex: number;
+  readonly call: ApprovedToolCall;
   readonly outcome: ApprovalRunOutcome;
 }
 
@@ -59,14 +59,14 @@ const changedTargetsIn = Effect.fnUntraced(function* changedTargetsIn(
   calls: readonly ApprovedToolCall[]
 ) {
   const changed: ChangedTarget[] = [];
-  for (const [callIndex, call] of calls.entries()) {
+  for (const call of calls) {
     const tool = toolNamed(tools, call.toolName);
     if (tool === undefined || call.targetFingerprint === undefined) {
       continue;
     }
     const outcome = yield* changedTargetOf(tool, call, call.targetFingerprint);
     if (Option.isSome(outcome)) {
-      changed.push({ callIndex, outcome: outcome.value });
+      changed.push({ call, outcome: outcome.value });
     }
   }
   return changed;
@@ -90,24 +90,20 @@ const recordChangedTargets = Effect.fnUntraced(function* recordChangedTargets(
   const pendingApprovals = yield* PendingApprovals;
   const actionRuns = yield* ProposalActionRuns;
   const { pendingApprovalId } = approval;
-  const calls = approvedCallsOf(approval);
   yield* approvalPathLog({
     pendingApprovalId,
     step: "target_changed_before_run",
   });
-  for (const { callIndex, outcome } of [first, ...rest]) {
+  for (const { call, outcome } of [first, ...rest]) {
     if (holdsStoredActions(approval)) {
       yield* actionRuns.settleUnstarted({
         eventId,
         pendingApprovalId,
-        actionIndex: callIndex,
+        actionIndex: call.actionIndex,
         outcome,
       });
     }
-    const call = calls[callIndex];
-    if (call !== undefined) {
-      yield* recordApprovedCallSteps(eventId, call, outcome);
-    }
+    yield* recordApprovedCallSteps(eventId, call, outcome);
   }
   const run = { eventId, pendingApprovalId, outcome: first.outcome };
   yield* holdsStoredActions(approval)

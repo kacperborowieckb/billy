@@ -1,9 +1,15 @@
+import {
+  isRunnableSelection,
+  selectedLineCountOf,
+} from "../approval/line-selection.ts";
 import { isBatch, isChoiceProposal } from "../approval/pending-approval.ts";
 import type {
+  Batch,
   CallApproval,
   ChoiceProposal,
   PendingApproval,
 } from "../approval/pending-approval.ts";
+import { callsOfBatch } from "../approval/proposal.ts";
 import { serverAnswerOf } from "../mcp/mcp-server-question.ts";
 import type { AnsweredServerQuestion } from "../model-gateway/agent-tool.ts";
 import type { ApprovedRun } from "./approved-call.ts";
@@ -29,6 +35,8 @@ export interface MatchedPress {
   readonly run: ApprovedRun;
   readonly runsCalls: boolean;
   readonly selectedChoice?: number;
+  readonly lineSelection?: number;
+  readonly selectionSize?: number;
 }
 
 type PressMatch = MatchedPress | { readonly _tag: "OtherKind" };
@@ -64,12 +72,31 @@ const proposalPressMatchOf = (
 
 const batchSelection = 0;
 
-const batchPressMatchOf = (event: ApprovalAnsweredEvent): PressMatch => {
+const batchPressMatchOf = (
+  event: ApprovalAnsweredEvent,
+  { proposal }: Batch
+): PressMatch => {
   if (event.answer === "reject") {
     return matched(event, false);
   }
-  return event.answer === "approve"
-    ? { ...matched(event, true), selectedChoice: batchSelection }
+  if (event.answer !== "approve") {
+    return otherKind;
+  }
+  const approved = {
+    ...matched(event, true),
+    selectedChoice: batchSelection,
+  };
+  const { lineSelection } = event;
+  if (lineSelection === undefined) {
+    return approved;
+  }
+  const lineCount = callsOfBatch(proposal).length;
+  return isRunnableSelection(lineSelection, lineCount)
+    ? {
+        ...approved,
+        lineSelection,
+        selectionSize: selectedLineCountOf(lineSelection, lineCount),
+      }
     : otherKind;
 };
 
@@ -78,7 +105,10 @@ export const pressMatchOf = (
   approval: PendingApproval
 ): PressMatch => {
   if (isBatch(approval)) {
-    return batchPressMatchOf(event);
+    return batchPressMatchOf(event, approval);
+  }
+  if (event.lineSelection !== undefined) {
+    return otherKind;
   }
   if (isChoiceProposal(approval)) {
     return proposalPressMatchOf(event, approval);

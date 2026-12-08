@@ -4,12 +4,14 @@ import type {
   ApprovalMessageEdit,
   ApprovalPressAnswer,
   Delivery,
+  LineSelectionEdit,
   OutgoingDocument,
   UndoMessageEdit,
 } from "../channel.ts";
 import { textWithUndoneLines } from "../undo-offer.ts";
 import { editedApprovalBlockOf } from "./approval-keyboard.ts";
 import type { InlineKeyboard } from "./approval-keyboard.ts";
+import { lineSelectionKeyboardOf } from "./batch-keyboard.ts";
 import {
   failed,
   noLinkPreview,
@@ -105,6 +107,28 @@ export const editUndoMessage =
       ).slice(0, telegramTextLimit),
       keyboard: undoKeyboardOf(edit.undoOffers),
     });
+
+export const showLineSelection =
+  (config: TelegramConfig) => (edit: LineSelectionEdit) =>
+    Effect.tryPromise((signal) =>
+      (config.fetch ?? fetch)(
+        new Request(
+          telegramRequest(config, "editMessageReplyMarkup", {
+            chat_id: Number(edit.conversationId),
+            message_id: Number(edit.channelMessageId),
+            reply_markup: { inline_keyboard: lineSelectionKeyboardOf(edit) },
+          }),
+          { signal }
+        )
+      )
+    ).pipe(
+      Effect.matchEffect({
+        onFailure: () =>
+          Effect.succeed(failed("Telegram could not be reached")),
+        onSuccess: (response) =>
+          editDeliveryFrom(response, edit.channelMessageId),
+      })
+    );
 
 export const answerPress =
   (config: TelegramConfig) => (answer: ApprovalPressAnswer) =>

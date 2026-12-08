@@ -1,3 +1,4 @@
+import { lineSelectionTextOf } from "../../approval/line-selection.ts";
 import type { ApprovalAnswer } from "../../event.ts";
 
 export const approvalCallbackData = (
@@ -13,3 +14,16 @@ export const choiceCallbackData = (choice: number, pendingApprovalId: string) =>
 
 export const declineCallbackData = (pendingApprovalId: string) =>
   `decline:${pendingApprovalId}`;
+
+export const pickCallbackData = (
+  lineSelection: number,
+  pendingApprovalId: string
+) => `pick:${lineSelectionTextOf(lineSelection)}:${pendingApprovalId}`;
+
+export const runCallbackData = (
+  lineSelection: number,
+  pendingApprovalId: string
+) => `run${lineSelectionTextOf(lineSelection)}:${pendingApprovalId}`;
+
+export const backCallbackData = (pendingApprovalId: string) =>
+  `back:${pendingApprovalId}`;

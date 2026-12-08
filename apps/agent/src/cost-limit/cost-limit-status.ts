@@ -4,7 +4,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { costLimitWindows, unlimited } from "./cost-limit-setting.ts";
-import type { CostLimitWindow } from "./cost-limit-setting.ts";
+import type { CostLimitWindow, LimitSetting } from "./cost-limit-setting.ts";
 import { spanOfOwnerWindow } from "./cost-limit-window.ts";
 import { OwnerCostLimits } from "./owner-cost-limits.ts";
 
@@ -66,6 +66,16 @@ export const ownerCostLimitStatus = (behavior: CostLimitBehavior) =>
   Effect.forEach(costLimitWindows, (window) =>
     statusOfWindow(window, behavior)
   );
+
+export const setOwnerCostLimit = Effect.fnUntraced(function* setOwnerCostLimit(
+  behavior: CostLimitBehavior,
+  window: CostLimitWindow,
+  setting: LimitSetting | null
+) {
+  const limits = yield* OwnerCostLimits;
+  yield* limits.set(window, setting ?? undefined);
+  return yield* ownerCostLimitStatus(behavior);
+});
 
 export const isReached = (status: WindowStatus) =>
   status.limit !== unlimited && status.spentUsd >= status.limit;

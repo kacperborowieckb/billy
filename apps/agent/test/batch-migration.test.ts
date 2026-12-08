@@ -35,6 +35,8 @@ const targetFingerprintMigration = "20261207121542_approval_target_fingerprint";
 
 const messageCopiesMigration = "20261208082857_approval_message_copies";
 
+const lineSelectionMigration = "20261208085714_approval_line_selection";
+
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
     ([name]) => name < batchMigration
@@ -149,13 +151,20 @@ describe("a Pending Approval of one call that the Batch migration rebuilt", () =
       cardDetailsMigration,
       targetFingerprintMigration,
       messageCopiesMigration,
+      lineSelectionMigration,
     ]
       .flatMap((migration) =>
         String(personalAgentMigrations.migrations[migration]).split(
           "--> statement-breakpoint"
         )
       )
-      .filter((statement) => !statement.includes("PRAGMA"));
+      .filter(
+        (statement) =>
+          !(
+            statement.includes("PRAGMA") ||
+            statement.includes("inbox_events` ADD")
+          )
+      );
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       for (const statement of statements) {
         state.storage.sql.exec(statement);

@@ -8,7 +8,8 @@ import type {
 import {
   approvalPressDataOf,
   detailsPressDataOf,
-} from "./approval-keyboard.ts";
+  lineSelectionPressDataOf,
+} from "./approval-press-data.ts";
 import { undoPressDataOf } from "./undo-keyboard.ts";
 
 const ForwardOriginSchema = Schema.Union([
@@ -173,6 +174,9 @@ export const approvalPressFrom = (
           pendingApprovalId: data.pendingApprovalId,
           answer: data.answer,
           ...(data.choice === undefined ? {} : { choice: data.choice }),
+          ...(data.lineSelection === undefined
+            ? {}
+            : { lineSelection: data.lineSelection }),
         },
       });
     })
@@ -239,6 +243,38 @@ export const undoPressFrom = (
           channelMessageId: String(press.message.message_id),
           receiptItemId,
         },
+      });
+    })
+  );
+
+export interface TelegramLineSelectionPress extends TelegramDetailsPress {
+  readonly channelMessageId: string;
+  readonly lineSelection?: number;
+}
+
+export const lineSelectionPressFrom = (
+  body: unknown
+): Option.Option<TelegramLineSelectionPress> =>
+  Schema.decodeUnknownOption(TelegramUpdateSchema)(body).pipe(
+    Option.flatMap(({ callback_query: press }) => {
+      const data =
+        press?.data === undefined
+          ? undefined
+          : lineSelectionPressDataOf(press.data);
+      if (
+        press?.message === undefined ||
+        data === undefined ||
+        press.from.is_bot ||
+        press.message.chat.type !== "private"
+      ) {
+        return Option.none();
+      }
+      return Option.some({
+        senderId: press.from.id,
+        pressId: press.id,
+        conversationId: String(press.message.chat.id),
+        channelMessageId: String(press.message.message_id),
+        ...data,
       });
     })
   );

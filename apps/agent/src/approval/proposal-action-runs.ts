@@ -8,6 +8,7 @@ import { runRecordOf, outcomeResultText } from "./approval-run-record.ts";
 import {
   hasEndedRun,
   holdsStoredActions,
+  runsAction,
   selectedChoiceOf,
 } from "./pending-approval.ts";
 import type { PendingApproval } from "./pending-approval.ts";
@@ -116,7 +117,9 @@ const makeProposalActionRuns = Effect.gen(
       return {
         choiceIndex: selectedChoice,
         actionStates: choice.actions.map(
-          (_, actionIndex) => states.get(actionIndex) ?? "not_run"
+          (_, actionIndex) =>
+            states.get(actionIndex) ??
+            (runsAction(approval, actionIndex) ? "not_run" : "skipped")
         ),
       } satisfies ProposalRun;
     });

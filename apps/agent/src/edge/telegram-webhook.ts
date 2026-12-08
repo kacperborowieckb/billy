@@ -5,10 +5,14 @@ import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import {
   approvalPressFrom,
   detailsPressFrom,
+  lineSelectionPressFrom,
   textMessageFrom,
   undoPressFrom,
 } from "../channels/telegram/update.ts";
-import type { TelegramDetailsPress } from "../channels/telegram/update.ts";
+import type {
+  TelegramDetailsPress,
+  TelegramLineSelectionPress,
+} from "../channels/telegram/update.ts";
 import { Directory } from "../directory/directory.ts";
 import type { Event } from "../event.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
@@ -21,7 +25,11 @@ const accepted = () => new Response(null, { status: 200 });
 
 type TelegramInput =
   | { readonly _tag: "Event"; readonly event: Event }
-  | { readonly _tag: "Details"; readonly press: TelegramDetailsPress };
+  | { readonly _tag: "Details"; readonly press: TelegramDetailsPress }
+  | {
+      readonly _tag: "LineSelection";
+      readonly press: TelegramLineSelectionPress;
+    };
 
 interface TelegramEvent {
   readonly senderId: number;
@@ -55,6 +63,14 @@ const telegramEventFrom = (body: unknown): Option.Option<TelegramEvent> =>
         Option.map((press): TelegramEvent => ({
           senderId: press.senderId,
           input: { _tag: "Details", press },
+        }))
+      )
+    ),
+    Option.orElse(() =>
+      lineSelectionPressFrom(body).pipe(
+        Option.map((press): TelegramEvent => ({
+          senderId: press.senderId,
+          input: { _tag: "LineSelection", press },
         }))
       )
     )
@@ -99,6 +115,14 @@ export const handleTelegramUpdate = (request: Request, env: Env) =>
     yield* Effect.tryPromise(async () => {
       if (input._tag === "Event") {
         await personalAgent.receive(input.event);
+        return;
+      }
+      if (input._tag === "LineSelection") {
+        const { senderId: _sender, ...press } = input.press;
+        await personalAgent.showLineSelection({
+          channel: telegramChannelName,
+          ...press,
+        });
         return;
       }
       await personalAgent.showApprovalDetails({

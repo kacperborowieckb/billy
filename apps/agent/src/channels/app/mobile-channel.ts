@@ -178,6 +178,8 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
     sendWithApprovals: (message) => storedApprovalMessage(sinks, message),
     editApprovalMessage: (edit) => editedApprovalMessage(sinks, edit),
     editUndoMessage: (edit) => editedUndoMessage(sinks, edit),
+    showLineSelection: ({ channelMessageId }) =>
+      Effect.succeed<Delivery>({ _tag: "Confirmed", channelMessageId }),
     sendDocument: (document) =>
       storedThenSynced(
         sinks,

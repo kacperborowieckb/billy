@@ -16,6 +16,7 @@ import {
   sideSessionRunThatDrafted,
 } from "./approval-origin.ts";
 import { AnswerLabelsSchema } from "./approval-summary.ts";
+import { selectsLine } from "./line-selection.ts";
 import {
   actionCallIdOf,
   batchSummaryOf,
@@ -87,6 +88,7 @@ export const BatchSchema = Schema.Struct({
   kind: Schema.Literal("batch"),
   proposal: Schema.fromJsonString(BatchOfferSchema),
   selectedChoice: Schema.NullOr(Schema.Int),
+  lineSelection: Schema.NullOr(Schema.Int),
 });
 
 export type Batch = typeof BatchSchema.Type;
@@ -170,6 +172,22 @@ export const selectedChoiceOf = ({
 }: Pick<StoredActionsApproval, "proposal" | "selectedChoice">) =>
   selectedChoice === null ? undefined : proposal.choices[selectedChoice];
 
+export const runsAction = (
+  approval: StoredActionsApproval,
+  actionIndex: number
+) =>
+  !isBatch(approval) ||
+  approval.lineSelection === null ||
+  selectsLine(approval.lineSelection, actionIndex);
+
+export const withLineSelection = (
+  approval: PendingApproval,
+  lineSelection: number | undefined
+): PendingApproval =>
+  isBatch(approval) && lineSelection !== undefined
+    ? { ...approval, lineSelection }
+    : approval;
+
 export const toolNamesOf = (approval: PendingApproval) =>
   holdsStoredActions(approval)
     ? toolNamesOfOffer(approval.proposal)
@@ -185,6 +203,7 @@ export const approvalLineOf = (approval: PendingApproval) => {
 };
 
 export interface ApprovedToolCall {
+  readonly actionIndex: number;
   readonly callId: string;
   readonly toolName: string;
   readonly frozenInput: unknown;
@@ -200,6 +219,7 @@ export const approvedCallsOf = (
     const { pendingApprovalId, toolName, frozenInput } = approval;
     return [
       {
+        actionIndex: 0,
         callId: pendingApprovalId,
         toolName,
         frozenInput,
@@ -210,7 +230,8 @@ export const approvedCallsOf = (
     ];
   }
   const actions = selectedChoiceOf(approval)?.actions ?? [];
-  return actions.map((action, actionIndex) => ({
+  const calls = actions.map((action, actionIndex) => ({
+    actionIndex,
     callId: actionCallIdOf(approval.pendingApprovalId, actionIndex),
     toolName: action.toolName,
     frozenInput: action.frozenInput,
@@ -218,6 +239,7 @@ export const approvedCallsOf = (
     targetFingerprint: action.targetFingerprint,
     ownerSummary: action.ownerSummary,
   }));
+  return calls.filter(({ actionIndex }) => runsAction(approval, actionIndex));
 };
 
 const OpenedApprovalSchema = Schema.Union([

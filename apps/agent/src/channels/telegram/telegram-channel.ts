@@ -10,6 +10,7 @@ import {
   editApprovalMessage,
   editUndoMessage,
   sendDocument,
+  showLineSelection,
 } from "./telegram-approval-answer.ts";
 import {
   failed,
@@ -121,6 +122,7 @@ export const telegramChannelOf = (
   sendWithApprovals: sendWithApprovals(config),
   editApprovalMessage: editApprovalMessage(config),
   editUndoMessage: editUndoMessage(config),
+  showLineSelection: showLineSelection(config),
   sendOwnerProofLink: sendOwnerProofLink(config),
   showsOwnerProofLinks: true,
   answerPress: answerPress(config),

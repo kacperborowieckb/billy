@@ -261,7 +261,10 @@ export const fakeTelegram = {
     if (request.url.endsWith("/setMessageReaction")) {
       return answerReaction(request);
     }
-    if (request.url.endsWith("/editMessageText")) {
+    if (
+      request.url.endsWith("/editMessageText") ||
+      request.url.endsWith("/editMessageReplyMarkup")
+    ) {
       return answerEdit(request);
     }
     if (request.url.endsWith("/sendDocument")) {

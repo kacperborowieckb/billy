@@ -71,7 +71,7 @@ describe("the message of a Batch", () => {
     );
   });
 
-  it("shows numbered lines and Approve all, Reject all, and Details", () => {
+  it("shows numbered lines and Approve all, Choose, Reject all, and Details", () => {
     const [block] = approvalBlocksOf(
       [batch(["one", "two"])],
       telegramTextLimit
@@ -81,6 +81,7 @@ describe("the message of a Batch", () => {
     expect(block?.keyboard).toEqual([
       [
         { text: "Approve all", callback_data: "approve:batch0000001" },
+        { text: "Choose", callback_data: "pick:3:batch0000001" },
         { text: "Reject all", callback_data: "reject:batch0000001" },
         { text: "Details", callback_data: "details:batch0000001" },
       ],

@@ -23,7 +23,10 @@ import {
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { unrunActionsOpening } from "../src/personal-agent/approval-result-turn.ts";
+import {
+  skippedActionsOpening,
+  unrunActionsOpening,
+} from "../src/personal-agent/approval-result-turn.ts";
 import { proposalWithdrawalRule } from "../src/personal-agent/open-approvals-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -179,6 +182,10 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
           callback_data: `approve:${batch?.pending_approval_id}`,
         },
         {
+          text: "Choose",
+          callback_data: `pick:1f:${batch?.pending_approval_id}`,
+        },
+        {
           text: "Reject all",
           callback_data: `reject:${batch?.pending_approval_id}`,
         },
@@ -233,6 +240,92 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
     expect(fakeTelegram.sent).toHaveLength(sentBefore + 1);
   });
 
+  it("runs only the lines that the Owner keeps ticked, and a toggle stores nothing", async () => {
+    const { ownerId, approvals } = await askForBatch(3_891_672, pageCalls(4));
+    const [batch] = approvals;
+    const { pending_approval_id: id, channel_message_id: messageId } =
+      batch as StoredApproval;
+    const keyboardAfter = async (data: string) => {
+      const editsBefore = fakeTelegram.edits.length;
+      await press(3_891_672, data, Number(messageId));
+      await vi.waitFor(() =>
+        expect(fakeTelegram.edits).toHaveLength(editsBefore + 1)
+      );
+      const buttons =
+        fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard ?? [];
+      return buttons.flat().map(({ text }) => text);
+    };
+    const storedBefore = await approvalsOf(ownerId);
+    const journalBefore = await rowsOf(
+      ownerId,
+      "SELECT * FROM journal_entries"
+    );
+    const eventsBefore = await rowsOf(ownerId, "SELECT * FROM inbox_events");
+
+    expect(await keyboardAfter(`pick:f:${id}`)).toEqual([
+      "✓ 1",
+      "✓ 2",
+      "✓ 3",
+      "✓ 4",
+      "Run 4",
+      "Back",
+    ]);
+    expect(await keyboardAfter(`back:${id}`)).toEqual([
+      "Approve all",
+      "Choose",
+      "Reject all",
+      "Details",
+    ]);
+    expect(await keyboardAfter(`pick:d:${id}`)).toEqual([
+      "✓ 1",
+      "2",
+      "✓ 3",
+      "✓ 4",
+      "Run 3",
+      "Back",
+    ]);
+    expect(await approvalsOf(ownerId)).toEqual(storedBefore);
+    expect(await rowsOf(ownerId, "SELECT * FROM journal_entries")).toEqual(
+      journalBefore
+    );
+    expect(await rowsOf(ownerId, "SELECT * FROM inbox_events")).toEqual(
+      eventsBefore
+    );
+
+    scriptModel([{ say: "Three pages are in." }]);
+    const sentBefore = fakeTelegram.sent.length;
+    await press(3_891_672, `rund:${id}`, Number(messageId));
+    await waitForSentAfter(sentBefore);
+    await vi.waitFor(async () => {
+      const rows = await approvalsOf(ownerId);
+      expect(rows.map(({ state }) => state)).toEqual(["executed"]);
+    });
+
+    expect(titles()).toEqual(["Page 1", "Page 3", "Page 4"]);
+    const edited = fakeTelegram.edits.at(-1)?.body;
+    expect(lineLabelsOf(edited?.text ?? "")).toEqual([
+      "Done",
+      "Skipped",
+      "Done",
+      "Done",
+    ]);
+    expect(edited?.text).toMatch(/Approved 3 of 4, done$/u);
+    expect(edited?.reply_markup).toEqual({ inline_keyboard: [] });
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      skippedActionsOpening
+    );
+    const [answered] = await rowsOf<{ record: string }>(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'ApprovalAnswered'"
+    );
+    expect(JSON.parse(answered?.record ?? "{}")).toMatchObject({
+      selectionSize: 3,
+    });
+    expect(
+      fakeMetrics.frictionDataPoints.map(({ doubles }) => doubles)
+    ).toEqual([[3]]);
+  });
+
   it("makes a second Batch with its own buttons for the eleventh call and hides no call", async () => {
     const { ownerId, approvals } = await askForBatch(
       3_890_003,
@@ -255,6 +348,7 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
       .map((button) => button.text);
     expect(buttons).toEqual([
       "Approve all",
+      "Choose",
       "Reject all",
       "Details",
       "Approve",
@@ -635,7 +729,12 @@ describe("a run that mixes a Batch with other waiting parts", () => {
     const buttonRows = fakeTelegram.sent
       .flatMap(({ body }) => body.reply_markup?.inline_keyboard ?? [])
       .map((row) => row.map((button) => button.text));
-    expect(buttonRows).toContainEqual(["Approve all", "Reject all", "Details"]);
+    expect(buttonRows).toContainEqual([
+      "Approve all",
+      "Choose",
+      "Reject all",
+      "Details",
+    ]);
     expect(buttonRows).toContainEqual(["Add three"]);
     expect(buttonRows).toContainEqual(["Decline"]);
   });

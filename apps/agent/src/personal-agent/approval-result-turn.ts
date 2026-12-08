@@ -23,7 +23,7 @@ import {
   batchSummaryOf,
   callsOfBatch,
   proposalSummaryOf,
-  unrunActionsOf,
+  actionsInState,
 } from "../approval/proposal.ts";
 import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
@@ -172,30 +172,59 @@ const callResultLinesOf = (approval: CallResultSubject) => [
 export const unrunActionsOpening =
   "Code stopped before these actions, so they did not run. Tell the Owner that they did not run:";
 
-const unrunActionLinesOf = (
+export const skippedActionsOpening =
+  "The Owner unticked these actions, so code did not run them. Do not run or offer them again unless the Owner asks:";
+
+const actionLinesInState = (
   { proposal, trustLevel }: ProposalResultSubject,
-  run: ProposalRun | undefined
+  run: ProposalRun | undefined,
+  { state, opening }: { state: "not_run" | "skipped"; opening: string }
 ) => {
-  const unrun = run === undefined ? [] : unrunActionsOf(proposal, run);
-  return unrun.length === 0
+  const actions = run === undefined ? [] : actionsInState(proposal, run, state);
+  return actions.length === 0
     ? []
     : [
-        unrunActionsOpening,
+        opening,
         textForModel(
-          unrun.map(({ summary }) => `- ${summary}`).join("\n"),
+          actions.map(({ summary }) => `- ${summary}`).join("\n"),
           trustLevel
         ),
       ];
+};
+
+const unrunActionLinesOf = (
+  subject: ProposalResultSubject,
+  run: ProposalRun | undefined
+) =>
+  actionLinesInState(subject, run, {
+    state: "not_run",
+    opening: unrunActionsOpening,
+  });
+
+const approvedBatchOpeningOf = (
+  { pendingApprovalId, proposal }: ProposalResultSubject,
+  run: ProposalRun | undefined
+) => {
+  const total = callsOfBatch(proposal).length;
+  const skipped =
+    run === undefined ? 0 : actionsInState(proposal, run, "skipped").length;
+  return skipped === 0
+    ? `The Owner approved your Batch ${pendingApprovalId}, ${total} calls that waited for Approval:`
+    : `The Owner approved ${total - skipped} of the ${total} calls of your Batch ${pendingApprovalId} that waited for Approval:`;
 };
 
 const batchResultLinesOf = (
   batch: ProposalResultSubject,
   run: ProposalRun | undefined
 ) => [
-  `The Owner approved your Batch ${batch.pendingApprovalId}, ${callsOfBatch(batch.proposal).length} calls that waited for Approval:`,
+  approvedBatchOpeningOf(batch, run),
   textForModel(batchSummaryOf(batch.proposal), batch.trustLevel),
   "Code ran the calls in order, each at most once, and stopped at the first call that did not succeed. The calls that ran and their outcomes follow. Tell the Owner what happened, from those outcomes only.",
   ...unrunActionLinesOf(batch, run),
+  ...actionLinesInState(batch, run, {
+    state: "skipped",
+    opening: skippedActionsOpening,
+  }),
 ];
 
 const proposalResultLinesOf = (
