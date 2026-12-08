@@ -228,6 +228,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly hasExternalEffect?: true;
     readonly externalEffectOfInput?: InputExternalEffect<Input>;
     readonly undoable?: InputCheck<Input>;
+    readonly cannotBeUndone?: true;
     readonly routineChange?: InputCheck<Input>;
     readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
     readonly standingInstruction?: InputCheck<Input>;
@@ -367,6 +368,9 @@ export const agentTool = <Input, Output>(
     marksItsWorkUntrusted: inputCheckOf(definition.marksItsWorkUntrusted),
     hasCodeWrittenInput: definition.codeWrittenInput !== undefined,
     writesOnlyFromOwnerWords: definition.writesOnlyFromOwnerWords === true,
+    ...(definition.cannotBeUndone === true
+      ? { cannotBeUndone: true as const }
+      : {}),
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),

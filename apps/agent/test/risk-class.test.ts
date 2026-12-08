@@ -41,6 +41,9 @@ import {
   staySilentTool,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
+import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
+import { routineOps } from "../src/routine/change-routine-input.ts";
+import type { RoutineOp } from "../src/routine/change-routine-input.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
 const readTools = new Set([
@@ -323,7 +326,7 @@ describe("The gate by write class", () => {
       untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
     },
     {
-      writeClass: "other_local",
+      writeClass: "irreversible_local",
       owner: ["Run", "Run", "Run"],
       untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
     },
@@ -384,7 +387,7 @@ describe("The gate by write class", () => {
 
   it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
     const tool = {
-      ...writeToolOf("other_local"),
+      ...writeToolOf("irreversible_local"),
       marksItsWorkUntrusted: () => true,
       ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
     };
@@ -405,7 +408,7 @@ describe("The gate by write class", () => {
 
   it("passes the Owner's words to a call that marks its work untrusted, and only in a Turn with Owner words", () => {
     const tool = {
-      ...writeToolOf("other_local"),
+      ...writeToolOf("irreversible_local"),
       marksItsWorkUntrusted: () => true,
     };
     const call = {
@@ -526,6 +529,127 @@ describe("The gate by write class", () => {
       routineConfirm: "routine_change",
       linkedCapture: "undoable_local",
     });
+  });
+});
+
+type Reversal = UndoInverse["_tag"] | "cannot be undone";
+
+interface LocalChange {
+  readonly input: unknown;
+  readonly reversal: Reversal;
+}
+
+const routineReversals: Readonly<Record<RoutineOp, UndoInverse["_tag"]>> = {
+  set_up: "DeleteRoutine",
+  log: "RestoreEntries",
+  correct: "RestoreEntries",
+  delete_entry: "RestoreEntries",
+  confirm: "RestoreEntries",
+  change: "RestoreRoutine",
+  pause: "RestoreRoutine",
+  hold: "RestoreRoutine",
+  resume: "RestoreRoutine",
+  coaching: "RestoreCoaching",
+};
+
+const dueTime = { localDueTime: "2099-01-01T09:00" };
+
+const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
+  capture_note: [{ input: { text: "a" }, reversal: "RemoveNote" }],
+  update_note: [{ input: { noteId: "a", text: "b" }, reversal: "RestoreNote" }],
+  close_open_loop: [
+    { input: { noteId: "a", reason: "done" }, reversal: "ReopenOpenLoop" },
+  ],
+  set_schedule: [
+    {
+      input: { action: { _tag: "SendText", text: "a" }, ...dueTime },
+      reversal: "CancelSchedule",
+    },
+    {
+      input: { action: { _tag: "RunPrompt", prompt: "a" }, ...dueTime },
+      reversal: "CancelSchedule",
+    },
+  ],
+  change_schedule: [
+    { input: { scheduleId: "a", ...dueTime }, reversal: "RestoreScheduleEdit" },
+  ],
+  cancel_schedule: [
+    { input: { scheduleId: "a" }, reversal: "RestoreSchedule" },
+  ],
+  set_time_zone: [
+    { input: { timeZone: "Europe/Warsaw" }, reversal: "RestoreTimeZone" },
+  ],
+  update_profile: [
+    {
+      input: { action: "remove", entryId: "a" },
+      reversal: "RestoreProfileEntry",
+    },
+  ],
+  learn_style: [{ input: {}, reversal: "RestoreStyleRules" }],
+  mute_proactive_message: [
+    { input: { action: "mute" }, reversal: "RestorePreference" },
+    { input: { action: "undo" }, reversal: "RestorePreference" },
+  ],
+  quiet_hours: [
+    { input: { start: "22:00", end: "07:00" }, reversal: "RestorePreference" },
+  ],
+  proactive_message_budget: [
+    { input: { sends: 2 }, reversal: "RestorePreference" },
+  ],
+  set_identity_preset: [
+    { input: { preset: "cheeky" }, reversal: "RestorePreference" },
+  ],
+  change_routine: routineOps.map((op) => ({
+    input: { op, values: {} },
+    reversal: routineReversals[op],
+  })),
+  disconnect_mcp_connection: [
+    { input: { connection: "a" }, reversal: "cannot be undone" },
+  ],
+  undo_receipt_item: [
+    { input: { itemId: "u1" }, reversal: "cannot be undone" },
+  ],
+};
+
+const toolsWithNoLocalChange = new Set(
+  [...readTools, "make_proposal"].filter(
+    (toolName) => !Object.hasOwn(localChanges, toolName)
+  )
+);
+
+const toolsThatStoreAnInverseWithoutDeclaringIt = new Set(["learn_style"]);
+
+describe("Every local change", () => {
+  it("has an inverse or is declared as a change that cannot be undone", async () => {
+    const toolSets = await everyToolSet();
+
+    for (const [toolSetName, tools] of Object.entries(toolSets)) {
+      for (const [toolName, tool] of Object.entries(tools)) {
+        const where = `${toolName} in ${toolSetName}`;
+        if (toolsWithNoLocalChange.has(toolName)) {
+          continue;
+        }
+        const changes = localChanges[toolName] ?? [];
+        expect(changes, where).not.toEqual([]);
+        for (const { input, reversal } of changes) {
+          const call = `${where} with ${JSON.stringify(input)}`;
+          const writeClass = writeClassOf(tool, input);
+          expect(tool.riskClassOf(input), call).toBe("change");
+          expect(tool.cannotBeUndone === true, call).toBe(
+            reversal === "cannot be undone"
+          );
+          if (reversal === "cannot be undone") {
+            expect(writeClass, call).toBe("irreversible_local");
+            expect(tool.isUndoable(input), call).toBe(false);
+          } else if (!toolsThatStoreAnInverseWithoutDeclaringIt.has(toolName)) {
+            expect(
+              tool.isUndoable(input) || writeClass === "routine_change",
+              call
+            ).toBe(true);
+          }
+        }
+      }
+    }
   });
 });
 

@@ -71,6 +71,7 @@ export const disconnectMcpConnectionTool = (
       inputSchema: DisconnectMcpConnectionInput,
       change: changing("disconnect of a service"),
       riskClass: "change",
+      cannotBeUndone: true,
       resolve: Effect.fnUntraced(function* resolveDisconnect({ connection }) {
         const entry = yield* entryOrFail(services.catalog, connection);
         yield* stateOrFail(services, entry);

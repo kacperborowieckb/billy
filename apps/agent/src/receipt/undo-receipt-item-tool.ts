@@ -302,6 +302,7 @@ export const undoReceiptItemTool = (
     {
       name: undoReceiptItemToolName,
       riskClass: "change",
+      cannotBeUndone: true,
       change: changing("undo of a change"),
       namesOnlyDeniedCalls: true,
       changeResultOf: () => "changed_nothing",
