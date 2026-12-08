@@ -5,7 +5,7 @@ import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import type { Profile } from "../profile/profile.ts";
+import type { Profile, ProfileLimits } from "../profile/profile.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -31,6 +31,9 @@ export const undoPutBackWords = [
   "Schedule cancelled",
   "Reminder put back",
   "Scheduled Task put back",
+  "Schedule put back",
+  "Time zone put back",
+  "Profile put back",
   "Open Loop opened again",
   "Quiet Hours put back",
   "Budget put back",
@@ -96,6 +99,7 @@ export interface UndoToolServices
   readonly notes: Notes["Service"];
   readonly preferences: OwnerPreferences["Service"];
   readonly profile: Profile["Service"];
+  readonly profileLimits: ProfileLimits;
   readonly routines: Routines["Service"];
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
@@ -117,6 +121,15 @@ const putBackWordsOf = ({
     }
     case "RestoreSchedule": {
       return `${inverse.kind} put back`;
+    }
+    case "RestoreScheduleEdit": {
+      return "Schedule put back";
+    }
+    case "RestoreTimeZone": {
+      return "Time zone put back";
+    }
+    case "RestoreProfileEntry": {
+      return "Profile put back";
     }
     case "ReopenOpenLoop": {
       return "Open Loop opened again";
@@ -161,8 +174,35 @@ const restoreCoaching = (
     }))
   );
 
+const restoreTimeZone = (
+  { preferences, schedules }: InverseServices,
+  inverse: Extract<UndoInverse, { _tag: "RestoreTimeZone" }>,
+  eventId: string
+) =>
+  preferences
+    .restoreIfUnchanged({
+      key: "time_zone",
+      earlier: Option.fromUndefinedOr(inverse.earlier),
+      after: inverse.after,
+      eventId,
+    })
+    .pipe(
+      Effect.tap((restored) =>
+        restored
+          ? schedules.moveBackToTimeZones({
+              moved: inverse.movedSchedules,
+              movedTo: inverse.timeZone,
+              eventId,
+            })
+          : Effect.void
+      )
+    );
+
 const runInverse = (
-  services: InverseServices & QuietHoursBriefServices & ScheduleLimits,
+  services: InverseServices &
+    QuietHoursBriefServices &
+    ScheduleLimits &
+    Pick<UndoToolServices, "profileLimits">,
   eventId: string,
   { inverse }: RecordedUndo
 ): Effect.Effect<boolean, unknown> => {
@@ -186,6 +226,24 @@ const runInverse = (
           activeAgentScheduleLimit: services.maxActiveAgentSchedules,
         })
         .pipe(Effect.map(Option.isSome));
+    }
+    case "RestoreScheduleEdit": {
+      return services.schedules.restoreEditIfUnchanged({
+        ...inverse,
+        eventId,
+        activeScheduledTaskLimit: services.maxActiveScheduledTasks,
+      });
+    }
+    case "RestoreTimeZone": {
+      return restoreTimeZone(services, inverse, eventId);
+    }
+    case "RestoreProfileEntry": {
+      return services.profile.restoreFactIfUnchanged({
+        change: inverse.change,
+        entry: inverse.entry,
+        eventId,
+        limits: services.profileLimits,
+      });
     }
     case "ReopenOpenLoop": {
       return services.notes

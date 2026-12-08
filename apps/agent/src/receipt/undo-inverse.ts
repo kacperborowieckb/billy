@@ -5,6 +5,8 @@ import {
   ownerPreferenceSources,
   profileEntrySources,
 } from "../personal-agent/storage-values.ts";
+import { ScheduleFieldsSchema } from "../schedule/schedule-edits.ts";
+import { MovedScheduleSchema } from "../schedule/schedule-moves.ts";
 
 const StoredOpenLoopFields = {
   kind: Schema.String,
@@ -28,7 +30,7 @@ const StoredPreferenceSchema = Schema.Struct({
   source: Schema.Literals(ownerPreferenceSources),
 });
 
-const StoredStyleRuleSchema = Schema.Struct({
+const StoredProfileEntrySchema = Schema.Struct({
   entryId: Schema.String,
   source: Schema.Literals(profileEntrySources),
   text: Schema.String,
@@ -44,6 +46,28 @@ export const UndoInverseSchema = Schema.Union([
     scheduleId: Schema.String,
     cancelledAt: Schema.String,
     kind: Schema.Literals(["Reminder", "Scheduled Task"]),
+  }),
+  Schema.TaggedStruct("RestoreScheduleEdit", {
+    scheduleId: Schema.String,
+    earlier: ScheduleFieldsSchema,
+    after: ScheduleFieldsSchema,
+    changedAt: Schema.String,
+  }),
+  Schema.TaggedStruct("RestoreTimeZone", {
+    earlier: Schema.optionalKey(StoredPreferenceSchema),
+    after: Schema.Struct({
+      value: Schema.String,
+      changedAt: Schema.String,
+    }),
+    timeZone: Schema.String,
+    movedSchedules: Schema.Array(MovedScheduleSchema),
+  }),
+  Schema.TaggedStruct("RestoreProfileEntry", {
+    change: Schema.Literals(["added", "removed"]),
+    entry: Schema.Struct({
+      ...StoredProfileEntrySchema.fields,
+      sourceEventId: Schema.String,
+    }),
   }),
   Schema.TaggedStruct("ReopenOpenLoop", {
     noteId: Schema.String,
@@ -91,7 +115,7 @@ export const UndoInverseSchema = Schema.Union([
   }),
   Schema.TaggedStruct("RestoreStyleRules", {
     removedAgain: Schema.Array(Schema.String),
-    putBack: Schema.Array(StoredStyleRuleSchema),
+    putBack: Schema.Array(StoredProfileEntrySchema),
     styleRuleIdsAfter: Schema.Array(Schema.String),
   }),
 ]);

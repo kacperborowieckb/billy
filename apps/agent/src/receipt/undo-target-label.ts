@@ -1,8 +1,14 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import { actionOfColumns } from "../schedule/schedule-action.ts";
+import type { ScheduleFields } from "../schedule/schedule-edits.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
-import { earlierPreferenceText } from "./reversed-change.ts";
+import { namedTimeZone } from "../time/time-zone.ts";
+import {
+  earlierPreferenceText,
+  earlierTimeZoneText,
+} from "./reversed-change.ts";
 import { targetTitle, targetTitles } from "./target-label.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
@@ -29,6 +35,25 @@ const scheduleLabelOf = Effect.fnUntraced(function* scheduleLabelOf(
     )
   );
 });
+
+const restoredScheduleLabelOf = Effect.fnUntraced(
+  function* restoredScheduleLabelOf(
+    { ownerTimeZone }: UndoLabelServices,
+    { action, text, nextDueAt, recurrenceTimeZone }: ScheduleFields
+  ) {
+    const repeatZone = Option.fromNullishOr(recurrenceTimeZone).pipe(
+      Option.flatMap(namedTimeZone)
+    );
+    const fallbackZone = Option.getOrElse(yield* ownerTimeZone, () =>
+      DateTime.zoneMakeOffset(0)
+    );
+    return scheduleTargetText({
+      action: actionOfColumns({ action, text }),
+      dueAt: DateTime.makeUnsafe(nextDueAt),
+      timeZone: Option.getOrElse(repeatZone, () => fallbackZone),
+    });
+  }
+);
 
 const routineLabelOfId = ({ routines }: UndoLabelServices, routineId: string) =>
   routines
@@ -82,6 +107,15 @@ const labelOfInverse = (
     case "CancelSchedule":
     case "RestoreSchedule": {
       return scheduleLabelOf(services, inverse.scheduleId);
+    }
+    case "RestoreScheduleEdit": {
+      return restoredScheduleLabelOf(services, inverse.earlier);
+    }
+    case "RestoreTimeZone": {
+      return Effect.succeed(earlierTimeZoneText(inverse));
+    }
+    case "RestoreProfileEntry": {
+      return Effect.succeed(targetTitle(inverse.entry.text));
     }
     case "ReopenOpenLoop": {
       return services.notes

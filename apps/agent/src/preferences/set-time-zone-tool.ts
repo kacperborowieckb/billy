@@ -4,6 +4,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { ensureBrief } from "../schedule/brief.ts";
@@ -26,6 +27,10 @@ export interface PreferenceToolServices {
   readonly defaultQuietHours: QuietHours;
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
+}
+
+export interface TimeZoneToolServices extends PreferenceToolServices {
+  readonly undos: ChangeUndos["Service"];
 }
 
 const SetTimeZoneInput = Schema.Struct({
@@ -65,7 +70,8 @@ export const setTimeZoneTool = (
     defaultQuietHours,
     progress,
     redactor,
-  }: PreferenceToolServices,
+    undos,
+  }: TimeZoneToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -74,6 +80,8 @@ export const setTimeZoneTool = (
       name: setTimeZoneToolName,
       riskClass: "change",
       change: changing("change to the time zone"),
+      undoable: () => true,
+      fixTarget: { keyOf: () => "time_zone", isMiss: () => false },
       resolve: ({ timeZone }) => requestedTimeZone(timeZone),
       targetLabel: (zone) =>
         sameTarget(`change to the time zone, ${DateTime.zoneToString(zone)}`),
@@ -83,18 +91,52 @@ export const setTimeZoneTool = (
         "Set the time zone of the Owner. It decides the local date and time that you see in every Turn, and the repeating Reminders keep their local time in the new time zone. Call it when the Owner says where they live or gives their time zone, also when they change it. Fails with a message when the name is not an IANA time zone name, and then nothing changes.",
       inputSchema: SetTimeZoneInput,
       failureMessage: failureMessageOf,
-      work: Effect.fnUntraced(function* changeTimeZoneEffect(zone) {
+      work: Effect.fnUntraced(function* changeTimeZoneEffect(
+        zone,
+        { toolCallId }
+      ) {
+        const earlier = yield* preferences.readRaw("time_zone");
         const result = yield* preferences.setTimeZone(
           DateTime.zoneToString(zone),
           eventId
         );
-        yield* schedules.moveRepeatingToTimeZone(zone, eventId);
+        const movedSchedules = yield* schedules.moveRepeatingToTimeZone(
+          zone,
+          eventId
+        );
         const { quietHours } = yield* preferences.quietHours(defaultQuietHours);
         yield* ensureBrief(
           { schedules, journal },
           { timeZone: zone, localTime: quietHours.end, eventId }
         );
-        return result;
+        const after = yield* preferences.readRaw("time_zone");
+        const changed = result.changed || movedSchedules.length > 0;
+        if (changed && Option.isSome(after)) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "RestoreTimeZone",
+                ...(Option.isSome(earlier)
+                  ? {
+                      earlier: {
+                        value: earlier.value.value,
+                        source: earlier.value.source,
+                      },
+                    }
+                  : {}),
+                after: {
+                  value: after.value.value,
+                  changedAt: after.value.changedAt,
+                },
+                timeZone: result.timeZone,
+                movedSchedules,
+              },
+            })
+            .pipe(Effect.orDie);
+        }
+        return { ...result, changed };
       }),
     }
   );

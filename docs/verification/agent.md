@@ -330,7 +330,7 @@ Code writes a point one time. So readers sum `_sample_interval` and do not count
 ### Undo points
 
 - An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/archive/0071-receipts.md)).
-- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, `mute_proactive_message`, or `learn_style`), `blob5` is the Event id of the undo run, and `blob6` is empty.
+- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, `mute_proactive_message`, `learn_style`, `change_schedule`, `set_time_zone`, or `update_profile`), `blob5` is the Event id of the undo run, and `blob6` is empty.
 - A reset between the send and the write loses the point.
 - Readers sum `_sample_interval`.
 - `pnpm control doctor` shows the undos for each Owner and week.
@@ -2156,6 +2156,9 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "task: list my notes" --contains "Scheduled task result: list my notes" --wait-for-later-message`.
 - When the message starts with `cancel reminder: <words>`, the fake model calls `list_schedules`, then `cancel_schedule` with the first Reminder whose text contains the words, and answers `Cancelled Reminder: <text>` (or `No Reminder matches: <words>`).
 - Example: `pnpm control request --message "zone: Europe/Warsaw" --message "remind: buy the gift" --message "cancel reminder: buy the gift" --contains "Cancelled Reminder: buy the gift" --wait-for-later-message`.
+- When the message starts with `edit reminder: <words> => <text>`, the fake model calls `list_schedules`, then `change_schedule` with the new text for the first Reminder whose text contains the words, and answers `Changed Reminder: <text>`.
+- When the message starts with `fact: <text>`, the fake model calls `update_profile` to add the fact, and answers `Kept fact: <text>`.
+- Undo proof: `pnpm control request --message "zone: Europe/Warsaw" --message "remind daily: Stretch" --message "edit reminder: Stretch => Walk" --message "undo that" --contains 'Undone: Schedule put back: Reminder "Stretch"'`, `pnpm control request --message "fact: I have a dog" --message "undo that" --contains "Undone: Profile put back"`, and `pnpm control request --message "zone: Europe/Warsaw" --message "zone: America/New_York" --message "undo that" --message "time?" --contains "time zone Europe/Warsaw"`.
 - When the message starts with `keep: `, the fake model calls `capture_note` with the rest of the text, and then answers `Kept note <Note id>: <text>` from the tool result.
 - When the message starts with `recall: `, the fake model calls `search_notes` with the rest of the text, and then answers `Recalled: <text> (Telegram message <id>, <date>)` from the best result, or `I do not know.` when the list is empty.
 - When the message starts with `change: <words> => <text>`, the fake model calls `search_notes` with the words, then `update_note` with the best result and the new text, and answers `Changed note <Note id>: <text>`.

@@ -5,12 +5,16 @@ import { proactiveMessageBudgetToolName } from "../preferences/proactive-message
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
 import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
+import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
+import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
+import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 type PreferenceInverse = Extract<UndoInverse, { _tag: "RestorePreference" }>;
@@ -96,6 +100,17 @@ export const earlierPreferenceText = ({ key, earlier }: PreferenceInverse) =>
         () => "an earlier value"
       );
 
+const decodeTimeZone = Schema.decodeUnknownOption(
+  Schema.fromJsonString(TimeZoneNameSchema)
+);
+
+export const earlierTimeZoneText = ({
+  earlier,
+}: Extract<UndoInverse, { _tag: "RestoreTimeZone" }>) =>
+  earlier === undefined
+    ? noEarlierValueText
+    : Option.getOrElse(decodeTimeZone(earlier.value), () => "an earlier value");
+
 const preferenceWordsOf = (inverse: PreferenceInverse): ReversedChangeWords => {
   const { key, after } = inverse;
   const label = preferenceLabels[key];
@@ -127,6 +142,31 @@ export const reversedChangeWordsOf = (
         tool: cancelScheduleToolName,
         change: `A ${inverse.kind} was cancelled`,
         undo: `put the ${inverse.kind} back`,
+      };
+    }
+    case "RestoreScheduleEdit": {
+      return {
+        tool: changeScheduleToolName,
+        change: "A Schedule was changed",
+        undo: "put the Schedule back as it was before the change",
+      };
+    }
+    case "RestoreTimeZone": {
+      const earlierText = earlierTimeZoneText(inverse);
+      return {
+        tool: setTimeZoneToolName,
+        change: `The time zone changed from ${earlierText} to ${inverse.timeZone}`,
+        undo: `time zone ${inverse.timeZone} → ${earlierText}`,
+      };
+    }
+    case "RestoreProfileEntry": {
+      return {
+        tool: updateProfileToolName,
+        change: `A fact was ${inverse.change === "added" ? "added to" : "removed from"} the Profile`,
+        undo:
+          inverse.change === "added"
+            ? "remove the added fact from the Profile"
+            : "put the removed fact back into the Profile",
       };
     }
     case "ReopenOpenLoop": {

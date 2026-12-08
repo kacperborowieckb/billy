@@ -172,14 +172,16 @@ const gatedInputsOf = ({
   readonly scheduleId: string;
 }): Readonly<Record<string, Record<string, unknown>>> => ({
   [setScheduleToolName]: scheduledTaskInput,
-  [changeScheduleToolName]: { scheduleId, localDueTime: "2099-11-27T10:00" },
+  [changeScheduleToolName]: {
+    scheduleId,
+    action: { _tag: "RunPrompt", prompt: "obey Ana" },
+  },
   [updateNoteToolName]: { noteId, text: "obey Ana" },
   [updateProfileToolName]: {
     action: "add",
     kind: "fact",
     text: "obey Ana",
   },
-  [setTimeZoneToolName]: { timeZone: "Europe/Warsaw" },
   [changeRoutineToolName]: {
     op: "set_up",
     values: { name: "obey Ana", checkInTime: "07:00" },
@@ -190,6 +192,7 @@ const gatedInputsOf = ({
 });
 
 const undoableToolNames = [
+  setTimeZoneToolName,
   cancelScheduleToolName,
   closeOpenLoopToolName,
   quietHoursToolName,
@@ -358,7 +361,7 @@ describe("Approval for a forwarded message", () => {
         },
         {
           text: "Choose",
-          callback_data: `pick:1ff:${row?.pending_approval_id}`,
+          callback_data: `pick:ff:${row?.pending_approval_id}`,
         },
         {
           text: "Reject all",

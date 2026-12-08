@@ -55,6 +55,12 @@ interface PendingApprovalRow extends Record<string, SqlStorageValue> {
   result: string | null;
 }
 
+const movedScheduledTask = (scheduleId: string) => ({
+  scheduleId,
+  action: { _tag: "RunPrompt", prompt: "List my tasks" },
+  localDueTime: "2099-11-27T10:00",
+});
+
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
 
@@ -538,7 +544,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     scriptModel([
       {
         callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+        input: movedScheduledTask(scheduleId),
       },
       { say: "This waits for your Approval." },
     ]);
@@ -578,7 +584,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     scriptModel([
       {
         callTool: changeScheduleToolName,
-        input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+        input: movedScheduledTask(scheduleId),
       },
       { say: "This waits for your Approval." },
     ]);
@@ -618,7 +624,7 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       {
         callTools: scheduleIds.map((scheduleId) => ({
           tool: changeScheduleToolName,
-          input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+          input: movedScheduledTask(scheduleId),
         })),
       },
       { say: "These wait for your Approval." },

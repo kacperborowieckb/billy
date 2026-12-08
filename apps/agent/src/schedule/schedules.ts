@@ -16,6 +16,7 @@ import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { earlierOf } from "./outcome-alarm-queries.ts";
 import { promptOriginOf } from "./prompt-origin.ts";
 import { actionColumnOfTag, columnsOfAction } from "./schedule-action.ts";
+import { makeScheduleEdits } from "./schedule-edits.ts";
 import { makeScheduleMoves } from "./schedule-moves.ts";
 import { makeScheduleQueries } from "./schedule-queries.ts";
 import type { ScheduleRow } from "./schedule-queries.ts";
@@ -308,11 +309,8 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   const complete = (scheduleId: string, dueAt: string, eventId: string) =>
     rearmedTransaction(completeDue(scheduleId, dueAt, eventId));
 
-  const { hold, moveRepeatingToTimeZone } = makeScheduleMoves(
-    queries,
-    journal,
-    rearmedTransaction
-  );
+  const { hold, moveRepeatingToTimeZone, moveBackToTimeZones } =
+    makeScheduleMoves(queries, journal, rearmedTransaction);
 
   const fireDue = <E, R>(
     handOff: (due: readonly Schedule[]) => Effect.Effect<void, E, R>
@@ -343,6 +341,8 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     complete,
     hold,
     moveRepeatingToTimeZone,
+    moveBackToTimeZones,
+    ...makeScheduleEdits(queries, journal, rearmedTransaction),
     fireDue,
   };
 });
