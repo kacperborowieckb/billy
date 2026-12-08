@@ -288,7 +288,7 @@ The undo runs with no Pending Approval and no review. It is not a change of the 
 
 An `untrusted` Turn started `untrusted` or became `untrusted` after a tool result. Forwarded text can tell the model to undo the recent changes, so code checks that the Owner asked.
 
-- The gate gives the undo the write class `other_local`. The tool declares no undoable input, because an undo is not undoable itself.
+- The gate gives the undo the write class `irreversible_local`. The tool declares `cannotBeUndone`, because an undo is not undoable itself.
 - Auto-review answers the question "did the Owner ask for this?" with the Owner's own messages.
 - `allow` runs the undo.
 - `ask` makes a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.

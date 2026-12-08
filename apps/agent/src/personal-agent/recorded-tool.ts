@@ -110,6 +110,7 @@ export type RecordedToolDefinition<
   readonly hasExternalEffect?: true;
   readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
   readonly undoable?: (input: Input) => boolean;
+  readonly cannotBeUndone?: true;
   readonly changesRoutine?: (input: Input) => boolean;
   readonly ownerWords?: RecordedOwnerWords<Input, Target>;
   readonly storesStandingInstruction?: (input: Input) => boolean;
@@ -267,6 +268,9 @@ export const recordedTool = <
     ...(definition.approvedRunOutcomeOf === undefined
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
+    ...(definition.cannotBeUndone === true
+      ? { cannotBeUndone: true as const }
+      : {}),
     ...(definition.change === undefined
       ? {}
       : {

@@ -16,6 +16,7 @@ export interface GatedTool extends RiskClassified {
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
   readonly ownerTurnOnly?: true;
   readonly writesForgetPlan?: true;
+  readonly cannotBeUndone?: true;
   readonly changesRoutine?: (input: unknown) => boolean;
   readonly ownerWordsRuleOf?: (input: unknown) => OwnerWordsRule;
 }
@@ -41,7 +42,7 @@ export type WriteClass =
   | "standing_instruction"
   | "forget_plan"
   | "routine_change"
-  | "other_local"
+  | "irreversible_local"
   | "outbound";
 
 export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
@@ -57,7 +58,7 @@ export const writeClassOf = (tool: GatedTool, input: unknown): WriteClass => {
   if (tool.storesStandingInstruction(input)) {
     return "standing_instruction";
   }
-  return tool.isUndoable(input) ? "undoable_local" : "other_local";
+  return tool.isUndoable(input) ? "undoable_local" : "irreversible_local";
 };
 
 export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
