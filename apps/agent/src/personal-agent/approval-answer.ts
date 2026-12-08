@@ -10,6 +10,7 @@ import {
 import {
   approvedCallsOf,
   holdsStoredActions,
+  withLineSelection,
 } from "../approval/pending-approval.ts";
 import type {
   ApprovedToolCall,
@@ -98,6 +99,8 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     answeredChannel: event.channel,
     runsCalls: match.runsCalls,
     selectedChoice: match.selectedChoice,
+    lineSelection: match.lineSelection,
+    selectionSize: match.selectionSize,
     serverAnswer: match.run.serverAnswer?.answer,
   });
   if (!accepted) {
@@ -123,9 +126,10 @@ const answerPending = Effect.fnUntraced(function* answerPending({
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
     return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
   }
-  if (holdsStoredActions(approval)) {
+  const [firstCall] = approvedCallsOf(toRun.value);
+  if (holdsStoredActions(approval) && firstCall !== undefined) {
     const actionRuns = yield* ProposalActionRuns;
-    yield* actionRuns.start(pendingApprovalId, 0);
+    yield* actionRuns.start(pendingApprovalId, firstCall.actionIndex);
   }
   return Option.some({ toRun, outcome });
 });
@@ -159,27 +163,27 @@ interface RunningCall {
   readonly eventId: string;
   readonly approval: PendingApproval;
   readonly calls: readonly ApprovedToolCall[];
-  readonly callIndex: number;
+  readonly position: number;
 }
 
 const recordCallOutcome = Effect.fnUntraced(function* recordCallOutcome(
-  { eventId, approval, calls, callIndex }: RunningCall,
+  { eventId, approval, calls, position }: RunningCall,
   outcome: ApprovalRunOutcome
 ) {
   const pendingApprovals = yield* PendingApprovals;
   const actionRuns = yield* ProposalActionRuns;
   const { pendingApprovalId } = approval;
   const run = { eventId, pendingApprovalId, outcome };
-  const call = calls[callIndex];
-  if (holdsStoredActions(approval)) {
-    yield* actionRuns.settle({ ...run, actionIndex: callIndex });
+  const call = calls[position];
+  if (holdsStoredActions(approval) && call !== undefined) {
+    yield* actionRuns.settle({ ...run, actionIndex: call.actionIndex });
   }
   if (call !== undefined) {
     yield* recordApprovedCallSteps(eventId, call, outcome);
   }
-  const nextIndex = callIndex + 1;
-  if (outcome.result === "executed" && nextIndex < calls.length) {
-    yield* actionRuns.start(pendingApprovalId, nextIndex);
+  const next = calls[position + 1];
+  if (outcome.result === "executed" && next !== undefined) {
+    yield* actionRuns.start(pendingApprovalId, next.actionIndex);
     return "next_call_started" as const;
   }
   yield* holdsStoredActions(approval)
@@ -226,10 +230,10 @@ const answerThenRunCalls = Effect.fnUntraced(function* answerThenRunCalls(
   }
   const approval = toRun.value;
   const calls = approvedCallsOf(approval);
-  for (const [callIndex, call] of calls.entries()) {
+  for (const [position, call] of calls.entries()) {
     const ended = yield* runAndRecordCall(
       press,
-      { eventId: press.event.eventId, approval, calls, callIndex },
+      { eventId: press.event.eventId, approval, calls, position },
       call
     );
     if (ended === "run_ended") {
@@ -263,7 +267,7 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
   yield* recordButtonAnswerMetric({
     ownerId: unmatched.ownerId,
     eventId: event.eventId,
-    approval,
+    approval: withLineSelection(approval, match.lineSelection),
     selectedChoice: match.selectedChoice,
     runsCalls: match.runsCalls,
     serverAnswer: match.run.serverAnswer?.answer,
@@ -271,15 +275,19 @@ const answerAndRun = Effect.fnUntraced(function* answerAndRun(
   return answered.value.outcome;
 });
 
-const lostCallIndexOf = Effect.fnUntraced(function* lostCallIndexOf(
-  approval: PendingApproval
+const lostCallPositionOf = Effect.fnUntraced(function* lostCallPositionOf(
+  approval: PendingApproval,
+  calls: readonly ApprovedToolCall[]
 ) {
   if (!holdsStoredActions(approval)) {
     return 0;
   }
   const actionRuns = yield* ProposalActionRuns;
   const started = yield* actionRuns.startedIndexOf(approval.pendingApprovalId);
-  return Option.getOrElse(started, () => 0);
+  return Math.max(
+    0,
+    calls.findIndex(({ actionIndex }) => Option.contains(started, actionIndex))
+  );
 });
 
 const settleLostRun = Effect.fnUntraced(function* settleLostRun(
@@ -298,10 +306,10 @@ const settleLostRun = Effect.fnUntraced(function* settleLostRun(
     step: "lost_run_set_unconfirmed",
   });
   const calls = approvedCallsOf(approval);
-  const callIndex = yield* lostCallIndexOf(approval);
+  const position = yield* lostCallPositionOf(approval, calls);
   yield* database.transaction(() =>
     recordCallOutcome(
-      { eventId: event.eventId, approval, calls, callIndex },
+      { eventId: event.eventId, approval, calls, position },
       { result: "unconfirmed" }
     )
   );

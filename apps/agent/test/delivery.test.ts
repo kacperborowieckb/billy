@@ -241,6 +241,7 @@ const testChannel = Layer.succeed(Channel, {
         : answer.next
     ),
   editUndoMessage: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
+  showLineSelection: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendOwnerProofLink: () =>
     Effect.succeed({ _tag: "Failed", reason: "unused" }),
   showsOwnerProofLinks: true,

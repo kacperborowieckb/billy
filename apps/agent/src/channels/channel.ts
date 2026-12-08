@@ -38,6 +38,7 @@ export interface ApprovalRequest {
   readonly serverQuestion?: ShownServerQuestion;
   readonly proposal?: ShownProposal;
   readonly isBatch?: true;
+  readonly lineCount?: number;
 }
 
 export interface ApprovalMessage {
@@ -100,6 +101,14 @@ export interface UndoMessageEdit {
   readonly undoOffers: readonly ShownUndoOffer[];
 }
 
+export interface LineSelectionEdit {
+  readonly conversationId: string;
+  readonly channelMessageId: string;
+  readonly pendingApprovalId: string;
+  readonly lineCount: number;
+  readonly lineSelection?: number | undefined;
+}
+
 export interface ApprovalPressAnswer {
   readonly pressId: string;
   readonly notice?: string;
@@ -154,6 +163,9 @@ export class Channel extends Context.Service<
     ) => Effect.Effect<Delivery>;
     readonly editUndoMessage: (
       edit: UndoMessageEdit
+    ) => Effect.Effect<Delivery>;
+    readonly showLineSelection: (
+      edit: LineSelectionEdit
     ) => Effect.Effect<Delivery>;
     readonly sendDocument: (
       document: OutgoingDocument

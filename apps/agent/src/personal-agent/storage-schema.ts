@@ -50,6 +50,7 @@ export const inboxEvents = sqliteTable(
     answer: text("answer", { enum: approvalAnswers }),
     choice: integer("choice"),
     receiptItemId: text("receipt_item_id"),
+    lineSelection: integer("line_selection"),
     receivedAt: text("received_at").notNull(),
     state: text("state", { enum: inboxStates }).notNull(),
   },

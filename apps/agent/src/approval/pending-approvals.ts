@@ -95,6 +95,8 @@ export interface ApprovalAnswerRequest extends ApprovalAnswering {
   readonly runsCalls: boolean;
   readonly answeredChannel: ChannelName;
   readonly selectedChoice?: number | undefined;
+  readonly lineSelection?: number | undefined;
+  readonly selectionSize?: number | undefined;
   readonly serverAnswer?: ServerAnswer | undefined;
 }
 
@@ -254,6 +256,8 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     answeredChannel,
     runsCalls,
     selectedChoice,
+    lineSelection,
+    selectionSize,
     serverAnswer,
   }: ApprovalAnswerRequest) {
     const now = DateTime.formatIso(yield* DateTime.now);
@@ -263,6 +267,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         state: runsCalls ? "approved" : "rejected",
         answeredChannel,
         selectedChoice: selectedChoice ?? null,
+        lineSelection: lineSelection ?? null,
         serverAnswer:
           serverAnswer === undefined ? null : encodeServerAnswer(serverAnswer),
       })
@@ -285,6 +290,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       pendingApprovalId,
       answer,
       ...(selectedChoice === undefined ? {} : { choice: selectedChoice }),
+      ...(selectionSize === undefined ? {} : { selectionSize }),
       ...(holdsStoredActions(row) ||
       row.serverQuestion === null ||
       serverAnswer === undefined

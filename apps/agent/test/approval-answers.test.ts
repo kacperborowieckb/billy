@@ -587,6 +587,41 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     );
   });
 
+  it("runs the ticked line when only the data of an unticked line changed", async () => {
+    const ownerId = await ownerInWarsaw(9234);
+    const seeded = await seedScheduledTasks(ownerId, 2);
+    const scheduleIds = seeded.map(({ schedule }) => schedule.scheduleId);
+    scriptModel([
+      {
+        callTools: scheduleIds.map((scheduleId) => ({
+          tool: changeScheduleToolName,
+          input: { scheduleId, localDueTime: "2099-11-27T10:00" },
+        })),
+      },
+      { say: "These wait for your Approval." },
+    ]);
+    await forward(9234);
+    await waitForSends(2);
+    await waitForPending(ownerId, 1);
+    const [batch] = await pendingApprovalsOf(ownerId);
+    await runInDurableObject(await agentOf(ownerId), (_, state) => {
+      state.storage.sql.exec(
+        "UPDATE schedules SET text = 'Call Ana later' WHERE schedule_id = ?",
+        scheduleIds[1]
+      );
+    });
+    scriptModel([{ say: "I moved the first one." }]);
+
+    await press(9234, `run1:${batch?.pending_approval_id}`, {
+      messageId: Number(batch?.channel_message_id),
+    });
+    await waitForEdits(1);
+    await waitForInboxDone(ownerId);
+
+    expect(await firstStateOf(ownerId)).toBe("executed");
+    expect(fakeTelegram.edits[0]?.body.text).toContain("Approved 1 of 2, done");
+  });
+
   it("lets each row of a message from before the Batch work on its own", async () => {
     const ownerId = await addOwner(9207);
     await setTimeZone(9207);

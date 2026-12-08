@@ -62,7 +62,7 @@ export const isQuickOffer = (offer: ProposalOffer) =>
 
 const noActionLine = "Nothing runs";
 
-export type ShownActionState = ProposalActionState | "not_run";
+export type ShownActionState = ProposalActionState | "not_run" | "skipped";
 
 export interface ProposalRun {
   readonly choiceIndex: number;
@@ -76,6 +76,7 @@ const actionStateLabels: Readonly<Record<ShownActionState, string>> = {
   unconfirmed: "Not confirmed",
   asked: "The service asks",
   not_run: "Did not run",
+  skipped: "Skipped",
 };
 
 const labelledLineOf = (line: string, state: ShownActionState | undefined) =>
@@ -159,12 +160,13 @@ export const batchIdentitiesOf = (
 export const batchSummaryOf = (offer: ProposalOffer) =>
   batchSummaryLinesOf(offer).join("; ");
 
-export const unrunActionsOf = (
+export const actionsInState = (
   { choices }: ProposalOffer,
-  { choiceIndex, actionStates }: ProposalRun
+  { choiceIndex, actionStates }: ProposalRun,
+  state: ShownActionState
 ) =>
   (choices[choiceIndex]?.actions ?? []).filter(
-    (_, actionIndex) => actionStates[actionIndex] === "not_run"
+    (_, actionIndex) => actionStates[actionIndex] === state
   );
 
 export const proposalSummaryOf = ({ choices }: ProposalOffer) =>

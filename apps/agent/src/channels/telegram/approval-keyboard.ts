@@ -3,7 +3,6 @@ import {
   maxStatusLength,
 } from "../../approval/approval-status.ts";
 import { codeButtonLabels } from "../../approval/code-button-labels.ts";
-import type { ApprovalAnswer } from "../../event.ts";
 import type {
   ApprovalRequest,
   ShownApproval,
@@ -260,51 +259,6 @@ export const approvalBlocksOf = (
     (left, right) =>
       firstPositionOf(left, approvals) - firstPositionOf(right, approvals)
   );
-
-const callbackDataPattern =
-  /^(?<answer>approve|reject|decline|choose(?<choice>\d)):(?<id>[A-Za-z0-9_-]{12})$/u;
-
-const detailsPattern = /^details:(?<id>[A-Za-z0-9_-]{12})$/u;
-
-export const detailsPressDataOf = (data: string) =>
-  detailsPattern.exec(data)?.groups?.["id"];
-
-export interface ApprovalPressData {
-  readonly answer: ApprovalAnswer;
-  readonly pendingApprovalId: string;
-  readonly choice?: number;
-}
-
-const answerOfPress = (answer: string): ApprovalAnswer | undefined => {
-  switch (answer) {
-    case "approve":
-    case "reject":
-    case "decline": {
-      return answer;
-    }
-    default: {
-      return answer.startsWith("choose") ? "choose" : undefined;
-    }
-  }
-};
-
-export const approvalPressDataOf = (
-  data: string
-): ApprovalPressData | undefined => {
-  const groups = callbackDataPattern.exec(data)?.groups;
-  const answer =
-    groups?.["answer"] === undefined
-      ? undefined
-      : answerOfPress(groups["answer"]);
-  const pendingApprovalId = groups?.["id"];
-  if (answer === undefined || pendingApprovalId === undefined) {
-    return undefined;
-  }
-  const choice = groups?.["choice"];
-  return choice === undefined
-    ? { answer, pendingApprovalId }
-    : { answer, pendingApprovalId, choice: Number(choice) };
-};
 
 const answeredSummaryLength = 100;
 

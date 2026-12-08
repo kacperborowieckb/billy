@@ -37,3 +37,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0096: A Reviewed Profile can mark a plain string argument as a date or a time](0096-reviewed-profile-marks-time-arguments.md)
 - [0097: The Owner can answer an Approval card in any paired Channel](0097-answer-a-card-in-any-channel.md)
 - [0098: A Receipt line of an undoable change has an Undo button](0098-undo-button-on-receipt-lines.md)
+- [0099: The Owner can choose the lines of a Batch](0099-choose-lines-of-a-batch.md)

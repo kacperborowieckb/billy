@@ -27,6 +27,7 @@ export const approvalAnsweredFields = {
   pendingApprovalId: Schema.String,
   answer: Schema.Literals(approvalAnswers),
   choice: Schema.optionalKey(Schema.Int),
+  lineSelection: Schema.optionalKey(Schema.Int),
 };
 
 export const undoPressedFields = {

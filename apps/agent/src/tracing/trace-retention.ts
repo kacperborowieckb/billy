@@ -130,6 +130,19 @@ export const runTraceRetentionWhenDue = Effect.fnUntraced(
   }
 );
 
+export const retryNotBeforeAfterRetention = (retention: TraceRetention) =>
+  runTraceRetentionWhenDue(retention).pipe(
+    Effect.map((run) =>
+      run === "Ran" ? Option.none() : retention.retryNotBefore
+    ),
+    Effect.catchCause((cause) =>
+      Effect.logError("The Trace retention step failed", cause).pipe(
+        Effect.andThen(retentionRetryAfterFailure),
+        Effect.map(Option.some)
+      )
+    )
+  );
+
 const oldestExpiringAt = Effect.fnUntraced(function* oldestExpiringAt(
   database: Database
 ) {

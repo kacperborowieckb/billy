@@ -5,6 +5,7 @@ import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import {
   holdsStoredActions,
   isBatch,
+  runsAction,
   selectedChoiceOf,
 } from "./pending-approval.ts";
 import type {
@@ -62,14 +63,16 @@ const highestRiskClassOf = (calls: readonly MeteredCall[]) =>
   );
 
 const decidedActionsOf = (
-  { proposal }: StoredActionsApproval,
+  approval: StoredActionsApproval,
   selectedChoice: number | undefined
 ) => {
-  const selected =
+  const { proposal } = approval;
+  const selected = (
     selectedChoiceOf({
       proposal,
       selectedChoice: selectedChoice ?? null,
-    })?.actions ?? [];
+    })?.actions ?? []
+  ).filter((_, actionIndex) => runsAction(approval, actionIndex));
   return selected.length === 0 ? actionsOfOffer(proposal) : selected;
 };
 

@@ -138,73 +138,127 @@ export const calendarLinesNameTheEvent = Effect.fnUntraced(
   }
 );
 
-export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
-  run: FlowRun
-) {
-  const { owner } = run;
-  yield* owner.say(fakeCalendarBatchMessage);
-  yield* owner.nextMessage("calendar reply");
-  const batch = yield* owner.nextMessage("calendar Batch");
-  yield* expectText("calendar Batch", batch, "These wait for your Approval:");
-  yield* expectText(
-    "calendar Batch",
-    batch,
-    `\n${calendarCatalogEntry.displayName} · Thu 3 Dec\n1. `
-  );
-  yield* flowCheck(
-    "calendar Batch header",
-    batch.text.split(calendarCatalogEntry.displayName).length === 2,
-    "the Connection name shows more than once"
-  );
-  for (const [
-    index,
-    { summary, startTime, endTime },
-  ] of fakeCalendarBatchEvents.entries()) {
+const calendarBatchApprovedWhole = Effect.fnUntraced(
+  function* calendarBatchApprovedWhole(run: FlowRun) {
+    const { owner } = run;
+    yield* owner.say(fakeCalendarBatchMessage);
+    yield* owner.nextMessage("calendar reply");
+    const batch = yield* owner.nextMessage("calendar Batch");
+    yield* expectText("calendar Batch", batch, "These wait for your Approval:");
     yield* expectText(
       "calendar Batch",
       batch,
-      `${index + 1}. create "${summary}" ${startTime}-${endTime}`
+      `\n${calendarCatalogEntry.displayName} · Thu 3 Dec\n1. `
     );
-  }
-  const labels = (batch.buttons ?? []).map(({ text }) => text);
-  yield* flowCheck(
-    "calendar Batch buttons",
-    isDeepStrictEqual(labels, ["Approve all", "Reject all", "Details"]),
-    `the buttons are ${JSON.stringify(labels)}`
-  );
-  const before = yield* callsOf(run, "create_event");
-  yield* flowCheck(
-    "calendar Batch before the tap",
-    before.every(({ arguments: args }) => !isNewEvent(args)),
-    "the server got a create call before the tap"
-  );
+    yield* flowCheck(
+      "calendar Batch header",
+      batch.text.split(calendarCatalogEntry.displayName).length === 2,
+      "the Connection name shows more than once"
+    );
+    for (const [
+      index,
+      { summary, startTime, endTime },
+    ] of fakeCalendarBatchEvents.entries()) {
+      yield* expectText(
+        "calendar Batch",
+        batch,
+        `${index + 1}. create "${summary}" ${startTime}-${endTime}`
+      );
+    }
+    const labels = (batch.buttons ?? []).map(({ text }) => text);
+    yield* flowCheck(
+      "calendar Batch buttons",
+      isDeepStrictEqual(labels, [
+        "Approve all",
+        "Choose",
+        "Reject all",
+        "Details",
+      ]),
+      `the buttons are ${JSON.stringify(labels)}`
+    );
+    const before = yield* callsOf(run, "create_event");
+    yield* flowCheck(
+      "calendar Batch before the tap",
+      before.every(({ arguments: args }) => !isNewEvent(args)),
+      "the server got a create call before the tap"
+    );
 
-  yield* owner.press(batch, "Approve all");
-  const edit = yield* owner.nextEdit("Approve all of the calendar Batch");
-  for (const [index, { summary }] of fakeCalendarBatchEvents.entries()) {
-    yield* expectText(
-      "calendar Batch states",
-      edit,
-      `${index + 1}. Done: create "${summary}"`
+    yield* owner.press(batch, "Approve all");
+    const edit = yield* owner.nextEdit("Approve all of the calendar Batch");
+    for (const [index, { summary }] of fakeCalendarBatchEvents.entries()) {
+      yield* expectText(
+        "calendar Batch states",
+        edit,
+        `${index + 1}. Done: create "${summary}"`
+      );
+    }
+    yield* owner.nextMessage("one reply after the calendar Batch");
+    const created = (yield* callsOf(run, "create_event")).filter(
+      ({ arguments: args }) => isNewEvent(args)
+    );
+    yield* flowCheck(
+      "calendar Batch calls",
+      isDeepStrictEqual(
+        created.map(
+          ({ arguments: args }) => (args as { summary?: string }).summary
+        ),
+        fakeCalendarBatchEvents.map(({ summary }) => summary)
+      ),
+      `the server got ${JSON.stringify(created)}`
+    );
+    yield* Console.log(
+      "The five calls on one date stand under one header with the date once. One tap ran them in order, each line shows its state, the header stays, and Billy sent one reply."
     );
   }
-  yield* owner.nextMessage("one reply after the calendar Batch");
-  const created = (yield* callsOf(run, "create_event")).filter(
-    ({ arguments: args }) => isNewEvent(args)
-  );
+);
+
+const createdEventNames = Effect.fnUntraced(function* createdEventNames(
+  run: FlowRun
+) {
+  return (yield* callsOf(run, "create_event"))
+    .filter(({ arguments: args }) => isNewEvent(args))
+    .map(({ arguments: args }) => (args as { summary: string }).summary);
+});
+
+const calendarChosenLines = Effect.fnUntraced(function* calendarChosenLines(
+  run: FlowRun
+) {
+  const { owner } = run;
+  const before = yield* createdEventNames(run);
+  yield* owner.say(fakeCalendarBatchMessage);
+  yield* owner.nextMessage("calendar reply");
+  const batch = yield* owner.nextMessage("calendar Batch");
+  yield* owner.press(batch, "Choose");
+  const everyLine = yield* owner.nextKeyboard("Choose");
+  yield* owner.press(everyLine, "✓ 2");
+  const withoutSecond = yield* owner.nextKeyboard("untick line 2");
+  yield* owner.press(withoutSecond, "✓ 4");
+  const threeLines = yield* owner.nextKeyboard("untick line 4");
+  yield* owner.press(threeLines, "Run 3");
+  const edit = yield* owner.nextEdit("Run 3 of the calendar Batch");
+  yield* expectText("calendar selection", edit, "Approved 3 of 5, done");
+  yield* expectText("calendar selection", edit, "2. Skipped: ");
+  yield* owner.nextMessage("one reply after the selection");
+  const chosen = fakeCalendarBatchEvents
+    .filter((_, index) => index !== 1 && index !== 3)
+    .map(({ summary }) => summary);
+  const created = (yield* createdEventNames(run)).slice(before.length);
   yield* flowCheck(
-    "calendar Batch calls",
-    isDeepStrictEqual(
-      created.map(
-        ({ arguments: args }) => (args as { summary?: string }).summary
-      ),
-      fakeCalendarBatchEvents.map(({ summary }) => summary)
-    ),
+    "calendar selection calls",
+    isDeepStrictEqual(created, chosen),
     `the server got ${JSON.stringify(created)}`
   );
   yield* Console.log(
-    "The five calls on one date stand under one header with the date once. One tap ran them in order, each line shows its state, the header stays, and Billy sent one reply."
+    "The Owner unticked two lines. Code ran the other three in order and the two lines show Skipped."
   );
+});
+
+export const calendarBatch = Effect.fnUntraced(function* calendarBatch(
+  run: FlowRun
+) {
+  yield* calendarBatchApprovedWhole(run);
+  yield* Console.log("\n== 15c. The Owner chooses the lines of a Batch");
+  yield* calendarChosenLines(run);
 });
 
 const isNewEvent = Schema.is(

@@ -96,6 +96,8 @@ export const fakeAppChannel: Channel["Service"] = {
         channelMessageId: edit.channelMessageId,
       } as const;
     }),
+  showLineSelection: ({ channelMessageId }) =>
+    Effect.succeed({ _tag: "Confirmed", channelMessageId } as const),
   sendDocument: (document) =>
     Effect.sync(() => {
       state.documents.push(document);

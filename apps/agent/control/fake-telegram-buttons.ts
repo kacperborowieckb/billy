@@ -22,6 +22,11 @@ export interface FakeTelegramEdit {
   readonly buttons: readonly FakeTelegramButton[];
 }
 
+export interface FakeTelegramKeyboardEdit {
+  readonly messageId: number;
+  readonly buttons: readonly FakeTelegramButton[];
+}
+
 export interface FakeTelegramDocument {
   readonly fileName: string;
   readonly content: string;
@@ -33,8 +38,14 @@ const EditBodySchema = Schema.Struct({
   reply_markup: Schema.optionalKey(ReplyMarkupSchema),
 });
 
+const KeyboardEditBodySchema = Schema.Struct({
+  message_id: Schema.Number,
+  reply_markup: ReplyMarkupSchema,
+});
+
 const documentPath = /^\/telegram\/bot[^/]+\/sendDocument$/u;
 const editPath = /^\/telegram\/bot[^/]+\/editMessageText$/u;
+const keyboardEditPath = /^\/telegram\/bot[^/]+\/editMessageReplyMarkup$/u;
 const pressAnswerPath = /^\/telegram\/bot[^/]+\/answerCallbackQuery$/u;
 
 const rawBodyOf = async (request: IncomingMessage) => {
@@ -61,6 +72,7 @@ export const fakeTelegramButtons = Effect.fnUntraced(
     const edits = yield* Queue.unbounded<FakeTelegramEdit>();
     const madeEdits: FakeTelegramEdit[] = [];
     const documents = yield* Queue.unbounded<FakeTelegramDocument>();
+    const keyboards = yield* Queue.unbounded<FakeTelegramKeyboardEdit>();
 
     const answer = async (
       request: IncomingMessage,
@@ -80,6 +92,14 @@ export const fakeTelegramButtons = Effect.fnUntraced(
         };
         madeEdits.push(made);
         Queue.offerUnsafe(edits, made);
+      } else if (keyboardEditPath.test(path)) {
+        const edit = Schema.decodeUnknownSync(KeyboardEditBodySchema)(
+          await readBody(request)
+        );
+        Queue.offerUnsafe(keyboards, {
+          messageId: edit.message_id,
+          buttons: edit.reply_markup.inline_keyboard.flat(),
+        });
       } else if (!pressAnswerPath.test(path)) {
         return false;
       }
@@ -92,6 +112,7 @@ export const fakeTelegramButtons = Effect.fnUntraced(
       nextEdit: Queue.take(edits),
       edits: () => [...madeEdits],
       nextDocument: Queue.take(documents),
+      nextKeyboard: Queue.take(keyboards),
     };
   }
 );

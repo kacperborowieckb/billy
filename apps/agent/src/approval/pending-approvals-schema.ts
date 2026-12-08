@@ -66,6 +66,7 @@ export const pendingApprovals = sqliteTable(
       .default(encodeApprovalOrigin(ownerMessageBurstOrigin)),
     proposal: text("proposal"),
     selectedChoice: integer("selected_choice"),
+    lineSelection: integer("line_selection"),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),

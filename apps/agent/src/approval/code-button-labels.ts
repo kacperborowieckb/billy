@@ -10,6 +10,9 @@ export const codeButtonLabels = {
 export const batchButtonLabels = {
   approveAll: approvalButtonLabels.approveAll,
   rejectAll: approvalButtonLabels.rejectAll,
+  choose: approvalButtonLabels.choose,
+  back: approvalButtonLabels.back,
+  run: (selected: number) => `${approvalButtonLabels.run} ${selected}`,
 } as const;
 
 const charactersThatDoNotChangeTheLook = /[^\p{L}]/gu;

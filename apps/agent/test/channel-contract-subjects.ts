@@ -16,8 +16,8 @@ import type { Channel } from "../src/channels/channel.ts";
 import {
   approvalPressDataOf,
   detailsPressDataOf,
-} from "../src/channels/telegram/approval-keyboard.ts";
-import type { ApprovalPressData } from "../src/channels/telegram/approval-keyboard.ts";
+} from "../src/channels/telegram/approval-press-data.ts";
+import type { ApprovalPressData } from "../src/channels/telegram/approval-press-data.ts";
 import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
 import { undoPressDataOf } from "../src/channels/telegram/undo-keyboard.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
@@ -68,6 +68,9 @@ export interface OwnerView {
     channelMessageId: string
   ) => Promise<readonly ShownUndoButton[]>;
   readonly textOf: (channelMessageId: string) => Promise<string | undefined>;
+  readonly buttonLabels: (
+    channelMessageId: string
+  ) => Promise<readonly string[]>;
   readonly documents: () => Promise<readonly ShownDocument[]>;
   readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
   readonly pressAnswers: () => readonly ShownPressAnswer[];
@@ -210,6 +213,7 @@ const appSubject: ChannelSubject = {
           newestApprovalsOf(await transcriptItems(), channelMessageId).some(
             (approval) => approval.status === status
           ),
+        buttonLabels: () => Promise.resolve([]),
         documents: async () => {
           const items = await transcriptItems();
           return withSinks(ownerId, [], ({ transcript }) =>
@@ -384,6 +388,12 @@ const telegramSubject: ChannelSubject = {
             newestTelegramBodyOf(channelMessageId)?.text.includes(status) ??
               false
           ),
+        buttonLabels: (channelMessageId) => {
+          const body = newestTelegramBodyOf(channelMessageId);
+          return Promise.resolve(
+            body === undefined ? [] : keyboardOf(body).map(({ text }) => text)
+          );
+        },
         documents: () =>
           Promise.resolve(
             fakeTelegram.documents.map(({ filename, text }) => ({
