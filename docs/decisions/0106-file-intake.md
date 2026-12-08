@@ -29,7 +29,7 @@ This record has no code. Its rules are accepted but not true in code until the t
 - **The extractor interface** takes the blob and its media type and returns the text and the cost of the call. A new file type needs only a new extractor.
 - **Voice** uses Workers AI Whisper.
 - **Photo and PDF** use one model call with the file as input, a fixed instruction of code, and no tools. Its route must accept images and PDFs.
-- **The model of a Turn gets text, never the file.** The Turn that answers a File gets its extract, or a Stub with the file id when the extract is long. Later Turns see a Stub and read the extract with the read tool, by file id. The read tool also finds Files by name, date, kind, and extract text.
+- **The model of a Turn gets text, never the file.** The Turn that answers a File gets its extract, or a Stub with the file id when the extract is long. Later Turns see a Stub and read the extract with the read tool, by file id. For a long extract the tool gives a Stub with the number of parts, and the model reads one bounded part by its number, so each passage can be read. The read tool also finds Files by name, date, kind, and extract text.
 - **A failed extraction** sets `failed`, and Billy says that it could not read the file. An extraction that reaches the output limit of the model sets `too_large` and stores no part of the text.
 
 ### 4. Trust
@@ -42,9 +42,10 @@ This record has no code. Its rules are accepted but not true in code until the t
 | Audio that is not a recording of this kind, for example Telegram `audio` or an audio file of the app | `untrusted` | No |
 | Each forwarded file, its caption included | `untrusted` | No |
 
-- **An `owner` transcript enters the Burst as Owner text.** A caption does too. An extract never becomes part of the Owner text of an Event, so the value source, Auto-review, and the style writer never read it as words of the Owner.
+- **An `owner` transcript enters the Burst as Owner text.** A caption does too. An `untrusted` extract never becomes part of the Owner text of an Event, so the value source, Auto-review, and the style writer never read it as words of the Owner.
 - **`untrusted` File text is Untrusted Content.** Code puts the marker on each read of it, so the run that reads it is `untrusted`. The File gets no Source Connection. Its name is outside text too when the Owner did not write it.
-- **A run that read `untrusted` File text changes nothing without a tap**, with one exception: a change whose deciding values are all `OwnerWords`, in a Turn with Owner words, follows the normal gate rules. Each other change that is not `Blocked` waits for the Owner, also an `Undoable` one. A Side Session makes it a Proposal. A Grant covers such a call only when each deciding value other than its target is `OwnerWords`. A follow-up keeps its own path, which stores only text of code and Owner words.
+- **A run that got `untrusted` File text changes nothing without a tap.** Each call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one, and also when each value is `OwnerWords`. A Side Session makes it a Proposal. A Grant covers no call of such a run. A call with no deciding value, which stores nothing that the model chose, follows the normal rules.
+- **No exception for Owner words**, because a Bounded value counts as `OwnerWords` in each Turn that has Owner words. With such an exception, a line in a PDF could set the message budget to zero when the caption only asks for a summary.
 - **The rule is for the run that gets the text**: in its input, in a tool result, or through the Pending Approval that such a run made. A later run that only has the Stub in its history follows the normal rules.
 - **The rule is general.** It reads one fact of the run, not a tool name ([0103](0103-no-tool-exceptions-in-the-gate.md)).
 
@@ -68,7 +69,7 @@ This record has no code. Its rules are accepted but not true in code until the t
 - **A Forget Plan can pick Files**, by file id. The preview names them.
 - **The R2 delete is the first `ForgetStep`**: idempotent, a row of `forget_runs`, retried by the alarm until each version of the File is gone. The Tombstone lists an open step and the ids of the forgotten Files.
 - **The local transaction** deletes the row with its extract, deletes the Display transcript reference, and redacts the Turns that hold the file id, the source Turn and its transcript included.
-- **Derived records.** A Note, a Schedule, and a Tracker entry that a Turn wrote after it got the text of a File record that file id. A Forget of the File finds them by the reference scan, and so do Proactive Messages that name the id. The preview lists what it deletes. A copy with no id stays, as in 0089.
+- **Derived records.** Code records, for each Turn that gets the text of a File, the file id, also on each Note, Schedule, Tracker entry, and Proactive Message that the Turn writes. The reference scan of a Forget of the File finds them, so it also finds a message that quotes the extract. The preview lists what it deletes. A copy with no id stays, as in 0089.
 - **Stays:** the file in the Telegram chat, and the logs of Workers AI, AI Gateway, and the model provider.
 
 ### 8. Channels
@@ -87,6 +88,7 @@ Files that Billy makes, changes and versions of a file, search by meaning, long 
 - [0089](0089-forget-contract-and-storage-manifest.md): adds the R2 prefix entry kind and the export `objects`, File ids in a Forget Plan, the derived records, and the first step outside the Personal Agent. All its other rules stay.
 - [0090](0090-owner-cost-limit.md): adds a check before each extraction, which is not a model Turn. The two windows and the defaults stay.
 - [0092](0092-mobile-channel.md): a message from a paired Device is no longer always `owner`, because a photo, a PDF, and an audio file are `untrusted`. It adds the upload next to the WebSocket and makes "Files go to R2" concrete.
+- [0104](0104-grants.md) and [0105](0105-auto-review-has-two-jobs.md): supersedes in part. A Grant, and so the Grant text job, covers no call of a run that got `untrusted` File text. All their other rules stay.
 - [0102](0102-gate-decides-by-value-source.md): supersedes in part its decision 1 and "No other rule does". The gate also reads whether the run got `untrusted` File text, as in section 4. All its other rules stay.
 
 ## Why
@@ -95,7 +97,7 @@ Files that Billy makes, changes and versions of a file, search by meaning, long 
 - **Extract once.** A later question then costs a text read, and the model never gets the bytes again.
 - **A photo or PDF is untrusted** because other people wrote its text. A recording that the Owner made is the Owner speaking.
 - **A tap for changes from File text.** A file is long text of another person that the Owner often does not read first. The rule of an `Undoable` change with a Receipt would let one hidden line in a PDF cancel all reminders. The spec asks that no change runs without a tap. The rule holds only for the run that gets the text, so one file does not make the rest of the chat slow, which was the reason of 0102.
-- **Words of the caption still work.** "remind me 30 days before the notice date" takes the date from the lease, so it asks with one tap.
+- **The caption still works.** "remind me 30 days before the notice date" on a sent lease sets the Reminder with one tap.
 
 ## Rejected options
 
@@ -118,6 +120,7 @@ Files that Billy makes, changes and versions of a file, search by meaning, long 
 ## Known limits
 
 - A transcription error in an `owner` voice message counts as words of the Owner.
+- A recording of another person that Telegram gives with no forward mark, for example a forward with the sender name removed, counts as a recording of the Owner. A forwarded text has the same limit today.
 - Model text from an earlier run that read a File stays in the history, and can steer a later `Undoable` change, as a forwarded message can today.
 - Real model extraction quality is not measured while Evals are paused ([#463](https://github.com/kacperborowieckb/billy/issues/463)).
 

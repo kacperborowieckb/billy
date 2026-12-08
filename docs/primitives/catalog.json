@@ -58,7 +58,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -481,7 +482,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -508,7 +510,8 @@
       "docs": [
         "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md"
+        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -770,7 +773,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
-        "docs/decisions/0105-auto-review-has-two-jobs.md"
+        "docs/decisions/0105-auto-review-has-two-jobs.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -1168,7 +1172,8 @@
         "docs/decisions/0043-mobile-app-stack.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -1201,7 +1206,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
