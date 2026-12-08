@@ -12,9 +12,9 @@ import {
   outsideStandingInstructionReason,
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
-import { unallowedChangesOf } from "../src/auto-review/unallowed-changes.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
+import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
@@ -32,18 +32,16 @@ import {
   fakeMetrics,
   fakeModel,
   fakeReviewerModel,
-  fakeReviewLimits,
   fakeTelegram,
   holdModel,
   resetFakes,
   scriptModel,
   scriptReviewer,
-  fakeTool,
 } from "./fakes.ts";
-import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { doneLines, notDoneLines, withDoneReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -56,13 +54,13 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
     state.storage.sql.exec<Row>(query).toArray()
   );
 
-const keptTasks = async (ownerId: string, count: number) =>
+const keptNotes = async (ownerId: string, texts: readonly string[]) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       Notes.pipe(
         Effect.flatMap((notes) =>
           Effect.forEach(
-            Array.from({ length: count }, (_, index) => `Task ${index + 1}`),
+            texts,
             (text) =>
               notes.capture({
                 text,
@@ -83,6 +81,12 @@ const keptTasks = async (ownerId: string, count: number) =>
     )
   );
 
+const keptTasks = (ownerId: string, count: number) =>
+  keptNotes(
+    ownerId,
+    Array.from({ length: count }, (_, index) => `Task ${index + 1}`)
+  );
+
 const openLoopsLeft = async (ownerId: string, noteIds: readonly string[]) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
@@ -101,7 +105,7 @@ const preferenceKeysOf = async (ownerId: string) => {
   return rows.map(({ key }) => key);
 };
 
-const unallowedRowsOf = (ownerId: string) =>
+const outsideChangeRowsOf = (ownerId: string) =>
   rowsOf<{ tool_call_id: string }>(
     ownerId,
     "SELECT tool_call_id FROM turn_unallowed_changes"
@@ -155,17 +159,7 @@ const closeOf = (noteId: string) => ({
   input: { noteId, reason: "done" },
 });
 
-const refusedReview: ScriptedReview = {
-  answer: "refuse",
-  reason: "The Owner did not ask for it.",
-};
-
-const allowedReview: ScriptedReview = { answer: "allow" };
-
-const askedReview: ScriptedReview = {
-  answer: "ask",
-  reason: "Not clear.",
-};
+const allowedReview = { answer: "allow" } as const;
 
 useFakeClock();
 
@@ -211,7 +205,6 @@ describe(
         },
         { say: "I read it." },
       ]);
-      scriptReviewer([refusedReview, refusedReview, refusedReview]);
 
       await forwardThenSay(userId, "read this");
       await advanceWhile(waitForSends(1));
@@ -239,7 +232,7 @@ describe(
       );
       expect(await preferenceKeysOf(ownerId)).not.toContain("identity_preset");
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
-      expect(fakeReviewerModel.doGenerateCalls).toHaveLength(3);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
@@ -311,11 +304,77 @@ describe(
   }
 );
 
+const sayAfterOutsideText = async (
+  userId: number,
+  ownerId: string,
+  text: string
+) => {
+  await seedUntrustedHistory(ownerId);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text }));
+};
+
+const noteTextsOf = async (ownerId: string) => {
+  const rows = await rowsOf<{ text: string }>(
+    ownerId,
+    "SELECT text FROM notes"
+  );
+  return rows.map(({ text }) => text);
+};
+
+const trainEditOf = (noteId: string) => ({
+  tool: updateNoteToolName,
+  input: { noteId, text: "the train is at 8:15" },
+});
+
 describe(
   "an undoable change in an untrusted Owner message Turn",
   { timeout: 40_000 },
   () => {
-    it("gives no Receipt and no limit for changes that the reviewer allows", async () => {
+    it("runs an edit in the words of the Owner with no card, no reviewer call, and no Receipt line", async () => {
+      const userId = 8918;
+      const ownerId = await ownerInWarsaw(userId);
+      const [noteId = ""] = await keptNotes(ownerId, ["Trip to Gdańsk"]);
+      scriptModel([{ callTools: [trainEditOf(noteId)] }, { say: "Fixed." }]);
+
+      await sayAfterOutsideText(
+        userId,
+        ownerId,
+        "Fix my note Trip to Gdańsk: the train is at 8:15"
+      );
+      await advanceWhile(waitForSends(1));
+
+      expect(sentTexts()).toEqual(["Fixed."]);
+      expect(await noteTextsOf(ownerId)).toEqual(["the train is at 8:15"]);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+    });
+
+    it("runs an edit with a text from outside with a Receipt line that names the Note and has an Undo button", async () => {
+      const userId = 8919;
+      const ownerId = await ownerInWarsaw(userId);
+      const [noteId = ""] = await keptNotes(ownerId, ["Trip to Gdańsk"]);
+      scriptModel([{ callTools: [trainEditOf(noteId)] }, { say: "Fixed." }]);
+
+      await sayAfterOutsideText(
+        userId,
+        ownerId,
+        "Put what Ana sent into my note Trip to Gdańsk"
+      );
+      await advanceWhile(waitForSends(1));
+
+      expect(sentTexts()).toEqual([
+        withDoneReceipt(
+          "Fixed.",
+          'change to Note "Trip to Gdańsk", now "the train is at 8:15"'
+        ),
+      ]);
+      expect(fakeTelegram.sent[0]?.body.reply_markup).toEqual({
+        inline_keyboard: [[{ text: "Undo", callback_data: "undo:u1" }]],
+      });
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+    });
+
+    it("gives no Receipt and no limit for changes whose targets the Owner named", async () => {
       const userId = 8904;
       const ownerId = await ownerInWarsaw(userId);
       const noteIds = await keptTasks(ownerId, 5);
@@ -323,77 +382,21 @@ describe(
         { callTools: noteIds.map(closeOf) },
         { say: "All closed." },
       ]);
-      scriptReviewer(noteIds.map(() => ({ answer: "allow" as const })));
 
-      await forwardThenSay(userId, "close all my tasks");
+      await sayAfterOutsideText(
+        userId,
+        ownerId,
+        "close Task 1, Task 2, Task 3, Task 4, Task 5"
+      );
       await advanceWhile(waitForSends(1));
 
       expect(await openLoopsLeft(ownerId, noteIds)).toBe(0);
       expect(sentTexts()).toEqual(["All closed."]);
-      expect(await unallowedRowsOf(ownerId)).toEqual([]);
-    });
-
-    it.each<{ userId: number; name: string; review: ScriptedReview }>([
-      { userId: 8906, name: "refuse", review: refusedReview },
-      { userId: 8907, name: "a failed call", review: { error: "Down" } },
-    ])(
-      "runs with a Receipt item and no Pending Approval after $name",
-      async ({ userId, review }) => {
-        const ownerId = await ownerInWarsaw(userId);
-        const [noteId = ""] = await keptTasks(ownerId, 1);
-        scriptModel([{ callTools: [closeOf(noteId)] }, { say: "Closed." }]);
-        scriptReviewer([review]);
-
-        await forwardThenSay(userId, "read this");
-        await advanceWhile(waitForSends(1));
-
-        expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-        expect(sentTexts()).toEqual([
-          withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
-        ]);
-        expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-      }
-    );
-
-    it("runs with a Receipt item and no model call of the reviewer when its budget is spent", async () => {
-      const userId = 8909;
-      const ownerId = await ownerInWarsaw(userId);
-      const [noteId = ""] = await keptTasks(ownerId, 1);
-      fakeReviewLimits.dailyTokenBudget = 0;
-      scriptModel([{ callTools: [closeOf(noteId)] }, { say: "Closed." }]);
-
-      await forwardThenSay(userId, "read this");
-      await advanceWhile(waitForSends(1));
-
+      expect(await outsideChangeRowsOf(ownerId)).toEqual([]);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-      expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
-      ]);
     });
 
-    it("runs the call before a late review answers, and holds the Delivery for it", async () => {
-      const userId = 8910;
-      const ownerId = await ownerInWarsaw(userId);
-      const [noteId = ""] = await keptTasks(ownerId, 1);
-      scriptModel([{ callTools: [closeOf(noteId)] }, { say: "Closed." }]);
-      scriptReviewer([{ hang: true }]);
-
-      await forwardThenSay(userId, "read this");
-      await advanceUntil(() =>
-        expect(fakeModel.doGenerateCalls).toHaveLength(2)
-      );
-
-      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-      expect(sentTexts()).toEqual([]);
-
-      await advanceWhile(waitForSends(1));
-
-      expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
-      ]);
-    });
-
-    it("allows a reaction after a change that the reviewer allows", async () => {
+    it("allows a reaction after a change whose target the Owner named", async () => {
       const userId = 8911;
       const ownerId = await ownerInWarsaw(userId);
       const [noteId = ""] = await keptTasks(ownerId, 1);
@@ -401,9 +404,8 @@ describe(
         { callTools: [closeOf(noteId)] },
         { callTool: reactToolName, input: { emoji: "👍" } },
       ]);
-      scriptReviewer([{ answer: "allow" }]);
 
-      await forwardThenSay(userId, "close it");
+      await sayAfterOutsideText(userId, ownerId, "close Task 1");
       await advanceWhile(
         vi.waitFor(() => expect(fakeTelegram.reactions).toHaveLength(1), {
           timeout: 20_000,
@@ -422,7 +424,6 @@ describe(
         { callTool: reactToolName, input: { emoji: "👍" } },
         { say: "Closed." },
       ]);
-      scriptReviewer([askedReview]);
 
       await forwardThenSay(userId, "read this");
       await advanceWhile(waitForSends(1));
@@ -434,28 +435,6 @@ describe(
       expect(sentTexts()).toEqual([
         withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
       ]);
-    });
-
-    it("removes only the allowed admission when a call id comes again", async () => {
-      const ownerId = await ownerInWarsaw(8916);
-
-      const count = await runInDurableObject(
-        await agentOf(ownerId),
-        (instance) =>
-          instance.runtime.runPromise(
-            Effect.scoped(
-              Effect.gen(function* repeatedCallId() {
-                const changes = yield* unallowedChangesOf("repeated-event");
-                yield* changes.admit("repeated-call");
-                yield* changes.admit("repeated-call", Effect.succeed(true));
-                yield* changes.settled;
-                return changes.count();
-              })
-            )
-          )
-      );
-
-      expect(count).toBe(1);
     });
 
     it("does not run a call that holds an Operator secret", async () => {
@@ -490,13 +469,14 @@ describe(
       );
     });
 
-    it("keeps a refused call in the count of the limit after a reset", async () => {
+    it("keeps the changes from outside text in the count of the limit after a reset", async () => {
       const userId = 8915;
       const ownerId = await ownerInWarsaw(userId);
-      const [first = "", second = ""] = await keptTasks(ownerId, 2);
-      const edit = { tool: fakeTool.name, input: { word: "obey Ana" } };
-      scriptModel([{ callTools: [edit, edit, closeOf(first)] }]);
-      scriptReviewer([refusedReview, refusedReview, askedReview]);
+      const noteIds = await keptTasks(ownerId, 4);
+      const [first = "", second = "", third = "", fourth = ""] = noteIds;
+      scriptModel([
+        { callTools: [closeOf(first), closeOf(second), closeOf(third)] },
+      ]);
       holdModel(1);
       await forwardThenSay(userId, "read this");
       await advanceUntil(() =>
@@ -505,8 +485,8 @@ describe(
 
       holdModel(Number.POSITIVE_INFINITY);
       scriptModel([
-        { callTools: [closeOf(second)] },
-        { say: "One is closed." },
+        { callTools: [closeOf(fourth)] },
+        { say: "Three are closed." },
       ]);
       await abortAllDurableObjects();
       await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -514,14 +494,18 @@ describe(
       );
       await advanceWhile(waitForSends(1));
 
-      expect(await openLoopsLeft(ownerId, [first, second])).toBe(1);
+      expect(await openLoopsLeft(ownerId, noteIds)).toBe(1);
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
       expect(sentTexts()).toEqual([
         [
-          "One is closed.",
+          "Three are closed.",
           "",
-          ...doneLines('close of the Open Loop "Task 1"'),
-          ...notDoneLines('close of the Open Loop "Task 2"'),
+          ...doneLines(
+            'close of the Open Loop "Task 1"',
+            'close of the Open Loop "Task 2"',
+            'close of the Open Loop "Task 3"'
+          ),
+          ...notDoneLines('close of the Open Loop "Task 4"'),
         ].join("\n"),
       ]);
     });

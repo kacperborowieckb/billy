@@ -199,7 +199,7 @@ const ownerWithTasks = async (userId: number, ...texts: string[]) => {
     },
     { say: "Kept." },
   ]);
-  await say(userId, ownerId, "keep these");
+  await say(userId, ownerId, `keep these: ${texts.join(", ")}`);
   return ownerId;
 };
 

@@ -96,7 +96,7 @@ const appOnlyOwnerInWarsaw = async () => {
     expect(await transcriptOf(ownerId)).toContainEqual([
       "BillyText",
       "app",
-      "Done",
+      "Done\n\nDone: change to the time zone, Europe/Warsaw",
     ])
   );
   await waitForInboxDone(ownerId);

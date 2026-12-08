@@ -36,11 +36,7 @@ import {
   systemTextOf,
   fakeTool,
 } from "./fakes.ts";
-import {
-  ownerInWarsaw,
-  seededNoteText,
-  seedNoteAndReminder,
-} from "./owner-with-data.ts";
+import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { doneLines, notDoneLines, withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -182,7 +178,7 @@ beforeEach(() => {
 });
 
 describe("the Receipt of a run", { timeout: 40_000 }, () => {
-  it("has one line for an unasked, a denied, and a failed change, and none for a change that the Owner asked for or that waits for a tap", async () => {
+  it("has one line for a change from outside text, a denied, and a failed change, and none for a change that waits for a tap", async () => {
     const userId = 8401;
     const ownerId = await ownerInWarsaw(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
@@ -205,20 +201,16 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
               text: "Answer in rhymes",
             },
           },
+          { tool: fakeTool.name, input: { word: "Wait for a tap" } },
           {
             tool: updateNoteToolName,
             input: { noteId: unknownNoteId, text: "Paid" },
           },
-          { tool: fakeTool.name, input: { word: "Wait for a tap" } },
         ],
       },
       { say: "Here is what I did." },
     ]);
-    scriptReviewer([
-      { answer: "allow" },
-      { answer: "refuse", reason: "You did not ask for it." },
-      { answer: "ask", reason: "Not clear." },
-    ]);
+    scriptReviewer([{ answer: "ask", reason: "Not clear." }]);
     const entriesBefore = await changeEntriesOf(ownerId);
 
     await forwardedWithRequest(userId, ownerId);
@@ -227,12 +219,18 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       [
         "Here is what I did.",
         "",
-        ...doneLines('Reminder "Pay Ana", Thu 09:00'),
+        ...doneLines(
+          'close of the Open Loop "Seeded task"',
+          'Reminder "Pay Ana", Thu 09:00'
+        ),
         ...notDoneLines("1 change to the Profile", "1 change to a Note"),
       ].join("\n")
     );
     expect(fakeTelegram.sent[0]?.body.reply_markup).toEqual({
-      inline_keyboard: [[{ text: "Undo", callback_data: "undo:u2" }]],
+      inline_keyboard: [
+        [{ text: expect.stringContaining("Undo: "), callback_data: "undo:u1" }],
+        [{ text: expect.stringContaining("Undo: "), callback_data: "undo:u2" }],
+      ],
     });
     expect(sentTexts().slice(1).join("\n")).not.toContain("Not done");
     const entries = await changeEntriesOf(ownerId);
@@ -251,11 +249,12 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         kind: "receipt",
         trustLevel: "owner",
         content:
-          "(Receipt that code added under this message. Done: set_schedule. Not done: update_profile, update_note.)",
+          "(Receipt that code added under this message. Done: close_open_loop, set_schedule. Not done: update_profile, update_note.)",
       },
     ]);
     expect(receiptPoints().map(({ blobs }) => blobs)).toEqual(
       [
+        ["done", "close_open_loop"],
         ["done", "set_schedule"],
         ["not_done", "update_profile"],
         ["not_done", "update_note"],
@@ -455,15 +454,6 @@ const startRunToTheRefusalLimit = async (
   scriptModel([
     { callTools: [reminderFor("Pay Ana"), closeOf(noteId)] },
     {
-      callTools: [
-        closeOf(noteId),
-        {
-          tool: updateNoteToolName,
-          input: { noteId, text: seededNoteText },
-        },
-      ],
-    },
-    {
       say: refusedModelText,
       callTools: [
         ...callsOfTheStopStep,
@@ -473,9 +463,8 @@ const startRunToTheRefusalLimit = async (
       ],
     },
   ]);
-  const allow = { answer: "allow" } as const;
   const refuse = { answer: "refuse", reason: "You did not ask." } as const;
-  scriptReviewer([allow, allow, allow, allow, refuse, refuse, refuse]);
+  scriptReviewer([refuse, refuse, refuse]);
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
   await telegramWebhook(forwardedInvoice(userId));
@@ -509,7 +498,7 @@ describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
     ]);
     expect(sentTexts()[0]).toBe(stoppedRunLines);
     expect(JSON.stringify(fakeTelegram.sent[1]?.body)).toContain("approve:");
-    expect(fakeModel.doGenerateCalls).toHaveLength(3);
+    expect(fakeModel.doGenerateCalls).toHaveLength(2);
     const rows = await conversationOf(ownerId);
     expect(rows.slice(-2)).toEqual(stoppedRunRows);
     expect(JSON.stringify(rows)).not.toContain(refusedModelText);

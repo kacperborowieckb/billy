@@ -40,7 +40,7 @@ export const turnReceipts = sqliteTable("turn_receipts", {
   recordedAt: text("recorded_at").notNull(),
 });
 
-export const turnUnallowedChanges = sqliteTable(
+export const turnOutsideChanges = sqliteTable(
   "turn_unallowed_changes",
   {
     sequence: integer("sequence").primaryKey({ autoIncrement: true }),

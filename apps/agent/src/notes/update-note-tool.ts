@@ -129,6 +129,12 @@ const resolveUpdate = ({
     };
   });
 
+const editedTitle = (earlierText: string, storedText: string) => {
+  const earlier = targetTitle(earlierText);
+  const stored = targetTitle(storedText);
+  return earlier === stored ? stored : `${earlier}, now ${stored}`;
+};
+
 export const updateNoteTool = (
   { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
   eventId: string
@@ -170,7 +176,7 @@ export const updateNoteTool = (
           )
           .map(noteTargetState),
       targetLabel: ({ note, text }) => ({
-        ran: `change to Note ${targetTitle(text ?? note.text)}`,
+        ran: `change to Note ${editedTitle(note.text, text ?? note.text)}`,
         notRun: `change to Note ${targetTitle(note.text)}`,
       }),
       approvalSummary: ({

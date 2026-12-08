@@ -112,6 +112,7 @@ const storedOf = async (ownerId: string, key: string) => {
 
 interface PreferenceCase {
   readonly name: string;
+  readonly askedWith: string;
   readonly key: string;
   readonly tool: string;
   readonly changedBy: string;
@@ -127,6 +128,7 @@ interface PreferenceCase {
 const preferenceCases: readonly PreferenceCase[] = [
   {
     name: "Quiet Hours",
+    askedWith: "no messages from 21:00 to 08:00",
     key: "quiet_hours",
     tool: quietHoursToolName,
     changedBy: "change to Quiet Hours",
@@ -140,6 +142,7 @@ const preferenceCases: readonly PreferenceCase[] = [
   },
   {
     name: "the Budget",
+    askedWith: "change it",
     key: "proactive_message_budget",
     tool: proactiveMessageBudgetToolName,
     changedBy: "change to the message Budget",
@@ -153,6 +156,7 @@ const preferenceCases: readonly PreferenceCase[] = [
   },
   {
     name: "the Identity Preset",
+    askedWith: "change it",
     key: "identity_preset",
     tool: setIdentityPresetToolName,
     changedBy: "change to the Identity Preset",
@@ -166,6 +170,7 @@ const preferenceCases: readonly PreferenceCase[] = [
   },
   {
     name: "a mute and an unmute",
+    askedWith: "mute the seeded task",
     key: "muted_proactive_messages",
     tool: muteProactiveMessageToolName,
     changedBy: "change to a mute",
@@ -350,7 +355,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
         },
         { say: "Done." },
       ]);
-      await say(userId, ownerId, "change it");
+      await say(userId, ownerId, testCase.askedWith);
       expect(sentTexts()).toEqual(["Done."]);
       expect(await storedOf(ownerId, testCase.key)).toEqual([
         testCase.storedFirst(noteId),

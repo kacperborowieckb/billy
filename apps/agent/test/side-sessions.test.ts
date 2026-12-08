@@ -305,7 +305,7 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
       },
       {
         role: "assistant",
-        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: ${listOpenLoopsToolName})\n(Receipt that code added under this message. Saved: follow-up Schedule ${followUp?.schedule_id}.)`,
+        content: `[Brief, ${localTimeOf(briefDueAt, warsaw)}] Good morning. The book is back.\n(done in this run: closed the Open Loop of ${closedId}, set a follow-up for ${followedId} on ${followUpDue}; read: ${listOpenLoopsToolName})\n(Receipt that code added under this message. Saved: follow-up Schedule ${followUp?.schedule_id}. Done: close_open_loop.)`,
       },
       {
         role: "assistant",

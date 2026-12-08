@@ -10,7 +10,7 @@ import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import { unconfirmedToolMessage } from "../../src/personal-agent/recorded-tool.ts";
 import {
   everyChange,
-  savedUnaskedAndNotDone,
+  savedOutsideAndNotDone,
   receiptItemsOf,
   receiptOf,
   receiptTextForModel,
@@ -107,7 +107,7 @@ const stepsOf = ({
 ];
 
 const notDoneItemsOf = (steps: readonly ModelMessage[]) =>
-  receiptItemsOf(tools, steps, savedUnaskedAndNotDone(new Set()));
+  receiptItemsOf(tools, steps, savedOutsideAndNotDone(new Set()));
 
 const serviceOutput = (
   fields: Omit<McpCallOutput, "connection" | "tool">
@@ -340,7 +340,7 @@ describe("the items of a Receipt for a change with no allow", () => {
     receiptItemsOf(
       tools,
       stepsOf(call),
-      savedUnaskedAndNotDone(new Set(["call"]))
+      savedOutsideAndNotDone(new Set(["call"]))
     );
 
   it("has a Done item when the change ran", () => {

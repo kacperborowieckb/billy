@@ -1,14 +1,15 @@
 import { Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
+import { outsideChangesOf } from "../approval/outside-changes.ts";
 import { operatorSecretChangeReason } from "../approval/tool-gate.ts";
 import type { FocusOutcome, ReviewVerdict } from "../approval/tool-gate.ts";
+import type { ValueSource } from "../approval/value-source.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import type {
   CallReview,
   ReviewedCall,
-  UndoableChangeReview,
 } from "../model-gateway/tool-approval.ts";
 import { tokensSpentToday } from "../personal-agent/scheduled-task-budget.ts";
 import type { ReviewFallback } from "../personal-agent/storage-values.ts";
@@ -23,7 +24,6 @@ import type { ReviewRequest } from "./review-request.ts";
 import { Reviewer, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
-import { unallowedChangesOf } from "./unallowed-changes.ts";
 
 export const refusedByReviewReason = (reason: string | undefined) =>
   [
@@ -131,22 +131,13 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
 ) {
   const journal = yield* Journal;
   const redactor = yield* Redactor;
-  const unallowed = yield* unallowedChangesOf(eventId);
+  const outside = yield* outsideChangesOf(eventId);
   const records: ReviewRecord[] = [];
-  const reviewedWhileTheyRun = new Set<string>();
-  const refusalStopsCall = (toolCallId: string) =>
-    !reviewedWhileTheyRun.has(toolCallId);
   const stopsTurn = () =>
-    records.filter(
-      (record) =>
-        record.answer === "refuse" && refusalStopsCall(record.toolCallId)
-    ).length >= behavior.autoReviewMaxRefusals;
-  const reachesChangeLimit = () =>
-    unallowed.count() >= behavior.maxUnaskedChangesPerRun;
-  const changeLimitReached = Effect.suspend(() =>
-    reachesChangeLimit()
-      ? unallowed.settled.pipe(Effect.andThen(Effect.sync(reachesChangeLimit)))
-      : Effect.succeed(false)
+    records.filter(({ answer }) => answer === "refuse").length >=
+    behavior.autoReviewMaxRefusals;
+  const changeLimitReached = Effect.sync(
+    () => outside.count() >= behavior.maxUnaskedChangesPerRun
   );
 
   const recorded = Effect.fnUntraced(function* recorded(
@@ -154,9 +145,6 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     { answer, reason, fallback }: Reviewed
   ) {
     const fallbackField = fallback === undefined ? {} : { fallback };
-    if (answer === "refuse" && refusalStopsCall(toolCallId)) {
-      yield* unallowed.keep(toolCallId);
-    }
     yield* journal.append({
       _tag: "AutoReviewed",
       eventId,
@@ -202,21 +190,15 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   const verdictOf = (call: ReviewedCall) =>
     reviewed(call).pipe(Effect.provide(context));
 
-  const ownerAskedFor = (call: ReviewedCall) =>
-    verdictOf(call).pipe(Effect.map((verdict) => verdict._tag === "Allow"));
-
   const admitUndoableChange = Effect.fnUntraced(function* admitUndoableChange(
     call: ReviewedCall,
-    review: UndoableChangeReview
+    source: ValueSource
   ) {
     if (holdsOperatorSecret(redactor, call.input)) {
       return Option.some(operatorSecretChangeReason);
     }
-    if (review === "ReviewOwnerRequest") {
-      reviewedWhileTheyRun.add(call.toolCallId);
-      yield* unallowed.admit(call.toolCallId, ownerAskedFor(call));
-    } else {
-      yield* unallowed.admit(call.toolCallId);
+    if (source === "Outside") {
+      yield* outside.admit(call.toolCallId);
     }
     return Option.none<string>();
   });
@@ -240,7 +222,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
       Option.fromNullishOr(reviewedFocuses.get(toolCallId)),
     changeLimitReached,
     admitUndoableChange,
-    unallowedChanges: unallowed.ids,
+    outsideChanges: Effect.sync(outside.ids),
     stopsTurn,
     records: () => [...records],
     shownText: (replyText) => (stopsTurn() ? reviewStoppedNotice : replyText),

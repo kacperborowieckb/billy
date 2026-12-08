@@ -30,15 +30,15 @@ export type ReceiptCase = (typeof receiptCases)[number];
 export type ReceiptScope =
   | { readonly _tag: "EveryChange" }
   | {
-      readonly _tag: "SavedUnaskedAndNotDone";
-      readonly unallowedCalls: ReadonlySet<string>;
+      readonly _tag: "SavedOutsideAndNotDone";
+      readonly outsideCalls: ReadonlySet<string>;
     };
 
 export const everyChange: ReceiptScope = { _tag: "EveryChange" };
 
-export const savedUnaskedAndNotDone = (
-  unallowedCalls: ReadonlySet<string>
-): ReceiptScope => ({ _tag: "SavedUnaskedAndNotDone", unallowedCalls });
+export const savedOutsideAndNotDone = (
+  outsideCalls: ReadonlySet<string>
+): ReceiptScope => ({ _tag: "SavedOutsideAndNotDone", outsideCalls });
 
 const namesItem = (
   scope: ReceiptScope,
@@ -49,7 +49,7 @@ const namesItem = (
   itemCase === "saved" ||
   itemCase === "undone" ||
   itemCase === "not_done" ||
-  (itemCase === "done" && scope.unallowedCalls.has(toolCallId));
+  (itemCase === "done" && scope.outsideCalls.has(toolCallId));
 
 type OutcomeCase = Exclude<ReceiptCase, "saved" | "undone">;
 

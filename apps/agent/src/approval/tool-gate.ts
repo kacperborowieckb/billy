@@ -46,7 +46,7 @@ export interface GatedCall {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly approvalMode: ApprovalMode;
-  readonly ownerWords?: string | undefined;
+  readonly unexposedOwnerWords?: string | undefined;
 }
 
 export type SettledGateDecision =
@@ -55,7 +55,7 @@ export type SettledGateDecision =
   | { readonly _tag: "RunMarkedUntrusted"; readonly ownerWords?: string }
   | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
-  | { readonly _tag: "RunUndoableChange" }
+  | { readonly _tag: "RunUndoableChange"; readonly marksWork: boolean }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | {
@@ -142,19 +142,17 @@ const runCodeWrittenInput: SettledGateDecision = {
 };
 
 const runMarkedUntrustedIn = ({
-  ownerWords,
-}: Pick<GatedCall, "ownerWords">): SettledGateDecision =>
-  ownerWords === undefined
+  unexposedOwnerWords,
+}: Pick<GatedCall, "unexposedOwnerWords">): SettledGateDecision =>
+  unexposedOwnerWords === undefined
     ? { _tag: "RunMarkedUntrusted" }
-    : { _tag: "RunMarkedUntrusted", ownerWords };
+    : { _tag: "RunMarkedUntrusted", ownerWords: unexposedOwnerWords };
 
 export const runInOwnerWords: SettledGateDecision = { _tag: "RunInOwnerWords" };
 
 const checkOwnerWords: GateDecision = { _tag: "CheckOwnerWords" };
 
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
-
-const runUndoableChange: SettledGateDecision = { _tag: "RunUndoableChange" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
@@ -223,9 +221,9 @@ const outsideStandingInstruction: SettledGateDecision = {
 const ownerWordsRuleOfCall = ({
   tool,
   input,
-  ownerWords,
+  unexposedOwnerWords,
 }: GatedCall): OwnerWordsRule =>
-  ownerWords === undefined || tool.ownerWordsRuleOf === undefined
+  unexposedOwnerWords === undefined || tool.ownerWordsRuleOf === undefined
     ? "AsksOwner"
     : tool.ownerWordsRuleOf(input);
 
@@ -233,9 +231,9 @@ const routineChangeDecision = (call: GatedCall): GateDecision => {
   const rule = ownerWordsRuleOfCall(call);
   switch (rule) {
     case "RunsAtOnce": {
-      return call.ownerWords === undefined
+      return call.unexposedOwnerWords === undefined
         ? runInOwnerWords
-        : { _tag: "RunInOwnerWords", ownerWords: call.ownerWords };
+        : { _tag: "RunInOwnerWords", ownerWords: call.unexposedOwnerWords };
     }
     case "RunsWhenValuesInWords": {
       return checkOwnerWords;
@@ -269,16 +267,20 @@ export const sendsUntrustedDataElsewhere = ({
     .outsideDestinationsOf(input)
     .some((destination) => !sourceConnections.includes(destination));
 
-const logsWithoutOwnerWords = ({ tool, input, ownerWords }: GatedCall) =>
-  ownerWords === undefined &&
+const logsWithoutOwnerWords = ({
+  tool,
+  input,
+  unexposedOwnerWords,
+}: GatedCall) =>
+  unexposedOwnerWords === undefined &&
   tool.ownerWordsRuleOf?.(input) === "LogsValuesInWords";
 
-const runsInOwnerTurn = ({ trustLevel, ownerWords }: GatedCall) =>
-  trustLevel === "owner" && ownerWords !== undefined;
+const runsInOwnerTurn = ({ trustLevel, unexposedOwnerWords }: GatedCall) =>
+  trustLevel === "owner" && unexposedOwnerWords !== undefined;
 
-const runsOnItsInverse = ({ tool, input }: GatedCall) =>
+const decidesByValueSource = ({ tool, input }: GatedCall) =>
   tool.callClassOf(input) === "Undoable" &&
-  tool.outsideDestinationsOf(input).length === 0 &&
+  tool.changesRoutine?.(input) !== true &&
   tool.storesStandingInstruction(input) === undefined;
 
 const changeDecision = (call: GatedCall): GateDecision => {
@@ -296,21 +298,26 @@ const changeDecision = (call: GatedCall): GateDecision => {
   if (logsWithoutOwnerWords(call)) {
     return runMarkedUntrustedIn(call);
   }
-  if (trustLevel === "owner" || tool.writesOnlyFromOwnerWords) {
+  if (tool.writesOnlyFromOwnerWords) {
     return run;
   }
+  const exposed = trustLevel === "untrusted";
   if (
+    exposed &&
     holdsTextOutsideOwnerWords(
       tool.storesStandingInstruction(input),
-      call.ownerWords
+      call.unexposedOwnerWords
     )
   ) {
     return outsideStandingInstruction;
   }
-  if (tool.marksItsWorkUntrusted(input)) {
+  if (exposed && tool.marksItsWorkUntrusted(input)) {
     return runMarkedUntrustedIn(call);
   }
-  return runsOnItsInverse(call) ? runUndoableChange : askReviewer;
+  if (decidesByValueSource(call)) {
+    return { _tag: "RunUndoableChange", marksWork: exposed };
+  }
+  return exposed ? askReviewer : run;
 };
 
 const writeCallDecision = (call: GatedCall): GateDecision => {

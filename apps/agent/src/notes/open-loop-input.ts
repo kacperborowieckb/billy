@@ -78,13 +78,20 @@ export const openLoopRequestOf = Effect.fnUntraced(function* openLoopRequestOf(
   return { kind, dueAt: dueAt.value } satisfies OpenLoopRequest;
 });
 
+const NamedOpenLoopKindSchema = Schema.Literals(["task", "waiting", "project"]);
+
+const kindArgument = (kind: string) =>
+  Schema.is(NamedOpenLoopKindSchema)(kind)
+    ? valueArgument("openLoop.kind", NamedOpenLoopKindSchema, kind)
+    : textArgument("openLoop.kind", kind);
+
 export const openLoopArguments = (
   openLoop: typeof OpenLoopInputSchema.Type | undefined
 ) =>
   openLoop === undefined
     ? []
     : [
-        ...textArgument("openLoop.kind", openLoop.kind),
+        ...kindArgument(openLoop.kind),
         ...valueArgument(
           "openLoop.localDueTime",
           LocalDueTimeSchema,
