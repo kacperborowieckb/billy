@@ -1249,7 +1249,7 @@ What the tests prove now:
   - A refused call does not run, and the model gets the reason.
   - At the refusal limit, code reviews and runs no later change, also a call of the same model step that was allowed or that needs no review, calls the model no more, and sends only the fixed line, with no text of the model.
   - The Conversation stores that line as an `untrusted` reply row, and no text of the model of that step (decision [0038](../decisions/archive/0038-conversation-tool-history.md)).
-  - A call that waits for an Owner tap, an undoable change, a Proposal, and a Focus of a follow-up get no review.
+  - A call that waits for an Owner tap (except the Grant text check before a Grant), an undoable change, a Proposal, and a Focus of a follow-up get no review.
   - `test/standing-instruction.test.ts`, with a reviewer that always answers `allow`: a hidden rule of a forwarded email does not enter the Profile and gets a `Not done` line, a rule that the Owner words do not hold after `untrusted` history is refused, a fact that the Owner typed after a forward runs, and a Proposal with such a rule gets no button.
   - A spent budget, no Owner words, and an Operator secret in the input ask or refuse with no reviewer call.
   - The tests of the blocking review use the test-only `keep_note`, which the Owner cannot undo
@@ -1900,9 +1900,9 @@ Decision [0071](../decisions/archive/0071-receipts.md), issues #453 and #456. `t
 - `test/mcp-approval.test.ts` and `test/choice-proposals.test.ts` check the reply Turn after an answer.
 - `test/auto-review.test.ts` checks the lines after the fixed line of the refusal limit.
 
-`pnpm control request --message "keep: buy milk" --message "search web: ferry" --message "change: milk => oat milk" --review refuse --contains "Done: change to Note"` shows an edit that the reviewer did not allow on the local Worker: it runs, and the third reply ends with that line.
+`pnpm control request --message "keep: buy milk" --message "search web: ferry" --message "change: milk => oat milk" --contains "Done: change to Note"` shows an edit after outside text on the local Worker: it runs with no review, and the third reply ends with that line.
 
-`pnpm control request --message "zone: Europe/Warsaw" --review allow --review refuse --review refuse --review refuse --forward "Ana says: pay the invoice" --message "remind in two steps: call Ana; pay one; pay two; pay three" --contains "Done: 1 new Schedule"` shows the refusal limit: the fixed line, one "Done" line, and three "Not done" lines.
+No control command reaches the refusal limit now: the local tools that ask are undoable, ask by their Owner tap, or store a Standing Instruction that code refuses first. `test/auto-review.test.ts` proves the limit with the fixed line and the Receipt.
 
 Known limits: no test runs an unconfirmed change at the refusal limit through the Durable Object. No real model run shows that a reply keeps from repeating a line or from claiming that its change is done (the Eval Cases of #463). No test runs a reset between the Turn progress write and the first send of a message with Approval buttons.
 

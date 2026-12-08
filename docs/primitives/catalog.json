@@ -743,7 +743,8 @@
       "purpose": [
         "The reviewer of Auto-review has two jobs and no other use (decision 0105).",
         "The Grant text job runs before a Grant covers a Lasting call under a live Grant whose Outside values other than the target are all text that the model wrote (the role Text, or a string Argument), checks that the text says what the Owner asked, and answers allow or ask.",
-        "The Lasting card job runs before the card of a Lasting call and answers refuse or ask, never allow.",
+        "The Lasting card job runs before the card of a Lasting call that reaches the last change rule of the gate and answers refuse or ask, never allow.",
+        "A Lasting call that asks by its Owner tap BeforeEveryRun or by the source rule gets no card review, by intent, but the Grant text job can see it first when a live Grant can cover it (decision 0105).",
         "The Reviewer service takes a review request: the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text (the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047).",
         "The Reviewer service has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard), so the Lasting card job cannot decode allow.",
         "The model reviewer is its layer over the Model Task auto_review, with the instructions of each job, and decodes one JSON answer.",

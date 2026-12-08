@@ -176,16 +176,10 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
 
   const context =
     yield* Effect.context<Effect.Services<ReturnType<typeof reviewed>>>();
-  const grantTextVerdict = (call: ReviewedCall) =>
-    reviewed("grant_text", call).pipe(
-      Effect.map(grantTextVerdictOf),
-      Effect.provide(context)
-    );
-  const lastingCardVerdict = (call: ReviewedCall) =>
-    reviewed("lasting_card", call).pipe(
-      Effect.map(lastingCardVerdictOf),
-      Effect.provide(context)
-    );
+  const verdictOfJob =
+    <Verdict>(job: ReviewJob, verdictOf: (reviewedCall: Reviewed) => Verdict) =>
+    (call: ReviewedCall) =>
+      reviewed(job, call).pipe(Effect.map(verdictOf), Effect.provide(context));
 
   const admitUndoableChange = Effect.fnUntraced(function* admitUndoableChange(
     call: ReviewedCall,
@@ -223,8 +217,8 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   });
 
   return {
-    grantTextVerdictOf: grantTextVerdict,
-    lastingCardVerdictOf: lastingCardVerdict,
+    grantTextVerdictOf: verdictOfJob("grant_text", grantTextVerdictOf),
+    lastingCardVerdictOf: verdictOfJob("lasting_card", lastingCardVerdictOf),
     isLiveGrant,
     admitGrant,
     isGranted: (toolCallId) => granted.has(toolCallId),
