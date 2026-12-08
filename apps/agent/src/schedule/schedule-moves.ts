@@ -4,7 +4,7 @@ import type { SqlError } from "effect/sql/SqlError";
 import type { Journal } from "../journal/journal.ts";
 import type { proactiveHoldReasons } from "../personal-agent/storage-values.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
-import type { makeScheduleQueries } from "./schedule-queries.ts";
+import type { makeScheduleQueries, ScheduleRow } from "./schedule-queries.ts";
 import { toSchedule } from "./schedule.ts";
 
 export interface ScheduleHold {
@@ -36,6 +36,36 @@ type ScheduleQueries = Effect.Success<ReturnType<typeof makeScheduleQueries>>;
 type InTransaction = <A, E, R>(
   work: Effect.Effect<A, E, R>
 ) => Effect.Effect<A, E | SqlError, R>;
+
+const nextDueIn = (
+  row: ScheduleRow,
+  recurrenceTimeZone: string,
+  now: DateTime.Utc
+) => {
+  const { rule, timeZone } = Option.getOrThrow(
+    Option.fromNullishOr(toSchedule({ ...row, recurrenceTimeZone }).repeat)
+  );
+  return DateTime.formatIso(nextOccurrence(rule, now, timeZone));
+};
+
+const movedBackDueAt = (
+  row: ScheduleRow,
+  { changedAt, earlierDueAt, earlierTimeZone }: MovedSchedule,
+  now: DateTime.Utc
+) => {
+  const unchangedSinceMove = row.changedAt === changedAt;
+  if (
+    unchangedSinceMove &&
+    DateTime.isGreaterThan(DateTime.makeUnsafe(earlierDueAt), now)
+  ) {
+    return earlierDueAt;
+  }
+  const isHeld =
+    !unchangedSinceMove &&
+    row.recurrenceTimeZone !== null &&
+    row.nextDueAt !== nextDueIn(row, row.recurrenceTimeZone, now);
+  return isHeld ? row.nextDueAt : nextDueIn(row, earlierTimeZone, now);
+};
 
 export const makeScheduleMoves = (
   queries: ScheduleQueries,
@@ -95,24 +125,8 @@ export const makeScheduleMoves = (
         ) {
           continue;
         }
-        const { rule, timeZone } = Option.getOrThrow(
-          Option.fromNullishOr(
-            toSchedule({
-              ...row.value,
-              recurrenceTimeZone: earlier.earlierTimeZone,
-            }).repeat
-          )
-        );
-        const keepsEarlierDue =
-          row.value.changedAt === earlier.changedAt &&
-          DateTime.isGreaterThan(
-            DateTime.makeUnsafe(earlier.earlierDueAt),
-            now
-          );
         yield* queries.updateActive(earlier.scheduleId, {
-          nextDueAt: keepsEarlierDue
-            ? earlier.earlierDueAt
-            : DateTime.formatIso(nextOccurrence(rule, now, timeZone)),
+          nextDueAt: movedBackDueAt(row.value, earlier, now),
           recurrenceTimeZone: earlier.earlierTimeZone,
           changedAt: DateTime.formatIso(now),
         });

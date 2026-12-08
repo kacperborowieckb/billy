@@ -17,6 +17,7 @@ import {
 import { refuseAtScheduledTaskLimit } from "./active-scheduled-task-limit-reached.ts";
 import { ScheduleActionInputSchema } from "./schedule-action-input.ts";
 import { resolveScheduleDue } from "./schedule-due.ts";
+import { sameScheduleFields } from "./schedule-edits.ts";
 import {
   isNoActiveScheduleMessage,
   listedScheduleOf,
@@ -222,7 +223,11 @@ export const changeScheduleTool = (
           return yield* noActiveScheduleFailure(schedule.scheduleId);
         }
         const after = yield* schedules.storedFieldsOf(schedule.scheduleId);
-        if (Option.isSome(earlier) && Option.isSome(after)) {
+        if (
+          Option.isSome(earlier) &&
+          Option.isSome(after) &&
+          !sameScheduleFields(earlier.value.fields, after.value.fields)
+        ) {
           yield* undos
             .record({
               eventId,

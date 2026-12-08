@@ -207,7 +207,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 - An undoable tool stores one inverse when its call ran and changed something, in the same transaction as the change. So a reset cannot keep the change and lose its inverse. If code cannot store the inverse, it rolls back the change.
 - The table `receipt_undos` holds the inverses, keyed by the Turn Event id and the tool call id. Each row has a counter, a `listed` mark, the line for the model, and an `undoneAt` time.
-- A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed.
+- A call that did not run, did not change anything, or is a fixed try has no inverse and is not listed. A `change_schedule` call that leaves each field as it was changes nothing here.
 
 ### Listing
 
@@ -221,7 +221,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 ### The Turn Context Block
 
 - The Owner message Turn lists the newest items that can still be undone, with their ids and their lines, up to `maxListedUndoItems` (5).
-- Code reads the listed inverses that are not undone from the newest, 50 at a time, and checks the state of each with the same test as the undo, until the list is full or the inverses end. So an item that would be refused does not take a place.
+- Code reads the listed inverses that are not undone from the newest, 50 at a time, and checks the state of each with the same test as the undo, until the list is full or the inverses end. So an item with a changed state does not take a place. The list does not check the limits of the [Refusals](#refusals), so an item that a limit refuses can be in the list.
 - When the Owner message is a reply to a message of Billy, code finds the Turn that sent that message from the `ReplySent` entries of the Journal, with no limit on the age of the message.
   - The items of that Turn that can still be undone come first in the list, and a line says that an undo of "that" means these items.
   - When that Turn held items that can no longer be undone, a line tells the model not to undo another item and to say that it cannot be undone.
@@ -263,7 +263,7 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of a changed repeating Schedule uses its earlier due time, or the next occurrence of the earlier rule when that time has passed.
-- The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. The Brief that the first time zone created stays.
+- The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. A held due time stays. The Brief that the first time zone created stays.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
 
 ### An undo in an `owner` Turn
@@ -326,6 +326,8 @@ Rules of the field:
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
 - The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `set_time_zone` does. So a Schedule can fire a second time on the same local day.
+- A `set_time_zone` call that only moves Schedules, with the stored zone as it was, does not change the `changedAt` time of the zone. So an earlier undo of the zone is still accepted, and it leaves the Schedules that the later call moved.
+- The undo line of a changed repeating Schedule names the earlier due time, also when that time has passed.
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 - A Schedule is described to the reviewer without its time or its prompt, and a Profile fact without its text, because the description holds no free text.

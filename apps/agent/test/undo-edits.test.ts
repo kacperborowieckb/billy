@@ -12,7 +12,11 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import {
+  ownerInWarsaw,
+  seededReminderText,
+  seedNoteAndReminder,
+} from "./owner-with-data.ts";
 import { sqlIn } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -140,6 +144,20 @@ describe("the undo of a Schedule edit", { timeout: 60_000 }, () => {
     expect(await schedulesOf(ownerId)).toEqual(before);
   });
 
+  it("stores no inverse for an edit that changes nothing", async () => {
+    const { ownerId, scheduleId } = await seeded(9502);
+
+    await run(9502, ownerId, {
+      tool: changeScheduleToolName,
+      input: {
+        scheduleId,
+        action: { _tag: "SendText", text: seededReminderText },
+      },
+    });
+
+    expect(await sqlIn(ownerId, "SELECT * FROM receipt_undos")).toEqual([]);
+  });
+
   it("changes nothing after a later edit", async () => {
     const { ownerId, scheduleId } = await seeded(9501);
     await run(9501, ownerId, editTo(scheduleId, "First"));
@@ -164,6 +182,22 @@ describe("the undo of a time zone change", { timeout: 60_000 }, () => {
 
     expect(await timeZoneOf(ownerId)).toEqual(zone);
     expect(await repeatingOf(ownerId)).toEqual(repeating);
+  });
+
+  it("keeps the held due time of a moved Schedule", async () => {
+    const { ownerId } = await withRepeating(9512);
+    await run(9512, ownerId, moveTo("America/New_York"));
+    const held = "2099-06-01T05:00:00.000Z";
+    await sqlIn(
+      ownerId,
+      `UPDATE schedules SET next_due_at = '${held}', changed_at = '2099-01-01T00:00:00.000Z' WHERE text = 'Stretch'`
+    );
+
+    await undo(9512, ownerId);
+
+    expect(await repeatingOf(ownerId)).toEqual([
+      { next_due_at: held, recurrence_time_zone: "Europe/Warsaw" },
+    ]);
   });
 
   it("changes nothing after a later change of the zone", async () => {

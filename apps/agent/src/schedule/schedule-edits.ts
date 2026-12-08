@@ -59,16 +59,21 @@ const fieldsOfRow = ({
   changedAt,
 });
 
+export const sameScheduleFields = (
+  first: ScheduleFields,
+  second: ScheduleFields
+) =>
+  Object.entries(first).every(
+    ([field, value]) => second[field as keyof ScheduleFields] === value
+  );
+
 const isStillAsEdited = (
   row: ScheduleRow,
   { after, changedAt }: ScheduleEdit
 ) => {
   const stored = fieldsOfRow(row);
   return (
-    stored.changedAt === changedAt &&
-    Object.entries(stored.fields).every(
-      ([field, value]) => after[field as keyof ScheduleFields] === value
-    )
+    stored.changedAt === changedAt && sameScheduleFields(stored.fields, after)
   );
 };
 
