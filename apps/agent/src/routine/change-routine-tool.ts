@@ -1,14 +1,10 @@
 import type { JSONValue } from "ai";
 import { DateTime, Effect, Option } from "effect";
 
-import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
-import { entryNewsOf } from "../coaching/entry-news.ts";
-import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import {
   ChangeRoutineInput,
-  failWith,
   noTimeZoneForRoutineMessage,
   resolveRoutineCall,
   routineNotChangedMessage,
@@ -16,10 +12,9 @@ import {
 import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
 import { setCoaching } from "./coaching-call.ts";
 import { withCoachingUndo } from "./coaching-undo.ts";
+import { confirmOnlyFromTapMessage, entryCallsOf } from "./entry-calls.ts";
 import {
   changeOfCall,
-  checkedValuesTrustOf,
-  entryGoneFailure,
   notCurrentFailure,
   refusedFailure,
   sourceTrustOf,
@@ -34,17 +29,8 @@ import {
   routineCodeCardOf,
 } from "./routine-card.ts";
 import { replacesEveryWrittenLabel } from "./routine-labels.ts";
-import {
-  entrySourceOf,
-  entryValuesFoundIn,
-  ownerWordsRuleOf,
-} from "./routine-owner-words.ts";
-import {
-  entryOutputOf,
-  listedRoutineOf,
-  routineLabelOf,
-  valuesForModelOf,
-} from "./routine-presentation.ts";
+import { entryValuesFoundIn, ownerWordsRuleOf } from "./routine-owner-words.ts";
+import { listedRoutineOf, routineLabelOf } from "./routine-presentation.ts";
 import {
   changeResultOf,
   changeSavedOf,
@@ -58,18 +44,14 @@ import { routineTargetState } from "./routine-target-state.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
-import { trackerOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine } from "./routines.ts";
-import type { StoredEntry } from "./tracker-entries.ts";
 
 export {
   changeRoutineToolName,
+  confirmOnlyFromTapMessage,
   noTimeZoneForRoutineMessage,
   routineNotChangedMessage,
 };
-
-export const confirmOnlyFromTapMessage =
-  'confirm runs only from a tap of a "Log this?" Choice. Offer the drafts with a Proposal instead.';
 
 const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
   "set_up",
@@ -83,11 +65,12 @@ const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
   "coaching",
 ]);
 
-const draftsNextStep = (entries: readonly StoredEntry[]) =>
-  `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
-
 const workOf = (services: RoutineToolServices, eventId: string) => {
   const { routines, undos } = services;
+  const { log, correct, deleteEntry, confirm } = entryCallsOf(
+    services,
+    eventId
+  );
 
   const setUp = Effect.fnUntraced(function* setUp(
     target: Extract<RoutineTarget, { readonly op: "set_up" }>,
@@ -120,114 +103,6 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       alreadySet,
       ...(alreadySet ? {} : setUpSavedOf(call, routine, checkIn)),
     };
-  });
-
-  const progressOf = Effect.fnUntraced(function* progressOf(
-    entry: StoredEntry
-  ) {
-    const routine = yield* routines.byId(entry.routineId);
-    const tracker = Option.flatMap(routine, trackerOfRoutine);
-    if (Option.isNone(routine) || Option.isNone(tracker)) {
-      return {};
-    }
-    const { preferences } = services.coaching;
-    const news = yield* entryNewsOf({
-      routines,
-      routine: routine.value,
-      entryId: entry.entryId,
-      period: entry.period,
-      ownerLevel: yield* preferences.coachingLevel,
-      mutedKinds: yield* preferences.mutedCoachingKinds,
-    });
-    return {
-      ...(yield* routines.weekProgress(tracker.value.trackerId, entry.period)),
-      ...(news.length === 0 ? {} : { news }),
-    };
-  });
-
-  const log = Effect.fnUntraced(function* log(
-    target: Extract<RoutineTarget, { readonly op: "log" }>,
-    call: WorkCall
-  ) {
-    const logged = yield* routines.log({
-      entries: target.entries,
-      sourceOf: entrySourceOf(call),
-      origin: "words",
-      sourceEventId: eventId,
-    });
-    if (logged._tag === "Refused") {
-      return yield* failWith("log", logged.problems);
-    }
-    const drafts = logged.entries.filter(
-      ({ recordState }) => recordState === "draft"
-    );
-    const confirmed = logged.entries.filter(
-      ({ recordState }) => recordState === "confirmed"
-    );
-    return {
-      logged: yield* Effect.forEach(confirmed, (entry) =>
-        progressOf(entry).pipe(
-          Effect.map((progress) => ({ ...entryOutputOf(entry), ...progress }))
-        )
-      ),
-      drafts: drafts.map(entryOutputOf),
-      ...(drafts.length === 0 ? {} : { next: draftsNextStep(drafts) }),
-    };
-  });
-
-  const correct = Effect.fnUntraced(function* correct(
-    target: Extract<RoutineTarget, { readonly op: "correct" }>,
-    call: WorkCall
-  ) {
-    const corrected = yield* routines.correct({
-      entryId: target.entry.entryId,
-      values: target.values,
-      trustLevel: checkedValuesTrustOf(call),
-      sourceEventId: eventId,
-    });
-    switch (corrected._tag) {
-      case "EntryGone": {
-        return yield* entryGoneFailure();
-      }
-      case "Refused": {
-        return yield* refusedFailure(corrected.problems);
-      }
-      case "Corrected": {
-        return {
-          corrected: entryOutputOf(corrected.entry),
-          earlierValues: valuesForModelOf(
-            corrected.before,
-            corrected.before.shownValues
-          ),
-        };
-      }
-      default: {
-        return corrected satisfies never;
-      }
-    }
-  });
-
-  const deleteEntry = Effect.fnUntraced(function* deleteEntry(
-    target: Extract<RoutineTarget, { readonly op: "delete_entry" }>
-  ) {
-    const deleted = yield* routines.deleteEntry(target.entry.entryId);
-    if (Option.isNone(deleted)) {
-      return yield* entryGoneFailure();
-    }
-    return { deleted: entryOutputOf(deleted.value) };
-  });
-
-  const confirm = Effect.fnUntraced(function* confirm(
-    target: Extract<RoutineTarget, { readonly op: "confirm" }>,
-    { ownerApproval }: WorkCall
-  ) {
-    if (ownerApproval === undefined) {
-      return yield* new ToolFailed({ message: confirmOnlyFromTapMessage });
-    }
-    const confirmed = yield* routines.confirm(
-      target.entries.map(({ entryId }) => entryId)
-    );
-    return { confirmed: confirmed.map(entryOutputOf) };
   });
 
   const recordRestore = Effect.fnUntraced(function* recordRestore(
@@ -345,7 +220,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
         return correct(target, call);
       }
       case "delete_entry": {
-        return deleteEntry(target);
+        return deleteEntry(target, call);
       }
       case "confirm": {
         return confirm(target, call);
@@ -397,7 +272,7 @@ export const changeRoutineTool = (
           : shownOf(routineCardOf)(input),
       shortLineOf: shownOf((target) => Option.some(ownerCallLineOf(target))),
       codeCardOf: shownOf(routineCodeCardOf),
-      undoable: ({ op }) => op === "set_up",
+      undoable: ({ op }) => op === "set_up" || op === "log",
       changesRoutine: ({ op }) => routineChangeOps.has(op),
       ownerWords: {
         ruleOf: ownerWordsRuleOf,

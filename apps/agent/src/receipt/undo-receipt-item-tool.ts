@@ -8,6 +8,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile, ProfileLimits } from "../profile/profile.ts";
+import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -38,6 +39,11 @@ export const undoPutBackWords = [
   "Profile put back",
   "Open Loop opened again",
   "Note put back",
+  "Note removed",
+  "Log removed",
+  "Entry put back",
+  "Correction removed",
+  "Log back to draft",
   "Quiet Hours put back",
   "Budget put back",
   "Identity Preset put back",
@@ -117,6 +123,13 @@ const putBackWordsOfPreference = {
   muted_proactive_messages: "Mute put back",
 } as const;
 
+const putBackWordsOfEntryChange = {
+  logged: "Log removed",
+  deleted: "Entry put back",
+  corrected: "Correction removed",
+  confirmed: "Log back to draft",
+} as const;
+
 const putBackWordsOf = ({
   inverse,
 }: RecordedUndo): (typeof undoPutBackWords)[number] => {
@@ -141,6 +154,12 @@ const putBackWordsOf = ({
     }
     case "RestoreNote": {
       return "Note put back";
+    }
+    case "RemoveNote": {
+      return "Note removed";
+    }
+    case "RestoreEntries": {
+      return putBackWordsOfEntryChange[entryChangeKindOf(inverse.changes)];
     }
     case "RestorePreference": {
       return putBackWordsOfPreference[inverse.key];
@@ -269,6 +288,12 @@ const runLocalInverse = (
     }
     case "RestoreNote": {
       return services.notes.restoreIfUnchanged(inverse, eventId);
+    }
+    case "RemoveNote": {
+      return services.notes.removeIfUnchanged(inverse, eventId);
+    }
+    case "RestoreEntries": {
+      return services.routines.restoreEntriesIfUnchanged(inverse.changes);
     }
     case "RestorePreference": {
       return services.preferences

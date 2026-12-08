@@ -32,6 +32,17 @@ export const NoteEditSchema = Schema.Struct({
 
 export type NoteEdit = typeof NoteEditSchema.Type;
 
+export const NoteCaptureSchema = Schema.Struct({
+  noteId: Schema.String,
+  after: Schema.Struct({
+    ...NoteStateSchema.fields,
+    checkedAt: Schema.String,
+  }),
+  links: Schema.Array(NoteLinkSchema),
+});
+
+export type NoteCapture = typeof NoteCaptureSchema.Type;
+
 export const noteStateOf = ({
   text,
   trustLevel,

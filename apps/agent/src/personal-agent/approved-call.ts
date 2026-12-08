@@ -1,3 +1,4 @@
+import type { JSONValue } from "ai";
 import { Cause, Effect, Option } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
@@ -25,6 +26,7 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import { undoableCallsOfApproved } from "../receipt/receipt.ts";
 import { answerCheckInTool } from "../routine/answer-check-in-tool.ts";
 import {
   answerCheckInToolName,
@@ -176,6 +178,28 @@ export interface ApprovedCallRun extends ApprovedRun {
   readonly call: ApprovedToolCall;
 }
 
+const listForUndo = Effect.fnUntraced(function* listForUndo(
+  tools: AgentTools,
+  {
+    turnEventId,
+    call: { callId, toolName, frozenInput },
+  }: { readonly turnEventId: string; readonly call: ApprovedToolCall },
+  output: JSONValue
+) {
+  const { undos } = yield* agentToolServices;
+  const call = {
+    type: "tool-call" as const,
+    toolCallId: callId,
+    toolName,
+    input: frozenInput,
+  };
+  yield* Effect.forEach(
+    undoableCallsOfApproved(tools, call, output),
+    (listed) => undos.list(turnEventId, listed),
+    { discard: true }
+  );
+});
+
 export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
   settings: ApprovalAnswerSettings,
   approval: PendingApproval,
@@ -213,6 +237,13 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
       serverAnswer,
     })
     .pipe(
+      Effect.tap((output) =>
+        listForUndo(
+          turnTools.value,
+          { turnEventId: approval.turnEventId, call },
+          output as JSONValue
+        )
+      ),
       Effect.map(
         (output): ApprovalRunOutcome =>
           tool.approvedRunOutcomeOf?.(output) ?? {

@@ -142,7 +142,7 @@ const recordedTextOf = (
   });
 
 export const captureNoteTool = (
-  { notes, ownerTimeZone, progress, redactor }: NoteToolServices,
+  { notes, ownerTimeZone, progress, redactor, undos }: NoteToolServices,
   burst: Option.Option<Burst>,
   eventId: string
 ) =>
@@ -153,6 +153,7 @@ export const captureNoteTool = (
       riskClass: "change",
       change: changing("new Note"),
       createsNew: true,
+      undoable: () => true,
       marksItsWorkUntrusted: ({ linkedNoteIds }) =>
         (linkedNoteIds ?? []).length === 0,
       resolve: resolveCapture({ notes, ownerTimeZone }, burst),
@@ -194,7 +195,7 @@ export const captureNoteTool = (
       },
       work: Effect.fnUntraced(function* captureNoteEffect(
         { text, url, source, linkedNoteIds, openLoopRequest },
-        { markedUntrusted, ownerApproval }
+        { markedUntrusted, ownerApproval, toolCallId }
       ) {
         const request = {
           text,
@@ -218,6 +219,18 @@ export const captureNoteTool = (
             message: noteChangedSinceKeptMessage,
             reasonForOwner: "The Note changed after this was offered",
           });
+        }
+        if (!alreadyKept) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: {
+                _tag: "RemoveNote",
+                ...(yield* notes.captureStateOf(note)),
+              },
+            })
+            .pipe(Effect.orDie);
         }
         return {
           noteId: note.noteId,

@@ -1084,7 +1084,7 @@ What the tests prove now:
   - The counts of Notes, links, Schedules, Profile entries, and Owner Preferences stay the same (an edit of a stored row does not change a count), and one Batch holds all the scripted calls.
   - The test fails when a `change` tool of the Owner message tool set is not in its scripted calls, its list of undoable tools, `capture_note`, or `undo_receipt_item`.
   - `capture_note` of a new Note runs with no Approval and keeps its `untrusted` mark
-  - a `capture_note` call that links an existing Note needs Approval, and its summary shows the forwarded text that it keeps
+  - a `capture_note` call that links an existing Note needs no Approval, because it can be undone, and keeps its `untrusted` mark
   - `update_note` of an existing Note needs no Approval, because it can be undone (see Undo of a Note edit).
   - Three gated calls in one Turn (two in one step) give three numbered rows in one message, and thirteen long rows go into three Approval messages within 4,096 characters (each message leaves room for the longest status line under every row), each Pending Approval with the id of its own message.
   - Opening the drafts after the send changes only the drafts that the sent messages show.
@@ -1142,7 +1142,7 @@ What the tests prove now:
   - through the Durable Object with the scripted model and the fake Telegram API, an Owner message Turn from the Owner's own words calls `set_schedule`, then `search_notes`, which returns an `untrusted` Note, then `set_schedule` again. The first call runs and stores its Schedule
   - the second call stores no Schedule and gives one `pending` Pending Approval with its exact input and one row of buttons.
   - The Trace has `trustLevelChange` with the Trust Level `untrusted` and the `search_notes` call.
-  - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note still waits for Approval.
+  - A `capture_note` call after that result keeps a new Note with no Approval and marks it `untrusted` (decision 0036), and a new Note that links an existing Note runs too, because it can be undone.
   - A `list_linked_notes` result with an `untrusted` linked Note makes the next `set_schedule` call wait for Approval too.
   - The same Turn with only `owner` Notes runs `set_schedule` with no Pending Approval, and its Trace has no `trustLevelChange`.
   - Unit tests check that recorded tool results from Turn progress make a Turn start `untrusted` after a reset, that a later result never sets the Trust Level back to `owner`, and that results with no Untrusted Content keep it `owner`.
@@ -1942,6 +1942,11 @@ Known limits: no test runs an unconfirmed change at the refusal limit through th
 
 Decision [0071](../decisions/archive/0071-receipts.md), issue #459. `test/receipt-undo.test.ts` checks through the Durable Objects, with the scripted model and the scripted reviewer. A forwarded message makes the run `untrusted`, the reviewer refuses the change, and so the change gets a Receipt item. A second Owner message then asks to undo it:
 
+- Undo of a new Note and of Routine entries (`test/new-record-undo.test.ts`):
+  - the undo removes a new Note with its links and Open Loop, and refuses while a Reminder is about it
+  - a linked `capture_note` from a forwarded Burst runs with a "Done" line and no Approval
+  - the undo removes a log, removes a correction, puts back a deleted entry, and makes a tapped confirm a draft again
+  - a correction after a log refuses the undo of the log
 - Undo of a Note edit (`test/note-edit-undo.test.ts`):
   - the undo puts back the text, the links with their dates, and a Note with no Open Loop
   - a later edit of the same Note refuses it

@@ -80,7 +80,7 @@ The gate is one function of code. It decides each call from the Risk Class of th
    2. A follow-up has its own path, with a check of its Focus ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
    3. In an `owner` run, the call runs.
    4. A tool that writes only from the Owner's own words runs in every run. Today this is only `learn_style` ([identity-and-voice.md](identity-and-voice.md)).
-   5. In an `untrusted` run, a tool that marks its work `untrusted` runs. A tool can declare this (`marksItsWorkUntrusted`) only for an input whose every write is a new item that code marks `untrusted`. Today this is `capture_note` of a new Note with no `linkedNoteIds`. An edit of a Note, and a `capture_note` call that links an existing Note, are not covered. An edit of a Note runs as an `undoable_local` call (rule 6).
+   5. In an `untrusted` run, a tool that marks its work `untrusted` runs. A tool can declare this (`marksItsWorkUntrusted`) only for an input whose every write is a new item that code marks `untrusted`. Today this is `capture_note` of a new Note with no `linkedNoteIds`, and `change_routine` with `log`. An edit of a Note, and a `capture_note` call that links an existing Note, are not covered. Both run as `undoable_local` calls (rule 6).
    6. An `undoable_local` call runs (see "Undoable local changes").
    7. Each other call goes to Auto-review.
 
@@ -102,7 +102,7 @@ The gate gives each `change` call one write class, in this order:
 - `change_routine` declares `marksItsWorkUntrusted` for `log`. In an `untrusted` run a log runs, and the gate gives it the Owner words of the Turn when it has them. Code writes each entry whose values it finds in the Owner words as `confirmed` with the Trust Level `owner`, and each other entry as a `draft` ([routines.md](routines.md#owner-words)). With no Owner words, each entry is a `draft`, also in an `owner` run such as the reply after a tap: the Owner words rule `LogsValuesInWords` of `log` makes the gate run it marked untrusted. A tap of "Log this?" confirms a draft and keeps its Trust Level.
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction. The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `set_time_zone`, `update_profile` (a Standing Instruction, so its class stays `standing_instruction`), `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- The **undoable calls**: `capture_note`, `change_routine` with `log`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `set_time_zone`, `update_profile` (a Standing Instruction, so its class stays `standing_instruction`), `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
 - `undo_receipt_item` is `other_local` ([receipts-and-undo.md](receipts-and-undo.md)).
 
@@ -127,6 +127,7 @@ In every run, the reason of `change_limit` tells the model to offer the change w
 ## Undoable local changes
 
 - In an `untrusted` run, an `undoable_local` call runs. It never becomes a Pending Approval, and no reviewer answer stops it.
+- A `capture_note` that links an existing Note and runs this way stores the new Note with the Trust Level `untrusted`.
 - An `update_note` that runs this way and writes a new text or Open Loop stores the Note with the Trust Level `untrusted`, so a later Turn reads it as Untrusted Content. A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
 - **Owner message Turn and reply Turn.** Code starts the review of the Owner request, and the call does not wait for it. `allow` gives no Receipt item. Each other answer, a failed or late review, and a spent budget give a `done` Receipt item ([receipts-and-undo.md](receipts-and-undo.md)). The Delivery waits for the review, and so does a `react` or `stay_silent` call.
 - **Side Session.** There is no review. Each such change gets a `done` Receipt item.
