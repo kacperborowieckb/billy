@@ -124,6 +124,18 @@ The gate is one function of code. It decides each call from the call class of th
 - The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words.
 - A Proposal with the Trust Level `untrusted` follows the same rule: code removes each Choice with such an action before the review ([proposals.md](proposals.md)).
 
+### Value source
+
+Code can say where one deciding value of a call came from: `OwnerWords` or `Outside` (`approval/value-source.ts`, spec [#667](https://github.com/kacperborowieckb/billy/issues/667)). The gate does not use it yet.
+
+- A value is `OwnerWords` only when one of these is true, and else `Outside`. With no Owner words, each value is `Outside`.
+  - An argument that is a Bounded value, or a text that the text match of Routines finds in the Owner words. A Tracker value and a Routine label follow the [Routine match](routines.md#owner-words).
+  - A target or a recipient whose stored record has a label that stands whole in the Owner words.
+- Code never matches an address or an id of a target or a recipient. The caller gives only the labels of the stored record that it resolves to, and the labels of the other records of that kind. A value with no record is `Outside`.
+- A label does not match inside an address, a link, a longer word, or a joined name such as "Anna-Maria". It does not match when the same words can name another record: an equal label, or a longer or crossing label that also stands there.
+- Case endings, short forms, typing errors, and paraphrases are `Outside`.
+- `apps/agent/test/unit/value-source-set.ts` is a fixed set of Polish and English cases. Fix a failing case in the match, never in the set, so that a run cannot make its own result pass.
+
 ### The AI SDK and the gate
 
 - The gate is the native `toolApproval` option of the AI SDK `ToolLoopAgent`, so the SDK stops a call before `execute`.
