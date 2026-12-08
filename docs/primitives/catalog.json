@@ -242,8 +242,8 @@
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
         "docs/decisions/0085-turn-time-limit.md",
         "docs/decisions/0088-offer-a-set-of-changes-with-one-button.md",
-        "docs/decisions/0097-answer-a-card-in-any-channel.md",
         "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0097-answer-a-card-in-any-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
