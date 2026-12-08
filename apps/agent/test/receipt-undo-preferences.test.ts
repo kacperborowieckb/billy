@@ -21,6 +21,7 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeUntappedTools,
   fakeBurstWait,
   fakeMetrics,
   fakeModel,
@@ -188,6 +189,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 const rulesOf = async (ownerId: string) =>

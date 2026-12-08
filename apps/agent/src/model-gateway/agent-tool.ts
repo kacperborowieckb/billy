@@ -68,6 +68,7 @@ export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 export interface RunObservers {
   readonly ranWithoutTap: UntappedRunObserver | undefined;
   readonly denied: DeniedRunObserver | undefined;
+  readonly turnIsUntrusted?: () => boolean;
 }
 
 export interface AgentTool
@@ -283,11 +284,12 @@ interface RunGate extends Pick<CallClassified, "callClassOf"> {
   readonly decisionOf: ToolInputGate;
   readonly ranWithoutTap: UntappedRunObserver | undefined;
   readonly denied: DeniedRunObserver | undefined;
+  readonly turnIsUntrusted: (() => boolean) | undefined;
 }
 
 const gatedRun = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>,
-  { decisionOf, callClassOf, ranWithoutTap, denied }: RunGate,
+  { decisionOf, callClassOf, ranWithoutTap, denied, turnIsUntrusted }: RunGate,
   { input, ...call }: GatedRun<Input>
 ) => {
   const decision = decisionOf(input, call.toolCallId);
@@ -308,7 +310,10 @@ const gatedRun = <Input, Output>(
   return definition
     .execute(storedInputOf(definition, decision, input), {
       ...call,
-      markedUntrusted: marksWorkUntrusted(decision),
+      markedUntrusted: marksWorkUntrusted(
+        decision,
+        turnIsUntrusted?.() === true
+      ),
       ...ownerWordsOfDecision(decision),
       boundedRead: decision._tag === "RunBoundedRead",
       ownerApproval: undefined,
@@ -396,6 +401,7 @@ export const agentTool = <Input, Output>(
                     callClassOf: classified.callClassOf,
                     ranWithoutTap: observers?.ranWithoutTap,
                     denied: observers?.denied,
+                    turnIsUntrusted: observers?.turnIsUntrusted,
                   },
                   { input, toolCallId, modelStepKey: messages.length }
                 )

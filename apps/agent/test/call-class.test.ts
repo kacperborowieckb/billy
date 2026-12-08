@@ -70,7 +70,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   mute_proactive_message: [
     row("Undoable", { action: "mute" }),
     row("Undoable", { action: "undo" }),
-    row("Lasting", { action: "list" }),
+    row("Read", { action: "list" }),
   ],
   quiet_hours: [row("Read"), row("Undoable", { start: "22:00", end: "07:00" })],
   proactive_message_budget: [row("Read"), row("Undoable", { sends: 2 })],
@@ -172,13 +172,13 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
   const destinations = tool.outsideDestinationsOf(input);
   const modes =
     destinations.length === 0 ? approvalModes : approvalModes.slice(0, 1);
-  return (["owner", "untrusted"] as const).some((trustLevel) =>
+  return [false, true].some((readOutsideText) =>
     modes.some(
       (approvalMode) =>
         gateDecisionOf({
           tool,
           input,
-          trustLevel,
+          readOutsideText,
           sourceConnections: destinations,
           approvalMode,
         })._tag === "AskOwner"
@@ -198,6 +198,7 @@ const localCallsThatAsked = [
   "change_routine set_up",
   "disconnect_mcp_connection",
   "make_proposal",
+  "undo_receipt_item",
 ];
 
 const serviceToolsThatAsked = new Set([

@@ -11,6 +11,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   fakeModel,
   fakeTelegram,
   fakeTool,
@@ -173,6 +174,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
 });
 
 describe("Pending Approvals expire", { timeout: 40_000 }, () => {

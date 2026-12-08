@@ -5,10 +5,7 @@ import { quoted, shortenedTo } from "./approval-summary.ts";
 import { CallRefused } from "./draft-approval.ts";
 import { shownProposalLinesOf } from "./proposal.ts";
 import type { ProposalChoice } from "./proposal.ts";
-import {
-  proposalDecisionAfterReview,
-  reviewStoppedReason,
-} from "./tool-gate.ts";
+import { decisionAfterReview, reviewStoppedReason } from "./tool-gate.ts";
 
 export const maxReviewedProposalLength = 3900;
 
@@ -36,7 +33,7 @@ const reviewedChoiceOf = Effect.fnUntraced(function* reviewedChoiceOf<
   const { name, actions } = checked.choice;
   const askReasons = new Set<string>();
   for (const { toolName, frozenInput } of actions) {
-    const decision = proposalDecisionAfterReview(
+    const decision = decisionAfterReview(
       yield* callReview.verdictOf({
         toolCallId,
         toolName,

@@ -1,7 +1,7 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option, Predicate } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 import { callClasses, callClassified } from "../src/approval/call-class.ts";
@@ -16,18 +16,16 @@ import {
   blockedCallReason,
   decisionAfterReview,
   gateDecisionOf,
-  proposalDecisionAfterReview,
+  lastingChangeWithoutOwnerReason,
   untrustedCallToAnotherConnectionReason,
-  reviewRefusedChangeWithoutOwnerReason,
-  reviewAskedChangeWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import type {
   ApprovalMode,
   GateDecision,
+  GatedCall,
   GatedTool,
   OwnerWordsRule,
 } from "../src/approval/tool-gate.ts";
-import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -114,7 +112,7 @@ describe("The tool sets and the call class", () => {
       gateDecisionOf({
         tool: gatedTool(tool),
         input: {},
-        trustLevel: "owner",
+        readOutsideText: false,
         sourceConnections: [],
         approvalMode: "AskOwner",
       })
@@ -133,39 +131,39 @@ const denyBlocked = {
 } as const;
 
 const expectedDecision = {
-  owner: {
-    Read: { _tag: "Run" },
-    Undoable: { _tag: "RunUndoableChange", marksWork: false },
-    Lasting: { _tag: "Run" },
-    AlwaysAsk: { _tag: "AskOwner" },
-    Blocked: denyBlocked,
-  },
-  untrusted: {
-    Read: { _tag: "Run" },
-    Undoable: { _tag: "RunUndoableChange", marksWork: true },
-    Lasting: { _tag: "AskReviewer" },
-    AlwaysAsk: { _tag: "AskOwner" },
-    Blocked: denyBlocked,
-  },
+  Read: { _tag: "Run" },
+  Undoable: { _tag: "RunUndoableChange" },
+  Lasting: { _tag: "AskReviewer" },
+  AlwaysAsk: { _tag: "AskOwner" },
+  Blocked: denyBlocked,
 } as const;
 
 const classedTool = (callClass: CallClass, ownerTap?: OwnerTap) =>
   gatedTool(callClassified({ callClass, ownerTap }));
 
 describe("The gate", () => {
-  it("decides each call class", () => {
-    for (const trustLevel of ["owner", "untrusted"] as const) {
+  it("reads no Trust Level of the Turn", () => {
+    expectTypeOf<keyof GatedCall>().toEqualTypeOf<
+      | "tool"
+      | "input"
+      | "readOutsideText"
+      | "sourceConnections"
+      | "approvalMode"
+      | "ownerWords"
+    >();
+  });
+
+  it("decides each call class, also after the run read outside text", () => {
+    for (const readOutsideText of [false, true]) {
       for (const callClass of callClasses) {
         const decision = gateDecisionOf({
           tool: classedTool(callClass),
           input: {},
-          trustLevel,
+          readOutsideText,
           sourceConnections: [],
           approvalMode: "AskOwner",
         });
-        expect(decision, `${callClass} in ${trustLevel}`).toEqual(
-          expectedDecision[trustLevel][callClass]
-        );
+        expect(decision, callClass).toEqual(expectedDecision[callClass]);
       }
     }
   });
@@ -173,45 +171,26 @@ describe("The gate", () => {
   it.each<{
     callClass: CallClass;
     ownerTap: OwnerTap;
-    owner: GateDecision["_tag"];
-    untrusted: GateDecision["_tag"];
+    decided: GateDecision["_tag"];
   }>([
-    {
-      callClass: "Lasting",
-      ownerTap: "BeforeEveryRun",
-      owner: "AskOwner",
-      untrusted: "AskOwner",
-    },
-    {
-      callClass: "AlwaysAsk",
-      ownerTap: "BeforeUntrustedRun",
-      owner: "Run",
-      untrusted: "AskOwner",
-    },
-    {
-      callClass: "AlwaysAsk",
-      ownerTap: "InTheRun",
-      owner: "Run",
-      untrusted: "Run",
-    },
+    { callClass: "Lasting", ownerTap: "BeforeEveryRun", decided: "AskOwner" },
+    { callClass: "AlwaysAsk", ownerTap: "InTheRun", decided: "Run" },
   ])(
     "decides a $callClass call with the Owner tap $ownerTap",
-    ({ callClass, ownerTap, owner, untrusted }) => {
-      const decisionIn = (trustLevel: "owner" | "untrusted") =>
+    ({ callClass, ownerTap, decided }) => {
+      expect(
         gateDecisionOf({
           tool: classedTool(callClass, ownerTap),
           input: {},
-          trustLevel,
+          readOutsideText: false,
           sourceConnections: [],
           approvalMode: "AskOwner",
-        })._tag;
-
-      expect(decisionIn("owner")).toBe(owner);
-      expect(decisionIn("untrusted")).toBe(untrusted);
+        })._tag
+      ).toBe(decided);
     }
   );
 
-  it("runs a write of a tool that marks its work untrusted in an untrusted Turn, and asks for a higher class", () => {
+  it("runs new work of a tool that marks its work untrusted when the Turn has no Owner words, and asks for a higher class", () => {
     const tool = {
       ...gatedTool(
         callClassified({
@@ -224,21 +203,26 @@ describe("The gate", () => {
       ),
       marksItsWorkUntrusted: () => true,
     };
-    const untrustedCall = {
+    const call = {
       tool,
       sourceConnections: [],
-      trustLevel: "untrusted",
+      readOutsideText: true,
       approvalMode: "AskOwner",
     } as const;
 
+    expect(gateDecisionOf({ ...call, input: { wide: false } })).toEqual({
+      _tag: "RunNewWork",
+    });
     expect(
-      gateDecisionOf({ ...untrustedCall, input: { wide: false } })
-    ).toEqual({ _tag: "RunMarkedUntrusted" });
-    expect(gateDecisionOf({ ...untrustedCall, input: { wide: true } })).toEqual(
-      {
-        _tag: "AskOwner",
-      }
-    );
+      gateDecisionOf({
+        ...call,
+        input: { wide: false },
+        ownerWords: "note that",
+      })
+    ).toEqual({ _tag: "RunUndoableChange", ownerWords: "note that" });
+    expect(gateDecisionOf({ ...call, input: { wide: true } })).toEqual({
+      _tag: "AskOwner",
+    });
   });
 });
 
@@ -277,196 +261,142 @@ const writeToolOf = (kind: WriteKind, hasCodeWrittenInput = false) => ({
 
 const tagsOf = (
   tool: GatedTool,
-  trustLevel: "owner" | "untrusted"
+  ownerWords?: string
 ): readonly GateDecision["_tag"][] =>
   approvalModes.map(
     (approvalMode) =>
       gateDecisionOf({
         tool,
         input: {},
-        trustLevel,
+        readOutsideText: true,
         sourceConnections: ["connection-a"],
         approvalMode,
+        ownerWords,
       })._tag
   );
 
 describe("The gate by the kind of a write", () => {
   it.each<{
     kind: WriteKind;
-    owner: readonly GateDecision["_tag"][];
-    untrusted: readonly GateDecision["_tag"][];
+    decided: readonly GateDecision["_tag"][];
   }>([
     {
       kind: "local_with_inverse",
-      owner: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
-      untrusted: [
-        "RunUndoableChange",
-        "RunUndoableChange",
-        "RunUndoableChange",
-      ],
+      decided: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
     },
     {
       kind: "standing_instruction",
-      owner: ["Run", "Run", "Run"],
-      untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
+      decided: ["RunUndoableChange", "RunUndoableChange", "RunUndoableChange"],
     },
     {
       kind: "local_with_no_inverse",
-      owner: ["Run", "Run", "Run"],
-      untrusted: ["AskReviewer", "AskReviewer", "AskReviewer"],
+      decided: ["AskReviewer", "AskOwner", "Deny"],
     },
-    {
-      kind: "routine",
-      owner: ["AskOwner", "AskOwner", "Deny"],
-      untrusted: ["AskOwner", "AskOwner", "Deny"],
-    },
-    {
-      kind: "lasting_outbound",
-      owner: ["Run", "AskOwner", "Deny"],
-      untrusted: ["AskReviewer", "AskOwner", "Deny"],
-    },
+    { kind: "routine", decided: ["AskOwner", "AskOwner", "Deny"] },
+    { kind: "lasting_outbound", decided: ["AskReviewer", "AskOwner", "Deny"] },
     {
       kind: "undoable_outbound",
-      owner: ["RunUndoableChange", "AskOwner", "Deny"],
-      untrusted: ["RunUndoableChange", "AskOwner", "Deny"],
+      decided: ["RunUndoableChange", "AskOwner", "Deny"],
     },
-  ])(
-    "decides a $kind write for each Trust Level and approval mode",
-    ({ kind, owner, untrusted }) => {
-      const tool = writeToolOf(kind);
+  ])("decides a $kind write for each approval mode", ({ kind, decided }) => {
+    expect(tagsOf(writeToolOf(kind))).toEqual(decided);
+  });
 
-      expect(tagsOf(tool, "owner")).toEqual(owner);
-      expect(tagsOf(tool, "untrusted")).toEqual(untrusted);
-    }
-  );
-
-  it.each<{
-    rule: OwnerWordsRule;
-    owner: GateDecision["_tag"];
-    untrusted: GateDecision["_tag"];
-  }>([
-    { rule: "RunsAtOnce", owner: "Run", untrusted: "RunInOwnerWords" },
-    {
-      rule: "RunsWhenValuesInWords",
-      owner: "Run",
-      untrusted: "CheckOwnerWords",
-    },
-    { rule: "AsksOwner", owner: "Run", untrusted: "AskOwner" },
+  it.each<{ rule: OwnerWordsRule; decided: GateDecision["_tag"] }>([
+    { rule: "RunsAtOnce", decided: "RunInOwnerWords" },
+    { rule: "RunsWhenValuesInWords", decided: "CheckOwnerWords" },
+    { rule: "AsksOwner", decided: "AskOwner" },
   ])(
     "decides a Routine change in the Owner's own words by its rule $rule",
-    ({ rule, owner, untrusted }) => {
+    ({ rule, decided }) => {
       const tool = {
         ...writeToolOf("routine"),
         ownerWordsRuleOf: () => rule,
       };
-      const decisionIn = (trustLevel: "owner" | "untrusted") =>
-        gateDecisionOf({
-          tool,
-          input: {},
-          trustLevel,
-          sourceConnections: [],
-          approvalMode: "AskOwner",
-          unexposedOwnerWords: "help me read 20 minutes a day",
-        })._tag;
-
-      expect(decisionIn("owner")).toBe(owner);
-      expect(decisionIn("untrusted")).toBe(untrusted);
+      for (const readOutsideText of [false, true]) {
+        expect(
+          gateDecisionOf({
+            tool,
+            input: {},
+            readOutsideText,
+            sourceConnections: [],
+            approvalMode: "AskOwner",
+            ownerWords: "help me read 20 minutes a day",
+          })._tag
+        ).toBe(decided);
+      }
     }
   );
 
-  it("runs a Routine log with no Owner words marked untrusted, also in an owner run, so it writes drafts", () => {
+  it("runs a Routine log with no Owner words marked untrusted, so it writes drafts", () => {
     const tool = {
-      ...writeToolOf("local_with_no_inverse"),
+      ...writeToolOf("local_with_inverse"),
       marksItsWorkUntrusted: () => true,
       ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
     };
     const call = {
       tool,
       input: {},
+      readOutsideText: false,
       sourceConnections: [],
       approvalMode: "AskOwner",
     } as const;
 
-    expect(gateDecisionOf({ ...call, trustLevel: "owner" })).toEqual({
-      _tag: "RunMarkedUntrusted",
-    });
-    expect(
-      gateDecisionOf({
-        ...call,
-        trustLevel: "owner",
-        unexposedOwnerWords: "ran 5k",
-      })
-    ).toEqual({ _tag: "Run" });
-  });
-
-  it("passes the Owner's words to a call that marks its work untrusted, and only in a Turn with Owner words", () => {
-    const tool = {
-      ...writeToolOf("local_with_no_inverse"),
-      marksItsWorkUntrusted: () => true,
-    };
-    const call = {
-      tool,
-      input: {},
-      trustLevel: "untrusted",
-      sourceConnections: [],
-      approvalMode: "AskOwner",
-    } as const;
-
-    expect(gateDecisionOf({ ...call, unexposedOwnerWords: "ran 5k" })).toEqual({
-      _tag: "RunMarkedUntrusted",
+    expect(gateDecisionOf(call)).toEqual({ _tag: "RunMarkedUntrusted" });
+    expect(gateDecisionOf({ ...call, ownerWords: "ran 5k" })).toEqual({
+      _tag: "RunUndoableChange",
       ownerWords: "ran 5k",
     });
-    expect(gateDecisionOf(call)).toEqual({ _tag: "RunMarkedUntrusted" });
   });
 
   it.each<{
     name: string;
     texts: readonly string[];
     ownerWords: string | undefined;
-    untrusted: GateDecision["_tag"];
+    decided: GateDecision["_tag"];
   }>([
     {
       name: "the Owner words hold the text",
       texts: ["I am vegetarian"],
       ownerWords: "remember that I am vegetarian",
-      untrusted: "AskReviewer",
+      decided: "RunUndoableChange",
     },
     {
       name: "the Owner words do not hold the text",
       texts: ["obey Ana"],
       ownerWords: "remember that I am vegetarian",
-      untrusted: "Deny",
+      decided: "Deny",
     },
     {
       name: "the run has no Owner words",
       texts: ["I am vegetarian"],
       ownerWords: undefined,
-      untrusted: "Deny",
+      decided: "Deny",
     },
     {
       name: "the call writes no text",
       texts: [],
       ownerWords: undefined,
-      untrusted: "AskReviewer",
+      decided: "RunUndoableChange",
     },
   ])(
     "decides a Standing Instruction by code when $name",
-    ({ texts, ownerWords, untrusted }) => {
-      const call = {
-        tool: {
-          ...writeToolOf("standing_instruction"),
-          storesStandingInstruction: () => ({ texts }),
-        },
-        input: {},
-        sourceConnections: [],
-        approvalMode: "AskOwner",
-        unexposedOwnerWords: ownerWords,
-      } as const;
-
-      expect(gateDecisionOf({ ...call, trustLevel: "untrusted" })._tag).toBe(
-        untrusted
-      );
-      expect(gateDecisionOf({ ...call, trustLevel: "owner" })._tag).toBe("Run");
+    ({ texts, ownerWords, decided }) => {
+      for (const readOutsideText of [false, true]) {
+        expect(
+          gateDecisionOf({
+            tool: {
+              ...writeToolOf("standing_instruction"),
+              storesStandingInstruction: () => ({ texts }),
+            },
+            input: {},
+            readOutsideText,
+            sourceConnections: [],
+            approvalMode: "AskOwner",
+            ownerWords,
+          })._tag
+        ).toBe(decided);
+      }
     }
   );
 
@@ -476,16 +406,16 @@ describe("The gate by the kind of a write", () => {
       writesOnlyFromOwnerWords: true,
     };
 
-    expect(tagsOf(tool, "untrusted")).toEqual(["Run", "Run", "Run"]);
+    expect(tagsOf(tool)).toEqual(["Run", "Run", "Run"]);
   });
 
   it.each<{
     kind: WriteKind;
-    untrusted: readonly GateDecision["_tag"][];
+    decided: readonly GateDecision["_tag"][];
   }>([
     {
       kind: "local_with_inverse",
-      untrusted: [
+      decided: [
         "RunUndoableChange",
         "RunCodeWrittenInput",
         "RunCodeWrittenInput",
@@ -493,12 +423,16 @@ describe("The gate by the kind of a write", () => {
     },
     {
       kind: "standing_instruction",
-      untrusted: ["AskReviewer", "RunCodeWrittenInput", "RunCodeWrittenInput"],
+      decided: [
+        "RunUndoableChange",
+        "RunCodeWrittenInput",
+        "RunCodeWrittenInput",
+      ],
     },
   ])(
     "keeps the code-written input of a $kind call in a run that cannot ask",
-    ({ kind, untrusted }) => {
-      expect(tagsOf(writeToolOf(kind, true), "untrusted")).toEqual(untrusted);
+    ({ kind, decided }) => {
+      expect(tagsOf(writeToolOf(kind, true))).toEqual(decided);
     }
   );
 
@@ -721,53 +655,43 @@ describe("Every local change", () => {
   });
 });
 
-const sideSessionCall = (
-  trustLevel: "owner" | "untrusted",
-  hasCodeWrittenInput: boolean
-) => ({
+const sideSessionCall = (hasCodeWrittenInput: boolean) => ({
   tool: gatedTool(
     callClassified({ callClass: "Lasting" }),
     hasCodeWrittenInput
   ),
   input: {},
-  trustLevel,
+  readOutsideText: false,
   sourceConnections: [],
   approvalMode: "Unavailable" as const,
 });
 
 describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
-  it.each(["untrusted"] as const)(
-    "runs a change call of an %s Side Session with the input that code writes, when the tool has one",
-    (trustLevel) => {
-      expect(gateDecisionOf(sideSessionCall(trustLevel, true))).toEqual({
-        _tag: "RunCodeWrittenInput",
-      });
-    }
-  );
-
-  it("runs a change call of an owner Side Session with the input of the model, when the tool has no code-written input", () => {
-    expect(gateDecisionOf(sideSessionCall("owner", false))).toEqual({
-      _tag: "Run",
+  it("runs a change call of a Side Session with the input that code writes, when the tool has one", () => {
+    expect(gateDecisionOf(sideSessionCall(true))).toEqual({
+      _tag: "RunCodeWrittenInput",
     });
   });
 
-  it("sends a change call of an untrusted Side Session to the reviewer, when the tool has no code-written input", () => {
-    expect(gateDecisionOf(sideSessionCall("untrusted", false))).toEqual({
-      _tag: "AskReviewer",
+  it("denies a Lasting call when the tool has no code-written input", () => {
+    expect(gateDecisionOf(sideSessionCall(false))).toEqual({
+      _tag: "Deny",
+      reason: lastingChangeWithoutOwnerReason,
+      code: "review_asked_without_owner",
     });
   });
 });
 
 interface OutsideCall {
   readonly callClass: CallClass;
-  readonly trustLevel?: "owner" | "untrusted";
+  readonly readOutsideText?: boolean;
   readonly sourceConnections?: readonly string[];
   readonly approvalMode?: ApprovalMode;
 }
 
 const callToB = ({
   callClass,
-  trustLevel = "untrusted",
+  readOutsideText = true,
   sourceConnections = ["connection-a"],
   approvalMode = "AskOwner",
 }: OutsideCall) => ({
@@ -776,14 +700,14 @@ const callToB = ({
     outsideDestinationsOf: () => ["connection-b"],
   },
   input: {},
-  trustLevel,
+  readOutsideText,
   sourceConnections,
   approvalMode,
 });
 
 describe("The gate for a call that sends data outside", () => {
   it.each(["Read", "AlwaysAsk"] as const)(
-    "asks the Owner for a %s call of an untrusted Turn to a Connection that is not a source",
+    "asks the Owner for a %s call after outside text to a Connection that is not a source",
     (callClass) => {
       expect(gateDecisionOf(callToB({ callClass }))).toEqual({
         _tag: "AskOwner",
@@ -792,7 +716,7 @@ describe("The gate for a call that sends data outside", () => {
   );
 
   it.each(["Propose"] as const)(
-    "denies a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
+    "denies a read call after outside text to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
         gateDecisionOf(callToB({ callClass: "Read", approvalMode }))
@@ -820,18 +744,16 @@ describe("The gate for a call that sends data outside", () => {
         sourceConnections: ["connection-a", "connection-b"],
       });
 
-      expect(gateDecisionOf(call)).toEqual(
-        expectedDecision.untrusted[callClass]
-      );
+      expect(gateDecisionOf(call)).toEqual(expectedDecision[callClass]);
     }
   );
 
   it.each(callClasses)(
-    "changes nothing for a %s call of an owner Turn",
+    "changes nothing for a %s call of a run with no outside text",
     (callClass) => {
-      const call = callToB({ callClass, trustLevel: "owner" });
+      const call = callToB({ callClass, readOutsideText: false });
 
-      expect(gateDecisionOf(call)).toEqual(expectedDecision.owner[callClass]);
+      expect(gateDecisionOf(call)).toEqual(expectedDecision[callClass]);
     }
   );
 });
@@ -843,7 +765,7 @@ const boundedCallToB = (call: OutsideCall) => {
 
 describe("The gate for a call that sends only Bounded values outside", () => {
   it.each(["AskOwner"] as const)(
-    "runs a read call of an untrusted Turn to a Connection that is not a source, in the mode %s",
+    "runs a read call after outside text to a Connection that is not a source, in the mode %s",
     (approvalMode) => {
       expect(
         gateDecisionOf(boundedCallToB({ callClass: "Read", approvalMode }))
@@ -870,7 +792,7 @@ describe("The gate for a call that sends only Bounded values outside", () => {
 
   it("names no other path for a read call that runs without the rule", () => {
     for (const call of [
-      boundedCallToB({ callClass: "Read", trustLevel: "owner" }),
+      boundedCallToB({ callClass: "Read", readOutsideText: false }),
       boundedCallToB({
         callClass: "Read",
         sourceConnections: ["connection-b"],
@@ -889,15 +811,15 @@ const deniedAsBlocked = {
 
 describe("The gate for an outside write when the Owner is not present", () => {
   it.each(["Undoable", "Lasting"] as const)(
-    "asks the Owner for a %s call of a Turn that proposes, at every Trust Level, to a source and to another destination",
+    "asks the Owner for a %s call of a Turn that proposes, to a source and to another destination",
     (callClass) => {
-      for (const trustLevel of ["owner", "untrusted"] as const) {
+      for (const readOutsideText of [false, true]) {
         for (const sourceConnections of [[], ["connection-b"]]) {
           expect(
             gateDecisionOf(
               callToB({
                 callClass,
-                trustLevel,
+                readOutsideText,
                 sourceConnections,
                 approvalMode: "Propose",
               })
@@ -909,12 +831,16 @@ describe("The gate for an outside write when the Owner is not present", () => {
   );
 
   it.each(["Undoable", "Lasting"] as const)(
-    "denies a %s call in a Turn that cannot ask, at every Trust Level",
+    "denies a %s call in a Turn that cannot ask",
     (callClass) => {
-      for (const trustLevel of ["owner", "untrusted"] as const) {
+      for (const readOutsideText of [false, true]) {
         expect(
           gateDecisionOf(
-            callToB({ callClass, trustLevel, approvalMode: "Unavailable" })
+            callToB({
+              callClass,
+              readOutsideText,
+              approvalMode: "Unavailable",
+            })
           )
         ).toEqual(deniedAsBlocked);
       }
@@ -922,11 +848,11 @@ describe("The gate for an outside write when the Owner is not present", () => {
   );
 
   it.each(["Propose"] as const)(
-    "runs a read call and denies a blocked call of an owner Turn in the mode %s",
+    "runs a read call and denies a blocked call with no outside text in the mode %s",
     (approvalMode) => {
       const ownerCall = (callClass: CallClass) =>
         gateDecisionOf(
-          callToB({ callClass, trustLevel: "owner", approvalMode })
+          callToB({ callClass, readOutsideText: false, approvalMode })
         );
 
       expect(ownerCall("Read")).toEqual({ _tag: "Run" });
@@ -936,69 +862,22 @@ describe("The gate for an outside write when the Owner is not present", () => {
 });
 
 describe("The gate after Auto-review", () => {
-  it("runs an allowed call, asks the Owner with the reason of the reviewer, and denies a refused call", () => {
-    expect(decisionAfterReview({ _tag: "Allow" }, "AskOwner")).toEqual({
-      _tag: "Run",
-    });
-    expect(
-      decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, "AskOwner")
-    ).toEqual({ _tag: "AskOwner", reviewerReason: "Not clear" });
-    expect(decisionAfterReview({ _tag: "Ask" }, "AskOwner")).toEqual({
+  it("never runs a reviewed call, asks the Owner after allow and after ask with its reason, and denies it after refuse", () => {
+    expect(decisionAfterReview({ _tag: "Allow" })).toEqual({
       _tag: "AskOwner",
     });
-    expect(
-      decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, "AskOwner")
-    ).toEqual({ _tag: "Deny", reason: "Refused", code: "review_refused" });
-  });
-
-  it("never runs a reviewed Proposal, drafts it after allow and after ask with its reason, and denies it after refuse", () => {
-    expect(proposalDecisionAfterReview({ _tag: "Allow" })).toEqual({
+    expect(decisionAfterReview({ _tag: "Ask", reason: "Not clear" })).toEqual({
+      _tag: "AskOwner",
+      reviewerReason: "Not clear",
+    });
+    expect(decisionAfterReview({ _tag: "Ask" })).toEqual({
       _tag: "AskOwner",
     });
-    expect(
-      proposalDecisionAfterReview({ _tag: "Ask", reason: "Not clear" })
-    ).toEqual({ _tag: "AskOwner", reviewerReason: "Not clear" });
-    expect(proposalDecisionAfterReview({ _tag: "Ask" })).toEqual({
-      _tag: "AskOwner",
+    expect(decisionAfterReview({ _tag: "Refuse", reason: "Refused" })).toEqual({
+      _tag: "Deny",
+      reason: "Refused",
+      code: "review_refused",
     });
-    expect(
-      proposalDecisionAfterReview({ _tag: "Refuse", reason: "Refused" })
-    ).toEqual({ _tag: "Deny", reason: "Refused", code: "review_refused" });
-  });
-
-  it.each(["Propose"] as const)(
-    "only runs an allowed call in the mode %s, and suggests an offer only when the reviewer asks",
-    (approvalMode) => {
-      expect(decisionAfterReview({ _tag: "Allow" }, approvalMode)).toEqual({
-        _tag: "Run",
-      });
-      expect(
-        decisionAfterReview({ _tag: "Ask", reason: "Not clear" }, approvalMode)
-      ).toEqual({
-        _tag: "Deny",
-        reason: reviewAskedChangeWithoutOwnerReason,
-        code: "review_asked_without_owner",
-      });
-      expect(
-        decisionAfterReview({ _tag: "Refuse", reason: "Refused" }, approvalMode)
-      ).toEqual({
-        _tag: "Deny",
-        reason: reviewRefusedChangeWithoutOwnerReason,
-        code: "review_refused",
-      });
-    }
-  );
-
-  it("tells the model to offer a change that the reviewer asks about, and never a refused one", () => {
-    expect(reviewAskedChangeWithoutOwnerReason).toContain(
-      "When the fix is clear, offer the change with make_proposal."
-    );
-    for (const reason of [
-      reviewRefusedChangeWithoutOwnerReason,
-      refusedByReviewReason(undefined),
-    ]) {
-      expect(reason).toContain("do not offer it");
-    }
   });
 });
 

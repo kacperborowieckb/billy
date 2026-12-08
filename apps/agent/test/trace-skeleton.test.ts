@@ -90,6 +90,7 @@ const turnWithToolCalls = async (telegramUserId: number) => {
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
 });
 
 describe("the failure code of a Trace skeleton", () => {
@@ -309,7 +310,7 @@ describe("the Trace route", () => {
     expect(skeleton.steps?.[0]?.toolCalls).toEqual([
       {
         name: fakeTool.name,
-        callClass: "Lasting",
+        callClass: "Undoable",
         failed: true,
         failure: "service_error",
       },
@@ -413,6 +414,7 @@ const ownerWithTurns = async (telegramUserId: number, turns: number) => {
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
 });
 
 describe("the newest Traces route", () => {

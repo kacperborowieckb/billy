@@ -264,6 +264,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
   consoleLines.length = 0;
   for (const method of ["log", "info", "warn", "error"] as const) {
     vi.spyOn(console, method).mockImplementation((...parts: unknown[]) => {

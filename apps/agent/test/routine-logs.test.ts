@@ -7,7 +7,12 @@ import {
   changeRoutineToolName,
   routinesToolName,
 } from "../src/routine/routine-tool-names.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeUntappedTools,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { press, say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
@@ -146,6 +151,7 @@ const readRoutines = async (userId: number, input: Record<string, unknown>) => {
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("a log in words", multiTurnTimeout, () => {
@@ -244,6 +250,7 @@ describe("a log in words", multiTurnTimeout, () => {
   });
 
   it("keeps the earlier values of a correction as a revision, and a delete removes both", async () => {
+    fakeUntappedTools.add("change_routine");
     const userId = 6404;
     const { ownerId, runId } = await ownerWithRun(userId);
     await logRun(userId, runId, "5 km");

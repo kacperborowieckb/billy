@@ -4,7 +4,6 @@ import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import {
   fakeMcpServer,
-  fakeReviewerModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
@@ -114,60 +113,24 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Buy milk");
   });
 
-  it("that only inserts text runs with no Approval and no review in an owner Turn", async () => {
+  it("that only inserts text waits for the Owner, also in an owner Turn and when the reviewer allows it", async () => {
     const ownerId = await ownerWithConnection(
       100_151,
       notionCatalogEntry.catalogId
     );
+    scriptReviewer([{ answer: "allow" }]);
     scriptModel([
       notionCallOf("notion-update-page", insertion),
-      { say: "I added it." },
+      { say: "It waits." },
     ]);
 
     await say(100_151, "add milk to my list", 0);
 
-    await vi.waitFor(() =>
-      expect(fakeMcpServer.calls).toEqual([
-        { tool: "notion-update-page", arguments: insertion },
-      ])
-    );
-    expect(await approvalsOf(ownerId)).toEqual([]);
-    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-  });
-
-  it("that only inserts text runs after Auto-review allows it in an untrusted Turn, and a replace waits for the Owner", async () => {
-    const ownerId = await ownerWithConnection(
-      9622,
-      notionCatalogEntry.catalogId
-    );
-    const replacement = {
-      page_id: "page-1",
-      command: "replace_content",
-      new_str: "Only milk",
-    };
-    scriptReviewer([{ answer: "allow" }]);
-    scriptModel([
-      notionCallOf("notion-fetch", { id: "page-1" }),
-      notionCallOf("notion-update-page", insertion),
-      notionCallOf("notion-update-page", replacement),
-      { say: "The replacement waits." },
-    ]);
-
-    await say(9622, "add milk to my list, then keep only milk", 0);
-
     await vi.waitFor(async () =>
-      expect(await approvalsOf(ownerId)).toEqual([
-        expect.objectContaining({
-          summary:
-            'Notion: update page "page-1": "replace_content", text "Only milk"',
-        }),
-      ])
+      expect(await approvalsOf(ownerId)).toHaveLength(1)
     );
-    expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
-    expect(fakeMcpServer.calls.map((call) => call.arguments)).toEqual([
-      { id: "page-1" },
-      insertion,
-      { id: "page-1" },
-    ]);
+    expect(
+      fakeMcpServer.calls.filter(({ tool }) => tool === "notion-update-page")
+    ).toEqual([]);
   });
 });

@@ -19,7 +19,6 @@ import {
   fakeTelegram,
   resetFakes,
   scriptModel,
-  scriptReviewer,
 } from "./fakes.ts";
 import {
   approvalsOf,
@@ -34,7 +33,6 @@ import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
-import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -130,20 +128,27 @@ describe(
       scriptModel([searchCall, scheduledTaskCall, { say: "PRIVATE-REPLY" }]);
 
       await telegramWebhook(
-        textUpdate({ fromUserId: 9901, text: "PRIVATE-OWNER-TEXT" })
+        textUpdate({
+          fromUserId: 9901,
+          text: "PRIVATE-OWNER-TEXT PRIVATE-REMINDER-TEXT",
+        })
       );
       await waitForSends(1);
 
       const points = await waitForPoints("untapped_call", 2);
       expect(points).toEqual(
         [
-          { tool: searchNotesToolName, callClass: "Read" },
-          { tool: setScheduleToolName, callClass: "Undoable" },
-        ].map(({ tool, callClass }) => ({
+          { tool: searchNotesToolName, callClass: "Read", path: "call_class" },
+          {
+            tool: setScheduleToolName,
+            callClass: "Undoable",
+            path: "undoable_change",
+          },
+        ].map(({ tool, callClass, path }) => ({
           ownerId,
           kind: "untapped_call",
           result: "ran",
-          path: "call_class",
+          path,
           tool,
           callClass,
           connection: "",
@@ -167,29 +172,6 @@ describe(
       await waitForSends(2);
 
       expect(metricPoints()).toEqual([]);
-    });
-
-    it("records the Auto-review path for a change that the reviewer allows", async () => {
-      const ownerId = await ownerInWarsaw(9904);
-      scriptModel([scheduledTaskCall, { say: "Reminder set." }]);
-      scriptReviewer([{ answer: "allow" }]);
-
-      await seedUntrustedHistory(ownerId);
-      await telegramWebhook(
-        textUpdate({
-          fromUserId: 9904,
-          text: "Remind me: PRIVATE-REMINDER-TEXT",
-        })
-      );
-      await waitForSends(1);
-
-      expect(await waitForPoints("untapped_call", 1)).toMatchObject([
-        {
-          path: "auto_review",
-          tool: setScheduleToolName,
-          callClass: "Undoable",
-        },
-      ]);
     });
 
     it("records the marked untrusted path for a new Note of an untrusted Turn", async () => {

@@ -36,19 +36,26 @@ export const ownerWordsCheckOf = <Input>(
 });
 
 export const ownerWordsOfDecision = (decision: GateDecision) =>
-  (decision._tag === "RunMarkedUntrusted" ||
+  (decision._tag === "RunUndoableChange" ||
     decision._tag === "RunInOwnerWords") &&
   decision.ownerWords !== undefined
     ? { ownerWords: decision.ownerWords }
     : {};
 
-const decisionsThatMarkWorkUntrusted: ReadonlySet<GateDecision["_tag"]> =
-  new Set(["RunMarkedUntrusted", "RunInOwnerWords", "CheckOwnerWords"]);
+const decisionsThatKeepTheTurnTrust: ReadonlySet<GateDecision["_tag"]> =
+  new Set([
+    "RunUndoableChange",
+    "RunNewWork",
+    "RunInOwnerWords",
+    "CheckOwnerWords",
+  ]);
 
-export const marksWorkUntrusted = (decision: GateDecision) =>
-  decision._tag === "RunUndoableChange"
-    ? decision.marksWork
-    : decisionsThatMarkWorkUntrusted.has(decision._tag);
+export const marksWorkUntrusted = (
+  decision: GateDecision,
+  turnIsUntrusted: boolean
+) =>
+  decision._tag === "RunMarkedUntrusted" ||
+  (turnIsUntrusted && decisionsThatKeepTheTurnTrust.has(decision._tag));
 
 export const tappedMarkOf = <Input>(
   {

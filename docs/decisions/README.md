@@ -40,3 +40,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0099: The Owner can choose the lines of a Batch](0099-choose-lines-of-a-batch.md)
 - [0100: Code sends one reminder before a card expires, and the Brief names every expired card](0100-reminder-before-a-card-expires.md)
 - [0101: One call class says what a call does](0101-one-call-class.md)
+- [0102: The gate decides from the value source, not from the Trust Level](0102-gate-decides-by-value-source.md)

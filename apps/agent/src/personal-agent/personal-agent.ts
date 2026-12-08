@@ -77,7 +77,7 @@ import {
   traceSkeletonFor,
 } from "./trace-skeleton-read.ts";
 import { liveTurnServices } from "./turn-services.ts";
-import { takeTurn } from "./turn.ts";
+import { takeTurn, unshapedTools } from "./turn.ts";
 
 export type TurnServices = Layer.Layer<
   | Channels
@@ -102,6 +102,9 @@ export class PersonalAgent extends Agent<Env> {
   ) => TurnServices = liveTurnServices;
 
   protected readonly turnTools: AgentTools = noTools;
+
+  protected readonly shapeOwnerTools: (tools: AgentTools) => AgentTools =
+    unshapedTools;
 
   protected readonly forgetSteps: readonly ForgetStep[] = [];
 
@@ -420,6 +423,7 @@ export class PersonalAgent extends Agent<Env> {
       .runPromise(
         takeTurn(this.ownerId, this.behavior, {
           tools: this.turnTools,
+          shapeOwnerTools: this.shapeOwnerTools,
           acknowledgedPresses: this.acknowledgedPresses,
         }).pipe(this.withTurnServices)
       )

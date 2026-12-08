@@ -493,28 +493,29 @@ describe("the Forget Plan", () => {
     });
 
     const decisionFor = (
-      trustLevel: "owner" | "untrusted",
+      ownerWords: string | undefined,
       approvalMode: ApprovalMode
     ) =>
       gateDecisionOf({
         tool: previewTool,
         input: { noteIds: ["a"], profileEntryIds: [] },
-        trustLevel,
+        ownerWords,
+        readOutsideText: false,
         sourceConnections: [],
         approvalMode,
       });
 
     it("runs in an Owner message Turn of the Owner", () => {
-      expect(decisionFor("owner", "AskOwner")).toEqual({ _tag: "Run" });
+      expect(decisionFor("forget Ana", "AskOwner")).toEqual({ _tag: "Run" });
     });
 
-    it("denies an untrusted Turn, a Scheduled Task Turn, and a Proactive Turn", () => {
-      for (const [trustLevel, approvalMode] of [
-        ["untrusted", "AskOwner"],
-        ["owner", "Propose"],
-        ["owner", "Unavailable"],
+    it("denies a Turn with no Owner words, a Scheduled Task Turn, and a Proactive Turn", () => {
+      for (const [ownerWords, approvalMode] of [
+        [undefined, "AskOwner"],
+        ["forget Ana", "Propose"],
+        ["forget Ana", "Unavailable"],
       ] as const) {
-        expect(decisionFor(trustLevel, approvalMode)).toEqual({
+        expect(decisionFor(ownerWords, approvalMode)).toEqual({
           _tag: "Deny",
           reason: ownerTurnOnlyReason,
           code: "owner_turn_only",

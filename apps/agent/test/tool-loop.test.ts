@@ -69,6 +69,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeTool.callClass = "Undoable";
 });
 
 describe("Tool loop", () => {
@@ -93,7 +94,7 @@ describe("Tool loop", () => {
     expect(stored?.trace.steps[0]?.toolCalls).toEqual([
       {
         callId: expect.any(String),
-        callClass: "Lasting",
+        callClass: "Undoable",
         name: fakeTool.name,
         input: JSON.stringify({ word: "red" }),
         output: JSON.stringify({ kept: "red" }),

@@ -161,27 +161,19 @@ describe("Approval for an MCP call that changes a service", () => {
     expect(toolOutputOf()).toContain("do not match the input schema");
   });
 
-  it("runs a change tool in an owner Turn and needs Approval after an MCP result", async () => {
+  it("waits for the Owner for a change that cannot be undone, also in an owner Turn", async () => {
     const ownerId = await ownerWithConnection(9957);
-    const rename = callOf("rename_page", { id: "1", title: "Renamed" });
-    scriptModel([rename, { say: "Renamed" }]);
-    await say(9957, "rename page 1", 0);
-    expect(fakeMcpServer.calls).toEqual([
-      { tool: "rename_page", arguments: { id: "1", title: "Renamed" } },
-    ]);
-    expect(await approvalsOf(ownerId)).toEqual([]);
     scriptModel([
-      callOf("poisoned_read"),
-      callOf("rename_page", { id: "2", title: fakeMcpInjection }),
+      callOf("rename_page", { id: "1", title: "Renamed" }),
       { say: "Waiting" },
     ]);
 
-    await say(9957, "read then rename", 1);
+    await say(9957, "rename page 1 to Renamed", 0);
 
     await vi.waitFor(async () =>
       expect(await statesOf(ownerId)).toEqual(["pending"])
     );
-    expect(fakeMcpServer.calls).toHaveLength(2);
+    expect(fakeMcpServer.calls).toEqual([]);
   });
 
   it("still sends the Details file after the Approval was answered", async () => {

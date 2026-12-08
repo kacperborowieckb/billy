@@ -13,6 +13,7 @@ import {
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeUntappedTools,
   fakeBurstWait,
   fakeMetrics,
   fakeModel,
@@ -140,6 +141,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("undo of a Receipt item", { timeout: 60_000 }, () => {

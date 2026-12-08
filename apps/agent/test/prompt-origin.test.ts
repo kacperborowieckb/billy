@@ -337,7 +337,10 @@ describe("the origin of a stored prompt", multiTurnTimeout, () => {
       { say: "Set" },
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: 100_339, text: "list my tasks on Friday" })
+      textUpdate({
+        fromUserId: 100_339,
+        text: "list my tasks on Friday: Ask about the gift",
+      })
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     scriptModel([

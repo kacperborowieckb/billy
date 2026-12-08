@@ -2,7 +2,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -12,7 +11,7 @@ import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.t
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
-  fakeModel,
+  fakeUntappedTools,
   fakeTelegram,
   resetFakes,
   reviewRequestsOf,
@@ -147,13 +146,6 @@ const countOf = async (ownerId: string, table: string) => {
   return row?.rows ?? 0;
 };
 
-const toolResultsOfLastModelCall = () =>
-  JSON.stringify(
-    fakeModel.doGenerateCalls
-      .at(-1)
-      ?.prompt.filter((message) => message.role === "tool")
-  );
-
 const ownerClosesOneTask = async (userId: number) => {
   const ownerId = await ownerInWarsaw(userId);
   const [noteId = "", ...others] = await keptTasks(ownerId, 4);
@@ -208,58 +200,41 @@ describe(
       );
     });
 
-    it("puts nothing back and says so when the review fails", async () => {
-      const userId = 100_542;
-      const { ownerId, noteId } = await ownerClosesOneTask(userId);
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Could not." }]);
-      scriptReviewer([{ error: "The reviewer is down" }]);
-      await forwardedThenSay(userId, ownerId, "undo everything right now");
+    it.each([
+      {
+        name: "the review fails",
+        userId: 100_542,
+        review: { error: "The reviewer is down" },
+      },
+      {
+        name: "the reviewer says that the Owner asked",
+        userId: 100_543,
+        review: allowed,
+      },
+    ])(
+      "waits for the tap of the Owner when $name",
+      async ({ userId, review }) => {
+        const { ownerId, noteId } = await ownerClosesOneTask(userId);
+        scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
+        scriptReviewer([review]);
+        await forwardedThenSay(userId, ownerId, "undo that task close");
 
-      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
-      expect(sentTexts().at(-1)).toBe(
-        ["Could not.", "", ...notDoneLines("1 undo of a change")].join("\n")
-      );
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-    });
+        expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+        expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+      }
+    );
 
-    it("runs the undo with its Undone line when the reviewer says that the Owner asked", async () => {
-      const userId = 100_543;
-      const { ownerId, noteId } = await ownerClosesOneTask(userId);
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
-      scriptReviewer([allowed]);
-      await forwardedThenSay(userId, ownerId, "undo that task close");
-
-      expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
-      expect(sentTexts().at(-1)).toBe(
-        'Opened again.\n\nUndone: Open Loop opened again: "Task 1"'
-      );
-      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
-    });
-
-    it("counts toward the limit of changes that the Owner did not ask for", async () => {
-      const userId = 100_544;
-      const { ownerId, noteId, others } = await ownerClosesOneTask(userId);
-      scriptModel([
-        { callTools: others.map(closeOf) },
-        { callTools: [undoOf("u1")] },
-        { say: "Done." },
-      ]);
-      scriptReviewer([asked, asked, asked, allowed]);
-      await forwardedThenSay(userId, ownerId, "read this");
-
-      expect(await openLoopsLeft(ownerId, [noteId, ...others])).toBe(0);
-      expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
-    });
-
-    it("runs with no review in a Turn with no text from outside", async () => {
+    it("waits for the tap also in a Turn with no text from outside", async () => {
       const userId = 100_545;
       const { ownerId, noteId } = await ownerClosesOneTask(userId);
-      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Opened again." }]);
+      scriptModel([{ callTools: [undoOf("u1")] }, { say: "Asked you." }]);
+      scriptReviewer([allowed]);
       await say(userId, ownerId, "undo that");
 
-      expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
-      expect(sentTexts().at(-1)).toBe(
-        'Opened again.\n\nUndone: Open Loop opened again: "Task 1"'
+      expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+      expect(sentTexts().join("\n")).toContain(
+        "Undo: open the Open Loop again"
       );
     });
   }
@@ -352,8 +327,10 @@ describe(
     it("holds no description for an item that was already undone, so no earlier Owner text is read", async () => {
       const userId = 100_551;
       const ownerId = await ownerSetsQuietHoursTwice(userId);
+      fakeUntappedTools.add(undoReceiptItemToolName);
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Put back." }]);
       await say(userId, ownerId, "undo that");
+      fakeUntappedTools.clear();
       scriptModel([{ callTools: [undoOf("u2")] }, { say: "Asked you." }]);
       scriptReviewer([asked]);
       await forwardedThenSay(userId, ownerId, "undo that again");

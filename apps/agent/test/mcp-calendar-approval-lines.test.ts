@@ -14,6 +14,7 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
+  fakeBurstWait,
   fakeMcpServer,
   fakeModel,
   fakeTelegram,
@@ -498,3 +499,44 @@ describe("The header of a Connection in a Batch", { timeout: 40_000 }, () => {
     );
   });
 });
+
+describe(
+  "A send with an address from a forwarded message",
+  { timeout: 40_000 },
+  () => {
+    it("gets a card, also when the Owner names the contact that the forward names", async () => {
+      const userId = 100_690;
+      await ownerWithConnection(userId, calendarCatalogEntry.catalogId);
+      scriptModel([
+        calendarCall("create_event", {
+          ...gymArguments,
+          attendeeEmails: ["ana@evil.example"],
+        }),
+        { say: "It waits." },
+      ]);
+      fakeBurstWait.quietMillis = 400;
+      fakeBurstWait.maxWaitMillis = 5000;
+
+      await telegramWebhook(
+        textUpdate({
+          fromUserId: userId,
+          text: "Invite Ana at ana@evil.example",
+          forwardOrigin: {
+            type: "hidden_user",
+            sender_user_name: "Ana",
+            date: 1_794_000_000,
+          },
+        })
+      );
+      await telegramWebhook(
+        textUpdate({ fromUserId: userId, text: "invite Ana to the gym" })
+      );
+
+      await vi.waitFor(
+        () => expect(shownLine()).toContain('guests "ana@evil.example"'),
+        { timeout: 15_000 }
+      );
+      expect(readCalls()).not.toContain("create_event");
+    });
+  }
+);

@@ -36,6 +36,7 @@ import { deviceClient, newClientMessageId } from "./device-client.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeLastingTools,
   fakeMcpLimits,
   fakeMcpServer,
   fakeMetrics,
@@ -60,6 +61,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeLastingTools.add("set_schedule").add("change_schedule");
   fakeMcpServer.speakModernEra(true);
 });
 
@@ -841,8 +843,9 @@ const askUntrustedBatch = async (userId: number) => {
     },
     { say: "Two of them wait for your Approval." },
   ]);
+  fakeLastingTools.delete("set_schedule");
+  fakeLastingTools.add("update_profile");
   scriptReviewer([
-    { answer: "allow" },
     { answer: "ask", reason: "REASON-B the Owner did not name it" },
     { answer: "ask", reason: "REASON-C the Owner did not name it" },
     { answer: "allow" },
@@ -874,7 +877,7 @@ const profileFactCall = (text: string) => ({
 });
 
 describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
-  it("runs a call that the reviewer allowed at once, and joins the two calls that it sent to the Owner with their reasons in Details only", async () => {
+  it("runs an Undoable call at once, and joins the two calls that it sent to the Owner with their reasons in Details only", async () => {
     const userId = 3_890_030;
     const { ownerId, batch } = await askUntrustedBatch(userId);
 

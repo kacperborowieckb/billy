@@ -173,17 +173,16 @@ beforeEach(() => {
 });
 
 describe("Auto-review of a change call in an untrusted Turn", () => {
-  it("runs a change that the Owner asked for with no Pending Approval, and records the review", async () => {
+  it("asks the Owner also when the reviewer allows the change, and records the review", async () => {
     const ownerId = await ownerInWarsaw(9601);
     scriptModel([reviewedCall(), { say: "Reminder set." }]);
     scriptReviewer([{ answer: "allow" }]);
 
     await forwardWithRequest(9601, ownerRequest);
-    await advanceWhile(waitForSends(1));
+    await advanceWhile(waitForSends(2));
 
-    expect(fakeTool.kept).toEqual(["Dinner at Osteria"]);
-    expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
+    expect(fakeTool.kept).toEqual([]);
+    expect(await pendingApprovalsOf(ownerId)).toHaveLength(1);
     expect(await reviewEntriesOf(ownerId)).toEqual([
       {
         _tag: "AutoReviewed",
@@ -244,7 +243,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }]);
 
     await say(9602, ownerRequest);
-    await waitForSends(3);
+    await waitForSends(4);
 
     expect(toolResultsOfLastModelCall()).toContain("TOOL-RESULT-TEXT");
     const [prompt, ...others] = reviewPrompts();
@@ -410,7 +409,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(await reviewEntriesOf(ownerId)).toHaveLength(limit);
   });
 
-  it("runs no change of the step that reaches the refusal limit, also an allowed call and a call with no review", async () => {
+  it("runs no change of the step that reaches the refusal limit, also a call with no review, and keeps the card of an allowed call", async () => {
     const ownerId = await ownerInWarsaw(9618);
     scriptModel([
       {
@@ -426,12 +425,11 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     scriptReviewer([{ answer: "allow" }, refusal, refusal, refusal]);
 
     await forwardWithRequest(9618, ownerRequest);
-    await advanceWhile(waitForSends(1));
+    await advanceWhile(waitForSends(2));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "1 new Note",
         "1 new Note",
         "1 new Note",
         "1 new Note",
@@ -549,7 +547,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     releaseResultTurn();
     await advanceWhile(waitForSends(5));
 
-    expect(fakeTool.kept).toEqual(["Dinner at Osteria"]);
+    expect(fakeTool.kept).toEqual([]);
     expect(
       reviewedRequest().ownerMessages.map(
         ({ sentAt: _sentAt, ...message }) => message

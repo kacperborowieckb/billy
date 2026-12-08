@@ -1016,7 +1016,9 @@ describe("the limit of active Scheduled Tasks", () => {
       { say: "Too many" },
     ]);
 
-    await telegramWebhook(textUpdate({ fromUserId: 100_471, text: "add one" }));
+    await telegramWebhook(
+      textUpdate({ fromUserId: 100_471, text: `add one: ${prompt}` })
+    );
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(await schedulesOf(ownerId)).toHaveLength(maxActiveScheduledTasks);

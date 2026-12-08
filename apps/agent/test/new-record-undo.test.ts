@@ -10,6 +10,7 @@ import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  fakeUntappedTools,
   fakeBurstWait,
   fakeModel,
   resetFakes,
@@ -108,6 +109,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe(
@@ -216,6 +218,7 @@ describe(
     });
 
     it("removes logged entries, restores a correction, and puts back a deleted entry", async () => {
+      fakeUntappedTools.add("change_routine");
       const userId = 9803;
       const { ownerId, log } = await ownerWithRoutine(userId);
       const empty = await recordsOf(ownerId);
@@ -246,6 +249,7 @@ describe(
     });
 
     it("keeps a logged entry that was corrected after the log", async () => {
+      fakeUntappedTools.add("change_routine");
       const userId = 9804;
       const { ownerId, log } = await ownerWithRoutine(userId);
       await run(userId, ownerId, log);

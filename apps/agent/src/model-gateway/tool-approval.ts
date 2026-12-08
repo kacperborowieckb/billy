@@ -99,12 +99,10 @@ const gateOf = (
     : gateDecisionOf({
         tool,
         input,
-        trustLevel: turnGate.trust.current(),
+        readOutsideText: turnGate.trust.current() === "untrusted",
         sourceConnections: turnGate.trust.sourceConnections(),
         approvalMode: turnGate.approvalMode,
-        unexposedOwnerWords: Option.getOrUndefined(
-          turnGate.trust.unexposedOwnerWords()
-        ),
+        ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
       });
 
 export const focusNotReviewedReason =
@@ -145,18 +143,10 @@ const approvalStatusOfDecision = (
 const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "Deny" &&
   decision._tag !== "AskOwner" &&
+  decision._tag !== "AskReviewer" &&
   decision._tag !== "RunFollowUp" &&
   decision._tag !== "AskFocusReviewer" &&
   changesWithoutTap(tool, input);
-
-const countsTowardChangeLimit = (
-  decision: GateDecision,
-  source: ValueSource,
-  { trust }: TurnGate
-) =>
-  decision._tag === "RunUndoableChange"
-    ? source === "Outside"
-    : trust.current() === "untrusted";
 
 const ownerWordsDecisionOf = Effect.fnUntraced(function* ownerWordsDecisionOf(
   tool: AgentTool,
@@ -194,7 +184,7 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   const decision = gateOf(tool, call.input, turnGate);
   if (
     runsAChange(tool, call.input, decision) &&
-    countsTowardChangeLimit(decision, source, turnGate) &&
+    source === "Outside" &&
     (yield* callReview.changeLimitReached)
   ) {
     return {
@@ -219,14 +209,11 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
     return yield* ownerWordsDecisionOf(
       tool,
       call.input,
-      turnGate.trust.unexposedOwnerWords()
+      turnGate.trust.ownerWords()
     );
   }
   if (decision._tag === "AskReviewer") {
-    return decisionAfterReview(
-      yield* callReview.verdictOf(call),
-      turnGate.approvalMode
-    );
+    return decisionAfterReview(yield* callReview.verdictOf(call));
   }
   if (decision._tag !== "RunUndoableChange") {
     return decision;

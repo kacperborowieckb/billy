@@ -126,28 +126,6 @@ describe("The Owner words of a Turn", () => {
       Option.none()
     );
   });
-
-  it("are unexposed when only the history of the Conversation is untrusted", () => {
-    expect(
-      ownerMessageTrust({
-        historyTrustLevel: "untrusted",
-        listsUntrustedPendingApproval: true,
-      }).unexposedOwnerWords()
-    ).toEqual(words);
-  });
-
-  it("are no longer unexposed with text from outside in this Turn", () => {
-    for (const trust of [
-      ownerMessageTrust({ trustLevel: "untrusted" }),
-      ownerMessageTrust({ turnContext: markUntrustedContent("Ana's plan") }),
-      ownerMessageTrust(
-        { historyTrustLevel: "untrusted" },
-        untrustedToolResult
-      ),
-    ]) {
-      expect(trust.unexposedOwnerWords()).toEqual(Option.none());
-    }
-  });
 });
 
 describe("The trust of a Turn given its Owner Context Block", () => {

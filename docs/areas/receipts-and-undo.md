@@ -280,23 +280,15 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 - The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. A held due time stays. The Brief that the first time zone created stays.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
 
-### An undo in an `owner` Turn
+### An undo in words waits for the Owner
 
-The undo runs with no Pending Approval and no review. It is not a change of the unasked count.
+An undo is not undoable itself, so its tool is `Lasting`. An undo in words waits for a tap in every Turn ([0102](../decisions/0102-gate-decides-by-value-source.md)). The Undo button of a Receipt line is the tap, so a press runs the undo at once.
 
-### An undo in an `untrusted` Turn
-
-An `untrusted` Turn started `untrusted` or became `untrusted` after a tool result. Forwarded text can tell the model to undo the recent changes, so code checks that the Owner asked.
-
-- The undo tool is `Lasting`, not `Undoable`, because an undo is not undoable itself.
 - Auto-review answers the question "did the Owner ask for this?" with the Owner's own messages.
-- `allow` runs the undo.
-- `ask` makes a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
+- `allow`, `ask`, and a review that gave no answer make a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
 - `refuse` and a denial of the gate give no run and the line "Not done: 1 undo of a change".
-- When the review gives no answer, the undo is refused with the reason "The safety check could not run." This covers a failed, late, or invalid review, a spent review budget, an input with an Operator secret, and a request with no Owner words. An undo has no tap to fall back on that adds a check, so a review that did not answer is no sign that the Owner asked.
-- Code turns an `allow` into `ask` when the request has no current Owner message with text, for example when a forwarded message is the only current message.
 - The rule of Auto-review that a call that removes data by id gets `ask` does not apply to `undo_receipt_item`. The description says what the id means.
-- **The limit.** In an `untrusted` Turn at the change limit of the run, code runs no undo ([approvals-and-trust.md](approvals-and-trust.md#the-change-limit)). An undo does not add to the count.
+- An undo does not add to the count of unasked changes.
 
 ### What the reviewer reads
 
@@ -346,7 +338,6 @@ Rules of the field:
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 - A Schedule is described to the reviewer without its time or its prompt, and a Profile fact without its text, because the description holds no free text.
-- In an `owner` Turn, the model alone decides to undo a listed change. The harm is bounded: the undo only puts back an earlier state of the Owner's own data, it runs only while the state is as the change left it, and it needs the id of a listed change.
 
 ## Why
 
@@ -355,5 +346,5 @@ Rules of the field:
 - A change whose values are not from the Owner words gets a "Done" line, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
 - A failed try that the model fixed in the same run gets no line, so the Owner does not read "Not done" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
-- An undo changes the Owner's data. In an `untrusted` Turn it gets the same review and the same limit as every other change, so forwarded text cannot undo the recent changes ([0080](../decisions/archive/0080-undo-in-an-exposed-turn.md)).
+- An undo changes the Owner's data and cannot be undone, so it waits for a tap like each `Lasting` change, and forwarded text cannot undo the recent changes ([0102](../decisions/0102-gate-decides-by-value-source.md)).
 - The reviewer reads a description of the reversed change that code writes with no outside text, so it can link "undo that" to the change, and the Owner reads the same description in the Approval ([0081](../decisions/archive/0081-live-test-fixes-507.md)).

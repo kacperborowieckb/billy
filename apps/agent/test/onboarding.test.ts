@@ -235,7 +235,10 @@ describe("onboarding answers", () => {
       endTopic("rhythm", "answered"),
       { say: "Saved" },
     ]);
-    await say(100_907, "Warsaw, quiet 23 to 7, I want to run twice a week");
+    await say(
+      100_907,
+      "Warsaw, quiet 23 to 7. Goal: run twice a week. Habit to stop: late snacks. Wants Billy strict"
+    );
 
     const rows = await runInDurableObject(
       await agentOf(ownerId),

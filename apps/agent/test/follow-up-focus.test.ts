@@ -143,13 +143,16 @@ beforeEach(() => {
 });
 
 describe("a follow-up that Billy sets in an owner message Turn", () => {
-  it("stores the fixed text and the Focus, with no review, a Receipt line, and no Approval", async () => {
+  it("stores a Focus in the Owner's words, with no review, a Receipt line, and no Approval", async () => {
     const ownerId = await ownerInWarsaw(100_039);
     const noteId = await keepOpenLoop(ownerId);
     scriptModel([followUpOf(noteId, focusText), { say: "Saved." }]);
 
     await telegramWebhook(
-      textUpdate({ fromUserId: 100_039, text: "Anna's dinner is Friday" })
+      textUpdate({
+        fromUserId: 100_039,
+        text: `Anna's dinner is Friday. ${focusText}`,
+      })
     );
     await advanceWhile(waitForSends(1));
 

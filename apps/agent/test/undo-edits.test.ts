@@ -10,7 +10,12 @@ import {
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
-import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeUntappedTools,
+  fakeModel,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
 import {
   ownerInWarsaw,
@@ -32,7 +37,9 @@ const idleInbox = (ownerId: string) =>
 
 const run = async (userId: number, ownerId: string, call: ScriptedToolCall) => {
   scriptModel([{ callTools: [call] }, { say: "Done." }]);
-  await telegramWebhook(textUpdate({ fromUserId: userId, text: "do it" }));
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "do it: I have a dog" })
+  );
   await idleInbox(ownerId);
 };
 
@@ -130,6 +137,7 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("the undo of a Schedule edit", { timeout: 60_000 }, () => {

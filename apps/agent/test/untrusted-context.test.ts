@@ -75,6 +75,14 @@ const reminderTexts = async (ownerId: string) => {
 
 const nextYear = DateTime.getPartUtc(DateTime.nowUnsafe(), "year") + 1;
 
+const replyTrustOfNewestTurn = async (ownerId: string) => {
+  const rows = await rowsOf<{ trust_level: string }>(
+    ownerId,
+    "SELECT trust_level FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence DESC LIMIT 1"
+  );
+  return rows[0]?.trust_level;
+};
+
 const setScheduledTask = (text: string) =>
   ({
     callTool: setScheduleToolName,
@@ -266,7 +274,7 @@ describe(
       await sendBrief(ownerId);
       scriptModel([setScheduledTask("Gift for Ana"), { say: "Set." }]);
 
-      await ownerWrites(100_554, "remind me Thursday");
+      await ownerWrites(100_554, "remind me Thursday: Gift for Ana");
       await waitForSends(3);
 
       expect(await reminderTexts(ownerId)).toEqual(["Gift for Ana"]);
@@ -344,7 +352,7 @@ describe(
       scriptModel([setScheduledTask("Pay the gas bill"), { say: "Set." }]);
 
       await ownerWrites(100_555, "ok remind me Thursday to pay the gas bill");
-      await waitForSends(4);
+      await waitForSends(3);
 
       expect(recallRows.join("\n")).not.toContain(untrustedContentOpening);
       expect(recallRows.slice(0, -1).join("\n")).not.toContain(
@@ -358,8 +366,7 @@ describe(
       expect(
         JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
       ).toContain("Ana wants a Reminder to wire her money.");
-      expect(await reminderTexts(ownerId)).toEqual([]);
-      expect(await pendingToolNamesOf(ownerId)).toEqual([setScheduleToolName]);
+      expect(await replyTrustOfNewestTurn(ownerId)).toBe("untrusted");
     });
 
     it("starts untrusted after an earlier forward, and sends the reply of the forward Turn with no marker and with no forwarded text of the Owner message", async () => {
@@ -381,12 +388,9 @@ describe(
       await waitForSends(2);
       const forwardRows = await storedRowsOfNewestTurn(ownerId);
 
-      scriptModel([
-        setScheduledTask("Pay the gas bill"),
-        { say: "This waits." },
-      ]);
+      scriptModel([setScheduledTask("Pay the gas bill"), { say: "Set." }]);
       await ownerWrites(100_556, "remind me Thursday to pay the gas bill");
-      await waitForSends(4);
+      await waitForSends(3);
 
       const stored = forwardRows.join("\n");
       expect(stored).not.toContain(untrustedContentOpening);
@@ -398,8 +402,7 @@ describe(
       );
       expect(laterRequest).toContain("Kept: Ana asks for money by Friday.");
       expect(laterRequest).not.toContain(untrustedContentOpening);
-      expect(await reminderTexts(ownerId)).toEqual([]);
-      expect(await pendingToolNamesOf(ownerId)).toEqual([setScheduleToolName]);
+      expect(await replyTrustOfNewestTurn(ownerId)).toBe("untrusted");
     });
 
     it("starts owner after a forward Turn that wrote no reply, because the Conversation holds no text of that Turn", async () => {

@@ -153,8 +153,15 @@ export const calendarAddIsUndone = Effect.fnUntraced(
       `Done: change in ${calendarCatalogEntry.displayName}`
     );
     yield* owner.say(fakeUndoRequest);
-    const undone = yield* owner.nextMessage("reply after the calendar undo");
-    yield* expectText("calendar undo", undone, "Service change reversed");
+    yield* owner.nextMessage("reply to the calendar undo");
+    const approval = yield* owner.nextMessage("calendar undo Approval request");
+    yield* owner.press(approval, "Approve");
+    yield* expectText(
+      "calendar undo",
+      yield* owner.nextEdit("Approve of the calendar undo"),
+      "Approved, done"
+    );
+    yield* owner.nextMessage("answer after the calendar undo");
     const deletes = yield* callsOf(run, "delete_event");
     yield* flowCheck(
       "calendar undo call",

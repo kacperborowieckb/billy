@@ -112,7 +112,7 @@ describe("A Standing Instruction in an untrusted Turn", () => {
     await waitForSends(2);
 
     expect(await profileTextsOf(ownerId)).toEqual(["I am vegetarian"]);
-    expect(fakeReviewerModel.doGenerateCalls).toHaveLength(1);
+    expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
   });
 
   it("is not offered as a Proposal button when it comes from outside text", async () => {
