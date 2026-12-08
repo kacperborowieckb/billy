@@ -1,5 +1,8 @@
 import { Effect, Option } from "effect";
 
+import type { Grants } from "../approval/grants.ts";
+import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
+import { listGrantsTool } from "../approval/list-grants-tool.ts";
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
@@ -89,6 +92,7 @@ import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 export interface OwnerMessageToolServices
   extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
   readonly journal: Journal["Service"];
+  readonly grants: Grants["Service"];
   readonly forgetPlans: ForgetPlans["Service"];
   readonly forgetExecutor: ForgetExecutor["Service"];
   readonly profile: Profile["Service"];
@@ -174,6 +178,7 @@ const callToolsOf = (
     withdrawProposal,
     forgetPlans: _forgetPlans,
     forgetExecutor: _forgetExecutor,
+    grants: _grants,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -364,6 +369,13 @@ export const mainConversationTools = (
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
     ...forgetToolOf({ answeredBurst, ...scope }, services),
+    [listGrantsToolName]: listGrantsTool({
+      grants: services.grants,
+      catalog: services.mcp.catalog,
+      eventId: scope.eventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
   };
   return tools;
 };

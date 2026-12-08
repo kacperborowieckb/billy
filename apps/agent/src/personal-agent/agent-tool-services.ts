@@ -1,6 +1,7 @@
 import { Context, Effect } from "effect";
 
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
+import { Grants } from "../approval/grants.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
@@ -105,6 +106,7 @@ export const agentToolServices = Effect.gen(
     return {
       mcp: yield* mcpSnapshot,
       journal: yield* Journal,
+      grants: yield* Grants,
       forgetPlans: yield* ForgetPlans,
       forgetExecutor: yield* ForgetExecutor,
       notes: yield* Notes,

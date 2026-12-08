@@ -212,7 +212,8 @@ const applicationTables: readonly StorageEntry[] = [
       "server_answer",
       "proposal",
       "result",
-      "reviewer_reason"
+      "reviewer_reason",
+      "grant_target"
     ),
     forget: cancelThen(
       "redact",
@@ -221,7 +222,8 @@ const applicationTables: readonly StorageEntry[] = [
       "frozen_input",
       "proposal",
       "server_question",
-      "result"
+      "result",
+      "grant_target"
     ),
     export: exportRows,
   }),

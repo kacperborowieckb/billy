@@ -1,9 +1,11 @@
 import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
+import { Grants } from "../approval/grants.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
 import { Channels } from "../channels/channels.ts";
+import { grantIdOfOfferId } from "../channels/undo-offer.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import {
@@ -20,6 +22,7 @@ import {
   undoReceiptItemToolName,
   unknownReceiptItemMessage,
 } from "../receipt/undo-receipt-item-tool.ts";
+import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import {
   channelAnswerTimeoutMillis,
@@ -42,6 +45,10 @@ export const changedSincePressNotice =
 export const goneUndoPressNotice = "This can no longer be undone";
 
 export const failedUndoPressNotice = "I could not undo it. Tap again to retry.";
+
+export const revokedPressNotice = "Revoked";
+
+export const alreadyRevokedPressNotice = "This is already revoked";
 
 const noticeOfFailure: Readonly<Record<string, string>> = {
   [alreadyUndoneMessage]: alreadyUndonePressNotice,
@@ -143,9 +150,14 @@ const undoneRowOf = ({ items }: Receipt): ConversationRow => ({
   sourceConnections: [],
 });
 
-const isUndone = Effect.fnUntraced(function* isUndone(receiptItemId: string) {
+const isSettled = Effect.fnUntraced(function* isSettled(offerId: string) {
+  const grantId = grantIdOfOfferId(offerId);
+  if (Option.isSome(grantId)) {
+    const live = yield* (yield* Grants).listLive;
+    return live.every((grant) => grant.grantId !== grantId.value);
+  }
   const undos = yield* ChangeUndos;
-  const sequence = sequenceOfReceiptItemId(receiptItemId);
+  const sequence = sequenceOfReceiptItemId(offerId);
   if (Option.isNone(sequence)) {
     return false;
   }
@@ -160,7 +172,7 @@ const showUndone = Effect.fnUntraced(function* showUndone(
   const messages = yield* (yield* UndoMessages).offering(receiptItemId);
   for (const message of messages) {
     const offers = yield* Effect.forEach(message.offers, (offer) =>
-      isUndone(offer.receiptItemId).pipe(
+      isSettled(offer.receiptItemId).pipe(
         Effect.map((undone) =>
           undone ? { ...offer, undone: true as const } : offer
         )
@@ -184,20 +196,57 @@ const showUndone = Effect.fnUntraced(function* showUndone(
   }
 });
 
-export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
+const revokedRowOf = (target: string): ConversationRow => ({
+  kind: "receipt",
+  message: {
+    role: "assistant",
+    content: `(The Owner tapped Revoke. A send to ${target} that was allowed always now asks the Owner again.)`,
+  },
+  trustLevel: "owner",
+  sourceConnections: [],
+});
+
+const pressRevoke = Effect.fnUntraced(function* pressRevoke(
+  eventId: string,
+  grantId: string
+) {
+  const conversation = yield* Conversation;
+  const grants = yield* Grants;
+  const { database } = yield* AgentStorage;
+  const revoked = yield* database.transaction(() =>
+    grants.revoke(grantId).pipe(
+      Effect.tap(
+        Option.match({
+          onNone: () => Effect.void,
+          onSome: ({ target }) =>
+            conversation.append({
+              eventId,
+              recordedAs: `${eventId}:revoke`,
+              rows: [revokedRowOf(target)],
+            }),
+        })
+      )
+    )
+  );
+  return Option.isSome(revoked)
+    ? revokedPressNotice
+    : alreadyRevokedPressNotice;
+});
+
+const answerPress = (pressId: string, notice: string) =>
+  Channel.pipe(
+    Effect.flatMap((channel) => channel.answerPress({ pressId, notice })),
+    Effect.timeoutOption(channelAnswerTimeoutMillis)
+  );
+
+const pressUndo = Effect.fnUntraced(function* pressUndo(
   settings: UndoPressSettings,
   event: UndoPressedEvent
 ) {
-  const channel = yield* Channel;
   const conversation = yield* Conversation;
-  const inbox = yield* Inbox;
-  const progress = yield* TurnProgress;
-  const { eventId, pressId, receiptItemId } = event;
-
+  const { eventId, pressId } = event;
   const { notice, receipt } = yield* runUndo(settings, event);
-  yield* channel
-    .answerPress({ pressId, notice })
-    .pipe(Effect.timeoutOption(channelAnswerTimeoutMillis));
+  yield* answerPress(pressId, notice);
   if (Option.isSome(receipt)) {
     yield* conversation.append({
       eventId,
@@ -206,7 +255,25 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
     });
     yield* recordReceiptMetrics(eventId, receipt);
   }
-  if (yield* isUndone(receiptItemId)) {
+});
+
+export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
+  settings: UndoPressSettings,
+  event: UndoPressedEvent
+) {
+  const inbox = yield* Inbox;
+  const progress = yield* TurnProgress;
+  const { eventId, pressId, receiptItemId } = event;
+  const grantId = grantIdOfOfferId(receiptItemId);
+
+  yield* Option.match(grantId, {
+    onNone: () => pressUndo(settings, event),
+    onSome: (id) =>
+      pressRevoke(eventId, id).pipe(
+        Effect.flatMap((notice) => answerPress(pressId, notice))
+      ),
+  });
+  if (yield* isSettled(receiptItemId)) {
     yield* showUndone(receiptItemId);
   }
   yield* progress.forgetSettled([eventId]);

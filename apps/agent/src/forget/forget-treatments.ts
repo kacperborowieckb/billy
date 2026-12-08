@@ -96,7 +96,7 @@ const redactApprovals = Effect.fnUntraced(function* redactApprovalsEffect({
 }: TreatedRows) {
   const { database } = yield* AgentStorage;
   yield* database.run(
-    sql`UPDATE pending_approvals SET ${stubOrNull("summary")}, ${stubOrNull("short_line")}, ${stubOrNull("owner_summary")}, ${stubOrNull("owner_details")}, ${stubOrNull("result")}, ${stubOrNull("reviewer_reason")}, target_fingerprint = NULL, frozen_input = CASE WHEN frozen_input IS NULL OR kind = 'forget_plan' THEN frozen_input ELSE ${stubbedFrozenInput} END, server_answer = CASE WHEN server_answer IS NULL THEN NULL ELSE ${stubbedServerAnswer} END, proposal = CASE WHEN proposal IS NULL THEN NULL ELSE ${stubbedProposal} END, server_question = CASE WHEN server_question IS NULL THEN NULL ELSE ${stubbedServerQuestion} END WHERE ${inRows(rowIds)}`
+    sql`UPDATE pending_approvals SET ${stubOrNull("summary")}, ${stubOrNull("short_line")}, ${stubOrNull("owner_summary")}, ${stubOrNull("owner_details")}, ${stubOrNull("result")}, ${stubOrNull("reviewer_reason")}, target_fingerprint = NULL, grant_target = NULL, frozen_input = CASE WHEN frozen_input IS NULL OR kind = 'forget_plan' THEN frozen_input ELSE ${stubbedFrozenInput} END, server_answer = CASE WHEN server_answer IS NULL THEN NULL ELSE ${stubbedServerAnswer} END, proposal = CASE WHEN proposal IS NULL THEN NULL ELSE ${stubbedProposal} END, server_question = CASE WHEN server_question IS NULL THEN NULL ELSE ${stubbedServerQuestion} END WHERE ${inRows(rowIds)}`
   );
 });
 

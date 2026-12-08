@@ -1,8 +1,9 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer } from "effect";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { calledToolOfGrantKind } from "./grant.ts";
 import type { CallGrant } from "./grant.ts";
 import { grants } from "./grants-schema.ts";
 
@@ -74,7 +75,45 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
       .where(liveRow(granted));
   }, Effect.orDie);
 
-  return { isLive, store, countUse };
+  const listLive = database
+    .select({
+      grantId: grants.createdFrom,
+      kind: grants.kind,
+      target: grants.target,
+      uses: grants.uses,
+      lastUsedAt: grants.lastUsedAt,
+    })
+    .from(grants)
+    .where(isNull(grants.revokedAt))
+    .orderBy(asc(grants.createdAt), asc(grants.createdFrom))
+    .pipe(Effect.orDie);
+
+  const revoke = (grantId: string) =>
+    database
+      .transaction(() =>
+        Effect.gen(function* revokeEffect() {
+          const [revoked] = yield* database
+            .update(grants)
+            .set({ revokedAt: DateTime.formatIso(yield* DateTime.now) })
+            .where(
+              and(eq(grants.createdFrom, grantId), isNull(grants.revokedAt))
+            )
+            .returning({ kind: grants.kind, target: grants.target });
+          if (revoked === undefined) {
+            return Option.none<GrantedKind>();
+          }
+          yield* journal.append({
+            _tag: "GrantRevoked",
+            eventId: grantId,
+            pendingApprovalId: grantId,
+            ...calledToolOfGrantKind(revoked.kind),
+          });
+          return Option.some<GrantedKind>(revoked);
+        })
+      )
+      .pipe(Effect.orDie);
+
+  return { isLive, store, countUse, listLive, revoke };
 });
 
 export class Grants extends Context.Service<

@@ -311,6 +311,8 @@ Rules of the field:
 
 ## The Undo button
 
+The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool.
+
 - A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.
 - Telegram holds the callback data `undo:<item id>`, for example `undo:u12`, on the last message part of the text. The app holds the buttons on the `BillyText` item. A Telegram message with buttons has a copy in the app with the same buttons.
