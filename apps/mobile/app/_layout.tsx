@@ -36,6 +36,10 @@ export default function RootLayout() {
             />
             <Stack.Screen name="devices" options={{ headerTitle: "Devices" }} />
             <Stack.Screen
+              name="grants"
+              options={{ headerTitle: "Allowed without asking" }}
+            />
+            <Stack.Screen
               name="progress"
               options={{ headerTitle: "Progress" }}
             />

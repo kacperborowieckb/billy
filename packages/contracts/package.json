@@ -9,7 +9,8 @@
     "./owner-proof": "./src/owner-proof.ts",
     "./approval": "./src/approval.ts",
     "./devices": "./src/devices.ts",
-    "./routine-progress": "./src/routine-progress.ts"
+    "./routine-progress": "./src/routine-progress.ts",
+    "./grants": "./src/grants.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",

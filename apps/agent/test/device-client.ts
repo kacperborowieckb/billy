@@ -7,6 +7,7 @@ import {
   clientFrameText,
   serverFrameOfText,
 } from "@repo/contracts/device-socket";
+import type { GrantsFrame } from "@repo/contracts/grants";
 import type { ProgressFrame } from "@repo/contracts/routine-progress";
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 import type {
@@ -152,6 +153,15 @@ export const deviceClient = async (ownerId: string) => {
     );
   };
 
+  const grantsAfter = (frame: ClientFrame) => {
+    const after = frames.length;
+    send(frame);
+    return nextFrameWhere(
+      (answer): answer is GrantsFrame => answer._tag === "Grants",
+      after
+    );
+  };
+
   const pressAnswerOf = (pressId: string) =>
     nextFrameWhere(
       (answered): answered is Extract<ServerFrame, { _tag: "PressAnswered" }> =>
@@ -170,6 +180,7 @@ export const deviceClient = async (ownerId: string) => {
     showDetails,
     pressAnswerOf,
     readProgress,
+    grantsAfter,
   };
 };
 

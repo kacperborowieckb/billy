@@ -8,6 +8,11 @@ import {
   ShowApprovalDetailsFrameSchema,
 } from "./approval.ts";
 import {
+  GrantsFrameSchema,
+  ReadGrantsFrameSchema,
+  RevokeGrantFrameSchema,
+} from "./grants.ts";
+import {
   DeviceIdSchema,
   InstanceUrlSchema,
   PairedDeviceSchema,
@@ -107,6 +112,7 @@ export const ServerFrameSchema = Schema.Union([
   PressStoredFrameSchema,
   PressAnsweredFrameSchema,
   ProgressFrameSchema,
+  GrantsFrameSchema,
 ]);
 
 export type ServerFrame = typeof ServerFrameSchema.Type;
@@ -124,6 +130,8 @@ export const ClientFrameSchema = Schema.Union([
   ShowApprovalDetailsFrameSchema,
   PressUndoFrameSchema,
   ReadProgressFrameSchema,
+  ReadGrantsFrameSchema,
+  RevokeGrantFrameSchema,
 ]);
 
 export type ClientFrame = typeof ClientFrameSchema.Type;

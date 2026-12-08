@@ -8,6 +8,7 @@ import {
   serverFrameText,
 } from "@repo/contracts/device-socket";
 import type { ClientFrame, ServerFrame } from "@repo/contracts/device-socket";
+import type { GrantsFrame } from "@repo/contracts/grants";
 import { DeviceIdSchema } from "@repo/contracts/pairing";
 import type { DeviceId } from "@repo/contracts/pairing";
 import type { ProgressFrame } from "@repo/contracts/routine-progress";
@@ -156,6 +157,8 @@ export interface DeviceFrameHost {
   readonly receive: (event: Event) => Promise<unknown>;
   readonly showApprovalDetails: (press: ApprovalDetailsPress) => Promise<void>;
   readonly readProgress: () => Promise<ProgressFrame>;
+  readonly readGrants: () => Promise<GrantsFrame>;
+  readonly revokeGrant: (grantId: string) => Promise<GrantsFrame>;
   readonly run: <A, E>(
     effect: Effect.Effect<A, E, DisplayTranscript>
   ) => Promise<A>;
@@ -200,6 +203,12 @@ export const answerDeviceFrame = async (
     }
     case "ReadProgress": {
       return await host.readProgress();
+    }
+    case "ReadGrants": {
+      return await host.readGrants();
+    }
+    case "RevokeGrant": {
+      return await host.revokeGrant(frame.grantId);
     }
     default: {
       return frame satisfies never;

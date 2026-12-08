@@ -616,7 +616,7 @@
     {
       "id": "approval",
       "purpose": [
-        "A Grant (Standing Permission) lets one kind of send to one target run with no tap when the other values are in the Owner words. Only the button Always for <target> on a card makes one. list_grants shows them, and only Grants.revoke, from a button of the Owner, ends one.",
+        "A Grant (Standing Permission) lets one kind of send to one target run with no tap when the other values are in the Owner words. Only the button Always for <target> on a card makes one. list_grants shows them, and only Grants.revoke, from a button of the Owner, ends one. Grants.listLive and Grants.revoke serve the chat list and the app screen.",
         "The call class of a tool call (Read, Undoable, Lasting, AlwaysAsk, or Blocked), its Owner tap, and the gate (decision 0101).",
         "Every agent tool declares a call class, and an optional function from its input can only raise it; it can also declare an Owner tap (BeforeEveryRun, the default of AlwaysAsk, or InTheRun).",
         "callClassOf derives one call class for each call (Read, Undoable, Lasting, AlwaysAsk, or Blocked) from the declarations of its tool and, for a service write, from the Reviewed Profile; the Trace records it and the gate does not read it.",
@@ -1151,6 +1151,7 @@
         "pnpm --filter @repo/mobile map writes the Feature Map from the route list that Expo Router builds for iOS (docs/verification/mobile-feature-map.md), and verify runs map --check.",
         "The chat shows an Owner proof link item as a button: a tap asks the Edge for an Owner proof token with the device secret and opens the Edge page with the token in an auth session (expo-web-browser).",
         "The Devices screen lists the Devices of the Owner, revokes another Device, and unpairs this iPhone. The app ends its pairing on the DeviceRevoked frame, a close with code 4403, or a 401 from the device list after a failed connect: it deletes the Keychain pairing, every row of the phone cache, and the opened document.",
+        "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
         "The Progress screen (app/progress.tsx, src/progress) opens from the ... menu: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache."
       ],
       "roots": ["apps/mobile"],
