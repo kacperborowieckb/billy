@@ -324,7 +324,8 @@
       "purpose": [
         "The File store of apps/agent: Files.keep writes the row of a photo, PDF, or voice File before its original in R2, once for each source Event.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
-        "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value."
+        "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
+        "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub."
       ],
       "roots": ["apps/agent/src/file"],
       "docs": [

@@ -13,7 +13,12 @@ import {
 import { removedInputStub } from "../model-gateway/stored-input.ts";
 import { trustLevelOfContent } from "../notes/note.ts";
 import { sha256Hex } from "../sha256-hex.ts";
-import { noteIdsOf, storedToolNameOf, toolCallStatusOf } from "./tool-steps.ts";
+import {
+  fileIdsOf,
+  noteIdsOf,
+  storedToolNameOf,
+  toolCallStatusOf,
+} from "./tool-steps.ts";
 import type { ToolOutput } from "./tool-steps.ts";
 
 export { removedInputStub };
@@ -131,10 +136,11 @@ const mcpResultText = ({
   return `${countText}${idsText}${omittedText}`;
 };
 
-const noteIdsText = (output: ToolOutput | undefined) => {
-  const ids = noteIdsOf(output);
-  return ids.length === 0 ? "" : ` Note ids: ${ids.join(", ")}.`;
-};
+const idsText = (label: string, ids: readonly string[]) =>
+  ids.length === 0 ? "" : ` ${label} ids: ${ids.join(", ")}.`;
+
+const recordIdsText = (output: ToolOutput | undefined) =>
+  `${idsText("Note", noteIdsOf(output))}${idsText("File", fileIdsOf(output))}`;
 
 const factsOf = ({ call, output }: StubbedCall) => {
   const value = jsonValueOf(output);
@@ -150,7 +156,7 @@ const factsOf = ({ call, output }: StubbedCall) => {
       Option.getOrElse(() => "")
     );
   }
-  return noteIdsText(output);
+  return recordIdsText(output);
 };
 
 export const isKeptInFull = (

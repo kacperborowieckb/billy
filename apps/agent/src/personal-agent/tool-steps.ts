@@ -10,12 +10,16 @@ import { pendingApprovalIdOfOutput } from "../approval/draft-approval.ts";
 
 export type ToolOutput = ToolResultPart["output"];
 
-const isNoteId = Schema.is(Schema.String.pipe(Schema.check(Schema.isUUID())));
+const isRecordId = Schema.is(Schema.String.pipe(Schema.check(Schema.isUUID())));
 
-const collectNoteIds = (value: unknown, found: Set<string>): void => {
+const collectIds = (
+  value: unknown,
+  idKey: "noteId" | "fileId",
+  found: Set<string>
+): void => {
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectNoteIds(item, found);
+      collectIds(item, idKey, found);
     }
     return;
   }
@@ -23,19 +27,26 @@ const collectNoteIds = (value: unknown, found: Set<string>): void => {
     return;
   }
   for (const [key, field] of Object.entries(value)) {
-    if (key === "noteId" && isNoteId(field)) {
+    if (key === idKey && isRecordId(field)) {
       found.add(field);
     } else {
-      collectNoteIds(field, found);
+      collectIds(field, idKey, found);
     }
   }
 };
 
-export const noteIdsOf = (value: unknown): readonly string[] => {
+const idsOf = (
+  value: unknown,
+  idKey: "noteId" | "fileId"
+): readonly string[] => {
   const found = new Set<string>();
-  collectNoteIds(value, found);
+  collectIds(value, idKey, found);
   return [...found];
 };
+
+export const noteIdsOf = (value: unknown) => idsOf(value, "noteId");
+
+export const fileIdsOf = (value: unknown) => idsOf(value, "fileId");
 
 const failedOutputTypes: ReadonlySet<ToolOutput["type"]> = new Set([
   "error-text",

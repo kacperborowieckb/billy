@@ -20,7 +20,19 @@ const itemsFor = ({ query, provider, limit }: SearchRequest) =>
         }))
         .slice(0, limit);
 
-export class FakeAi extends WorkerEntrypoint {
+interface FakeAiEnv {
+  readonly TRANSCRIPTION_URL?: string;
+}
+
+export class FakeAi extends WorkerEntrypoint<FakeAiEnv> {
+  async run(_model: string, input: { readonly audio: string }) {
+    const response = await fetch(this.env.TRANSCRIPTION_URL ?? "", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return response.json();
+  }
+
   // oxlint-disable-next-line class-methods-use-this
   websearch(request: SearchRequest) {
     return request.query === failingQuery

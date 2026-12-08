@@ -28,6 +28,7 @@ export const temporarySecrets = (): LocalWorkerSecrets => ({
 export interface LocalWorkerOptions {
   readonly main?: string;
   readonly operatorMetricSinkUrl?: string;
+  readonly transcriptionUrl?: string;
   readonly vars: Readonly<Record<string, string | ModelRouteTable>>;
   readonly secrets: LocalWorkerSecrets;
 }
@@ -38,6 +39,7 @@ const fakeMetricsWorkerName = "fake-metrics";
 const workerInputsOf = ({
   main,
   operatorMetricSinkUrl,
+  transcriptionUrl,
   vars,
   secrets,
 }: LocalWorkerOptions) => {
@@ -96,6 +98,9 @@ const workerInputsOf = ({
           ? {}
           : { compatibility_date: rawConfig.compatibility_date }),
       },
+      ...(transcriptionUrl === undefined
+        ? {}
+        : { vars: { TRANSCRIPTION_URL: transcriptionUrl } }),
     },
     ...fakeMetricsWorkers,
   ];

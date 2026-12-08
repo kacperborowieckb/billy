@@ -2,6 +2,10 @@ import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  findFilesToolName,
+  readFileToolName,
+} from "../file/file-tool-names.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
 import { untrustedFoundConnectionsOf } from "../mcp/mcp-found-connections.ts";
@@ -85,6 +89,8 @@ const markerText = ({ kind, localTime }: WriteBackMarker) =>
 
 const readToolNames: ReadonlySet<string> = new Set([
   searchNotesToolName,
+  findFilesToolName,
+  readFileToolName,
   listLinkedNotesToolName,
   listOpenLoopsToolName,
   listSchedulesToolName,

@@ -13,6 +13,7 @@ import {
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { fileToolsFor } from "../file/file-tools.ts";
 import type { Files } from "../file/files.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
@@ -185,6 +186,7 @@ const callToolsOf = (
     forgetExecutor: _forgetExecutor,
     grants: _grants,
     outbox,
+    files,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -218,6 +220,15 @@ const callToolsOf = (
   );
   return {
     ...noteTools,
+    ...fileToolsFor(
+      {
+        files,
+        ownerTimeZone: scheduleServices.ownerTimeZone,
+        progress,
+        redactor,
+      },
+      eventId
+    ),
     [endOnboardingTopicToolName]: endOnboardingTopicTool(
       { journal, progress, redactor },
       eventId
