@@ -137,7 +137,7 @@ The ... menu of the app opens the screen "Allowed without asking" ([Grants](appr
 
 - On focus with an open socket, the app sends `ReadGrants`. The Personal Agent answers with a `Grants` frame of the live Grants, oldest first.
 - Revoke sends `RevokeGrant` with the Grant id. The Personal Agent revokes and answers with a new `Grants` frame. Revoke asks for no confirmation, because it only takes freedom away.
-- The phone cache does not keep the list, so the screen never shows an old permission as current. Offline, and before the first answer, it says to connect.
+- The phone cache does not keep the list. Before the first answer, an offline screen says to connect. After an answer, an offline screen keeps that list until the next read.
 
 ## Owner proof link in the app
 
