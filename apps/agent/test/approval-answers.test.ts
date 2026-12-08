@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   alreadyAnsweredNotice,
   doneStatus,
+  expiredNotice,
   failedStatus,
   rejectedStatus,
 } from "../src/approval/approval-status.ts";
@@ -21,6 +22,7 @@ import {
 } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { workingOnItNotice } from "../src/personal-agent/press-acknowledgement.ts";
+import { rejectReplyText } from "../src/personal-agent/reject-reply.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import {
   noActiveScheduleMessage,
@@ -395,10 +397,28 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     const [approval] = await pendingApprovalsOf(ownerId);
     expect(approval?.state).toBe("rejected");
     expect(await journalOf(ownerId, "ApprovalRun")).toEqual([]);
-    const entry = await lastConversationEntry(ownerId);
-    expect(entry?.content).toBe(
-      `Approval ${id} (${setScheduleToolName}): rejected`
+    const entries = await conversationTexts(ownerId);
+    expect(entries.slice(-2).map((entry) => entry.content)).toEqual([
+      `Approval ${id} (${setScheduleToolName}): rejected`,
+      rejectReplyText,
+    ]);
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(rejectReplyText);
+  });
+
+  it("sends no line for a Reject that comes after the expiry", async () => {
+    const { ownerId, id, messageId } = await askForScheduledTask(9231);
+    await rowsOf(
+      ownerId,
+      "UPDATE pending_approvals SET expires_at = '2000-01-01T00:00:00.000Z'"
     );
+    const sentBefore = fakeTelegram.sent.length;
+
+    await press(9231, `reject:${id}`, { messageId });
+    await waitForPressAnswers(1);
+    await waitForInboxDone(ownerId);
+
+    expect(fakeTelegram.pressAnswers[0]).toMatchObject({ text: expiredNotice });
+    expect(fakeTelegram.sent).toHaveLength(sentBefore);
   });
 
   it("sends no Event to the Personal Agent for a press from another Telegram user", async () => {
@@ -458,6 +478,9 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(await firstStateOf(ownerId)).toBe("executed");
     expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
     expect(fakeTelegram.edits).toHaveLength(1);
+    expect(fakeTelegram.sent.map(({ body }) => body.text)).not.toContain(
+      rejectReplyText
+    );
     expect(await journalOf(ownerId, "ApprovalAnswered")).toHaveLength(1);
   });
 

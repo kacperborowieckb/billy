@@ -47,6 +47,7 @@ import {
 } from "./outcome-records.ts";
 import { pressMatchOf } from "./press-match.ts";
 import type { MatchedPress } from "./press-match.ts";
+import { answerWithRejectReply } from "./reject-reply.ts";
 
 const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
   eventId: string,
@@ -390,6 +391,9 @@ export const handleApprovalAnswered = Effect.fnUntraced(
       alreadyAnswered || (yield* answerPress(ownerId, settings, event));
     if (answered) {
       yield* editApprovalMessage(event.pendingApprovalId, event);
+    }
+    if (answered && (yield* answerWithRejectReply(event))) {
+      return;
     }
     const ran = yield* approvalRunOf(event, answered);
     if (Option.isNone(ran)) {

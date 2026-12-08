@@ -139,6 +139,7 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
       { say: "I can create it, tap Approve." },
     ]);
     const [proposal] = await pendingProposals(ownerId, 1);
+    const sentBefore = fakeTelegram.sent.length;
 
     await press(
       9393,
@@ -164,6 +165,7 @@ describe("a Proposal of an owner Scheduled Task run", multiTurnTimeout, () => {
 
     expect(await statesOf(ownerId)).toEqual(["rejected"]);
     expect(fakeMcpServer.calls).toEqual([]);
+    expect(fakeTelegram.sent).toHaveLength(sentBefore);
   });
 
   it("adds each Approval line to the Write-back, and a later Owner message Turn reads it", async () => {

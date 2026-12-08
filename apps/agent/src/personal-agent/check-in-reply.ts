@@ -6,7 +6,6 @@ import {
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
-import { unmarkUntrustedContent } from "../notes/note.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import {
   answerCheckInToolName,
@@ -22,9 +21,7 @@ import {
   snoozeWhenText,
 } from "../routine/snooze-check-in-tool.ts";
 import type { SnoozeCheckInCall } from "../routine/snooze-check-in-tool.ts";
-import { Conversation } from "./conversation.ts";
-import { deliveryStateOf, send } from "./delivery.ts";
-import { Inbox } from "./inbox.ts";
+import { replyWithCodeLine } from "./code-reply.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 
 const decodeAnswer = Schema.decodeUnknownOption(CheckInAnswerInput);
@@ -144,35 +141,11 @@ export const answerWithCheckInReply = Effect.fnUntraced(
     if (Option.isNone(tap)) {
       return false;
     }
-    const inbox = yield* Inbox;
-    const conversation = yield* Conversation;
-    const earlier = yield* deliveryStateOf(event.eventId);
-    if (earlier._tag !== "Unsent" && earlier._tag !== "Sent") {
-      yield* inbox.markDone([event]);
-      return true;
-    }
-    const text = yield* checkInReplyText(tap.value);
-    const delivery =
-      earlier._tag === "Sent"
-        ? earlier
-        : yield* send(event, unmarkUntrustedContent(text));
-    if (delivery._tag === "Failed") {
-      yield* inbox.markFailed([event]);
-      return true;
-    }
-    yield* conversation.append({
-      eventId: event.eventId,
-      recordedAs: `${event.eventId}:check-in-reply`,
-      rows: [
-        {
-          kind: "receipt",
-          message: { role: "assistant", content: text },
-          trustLevel: "owner",
-          sourceConnections: [],
-        },
-      ],
+    yield* replyWithCodeLine({
+      event,
+      recordedAs: "check-in-reply",
+      text: checkInReplyText(tap.value),
     });
-    yield* inbox.markDone([event]);
     return true;
   }
 );

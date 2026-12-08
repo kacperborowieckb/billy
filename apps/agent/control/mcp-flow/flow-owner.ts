@@ -2,6 +2,7 @@ import { Console, Effect, Option, Ref } from "effect";
 
 import type { FakeTelegramMessage, startLocalFakes } from "../local-fakes.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "../telegram-update.ts";
+import { expectText } from "./flow-checks.ts";
 import { McpFlowFailed } from "./flow-failed.ts";
 
 const waitTimeout = "30 seconds";
@@ -51,6 +52,52 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
       })
     );
 
+  const press = Effect.fnUntraced(function* press(
+    message: Pick<FakeTelegramMessage, "buttons" | "messageId">,
+    label: string
+  ) {
+    const button = message.buttons?.find(({ text }) => text.includes(label));
+    if (button?.callback_data === undefined) {
+      return yield* new McpFlowFailed({
+        step: `press ${label}`,
+        detail: "the message has no such button",
+      });
+    }
+    const id = yield* Ref.updateAndGet(nextId, (last) => last + 1);
+    yield* Console.log(`Owner presses ${button.text}`);
+    yield* pressTelegramButton({
+      workerUrl,
+      webhookSecret,
+      press: {
+        updateId: id,
+        userId: telegramUserId,
+        messageId: message.messageId ?? 0,
+        data: button.callback_data,
+      },
+    });
+  });
+
+  const nextEdit = (step: string) =>
+    within(step, fakes.nextEdit).pipe(
+      Effect.tap(({ text }) => {
+        seen.push(text);
+        return Console.log(`Billy edits the message: ${text}`);
+      })
+    );
+
+  const reject = Effect.fnUntraced(function* reject(
+    approval: FakeTelegramMessage,
+    step: string
+  ) {
+    yield* press(approval, "Reject");
+    yield* expectText(step, yield* nextEdit(step), "Rejected");
+    yield* expectText(
+      step,
+      yield* nextMessage(step),
+      "Not sent. Tell me what to change."
+    );
+  });
+
   return {
     seen,
     say: Effect.fnUntraced(function* say(text: string) {
@@ -67,38 +114,10 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
         },
       });
     }),
-    press: Effect.fnUntraced(function* press(
-      message: Pick<FakeTelegramMessage, "buttons" | "messageId">,
-      label: string
-    ) {
-      const button = message.buttons?.find(({ text }) => text.includes(label));
-      if (button?.callback_data === undefined) {
-        return yield* new McpFlowFailed({
-          step: `press ${label}`,
-          detail: "the message has no such button",
-        });
-      }
-      const id = yield* Ref.updateAndGet(nextId, (last) => last + 1);
-      yield* Console.log(`Owner presses ${button.text}`);
-      yield* pressTelegramButton({
-        workerUrl,
-        webhookSecret,
-        press: {
-          updateId: id,
-          userId: telegramUserId,
-          messageId: message.messageId ?? 0,
-          data: button.callback_data,
-        },
-      });
-    }),
+    press,
+    reject,
     nextMessage,
-    nextEdit: (step: string) =>
-      within(step, fakes.nextEdit).pipe(
-        Effect.tap(({ text }) => {
-          seen.push(text);
-          return Console.log(`Billy edits the message: ${text}`);
-        })
-      ),
+    nextEdit,
     nextKeyboard: (step: string) =>
       within(step, fakes.nextKeyboard).pipe(
         Effect.tap(({ buttons }) =>
