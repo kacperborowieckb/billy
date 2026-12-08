@@ -15,7 +15,6 @@ import {
 } from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
-import { useRoutineProgress } from "../progress/use-routine-progress";
 import {
   noPresses,
   noUntickedLines,
@@ -64,6 +63,7 @@ import type {
   SyncGate,
   TranscriptState,
 } from "./transcript-state";
+import { useScreenData } from "./use-screen-data";
 import { useTypingSignal } from "./use-typing-signal";
 import { useUndoPresses } from "./use-undo-presses";
 
@@ -265,16 +265,17 @@ export const useTranscriptChat = (
         requestSync();
         sendUnstoredTexts();
         sendUnstoredPresses();
-        routineProgress.read();
+        screenData.view.readProgress();
         break;
       }
       case "TranscriptChanged": {
         requestSync();
-        routineProgress.read();
+        screenData.view.readProgress();
         break;
       }
+      case "Grants":
       case "Progress": {
-        routineProgress.take(frame.routines);
+        screenData.take(frame);
         break;
       }
       case "Page": {
@@ -327,7 +328,7 @@ export const useTranscriptChat = (
     onRevoked
   );
 
-  const routineProgress = useRoutineProgress(cache, socket.send);
+  const screenData = useScreenData(cache, socket.send);
 
   const undo = useUndoPresses(socket.send, newClientMessageId);
 
@@ -424,8 +425,7 @@ export const useTranscriptChat = (
     showApprovalDetails,
     readOlder,
     readDocument,
-    progress: routineProgress.progress,
-    readProgress: routineProgress.read,
+    ...screenData.view,
   };
 };
 

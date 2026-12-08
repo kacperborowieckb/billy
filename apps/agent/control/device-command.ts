@@ -142,8 +142,44 @@ const deviceChat = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    mcp: Flag.Boolean("mcp").pipe(
+      Flag.withDescription(
+        "For a local Worker: start the fake MCP server and add its Connection to the Owner."
+      ),
+      Flag.withDefault(false)
+    ),
+    always: Flag.Boolean("always").pipe(
+      Flag.withDescription(
+        'After the last text, press "Always for <target>" on the newest Approval message, in place of --approve.'
+      ),
+      Flag.withDefault(false)
+    ),
+    grants: Flag.Boolean("grants").pipe(
+      Flag.withDescription(
+        'After the press, send ReadGrants as the "Allowed without asking" screen of the app does, and print each live Grant.'
+      ),
+      Flag.withDefault(false)
+    ),
+    afterRevoke: Flag.String("after-revoke").pipe(
+      Flag.withDescription(
+        "After the press, revoke each live Grant as the Revoke button of that screen does, then send this text. Repeat the flag to send several texts."
+      ),
+      Flag.atLeast(0)
+    ),
   },
-  ({ message, contains, sendTwice, approve, progress, url, owner }) =>
+  ({
+    message,
+    contains,
+    sendTwice,
+    approve,
+    progress,
+    mcp,
+    always,
+    grants,
+    afterRevoke,
+    url,
+    owner,
+  }) =>
     Effect.gen(function* deviceChatCommand() {
       if (Option.isSome(url) !== Option.isSome(owner)) {
         return yield* new ChatTargetIncomplete({
@@ -157,6 +193,10 @@ const deviceChat = Command.make(
         sendTwice,
         approve,
         progress,
+        mcp,
+        always,
+        grants,
+        afterRevoke,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,

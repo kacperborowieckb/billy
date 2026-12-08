@@ -279,6 +279,11 @@ const MoreMenu = () => {
             onPress: () => router.push("/devices"),
           },
           {
+            label: "Allowed without asking",
+            systemImage: "checkmark.shield",
+            onPress: () => router.push("/grants"),
+          },
+          {
             label: "Future ideas",
             systemImage: "sparkles",
             onPress: () => router.push("/lab"),

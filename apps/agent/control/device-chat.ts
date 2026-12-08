@@ -7,7 +7,9 @@ import type {
 } from "@repo/contracts/transcript";
 import { Effect, Option, Schema } from "effect";
 
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { itemLine, pressNewestApproval } from "./device-approval.ts";
+import { grantLines, revokeGrantLines } from "./device-grants.ts";
 import { DeviceNotPaired } from "./device-not-paired.ts";
 import { instanceUrlOf, makePairingCode } from "./device-pairing.ts";
 import { progressLines } from "./device-progress.ts";
@@ -19,10 +21,16 @@ import {
   replyTimeout,
 } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
+import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import { FrameMissing } from "./frame-missing.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
-import { addOwner, operatorToken, renderAddedOwner } from "./operator.ts";
+import {
+  addMcpConnection,
+  addOwner,
+  operatorToken,
+  renderAddedOwner,
+} from "./operator.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 
 const pairDevice = Effect.fnUntraced(function* pairDevice(
@@ -119,13 +127,15 @@ interface ChatTarget {
   readonly closingLines: () => readonly string[];
 }
 
-const localTarget = Effect.fnUntraced(function* localTarget() {
+const localTarget = Effect.fnUntraced(function* localTarget(mcp: boolean) {
   const fakes = yield* startLocalFakes({});
+  const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
   const secrets = temporarySecrets();
   const url = yield* startLocalWorker({
     vars: {
       TELEGRAM_API_URL: fakes.telegramApiUrl,
       AI_GATEWAY_URL: fakes.aiGatewayUrl,
+      ...(fakeMcp === undefined ? {} : { MCP_TEST_SERVER_URL: fakeMcp.url }),
     },
     secrets,
   });
@@ -134,6 +144,17 @@ const localTarget = Effect.fnUntraced(function* localTarget() {
     token: secrets.OPERATOR_TOKEN,
     telegramUserId: undefined,
   });
+  const connectionLines =
+    fakeMcp === undefined
+      ? []
+      : [
+          yield* addMcpConnection({
+            workerUrl: url.origin,
+            token: secrets.OPERATOR_TOKEN,
+            ownerId: owner.ownerId,
+            catalogId: testMcpCatalogId,
+          }),
+        ];
   return {
     workerUrl: url.origin,
     token: secrets.OPERATOR_TOKEN,
@@ -141,10 +162,14 @@ const localTarget = Effect.fnUntraced(function* localTarget() {
     openingLines: [
       `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model)`,
       renderAddedOwner(owner),
+      ...connectionLines,
     ],
     closingLines: () => [
       `Model calls in total: ${fakes.modelCalls().length}`,
       `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
+      ...(fakeMcp === undefined
+        ? []
+        : [`Fake MCP server tool calls: ${fakeMcp.calls().join(", ")}`]),
     ],
   } satisfies ChatTarget;
 });
@@ -218,6 +243,10 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   sendTwice,
   approve,
   progress,
+  mcp,
+  always,
+  grants,
+  afterRevoke,
   target,
 }: {
   readonly messages: readonly string[];
@@ -225,13 +254,17 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   readonly sendTwice: boolean;
   readonly approve: boolean;
   readonly progress: boolean;
+  readonly mcp: boolean;
+  readonly always: boolean;
+  readonly grants: boolean;
+  readonly afterRevoke: readonly string[];
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
   }>;
 }) {
   const chatTarget = yield* Option.match(target, {
-    onNone: localTarget,
+    onNone: () => localTarget(mcp),
     onSome: ({ workerUrl, ownerId }) => instanceTarget(workerUrl, ownerId),
   });
   const { device, socket } = yield* pairedSocket(chatTarget);
@@ -248,10 +281,23 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
       lines.push(...(yield* progressLines(socket, `after "${message}"`)));
     }
   }
-  if (approve) {
-    lines.push(...(yield* pressNewestApproval(socket, sendTwice ? 2 : 1)));
+  if (approve || always) {
+    lines.push(
+      ...(yield* pressNewestApproval(socket, sendTwice ? 2 : 1, always))
+    );
     if (progress) {
       lines.push(...(yield* progressLines(socket, "after the press")));
+    }
+  }
+  if (grants) {
+    lines.push(...(yield* grantLines(socket, "after the press")));
+  }
+  if (afterRevoke.length > 0) {
+    lines.push(...(yield* revokeGrantLines(socket)));
+    for (const message of afterRevoke) {
+      const exchanged = yield* exchange(socket, message, 1);
+      lines.push(...exchanged.lines);
+      ({ replyText } = exchanged);
     }
   }
   lines.push(...(yield* transcriptLines(socket)), ...chatTarget.closingLines());

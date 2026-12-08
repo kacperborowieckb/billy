@@ -108,7 +108,11 @@ export const editOf = Effect.fnUntraced(
 );
 
 export const pressNewestApproval = Effect.fnUntraced(
-  function* pressNewestApproval(socket: DeviceSocket, sends: number) {
+  function* pressNewestApproval(
+    socket: DeviceSocket,
+    sends: number,
+    always: boolean
+  ) {
     const item = yield* newestApprovalsItem(socket);
     const [approval] = item.approvals;
     if (approval === undefined) {
@@ -120,7 +124,7 @@ export const pressNewestApproval = Effect.fnUntraced(
       pressId,
       itemId: item.itemId,
       pendingApprovalId: approval.pendingApprovalId,
-      ...allowingAnswerOf(approval),
+      ...(always ? { answer: "always" } : allowingAnswerOf(approval)),
     };
     const lines = [`App Approval message:${itemLine(item).slice(1)}`];
     for (let send = 1; send <= sends; send += 1) {

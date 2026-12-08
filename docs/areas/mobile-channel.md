@@ -131,6 +131,14 @@ The current rules for the Mobile Channel: Pairing, Devices and their revoke, the
 - The Composer has the paperclip glass menu left of the field (photo library, camera, file) and the voice memo button, but the Mobile Channel takes only text now. An attachment is mocked: it shows as the Owner's bubble with a fixed answer from Billy that he cannot open photos, files, or voice memos yet. It is never sent, it is not in the Display transcript or the phone cache, and an app restart removes it. Each mocked attachment shows after the message that was newest when the Owner attached it.
 - The app has no talk screen.
 
+## Allowed without asking
+
+The ... menu of the app opens the screen "Allowed without asking" ([Grants](approvals-and-trust.md#grants)). The app has no Settings screen, so the ... menu holds it, next to Devices.
+
+- On focus with an open socket, the app sends `ReadGrants`. The Personal Agent answers with a `Grants` frame of the live Grants, oldest first.
+- Revoke sends `RevokeGrant` with the Grant id. The Personal Agent revokes and answers with a new `Grants` frame. Revoke asks for no confirmation, because it only takes freedom away.
+- The phone cache does not keep the list, so the screen never shows an old permission as current. Offline, and before the first answer, it says to connect.
+
 ## Owner proof link in the app
 
 - **The item.** The app adapter shows Owner proof links (`showsOwnerProofLinks`). `sendOwnerProofLink` stores a `BillyOwnerProofLink` item with the label and the edge path, and is `Confirmed` with the item id, like a text. So the MCP Connect and Reconnect buttons and the Connect your phone button come in the app after the reply of an app Turn. The link holds no token and no Owner data.

@@ -112,6 +112,7 @@ A **Grant** is the Owner's permission for one kind of send to one target ([0104]
 - A covered call counts as one use of the Grant and as one change of the change limit. Its Receipt line is `Done: <target of the line>, to <target> (allowed always)`.
 - The `Read` tool `list_grants` gives each live Grant with its use count. It is in the main Conversation only, and a Proposal cannot hold it. Code puts the line `Allowed without asking:` and one line for each Grant under the message of that Turn, with one `Revoke` button for each (`Revoke: <target>` when there are two or more). With no live Grant, code adds nothing.
 - A Revoke is a button press, never a call of the model: no tool creates or revokes a Grant. It uses the press path of the [Undo button](receipts-and-undo.md#the-undo-button) with the item id `g<id of the Grant>`. `Grants.revoke` sets `revoked_at` and writes the Journal Entry `GrantRevoked` in one transaction, and code appends one line to the Conversation. The message line becomes `Revoked: <line>` and its button goes away. The next send to that target waits for a card.
+- The app screen "Allowed without asking" lists each live Grant with its target, service, tool, use count, and last use. Its Revoke button uses the same `Grants.revoke` ([Mobile Channel](mobile-channel.md#allowed-without-asking)).
 
 ### Changes that need the Owner words
 

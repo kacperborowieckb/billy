@@ -2,6 +2,7 @@ import { Agent, getAgentByName } from "agents";
 import type { Connection, ConnectionContext, WSMessage } from "agents";
 import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
 
+import { grantsFrame, revokeGrant } from "../approval/grant-views.ts";
 import type { Reviewer } from "../auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -201,6 +202,9 @@ export class PersonalAgent extends Agent<Env> {
       receive: (event) => this.receive(event),
       showApprovalDetails: (press) => this.showApprovalDetails(press),
       readProgress: () => this.runtime.runPromise(progressFrame(this.behavior)),
+      readGrants: () => this.runtime.runPromise(grantsFrame(this.mcpCatalog)),
+      revokeGrant: (grantId) =>
+        this.runtime.runPromise(revokeGrant(this.mcpCatalog, grantId)),
       run: (effect) => this.runtime.runPromise(effect),
     });
   }

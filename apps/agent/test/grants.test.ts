@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { deviceClient, rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -251,3 +252,38 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
     expect(buttonsOfLastCard()).not.toContain("Always for");
   });
 });
+
+describe(
+  'the "Allowed without asking" list of the app',
+  { timeout: 60_000 },
+  () => {
+    it("lists the live Grant, revokes it once, and asks for the next send", async () => {
+      const ownerId = await ownerWithGrant(694_001);
+      const app = await deviceClient(ownerId);
+      const { grants } = await app.grantsAfter({ _tag: "ReadGrants" });
+      expect(grants).toMatchObject([
+        { target: anna, tool: "send_message", uses: 0 },
+      ]);
+      const grantId = grants[0]?.grantId ?? "";
+      const revoke = { _tag: "RevokeGrant", grantId } as const;
+
+      expect(await app.grantsAfter(revoke)).toMatchObject({ grants: [] });
+      expect(await app.grantsAfter(revoke)).toMatchObject({ grants: [] });
+
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT event_id FROM journal_entries WHERE kind = 'GrantRevoked'"
+        )
+      ).toEqual([{ event_id: grantId }]);
+
+      await ask(
+        694_001,
+        "tell anna see you at eight",
+        sendTo(anna, "see you at eight")
+      );
+      expect(await pendingCount(ownerId)).toBe(1);
+      expect(sentMessages()).toHaveLength(1);
+    });
+  }
+);
