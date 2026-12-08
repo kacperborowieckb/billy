@@ -30,12 +30,15 @@ import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
+import { fakeFactMessage, isFakeFactMessage } from "./fake-profile.ts";
 import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
 import { fakeRoutineMessage, isFakeRoutineMessage } from "./fake-routine.ts";
 import {
   fakeCancelReminderMessage,
   fakeCancelReminderPrefix,
+  fakeEditReminderMessage,
+  fakeEditReminderPrefix,
 } from "./fake-schedule-cancel.ts";
 import {
   fakeScheduleMessage,
@@ -111,7 +114,8 @@ const fakeStyleRuleOrEchoMessage = (
 const isFakePreferenceMessage = (ownerText: string) =>
   isFakeIdentityMessage(ownerText) ||
   isFakeTimeZoneMessage(ownerText) ||
-  isFakeOnboardingSkip(ownerText);
+  isFakeOnboardingSkip(ownerText) ||
+  isFakeFactMessage(ownerText);
 
 const fakePreferenceMessage = (
   ownerText: string,
@@ -124,7 +128,9 @@ const fakePreferenceMessage = (
   if (isFakeOnboardingSkip(ownerText)) {
     return fakeOnboardingSkipMessage(ownerText, toolResult);
   }
-  return fakeTimeZoneMessage(ownerText, toolResult, systemText);
+  return isFakeFactMessage(ownerText)
+    ? fakeFactMessage(ownerText, toolResult)
+    : fakeTimeZoneMessage(ownerText, toolResult, systemText);
 };
 
 const isFakeScheduleOrFollowUpRequest = (ownerText: string) =>
@@ -142,16 +148,21 @@ const fakeScheduleOrFollowUpMessage = (
 
 const isFakeCancelOrUndo = (ownerText: string) =>
   ownerText.startsWith(fakeCancelReminderPrefix) ||
+  ownerText.startsWith(fakeEditReminderPrefix) ||
   isFakeUndoRequest(ownerText);
 
 const fakeCancelOrUndoMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
-) =>
-  ownerText.startsWith(fakeCancelReminderPrefix)
+) => {
+  if (ownerText.startsWith(fakeEditReminderPrefix)) {
+    return fakeEditReminderMessage(ownerText, toolResult);
+  }
+  return ownerText.startsWith(fakeCancelReminderPrefix)
     ? fakeCancelReminderMessage(ownerText, toolResult)
     : fakeUndoMessage(toolResult, systemText);
+};
 
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeRoutineMessage(request) || isFakeRecallOrForget(request);

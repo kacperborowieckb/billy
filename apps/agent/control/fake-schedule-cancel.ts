@@ -1,6 +1,9 @@
 import { Option, Schema } from "effect";
 
 export const fakeCancelReminderPrefix = "cancel reminder: ";
+export const fakeEditReminderPrefix = "edit reminder: ";
+
+const editSeparator = " => ";
 
 const ListedRemindersSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -32,6 +35,15 @@ const CancelledReminderSchema = Schema.fromJsonString(
 const decodeListed = Schema.decodeUnknownOption(ListedRemindersSchema);
 const decodeCancelled = Schema.decodeUnknownOption(CancelledReminderSchema);
 
+const ChangedReminderSchema = Schema.fromJsonString(
+  Schema.Struct({
+    action: Schema.Struct({ text: Schema.String }),
+    timeZone: Schema.String,
+  })
+);
+
+const decodeChanged = Schema.decodeUnknownOption(ChangedReminderSchema);
+
 const toolCall = (id: string, name: string, input: unknown) => ({
   role: "assistant",
   content: null,
@@ -44,13 +56,57 @@ const toolCall = (id: string, name: string, input: unknown) => ({
   ],
 });
 
+const listCall = toolCall("call-cancel-list-1", "list_schedules", {});
+
+const listedReminder = (toolResult: string, words: string) =>
+  decodeListed(toolResult).pipe(
+    Option.flatMapNullishOr(({ schedules }) =>
+      schedules.find(
+        ({ action }) =>
+          action._tag === "SendText" && action.text.includes(words)
+      )
+    )
+  );
+
+const noReminder = (words: string) => ({
+  role: "assistant",
+  content: `No Reminder matches: ${words}`,
+});
+
+export const fakeEditReminderMessage = (
+  ownerText: string,
+  toolResult: string | undefined
+) => {
+  const [words = "", text = ""] = ownerText
+    .slice(fakeEditReminderPrefix.length)
+    .split(editSeparator);
+  if (toolResult === undefined) {
+    return listCall;
+  }
+  const changed = decodeChanged(toolResult);
+  if (Option.isSome(changed)) {
+    return {
+      role: "assistant",
+      content: `Changed Reminder: ${changed.value.action.text}`,
+    };
+  }
+  return Option.match(listedReminder(toolResult, words), {
+    onNone: () => noReminder(words),
+    onSome: ({ scheduleId }) =>
+      toolCall("call-edit-1", "change_schedule", {
+        scheduleId,
+        action: { _tag: "SendText", text },
+      }),
+  });
+};
+
 export const fakeCancelReminderMessage = (
   ownerText: string,
   toolResult: string | undefined
 ) => {
   const words = ownerText.slice(fakeCancelReminderPrefix.length);
   if (toolResult === undefined) {
-    return toolCall("call-cancel-list-1", "list_schedules", {});
+    return listCall;
   }
   const cancelled = decodeCancelled(toolResult);
   if (Option.isSome(cancelled)) {
@@ -59,17 +115,9 @@ export const fakeCancelReminderMessage = (
       content: `Cancelled Reminder: ${cancelled.value.action.text}`,
     };
   }
-  const match = decodeListed(toolResult).pipe(
-    Option.flatMapNullishOr(({ schedules }) =>
-      schedules.find(
-        ({ action }) =>
-          action._tag === "SendText" && action.text.includes(words)
-      )
-    )
-  );
-  return Option.isSome(match)
-    ? toolCall("call-cancel-1", "cancel_schedule", {
-        scheduleId: match.value.scheduleId,
-      })
-    : { role: "assistant", content: `No Reminder matches: ${words}` };
+  return Option.match(listedReminder(toolResult, words), {
+    onNone: () => noReminder(words),
+    onSome: ({ scheduleId }) =>
+      toolCall("call-cancel-1", "cancel_schedule", { scheduleId }),
+  });
 };

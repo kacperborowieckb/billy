@@ -1,7 +1,10 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import { actionOfColumns } from "../schedule/schedule-action.ts";
+import type { ScheduleFields } from "../schedule/schedule-edits.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
+import { namedTimeZone } from "../time/time-zone.ts";
 import {
   earlierPreferenceText,
   earlierTimeZoneText,
@@ -32,6 +35,25 @@ const scheduleLabelOf = Effect.fnUntraced(function* scheduleLabelOf(
     )
   );
 });
+
+const restoredScheduleLabelOf = Effect.fnUntraced(
+  function* restoredScheduleLabelOf(
+    { ownerTimeZone }: UndoLabelServices,
+    { action, text, nextDueAt, recurrenceTimeZone }: ScheduleFields
+  ) {
+    const repeatZone = Option.fromNullishOr(recurrenceTimeZone).pipe(
+      Option.flatMap(namedTimeZone)
+    );
+    const fallbackZone = Option.getOrElse(yield* ownerTimeZone, () =>
+      DateTime.zoneMakeOffset(0)
+    );
+    return scheduleTargetText({
+      action: actionOfColumns({ action, text }),
+      dueAt: DateTime.makeUnsafe(nextDueAt),
+      timeZone: Option.getOrElse(repeatZone, () => fallbackZone),
+    });
+  }
+);
 
 const routineLabelOfId = ({ routines }: UndoLabelServices, routineId: string) =>
   routines
@@ -83,9 +105,11 @@ const labelOfInverse = (
 ): Effect.Effect<string | undefined, unknown> => {
   switch (inverse._tag) {
     case "CancelSchedule":
-    case "RestoreSchedule":
-    case "RestoreScheduleEdit": {
+    case "RestoreSchedule": {
       return scheduleLabelOf(services, inverse.scheduleId);
+    }
+    case "RestoreScheduleEdit": {
+      return restoredScheduleLabelOf(services, inverse.earlier);
     }
     case "RestoreTimeZone": {
       return Effect.succeed(earlierTimeZoneText(inverse));
