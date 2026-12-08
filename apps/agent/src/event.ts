@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { ChannelNameSchema } from "./channels/channel-name.ts";
+import { fileRefusals } from "./file/message-file.ts";
 import { approvalAnswers } from "./personal-agent/storage-values.ts";
 
 export const ownerMessageFields = {
@@ -11,6 +12,7 @@ export const ownerMessageFields = {
   repliedToChannelMessageId: Schema.optionalKey(Schema.String),
   text: Schema.String,
   forwardOrigin: Schema.optionalKey(Schema.String),
+  fileRefusal: Schema.optionalKey(Schema.Literals(fileRefusals)),
   sentAt: Schema.String,
 };
 

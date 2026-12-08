@@ -95,6 +95,7 @@ import m0093 from "./20261208174538_grants/migration.sql";
 import m0094 from "./20261208183747_outbox/migration.sql";
 import m0095 from "./20261208225824_files/migration.sql";
 import m0096 from "./20261208225825_file_copy_triggers/migration.sql";
+import m0097 from "./20261208232028_file_intake/migration.sql";
 
 export default {
   migrations: {
@@ -195,5 +196,6 @@ export default {
     "20261208183747_outbox": m0094,
     "20261208225824_files": m0095,
     "20261208225825_file_copy_triggers": m0096,
+    "20261208232028_file_intake": m0097,
   },
 };

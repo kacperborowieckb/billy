@@ -7,6 +7,7 @@ import {
 } from "../cost-limit/cost-limit-status.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import { costLimitReachedText } from "../cost-limit/cost-limit-text.ts";
+import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -86,7 +87,10 @@ export const refuseReplyAtCostLimit = Effect.fnUntraced(
   function* refuseReplyAtCostLimit({ ownerId, burst, status }: RefusedReply) {
     const inbox = yield* Inbox;
     const event = turnEventOf(burst);
-    const text = costLimitReachedText(status);
+    const text = withFileNotices(
+      costLimitReachedText(status),
+      fileNoticesOf(burst)
+    );
 
     yield* linkBurst(burst);
     yield* recordCostLimitReached({

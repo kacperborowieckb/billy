@@ -365,3 +365,16 @@ What Forget deletes and redacts in the Conversation (the Summary and the rows of
 - **Code writes the open items of the Summary.** A model cannot count its tokens and kept ids in its prose, so each Summary grew. Thinking tokens count as output, so the call needs its own output limit. See [0035](../decisions/archive/0035-summary-open-items.md) and [0067](../decisions/archive/0067-compaction-output-limit.md).
 - **A Trace points to rows that stay until retention ends.** A full copy in each Trace costs about 120 KB for each Turn and spreads the Owner's words into rows that Forget must find. See [0034](../decisions/archive/0034-architecture-review-changes.md).
 - **Only code-set values leave the Personal Agent.** An error text of a model service or of Telegram can repeat what the Owner wrote. See [0045](../decisions/archive/0045-failed-turn-visibility.md).
+
+## Recordings
+
+Telegram `voice` and `audio` messages are Files ([decision 0106](../decisions/0106-file-intake.md)). `caption` is the text of the message.
+
+- **Intake.** The Edge downloads the file with the Bot API, only for an active Owner, and passes the bytes to the Personal Agent with the Event. The Personal Agent keeps the File, then stores the Event. The Event id comes from the Channel update id, so a repeated delivery makes no second File and no second Event. A network error, a `429`, or a `5xx` of Telegram fails the webhook request, so Telegram sends the update again.
+- **Over 20 MB** code keeps no File. A permanent error of the download keeps none either. The reply says so.
+- **The extract** is made in the Turn that answers the Burst, before the model call, with Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo`). Code checks the 10 minute limit and then both windows of the Owner Cost Limit before each call. Each call writes a Usage row of the Model Task `file_extract`, priced for each audio minute, also when it fails.
+- **Trust.** A voice message that the Owner recorded and did not forward is `owner`: its transcript joins the text of the Event, after the caption. A forwarded recording and an audio file are `untrusted`: their transcript stays in the File row, reaches the model inside the Untrusted Content marker with the File text marker, and is never Owner words. A caption of a recording that is not forwarded is Owner words.
+- **History.** The Conversation keeps a Stub in place of untrusted File text. It keeps an `owner` transcript as the words of the Owner. The model gets the whole transcript in the Turn that answers it; a Stub for a long extract comes with the read tool.
+- **An unread File** has the extract state `too_large`, `failed`, or `pending`. Code adds its own sentence to the reply, so the reply needs text. At a reached Owner Cost Limit the reply is the limit text and that sentence, and code does not read the `pending` File later.
+- **The name** of a File of Telegram is written by code from the kind and the time, never from the text of the sender.
+- **Tests.** `test/file-intake.test.ts` proves these rules through the Edge, the Durable Object, a scripted model, and a fake transcription.

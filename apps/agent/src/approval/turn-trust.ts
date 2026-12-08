@@ -1,6 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Option } from "effect";
 
+import { holdsUntrustedFileText } from "../file/file-text.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import {
@@ -20,6 +21,7 @@ export interface TurnTrust {
   readonly current: () => TrustLevel;
   readonly change: () => Option.Option<TrustLevelChange>;
   readonly sourceConnections: () => readonly string[];
+  readonly gotUntrustedFileText: () => boolean;
   readonly ownerWords: () => Option.Option<string>;
   readonly readToolResults: (results: readonly ToolResultOfTurn[]) => void;
 }
@@ -41,6 +43,7 @@ interface TurnStart {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly ownerWords: Option.Option<string>;
+  readonly gotUntrustedFileText: boolean;
 }
 
 const turnTrust = (
@@ -49,8 +52,11 @@ const turnTrust = (
   earlierMessagesOfTurn: readonly ModelMessage[]
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
-  let { sourceConnections } = start;
+  let { sourceConnections, gotUntrustedFileText } = start;
   const readToolResults = (results: readonly ToolResultOfTurn[]) => {
+    gotUntrustedFileText ||= results.some(({ output }) =>
+      holdsUntrustedFileText(output)
+    );
     if (!followsToolResults) {
       return;
     }
@@ -66,7 +72,8 @@ const turnTrust = (
   return {
     current: () => (Option.isSome(change) ? "untrusted" : start.trustLevel),
     change: () => change,
-    sourceConnections: () => sourceConnections,
+    sourceConnections: () => (gotUntrustedFileText ? [] : sourceConnections),
+    gotUntrustedFileText: () => gotUntrustedFileText,
     ownerWords: () => start.ownerWords,
     readToolResults,
   };
@@ -82,6 +89,7 @@ export const turnTrustFollowingToolResults = (
       trustLevel,
       sourceConnections,
       ownerWords: Option.none(),
+      gotUntrustedFileText: false,
     },
     true,
     earlierMessagesOfTurn
@@ -93,6 +101,7 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
       trustLevel,
       sourceConnections: [],
       ownerWords: Option.none(),
+      gotUntrustedFileText: false,
     },
     false,
     []
@@ -107,6 +116,7 @@ export interface TurnTrustSource {
   readonly listsUntrustedPendingApproval?: boolean | undefined;
   readonly ownerWords?: string | undefined;
   readonly ownerContext?: unknown;
+  readonly gotUntrustedFileText?: boolean | undefined;
 }
 
 const startTrustLevelOf = ({
@@ -116,10 +126,12 @@ const startTrustLevelOf = ({
   turnContext,
   listsUntrustedPendingApproval,
   ownerContext,
+  gotUntrustedFileText,
 }: TurnTrustSource): TrustLevel =>
   trustLevel === "owner" &&
   (historyTrustLevel === "untrusted" ||
     listsUntrustedPendingApproval === true ||
+    gotUntrustedFileText === true ||
     holdsUntrustedContent([inputs, turnContext, ownerContext]))
     ? "untrusted"
     : trustLevel;
@@ -133,6 +145,13 @@ export const turnTrustGiven = (
       trustLevel: startTrustLevelOf(source),
       sourceConnections: source.requestSourceConnections,
       ownerWords: Option.fromNullishOr(source.ownerWords),
+      gotUntrustedFileText:
+        source.gotUntrustedFileText === true ||
+        holdsUntrustedFileText([
+          source.inputs,
+          source.turnContext,
+          source.ownerContext,
+        ]),
     },
     true,
     earlierMessagesOfTurn

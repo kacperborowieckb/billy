@@ -19,7 +19,9 @@ import {
 import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
+import type { FileExtractor } from "../file/file-extractor.ts";
 import type { FileBucket } from "../file/file-objects.ts";
+import type { ReceivedFile } from "../file/received-file.ts";
 import { runOpenForgetSteps } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
@@ -71,7 +73,7 @@ import type { LineSelectionPress } from "./line-selection-press.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
-import { receiveEvent } from "./receive-event.ts";
+import { receiveMessage } from "./receive-file-message.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
 import {
@@ -83,6 +85,7 @@ import { takeTurn, unshapedTools } from "./turn.ts";
 
 export type TurnServices = Layer.Layer<
   | Channels
+  | FileExtractor
   | McpHubPort
   | ModelGateway
   | OperatorMetrics
@@ -216,9 +219,9 @@ export class PersonalAgent extends Agent<Env> {
     closeRevokedSockets((tag) => this.getConnections(tag), revoked);
   }
 
-  async receive(event: Event): Promise<StoreConfirmation> {
+  async receive(event: Event, file?: ReceivedFile): Promise<StoreConfirmation> {
     const isNewOwnerMessage = await this.runtime.runPromise(
-      receiveEvent(event)
+      receiveMessage(this.ownerId, event, file)
     );
     if (event._tag === "ApprovalAnswered" && this.turnsRunning > 0) {
       this.ctx.waitUntil(this.acknowledgePress(event));

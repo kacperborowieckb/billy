@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
+import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -50,6 +51,7 @@ import {
 } from "./owner-cost-limit-gate.ts";
 import { warnWhenCloseToCostLimit } from "./owner-cost-limit-warning.ts";
 import { ownerMessageTools } from "./owner-message-tools.ts";
+import { readBurstFiles, recordBurstTextReads } from "./read-burst-files.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { ownerMessageRecovery, settleFromJournal } from "./turn-recovery.ts";
@@ -142,12 +144,14 @@ const answer = (
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
     const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
+    const fileNotices = fileNoticesOf(burst);
     const ownerTools = withoutConnectPhoneUnlessShown(
       ownerMessageTools(burst, { ...toolServices, behavior }),
       channel.showsOwnerProofLinks
     );
 
     yield* linkBurst(burst);
+    yield* recordBurstTextReads(burst);
     const result = yield* runModelTurn({
       ownerId,
       behavior,
@@ -165,8 +169,12 @@ const answer = (
         trustLevel: trustLevelOfBurst(burst),
         ownerWords: ownerWordsOfBurst(burst),
         approvals: { _tag: "AskOwner" },
+        needsTextReply: fileNotices.length > 0,
         prepare: Effect.succeed({
           ...preparation,
+          lateText: (text: string) =>
+            withFileNotices(preparation.lateText(text), fileNotices),
+          gotUntrustedFileText: openApprovals.listsFileTextPendingApproval,
           listsUntrustedPendingApproval:
             openApprovals.listsUntrustedPendingApproval,
           situation: [
@@ -207,6 +215,12 @@ const answerBurstInItsChannel = Effect.fnUntraced(
       ownerMessageRecovery(burst)
     );
     if (outcome === "unanswered") {
+      const read = yield* readBurstFiles(burst, settings.behavior).pipe(
+        whileAcknowledging(
+          newestEventOf(burst).conversationId,
+          settings.behavior.typingRepeatMillis
+        )
+      );
       const progress = yield* TurnProgress;
       const started =
         (yield* progress.usedStepCount(turnEventOf(burst).eventId)) > 0;
@@ -214,11 +228,15 @@ const answerBurstInItsChannel = Effect.fnUntraced(
         ? undefined
         : yield* reachedCostLimit(settings.behavior);
       if (reached === undefined) {
-        if ((yield* answer(ownerId, settings, burst))._tag === "Superseded") {
+        if ((yield* answer(ownerId, settings, read))._tag === "Superseded") {
           return;
         }
       } else {
-        yield* refuseReplyAtCostLimit({ ownerId, burst, status: reached });
+        yield* refuseReplyAtCostLimit({
+          ownerId,
+          burst: read,
+          status: reached,
+        });
       }
     }
     yield* settleBurst(burst);

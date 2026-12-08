@@ -36,6 +36,7 @@ const sharedFields = {
   pendingApprovalId: Schema.String,
   turnEventId: Schema.String,
   toolCallId: Schema.String,
+  fromFileText: Schema.Boolean,
   trustLevel: Schema.Literals(trustLevels),
   state: Schema.Literals(pendingApprovalStates),
   createdAt: Schema.String,

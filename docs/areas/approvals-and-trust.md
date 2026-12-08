@@ -51,6 +51,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 - its Owner Context Block lists an `untrusted` Routine, whose label holds the marker ([routines.md](routines.md#owner-words)); an Owner message Turn keeps its Owner words;
 - its request sends an `untrusted` Conversation row, the Summary included ([conversation-and-turns.md](conversation-and-turns.md));
 - it is a reply Turn after an Approval, and the answered Pending Approval is `untrusted`;
+- it got untrusted File text (see "Untrusted File text");
 - it is a Side Session, and its Run block holds the marker, or its stored prompt has the Prompt Origin of text of a model ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 
 ### During the Turn
@@ -100,6 +101,19 @@ The gate is one function of code. It decides each call from the call class of th
 No gate rule names a tool ([0103](../decisions/0103-no-tool-exceptions-in-the-gate.md)).
 
 A `Lasting` call runs with no tap only under a Grant.
+
+### Untrusted File text
+
+A run got untrusted File text when its inputs, its Turn Context Block, or a tool result hold the File text marker, when its Turn Context Block lists a Pending Approval that such a run made, or when it is the reply Turn after such an Approval. The Pending Approval keeps this fact in the column `from_file_text` ([0106](../decisions/0106-file-intake.md)).
+
+In such a run:
+
+- A call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one with Owner words. A Side Session makes it a Proposal. A run that cannot ask denies it. A call with no deciding value, and a tool with the Owner tap `InTheRun`, follow the normal rules. The refusals of the gate come first.
+- A Grant covers no call.
+- No destination is a Source Connection, so the source rule asks or denies for each call that sends data outside, except a Bounded read.
+- A change that the Owner approves keeps the File ids of the drafting Turn, so a Forget of the File finds what it wrote.
+
+A later run that only has the Stub in its history follows the normal rules.
 
 ## Grants
 

@@ -866,6 +866,7 @@ export const fakeFileDeletes = { failuresLeft: 0 };
 
 export const fakeFileBucketOf = (bucket: R2Bucket): FileBucket => ({
   put: bucket.put.bind(bucket),
+  get: bucket.get.bind(bucket),
   list: bucket.list.bind(bucket),
   delete: async (keys) => {
     if (fakeFileDeletes.failuresLeft > 0) {
@@ -876,7 +877,14 @@ export const fakeFileBucketOf = (bucket: R2Bucket): FileBucket => ({
   },
 });
 
+export const fakeTranscription = {
+  text: "",
+  fails: false,
+  calls: 0,
+};
+
 export const resetFakes = () => {
+  Object.assign(fakeTranscription, { text: "", fails: false, calls: 0 });
   fakeForgetSteps.length = 0;
   fakeFileDeletes.failuresLeft = 0;
   fakeApp.reset();

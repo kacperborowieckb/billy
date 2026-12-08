@@ -319,6 +319,39 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   return decisionOfClass[callClass](call);
 };
 
+export const fileTextChangeReason =
+  "This run read the text of a File that other people may have written, so this change waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
+
+const decisionsThatAlreadyWait: ReadonlySet<GateDecision["_tag"]> = new Set([
+  "Deny",
+  "AskOwner",
+  "AskReviewer",
+]);
+
+export const runsAChangeWithoutTapOf = (
+  { tool, input }: Pick<GatedCall, "tool" | "input">,
+  decision: GateDecision
+) => {
+  const callClass = tool.callClassOf(input);
+  return (
+    callClass !== "Read" &&
+    callClass !== "Blocked" &&
+    tool.ownerTapOf(input) !== "InTheRun" &&
+    !decisionsThatAlreadyWait.has(decision._tag)
+  );
+};
+
+export const fileTextTapDecision = (
+  approvalMode: ApprovalMode
+): SettledGateDecision =>
+  approvalMode === "Unavailable"
+    ? {
+        _tag: "Deny",
+        reason: fileTextChangeReason,
+        code: "review_asked_without_owner",
+      }
+    : askOwner;
+
 type ReviewedDecision = Extract<
   SettledGateDecision,
   { readonly _tag: "AskOwner" | "Deny" }

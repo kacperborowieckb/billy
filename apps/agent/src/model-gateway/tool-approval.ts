@@ -7,10 +7,12 @@ import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import {
   decisionAfterReview,
+  fileTextTapDecision,
   gateDecisionOf,
   reviewStoppedReason,
   runGranted,
   runInOwnerWords,
+  runsAChangeWithoutTapOf,
   unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
 import type {
@@ -198,6 +200,7 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     ownerWords === undefined ||
     decidingValuesOf === undefined ||
     turnGate.approvalMode !== "AskOwner" ||
+    turnGate.trust.gotUntrustedFileText() ||
     callReview.stopsTurn()
   ) {
     return notAdmitted;
@@ -222,11 +225,26 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     : ({ _tag: "NotAdmitted", askReason: verdict.reason } as const);
 });
 
+const hasDecidingValue = (tool: AgentTool, input: unknown) =>
+  tool.decidingValuesOf === undefined
+    ? Effect.succeed(false)
+    : tool.decidingValuesOf(input).pipe(
+        Effect.map((values) => values.length > 0),
+        Effect.orElseSucceed(() => true)
+      );
+
 const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
   { tool, call, turnGate, callReview }: DecidedCall,
   source: ValueSource
 ) {
   const decision = gateOf(tool, call.input, turnGate);
+  if (
+    turnGate.trust.gotUntrustedFileText() &&
+    runsAChangeWithoutTapOf({ tool, input: call.input }, decision) &&
+    (yield* hasDecidingValue(tool, call.input))
+  ) {
+    return fileTextTapDecision(turnGate.approvalMode);
+  }
   if (
     runsAChange(tool, call.input, decision) &&
     source === "Outside" &&

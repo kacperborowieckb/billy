@@ -36,7 +36,10 @@ export const noteSourceOfEvent = (event: OwnerMessageEvent): NoteSource => ({
   channelMessageId: event.channelMessageId,
   ...(event.forwardOrigin === undefined
     ? {}
-    : { forwardOrigin: event.forwardOrigin, forwardedText: event.text }),
+    : {
+        forwardOrigin: event.forwardOrigin,
+        ...(event.file === undefined ? { forwardedText: event.text } : {}),
+      }),
   trustLevel: trustLevelOfEvent(event),
 });
 

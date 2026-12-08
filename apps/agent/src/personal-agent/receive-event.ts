@@ -10,8 +10,11 @@ import { Inbox } from "./inbox.ts";
 import { cancelQueuedSendOfPress } from "./outbox-sender.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
+const textlessMessageLabel = "(recording)";
+
 export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
-  event: Event
+  event: Event,
+  givenEventId?: string
 ) {
   const { database } = yield* AgentStorage;
   const inbox = yield* Inbox;
@@ -22,13 +25,16 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
 
   const storedOwnerMessage = yield* database.transaction(() =>
     Effect.gen(function* storeAndConnect() {
-      const eventId = yield* inbox.storeEvent(event);
+      const eventId = yield* inbox.storeEvent(event, givenEventId);
       if (event._tag !== "OwnerMessage" || Option.isNone(eventId)) {
         return false;
       }
       yield* ownerConversation.remember(event);
       yield* proactiveMessages.connect(eventId.value);
-      yield* transcript.appendOwnerText(event, eventId.value);
+      yield* transcript.appendOwnerText(
+        { ...event, text: event.text || textlessMessageLabel },
+        eventId.value
+      );
       return true;
     })
   );

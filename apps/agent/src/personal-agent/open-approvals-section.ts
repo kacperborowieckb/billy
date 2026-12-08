@@ -56,6 +56,9 @@ export const openApprovalsSection = Effect.gen(
                 ...open.map(openApprovalLine),
               ].join("\n"),
             ],
+      listsFileTextPendingApproval: open.some(
+        ({ fromFileText }) => fromFileText
+      ),
       listsUntrustedPendingApproval: open.some(
         ({ trustLevel }) => trustLevel === "untrusted"
       ),

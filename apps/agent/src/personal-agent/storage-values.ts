@@ -128,6 +128,7 @@ export const promptOrigins = ["owner_asked", "code", "model_text"] as const;
 export const scheduleStates = ["active", "done", "cancelled"] as const;
 
 export const modelTasks = [
+  "file_extract",
   "reply",
   "scheduled_task",
   "proactive",
