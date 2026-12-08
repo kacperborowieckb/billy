@@ -34,6 +34,7 @@ export interface ProfileEntry {
   readonly source: ProfileEntrySource;
   readonly text: string;
   readonly addedAt: string;
+  readonly sourceEventId: string;
 }
 
 export interface AddRequest {
@@ -58,7 +59,7 @@ export interface AppliedStyleChanges {
 
 export interface StyleRulesRestore {
   readonly removedAgain: readonly string[];
-  readonly putBack: readonly Omit<ProfileEntry, "kind">[];
+  readonly putBack: readonly Omit<ProfileEntry, "kind" | "sourceEventId">[];
   readonly styleRuleIdsAfter: readonly string[];
   readonly eventId: string;
 }
@@ -92,6 +93,7 @@ const toProfileEntry = (
   source: row.source,
   text: row.text,
   addedAt: row.addedAt,
+  sourceEventId: row.sourceEventId,
 });
 
 export const charactersUsedBy = (entries: readonly ProfileEntry[]) =>
@@ -311,7 +313,7 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
       kind,
       source: entry.source,
       text: entry.text,
-      sourceEventId: eventId,
+      sourceEventId: entry.sourceEventId,
       addedAt: entry.addedAt,
     });
     yield* journal.append({
@@ -373,7 +375,12 @@ const makeProfile = Effect.fnUntraced(function* makeProfile(ownerId: OwnerId) {
       );
       yield* Effect.forEach(
         putBack,
-        (entry) => insertAgain(entry, "style_rule", eventId),
+        (entry) =>
+          insertAgain(
+            { ...entry, sourceEventId: eventId },
+            "style_rule",
+            eventId
+          ),
         { discard: true }
       );
       return true;

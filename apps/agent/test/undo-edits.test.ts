@@ -56,7 +56,7 @@ const schedulesOf = (ownerId: string) =>
 const factsOf = (ownerId: string) =>
   sqlIn(
     ownerId,
-    "SELECT entry_id, kind, source, text, added_at FROM profile_entries ORDER BY entry_id"
+    "SELECT entry_id, kind, source, text, source_event_id, added_at FROM profile_entries ORDER BY entry_id"
   );
 
 const timeZoneOf = (ownerId: string) =>

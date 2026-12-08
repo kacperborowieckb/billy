@@ -64,7 +64,10 @@ export const UndoInverseSchema = Schema.Union([
   }),
   Schema.TaggedStruct("RestoreProfileEntry", {
     change: Schema.Literals(["added", "removed"]),
-    entry: StoredProfileEntrySchema,
+    entry: Schema.Struct({
+      ...StoredProfileEntrySchema.fields,
+      sourceEventId: Schema.String,
+    }),
   }),
   Schema.TaggedStruct("ReopenOpenLoop", {
     noteId: Schema.String,

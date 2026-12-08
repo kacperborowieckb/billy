@@ -110,7 +110,8 @@ export const setTimeZoneTool = (
           { timeZone: zone, localTime: quietHours.end, eventId }
         );
         const after = yield* preferences.readRaw("time_zone");
-        if (result.changed && Option.isSome(after)) {
+        const changed = result.changed || movedSchedules.length > 0;
+        if (changed && Option.isSome(after)) {
           yield* undos
             .record({
               eventId,
@@ -135,7 +136,7 @@ export const setTimeZoneTool = (
             })
             .pipe(Effect.orDie);
         }
-        return result;
+        return { ...result, changed };
       }),
     }
   );

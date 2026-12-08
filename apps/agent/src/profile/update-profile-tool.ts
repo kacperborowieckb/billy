@@ -64,13 +64,8 @@ const profileFullMessage = ({
 }: Pick<ProfileFull, "charactersUsed" | "characterLimit">) =>
   `The Profile is full: it has ${charactersUsed} of ${characterLimit} characters. Nothing was added. Tell the Owner that the Profile is full and that they can ask you to remove an entry first.`;
 
-const unknownProfileEntryStart = "The Profile has no entry with the id ";
-
 const unknownProfileEntryMessage = (entryId: string) =>
-  `${unknownProfileEntryStart}${entryId}. Nothing was removed. Use an entry id from the Profile.`;
-
-const isUnknownProfileEntryMessage = (message: string) =>
-  message.startsWith(unknownProfileEntryStart);
+  `The Profile has no entry with the id ${entryId}. Nothing was removed. Use an entry id from the Profile.`;
 
 type ProfileChange =
   | { readonly _tag: "Add"; readonly text: string }
@@ -159,7 +154,7 @@ export const updateProfileTool = (
       fixTarget: {
         keyOf: ({ action, text, entryId }) =>
           JSON.stringify([action, text?.trim() ?? null, entryId ?? null]),
-        isMiss: isUnknownProfileEntryMessage,
+        isMiss: () => false,
       },
       resolve: resolveChange(services),
       targetLabel: (change) =>
@@ -181,7 +176,7 @@ export const updateProfileTool = (
       ) {
         const recordUndo = (
           done: "added" | "removed",
-          { entryId, source, text, addedAt }: ProfileEntry
+          { entryId, source, text, addedAt, sourceEventId }: ProfileEntry
         ) =>
           undos
             .record({
@@ -190,7 +185,7 @@ export const updateProfileTool = (
               inverse: {
                 _tag: "RestoreProfileEntry",
                 change: done,
-                entry: { entryId, source, text, addedAt },
+                entry: { entryId, source, text, addedAt, sourceEventId },
               },
             })
             .pipe(Effect.orDie);

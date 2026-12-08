@@ -96,7 +96,6 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 - A tool also declares when a failure is a miss of its target:
   - `close_open_loop`: an unknown Note, or a Note with no open Open Loop.
   - `cancel_schedule` and `change_schedule`: no active Schedule has the id.
-  - `update_profile`: no Profile entry has the id.
   - `set_schedule`: an unknown Note.
 - A failed call that missed its target is fixed by any later success of the same tool.
 - A failed call of another kind, for example a past due time or a refused limit, is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
@@ -191,7 +190,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Undone: Reminder put back", "Undone: Scheduled Task put back" | `ScheduleChanged` |
 | A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Undone: Schedule put back" | `ScheduleChanged` |
 | The time zone (`set_time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
-| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
+| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
@@ -326,6 +325,7 @@ Rules of the field:
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
+- The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `set_time_zone` does. So a Schedule can fire a second time on the same local day.
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 - A Schedule is described to the reviewer without its time or its prompt, and a Profile fact without its text, because the description holds no free text.
