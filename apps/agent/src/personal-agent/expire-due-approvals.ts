@@ -13,13 +13,17 @@ import { approvalStatusRowOf } from "./approval-status-row.ts";
 import { Conversation } from "./conversation.ts";
 import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
 
+const editKeyOf = (approval: PendingApproval) =>
+  approval.reminderMessageIds === null
+    ? approval.channelMessageId
+    : approval.pendingApprovalId;
+
 const oneApprovalOfEachMessage = (due: readonly PendingApproval[]) => [
   ...new Map(
-    due.flatMap((approval) =>
-      approval.channelMessageId === null
-        ? []
-        : [[approval.channelMessageId, approval] as const]
-    )
+    due.flatMap((approval) => {
+      const key = editKeyOf(approval);
+      return key === null ? [] : [[key, approval] as const];
+    })
   ).values(),
 ];
 

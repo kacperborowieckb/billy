@@ -1114,17 +1114,18 @@ What the tests prove now:
   - a Pending Approval row that still has buttons always keeps its full summary (tests: 20 rows with 19 failed statuses keep every status; 40 rows with 30 failed statuses keep the full summary of the 10 pending rows).
   - When Telegram refuses the edit, the edit is tried up to three times, 500 ms apart: the test refuses the first edit and sees a second edit with the same text, and with ten refusals sees exactly three.
   - Known limit: the real Telegram app shows the buttons and the edit only on a deployed Instance, and the local control CLI has no press command.
-- Approval expiry (`test/approval-expiry.test.ts`, decision [0027](../decisions/archive/0027-actions-and-approval.md)): through the Edge, the Durable Object, the scripted model, and the fake Telegram API, a forwarded Burst gives a `pending` Pending Approval for `set_schedule`, and the Agents SDK alarm (`fireDueSchedules`) is armed at its expiry instant.
+- Approval reminder (`test/approval-reminder.test.ts`, decision [0100](../decisions/0100-reminder-before-a-card-expires.md)): a 24 h card gets one reminder at 18 h with the same buttons; a press on it runs the call once and edits the card and the reminder; in Quiet Hours the reminder waits for their end, and the expiry edits both messages; an answered, withdrawn, or expired card gets none.
+- Approval expiry (`test/approval-expiry.test.ts`, decision [0027](../decisions/archive/0027-actions-and-approval.md)): through the Edge, the Durable Object, the scripted model, and the fake Telegram API, a forwarded Burst gives a `pending` Pending Approval for `set_schedule`, and the Agents SDK alarm (`fireDueSchedules`) is armed at its reminder instant.
 - The test moves the expiry to a fixed past instant (2000-01-01) instead of waiting, resets the Durable Object with `abortAllDurableObjects`, and runs `fireDueSchedules`.
 - Then the row is `expired`, the Journal has one `ApprovalExpired` entry with the Turn Event id, the fake Telegram API gets one `editMessageText` with the summary, the status line "Expired", and no buttons, the last Conversation entry is "Approval for <summary>: expired", no model call and no Trace follow, no Owner Schedule exists, and no alarm is left.
 - A second alarm changes nothing.
 - A press after expiry gets "This expired", stores no Schedule, and adds no `ApprovalAnswered` entry.
-- The fake tool sets its own expiry of one hour: its row expires one hour after its creation, the `set_schedule` row of the same Turn after the default 24 hours, and the alarm is armed at the earlier one.
+- The fake tool sets its own expiry of one hour: its row expires one hour after its creation, the `set_schedule` row of the same Turn after the default 24 hours, and the alarm is armed at the reminder instant of the Batch.
 - When only the fake tool row is due, the edit shows "Expired" on that row and keeps the buttons of the `set_schedule` row, and the alarm moves to the `set_schedule` expiry.
 - A refused first edit of the expired message is retried and the second edit shows "Expired".
 - Known limit: no test resets the Durable Object between the edit and the commit.
 - The Brief after an expired Approval (`test/brief-expired-approvals.test.ts`, decision [0074](../decisions/archive/0074-brief-names-expired-approvals.md)): through the Edge, the Durable Object, and the scripted model, an `owner` and an `untrusted` Approval of the gate expire.
-- The Run block of the next Brief holds the rule and one line for each, with the id, the tool, and the expiry time, and no line for an expired Proposal or Server Question.
+- The Run block of the next Brief holds the rule and one line for each, with the id, the tool, and the expiry time, and one line for an expired Proposal and an expired Server Question.
 - The sent text is the scripted reply.
 - The Brief after that lists neither, and then lists an Approval that expired between the two.
 - After a Brief with a failed model call or a refused send, the next Brief lists the Approval again.

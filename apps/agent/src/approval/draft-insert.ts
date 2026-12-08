@@ -11,8 +11,10 @@ import {
   ownerMessageBurstOrigin,
 } from "./approval-origin.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
+import { reminderInstantOf } from "./approval-reminder.ts";
 import { encodeAnswerLabels } from "./approval-summary.ts";
 import type { AnswerLabels } from "./approval-summary.ts";
+import { isCheckInCard } from "./check-in-card.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { encodeProposalOffer } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
@@ -133,6 +135,7 @@ export const insertDraft = (
 ) =>
   database.transaction(() =>
     Effect.gen(function* insertDraftEffect() {
+      const createdAt = yield* DateTime.now;
       yield* database.insert(pendingApprovals).values({
         pendingApprovalId,
         ...kindColumnsOf(request),
@@ -146,8 +149,11 @@ export const insertDraft = (
         reviewerReason: request.reviewerReason ?? null,
         trustLevel: request.trustLevel,
         state: "draft",
-        createdAt: DateTime.formatIso(yield* DateTime.now),
+        createdAt: DateTime.formatIso(createdAt),
         expiresAt: DateTime.formatIso(request.expiresAt),
+        remindAt: isCheckInCard(request)
+          ? null
+          : DateTime.formatIso(reminderInstantOf(createdAt, request.expiresAt)),
       });
     })
   );

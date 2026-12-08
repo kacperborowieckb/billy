@@ -161,7 +161,7 @@ Each `refuse` counts against `autoReviewMaxRefusals`. At the limit, code stores 
 
 ## Expiry and disconnect
 
-- An expiry gets no message and no model call. The next Brief lists expired gate Approvals, but not an expired Proposal ([0074](../decisions/archive/0074-brief-names-expired-approvals.md)). The Brief can offer the change of an expired gate Approval again with `make_proposal`.
+- An expiry gets no message and no model call. A `pending` Proposal gets one reminder before it expires, except a Check-in card ([approvals-and-trust.md](approvals-and-trust.md#states-and-storage)). The next Brief lists each expired card, Proposals included ([0100](../decisions/0100-reminder-before-a-card-expires.md)), and can offer its change again with `make_proposal`.
 - When a Connection is removed, each pending Pending Approval that names it expires, also a Proposal with one action that names it.
 
 ## Prompt rules

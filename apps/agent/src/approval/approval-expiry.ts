@@ -4,7 +4,8 @@ import { DateTime, Effect, Option } from "effect";
 import { Journal } from "../journal/journal.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Period } from "../time/period.ts";
-import { decodePendingApproval, isProposal } from "./pending-approval.ts";
+import { isCheckInCard } from "./check-in-card.ts";
+import { decodePendingApproval } from "./pending-approval.ts";
 import type { PendingApproval } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 
@@ -37,7 +38,7 @@ export const approvalsDueToExpire = (database: Database, now: DateTime.Utc) =>
     .orderBy(asc(pendingApprovals.position))
     .pipe(Effect.map((rows) => rows.map((row) => decodePendingApproval(row))));
 
-export const unansweredGateApprovalsExpiredIn = (
+export const unansweredApprovalsExpiredIn = (
   database: Database,
   { after, upTo }: Period
 ) =>
@@ -46,7 +47,6 @@ export const unansweredGateApprovalsExpiredIn = (
     .from(pendingApprovals)
     .where(
       and(
-        inArray(pendingApprovals.kind, ["approval", "batch"]),
         inArray(pendingApprovals.state, ["pending", "expired"]),
         lte(pendingApprovals.expiresAt, DateTime.formatIso(upTo)),
         after.pipe(
@@ -62,7 +62,7 @@ export const unansweredGateApprovalsExpiredIn = (
       Effect.map((rows) =>
         rows
           .map((row) => decodePendingApproval(row))
-          .filter((approval) => !isProposal(approval))
+          .filter((approval) => !isCheckInCard(approval))
       )
     );
 

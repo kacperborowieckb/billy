@@ -1,6 +1,6 @@
 import { DateTime, Effect, Option } from "effect";
 
-import { unansweredGateApprovalsExpiredIn } from "../approval/approval-expiry.ts";
+import { unansweredApprovalsExpiredIn } from "../approval/approval-expiry.ts";
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
@@ -12,7 +12,7 @@ import { deliveryStateOf, mayHaveReachedOwner } from "./delivery.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { approvalItemLine } from "./open-items.ts";
 
-export const expiredApprovalsRule = `These Approvals expired with no answer after the Brief before this one, so their changes did not run. Name each one in your message. When a change still fits, offer it again with ${makeProposalToolName}. Each line shows only the id, the tool, and the expiry time. When you cannot tell which change a line was, say that it expired and do not guess the change:`;
+export const expiredApprovalsRule = `These Approvals and Proposals expired with no answer after the Brief before this one, so their changes did not run. Name each one in your message. When a change still fits, offer it again with ${makeProposalToolName}. Each line shows only the id, the tool, and the expiry time. When you cannot tell which change a line was, say that it expired and do not guess the change:`;
 
 const periodSinceEarlierBrief = Effect.fnUntraced(
   function* periodSinceEarlierBrief({
@@ -49,7 +49,7 @@ export const expiredApprovalsSection = Effect.fnUntraced(
       return [];
     }
     const { database } = yield* AgentStorage;
-    const expired = yield* unansweredGateApprovalsExpiredIn(
+    const expired = yield* unansweredApprovalsExpiredIn(
       database,
       yield* periodSinceEarlierBrief(event)
     );

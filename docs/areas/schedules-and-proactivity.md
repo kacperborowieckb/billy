@@ -17,7 +17,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Alarm and fire
 
-- The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the end of an Outcome window, a Pending Approval expiry, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
+- The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the end of an Outcome window, a Pending Approval expiry or its reminder, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
 - When the alarm runs, each active due Schedule with no Inbox Event for its due instant enters the Inbox as a `ScheduleFired` Event. The Inbox key is (Schedule id, due instant), so a repeated alarm writes no second Event. Owner messages go first.
 - **Fired Schedule.** One module handles a `ScheduleFired` Event. When the Schedule is not active or not due at the instant of the Event, it marks the Event done with no Turn. Else `CheckIn` goes to the Check-in rules of the proactive gate and then to a send by code with no model call ([Routines](routines.md)), `Coach` goes to the coaching scan in code, and only when it has something to send to the coaching rules of the gate, the Owner Cost Limit, and a Proactive Turn ([Routines](routines.md#coaching)), `SendText` goes to delivery by code, `RunPrompt` with `setBy: owner` to a Scheduled Task Turn, and `RunPrompt` with `setBy: agent` to the proactive gate and then a Proactive Turn.
 - **Completion.** A one-time Schedule becomes `done`. A repeating Schedule gets the next occurrence after the later of its due instant and now, and appends `ScheduleRescheduled`. So a Schedule that missed several periods sends one message, not one for each period. Completion is keyed by the due instant, so a repeated completion changes nothing.
@@ -137,7 +137,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 
 - The Owner Preference `quiet_hours`, default 22:00 to 08:00 (Behavior Config `quietHours`). `start` and `end` are local `HH:mm`. The start is inside Quiet Hours and the end is not. A start after the end crosses midnight. A start equal to the end is refused.
 - The end of Quiet Hours is the next occurrence of the end time after now, so a daylight saving gap moves it to the next real instant.
-- Quiet Hours apply only to Proactive Messages. Reminders and Scheduled Tasks that the Owner set still arrive.
+- Quiet Hours apply only to Proactive Messages and to the reminder before a card expires ([approvals-and-trust.md](approvals-and-trust.md)). Reminders and Scheduled Tasks that the Owner set still arrive.
 - **`quiet_hours` tool.** No input reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
 - In the transaction of a change, an active Brief that repeats Daily at the old end moves to the new end. A Brief at another time stays.
 
@@ -170,11 +170,11 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
-- **Expired Approvals.** Only the Run block of the Brief lists the Approvals of the gate (kind `approval`, not a Proposal, not a Server Question) that expired with no answer in its period.
+- **Expired Approvals.** Only the Run block of the Brief lists the cards that expired with no answer in its period: each kind of Pending Approval, Proposals and Server Questions included, but no Check-in card.
   - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.
   - The period runs from the plan time of the last earlier Brief that can have reached the Owner to the plan time of this Brief, both from `proactive_messages`. An earlier Brief counts when its Delivery is sent or unconfirmed, or its failed send has the mark `mayBeInChat`. A Pending Approval past its expiry counts, also before the alarm marks it.
   - The Channel sets `mayBeInChat` on a failed send when Telegram gave no readable answer, or when a message of the same send arrived before the failure. `ReplyFailed` keeps the mark. The Delivery stays failed for each other rule.
-  - Above the lines, code tells the model to name each Approval, offer the change again with `make_proposal` when it still fits, and not guess a change.
+  - Above the lines, code tells the model to name each one, offer the change again with `make_proposal` when it still fits, and not guess a change.
 
 ## Follow-ups
 

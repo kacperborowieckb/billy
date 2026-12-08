@@ -62,7 +62,6 @@ import {
 } from "./device-socket.ts";
 import type { RevokedSockets } from "./device-socket.ts";
 import { fireDueSchedulesThen } from "./due-schedule-events.ts";
-import { expireDueApprovals } from "./expire-due-approvals.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import { Inbox } from "./inbox.ts";
 import { showPickedLines } from "./line-selection-press.ts";
@@ -72,6 +71,7 @@ import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
 import { receiveEvent } from "./receive-event.ts";
 import type { McpConnectionState } from "./storage-values.ts";
+import { tendPendingApprovals } from "./tend-pending-approvals.ts";
 import {
   newestTraceSkeletons,
   traceSkeletonFor,
@@ -334,11 +334,8 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
     await this.runtime.runPromise(
-      expireDueApprovals(this.ownerId).pipe(
-        this.withTurnServices,
-        Effect.catchCause((cause) =>
-          Effect.logError("The due Pending Approvals did not expire", cause)
-        )
+      tendPendingApprovals(this.ownerId, this.behavior).pipe(
+        this.withTurnServices
       )
     );
     await this.runtime.runPromise(

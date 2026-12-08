@@ -43,6 +43,9 @@ const sharedFields = {
   channel: ChannelNameSchema,
   channelMessageId: Schema.NullOr(Schema.String),
   copyMessageIds: Schema.NullOr(Schema.fromJsonString(CopyMessageIdsSchema)),
+  reminderMessageIds: Schema.NullOr(
+    Schema.fromJsonString(CopyMessageIdsSchema)
+  ),
   answeredChannel: Schema.NullOr(ChannelNameSchema),
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
@@ -127,6 +130,16 @@ export const channelsShowing = (
   channelNames.filter(
     (channel) => messageIdIn(channel, approval) !== undefined
   );
+
+export const reminderMessagesOf = ({
+  reminderMessageIds,
+}: Pick<PendingApproval, "reminderMessageIds">) =>
+  channelNames.flatMap((channel) => {
+    const channelMessageId = reminderMessageIds?.[channel];
+    return channelMessageId === undefined
+      ? []
+      : [{ channel, channelMessageId }];
+  });
 
 export const isBatch = <
   Approval extends { readonly kind: PendingApproval["kind"] },

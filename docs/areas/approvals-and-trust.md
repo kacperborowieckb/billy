@@ -309,7 +309,13 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - Kinds: `approval` (the gate), `server_question` ([mcp-connections.md](mcp-connections.md)), `choice_proposal` ([proposals.md](proposals.md)), and `batch` ([Batch](#batch)).
 - States: `draft`, then `pending`, then `approved`, `rejected`, `expired`, or `withdrawn`. An approved call then ends as `executed`, `failed`, `unconfirmed`, or `asked`.
 - Every change after `draft` is a Journal Entry.
-- **Expiry.** The alarm of the Schedules store expires a `pending` row at its instant, with no model call and no message. The Approval message shows "Expired". The Brief names expired gate Approvals ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- **Expiry.** The alarm of the Schedules store expires a `pending` row at its instant, with no model call and no message. The Approval message shows "Expired". The Brief names each card that expired, Proposals included ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- **Reminder.** At 3/4 of the time between the draft and the expiry (18 h of 24 h), code sends one reminder for each `pending` card, with no model call. This covers each kind, also a Proposal and a Server Question. A Check-in card gets none ([Routines](routines.md)). The reminder time is the column `remind_at`.
+  - In Quiet Hours, code moves the reminder to their end. When the card expires before that, it gets no reminder. With no known time zone, Quiet Hours do not apply.
+  - The reminder goes to the Primary Channel. It is the line "Reminder: this still waits for your answer. It expires <time>." and then the card with the same lines and buttons. A press on it answers the card.
+  - Code clears `remind_at` before the send, so a card never gets a second reminder. A failed send or a reset during the send loses the reminder.
+  - The Pending Approval keeps the message ids of the reminder (`reminder_message_ids`), and each edit of the card also edits them ([0097](../decisions/0097-answer-a-card-in-any-channel.md)). The Journal Entry is `ApprovalReminded`. The Conversation gets no row.
+  - A card that was already `pending` before this rule has no reminder.
 
 ### Details
 
@@ -323,7 +329,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - In the app, a press is a `PressApproval` frame on the device socket of a paired Device. The Personal Agent makes the `ApprovalAnswered` Event with the Channel `app` ([Mobile Channel](mobile-channel.md#approvals-in-the-app)).
 - The Inbox gives the Event Owner priority and drops a duplicate by its Channel and press id (the callback query id in Telegram, the client message id in the app). The Event does not join a Burst and does not cause a Restart.
 - **Any Channel of the Owner.** A press, a Details press, or an early answer is valid in every Channel of the Owner, not only in the Channel that showed the card ([0097](../decisions/0097-answer-a-card-in-any-channel.md)). The first answer closes the Pending Approval, so two presses from two Channels give one run and one `ApprovalAnswered` Journal Entry. The details file and the reply after the run go to the Channel of the press.
-- **Every copy takes the result.** A Pending Approval stores the Channel that showed it, its message id, and one message id for each other Channel that shows a copy (`copy_message_ids`). An edit (an answer, an outcome, an expiry, a withdrawal) goes to every one of them. A failed edit of one Channel does not stop the others.
+- **Every copy takes the result.** A Pending Approval stores the Channel that showed it, its message id, and one message id for each other Channel that shows a copy (`copy_message_ids`), and the message ids of its reminder (`reminder_message_ids`). An edit (an answer, an outcome, an expiry, a withdrawal) goes to every one of them. A failed edit of one Channel does not stop the others.
 - **The status names the Channel.** When the answer came from a Channel that did not show the card, the status names it: "Approved in the app, done", "Rejected in Telegram".
 - **Answer to the press.** While a Turn runs, the Personal Agent answers the press as soon as it stores the Event: with the notice of a closed Approval, else "Got it, working on it". After the Channel accepts that answer, the Personal Agent remembers the press id in memory, and the later handling does not answer it again. When the answer fails, or no Turn runs, the handling of the Event answers the press. The Approval still runs after the current Turn.
 - Code records the answer with no model call.
