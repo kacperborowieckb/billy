@@ -5,6 +5,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { noteLinks, notes } from "../personal-agent/storage-schema.ts";
 import { toNote } from "./note-row.ts";
+import type { NoteLink } from "./note-state.ts";
 import { UnknownNotes } from "./unknown-notes.ts";
 
 export const maxLinkedNotesPerMatch = 5;
@@ -42,7 +43,7 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
     }
   });
 
-  const linkedNoteIdsOf = (noteId: string) =>
+  const linksOf = (noteId: string) =>
     database
       .select()
       .from(noteLinks)
@@ -59,9 +60,17 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
                   linkedNoteIdOf(noteId, right)
                 )
             )
-            .map((link) => linkedNoteIdOf(noteId, link))
+            .map((link): NoteLink => ({
+              noteId: linkedNoteIdOf(noteId, link),
+              createdAt: link.createdAt,
+            }))
         )
       );
+
+  const linkedNoteIdsOf = (noteId: string) =>
+    linksOf(noteId).pipe(
+      Effect.map((links) => links.map((link) => link.noteId))
+    );
 
   const linkedNotesOf = Effect.fnUntraced(function* linkedNotesOf(
     noteId: string,
@@ -106,6 +115,20 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
     }
   });
 
+  const restoreLinks = (noteId: string, links: readonly NoteLink[]) =>
+    Effect.forEach(
+      links,
+      (link) =>
+        database
+          .insert(noteLinks)
+          .values({
+            ...orderedPair(noteId, link.noteId),
+            createdAt: link.createdAt,
+          })
+          .onConflictDoNothing(),
+      { discard: true }
+    );
+
   const removeLinks = (noteId: string, otherNoteIds: readonly string[]) =>
     Effect.forEach(
       otherNoteIds,
@@ -125,9 +148,11 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
 
   return {
     requireOwnNotes,
+    linksOf,
     linkedNoteIdsOf,
     linkedNotesOf,
     addLinks,
+    restoreLinks,
     removeLinks,
   };
 });

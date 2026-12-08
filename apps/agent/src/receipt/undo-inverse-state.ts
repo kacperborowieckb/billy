@@ -68,6 +68,9 @@ export const isInverseStillValid = (
     case "ReopenOpenLoop": {
       return notes.isUnchangedSinceClose(closedOpenLoopOf(inverse));
     }
+    case "RestoreNote": {
+      return notes.isUnchangedSinceEdit(inverse);
+    }
     case "RestorePreference": {
       return preferences.isUnchangedSince(inverse);
     }

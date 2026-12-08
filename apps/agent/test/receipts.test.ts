@@ -217,8 +217,8 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
             input: { noteId: unknownNoteId, text: "Paid" },
           },
           {
-            tool: updateNoteToolName,
-            input: { noteId, text: "Wait for a tap" },
+            tool: updateProfileToolName,
+            input: { action: "add", kind: "fact", text: "Wait for a tap" },
           },
         ],
       },

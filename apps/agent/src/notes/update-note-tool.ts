@@ -11,8 +11,9 @@ import { noteIdListSchema } from "./note-id-list-schema.ts";
 import { noteListText, noteText, openLoopText } from "./note-summary.ts";
 import { noteTargetState } from "./note-target-state.ts";
 import {
+  isUnknownEditedNoteMessage,
   noteToolFailureMessage,
-  unknownNotesMessage,
+  unknownEditedNoteMessage,
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import { OpenLoopInputSchema, openLoopRequestOf } from "./open-loop-input.ts";
@@ -93,18 +94,24 @@ const resolveUpdate = ({
       toolName: updateNoteToolName,
       consequence: "Nothing was changed.",
     });
+    const [note] = yield* notes
+      .byIds([noteId])
+      .pipe(
+        Effect.mapError(
+          () => new ToolFailed({ message: noteNotUpdatedMessage })
+        )
+      );
+    if (note === undefined) {
+      return yield* new ToolFailed({
+        message: unknownEditedNoteMessage(noteId),
+        reasonForOwner: noteDoesNotExistReasonForOwner,
+      });
+    }
     const knownNotes = yield* knownNotesOf(
       notes,
       [noteId, ...linkedNoteIds, ...unlinkedNoteIds],
       { consequence: "Nothing was changed.", readFailed: noteNotUpdatedMessage }
     );
-    const [note] = knownNotes;
-    if (note === undefined) {
-      return yield* new ToolFailed({
-        message: unknownNotesMessage([noteId], "Nothing was changed."),
-        reasonForOwner: noteDoesNotExistReasonForOwner,
-      });
-    }
     return {
       note,
       knownNotes,
@@ -117,7 +124,7 @@ const resolveUpdate = ({
   });
 
 export const updateNoteTool = (
-  { notes, ownerTimeZone, progress, redactor }: NoteToolServices,
+  { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -126,6 +133,11 @@ export const updateNoteTool = (
       name: updateNoteToolName,
       change: changing("change to a Note"),
       riskClass: "change",
+      undoable: () => true,
+      fixTarget: {
+        keyOf: ({ noteId }) => noteId,
+        isMiss: isUnknownEditedNoteMessage,
+      },
       recordsOf: ({ noteId, openLoop }) =>
         openLoop === undefined ? [] : [openLoopRecordKey(noteId)],
       resolve: resolveUpdate({ notes, ownerTimeZone }),
@@ -184,17 +196,14 @@ export const updateNoteTool = (
           unknownNotesConsequence: "Nothing was changed.",
           otherwise: noteNotUpdatedMessage,
         }),
-      work: Effect.fnUntraced(function* updateNoteEffect({
-        note: target,
-        text,
-        linkedNoteIds,
-        unlinkedNoteIds,
-        openLoopRequest,
-      }) {
+      work: Effect.fnUntraced(function* updateNoteEffect(
+        { note: target, text, linkedNoteIds, unlinkedNoteIds, openLoopRequest },
+        { toolCallId, markedUntrusted }
+      ) {
         const {
           note,
           linkedNoteIds: linked,
-          changed,
+          edit,
         } = yield* notes.update({
           noteId: target.noteId,
           eventId,
@@ -202,7 +211,17 @@ export const updateNoteTool = (
           linkedNoteIds,
           unlinkedNoteIds,
           openLoop: openLoopRequest,
+          markedUntrusted,
         });
+        if (edit !== undefined) {
+          yield* undos
+            .record({
+              eventId,
+              toolCallId,
+              inverse: { _tag: "RestoreNote", ...edit },
+            })
+            .pipe(Effect.orDie);
+        }
         return {
           noteId: note.noteId,
           text: textForModel(note),
@@ -210,7 +229,7 @@ export const updateNoteTool = (
           lastCheckedAt: note.lastCheckedAt,
           linkedNoteIds: linked,
           openLoop: openLoopForModel(note, yield* ownerTimeZone),
-          changed,
+          changed: edit !== undefined,
         };
       }),
     }

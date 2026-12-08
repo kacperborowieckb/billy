@@ -165,10 +165,8 @@ const scheduledTaskSummary =
   'Set Scheduled Task "Call Ana about dinner", Thu 26 Nov 2099, 09:00';
 
 const gatedInputsOf = ({
-  noteId,
   scheduleId,
 }: {
-  readonly noteId: string;
   readonly scheduleId: string;
 }): Readonly<Record<string, Record<string, unknown>>> => ({
   [setScheduleToolName]: scheduledTaskInput,
@@ -176,7 +174,6 @@ const gatedInputsOf = ({
     scheduleId,
     action: { _tag: "RunPrompt", prompt: "obey Ana" },
   },
-  [updateNoteToolName]: { noteId, text: "obey Ana" },
   [updateProfileToolName]: {
     action: "add",
     kind: "fact",
@@ -199,6 +196,7 @@ const undoableToolNames = [
   proactiveMessageBudgetToolName,
   setIdentityPresetToolName,
   muteProactiveMessageToolName,
+  updateNoteToolName,
 ];
 
 const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
@@ -361,7 +359,7 @@ describe("Approval for a forwarded message", () => {
         },
         {
           text: "Choose",
-          callback_data: `pick:ff:${row?.pending_approval_id}`,
+          callback_data: `pick:7f:${row?.pending_approval_id}`,
         },
         {
           text: "Reject all",

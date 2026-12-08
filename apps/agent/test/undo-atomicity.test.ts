@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
+import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
@@ -105,6 +106,14 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "a closed Open Loop",
     inverse: "ReopenOpenLoop",
     call: closeSeededLoop,
+  },
+  {
+    name: "a Note edit",
+    inverse: "RestoreNote",
+    call: ({ noteId }) => ({
+      tool: updateNoteToolName,
+      input: { noteId, text: "Paid", openLoop: { kind: "errand" } },
+    }),
   },
   {
     name: "Quiet Hours",

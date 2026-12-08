@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { isSameOpenLoop } from "../notes/open-loop.ts";
+import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
 import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
@@ -126,6 +128,32 @@ const preferenceWordsOf = (inverse: PreferenceInverse): ReversedChangeWords => {
   };
 };
 
+type NoteInverse = Extract<UndoInverse, { _tag: "RestoreNote" }>;
+
+const isOpenLoopEdited = ({ earlier, after }: NoteInverse) =>
+  earlier.openLoop === undefined || after.openLoop === undefined
+    ? earlier.openLoop !== after.openLoop
+    : !isSameOpenLoop(earlier.openLoop, after.openLoop);
+
+const noteWordsOf = (inverse: NoteInverse): ReversedChangeWords => {
+  const { earlier, after, addedLinks, removedLinks } = inverse;
+  const parts = [
+    ...(earlier.text === after.text ? [] : ["its text"]),
+    ...(addedLinks.length === 0
+      ? []
+      : [`${countedText(addedLinks.length, "link", "links")} added`]),
+    ...(removedLinks.length === 0
+      ? []
+      : [`${countedText(removedLinks.length, "link", "links")} removed`]),
+    ...(isOpenLoopEdited(inverse) ? ["its Open Loop"] : []),
+  ].join(", ");
+  return {
+    tool: updateNoteToolName,
+    change: `A Note was changed: ${parts}`,
+    undo: `put the Note back as it was before the change of ${parts}`,
+  };
+};
+
 export const reversedChangeWordsOf = (
   inverse: UndoInverse
 ): ReversedChangeWords => {
@@ -175,6 +203,9 @@ export const reversedChangeWordsOf = (
         change: `An Open Loop was closed with the reason ${inverse.closed.reason}`,
         undo: "open the Open Loop again",
       };
+    }
+    case "RestoreNote": {
+      return noteWordsOf(inverse);
     }
     case "RestorePreference": {
       return preferenceWordsOf(inverse);

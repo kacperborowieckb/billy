@@ -84,6 +84,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | Tool | Target |
 | --- | --- |
 | `close_open_loop` | The Note id |
+| `update_note` | The Note id |
 | `cancel_schedule`, `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id |
 | `set_time_zone` | Always the same, because it has a single stored value |
@@ -96,6 +97,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 - A tool also declares when a failure is a miss of its target:
   - `close_open_loop`: an unknown Note, or a Note with no open Open Loop.
   - `cancel_schedule` and `change_schedule`: no active Schedule has the id.
+  - `update_note`: the Note to change is unknown. An unknown Note to link or unlink is no miss.
   - `set_schedule`: an unknown Note.
 - A failed call that missed its target is fixed by any later success of the same tool.
 - A failed call of another kind, for example a past due time or a refused limit, is fixed only by a later success on the same target. So a failed Reminder for one text followed by a success for another text keeps its line.
@@ -192,6 +194,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | The time zone (`set_time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
+| An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Undone: Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
 | A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Undone: Routine put back" | `ScheduleChanged` when the check-in time moves back |
@@ -201,7 +204,6 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
 - A follow-up that Billy set by itself is a new Schedule, so the Owner can undo it like any new Schedule, or cancel it with `cancel_schedule`.
-- A change to a Note has no inverse.
 
 ### The inverse
 
@@ -247,6 +249,7 @@ Code refuses, with a reason for the model, and changes nothing:
   - The time zone is a stored value. A later change of a moved Schedule does not refuse the undo of the time zone.
   - An added Profile fact changed when the entry is gone. A removed fact changed when the Profile has a fact with the same text again.
   - An Open Loop changed when its fields are no longer the stored closed fields, or when its `lastCheckedAt` time is not the stored one. So a close that a later close of the same fields replaced is a change too.
+  - An edited Note changed when its text, Trust Level, Open Loop, or `lastCheckedAt` time is not the one that the edit left, when a link that the edit added is gone or has another link date, or when a link that the edit removed is back. So a later edit of the Note refuses the undo. Edits in the same clock tick have the same times, so then only a difference in these fields or links refuses it.
   - A stored value changed when the value or its `changedAt` time is not the stored one. So any later write to the key refuses the undo, also a write of the same value.
   - A new Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
   - A changed, paused, held, or resumed Routine changed when its version is not the version that the change made. Entries logged after the change do not refuse the undo, because each entry keeps its Tracker version.
@@ -260,6 +263,7 @@ A refusal of the undo tool itself gives no Receipt line. A refusal of the review
 ### The run of an undo
 
 - The check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
+- A `RestoreNote` puts back the text, the Trust Level, and the Open Loop, and removes an Open Loop that the edit made on a Note with none. It removes the links that the edit added and adds the links that the edit removed, with their earlier link dates.
 - The put back Schedule is the same stored row, so its kind, text, next due time, recurrence, origin, and Open Loop links are the stored ones.
 - A `RestorePreference` puts the earlier value back, or removes the stored value when none existed before, so the default applies.
 - The undo of a changed repeating Schedule uses its earlier due time, or the next occurrence of the earlier rule when that time has passed.

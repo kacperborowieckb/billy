@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { NoteEditSchema } from "../notes/note-state.ts";
 import { OpenLoopClosedReasonSchema } from "../notes/open-loop.ts";
 import {
   ownerPreferenceSources,
@@ -78,6 +79,7 @@ export const UndoInverseSchema = Schema.Union([
       checkedAt: Schema.String,
     }),
   }),
+  Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RestorePreference", {
     key: Schema.Literals(restorablePreferenceKeys),
     earlier: Schema.optionalKey(StoredPreferenceSchema),

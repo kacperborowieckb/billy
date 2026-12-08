@@ -1,6 +1,9 @@
 import { Effect } from "effect";
 
 import type { GateDecision, OwnerWordsRule } from "../approval/tool-gate.ts";
+import { inputCheckOf } from "./input-check.ts";
+import type { InputCheck } from "./input-check.ts";
+import type { OwnerApproval } from "./tool-call.ts";
 
 export interface OwnerWordsCheck<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -40,7 +43,29 @@ export const ownerWordsOfDecision = (decision: GateDecision) =>
     : {};
 
 const decisionsThatMarkWorkUntrusted: ReadonlySet<GateDecision["_tag"]> =
-  new Set(["RunMarkedUntrusted", "RunInOwnerWords", "CheckOwnerWords"]);
+  new Set([
+    "RunMarkedUntrusted",
+    "RunUndoableChange",
+    "RunInOwnerWords",
+    "CheckOwnerWords",
+  ]);
 
 export const marksWorkUntrusted = ({ _tag }: GateDecision) =>
   decisionsThatMarkWorkUntrusted.has(_tag);
+
+export const tappedMarkOf = <Input>(
+  {
+    marksItsWorkUntrusted,
+    undoable,
+  }: {
+    readonly marksItsWorkUntrusted?: InputCheck<Input> | undefined;
+    readonly undoable?: InputCheck<Input> | undefined;
+  },
+  input: Input,
+  { questionTurn }: OwnerApproval
+) => ({
+  markedUntrusted:
+    questionTurn.trustLevel === "untrusted" &&
+    (inputCheckOf(marksItsWorkUntrusted)(input) ||
+      inputCheckOf(undoable)(input)),
+});
