@@ -27,7 +27,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 ## The Journal record schema
 
 - A string field of a Journal record is marked with one of four helpers of `journal/journal-field.ts`: `IdText`, `CodeText`, `TimeText`, or `ContentText`.
-- A field that can hold Owner text, model text, or text of a service is `ContentText`. A Forget will redact these fields.
+- A field that can hold Owner text, model text, or text of a service is `ContentText`. A Forget writes the Stub "Forgotten" in these fields ([The Forget executor](#the-forget-executor)).
 - `test/unit/journal-field-marks.test.ts` fails for an unmarked string field.
 
 ## The Forget guard
