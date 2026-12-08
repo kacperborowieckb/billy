@@ -2,7 +2,10 @@ import {
   maxServerQuestionStatusLength,
   maxStatusLength,
 } from "../../approval/approval-status.ts";
-import { codeButtonLabels } from "../../approval/code-button-labels.ts";
+import {
+  alwaysForLabel,
+  codeButtonLabels,
+} from "../../approval/code-button-labels.ts";
 import type {
   ApprovalRequest,
   ShownApproval,
@@ -122,7 +125,12 @@ const proposalRowsOf = (
 };
 
 const rowsOf = (
-  { pendingApprovalId, serverQuestion, answerLabels }: ApprovalRequest,
+  {
+    pendingApprovalId,
+    serverQuestion,
+    answerLabels,
+    alwaysFor,
+  }: ApprovalRequest,
   index: number,
   approvals: readonly ApprovalRequest[]
 ): KeyboardRows => {
@@ -154,6 +162,16 @@ const rowsOf = (
       rejectButton(label(codeButtonLabels.reject), pendingApprovalId),
       details,
     ],
+    ...(alwaysFor === undefined
+      ? []
+      : [
+          [
+            {
+              text: label(alwaysForLabel(alwaysFor)),
+              callback_data: approvalCallbackData("always", pendingApprovalId),
+            },
+          ],
+        ]),
   ];
 };
 

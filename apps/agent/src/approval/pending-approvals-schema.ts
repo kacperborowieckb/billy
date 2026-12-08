@@ -57,6 +57,8 @@ export const pendingApprovals = sqliteTable(
     expectedFingerprint: text("expected_fingerprint"),
     targetFingerprint: text("target_fingerprint"),
     callClass: text("call_class", { enum: callClasses }),
+    grantKind: text("grant_kind"),
+    grantTarget: text("grant_target"),
     shortLine: text("short_line"),
     ownerSummary: text("owner_summary"),
     ownerDetails: text("owner_details"),

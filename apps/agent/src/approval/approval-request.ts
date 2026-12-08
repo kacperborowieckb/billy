@@ -44,9 +44,10 @@ export const approvalRequestOf = (
       proposal: shownProposalOf(draft.proposal),
     };
   }
-  const { serverQuestion, answerLabels } = draft;
+  const { serverQuestion, answerLabels, alwaysFor } = draft;
   return {
     ...shared,
+    ...(alwaysFor === undefined ? {} : { alwaysFor }),
     ...shownSummaryOf(draft),
     ...(answerLabels === undefined ? {} : { answerLabels }),
     ...(serverQuestion === undefined

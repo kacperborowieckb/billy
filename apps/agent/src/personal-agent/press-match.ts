@@ -137,6 +137,11 @@ export const pressMatchOf = (
     return proposalPressMatchOf(event, approval);
   }
   const runsCalls = event.answer !== "reject";
+  if (event.answer === "always") {
+    return approval.kind === "approval" && approval.grantTarget !== null
+      ? matched(event, runsCalls)
+      : otherKind;
+  }
   if (approval.kind === "approval" || approval.kind === "forget_plan") {
     return approvalAnswers.has(event.answer)
       ? matched(event, runsCalls)

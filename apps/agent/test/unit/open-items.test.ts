@@ -53,6 +53,8 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   kind: "approval",
   serverQuestion: null,
   serverAnswer: null,
+  grantKind: null,
+  grantTarget: null,
   turnEventId: "turn-1",
   toolCallId: `call-${pendingApprovalId}`,
   toolName: "send_text",

@@ -217,11 +217,17 @@ const outcomeItemsOfCall = ({
     itemCase === "done" && output.type === "json"
       ? tool.doneItemOf(output.value)
       : undefined;
+  const line = named ?? outcomeLineOf(itemCase, change.words, label);
   return [
     {
       case: itemCase,
       ...meteredItemOf(call),
-      ...(named ?? outcomeLineOf(itemCase, change.words, label)),
+      ...line,
+      ...(itemCase === "done" && label.allowedAlwaysTo !== undefined
+        ? {
+            ownerLine: `${line.ownerLine}, to ${label.allowedAlwaysTo} (allowed always)`,
+          }
+        : {}),
     },
   ];
 };

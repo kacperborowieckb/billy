@@ -38,6 +38,7 @@ import type { ApprovalAnswerSettings } from "./approved-call.ts";
 import { stoppedByChangedTargets } from "./changed-targets.ts";
 import { Conversation } from "./conversation.ts";
 import { recordApprovalAnswerMetric } from "./friction-metrics.ts";
+import { storeGrantOf } from "./grant-of-press.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
 import {
@@ -125,6 +126,9 @@ const answerPending = Effect.fnUntraced(function* answerPending({
   ) {
     yield* appendApprovalStatus(event.eventId, pendingApprovalId);
     return Option.some({ toRun: Option.none<PendingApproval>(), outcome });
+  }
+  if (event.answer === "always") {
+    yield* storeGrantOf(event.eventId, toRun.value);
   }
   const [firstCall] = approvedCallsOf(toRun.value);
   if (holdsStoredActions(approval) && firstCall !== undefined) {

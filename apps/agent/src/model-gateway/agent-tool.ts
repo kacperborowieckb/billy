@@ -20,6 +20,7 @@ import type {
   OwnerTap,
 } from "../approval/call-class.ts";
 import type { DecidingValuesOf } from "../approval/deciding-values.ts";
+import type { CallGrant } from "../approval/grant.ts";
 import { standingInstructionCheckOf } from "../approval/standing-instruction.ts";
 import type { InputStandingInstruction } from "../approval/standing-instruction.ts";
 import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
@@ -76,6 +77,7 @@ export interface AgentTool
   readonly description: string;
   readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
+  readonly grantOf: (input: unknown) => CallGrant | undefined;
   readonly approvalSummaryOf: ApprovalSummaryOf;
   readonly actionSummaryOf: ApprovalSummaryOf;
   readonly approvalExpiryMillis?: number;
@@ -156,6 +158,18 @@ const destinationsOf =
       ? destinations.of(input)
       : [];
 
+export interface InputGrant<Input> {
+  readonly isInput: (value: unknown) => value is Input;
+  readonly of: (input: Input) => CallGrant | undefined;
+}
+
+const grantOfInput =
+  <Input>(grant: InputGrant<Input> | undefined) =>
+  (input: unknown) =>
+    grant !== undefined && grant.isInput(input) ? grant.of(input) : undefined;
+
+export const noGrant = grantOfInput<unknown>(undefined);
+
 export interface InputFingerprint<Input> {
   readonly isInput: (value: unknown) => value is Input;
   readonly of: (input: Input) => string | undefined;
@@ -206,6 +220,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
     readonly storedInput?: InputStored<Input>;
+    readonly grant?: InputGrant<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
     readonly actionInput?: InputChoice<Input>;
@@ -353,6 +368,7 @@ export const agentTool = <Input, Output>(
     ...classified,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
+    grantOf: grantOfInput(definition.grant),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
     targetFingerprintOf: targetFingerprintOfInput(definition.targetFingerprint),
     ...(definition.chosenInput === undefined

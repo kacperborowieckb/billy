@@ -1,3 +1,4 @@
+import { grantTables } from "./grant-tables.ts";
 import {
   cancelThen,
   deleteRows,
@@ -395,6 +396,7 @@ export const agentsLibraryTables: readonly StorageEntry[] =
   agentsLibraryTableNames.map(agentsLibraryTable);
 
 export const personalAgentTables: readonly StorageEntry[] = [
+  ...grantTables,
   ...applicationTables,
   ...agentsLibraryTables,
 ];

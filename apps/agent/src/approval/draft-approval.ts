@@ -8,6 +8,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
 import type { ApprovalSummaryOf, CodeCard } from "./approval-summary.ts";
+import { Grants } from "./grants.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
@@ -188,6 +189,22 @@ export const expiryInstantAfter = (millis: number) =>
     Effect.map((now) => DateTime.addDuration(now, Duration.millis(millis)))
   );
 
+const offeredGrantOf = Effect.fnUntraced(function* offeredGrantOf(
+  tool: AgentTool,
+  input: unknown,
+  origin: ApprovalOrigin | undefined
+) {
+  const grant = tool.grantOf(input);
+  if (
+    grant === undefined ||
+    (origin !== undefined && origin._tag === "SideSessionRun")
+  ) {
+    return;
+  }
+  const grants = yield* Grants;
+  return (yield* grants.isLive(grant)) ? undefined : grant;
+});
+
 export const draftCallApproval = Effect.fnUntraced(
   function* draftCallApproval(
     {
@@ -208,8 +225,10 @@ export const draftCallApproval = Effect.fnUntraced(
       trustLevel,
       sourceConnections,
     });
+    const grant = yield* offeredGrantOf(tool, call.input, origin);
     const draft = yield* pendingApprovals.draft({
       ...checked,
+      grant,
       ...cardColumnsOf(codeCard),
       turnEventId,
       toolCallId: call.callId,

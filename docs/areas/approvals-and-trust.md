@@ -99,7 +99,18 @@ The gate is one function of code. It decides each call from the call class of th
 
 No gate rule names a tool ([0103](../decisions/0103-no-tool-exceptions-in-the-gate.md)).
 
-A `Lasting` call never runs with no tap. Grants, which can later allow one, are not built.
+A `Lasting` call runs with no tap only under a Grant.
+
+## Grants
+
+A **Grant** is the Owner's permission for one kind of send to one target ([0104](../decisions/0104-grants.md)).
+
+- A call can have a Grant when its tool is an MCP tool whose Reviewed Profile names a `grantTarget`, the live definition matches the pin, the call class is `Lasting`, the `send` mark matches, and no `deletion` mark matches. The kind is the catalog id, the tool, and `send`. The target is the one text of the `grantTarget` argument (a list counts only with one item), of at most 64 characters, compared exactly.
+- The card of such a call has the button `Always for <target>` when no live Grant has that kind and target. A Proposal of a Side Session and a Batch have no such button.
+- A press approves the call and stores the Grant in one transaction, with the Journal Entry `GrantStored`. A press that runs nothing (a changed target, an expired card) stores none.
+- The gate checks a Grant before its other rules, so a covered call needs no tap although it is destructive for the service, and the source rule does not apply. It covers a call when all of these are true: the run is in `AskOwner` mode and has Owner words, the Turn was not stopped by refusals, each deciding value other than the target is `OwnerWords`, and a live Grant has the kind and target.
+- A covered call counts as one use of the Grant and as one change of the change limit. Its Receipt line is `Done: <target of the line>, to <target> (allowed always)`.
+- Revoke is not built yet ([#693](https://github.com/kacperborowieckb/billy/issues/693)).
 
 ### Changes that need the Owner words
 

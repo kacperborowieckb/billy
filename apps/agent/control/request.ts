@@ -7,6 +7,7 @@ import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
+import { sampleTelegramUserId, sendAfterPress } from "./after-press.ts";
 import {
   renderAnswerWithoutText,
   renderChatActions,
@@ -42,8 +43,6 @@ import { sendTelegramUpdate } from "./telegram-update.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
-
-const sampleTelegramUserId = 424_242;
 
 const workerMainOf = (expireApprovals: boolean | undefined) =>
   expireApprovals === true
@@ -149,6 +148,7 @@ export const requestReply = ({
   mcpReworded = false,
   approve = false,
   choice,
+  afterPress = [],
   pairPhone = false,
   pairPhonePage,
   expireApprovals,
@@ -172,6 +172,7 @@ export const requestReply = ({
   readonly mcpReworded?: boolean;
   readonly approve?: boolean;
   readonly choice?: string | undefined;
+  readonly afterPress?: readonly string[];
   readonly pairPhone?: boolean;
   readonly pairPhonePage?: string | undefined;
   readonly expireApprovals?: boolean;
@@ -348,6 +349,14 @@ export const requestReply = ({
     });
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
+        ...(yield* sendAfterPress({
+          messages: afterPress,
+          workerUrl: url,
+          secrets,
+          ownerId: owner.ownerId,
+          fakes,
+          fakeMcp,
+        })),
         ...(yield* pairPhoneLinesWhen(pairPhone, {
           workerUrl: url,
           botToken: secrets.TELEGRAM_BOT_TOKEN,

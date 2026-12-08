@@ -616,6 +616,7 @@
     {
       "id": "approval",
       "purpose": [
+        "A Grant (Standing Permission) lets one kind of send to one target run with no tap when the other values are in the Owner words. Only the button Always for <target> on a card makes one.",
         "The call class of a tool call (Read, Undoable, Lasting, AlwaysAsk, or Blocked), its Owner tap, and the gate (decision 0101).",
         "Every agent tool declares a call class, and an optional function from its input can only raise it; it can also declare an Owner tap (BeforeEveryRun, the default of AlwaysAsk, or InTheRun).",
         "callClassOf derives one call class for each call (Read, Undoable, Lasting, AlwaysAsk, or Blocked) from the declarations of its tool and, for a service write, from the Reviewed Profile; the Trace records it and the gate does not read it.",
@@ -728,7 +729,8 @@
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
         "docs/decisions/0102-gate-decides-by-value-source.md",
-        "docs/decisions/0103-no-tool-exceptions-in-the-gate.md"
+        "docs/decisions/0103-no-tool-exceptions-in-the-gate.md",
+        "docs/decisions/0104-grants.md"
       ]
     },
     {

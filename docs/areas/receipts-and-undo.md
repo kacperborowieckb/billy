@@ -52,6 +52,8 @@ Only the refusal limit names them, as `unconfirmed`.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
+- A call that a [Grant](approvals-and-trust.md#grants) ran always has a `done` item, and its line ends with `, to <target> (allowed always)`.
+
 ### `saved`: a change that Billy made by itself
 
 A `saved` item holds in every run:

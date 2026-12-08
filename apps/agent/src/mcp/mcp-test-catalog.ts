@@ -125,6 +125,13 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       deletion: { _tag: "Always" },
     },
     {
+      name: "send_message",
+      fingerprint: "CmmaAMyqaaFSRmBvFAxPi6SqOBiHEdT2D1PKTLfqzgY",
+      send: { _tag: "Always" },
+      grantTarget: "to",
+      summary: "send {text} to {to}",
+    },
+    {
       name: "wipe_workspace",
       fingerprint: "k0KQKV82KQ7XwDR843HIBzB_pw0BEns4n8HPSicHVWU",
       kind: "blocked",

@@ -7,6 +7,9 @@ export const codeButtonLabels = {
   decline: approvalButtonLabels.decline,
 } as const;
 
+export const alwaysForLabel = (target: string) =>
+  `${approvalButtonLabels.alwaysFor} ${target}`;
+
 export const batchButtonLabels = {
   approveAll: approvalButtonLabels.approveAll,
   rejectAll: approvalButtonLabels.rejectAll,

@@ -2,7 +2,7 @@ import { lineSelectionOfText } from "../../approval/line-selection.ts";
 import type { ApprovalAnswer } from "../../event.ts";
 
 const callbackDataPattern =
-  /^(?<answer>approve|reject|decline|choose(?<choice>\d)|run(?<selection>[0-9a-f]{1,3})):(?<id>[A-Za-z0-9_-]{12})$/u;
+  /^(?<answer>approve|always|reject|decline|choose(?<choice>\d)|run(?<selection>[0-9a-f]{1,3})):(?<id>[A-Za-z0-9_-]{12})$/u;
 
 const detailsPattern = /^details:(?<id>[A-Za-z0-9_-]{12})$/u;
 
@@ -41,6 +41,7 @@ export interface ApprovalPressData {
 const answerOfPress = (answer: string): ApprovalAnswer | undefined => {
   switch (answer) {
     case "approve":
+    case "always":
     case "reject":
     case "decline": {
       return answer;

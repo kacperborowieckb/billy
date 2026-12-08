@@ -2,13 +2,16 @@ import type { ToolApprovalStatus } from "ai";
 import { Effect, Option } from "effect";
 
 import { changesWithoutTap } from "../approval/call-class.ts";
+import { restIsInOwnerWords } from "../approval/covered-call.ts";
 import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
+import type { CallGrant } from "../approval/grant.ts";
 import {
   decisionAfterReview,
   focusNotStoredBecause,
   gateDecisionOf,
   reviewStoppedReason,
   runFollowUp,
+  runGranted,
   runInOwnerWords,
   unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
@@ -71,6 +74,11 @@ export interface CallReview {
     toReview: FocusToReview
   ) => Effect.Effect<FocusOutcome>;
   readonly reviewedFocusOf: (toolCallId: string) => Option.Option<FocusOutcome>;
+  readonly admitGrant: (
+    toolCallId: string,
+    grant: CallGrant
+  ) => Effect.Effect<boolean>;
+  readonly isGranted: (toolCallId: string) => boolean;
 }
 
 export const alwaysAskReview: CallReview = {
@@ -82,6 +90,8 @@ export const alwaysAskReview: CallReview = {
   reviewFollowUpFocus: () =>
     Effect.succeed(focusNotStoredBecause(focusNotReviewedReason)),
   reviewedFocusOf: () => Option.none(),
+  admitGrant: () => Effect.succeed(false),
+  isGranted: () => false,
 };
 
 const stopsChange = (
@@ -112,6 +122,12 @@ export const focusNotReviewedReason =
 export const toolInputGateOf =
   (tool: AgentTool, turnGate: TurnGate): ToolInputGate =>
   (input, toolCallId) => {
+    if (
+      toolCallId !== undefined &&
+      turnGate.callReview?.isGranted(toolCallId) === true
+    ) {
+      return runGranted;
+    }
     const decision = gateOf(tool, input, turnGate);
     if (decision._tag !== "AskFocusReviewer") {
       return decision;
@@ -172,6 +188,33 @@ interface DecidedCall {
   readonly callReview: CallReview;
 }
 
+const admittedByGrant = Effect.fnUntraced(function* admittedByGrant({
+  tool,
+  call,
+  turnGate,
+  callReview,
+}: DecidedCall) {
+  const grant = tool.grantOf(call.input);
+  const ownerWords = Option.getOrUndefined(turnGate.trust.ownerWords());
+  const { decidingValuesOf } = tool;
+  if (
+    grant === undefined ||
+    ownerWords === undefined ||
+    decidingValuesOf === undefined ||
+    turnGate.approvalMode !== "AskOwner" ||
+    callReview.stopsTurn()
+  ) {
+    return false;
+  }
+  return (
+    (yield* restIsInOwnerWords(
+      decidingValuesOf(call.input),
+      grant,
+      ownerWords
+    )) && (yield* callReview.admitGrant(call.toolCallId, grant))
+  );
+});
+
 const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
   tool,
   call,
@@ -187,6 +230,9 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
     },
     turnGate.valueSourceLog
   );
+  if (yield* admittedByGrant({ tool, call, turnGate, callReview })) {
+    return runGranted;
+  }
   const decision = gateOf(tool, call.input, turnGate);
   if (
     runsAChange(tool, call.input, decision) &&

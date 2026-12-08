@@ -11,6 +11,7 @@ import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { approvedRunOutcomeOf } from "./mcp-approved-run-outcome.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
+import { mcpCallGrantOf } from "./mcp-call-grant.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
 import { mcpReceiptReport } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
@@ -207,6 +208,9 @@ export const callMcpToolTool = (
         isBoundedMcpCall(services, call)
       ),
       storedInputOf: (input) => storedMcpCallInputOf(services, input),
+      grantOf: ofChosenCall(services, undefined, (call) =>
+        mcpCallGrantOf(services, call)
+      ),
       expectedFingerprintOf: ofChosenCall(services, undefined, (call) =>
         expectedMcpFingerprintOf(services, call)
       ),

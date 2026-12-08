@@ -96,6 +96,7 @@ const McpCatalogToolSchema = Schema.Struct({
   kind: Schema.optionalKey(Schema.Literals(mcpToolKinds)),
   kindBySelection: Schema.optionalKey(McpSelectedKindSchema),
   ...mcpAlwaysAskFields,
+  grantTarget: Schema.optionalKey(McpFieldNameSchema),
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
   modelNote: Schema.optionalKey(
@@ -353,6 +354,14 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         ...approvalReadProblemsOf(decoded.success, tool),
         ...mcpInverseProblemsOf(catalogId, tools, tool)
       );
+      if (
+        tool.grantTarget !== undefined &&
+        (tool.fingerprint === undefined || tool.send === undefined)
+      ) {
+        problems.push(
+          `${catalogId} declares a grant target for ${tool.name}, which needs a pin and a send mark`
+        );
+      }
       if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(
           `${catalogId} declares id arguments for ${tool.name}, which has no pin`

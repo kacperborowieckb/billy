@@ -418,6 +418,7 @@ describe("the kind of an MCP tool", () => {
     archive_page: "destructive",
     create_page: "destructive",
     trash_page: "destructive",
+    send_message: "destructive",
     wipe_workspace: "blocked",
     rename_page: "write",
     slow_write: "destructive",

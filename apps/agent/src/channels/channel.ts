@@ -35,6 +35,7 @@ export interface ApprovalRequest {
   readonly summary: string;
   readonly codeSummary?: string;
   readonly answerLabels?: ShownAnswerLabels;
+  readonly alwaysFor?: string;
   readonly reviewerReason?: string;
   readonly serverQuestion?: ShownServerQuestion;
   readonly proposal?: ShownProposal;
