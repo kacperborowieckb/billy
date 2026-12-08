@@ -28,9 +28,11 @@ import {
   routineCardOf,
   routineCodeCardOf,
 } from "./routine-card.ts";
-import { routineDecidingValues } from "./routine-deciding-values.ts";
+import {
+  routineDecidingValues,
+  routineValuesNeededOf,
+} from "./routine-deciding-values.ts";
 import { replacesEveryWrittenLabel } from "./routine-labels.ts";
-import { entryValuesFoundIn, ownerWordsRuleOf } from "./routine-owner-words.ts";
 import { listedRoutineOf, routineLabelOf } from "./routine-presentation.ts";
 import {
   changeResultOf,
@@ -54,16 +56,9 @@ export {
   routineNotChangedMessage,
 };
 
-const routineChangeOps: ReadonlySet<RoutineOp> = new Set([
-  "set_up",
-  "correct",
+const opsThatWaitForATap: ReadonlySet<RoutineOp> = new Set([
   "delete_entry",
   "confirm",
-  "change",
-  "pause",
-  "hold",
-  "resume",
-  "coaching",
 ]);
 
 const workOf = (services: RoutineToolServices, eventId: string) => {
@@ -246,7 +241,8 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
 
 export const changeRoutineTool = (
   services: RoutineToolServices,
-  eventId: string
+  eventId: string,
+  turnHasOwnerWords: boolean
 ) => {
   const { progress, redactor } = services;
   const resolve = resolveRoutineCall(services);
@@ -264,7 +260,11 @@ export const changeRoutineTool = (
       callClass: "Undoable",
       change: changeOfCall,
       resolve,
-      decidingValues: routineDecidingValues(services, resolve),
+      decidingValues: routineDecidingValues(
+        services,
+        resolve,
+        turnHasOwnerWords
+      ),
       approvalSummary: routineCallSummary,
       targetState: routineTargetState,
       targetLabel: routineTargetLabelOf,
@@ -275,13 +275,9 @@ export const changeRoutineTool = (
       shortLineOf: shownOf((target) => Option.some(ownerCallLineOf(target))),
       codeCardOf: shownOf(routineCodeCardOf),
       undoable: ({ op }) => op === "set_up" || op === "log",
-      changesRoutine: ({ op }) => routineChangeOps.has(op),
-      ownerWords: {
-        ruleOf: ownerWordsRuleOf,
-        valuesFoundIn: (target, ownerWords) =>
-          entryValuesFoundIn(services, target, ownerWords),
-      },
-      marksItsWorkUntrusted: ({ op }) => op === "log",
+      ownerTapOfInput: ({ op }) =>
+        opsThatWaitForATap.has(op) ? "BeforeEveryRun" : undefined,
+      ownerValuesNeededOf: routineValuesNeededOf(services, resolve),
       createsNew: true,
       savedItemsOf,
       changeResultOf,

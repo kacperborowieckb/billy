@@ -24,7 +24,6 @@ import type {
   GateDecision,
   GatedCall,
   GatedTool,
-  OwnerWordsRule,
 } from "../src/approval/tool-gate.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
@@ -41,11 +40,10 @@ import { routineOps } from "../src/routine/change-routine-input.ts";
 import type { RoutineOp } from "../src/routine/change-routine-input.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 
-const gatedTool = (tool: CallClassified, hasCodeWrittenInput = false) => ({
+const gatedTool = (tool: CallClassified) => ({
   ...tool,
-  marksItsWorkUntrusted: () => false,
-  writesOnlyFromOwnerWords: false,
-  hasCodeWrittenInput,
+  ownerValuesNeededOf: (): ReturnType<GatedTool["ownerValuesNeededOf"]> =>
+    undefined,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
   storesStandingInstruction: storingNoStandingInstruction,
@@ -189,41 +187,6 @@ describe("The gate", () => {
       ).toBe(decided);
     }
   );
-
-  it("runs new work of a tool that marks its work untrusted when the Turn has no Owner words, and asks for a higher class", () => {
-    const tool = {
-      ...gatedTool(
-        callClassified({
-          callClass: "Undoable",
-          callClassOfInput: {
-            isInput: isWideInput,
-            of: (input) => (input.wide ? "AlwaysAsk" : "Undoable"),
-          },
-        })
-      ),
-      marksItsWorkUntrusted: () => true,
-    };
-    const call = {
-      tool,
-      sourceConnections: [],
-      readOutsideText: true,
-      approvalMode: "AskOwner",
-    } as const;
-
-    expect(gateDecisionOf({ ...call, input: { wide: false } })).toEqual({
-      _tag: "RunNewWork",
-    });
-    expect(
-      gateDecisionOf({
-        ...call,
-        input: { wide: false },
-        ownerWords: "note that",
-      })
-    ).toEqual({ _tag: "RunUndoableChange", ownerWords: "note that" });
-    expect(gateDecisionOf({ ...call, input: { wide: true } })).toEqual({
-      _tag: "AskOwner",
-    });
-  });
 });
 
 const approvalModes = ["AskOwner", "Propose", "Unavailable"] as const;
@@ -232,7 +195,7 @@ type WriteKind =
   | "local_with_inverse"
   | "standing_instruction"
   | "local_with_no_inverse"
-  | "routine"
+  | "needs_owner_words"
   | "lasting_outbound"
   | "undoable_outbound";
 
@@ -240,19 +203,17 @@ const callClassOfKind: Readonly<Record<WriteKind, CallClass>> = {
   local_with_inverse: "Undoable",
   standing_instruction: "Undoable",
   local_with_no_inverse: "Lasting",
-  routine: "Undoable",
+  needs_owner_words: "Undoable",
   lasting_outbound: "Lasting",
   undoable_outbound: "Undoable",
 };
 
-const writeToolOf = (kind: WriteKind, hasCodeWrittenInput = false) => ({
-  ...gatedTool(
-    callClassified({ callClass: callClassOfKind[kind] }),
-    hasCodeWrittenInput
-  ),
+const writeToolOf = (kind: WriteKind) => ({
+  ...gatedTool(callClassified({ callClass: callClassOfKind[kind] })),
   storesStandingInstruction: () =>
     kind === "standing_instruction" ? { texts: [] } : undefined,
-  changesRoutine: () => kind === "routine",
+  ownerValuesNeededOf: () =>
+    kind === "needs_owner_words" ? noDecidingValues() : undefined,
   outsideDestinationsOf: () =>
     kind === "lasting_outbound" || kind === "undoable_outbound"
       ? ["connection-a"]
@@ -292,7 +253,10 @@ describe("The gate by the kind of a write", () => {
       kind: "local_with_no_inverse",
       decided: ["AskReviewer", "AskOwner", "Deny"],
     },
-    { kind: "routine", decided: ["AskOwner", "AskOwner", "Deny"] },
+    {
+      kind: "needs_owner_words",
+      decided: ["AskOwner", "AskOwner", "Deny"],
+    },
     { kind: "lasting_outbound", decided: ["AskReviewer", "AskOwner", "Deny"] },
     {
       kind: "undoable_outbound",
@@ -302,51 +266,22 @@ describe("The gate by the kind of a write", () => {
     expect(tagsOf(writeToolOf(kind))).toEqual(decided);
   });
 
-  it.each<{ rule: OwnerWordsRule; decided: GateDecision["_tag"] }>([
-    { rule: "RunsAtOnce", decided: "RunInOwnerWords" },
-    { rule: "RunsWhenValuesInWords", decided: "CheckOwnerWords" },
-    { rule: "AsksOwner", decided: "AskOwner" },
-  ])(
-    "decides a Routine change in the Owner's own words by its rule $rule",
-    ({ rule, decided }) => {
-      const tool = {
-        ...writeToolOf("routine"),
-        ownerWordsRuleOf: () => rule,
-      };
-      for (const readOutsideText of [false, true]) {
-        expect(
-          gateDecisionOf({
-            tool,
-            input: {},
-            readOutsideText,
-            sourceConnections: [],
-            approvalMode: "AskOwner",
-            ownerWords: "help me read 20 minutes a day",
-          })._tag
-        ).toBe(decided);
-      }
+  it("checks the Owner words of a change that needs them", () => {
+    for (const readOutsideText of [false, true]) {
+      expect(
+        gateDecisionOf({
+          tool: writeToolOf("needs_owner_words"),
+          input: {},
+          readOutsideText,
+          sourceConnections: [],
+          approvalMode: "AskOwner",
+          ownerWords: "help me read 20 minutes a day",
+        })
+      ).toEqual({
+        _tag: "CheckOwnerWords",
+        ownerWords: "help me read 20 minutes a day",
+      });
     }
-  );
-
-  it("runs a Routine log with no Owner words marked untrusted, so it writes drafts", () => {
-    const tool = {
-      ...writeToolOf("local_with_inverse"),
-      marksItsWorkUntrusted: () => true,
-      ownerWordsRuleOf: (): OwnerWordsRule => "LogsValuesInWords",
-    };
-    const call = {
-      tool,
-      input: {},
-      readOutsideText: false,
-      sourceConnections: [],
-      approvalMode: "AskOwner",
-    } as const;
-
-    expect(gateDecisionOf(call)).toEqual({ _tag: "RunMarkedUntrusted" });
-    expect(gateDecisionOf({ ...call, ownerWords: "ran 5k" })).toEqual({
-      _tag: "RunUndoableChange",
-      ownerWords: "ran 5k",
-    });
   });
 
   it.each<{
@@ -400,48 +335,15 @@ describe("The gate by the kind of a write", () => {
     }
   );
 
-  it("runs a change that writes only from the words of the Owner, also when it stores a Standing Instruction", () => {
-    const tool = {
-      ...writeToolOf("standing_instruction"),
-      writesOnlyFromOwnerWords: true,
-    };
-
-    expect(tagsOf(tool)).toEqual(["Run", "Run", "Run"]);
-  });
-
-  it.each<{
-    kind: WriteKind;
-    decided: readonly GateDecision["_tag"][];
-  }>([
-    {
-      kind: "local_with_inverse",
-      decided: [
-        "RunUndoableChange",
-        "RunCodeWrittenInput",
-        "RunCodeWrittenInput",
-      ],
-    },
-    {
-      kind: "standing_instruction",
-      decided: [
-        "RunUndoableChange",
-        "RunCodeWrittenInput",
-        "RunCodeWrittenInput",
-      ],
-    },
-  ])(
-    "keeps the code-written input of a $kind call in a run that cannot ask",
-    ({ kind, decided }) => {
-      expect(tagsOf(writeToolOf(kind, true))).toEqual(decided);
-    }
-  );
-
   it("takes the gate rule of each local change from the declarations of its tool", async () => {
     const { ownerMessage } = await everyToolSet();
     const classOf = (toolName: string, input: unknown) => {
       const tool = ownerMessage?.[toolName];
-      if (tool?.changesRoutine?.(input) === true) {
-        return "routine";
+      if (tool?.ownerTapOf(input) === "BeforeEveryRun") {
+        return "tap";
+      }
+      if (tool?.ownerValuesNeededOf(input) !== undefined) {
+        return "needs_owner_words";
       }
       return tool?.storesStandingInstruction(input) === undefined
         ? tool?.callClassOf(input)
@@ -503,11 +405,11 @@ describe("The gate by the kind of a write", () => {
       timeZone: "Undoable",
       profileRemoval: "standing_instruction",
       habit: "standing_instruction",
-      routine: "routine",
+      routine: "needs_owner_words",
       routineLog: "Undoable",
-      routinePause: "routine",
-      routineCorrection: "routine",
-      routineConfirm: "routine",
+      routinePause: "needs_owner_words",
+      routineCorrection: "needs_owner_words",
+      routineConfirm: "tap",
       linkedCapture: "Undoable",
     });
   });
@@ -645,7 +547,7 @@ describe("Every local change", () => {
           expect(tool.callClassOf(input), call).toBe("Undoable");
           if (!toolsThatStoreAnInverseWithoutDeclaringIt.has(toolName)) {
             expect(
-              tool.isUndoable(input) || tool.changesRoutine?.(input),
+              tool.isUndoable(input) || toolName === "change_routine",
               call
             ).toBe(true);
           }
@@ -655,26 +557,17 @@ describe("Every local change", () => {
   });
 });
 
-const sideSessionCall = (hasCodeWrittenInput: boolean) => ({
-  tool: gatedTool(
-    callClassified({ callClass: "Lasting" }),
-    hasCodeWrittenInput
-  ),
-  input: {},
-  readOutsideText: false,
-  sourceConnections: [],
-  approvalMode: "Unavailable" as const,
-});
-
 describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
-  it("runs a change call of a Side Session with the input that code writes, when the tool has one", () => {
-    expect(gateDecisionOf(sideSessionCall(true))).toEqual({
-      _tag: "RunCodeWrittenInput",
-    });
-  });
-
-  it("denies a Lasting call when the tool has no code-written input", () => {
-    expect(gateDecisionOf(sideSessionCall(false))).toEqual({
+  it("denies a Lasting call", () => {
+    expect(
+      gateDecisionOf({
+        tool: gatedTool(callClassified({ callClass: "Lasting" })),
+        input: {},
+        readOutsideText: false,
+        sourceConnections: [],
+        approvalMode: "Unavailable",
+      })
+    ).toEqual({
       _tag: "Deny",
       reason: lastingChangeWithoutOwnerReason,
       code: "review_asked_without_owner",

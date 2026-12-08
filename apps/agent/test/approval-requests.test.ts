@@ -36,6 +36,7 @@ import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -247,7 +248,7 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
           .filter(
             ([name, tool]) =>
               (!tool.readsForEveryInput &&
-                !tool.writesOnlyFromOwnerWords &&
+                name !== learnStyleToolName &&
                 name !== callMcpToolToolName &&
                 name !== makeProposalToolName) ||
               name === searchWebToolName

@@ -12,6 +12,7 @@ import {
   outsideStandingInstructionReason,
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
@@ -434,6 +435,38 @@ describe(
       expect(fakeTelegram.reactions).toEqual([]);
       expect(sentTexts()).toEqual([
         withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
+      ]);
+    });
+
+    it("keeps a new Note of the forward with no Receipt line, also after the change limit is full", async () => {
+      const userId = 8921;
+      const ownerId = await ownerInWarsaw(userId);
+      const noteIds = await keptTasks(ownerId, 3);
+      const notesBefore = await countOf(ownerId, "notes");
+      scriptModel([
+        { callTools: noteIds.map(closeOf) },
+        {
+          callTool: captureNoteToolName,
+          input: {
+            text: forwardedInstruction,
+            message: 1,
+            openLoop: { kind: "task" },
+          },
+        },
+        { say: "Kept." },
+      ]);
+
+      await forwardThenSay(userId, "keep this");
+      await advanceWhile(waitForSends(1));
+
+      expect(await countOf(ownerId, "notes")).toBe(notesBefore + 1);
+      expect(sentTexts()).toEqual([
+        withDoneReceipt(
+          "Kept.",
+          'close of the Open Loop "Task 1"',
+          'close of the Open Loop "Task 2"',
+          'close of the Open Loop "Task 3"'
+        ),
       ]);
     });
 

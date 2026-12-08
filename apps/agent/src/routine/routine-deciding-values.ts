@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
 import {
+  noDecidingValues,
   targetArguments,
   textArgument,
   valueArgument,
@@ -10,7 +11,7 @@ import type {
   LabelledRecord,
 } from "../approval/deciding-values.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
-import type { ChangeRoutineCall } from "./change-routine-input.ts";
+import type { ChangeRoutineCall, RoutineOp } from "./change-routine-input.ts";
 import { checkedValuesOf } from "./owner-words.ts";
 import { routineRecordsOf } from "./routine-records.ts";
 import type { RoutineTarget } from "./routine-target.ts";
@@ -180,9 +181,43 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
 export const routineDecidingValues =
   (
     services: RoutineToolServices,
-    resolve: (input: ChangeRoutineCall) => Effect.Effect<RoutineTarget, unknown>
+    resolve: (
+      input: ChangeRoutineCall
+    ) => Effect.Effect<RoutineTarget, unknown>,
+    turnHasOwnerWords: boolean
   ) =>
   (input: ChangeRoutineCall) =>
-    resolve(input).pipe(
-      Effect.flatMap((target) => argumentsOfTarget(services, target))
-    );
+    input.op === "log" && !turnHasOwnerWords
+      ? noDecidingValues()
+      : resolve(input).pipe(
+          Effect.flatMap((target) => argumentsOfTarget(services, target))
+        );
+
+const opsThatNeedOnlyTheOwnerMessage: ReadonlySet<RoutineOp> = new Set([
+  "set_up",
+  "change",
+  "pause",
+  "hold",
+  "resume",
+  "coaching",
+]);
+
+const correctedValuesOf =
+  (services: RoutineToolServices) => (target: RoutineTarget) =>
+    target.op === "correct"
+      ? trackerArguments(services, target.entry.routineId, target.values)
+      : Effect.die(new Error("A correction resolved to another op"));
+
+export const routineValuesNeededOf =
+  (
+    services: RoutineToolServices,
+    resolve: (input: ChangeRoutineCall) => Effect.Effect<RoutineTarget, unknown>
+  ) =>
+  (input: ChangeRoutineCall) => {
+    if (opsThatNeedOnlyTheOwnerMessage.has(input.op)) {
+      return noDecidingValues();
+    }
+    return input.op === "correct"
+      ? resolve(input).pipe(Effect.flatMap(correctedValuesOf(services)))
+      : undefined;
+  };

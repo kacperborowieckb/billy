@@ -2,12 +2,15 @@ import { Schema } from "effect";
 import type { Effect } from "effect";
 
 import type { StandingInstructionOfInput } from "../approval/standing-instruction.ts";
+import type { InputOwnerValuesNeeded } from "../model-gateway/input-owner-words.ts";
 
 type InputHolds<Input> = ((input: Input) => boolean) | undefined;
 
 export interface RecordedWriteDeclarations<Input> {
   readonly undoable?: InputHolds<Input>;
-  readonly changesRoutine?: InputHolds<Input>;
+  readonly ownerValuesNeededOf?:
+    | InputOwnerValuesNeeded<Input>["of"]
+    | undefined;
   readonly storesStandingInstruction?:
     | StandingInstructionOfInput<Input>
     | undefined;
@@ -17,7 +20,6 @@ interface InputCheckDefinitions<
   Input,
 > extends RecordedWriteDeclarations<Input> {
   readonly inputSchema: Schema.Codec<Input, unknown>;
-  readonly marksItsWorkUntrusted?: InputHolds<Input>;
   readonly hasExternalEffectOf?:
     | ((input: Input) => Effect.Effect<boolean>)
     | undefined;
@@ -31,9 +33,8 @@ const inputCheckOf = <Input>(
 export const inputChecksOf = <Input>({
   inputSchema,
   undoable,
-  changesRoutine,
+  ownerValuesNeededOf,
   storesStandingInstruction,
-  marksItsWorkUntrusted,
   hasExternalEffectOf,
 }: InputCheckDefinitions<Input>) => ({
   ...(hasExternalEffectOf === undefined
@@ -47,9 +48,14 @@ export const inputChecksOf = <Input>({
   ...(undoable === undefined
     ? {}
     : { undoable: inputCheckOf(inputSchema, undoable) }),
-  ...(changesRoutine === undefined
+  ...(ownerValuesNeededOf === undefined
     ? {}
-    : { routineChange: inputCheckOf(inputSchema, changesRoutine) }),
+    : {
+        ownerValuesNeeded: {
+          isInput: Schema.is(inputSchema),
+          of: ownerValuesNeededOf,
+        },
+      }),
   ...(storesStandingInstruction === undefined
     ? {}
     : {
@@ -57,10 +63,5 @@ export const inputChecksOf = <Input>({
           isInput: Schema.is(inputSchema),
           of: storesStandingInstruction,
         },
-      }),
-  ...(marksItsWorkUntrusted === undefined
-    ? {}
-    : {
-        marksItsWorkUntrusted: inputCheckOf(inputSchema, marksItsWorkUntrusted),
       }),
 });

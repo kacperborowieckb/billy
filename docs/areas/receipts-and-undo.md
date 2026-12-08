@@ -46,7 +46,7 @@ Only the refusal limit names them, as `unconfirmed`.
 
 ### `done`: a change that ran
 
-- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable change that stores no Standing Instruction, is no Routine change, and has values that are not all from the Owner words ([approvals-and-trust.md](approvals-and-trust.md#value-source)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
+- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable change that stores no Standing Instruction, does not need the Owner words (a Routine change), and has values that are not all from the Owner words ([approvals-and-trust.md](approvals-and-trust.md#value-source)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
 - A change whose values are all from the Owner words gets no line. The reply of the model is sent, and the Owner already knows.
 - A call that changed nothing gets no item. Its output says so with `changed: false`, `alreadyKept: true`, `alreadySet: true`, or `alreadyClosed: true`. A successful call whose output says nothing about it counts as a change that ran.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".

@@ -32,7 +32,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - In a Turn that cannot propose, the gate denies a write with the reason of a `blocked` call. No draft and no review exist.
 - The gate reads the current Trust Level of the run. A write in the same model step as the first untrusted result is decided with the level from before that step ([0029](../decisions/archive/0029-untrusted-tool-results.md)). The draft comes after the step, so the Pending Approval stores `untrusted` and gets the review.
 - A Side Session makes no Server Question for a direct call. A tap can make one, because the Owner is present.
-- Local changes of a Side Session follow the gate rules of [approvals-and-trust.md](approvals-and-trust.md): an undoable local change runs with a Receipt item, and a code-written input such as a follow-up runs. A `Lasting` local change cannot run in a Side Session: in a Turn that can propose it becomes a Proposal. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
+- Local changes of a Side Session follow the gate rules of [approvals-and-trust.md](approvals-and-trust.md): an undoable local change runs with a Receipt item, and a follow-up runs with its Focus check. A `Lasting` local change cannot run in a Side Session: in a Turn that can propose it becomes a Proposal. The reason of a denied change tells the model that the Owner cannot undo it or that it stores a Standing Instruction, and that it can offer the change with `make_proposal`.
 
 ## make_proposal
 

@@ -2,6 +2,7 @@ import type { ToolApprovalStatus } from "ai";
 import { Effect, Option } from "effect";
 
 import { changesWithoutTap } from "../approval/call-class.ts";
+import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import {
   decisionAfterReview,
   focusNotStoredBecause,
@@ -148,16 +149,21 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskFocusReviewer" &&
   changesWithoutTap(tool, input);
 
-const ownerWordsDecisionOf = Effect.fnUntraced(function* ownerWordsDecisionOf(
+const ownerWordsDecisionOf = (
   tool: AgentTool,
   input: unknown,
-  ownerWords: Option.Option<string>
-) {
-  const found =
-    Option.isSome(ownerWords) &&
-    (yield* tool.valuesInOwnerWords(input, ownerWords.value));
-  return found ? runInOwnerWords : ({ _tag: "AskOwner" } as const);
-});
+  ownerWords: string
+) =>
+  (tool.ownerValuesNeededOf(input) ?? Effect.succeed([])).pipe(
+    Effect.map((needed) =>
+      tracedValueSourcesOf(needed, ownerWords).every(
+        ({ source }) => source === "OwnerWords"
+      )
+        ? runInOwnerWords
+        : ({ _tag: "AskOwner" } as const)
+    ),
+    Effect.orElseSucceed(() => ({ _tag: "AskOwner" }) as const)
+  );
 
 interface DecidedCall {
   readonly tool: AgentTool;
@@ -206,11 +212,7 @@ const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf({
     );
   }
   if (decision._tag === "CheckOwnerWords") {
-    return yield* ownerWordsDecisionOf(
-      tool,
-      call.input,
-      turnGate.trust.ownerWords()
-    );
+    return yield* ownerWordsDecisionOf(tool, call.input, decision.ownerWords);
   }
   if (decision._tag === "AskReviewer") {
     return decisionAfterReview(yield* callReview.verdictOf(call));
