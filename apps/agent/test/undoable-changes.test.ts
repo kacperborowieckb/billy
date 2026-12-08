@@ -164,9 +164,6 @@ const askedReview: ScriptedReview = {
   reason: "Not clear.",
 };
 
-const closes = (count: number) =>
-  Array.from({ length: count }, () => "change to an Open Loop");
-
 useFakeClock();
 
 beforeEach(() => {
@@ -221,11 +218,14 @@ describe(
           "I read it.",
           "",
           ...doneLines(
-            "change to an Open Loop",
-            "change to Quiet Hours",
-            "change to the message Budget"
+            'close of the Open Loop "Task 1"',
+            "change to Quiet Hours, 00:00-23:59",
+            "change to the message Budget, 0 messages a day"
           ),
-          ...notDoneLines("change to the Identity Preset", "new Schedule"),
+          ...notDoneLines(
+            "change to the Identity Preset, Cheeky",
+            "new Scheduled Task, Thu 09:00"
+          ),
           "And 1 more change, not listed here",
         ].join("\n"),
       ]);
@@ -335,7 +335,7 @@ describe(
 
         expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
         expect(sentTexts()).toEqual([
-          withDoneReceipt("Closed.", "change to an Open Loop"),
+          withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
         ]);
         expect(await countOf(ownerId, "pending_approvals")).toBe(0);
       }
@@ -353,7 +353,7 @@ describe(
 
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", "change to an Open Loop"),
+        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
       ]);
     });
 
@@ -375,7 +375,7 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", "change to an Open Loop"),
+        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
       ]);
     });
 
@@ -418,7 +418,7 @@ describe(
       );
       expect(fakeTelegram.reactions).toEqual([]);
       expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", "change to an Open Loop"),
+        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
       ]);
     });
 
@@ -471,7 +471,9 @@ describe(
       );
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
-      expect(sentTexts()[0]).toContain(notDoneLines("new Schedule").join("\n"));
+      expect(sentTexts()[0]).toContain(
+        notDoneLines("new Reminder, Thu 09:00").join("\n")
+      );
     });
 
     it("keeps a refused call in the count of the limit after a reset", async () => {
@@ -507,8 +509,8 @@ describe(
         [
           "One is closed.",
           "",
-          ...doneLines(...closes(1)),
-          ...notDoneLines(...closes(1)),
+          ...doneLines('close of the Open Loop "Task 1"'),
+          ...notDoneLines('close of the Open Loop "Task 2"'),
         ].join("\n"),
       ]);
     });

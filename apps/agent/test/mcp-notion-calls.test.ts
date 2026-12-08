@@ -83,7 +83,7 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
           withReceipt(
             "I could not change the page.",
-            "change in a connected service"
+            "1 change in a connected service"
           )
         )
       );

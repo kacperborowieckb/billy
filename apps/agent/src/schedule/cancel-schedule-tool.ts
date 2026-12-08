@@ -15,6 +15,7 @@ import {
   storedActionOf,
 } from "./schedule-presentation.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
+import { scheduleTargetText } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -78,7 +79,23 @@ export const cancelScheduleTool = (
       name: cancelScheduleToolName,
       riskClass: "change",
       resolve: ({ scheduleId }) =>
-        activeScheduleOf(schedules, scheduleId, scheduleNotCancelledMessage),
+        Effect.all({
+          schedule: activeScheduleOf(
+            schedules,
+            scheduleId,
+            scheduleNotCancelledMessage
+          ),
+          timeZone: ownerTimeZone,
+        }),
+      targetLabel: ({ schedule, timeZone }) => ({
+        notRun: `cancel of ${scheduleTargetText({
+          action: schedule.action,
+          dueAt: schedule.nextDueAt,
+          timeZone:
+            schedule.repeat?.timeZone ??
+            Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0)),
+        })}`,
+      }),
       change: changing("change to a Schedule"),
       undoable: () => true,
       recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],
@@ -87,14 +104,15 @@ export const cancelScheduleTool = (
         isMiss: isNoActiveScheduleMessage,
       },
       doneItemOf,
-      approvalSummary: (schedule) => `Cancel ${storedScheduleText(schedule)}`,
-      targetState: scheduleTargetState,
+      approvalSummary: ({ schedule }) =>
+        `Cancel ${storedScheduleText(schedule)}`,
+      targetState: ({ schedule }) => scheduleTargetState(schedule),
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",
       inputSchema: CancelScheduleInput,
       failureMessage: scheduleNotCancelledMessage,
       work: Effect.fnUntraced(function* cancelActiveEffect(
-        { scheduleId },
+        { schedule: { scheduleId } },
         { toolCallId }
       ) {
         const result = yield* schedules.cancel({ scheduleId, eventId });

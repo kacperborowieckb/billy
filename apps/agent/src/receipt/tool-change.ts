@@ -60,6 +60,7 @@ export interface SavedItem {
   readonly ownerLine: string;
   readonly savedAs: string;
   readonly listedAs?: string;
+  readonly addsTarget?: true;
 }
 
 export interface DoneItem {

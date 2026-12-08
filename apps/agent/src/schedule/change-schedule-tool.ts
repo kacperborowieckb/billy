@@ -24,6 +24,7 @@ import {
   scheduleDueText,
   storedScheduleText,
 } from "./schedule-summary.ts";
+import { scheduleTargetText } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -145,6 +146,36 @@ export const changeScheduleTool = (
       storesStandingInstruction: ({ action }) => action?._tag === "RunPrompt",
       resolve: resolveChange(services),
       targetState: ({ schedule }) => scheduleTargetState(schedule),
+      targetLabel: ({ schedule, action, due, timeZone }) => {
+        const labelOf = (
+          shown: typeof schedule.action,
+          dueAt: DateTime.Utc,
+          repeatZone: DateTime.TimeZone | undefined
+        ) =>
+          `change to ${scheduleTargetText({
+            action: shown,
+            dueAt,
+            timeZone: repeatZone ?? timeZone,
+          })}`;
+        return {
+          ran: labelOf(
+            action ?? schedule.action,
+            Option.match(due, {
+              onNone: () => schedule.nextDueAt,
+              onSome: ({ dueAt }) => dueAt,
+            }),
+            Option.match(due, {
+              onNone: () => schedule.repeat?.timeZone,
+              onSome: ({ repeat: next }) => next?.timeZone,
+            })
+          ),
+          notRun: labelOf(
+            schedule.action,
+            schedule.nextDueAt,
+            schedule.repeat?.timeZone
+          ),
+        };
+      },
       approvalSummary: ({ schedule, action, dueText }) => {
         const changes = [
           ...(action === undefined ? [] : [`to ${scheduleActionText(action)}`]),

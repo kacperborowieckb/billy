@@ -60,6 +60,16 @@ export const turnStoredInputs = sqliteTable(
   (table) => [primaryKey({ columns: [table.eventId, table.toolCallId] })]
 );
 
+export const turnTargetLabels = sqliteTable(
+  "turn_target_labels",
+  {
+    eventId: text("event_id").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+    label: text("label").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.toolCallId] })]
+);
+
 export const writeBackMarkers = sqliteTable(
   "write_back_markers",
   {

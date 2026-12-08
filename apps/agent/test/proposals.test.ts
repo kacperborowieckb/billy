@@ -31,7 +31,6 @@ import {
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
 import type { ProposalRow } from "./mcp-approval-flow.ts";
-import { withReceipt } from "./receipt-lines.ts";
 
 const taskPrompt = "Tidy up my pages";
 
@@ -320,7 +319,7 @@ describe(
         expect(await approvalsOf(ownerId)).toEqual([]);
         expect(fakeMcpServer.calls).toEqual(searchedOnly);
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-          withReceipt("I did not do it.", "change in a connected service")
+          "I did not do it.\n\nNot done: change in Test server"
         );
       }
     );

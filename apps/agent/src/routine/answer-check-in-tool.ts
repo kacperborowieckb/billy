@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { periodText } from "./routine-period.ts";
 import { answerCheckInToolName } from "./routine-tool-names.ts";
@@ -50,6 +51,9 @@ export const answerCheckInTool = ({
     change: changing("check-in answer"),
     resolve: (input: CheckInAnswerCall) => Effect.succeed(input),
     approvalSummary: checkInLineOf,
+    targetLabel: ({ routineName, period }) => ({
+      ran: `check-in answer for ${targetTitle(routineName)}, ${periodText(period)}`,
+    }),
     description: "Log the answer of a tapped check-in button.",
     inputSchema: CheckInAnswerInput,
     failureMessage: checkInNotLoggedMessage,

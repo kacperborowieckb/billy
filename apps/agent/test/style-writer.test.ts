@@ -65,7 +65,8 @@ import {
 
 const limit = defaultBehaviorConfig.maxLearnedStyleRules;
 const dailyRuns = defaultBehaviorConfig.styleWriterMaxRunsPerDay;
-const notSavedReceipt = (text: string) => withReceipt(text, "save of a habit");
+const notSavedReceipt = (text: string) =>
+  withReceipt(text, "1 save of a habit");
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));

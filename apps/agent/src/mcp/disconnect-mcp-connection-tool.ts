@@ -6,6 +6,7 @@ import {
   recordedTool,
   unconfirmedToolMessage,
 } from "../personal-agent/recorded-tool.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpRevocation } from "./mcp-hub-contract.ts";
@@ -76,6 +77,7 @@ export const disconnectMcpConnectionTool = (
         return entry;
       }),
       approvalSummary: (entry) => `Disconnect ${entry.displayName}`,
+      targetLabel: (entry) => sameTarget(`disconnect of ${entry.displayName}`),
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage:

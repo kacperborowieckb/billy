@@ -185,9 +185,11 @@ describe(
 
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
       expect(sentTexts().at(-1)).toBe(
-        ["I could not undo it.", "", ...notDoneLines("undo of a change")].join(
-          "\n"
-        )
+        [
+          "I could not undo it.",
+          "",
+          ...notDoneLines("1 undo of a change"),
+        ].join("\n")
       );
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
     });
@@ -215,7 +217,7 @@ describe(
 
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
       expect(sentTexts().at(-1)).toBe(
-        ["Could not.", "", ...notDoneLines("undo of a change")].join("\n")
+        ["Could not.", "", ...notDoneLines("1 undo of a change")].join("\n")
       );
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
     });
@@ -229,7 +231,7 @@ describe(
 
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
       expect(sentTexts().at(-1)).toBe(
-        "Opened again.\n\nUndone: Open Loop opened again"
+        'Opened again.\n\nUndone: Open Loop opened again: "Task 1"'
       );
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
     });
@@ -257,7 +259,7 @@ describe(
 
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(1);
       expect(sentTexts().at(-1)).toBe(
-        "Opened again.\n\nUndone: Open Loop opened again"
+        'Opened again.\n\nUndone: Open Loop opened again: "Task 1"'
       );
     });
   }

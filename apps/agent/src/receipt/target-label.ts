@@ -1,0 +1,29 @@
+import type { Effect } from "effect";
+
+import { quoted, shortenedTo } from "../approval/approval-summary.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
+import { quotedInLine } from "./quoted-in-line.ts";
+
+export interface TargetLabel {
+  readonly ran?: string;
+  readonly notRun?: string;
+}
+
+export type TargetLabelOf = (
+  input: unknown
+) => Effect.Effect<TargetLabel | undefined>;
+
+const maxTitleLength = 60;
+
+export const targetTitle = (text: string) => {
+  const [firstLine = ""] = unmarkUntrustedContent(text).trim().split("\n");
+  return quoted(shortenedTo(maxTitleLength, quotedInLine(firstLine)));
+};
+
+export const targetTitles = (texts: readonly string[]) =>
+  texts.map(targetTitle).join(", ");
+
+export const sameTarget = (label: string): TargetLabel => ({
+  ran: label,
+  notRun: label,
+});

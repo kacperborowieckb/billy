@@ -6,6 +6,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { OwnerPreferences } from "./owner-preferences.ts";
 import {
@@ -82,6 +83,12 @@ export const proactiveMessageBudgetTool = (
       },
       undoable: ({ sends }) => sends !== undefined,
       resolve: requestedBudget,
+      targetLabel: (request) =>
+        request._tag === "Read"
+          ? {}
+          : sameTarget(
+              `change to the message Budget, ${countOf(request.sends, "message", "messages")} a day`
+            ),
       approvalSummary: (request) =>
         request._tag === "Read"
           ? "Show the Budget of Proactive Messages"

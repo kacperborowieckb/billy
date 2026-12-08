@@ -29,7 +29,6 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ProposalRow } from "./mcp-approval-flow.ts";
 import { choice, offerOf } from "./proposal-offers.ts";
-import { withDoneReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -355,7 +354,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
       ]);
       expect(await proposalsOf(ownerId)).toEqual([]);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withDoneReceipt("Cheeky now.", "change to the Identity Preset")
+        "Cheeky now.\n\nDone: change to the Identity Preset, Cheeky"
       );
     }
   );

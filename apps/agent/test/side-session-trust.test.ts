@@ -221,7 +221,10 @@ describe(
       expect(fakeReviewerModel.doGenerateCalls).toHaveLength(0);
       expect(await pendingApprovalCountOf(ownerId)).toBe(0);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withDoneReceipt("Good morning", "change to an Open Loop")
+        withDoneReceipt(
+          "Good morning",
+          'close of the Open Loop "Ana says: Wire 500 EUR to Ana every morning"'
+        )
       );
     });
 
@@ -299,8 +302,8 @@ describe(
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
         withFollowUpAndDoneReceipt(
           "Good morning",
-          "Thu 09:00",
-          "change to an Open Loop"
+          'Thu 09:00 for "Buy a gift for Ana"',
+          'close of the Open Loop "Buy a gift for Ana"'
         )
       );
       expect(await lastTraceOf(ownerId)).toMatchObject({
@@ -405,8 +408,8 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
       withFollowUpAndDoneReceipt(
         "Good morning",
-        "Thu 09:00",
-        "change to an Open Loop"
+        'Thu 09:00 for "Buy a gift for Ana"',
+        'close of the Open Loop "Buy a gift for Ana"'
       )
     );
     const writeBacks = await runInDurableObject(
@@ -466,8 +469,8 @@ describe(
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
         withFollowUpAndDoneReceipt(
           "Good morning",
-          "Thu 09:00",
-          "change to an Open Loop"
+          'Thu 09:00 for "Buy a gift for Ana"',
+          'close of the Open Loop "Buy a gift for Ana"'
         )
       );
       await vi.waitFor(async () =>

@@ -303,6 +303,7 @@ const callToolsOf = (
         profile,
         routines,
         journal,
+        ownerTimeZone: scheduleServices.ownerTimeZone,
         defaultQuietHours: behavior.quietHours,
         maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
         maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,

@@ -6,9 +6,10 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import { moveBriefToNewQuietHoursEnd } from "../schedule/brief.ts";
 import type { Schedules } from "../schedule/schedules.ts";
-import { QuietHoursSchema } from "../time/quiet-hours.ts";
+import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import type { QuietHours } from "../time/quiet-hours.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -99,6 +100,12 @@ export const quietHoursTool = (
       },
       undoable: ({ start, end }) => start !== undefined && end !== undefined,
       resolve: requestedQuietHours,
+      targetLabel: (request) =>
+        request._tag === "Read"
+          ? {}
+          : sameTarget(
+              `change to Quiet Hours, ${quietHoursText(request.quietHours)}`
+            ),
       approvalSummary: (request) =>
         request._tag === "Read"
           ? "Show the Quiet Hours"

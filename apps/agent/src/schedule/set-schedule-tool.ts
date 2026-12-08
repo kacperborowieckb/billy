@@ -9,6 +9,7 @@ import {
 } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { targetTitles } from "../receipt/target-label.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
 import { localDueTimeFormat } from "../time/local-due-time.ts";
@@ -22,7 +23,12 @@ import {
   requireRoomForAgentSchedule,
   requireRoomForScheduledTask,
 } from "./schedule-room.ts";
-import { scheduleActionText, scheduleDueText } from "./schedule-summary.ts";
+import {
+  scheduleActionText,
+  scheduleDueText,
+  scheduleKindOf,
+} from "./schedule-summary.ts";
+import { scheduleTargetText } from "./schedule-target-label.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import { isStillSetAs } from "./schedule.ts";
 import {
@@ -76,6 +82,7 @@ const savedItemsOf = (output: unknown): readonly SavedItem[] =>
       {
         ownerLine: `Follow-up set: ${shortDue}`,
         savedAs: `follow-up Schedule ${scheduleId}`,
+        addsTarget: true,
       },
     ],
   });
@@ -216,6 +223,28 @@ export const setScheduleTool = (
       change: changing("new Schedule"),
       riskClass: "change",
       resolve: resolveSet(services, eventId),
+      targetLabel: ({
+        action,
+        setBy,
+        knownNotes,
+        openLoopIds,
+        due,
+        timeZone,
+      }) => {
+        if (setBy === "agent") {
+          const loops = targetTitles(
+            knownNotes
+              .filter(({ noteId }) => openLoopIds.includes(noteId))
+              .map(({ text }) => text)
+          );
+          return { ran: `for ${loops}`, notRun: `new follow-up for ${loops}` };
+        }
+        const zone = due.repeat?.timeZone ?? timeZone;
+        return {
+          ran: scheduleTargetText({ action, dueAt: due.dueAt, timeZone: zone }),
+          notRun: `new ${scheduleKindOf(action)}, ${shortLocalTimeOf(due.dueAt, zone)}`,
+        };
+      },
       approvalSummary: ({ action, dueText }) =>
         `Set ${scheduleActionText(action)}, ${dueText}`,
       actionSummary: ({

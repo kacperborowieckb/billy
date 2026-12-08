@@ -209,7 +209,7 @@ describe(
       await forwardedThenSay(userId, ownerId, "keep the forward");
 
       expect(sentTexts()).toEqual([
-        ["Could not keep it.", "", ...notDoneLines("new Note")].join("\n"),
+        ["Could not keep it.", "", ...notDoneLines("1 new Note")].join("\n"),
       ]);
       expect(await countOf(ownerId, "notes")).toBe(0);
     });
@@ -252,7 +252,9 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
     await say(userId, ownerId, "undo that");
 
-    expect(sentTexts().at(-1)).toBe("Back.\n\nUndone: Reminder put back");
+    expect(sentTexts().at(-1)).toBe(
+      'Back.\n\nUndone: Reminder put back: Reminder "Seeded reminder", Thu 09:00'
+    );
     expect(
       await rowsOf<{ text: string; state: string }>(
         ownerId,

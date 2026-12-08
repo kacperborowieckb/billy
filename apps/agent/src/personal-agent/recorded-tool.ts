@@ -21,6 +21,7 @@ import type {
   ToolCall,
 } from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
+import type { TargetLabel } from "../receipt/target-label.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
   ChangeResult,
@@ -34,6 +35,7 @@ import type { Redactor } from "../tracing/redactor.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
 import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
 import type { RecordedOwnerWords } from "./recorded-owner-words.ts";
+import { recordedWorkOf, targetLabelReportOf } from "./recorded-work.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
@@ -60,6 +62,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly approvalSummary?: undefined;
       readonly actionSummary?: undefined;
       readonly targetState?: undefined;
+      readonly targetLabel?: undefined;
       readonly change?: undefined;
       readonly work: (
         input: Input,
@@ -73,6 +76,7 @@ export type RecordedToolApproval<Input, Output, Failure, Target> =
       readonly approvalSummary: (target: Target) => string;
       readonly actionSummary?: (target: Target) => string;
       readonly targetState?: (target: Target) => JSONValue | undefined;
+      readonly targetLabel?: (target: Target) => TargetLabel;
       readonly change: DeclaredChange<Input>;
       readonly work: (
         target: Target,
@@ -214,22 +218,6 @@ const approvalOf = <
   };
 };
 
-const workOf = <
-  Input extends JSONValue,
-  Output extends JSONValue,
-  Failure,
-  Target,
->(
-  definition: RecordedToolDefinition<Input, Output, Failure, Target>,
-  input: Input,
-  call: WorkCall
-) =>
-  definition.resolve === undefined
-    ? definition.work(input, call)
-    : definition
-        .resolve(input)
-        .pipe(Effect.flatMap((target) => definition.work(target, call)));
-
 const shownLineDefinitionsOf = <Input extends JSONValue>({
   inputSchema,
   ownerSummaryOf,
@@ -294,6 +282,7 @@ export const recordedTool = <
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
     ...fixTargetReportOf(definition),
+    ...targetLabelReportOf(definition),
     ...(definition.recordsOf === undefined
       ? {}
       : {
@@ -376,7 +365,16 @@ export const recordedTool = <
         return yield* progress
           .recordingToolCall(
             call,
-            workOf(definition, input, { ...workCall, toolCallId }),
+            recordedWorkOf(definition, input, {
+              ...workCall,
+              toolCallId,
+              keepTargetLabel: (label) =>
+                progress.keepTargetLabel(
+                  eventId,
+                  toolCallId,
+                  redactor.redact(label)
+                ),
+            }),
             {
               runsOutsideTransaction: definition.hasExternalEffect === true,
             }

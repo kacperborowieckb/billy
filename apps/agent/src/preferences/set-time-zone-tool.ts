@@ -4,6 +4,7 @@ import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { ensureBrief } from "../schedule/brief.ts";
 import type { Schedules } from "../schedule/schedules.ts";
@@ -74,6 +75,8 @@ export const setTimeZoneTool = (
       riskClass: "change",
       change: changing("change to the time zone"),
       resolve: ({ timeZone }) => requestedTimeZone(timeZone),
+      targetLabel: (zone) =>
+        sameTarget(`change to the time zone, ${DateTime.zoneToString(zone)}`),
       approvalSummary: (zone) =>
         `Set the time zone to ${DateTime.zoneToString(zone)}`,
       description:

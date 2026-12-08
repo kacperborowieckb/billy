@@ -31,7 +31,7 @@ A change did not run when its recorded result says so:
 - A Side Session got a Server Question that it cannot ask.
 - The style writer saved nothing (result `not_saved`). The line is "Not done: 1 save of a habit" ([identity-and-voice.md](identity-and-voice.md)).
 
-The line is "Not done: 1 <words of the tool>". The case holds in every run.
+The line is "Not done: <target>", or "Not done: 1 <words of the tool>" when the call has no target ([Targets](#targets)). The case holds in every run.
 
 ### No `not_done` item when code cannot know
 
@@ -46,7 +46,7 @@ Only the refusal limit names them, as `unconfirmed`.
 
 ### `done`: a change that ran
 
-- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable local change that ran with no `allow` of Auto-review ([approvals-and-trust.md](approvals-and-trust.md)). The line is "Done: 1 <words of the tool>", for example "Done: 1 change to Quiet Hours".
+- Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable local change that ran with no `allow` of Auto-review ([approvals-and-trust.md](approvals-and-trust.md)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
 - A change that the Owner asked for and that ran gets no line. The reply of the model is sent, and the Owner already knows.
 - A call that changed nothing gets no item. Its output says so with `changed: false`, `alreadyKept: true`, `alreadySet: true`, or `alreadyClosed: true`. A successful call whose output says nothing about it counts as a change that ran.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
@@ -59,11 +59,11 @@ A `saved` item holds in every run:
 - A habit line for a change of a Learned Style Rule that the style writer saved. Its forms and the changes that get one are in [identity-and-voice.md](identity-and-voice.md).
 - A Routine that Billy set up, because Billy chose details that the Owner did not state, such as the check-in time: "Routine set: <name>, check-in daily <HH:mm>". A repeated call that changed nothing gives no item ([routines.md](routines.md)).
 - A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
-- A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time>", for example "Follow-up set: Thu 09:00". A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time> for <titles of the Open Loops>", for example 'Follow-up set: Thu 09:00 for "Call the insurer"'. A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 
 ### `undone`: a successful undo
 
-A successful undo gives one `undone` item, for example "Undone: Schedule cancelled". It is always in the Receipt of its Turn, as a `saved` item is.
+A successful undo gives one `undone` item, for example 'Undone: Schedule cancelled: Reminder "Pay Ana", Thu 09:00'. It is always in the Receipt of its Turn, as a `saved` item is.
 
 ### No item
 
@@ -100,12 +100,25 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 - A tool that creates something new has no target before it exists. A failed `capture_note` call is fixed by any later successful `capture_note` call of the same run, whatever its text.
 - A failed call with no later success keeps its item.
 
+## Targets
+
+A line names its target: the record that the call changes, not only the kind of change.
+
+- Each tool gives the label of its target from its resolve step. Each undoable tool gives one, and a test fails for an undoable tool with none.
+- Examples: `Reminder "Call the insurer", Thu 18:00`, `change to Note "Groceries"`, `close of the Open Loop "Renew the passport"`, `change to Quiet Hours, 23:00-07:00`, `change to Routine "Reading"`, `change in Notion`.
+- A label quotes only text of a stored record: the first line, at most 60 characters. A call that did not run never quotes the new text that the model gave. So the line of a new record that was not made names only its kind and time, for example "Not done: new Reminder, Thu 09:00", and "Not done: 1 new Note".
+- The text of a new record that was made is stored text, so its line quotes it, also when the model wrote the words and also in an `untrusted` run. The Owner must see what was stored.
+- A label never holds the prompt of a Scheduled Task, an argument of a call of a connected service, or a name from a server. A call of a connected service names only the service from the MCP Catalog.
+- A label is for the Owner only. The `receipt` row, the Write-back, and the list of changes that can be undone hold no label.
+- For a call that ran, code stores the label before the change, in the same transaction (table `turn_target_labels`). For a call that did not run or is not confirmed, code resolves the input again when it makes the Receipt.
+- When code cannot resolve the target, for example an unknown id or a refused limit, the line names the kind: "1 <words of the tool>".
+
 ## Form
 
 - One line for each item. The lines are in English, like the Approval lines.
-- The forms are "Done: 1 <words>", "Not confirmed: 1 <words>", and "Not done: 1 <words>", or the own line of a tool: a `saved` line, an `undone` line, or the cancel line of a Schedule.
-- A line names the kind of change with words of code. It never holds a reason of the reviewer.
-- A line holds no text of an input, with these exceptions: the cancel line quotes the stored text of the Reminder, and a habit line holds the text of the Learned Style Rule.
+- The forms are "Done: <target>", "Not confirmed: <target>", and "Not done: <target>" (with "1 <words>" in place of a target that code does not know), or the own line of a tool: a `saved` line, an `undone` line, or the cancel line of a Schedule.
+- A line holds words of code and the label of its target. It never holds a reason of the reviewer or text of a reply of the model.
+- A habit line holds the text of the Learned Style Rule.
 - Code removes end punctuation and spaces (`.,;:!?`) from a text that it quotes in the middle of a line. So "Reminder cancelled: Call the dentist, Thu 10:00" has no "dentist.,".
 - Order: the `saved` lines, then the `undone` lines, then `done`, then `unconfirmed`, then `not_done`. In each group, the lines are in the order of the calls.
 - At most `maxReceiptItems` (5) lines. Then one line: "And <n> more change(s), not listed here".
@@ -130,7 +143,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the Receipt. The Receipt names at most `maxReceiptItems` (5) changes that the Turn made or tried, and gives only a count for the others, so the fixed line hides no change: each one is named or counted.
 
 - A change that ran gets a `done` item. This includes a change that the Owner asked for and a change of an earlier step that ran with no review.
-- A change that code cannot confirm gets an `unconfirmed` item: "Not confirmed: 1 <words>". It can have run, so no line hides it, and the line claims nothing that code cannot prove.
+- A change that code cannot confirm gets an `unconfirmed` item: "Not confirmed: <target>". It can have run, so no line hides it, and the line claims nothing that code cannot prove.
 - A change that did not run gets its `not_done` item.
 - A successful call that changed nothing gets no item.
 - The `saved` and `undone` items stay.
@@ -196,8 +209,8 @@ The Owner undoes a change in words, for example "undo that". The model only find
 - When code keeps the Receipt of a Turn, it marks as listed the inverses of the changes that the finished steps hold, and it unmarks the other inverses of that Turn. It keeps the listing in the same transaction.
 - A change that the steps hold is a `done` or `saved` change of any scope. The scope of the Receipt decides only which lines the Owner gets, not which changes can be undone.
 - So a change that ran with no review (an Owner message Turn, or an `allow` of Auto-review) has no Receipt line, but it is undoable in words like a change with a line. An Owner expects "undo that" to work right after any change, also one that they asked for.
-- The listed line is the line of the `done` item that the change would get, for example "Done: 1 change to Quiet Hours". The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
-- The listed line of a `saved` change is its `saved` line. Code joins the lines of one `learn_style` call with "; ".
+- The listed line names only the kind of the change, for example "Done: 1 change to Quiet Hours", and no label. The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
+- The listed line of a `saved` change is its `saved` line without the label. Code joins the lines of one `learn_style` call with "; ".
 - The item id is `u` and the counter, for example `u12`.
 
 ### The Turn Context Block
@@ -285,7 +298,7 @@ Rules of the field:
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of unasked changes, so the "Done" lines of the undoable local changes with no `allow` stay, but a change that the Owner asked for gets no "Done" line.
 - A refused call of an answer that a reset or a Restart drops gets no line. It stays in the count of unasked changes, so the limit can stop a later change while the message does not name those refused calls.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
-- A "Done" line names only the kind of change, not its target, except the cancel line of a Schedule.
+- A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - Code writes an inverse right after the change, in a separate write. A reset between the two writes keeps the change and loses its inverse, so the item is refused as unknown. The undo and its mark of the item are also two writes.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.

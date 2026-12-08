@@ -11,6 +11,7 @@ import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { ProactiveMessages } from "./proactive-messages.ts";
 import { normalizeKind } from "./proactive-mutes.ts";
@@ -188,6 +189,29 @@ export const muteProactiveMessageTool = (
     return `${verb} ${named.join(", ")}`;
   };
 
+  const muteTargetLabelOf = (request: MuteRequest) => {
+    if (request._tag === "List") {
+      return {};
+    }
+    const verb =
+      request.action === "mute" ? "Mute of" : "removal of the Mute of";
+    const loops = request.openLoops.map(({ text }) => targetTitle(text));
+    const labelOf = (kinds: readonly string[]) =>
+      `${verb} ${[...loops, ...kinds].join(", ")}`;
+    const storedKinds = request.targets.kinds.map(
+      (kind) => `all Open Loops of kind ${targetTitle(kind)}`
+    );
+    const kindsFromNotes = request.kindSources.length > 0;
+    return {
+      ran: labelOf(storedKinds),
+      notRun: labelOf(
+        kindsFromNotes || storedKinds.length === 0
+          ? storedKinds
+          : ["a kind of Open Loop"]
+      ),
+    };
+  };
+
   const resolveMute = (input: typeof MuteInput.Type) =>
     resolveMuteTargets(input).pipe(
       Effect.mapError((failure) =>
@@ -203,6 +227,7 @@ export const muteProactiveMessageTool = (
       name: muteProactiveMessageToolName,
       riskClass: "change",
       resolve: resolveMute,
+      targetLabel: muteTargetLabelOf,
       approvalSummary: (request) =>
         muteLineOf(request, ({ targets }) => targets.kinds.map(allOfKindText)),
       actionSummary: (request) =>

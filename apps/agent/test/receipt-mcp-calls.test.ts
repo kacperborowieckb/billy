@@ -80,7 +80,7 @@ describe(
         [
           "Could not rename it.",
           "",
-          ...notDoneLines("change in a connected service"),
+          ...notDoneLines("1 change in a connected service"),
         ].join("\n")
       );
       expect(fakeMcpServer.calls).toEqual([]);

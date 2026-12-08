@@ -238,8 +238,8 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       [
         "Here is what I did.",
         "",
-        ...doneLines("new Schedule"),
-        ...notDoneLines("change to the Profile", "change to a Note"),
+        ...doneLines('Reminder "Pay Ana", Thu 09:00'),
+        ...notDoneLines("1 change to the Profile", "1 change to a Note"),
       ].join("\n")
     );
     expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
@@ -296,7 +296,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       [
         withReceipt(
           "None of these closed.",
-          ...Array.from({ length: limit }, () => "change to an Open Loop")
+          ...Array.from({ length: limit }, () => "1 change to an Open Loop")
         ),
         "And 2 more changes, not listed here",
       ].join("\n"),
@@ -337,7 +337,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
       expect(JSON.stringify(lastPrompt())).toContain(refusal);
       expect(fakeTelegram.reactions).toEqual([]);
-      expect(sentTexts()).toEqual(notDoneLines("change to an Open Loop"));
+      expect(sentTexts()).toEqual(notDoneLines("1 change to an Open Loop"));
       expect(await lastRowOf(ownerId)).toMatchObject({ kind: "receipt" });
       expect(await rowsOfKind(ownerId, "reply")).toEqual([]);
     }
@@ -357,7 +357,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
     expect(sentTexts()[0]).toContain(honestFailureText);
     expect(sentTexts()[0]).toContain(
-      `\n\n${notDoneLines("change to an Open Loop").join("\n")}`
+      `\n\n${notDoneLines("1 change to an Open Loop").join("\n")}`
     );
     expect(await lastRowOf(ownerId)).toMatchObject({ kind: "receipt" });
     expect(receiptPoints()).toHaveLength(1);
@@ -381,7 +381,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await idleInbox(ownerId);
 
     expect(sentTexts()).toEqual([
-      withReceipt("It stays open.", "change to an Open Loop"),
+      withReceipt("It stays open.", "1 change to an Open Loop"),
     ]);
     expect(await rowsOfKind(ownerId, "receipt")).toHaveLength(1);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
@@ -421,7 +421,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await idleInbox(ownerId);
 
     expect(sentTexts()).toEqual([
-      withReceipt("It stays open.", "change to an Open Loop"),
+      withReceipt("It stays open.", "1 change to an Open Loop"),
     ]);
     const rows = await conversationOf(ownerId);
     expect(rows.slice(-2)).toMatchObject([
@@ -441,9 +441,13 @@ const refusedModelText = "All of it is done.";
 const stoppedRunLines = [
   reviewStoppedNotice,
   "",
-  "Done: 1 new Schedule",
-  "Done: 1 change to an Open Loop",
-  ...notDoneLines("new Schedule", "new Schedule", "new Schedule"),
+  'Done: Reminder "Pay Ana", Thu 09:00',
+  'Done: close of the Open Loop "Seeded task"',
+  ...notDoneLines(
+    "new Scheduled Task, Thu 09:00",
+    "new Scheduled Task, Thu 09:00",
+    "new Scheduled Task, Thu 09:00"
+  ),
 ].join("\n");
 
 const stoppedRunRows = [

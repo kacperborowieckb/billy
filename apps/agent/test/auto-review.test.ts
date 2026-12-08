@@ -383,7 +383,7 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       refusedByReviewReason("You did not ask for it.")
     );
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt("I did not set it.", "new Schedule")
+      withReceipt("I did not set it.", "new Scheduled Task, Thu 09:00")
     );
   });
 
@@ -408,10 +408,10 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "new Schedule",
-        "new Schedule",
-        "new Schedule",
-        "new Schedule"
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00"
       )
     );
     expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
@@ -442,11 +442,11 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "new Schedule",
-        "new Schedule",
-        "new Schedule",
-        "new Schedule",
-        "new Note"
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "1 new Note"
       )
     );
     expect(await scheduleTextsOf(ownerId)).toEqual([]);
@@ -473,9 +473,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
       expect(fakeTelegram.sent[0]?.body.text).toBe(
         withReceipt(
           reviewStoppedNotice,
-          "new Schedule",
-          "new Schedule",
-          "new Schedule"
+          "new Scheduled Task, Thu 09:00",
+          "new Scheduled Task, Thu 09:00",
+          "new Scheduled Task, Thu 09:00"
         )
       );
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
@@ -512,9 +512,9 @@ describe("Auto-review of a change call in an untrusted Turn", () => {
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt(
         reviewStoppedNotice,
-        "new Schedule",
-        "new Schedule",
-        "new Schedule"
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00",
+        "new Scheduled Task, Thu 09:00"
       )
     );
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
