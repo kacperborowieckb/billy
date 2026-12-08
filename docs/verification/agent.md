@@ -57,6 +57,17 @@
    - For a `ScheduleFired` Event of a `SendText` Schedule the Turn makes no model call.
    - It sends the saved Reminder text to the Owner Channel Conversation through the same `ReplyPlanned`, `SendStarted`, and `ReplySent` or `ReplyFailed` steps, marks a one-time Schedule `done` only after a confirmed send (a repeating Schedule stays `active` and gets its next due instant, see the repeating Reminders entry), writes one Trace with the result `reminder_delivered` or `reminder_delivery_failed`, and writes one Operator metric of the kind `reminder`.
 
+## Files
+
+File intake is decided in [decision 0106](../decisions/0106-file-intake.md) and not built. Each ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
+
+- Trust: with a recorded extractor and a recorded model, an extract that holds an instruction makes the run `untrusted`, each change waits for a tap, and no Routine entry is `confirmed`. A forwarded voice message is `untrusted`.
+- Forget: with a fake R2 that fails the first delete, the step stays open in `forget_runs`, the Tombstone lists it, and the alarm ends it.
+- Storage manifest: the test fails for an R2 binding or prefix with no entry.
+- Limits and cost: table tests for size, pages, and duration, and a test at the Owner Cost Limit.
+- Channels: Telegram update parsing for `photo`, `document`, `voice`, `audio`, and `caption`, and the Channel contract suite for the app upload.
+- Control CLI proof: send a PDF and a voice message, then ask about the PDF later.
+
 ## Storage manifest
 
 - `test/storage-manifest.test.ts` connects an Owner, then reads the tables of the migrated Personal Agent, the MCP Hub, and the Directory, the keys of both Durable Objects, and the bindings of `wrangler.jsonc`. It fails for a store with no entry in `storageManifest` and for an entry with no store.

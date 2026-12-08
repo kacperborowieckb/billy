@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 5: no reviewer checks a Focus, and code keeps a Focus only when the Owner words hold it. It also changes the consequence that each `Lasting` call costs one review: an undo in words, a call with the Owner tap `BeforeEveryRun`, and a call that the source rule asks for get no card review.
 
+Partly superseded: [0106](0106-file-intake.md) supersedes in part decision 1: the gate also reads whether the run got `untrusted` File text. It is true in code only when #658 is built.
+
 Date: 2026-12-08
 
 Issue [#690](https://github.com/kacperborowieckb/billy/issues/690), spec [#667](https://github.com/kacperborowieckb/billy/issues/667). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md). Terms follow [CONTEXT.md](../../CONTEXT.md).

@@ -12,6 +12,8 @@ The work is iOS only. The tickets under #578 build it in steps. Until a step is 
 
 [0097](0097-answer-a-card-in-any-channel.md) supersedes the rule that an Approval press is valid only in the Channel that showed the Approval message. All other rules of this record stay in force.
 
+[0106](0106-file-intake.md) changes the Trust Level of attachments from a paired Device and adds their upload.
+
 ## Decision
 
 ### Channels for one Owner

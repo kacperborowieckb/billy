@@ -58,7 +58,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -246,7 +247,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/decisions/0097-answer-a-card-in-any-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -261,7 +263,8 @@
       "roots": ["apps/agent/src/event.ts"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
-        "docs/decisions/0092-mobile-channel.md"
+        "docs/decisions/0092-mobile-channel.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -311,7 +314,8 @@
         "docs/decisions/0089-forget-contract-and-storage-manifest.md",
         "docs/decisions/0091-forget-preview-stays-in-the-tool-set.md",
         "docs/areas/storage-and-forget.md",
-        "docs/areas/approvals-and-trust.md"
+        "docs/areas/approvals-and-trust.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -328,7 +332,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -374,7 +379,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -478,7 +484,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -505,7 +512,8 @@
       "docs": [
         "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md"
+        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -559,7 +567,8 @@
       "docs": [
         "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
-        "docs/areas/conversation-and-turns.md"
+        "docs/areas/conversation-and-turns.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -610,7 +619,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/decisions/0082-model-route-format.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
-        "docs/decisions/0085-turn-time-limit.md"
+        "docs/decisions/0085-turn-time-limit.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -735,7 +745,8 @@
         "docs/decisions/0102-gate-decides-by-value-source.md",
         "docs/decisions/0103-no-tool-exceptions-in-the-gate.md",
         "docs/decisions/0104-grants.md",
-        "docs/decisions/0105-auto-review-has-two-jobs.md"
+        "docs/decisions/0105-auto-review-has-two-jobs.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -764,7 +775,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
-        "docs/decisions/0105-auto-review-has-two-jobs.md"
+        "docs/decisions/0105-auto-review-has-two-jobs.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -939,7 +951,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -958,7 +971,8 @@
       "docs": [
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/storage-and-forget.md"
+        "docs/areas/storage-and-forget.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -1160,7 +1174,8 @@
         "docs/decisions/0043-mobile-app-stack.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {
@@ -1193,7 +1208,8 @@
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0106-file-intake.md"
       ]
     },
     {

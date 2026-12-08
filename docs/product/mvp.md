@@ -80,7 +80,8 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - The email Channel. Gmail as a connected service is in scope.
 - MCP servers that the Owner adds by URL ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
 - More autonomy than the current rules of the gate.
-- Helpers, files, voice memos, photos, code mode, the browser, and a computer for each Owner ([vision, Direction](vision.md#direction-after-the-mvp)).
+- Helpers, code mode, the browser, and a computer for each Owner ([vision, Direction](vision.md#direction-after-the-mvp)).
+- Files, voice memos, and photos are not a condition of the MVP. Their intake is decided ([#653](https://github.com/kacperborowieckb/billy/issues/653), [decision 0106](../decisions/0106-file-intake.md)) and not built yet.
 - Scheduled self-reflection. Traces are recorded so it can come later.
 
 ## Success criteria

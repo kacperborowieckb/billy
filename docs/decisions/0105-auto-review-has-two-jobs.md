@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0106](0106-file-intake.md): the Grant text job sees no call of a run that got `untrusted` File text, when #658 is built.
+
 Date: 2026-12-08
 
 Issue [#695](https://github.com/kacperborowieckb/billy/issues/695), spec [#670](https://github.com/kacperborowieckb/billy/issues/670). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#auto-review). Terms follow [CONTEXT.md](../../CONTEXT.md).

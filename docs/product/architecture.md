@@ -50,7 +50,7 @@ A fired Schedule enters the same Inbox as an Event. Proactive work and Owner mes
 Multi-owner by design, single-owner by configuration. See [decision 0004](../decisions/0004-owners-and-channels.md). One Owner can link several Channels, and all of them share one Conversation ([0092](../decisions/0092-mobile-channel.md)).
 
 - The Personal Agent for an Owner is `idFromName(ownerId)`. Its SQLite database holds only that Owner's data.
-- Any other storage is keyed by Owner Id: the R2 prefix `owners/{ownerId}/`, one Vectorize namespace for each Owner, and the Owner Id in every Workflow and Queue payload.
+- Any other storage is keyed by Owner Id: the R2 prefix `owners/{ownerId}/` (first used for Files, [0106](../decisions/0106-file-intake.md)), one Vectorize namespace for each Owner, and the Owner Id in every Workflow and Queue payload.
 - No code reads a global "current Owner". The Edge resolves the Owner once and passes it in.
 - Forget-me for an Owner: clear the Personal Agent storage, delete the R2 prefix, and remove the Directory entry.
 

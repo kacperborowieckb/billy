@@ -80,7 +80,7 @@ These directions are wanted, but each one needs its own grilling session and dec
 
 - **More autonomy:** standing permission from the Owner for one kind of action, so fewer taps are needed.
 - **Helpers:** long work in durable workflows (overnight research, a long PDF), so the chat stays free. Other directions depend on it.
-- **Files and more capture:** voice memos, photos, and PDFs, stored for each Owner and treated as Untrusted Content.
+- **Files and more capture:** voice memos, photos, and PDFs, stored for each Owner. Their intake is decided ([decision 0106](../decisions/0106-file-intake.md)) and not built yet: a photo or a PDF is Untrusted Content, and a voice message that the Owner records is the Owner's own words.
 - **Code mode:** the model writes a script that runs in an isolate with no network and calls the allowed tools through the same gate ([#192](https://github.com/kacperborowieckb/billy/issues/192)).
 - **Browser as a Connection:** reads, watchers ("tell me when the price drops"), and actions with Approval.
 - **A computer for each Owner:** a Linux machine with a shell, only if code mode and the browser are not sufficient for a real use. Not soon.
