@@ -15,7 +15,8 @@ It supersedes in part:
 ## Decision
 
 1. **The Grant text job.** Before a Grant covers a `Lasting` call whose other `Outside` values are all text that the model wrote, the reviewer checks that the text says what the Owner asked, and nothing more. It answers `allow` or `ask`.
-2. **The Lasting card job.** Before the card of a `Lasting` call, the reviewer answers `refuse` or `ask`. Its answer Schema has no `allow`, so it never runs a call.
+2. **The Lasting card job.** Before the card of a `Lasting` call that reaches the last change rule of the gate, the reviewer answers `refuse` or `ask`. Its answer Schema has no `allow`, so it never runs a call.
+   - **Intended exception.** A `Lasting` call that asks by its Owner tap `BeforeEveryRun` (a destructive call of a service, an undo in words) or by the source rule gets no review. It asked with no review before this decision too, and this decision removes uses of the reviewer and adds none. The card review can only refuse, so the tap stays the check of these calls.
 3. **No other use.** A Proposal, an action of a Choice, and the Focus of a follow-up get no review. An undo in words gets the Owner tap `BeforeEveryRun`, so it asks with no review.
 
 ## Why
@@ -36,6 +37,7 @@ It supersedes in part:
 - **Keep one question for every use.** One answer Schema would let a card review decode `allow`.
 - **Keep the review of Proposals.** The tap decides a Proposal; the review only added cost.
 - **Review a Focus with the Grant text question.** A Focus is not a send to an allowed target.
+- **Review every `Lasting` card, also one that asks by its Owner tap or by the source rule.** It adds a review to calls that never had one, and an undo in words would need a tool exception in the gate to skip it.
 
 ## Review when
 

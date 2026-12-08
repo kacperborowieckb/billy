@@ -223,7 +223,7 @@ Auto-review is a reviewer model with two jobs and no other use ([0105](../decisi
 ### When it runs
 
 - **The Grant text job.** Before a live Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no review: the call does not get the Grant.
-- **The Lasting card job.** A `Lasting` call of rule 6.5 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call.
+- **The Lasting card job.** A `Lasting` call of rule 6.5 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call. A `Lasting` call that asks by its Owner tap `BeforeEveryRun` or by the source rule gets no review, by intent ([0105](../decisions/0105-auto-review-has-two-jobs.md)).
 - Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap, no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo in words, which asks by its Owner tap ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
 
 ### What the reviewer reads
