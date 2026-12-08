@@ -33,7 +33,7 @@ export interface OpenItems {
   readonly pendingApprovals: readonly PendingApproval[];
 }
 
-export const timeText = (
+const timeText = (
   instant: DateTime.Utc,
   timeZone: Option.Option<DateTime.TimeZone>
 ) =>

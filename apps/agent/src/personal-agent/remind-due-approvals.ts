@@ -21,21 +21,27 @@ import {
 import { Channel } from "../channels/channel.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { endOfQuietHours } from "../time/quiet-hours.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editApprovalMessage } from "./approval-message-edit.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
-import { timeText } from "./open-items.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 type ReminderBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
 
-export const reminderTextOf = (
+const expiryTextOf = (instant: DateTime.Utc, timeZone: OwnerTimeZone) =>
+  Option.match(timeZone, {
+    onNone: () => `${localTimeOf(instant, DateTime.zoneMakeOffset(0))} (UTC)`,
+    onSome: (zone) => localTimeOf(instant, zone),
+  });
+
+const reminderTextOf = (
   { expiresAt }: Pick<PendingApproval, "expiresAt">,
   timeZone: OwnerTimeZone
 ) =>
-  `Reminder: this still waits for your answer. It expires ${timeText(DateTime.makeUnsafe(expiresAt), timeZone)}.`;
+  `Reminder: this still waits for your answer. It expires ${expiryTextOf(DateTime.makeUnsafe(expiresAt), timeZone)}.`;
 
 const quietUntil = Effect.fnUntraced(function* quietUntil(
   behavior: ReminderBehavior,

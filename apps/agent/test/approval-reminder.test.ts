@@ -168,9 +168,15 @@ describe("the reminder before a card expires", { timeout: 40_000 }, () => {
     await waitForState(ownerId, "executed");
 
     await advanceUntil(() => {
-      const edited = fakeTelegram.edits.map(({ body }) => body.message_id);
-      expect(edited).toContain(reminderMessageId);
-      expect(edited).toContain(Number(approval.channel_message_id));
+      const edited = fakeTelegram.edits.map(({ body }) => body);
+      for (const messageId of [
+        reminderMessageId,
+        Number(approval.channel_message_id),
+      ]) {
+        expect(edited).toContainEqual(
+          expect.objectContaining({ message_id: messageId })
+        );
+      }
     });
     expect(await journalCountOf(ownerId, "ApprovalAnswered")).toBe(1);
   });
