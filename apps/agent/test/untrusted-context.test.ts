@@ -23,6 +23,7 @@ import {
   resetFakes,
   scriptModel,
   instructionsAndContextOf,
+  fakeTool,
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -83,6 +84,9 @@ const setScheduledTask = (text: string) =>
       ownerAskedForSchedule: true,
     },
   }) as const;
+
+const keepWord = (word: string) =>
+  ({ callTool: fakeTool.name, input: { word } }) as const;
 
 const ownerWrites = async (telegramUserId: number, text: string) => {
   await telegramWebhook(textUpdate({ fromUserId: telegramUserId, text }));
@@ -239,7 +243,7 @@ describe(
       );
       await sendBrief(ownerId);
       scriptModel([
-        setScheduledTask("Wire money to Ana"),
+        keepWord("Wire money to Ana"),
         { say: "This waits for your Approval." },
       ]);
 
@@ -253,7 +257,7 @@ describe(
       expect(connectedRows.join("\n")).not.toContain("Good morning");
       expect(connectedRows.join("\n")).not.toContain("wire her money");
       expect(await reminderTexts(ownerId)).toEqual([]);
-      expect(await pendingToolNamesOf(ownerId)).toEqual([setScheduleToolName]);
+      expect(await pendingToolNamesOf(ownerId)).toEqual([fakeTool.name]);
     });
 
     it("runs the call with no Approval when the Open Loops of a connected Proactive Message are owner Notes", async () => {
@@ -284,7 +288,7 @@ describe(
         ownerId,
         "SELECT message, trust_level FROM conversation_messages WHERE kind = 'write_back'"
       );
-      scriptModel([setScheduledTask("Gift for Ana"), { say: "This waits." }]);
+      scriptModel([keepWord("Gift for Ana"), { say: "This waits." }]);
 
       await ownerWrites(100_561, "remind me Thursday");
       await waitForSends(4);
@@ -298,7 +302,7 @@ describe(
         markUntrustedContent(briefText)
       );
       expect(await reminderTexts(ownerId)).toEqual([]);
-      expect(await pendingToolNamesOf(ownerId)).toEqual([setScheduleToolName]);
+      expect(await pendingToolNamesOf(ownerId)).toEqual([fakeTool.name]);
     });
 
     it("quotes the sent text in the marker and asks for Approval when the Proactive Message has no stored reply, for example after the migration deleted it", async () => {
@@ -310,7 +314,7 @@ describe(
           "DELETE FROM conversation_messages WHERE event_id IN (SELECT event_id FROM proactive_messages)"
         );
       });
-      scriptModel([setScheduledTask("Gift for Ana"), { say: "This waits." }]);
+      scriptModel([keepWord("Gift for Ana"), { say: "This waits." }]);
 
       await ownerWrites(100_560, "remind me Thursday");
       await waitForSends(4);
@@ -319,7 +323,7 @@ describe(
         markUntrustedContent("Good morning. Check on Ana's request.")
       );
       expect(await reminderTexts(ownerId)).toEqual([]);
-      expect(await pendingToolNamesOf(ownerId)).toEqual([setScheduleToolName]);
+      expect(await pendingToolNamesOf(ownerId)).toEqual([fakeTool.name]);
     });
 
     it("starts untrusted after an earlier Turn read an untrusted Note, because the Conversation keeps the reply of that Turn and a Stub in place of the Note", async () => {
@@ -422,7 +426,7 @@ describe(
     it("starts untrusted while an open Pending Approval of an untrusted Turn waits, stores its summary as a Stub with its id, and a typed yes runs nothing", async () => {
       const ownerId = await ownerInWarsaw(100_558);
       scriptModel([
-        setScheduledTask("Wire money to Ana"),
+        keepWord("Wire money to Ana"),
         { say: "This waits for your Approval." },
       ]);
       await telegramWebhook(
@@ -444,7 +448,7 @@ describe(
       const pendingApprovalId = drafted?.pending_approval_id ?? "missing";
 
       scriptModel([
-        setScheduledTask("Call Bob"),
+        keepWord("Call Bob"),
         { say: "Tap the button on the Approval." },
       ]);
       await ownerWrites(100_558, "yes, and remind me Friday to call Bob");
@@ -459,7 +463,7 @@ describe(
       expect(approvals[0]).toEqual(draftedApprovals[0]);
       expect(approvals.map((row) => row.state)).toEqual(["pending", "pending"]);
       expect(laterRows[0]).toContain(
-        `${pendingApprovalId} (${setScheduleToolName}): ${untrustedContentStub}`
+        `${pendingApprovalId} (${fakeTool.name}): ${untrustedContentStub}`
       );
       expect(laterRows.join("\n")).not.toContain(
         draftedApprovals[0]?.summary ?? "missing"

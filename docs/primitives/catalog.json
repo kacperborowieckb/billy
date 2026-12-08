@@ -391,7 +391,7 @@
         "Every Turn that writes to the Owner reads the whole Profile and puts it, with the entry ids, kinds, and sources, in the Owner Context Block.",
         "Each change appends a ProfileEntryAdded (entry id and kind) or ProfileEntryRemoved (entry id) Journal Entry, and the tool call is in the Trace.",
         "The recall rule of the system prompt answers from the Profile first and searches Notes only when the Profile has no answer.",
-        "update_profile and learn_style declare that each call stores a Standing Instruction (decision 0075).",
+        "update_profile and learn_style declare that each call stores a Standing Instruction (decision 0075), and update_profile names the text of an add, which code must find in the Owner words in an untrusted run.",
         "update_profile declares each call undoable, so a Proposal action with it is quick, while the gate still treats it as a Standing Instruction."
       ],
       "roots": ["apps/agent/src/profile"],
@@ -634,6 +634,7 @@
         "Every needsApproval call asks the Owner.",
         "The gate gives each change call a write class from the declarations of its tool (writeClassOf: outbound, standing_instruction, undoable_local, or irreversible_local; a local change that cannot be undone by design declares cannotBeUndone, and a test requires an inverse or that declaration for each local change; storesStandingInstruction defaults to no, and the model cannot set it).",
         "In an untrusted run an undoable_local call runs (RunUndoableChange) with no Pending Approval, except for the code-written input of a tool in a Turn that cannot ask (decision 0075).",
+        "In an untrusted run the gate denies a call that stores a Standing Instruction whose texts the Owner words do not hold (approval/standing-instruction.ts, denial code outside_instruction, #685), and code removes a Choice with such an action from an untrusted Proposal.",
         "Each other change call in an untrusted Turn, except one of a tool that writes only from the Owner's own words, goes to Auto-review, and decisionAfterReview maps its verdict: allow runs the call, ask asks the Owner with the reason of the reviewer (the column reviewer_reason), and refuse denies it (decision 0039).",
         "The exception is except a change call whose tool marks the work of that input untrusted (capture_note with no linked Notes from an untrusted Burst, decisions 0028 and 0029).",
         "A write (a call that is not read and not blocked and that sends data to an outside destination) never runs without a tap in a Turn with no Owner present: the gate asks the Owner for it in a Turn that can propose (a Scheduled Task Turn or a Proactive Turn), which makes a Proposal, and denies it with the reason of a blocked call in every other such Turn (decision 0052).",
@@ -768,7 +769,7 @@
         "A tool that resolves a target can give targetState, the stored state that its line names, from which the module makes the Target Fingerprint of the call (target-fingerprint in approval).",
         "agentToolServices collects the services that the tools of both kinds of Turn need.",
         "A tool with a Risk Class that is not a fixed read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071).",
-        "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071)."
+        "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071)."
       ],
       "roots": [
         "apps/agent/src/personal-agent/recorded-tool.ts",

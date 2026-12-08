@@ -34,6 +34,10 @@ import {
 import { offerToRemember } from "./proposal-offers.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 interface ApprovalRow extends Record<string, SqlStorageValue> {
   pending_approval_id: string;
@@ -110,24 +114,18 @@ interface AskedOwner {
 const askInTurn = async (
   { ownerId, telegramUserId }: AskedOwner,
   call: Parameters<typeof scriptModel>[0][number],
-  forwarded = false
+  afterUntrustedHistory = false
 ) => {
   const before = await approvalsOf(ownerId);
   const sentBefore = fakeTelegram.sent.length;
   scriptModel([call, { say: "This waits for your tap." }]);
+  if (afterUntrustedHistory) {
+    await seedUntrustedHistory(ownerId);
+  }
   await telegramWebhook(
     textUpdate({
       fromUserId: telegramUserId,
-      text: "do it",
-      ...(forwarded
-        ? {
-            forwardOrigin: {
-              type: "user" as const,
-              sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-              date: 1_794_000_000,
-            },
-          }
-        : {}),
+      text: afterUntrustedHistory ? scheduledTaskRequest : "do it",
     })
   );
   await advanceUntil(async () => {
@@ -300,7 +298,7 @@ describe("the Brief after an expired Approval", { timeout: 40_000 }, () => {
         entryOf(untrusted, expiresAt),
       ].join("\n")
     );
-    expect(first).not.toContain("Call Ana about dinner");
+    expect(first).not.toContain('Set Scheduled Task "Call Ana about dinner"');
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(briefReply);
 
     const second = await fireBrief(ownerId, "Good morning.");

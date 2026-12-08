@@ -45,6 +45,10 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -99,9 +103,6 @@ const pendingApprovalOf = async (ownerId: string) => {
 const ownerSchedulesOf = (ownerId: string) =>
   rowsOf(ownerId, "SELECT schedule_id FROM schedules WHERE set_by = 'owner'");
 
-const forwardedInvitation =
-  "Dinner at Osteria on Friday 27 Nov at 19:00. Call Ana before Thursday.";
-
 const scheduledTaskInput = {
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },
   localDueTime: "2099-11-26T09:00",
@@ -114,18 +115,17 @@ const askForSchedule = () =>
     { say: "This Reminder waits for your Approval." },
   ]);
 
-let forwardCount = 0;
+let requestCount = 0;
 
-const forwardedInApp = (): OwnerMessage => {
-  forwardCount += 1;
+const requestInApp = (): OwnerMessage => {
+  requestCount += 1;
   return {
     _tag: "OwnerMessage",
     channel: "app",
-    channelUpdateId: `app-forward-${forwardCount}`,
+    channelUpdateId: `app-request-${requestCount}`,
     conversationId: "app",
-    channelMessageId: `app-forward-${forwardCount}`,
-    text: forwardedInvitation,
-    forwardOrigin: "Ana Kowal",
+    channelMessageId: `app-request-${requestCount}`,
+    text: scheduledTaskRequest,
     sentAt: new Date().toISOString(),
   };
 };
@@ -133,7 +133,8 @@ const forwardedInApp = (): OwnerMessage => {
 const approvalAskedInApp = async (ownerId: string) => {
   askForSchedule();
   const agent = await agentOf(ownerId);
-  await agent.receive(forwardedInApp());
+  await seedUntrustedHistory(ownerId);
+  await agent.receive(requestInApp());
   const approval = await pendingApprovalOf(ownerId);
   await waitForInboxDone(ownerId);
   return approval;
@@ -209,12 +210,9 @@ describe("an Approval in the app", { timeout: 40_000 }, () => {
 
     const telegramOwner = await ownerInWarsaw(587_101);
     askForSchedule();
+    await seedUntrustedHistory(telegramOwner);
     await telegramWebhook(
-      textUpdate({
-        fromUserId: 587_101,
-        text: forwardedInvitation,
-        forwardOrigin: { type: "hidden_user", sender_user_name: "Ana Kowal" },
-      })
+      textUpdate({ fromUserId: 587_101, text: scheduledTaskRequest })
     );
     await pendingApprovalOf(telegramOwner);
     expect(String(fakeTelegram.sent.at(-1)?.body.text)).toContain(
@@ -290,12 +288,9 @@ describe("an Approval in the app", { timeout: 40_000 }, () => {
 const approvalAskedInTelegram = async (telegramUserId: number) => {
   const ownerId = await ownerInWarsaw(telegramUserId);
   askForSchedule();
+  await seedUntrustedHistory(ownerId);
   await telegramWebhook(
-    textUpdate({
-      fromUserId: telegramUserId,
-      text: forwardedInvitation,
-      forwardOrigin: { type: "hidden_user", sender_user_name: "Ana Kowal" },
-    })
+    textUpdate({ fromUserId: telegramUserId, text: scheduledTaskRequest })
   );
   const approval = await pendingApprovalOf(ownerId);
   await waitForInboxDone(ownerId);
@@ -450,7 +445,7 @@ describe(
               const now = yield* DateTime.now;
               const eventId = Option.getOrThrow(
                 yield* inbox.storeEvent({
-                  ...forwardedInApp(),
+                  ...requestInApp(),
                   sentAt: DateTime.formatIso(now),
                 })
               );

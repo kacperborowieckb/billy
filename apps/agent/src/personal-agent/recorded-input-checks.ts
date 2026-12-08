@@ -1,13 +1,22 @@
 import { Schema } from "effect";
 import type { Effect } from "effect";
 
+import type { StandingInstructionOfInput } from "../approval/standing-instruction.ts";
+
 type InputHolds<Input> = ((input: Input) => boolean) | undefined;
 
-interface InputCheckDefinitions<Input> {
-  readonly inputSchema: Schema.Codec<Input, unknown>;
+export interface RecordedWriteDeclarations<Input> {
   readonly undoable?: InputHolds<Input>;
   readonly changesRoutine?: InputHolds<Input>;
-  readonly storesStandingInstruction?: InputHolds<Input>;
+  readonly storesStandingInstruction?:
+    | StandingInstructionOfInput<Input>
+    | undefined;
+}
+
+interface InputCheckDefinitions<
+  Input,
+> extends RecordedWriteDeclarations<Input> {
+  readonly inputSchema: Schema.Codec<Input, unknown>;
   readonly marksItsWorkUntrusted?: InputHolds<Input>;
   readonly hasExternalEffectOf?:
     | ((input: Input) => Effect.Effect<boolean>)
@@ -44,10 +53,10 @@ export const inputChecksOf = <Input>({
   ...(storesStandingInstruction === undefined
     ? {}
     : {
-        standingInstruction: inputCheckOf(
-          inputSchema,
-          storesStandingInstruction
-        ),
+        standingInstruction: {
+          isInput: Schema.is(inputSchema),
+          of: storesStandingInstruction,
+        },
       }),
   ...(marksItsWorkUntrusted === undefined
     ? {}

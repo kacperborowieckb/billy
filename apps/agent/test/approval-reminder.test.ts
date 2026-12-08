@@ -14,6 +14,10 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
 interface ApprovalRow extends Record<string, SqlStorageValue> {
   pending_approval_id: string;
@@ -89,16 +93,9 @@ const askAt = async (userId: number, instant: string) => {
     },
     { say: "This waits for your Approval." },
   ]);
+  await seedUntrustedHistory(ownerId);
   await telegramWebhook(
-    textUpdate({
-      fromUserId: userId,
-      text: "Call Ana before dinner",
-      forwardOrigin: {
-        type: "user",
-        sender_user: { id: 5, is_bot: false, first_name: "Ana" },
-        date: 1_794_000_000,
-      },
-    })
+    textUpdate({ fromUserId: userId, text: scheduledTaskRequest })
   );
   await advanceUntil(async () => {
     const row = await approvalOf(ownerId);

@@ -20,6 +20,8 @@ import type {
   RiskClass,
   RiskClassified,
 } from "../approval/risk-class.ts";
+import { standingInstructionCheckOf } from "../approval/standing-instruction.ts";
+import type { InputStandingInstruction } from "../approval/standing-instruction.ts";
 import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
 import type {
   InputTargetFingerprint,
@@ -233,7 +235,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly undoable?: InputCheck<Input>;
     readonly routineChange?: InputCheck<Input>;
     readonly ownerWordsCheck?: OwnerWordsCheck<Input>;
-    readonly standingInstruction?: InputCheck<Input>;
+    readonly standingInstruction?: InputStandingInstruction<Input>;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly execute: (
       input: Input,
@@ -354,7 +356,9 @@ export const agentTool = <Input, Output>(
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     isUndoable: inputCheckOf(definition.undoable),
     ...targetReportOf(definition),
-    storesStandingInstruction: inputCheckOf(definition.standingInstruction),
+    storesStandingInstruction: standingInstructionCheckOf(
+      definition.standingInstruction
+    ),
     changesRoutine: inputCheckOf(definition.routineChange),
     ...ownerWordsCheckOf(definition.ownerWordsCheck),
     storedInputOf: storedInputChoiceOf(

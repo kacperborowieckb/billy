@@ -35,6 +35,7 @@ import type { Redactor } from "../tracing/redactor.ts";
 import { recordedCallClassOf } from "./recorded-call-class.ts";
 import type { RecordedCallClass } from "./recorded-call-class.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
+import type { RecordedWriteDeclarations } from "./recorded-input-checks.ts";
 import { recordedOwnerWordsCheckOf } from "./recorded-owner-words.ts";
 import type { RecordedOwnerWords } from "./recorded-owner-words.ts";
 import { recordedWorkOf, targetLabelReportOf } from "./recorded-work.ts";
@@ -92,7 +93,8 @@ export type RecordedToolDefinition<
   Failure,
   Target = Input,
 > = RecordedToolApproval<Input, Output, Failure, Target> &
-  RecordedCallClass<Input> & {
+  RecordedCallClass<Input> &
+  RecordedWriteDeclarations<Input> & {
     readonly name: string;
     readonly description: string;
     readonly inputSchema: Schema.Codec<Input, unknown>;
@@ -112,10 +114,7 @@ export type RecordedToolDefinition<
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
-    readonly undoable?: (input: Input) => boolean;
-    readonly changesRoutine?: (input: Input) => boolean;
     readonly ownerWords?: RecordedOwnerWords<Input, Target>;
-    readonly storesStandingInstruction?: (input: Input) => boolean;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly namesOnlyDeniedCalls?: true;
     readonly changeResultOf?: (output: unknown) => ChangeResult;

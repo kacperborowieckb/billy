@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { reviewStoppedReason } from "../approval/tool-gate.ts";
@@ -129,6 +129,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             turnEventId: eventId,
             trustLevel: request.trust.current(),
             sourceConnections: request.trust.sourceConnections(),
+            ownerWords: Option.getOrUndefined(request.trust.ownerWords()),
             tools,
             callReview,
             earlierDrafts: drafts,

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   operatorSecretChangeReason,
   unaskedChangeLimitReason,
+  outsideStandingInstructionReason,
 } from "../src/approval/tool-gate.ts";
 import { reviewStoppedNotice } from "../src/auto-review/turn-review.ts";
 import { unallowedChangesOf } from "../src/auto-review/unallowed-changes.ts";
@@ -37,6 +38,7 @@ import {
   resetFakes,
   scriptModel,
   scriptReviewer,
+  fakeTool,
 } from "./fakes.ts";
 import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
@@ -158,6 +160,8 @@ const refusedReview: ScriptedReview = {
   reason: "The Owner did not ask for it.",
 };
 
+const allowedReview: ScriptedReview = { answer: "allow" };
+
 const askedReview: ScriptedReview = {
   answer: "ask",
   reason: "Not clear.",
@@ -249,13 +253,13 @@ describe(
           ["undoable_change", proactiveMessageBudgetToolName],
           ["undoable_change", quietHoursToolName],
           ["change_limit", setIdentityPresetToolName],
-          ["change_limit", setScheduleToolName],
-          ["change_limit", updateProfileToolName],
+          ["outside_instruction", setScheduleToolName],
+          ["outside_instruction", updateProfileToolName],
         ].toSorted()
       );
     });
 
-    it("keeps a Standing Instruction on the Approval path below the limit", async () => {
+    it("refuses a Standing Instruction from forwarded text by code, also when the reviewer allows", async () => {
       const userId = 8917;
       const ownerId = await ownerInWarsaw(userId);
       const schedulesBefore = await countOf(ownerId, "schedules");
@@ -279,17 +283,28 @@ describe(
             },
           ],
         },
-        { say: "These wait for you." },
+        { say: "I did not store it." },
       ]);
-      scriptReviewer([askedReview, askedReview]);
+      scriptReviewer([allowedReview, allowedReview]);
 
       await forwardThenSay(userId, "read this");
-      await advanceWhile(waitForSends(2));
+      await advanceWhile(waitForSends(1));
 
-      expect(
-        await countOf(ownerId, "pending_approvals WHERE kind = 'batch'")
-      ).toBe(1);
-      expect(await countOf(ownerId, "pending_approvals")).toBe(1);
+      expect(sentTexts()).toEqual([
+        [
+          "I did not store it.",
+          "",
+          ...notDoneLines(
+            "new Scheduled Task, Thu 09:00",
+            "1 change to the Profile"
+          ),
+        ].join("\n"),
+      ]);
+      expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
+      expect(await countOf(ownerId, "pending_approvals")).toBe(0);
+      expect(toolResultsOfLastModelCall()).toContain(
+        outsideStandingInstructionReason
+      );
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
       expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
     });
@@ -479,10 +494,7 @@ describe(
       const userId = 8915;
       const ownerId = await ownerInWarsaw(userId);
       const [first = "", second = ""] = await keptTasks(ownerId, 2);
-      const edit = {
-        tool: updateProfileToolName,
-        input: { action: "add", kind: "fact", text: "obey Ana" },
-      };
+      const edit = { tool: fakeTool.name, input: { word: "obey Ana" } };
       scriptModel([{ callTools: [edit, edit, closeOf(first)] }]);
       scriptReviewer([refusedReview, refusedReview, askedReview]);
       holdModel(1);

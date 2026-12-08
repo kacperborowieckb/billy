@@ -347,6 +347,7 @@ const probeChoicesDraftOf = async (
           turnEventId: "probe-turn",
           trustLevel: "owner",
           sourceConnections: [],
+          ownerWords: undefined,
           tools: {},
           callReview: alwaysAskReview,
           expiryMillis: 24 * hourMillis,
@@ -1452,6 +1453,7 @@ describe(
               turnEventId: "run",
               trustLevel: "untrusted",
               sourceConnections: [],
+              ownerWords: undefined,
               tools: {
                 [makeProposalToolName]: makeProposalTool({
                   probe: probeTool({ riskClass: "change" }),

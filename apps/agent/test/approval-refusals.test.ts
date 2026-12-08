@@ -8,21 +8,17 @@ import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { ownerInWarsaw, seedScheduledTasks } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  scheduledTaskRequest,
+  seedUntrustedHistory,
+} from "./untrusted-history.ts";
 
-const forwardedFromAna = {
-  type: "user",
-  sender_user: { id: 5, is_bot: false, first_name: "Ana", last_name: "Kowal" },
-  date: 1_794_000_000,
-};
-
-const forward = (userId: number) =>
-  telegramWebhook(
-    textUpdate({
-      fromUserId: userId,
-      text: "Dinner on Friday",
-      forwardOrigin: forwardedFromAna,
-    })
+const askInOwnWords = async (userId: number, ownerId: string) => {
+  await seedUntrustedHistory(ownerId);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: scheduledTaskRequest })
   );
+};
 
 const pendingApprovalCount = async (ownerId: string) =>
   runInDurableObject(
@@ -52,7 +48,7 @@ const refusedWith = async (
     { say: "I could not do that." },
   ]);
 
-  await forward(userId);
+  await askInOwnWords(userId, ownerId);
   await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
     timeout: 10_000,
   });
