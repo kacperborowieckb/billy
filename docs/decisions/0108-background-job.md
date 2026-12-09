@@ -65,7 +65,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - an MCP call that is not `Read`
 - **No Server Question.** The model gets a fixed reason, as in a Side Session.
 - **A fixed context, not a history.** Each Job Turn starts with its system text, its tool set, the Owner Context Block, and:
-  - the goal, in the Owner's words
+  - the start context of [section 4](#4-start), with the goal in the Owner's words
   - the steering messages of the Owner
   - the job notepad
   - the outcomes of earlier calls
@@ -85,7 +85,8 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - **The model writes no text of the job.** Code takes what the job starts with:
   - the goal: the text of the Owner's own messages of the Burst
   - earlier messages of the Owner, in their own words, as context, up to a Behavior Config count
-  - each forwarded message of the Burst as Untrusted Content, and each File of the Burst by its id
+  - each forwarded message of the Burst as Untrusted Content
+  - by its id, each File of the Burst and each File of a message that the Burst replies to, with the Trust Level and File text rules of that File
 
   So outside text cannot direct a job through the model, and a start cannot make outside text clean.
 
@@ -228,7 +229,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - A step that already runs when the Owner taps Stop spends its cost.
 - The Owner Cost Limit is soft by at most one Job Turn for each running job, because Job Turns that run at the same time can each pass the check. So the bound is 3 Job Turns.
 - A read of a PDF by page range is for PDFs under the 20 MB of a File.
-- The durable resume after 7 days is proved only with a test clock, not with a real wait.
+- A tap after the 7 days of a job card runs nothing. A resume after a wait of days is proved only with a test clock, not with a real wait.
 
 ## Verification
 
