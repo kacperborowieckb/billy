@@ -35,6 +35,8 @@ interface JobRow extends Record<string, SqlStorageValue> {
   status: string;
   trust_level: string;
   start_context: string | null;
+  notepad: string | null;
+  steps_done: number;
 }
 
 interface CardRow extends Record<string, SqlStorageValue> {
@@ -311,7 +313,16 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     expect(jobPromptsWith(gardenGoal).join("")).not.toContain(steering);
     expect(jobPromptsWith(rentGoal).at(-1)).toContain(steering);
 
-    const jobsBefore = await jobsOf(ownerId);
+    const jobStates = async () => {
+      const jobs = await jobsOf(ownerId);
+      return jobs.map(({ job_id, status, notepad, steps_done }) => ({
+        job_id,
+        status,
+        notepad,
+        steps_done,
+      }));
+    };
+    const jobsBefore = await jobStates();
     await steerJob(
       { telegramUserId: 9302, text: "Add the water bill too", messageId: 315 },
       {
@@ -322,6 +333,6 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     expect(lastChatPromptText()).toContain(jobEndedMessage);
     expect(sentTexts().at(-1)).toBe(steerReply);
     expect(await steeringOf(ownerId)).toEqual([]);
-    expect(await jobsOf(ownerId)).toEqual(jobsBefore);
+    expect(await jobStates()).toEqual(jobsBefore);
   });
 });

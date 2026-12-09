@@ -32,7 +32,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **One job.** The input is the job id, from the start call or from `list_background_jobs`. With no id, code takes the only running job; with no running job or more than one, the model gets a plain answer, and nothing changes.
 - **An ended job** (`done`, `failed`, `stopped`, or `forgotten`) gets a plain answer, and nothing changes.
 - **Storage.** Each steering message is a row of `background_job_steering` (job id, Event id of the Turn, text, time). The Event id keys the row, so a replayed call adds no second row.
-- **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
+- **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
 - **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, and no Grant covers it.
 - **At the end.** Code deletes the steering rows when the job ends, when the Owner stops it, and in the Forget step of the job.
 
