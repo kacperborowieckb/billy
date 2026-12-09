@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { runScriptToolName } from "../code-mode/script-api.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { findFilesToolName, readFileToolName } from "./file-tool-names.ts";
 import type { FileToolServices } from "./file-tool-services.ts";
@@ -59,7 +60,7 @@ export const findFilesTool = (
     { eventId, progress, redactor },
     {
       name: findFilesToolName,
-      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the best matches first, or the newest first with no query, each with its File id and the number of parts of its text, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches.`,
+      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the best matches first, or the newest first with no query, each with its File id and the number of parts of its text, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. Use ${runScriptToolName} with fileExtracts, when you have it, to add or compare numbers from Files. Also use it to make a change for each File.`,
       inputSchema: FindFilesInput,
       callClass: "Read",
       failureMessage: filesNotFoundMessage,
