@@ -30,7 +30,6 @@ import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
-import type { DeniedRunObserver } from "./denied-run.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import { externalEffectOf } from "./input-external-effect.ts";
@@ -68,9 +67,20 @@ export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 
 export interface RunObservers {
   readonly ranWithoutTap: UntappedRunObserver | undefined;
-  readonly denied: DeniedRunObserver | undefined;
   readonly turnIsUntrusted?: () => boolean;
 }
+
+export type AllowedDecision = Exclude<GateDecision, { readonly _tag: "Deny" }>;
+
+export interface ModelCallRun {
+  readonly input: unknown;
+  readonly toolCallId: string;
+  readonly modelStepKey: number;
+}
+
+export type RunModelCall = (
+  call: ModelCallRun
+) => Effect.Effect<unknown, ToolFailed>;
 
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
@@ -102,10 +112,14 @@ export interface AgentTool
     frozenInput: unknown,
     approved: ApprovedCall
   ) => Effect.Effect<unknown, ToolFailed>;
+  readonly runAllowed: (
+    decision: AllowedDecision,
+    call: ModelCallRun,
+    observers: RunObservers
+  ) => Effect.Effect<unknown, ToolFailed>;
   readonly toAiSdkTool: (
     runEffect: RunToolEffect,
-    gate: ToolInputGate,
-    observers?: RunObservers
+    runCall: RunModelCall
   ) => Tool;
 }
 
@@ -285,61 +299,39 @@ const executeApprovedOf =
           )
         );
 
-interface GatedRun<Input> {
-  readonly input: Input;
-  readonly toolCallId: string;
-  readonly modelStepKey: number;
-}
-
-interface RunGate extends Pick<CallClassified, "callClassOf"> {
-  readonly decisionOf: ToolInputGate;
-  readonly ranWithoutTap: UntappedRunObserver | undefined;
-  readonly denied: DeniedRunObserver | undefined;
-  readonly turnIsUntrusted: (() => boolean) | undefined;
-}
-
-const gatedRun = <Input, Output>(
-  definition: AgentToolDefinition<Input, Output>,
-  { decisionOf, callClassOf, ranWithoutTap, denied, turnIsUntrusted }: RunGate,
-  { input, ...call }: GatedRun<Input>
-) => {
-  const decision = decisionOf(input, call.toolCallId);
-  if (decision._tag === "Deny") {
-    return (
-      denied === undefined
-        ? Effect.void
-        : denied({
-            toolCallId: call.toolCallId,
-            input,
-            callClass: callClassOf(input),
-            code: decision.code,
-          })
-    ).pipe(
-      Effect.andThen(Effect.fail(new ToolFailed({ message: decision.reason })))
-    );
-  }
-  return definition
-    .execute(storedInputOf(definition, decision, input), {
-      ...call,
-      markedUntrusted: marksWorkUntrusted(
-        decision,
-        turnIsUntrusted?.() === true
-      ),
-      ...ownerWordsOfDecision(decision),
-      boundedRead: decision._tag === "RunBoundedRead",
-      ownerApproval: undefined,
-      ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
-      ...followUpFocusOf(decision),
-    })
-    .pipe(
-      reportingUntappedRun({
-        decision,
-        call: { input, callClass: callClassOf(input) },
-        ranWithoutTap,
-        approvedRunOutcomeOf: definition.approvedRunOutcomeOf,
+const runAllowedOf =
+  <Input, Output>(
+    definition: AgentToolDefinition<Input, Output>,
+    { callClassOf }: CallClassified
+  ) =>
+  (
+    decision: AllowedDecision,
+    { input: runInput, ...call }: ModelCallRun,
+    { ranWithoutTap, turnIsUntrusted }: RunObservers
+  ) => {
+    const input = runInput as Input;
+    return definition
+      .execute(storedInputOf(definition, decision, input), {
+        ...call,
+        markedUntrusted: marksWorkUntrusted(
+          decision,
+          turnIsUntrusted?.() === true
+        ),
+        ...ownerWordsOfDecision(decision),
+        boundedRead: decision._tag === "RunBoundedRead",
+        ownerApproval: undefined,
+        ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
+        ...followUpFocusOf(decision),
       })
-    );
-};
+      .pipe(
+        reportingUntappedRun({
+          decision,
+          call: { input, callClass: callClassOf(input) },
+          ranWithoutTap,
+          approvedRunOutcomeOf: definition.approvedRunOutcomeOf,
+        })
+      );
+  };
 
 export const agentTool = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>
@@ -349,6 +341,7 @@ export const agentTool = <Input, Output>(
     description: definition.description,
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
     executeApproved: executeApprovedOf(definition, classified),
+    runAllowed: runAllowedOf(definition, classified),
     decodedInputOf: (input) => decodedInput(definition.inputSchema, input),
     ...decidingValuesCheckOf(definition.inputSchema, definition.decidingValues),
     isUndoable: inputCheckOf(definition.undoable),
@@ -395,7 +388,7 @@ export const agentTool = <Input, Output>(
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
-    toAiSdkTool: (runEffect, gate, observers) =>
+    toAiSdkTool: (runEffect, runCall) =>
       definition.callClass === "Blocked"
         ? blockedAiSdkTool(definition, runEffect)
         : tool<Input, unknown, Record<string, unknown>>({
@@ -403,17 +396,11 @@ export const agentTool = <Input, Output>(
             inputSchema: definition.inputSchema,
             execute: (input: Input, { toolCallId, messages }) =>
               runEffect(
-                gatedRun(
-                  definition,
-                  {
-                    decisionOf: gate,
-                    callClassOf: classified.callClassOf,
-                    ranWithoutTap: observers?.ranWithoutTap,
-                    denied: observers?.denied,
-                    turnIsUntrusted: observers?.turnIsUntrusted,
-                  },
-                  { input, toolCallId, modelStepKey: messages.length }
-                )
+                runCall({
+                  input,
+                  toolCallId,
+                  modelStepKey: messages.length,
+                })
               ),
           }),
   };

@@ -3,15 +3,19 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { noDecidingValues } from "../../src/approval/deciding-values.ts";
+import { reviewStoppedReason } from "../../src/approval/tool-gate.ts";
+import { fixedTurnTrust } from "../../src/approval/turn-trust.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import {
   agentTool,
   runToolEffect,
 } from "../../src/model-gateway/agent-tool.ts";
 import {
-  alwaysAskReview,
+  aiSdkToolsOf,
   approvalStatusOf,
-} from "../../src/model-gateway/tool-approval.ts";
+} from "../../src/model-gateway/ai-sdk-calls.ts";
+import { callRunnerOf } from "../../src/model-gateway/call-runner.ts";
+import { alwaysAskReview } from "../../src/model-gateway/tool-approval.ts";
 import type { TurnGate } from "../../src/model-gateway/tool-approval.ts";
 import { OwnerIdSchema } from "../../src/owner-id.ts";
 import { deniedCallRecorder } from "../../src/personal-agent/friction-metrics.ts";
@@ -67,10 +71,13 @@ describe("the denied call data point", () => {
       approvalMode: "AskOwner",
       deniedCall,
     };
-    const status = approvalStatusOf({ blocked_tool: blockedTool }, turnGate, {
-      callReview: alwaysAskReview,
-      runPromise: Effect.runPromise,
-    });
+    const status = approvalStatusOf(
+      callRunnerOf({
+        tools: { blocked_tool: blockedTool },
+        turnGate,
+      }),
+      Effect.runPromise
+    );
     const toolCall = {
       toolCallId: "call-1",
       toolName: "blocked_tool",
@@ -105,7 +112,7 @@ describe("the denied call data point", () => {
 
   it("is also written for a call that the gate denies when the tool runs", async () => {
     const observed: unknown[] = [];
-    const guarded = agentTool({
+    const changeTool = agentTool({
       description: "A change",
       inputSchema: z.object({}),
       callClass: "Undoable",
@@ -115,22 +122,30 @@ describe("the denied call data point", () => {
         of: () => Effect.succeed(""),
       },
       execute: () => Effect.succeed(null),
-    }).toAiSdkTool(
-      runToolEffect(Effect.runPromise),
-      () => ({
-        _tag: "Deny",
-        reason: "Not run",
-        code: "review_stopped",
+    });
+    const stoppedReview = { ...alwaysAskReview, stopsTurn: () => true };
+    const tools = { change_tool: changeTool };
+    const { change_tool: guarded } = aiSdkToolsOf(
+      tools,
+      callRunnerOf({
+        tools,
+        turnGate: {
+          trust: fixedTurnTrust("owner"),
+          approvalMode: "AskOwner",
+          callReview: stoppedReview,
+          deniedCall: ({ toolName: _toolName, ...run }) =>
+            Effect.sync(() => observed.push(run)),
+        },
       }),
-      {
-        ranWithoutTap: undefined,
-        denied: (run) => Effect.sync(() => observed.push(run)),
-      }
+      runToolEffect(Effect.runPromise)
     );
 
     await expect(
-      guarded.execute?.({}, { toolCallId: "call-9", messages: [], context: {} })
-    ).rejects.toThrow("Not run");
+      guarded?.execute?.(
+        {},
+        { toolCallId: "call-9", messages: [], context: {} }
+      )
+    ).rejects.toThrow(reviewStoppedReason);
 
     expect(observed).toEqual([
       {

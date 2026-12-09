@@ -52,6 +52,8 @@ export const outcomeTool = <Input>(
   ownerValuesNeededOf: ownerValuesNeededCheckOf(undefined),
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
+  runAllowed: () =>
+    Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   toAiSdkTool: () =>
     tool<Input, unknown, Record<string, unknown>>({
       description: definition.description,

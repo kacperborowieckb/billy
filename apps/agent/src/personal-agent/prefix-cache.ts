@@ -3,8 +3,8 @@ import type { ModelMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { Context, Effect, Layer, Option } from "effect";
 
-import { runToolEffect } from "../model-gateway/agent-tool.ts";
-import type { AgentTools, ToolInputGate } from "../model-gateway/agent-tool.ts";
+import { runToolEffect, ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { AgentTools, RunModelCall } from "../model-gateway/agent-tool.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { cacheLifetimeMinutes } from "../tracing/hit-rate-values.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -30,16 +30,13 @@ export interface EarlierCall extends RequestPrefix {
 
 const toolNotRun = runToolEffect(Effect.runPromise);
 
-const definitionOnlyGate: ToolInputGate = () => ({
-  _tag: "Deny",
-  reason: "Only the tool definition is read",
-  code: "blocked_tool",
-});
+const definitionOnlyCall: RunModelCall = () =>
+  Effect.fail(new ToolFailed({ message: "Only the tool definition is read" }));
 
 const toolDefinitionsText = async (tools: AgentTools) => {
   const definitions = await Promise.all(
     Object.entries(tools).map(async ([name, agentTool]) => {
-      const sdkTool = agentTool.toAiSdkTool(toolNotRun, definitionOnlyGate);
+      const sdkTool = agentTool.toAiSdkTool(toolNotRun, definitionOnlyCall);
       return {
         name,
         description: sdkTool.description,
