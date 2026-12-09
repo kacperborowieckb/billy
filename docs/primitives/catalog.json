@@ -60,7 +60,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/areas/routines.md"
       ]
     },
     {
@@ -1061,7 +1062,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/areas/routines.md"
       ]
     },
     {
