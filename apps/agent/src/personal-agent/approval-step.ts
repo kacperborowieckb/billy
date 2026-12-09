@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
 import {
@@ -8,12 +8,11 @@ import {
 import type { DraftOutcome } from "../approval/draft-approval.ts";
 import { draftApproval } from "../approval/draft-pending-approval.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
+import type { TurnTrust } from "../approval/turn-trust.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { approvalResultOf } from "./step-closing.ts";
-import type { ClosingResult } from "./step-closing.ts";
 
 export type ApprovalAsking =
   | {
@@ -72,23 +71,34 @@ const draftOrRefusal = (
   return draftApproval(drafting, call);
 };
 
-export const answerApprovalRequests = Effect.fnUntraced(
-  function* answerApprovalRequests(
-    step: ApprovalStep,
-    calls: readonly ApprovalRequestedCall[]
-  ) {
-    const drafts: DraftApproval[] = [];
-    const results: ClosingResult[] = [];
-    for (const call of calls) {
-      const drafted = yield* draftOrRefusal(
-        { ...step, earlierDrafts: [...step.earlierDrafts, ...drafts] },
-        call
-      );
-      if (drafted._tag === "Drafted") {
-        drafts.push(drafted.draft);
-      }
-      results.push(approvalResultOf(call, drafted));
-    }
-    return { drafts, results };
-  }
-);
+export interface TurnAsking {
+  readonly asking: ApprovalAsking;
+  readonly turnEventId: string;
+  readonly trust: TurnTrust;
+  readonly tools: AgentTools;
+  readonly drafts: DraftApproval[];
+}
+
+export const ownerAskingOf =
+  ({ asking, turnEventId, trust, tools, drafts }: TurnAsking) =>
+  (call: ApprovalRequestedCall) =>
+    draftOrRefusal(
+      {
+        asking,
+        turnEventId,
+        trustLevel: trust.current(),
+        sourceConnections: trust.sourceConnections(),
+        ownerWords: Option.getOrUndefined(trust.ownerWords()),
+        tools,
+        earlierDrafts: [...drafts],
+      },
+      call
+    ).pipe(
+      Effect.tap((drafted) =>
+        Effect.sync(() => {
+          if (drafted._tag === "Drafted") {
+            drafts.push(drafted.draft);
+          }
+        })
+      )
+    );

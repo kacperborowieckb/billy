@@ -31,6 +31,7 @@ import type { ScriptRunTrace } from "../code-mode/script-run-trace.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
+import type { NestedCalls } from "./call-runner.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import { externalEffectOf } from "./input-external-effect.ts";
@@ -69,6 +70,7 @@ export type InputJsonSchema = () => JSONSchema7 | PromiseLike<JSONSchema7>;
 export interface RunObservers {
   readonly ranWithoutTap: UntappedRunObserver | undefined;
   readonly turnIsUntrusted?: () => boolean;
+  readonly nestedCalls?: NestedCalls;
 }
 
 export type AllowedDecision = Exclude<GateDecision, { readonly _tag: "Deny" }>;
@@ -309,7 +311,7 @@ const runAllowedOf =
   (
     decision: AllowedDecision,
     { input: runInput, ...call }: ModelCallRun,
-    { ranWithoutTap, turnIsUntrusted }: RunObservers
+    { ranWithoutTap, turnIsUntrusted, nestedCalls }: RunObservers
   ) => {
     const input = runInput as Input;
     return definition
@@ -324,6 +326,7 @@ const runAllowedOf =
         ownerApproval: undefined,
         ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
         ...followUpFocusOf(decision),
+        ...(nestedCalls === undefined ? {} : { nestedCalls }),
       })
       .pipe(
         reportingUntappedRun({

@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { reviewStoppedReason } from "../approval/tool-gate.ts";
@@ -7,9 +7,12 @@ import { Channel } from "../channels/channel.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelRequest } from "../model-gateway/model-gateway.ts";
-import type { ModelStep } from "../model-gateway/model-step.ts";
+import type {
+  ApprovalRequestedCall,
+  ModelStep,
+} from "../model-gateway/model-step.ts";
 import type { CallReview } from "../model-gateway/tool-approval.ts";
-import { answerApprovalRequests } from "./approval-step.ts";
+import { ownerAskingOf } from "./approval-step.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import {
   failedModelCall,
@@ -33,7 +36,11 @@ import {
   requestedEmojiOf,
 } from "./react-tool.ts";
 import { silenceAcceptedOutput } from "./stay-silent-tool.ts";
-import { closeLastStep, sameOutputFor } from "./step-closing.ts";
+import {
+  approvalResultOf,
+  closeLastStep,
+  sameOutputFor,
+} from "./step-closing.ts";
 import type { OutcomeKind } from "./storage-values.ts";
 import {
   holdsOnlyStubs,
@@ -76,6 +83,19 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       drafts: [],
     };
     const { refusedOutcomeTools, rejectedStubReplies, drafts } = records;
+    const draftingContext =
+      yield* Effect.context<
+        Effect.Services<ReturnType<ReturnType<typeof ownerAskingOf>>>
+      >();
+    const askingOwner = ownerAskingOf({
+      asking: approvalAsking,
+      turnEventId: eventId,
+      trust: request.trust,
+      tools,
+      drafts,
+    });
+    const askOwner = (call: ApprovalRequestedCall) =>
+      askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie);
 
     for (;;) {
       const stepLimit = request.stepLimit - earlier.length;
@@ -83,6 +103,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
         .generate({
           ...request,
           callReview,
+          askOwner,
           eventId,
           approvalMode: approvalAsking._tag,
           messages: [
@@ -123,23 +144,15 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       ) => repliedWith(records, { reply, steps: finalSteps, kind, reaction });
       const calls = reply.endedWith;
       if (callReview.stopsTurn() || reply.awaitingApproval.length > 0) {
-        const answered = yield* answerApprovalRequests(
-          {
-            asking: approvalAsking,
-            turnEventId: eventId,
-            trustLevel: request.trust.current(),
-            sourceConnections: request.trust.sourceConnections(),
-            ownerWords: Option.getOrUndefined(request.trust.ownerWords()),
-            tools,
-            earlierDrafts: drafts,
-          },
-          reply.awaitingApproval
+        const answered = yield* Effect.forEach(reply.awaitingApproval, (call) =>
+          askingOwner(call).pipe(
+            Effect.map((drafted) => approvalResultOf(call, drafted))
+          )
         );
         const stopped = callReview.stopsTurn();
-        drafts.push(...answered.drafts);
         refusedOutcomeTools.push(...calls.map((call) => call.name));
         earlier = closeLastStep(steps, [
-          ...answered.results,
+          ...answered,
           ...sameOutputFor(
             calls,
             stopped ? reviewStoppedReason : outcomeWhileApprovalWaitsMessage,

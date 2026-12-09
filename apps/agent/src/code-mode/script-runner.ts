@@ -6,8 +6,18 @@ import type { SnapshotRows } from "./source-snapshot.ts";
 
 export const scriptCompatibilityDate = "2026-11-13";
 
+export const IntentSchema = Schema.Struct({
+  tool: Schema.String,
+  input: Schema.Json,
+});
+
+export type Intent = typeof IntentSchema.Type;
+
 export const ScriptOutcomeSchema = Schema.Union([
-  Schema.Struct({ values: Schema.Json }),
+  Schema.Struct({
+    values: Schema.Json,
+    intents: Schema.optionalKey(Schema.Array(IntentSchema)),
+  }),
   Schema.Struct({ noData: NoDataSchema }),
 ]);
 

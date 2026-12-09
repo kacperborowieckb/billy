@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 import type { CallClass } from "../approval/call-class.ts";
 import type { TracedValueSource } from "../approval/deciding-values.ts";
 import type { ScriptFailureKind } from "../code-mode/script-failure.ts";
+import type { IntentOutcome } from "../code-mode/script-run-trace.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -58,7 +59,10 @@ interface TracedToolCall {
   readonly failed: boolean;
   readonly callClass?: CallClass;
   readonly valueSources?: readonly TracedValueSource[];
-  readonly scriptRun?: { readonly failureKind: ScriptFailureKind | null };
+  readonly scriptRun?: {
+    readonly failureKind: ScriptFailureKind | null;
+    readonly intents?: readonly { readonly outcome: IntentOutcome }[];
+  };
 }
 
 const knownMcpTargetOf = (context: TraceSkeletonContext, input: string) => {
@@ -198,6 +202,14 @@ const toolCallSkeletonOf =
       call.scriptRun.failureKind === null
         ? {}
         : { scriptFailure: call.scriptRun.failureKind }),
+      ...(call.scriptRun?.intents === undefined ||
+      call.scriptRun.intents.length === 0
+        ? {}
+        : {
+            intentOutcomes: call.scriptRun.intents.map(
+              ({ outcome }) => outcome
+            ),
+          }),
       ...(call.failed ? failureFieldsOf(context, call) : {}),
     };
   };

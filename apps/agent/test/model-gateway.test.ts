@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { CallClass } from "../src/approval/call-class.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
+import { approvalUnavailableRefusal } from "../src/approval/draft-approval.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
@@ -913,10 +914,17 @@ describe("The gate in the Model Gateway", () => {
   });
 });
 
+type OutcomeShape =
+  | Exclude<CallOutcome, { readonly _tag: "WaitsForOwner" }>
+  | { readonly _tag: "WaitsForOwner" };
+
+const shapeOf = (outcome: CallOutcome): OutcomeShape =>
+  outcome._tag === "WaitsForOwner" ? { _tag: "WaitsForOwner" } : outcome;
+
 const outcomeOfModelLoop = (reply: {
   readonly steps: readonly ModelStep[];
   readonly awaitingApproval: readonly unknown[];
-}): CallOutcome => {
+}): OutcomeShape => {
   if (reply.awaitingApproval.length > 0) {
     return { _tag: "WaitsForOwner" };
   }
@@ -946,14 +954,23 @@ describe("The Call Runner", () => {
       const observedOf = () => {
         const kept: string[] = [];
         const reports: unknown[] = [];
+        const asked: unknown[] = [];
         const turnGate: TurnGate = {
           trust: fixedTurnTrust(trust),
           approvalMode: "AskOwner",
           ranWithoutTap: (run) => Effect.sync(() => reports.push(run)),
           deniedCall: (run) =>
             Effect.sync(() => reports.push(withoutCallId(run))),
+          askOwner: ({ callId: _callId, ...call }) =>
+            Effect.sync(() => {
+              asked.push(call);
+              return {
+                _tag: "Drafted",
+                draft: { pendingApprovalId: "card-1", summary: "Keep milk" },
+              } as const;
+            }),
         };
-        return { kept, reports, turnGate };
+        return { kept, reports, asked, turnGate };
       };
       resetFakes();
       scriptModel([
@@ -991,11 +1008,44 @@ describe("The Call Runner", () => {
         })
       );
 
-      expect(outcome).toEqual(outcomeOfModelLoop(reply));
+      expect(shapeOf(outcome)).toEqual(outcomeOfModelLoop(reply));
       expect(typed.kept).toEqual(model.kept);
       expect(typed.reports).toEqual(model.reports);
+      expect(typed.asked).toEqual(
+        reply.awaitingApproval.map(({ callId: _callId, ...call }) => call)
+      );
+      if (outcome._tag === "WaitsForOwner") {
+        expect(outcome).toMatchObject({
+          pendingApprovalId: "card-1",
+          output: expect.stringContaining("card-1"),
+        });
+      }
     }
   );
+
+  it("refuses a typed call that needs the Owner when the Turn cannot make a card", async () => {
+    const kept: string[] = [];
+    const outcome = await Effect.runPromise(
+      callRunnerOf({
+        tools: { keep_word: keepWordTool(kept, "Lasting") },
+        turnGate: {
+          trust: fixedTurnTrust("untrusted"),
+          approvalMode: "AskOwner",
+        },
+      }).run({
+        toolName: "keep_word",
+        toolCallId: "typed-1",
+        input: { word: "milk" },
+        modelStepKey: 0,
+      })
+    );
+
+    expect(outcome).toEqual({
+      _tag: "Refused",
+      reason: approvalUnavailableRefusal,
+    });
+    expect(kept).toEqual([]);
+  });
 
   it("refuses a typed call for a tool outside the tool set, and fails one whose input does not decode", async () => {
     const kept: string[] = [];

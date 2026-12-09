@@ -59,6 +59,7 @@ export interface BehaviorConfig {
   readonly scriptResultMaxBytes: number;
   readonly scriptSnapshotMaxRows: number;
   readonly maxScriptRunsPerTurn: number;
+  readonly maxIntentsPerRun: number;
   readonly scriptRunCostUsd: number;
   readonly traceRetentionDays: TraceRetentionDays;
   readonly quietHours: { readonly start: string; readonly end: string };
@@ -123,6 +124,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   scriptResultMaxBytes: 32_768,
   scriptSnapshotMaxRows: 10_000,
   maxScriptRunsPerTurn: 4,
+  maxIntentsPerRun: 10,
   scriptRunCostUsd: 0.002,
   traceRetentionDays: TraceRetentionDaysSchema.make(30),
   quietHours: { start: "22:00", end: "08:00" },

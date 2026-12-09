@@ -1,6 +1,6 @@
 import type { JSONValue, ModelMessage } from "ai";
 
-import { waitingForApprovalOutput } from "../approval/draft-approval.ts";
+import { waitingOutputOfDraft } from "../approval/draft-approval.ts";
 import type { DraftOutcome } from "../approval/draft-approval.ts";
 import type {
   ApprovalRequestedCall,
@@ -88,10 +88,7 @@ export const approvalResultOf = (
   drafted._tag === "Drafted"
     ? {
         call: pendingCallOf(call),
-        output: [
-          waitingForApprovalOutput(drafted.draft),
-          ...(drafted.notice === undefined ? [] : [drafted.notice]),
-        ].join(" "),
+        output: waitingOutputOfDraft(drafted),
         failed: false,
       }
     : {

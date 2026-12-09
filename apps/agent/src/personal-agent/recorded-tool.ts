@@ -42,6 +42,8 @@ export type WorkCall = Pick<
   | "ownerApproval"
   | "followUpFocus"
   | "granted"
+  | "nestedCalls"
+  | "modelStepKey"
 >;
 
 export interface RecordedToolServices {
@@ -297,6 +299,7 @@ export const recordedTool = <
             recordedWorkOf(definition, input, {
               ...workCall,
               toolCallId,
+              modelStepKey,
               keepTargetLabel: (label) =>
                 progress.keepTargetLabel(
                   eventId,

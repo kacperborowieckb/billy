@@ -3,6 +3,26 @@ import { Schema } from "effect";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import { scriptFailureKinds } from "./script-failure.ts";
 
+export const intentOutcomes = [
+  "ran",
+  "waits_for_owner",
+  "refused",
+  "failed",
+] as const;
+
+export type IntentOutcome = (typeof intentOutcomes)[number];
+
+export const IntentTraceSchema = Schema.Struct({
+  callId: Schema.String,
+  tool: Schema.String,
+  input: Schema.String,
+  outcome: Schema.Literals(intentOutcomes),
+  reason: Schema.NullOr(Schema.String),
+  pendingApprovalId: Schema.NullOr(Schema.String),
+});
+
+export type IntentTrace = typeof IntentTraceSchema.Type;
+
 export const ScriptRunTraceSchema = Schema.Struct({
   script: Schema.String,
   sources: Schema.Struct({
@@ -37,6 +57,7 @@ export const ScriptRunTraceSchema = Schema.Struct({
   }),
   trustLevel: Schema.Literals(trustLevels),
   runMillis: Schema.Number,
+  intents: Schema.optionalKey(Schema.Array(IntentTraceSchema)),
 });
 
 export type ScriptRunTrace = typeof ScriptRunTraceSchema.Type;

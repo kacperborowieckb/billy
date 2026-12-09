@@ -36,6 +36,7 @@ import {
   maxActionsPerChoice,
   ProposalOfferSchema,
 } from "../src/approval/proposal.ts";
+import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
   agentTool,
@@ -50,7 +51,7 @@ import {
   failedApprovedCallMessage,
   unrunActionsOpening,
 } from "../src/personal-agent/approval-result-turn.ts";
-import { answerApprovalRequests } from "../src/personal-agent/approval-step.ts";
+import { ownerAskingOf } from "../src/personal-agent/approval-step.ts";
 import { changedTargetReason } from "../src/personal-agent/changed-targets.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -1227,26 +1228,7 @@ describe("a Proposal in an untrusted Turn", multiTurnTimeout, () => {
 
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runtime.runPromise(
-        answerApprovalRequests(
-          {
-            asking: {
-              _tag: "Propose",
-              origin: { _tag: "SideSessionRun", runEventId: "run" },
-              expiryMillis: hourMillis,
-              maxProposals: 3,
-            },
-            turnEventId: "run",
-            trustLevel: "untrusted",
-            sourceConnections: [],
-            ownerWords: undefined,
-            tools: {
-              [makeProposalToolName]: makeProposalTool({
-                probe: probeTool({ callClass: "Undoable" }),
-              }),
-              probe: probeTool({ callClass: "Lasting" }),
-            },
-            earlierDrafts: [],
-          },
+        Effect.forEach(
           [
             {
               callId: "call-offer",
@@ -1259,7 +1241,24 @@ describe("a Proposal in an untrusted Turn", multiTurnTimeout, () => {
               },
             },
             { callId: "call-probe", name: "probe", input: {} },
-          ]
+          ],
+          ownerAskingOf({
+            asking: {
+              _tag: "Propose",
+              origin: { _tag: "SideSessionRun", runEventId: "run" },
+              expiryMillis: hourMillis,
+              maxProposals: 3,
+            },
+            turnEventId: "run",
+            trust: fixedTurnTrust("untrusted"),
+            tools: {
+              [makeProposalToolName]: makeProposalTool({
+                probe: probeTool({ callClass: "Undoable" }),
+              }),
+              probe: probeTool({ callClass: "Lasting" }),
+            },
+            drafts: [],
+          })
         ).pipe(Effect.provide(Redactor.layer([])))
       )
     );

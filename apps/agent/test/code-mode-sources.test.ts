@@ -319,6 +319,38 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
     });
   });
 
+  it("is forgotten with the Note also in the Intents of the Turn that read it", async () => {
+    const userId = 7457;
+    const ownerId = await ownerInWarsaw(userId);
+    await captureTwoNotes(userId);
+    const flossId = await noteIdOf(ownerId, "Buy Dental floss");
+    await ask(userId, "remind me of my shopping notes", [
+      runScriptCall(
+        { notes: true },
+        `async function run(api) { const notes = await api.notes({ search: "buy" }); return { values: notes.length, intents: notes.map((note) => ({ tool: "capture_note", input: { text: "Again: " + note.text } })) }; }`
+      ),
+      { say: "Kept." },
+    ]);
+    const intentRun = await storedTextOf(ownerId);
+    expect(intentRun).toContain(
+      '"toolName":"capture_note","input":{"text":"Again: Buy Dental floss"}'
+    );
+    expect(intentRun).toContain('"outcome":"ran"');
+
+    await ask(userId, "forget the floss note", [
+      {
+        callTool: forgetPreviewToolName,
+        input: { noteIds: [flossId], profileEntryIds: [], routineIds: [] },
+      },
+      { say: "Tap Approve to delete it." },
+    ]);
+    await approveForgetPreview(userId, ownerId);
+
+    const stored = await storedTextOf(ownerId);
+    expect(stored).not.toContain(flossId);
+    expect(stored).not.toContain("Buy Dental floss");
+  });
+
   it("is forgotten with the Note: the Turn that read it keeps no copy", async () => {
     const userId = 7456;
     const ownerId = await ownerInWarsaw(userId);
