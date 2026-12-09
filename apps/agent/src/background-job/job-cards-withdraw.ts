@@ -1,0 +1,30 @@
+import { Effect } from "effect";
+
+import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { editApprovalMessage } from "../personal-agent/approval-message-edit.ts";
+import type { BackgroundJob } from "./background-jobs.ts";
+import { jobTurnEventIdsUpTo } from "./running-jobs.ts";
+
+type EndedJob = Pick<BackgroundJob, "jobId" | "stepsDone">;
+
+export const withdrawOpenCardsOf = (
+  eventId: string,
+  jobs: readonly EndedJob[]
+) =>
+  PendingApprovals.pipe(
+    Effect.flatMap((pendingApprovals) =>
+      pendingApprovals.withdrawOpenOfTurns(
+        eventId,
+        jobs.flatMap(({ jobId, stepsDone }) =>
+          jobTurnEventIdsUpTo(jobId, stepsDone + 1)
+        )
+      )
+    )
+  );
+
+export const showWithdrawnCards = (pendingApprovalIds: readonly string[]) =>
+  Effect.forEach(
+    pendingApprovalIds,
+    (pendingApprovalId) => editApprovalMessage(pendingApprovalId),
+    { discard: true }
+  );

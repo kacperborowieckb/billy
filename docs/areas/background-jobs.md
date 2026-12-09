@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. Stop, the list of jobs, the job limits, and steering come with the later tickets of #768.
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The job limits and steering come with the later tickets of #768.
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -13,7 +13,17 @@ Each ticket of #768 adds here the rules that it builds.
 - **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
 - **The origin.** The start function takes an origin. The only origin is `owner_message`.
-- **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. The Stop button comes with [#772](https://github.com/kacperborowieckb/billy/issues/772).
+- **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds a Stop button under the reply ([Stop](#stop)).
+
+- **At most 3 jobs.** `BackgroundJobs.start` counts the `running` jobs of the Owner and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.
+
+## Stop
+
+- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. Each Stop button calls it, also the later "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
+- **What Stop does.** In one transaction, code marks the job `stopped` (it clears the start context and the notepad), drops its messages that wait, deletes the drafts of its steps, and withdraws each open card of its steps (`ApprovalWithdrawn` in the Journal). Then code edits each withdrawn card to show that it was withdrawn, wakes the Workflow, and arms the alarm.
+- **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
+- **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
+- **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap.
 
 ## Engine
 
@@ -74,10 +84,10 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Storage and Forget
 
-- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, and times. When a job ends, code clears its start context and notepad.
+- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, and times. When a job ends, code clears its start context and notepad.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm tries again until the delete succeeds.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
-- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten` and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
+- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
 - **Manifest.** `background_jobs`, `background_job_messages`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
@@ -90,7 +100,8 @@ Each ticket of #768 adds here the rules that it builds.
 - A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note until the job ends. Recording the records that a job read is a later ticket.
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
-- Forget of the Owner does not yet cancel an open job card itself; Stop (#772) adds the cancel of the cards of one job.
+- The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
+- The chat model has no tool to stop a job; the Owner stops it with the button.
 - The local Workflow engine logs "Aborting engine: User called delete" for each delete in tests. This is not an error.
 
 ## Why

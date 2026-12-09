@@ -299,7 +299,7 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Befo
 
 ## The Undo button
 
-The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool.
+The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended.
 
 - A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.

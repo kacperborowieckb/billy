@@ -4,9 +4,14 @@ import { Effect, Option } from "effect";
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import type { OutboxSend } from "../approval/outbox.ts";
+import { stopBackgroundJob } from "../background-job/job-stop.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
-import { grantIdOfOfferId, sendIdOfOfferId } from "../channels/undo-offer.ts";
+import {
+  grantIdOfOfferId,
+  jobIdOfOfferId,
+  sendIdOfOfferId,
+} from "../channels/undo-offer.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
@@ -50,6 +55,10 @@ export const notSentPressNotice = "Not sent";
 export const alreadySentPressNotice = "Already sent";
 
 export const failedSendPressNotice = "This was not sent: it failed";
+
+export const stoppedJobPressNotice = "Stopped";
+
+export const endedJobPressNotice = "This work already ended";
 
 const noticeOfFailure: Readonly<Record<string, string>> = {
   [alreadyUndoneMessage]: alreadyUndonePressNotice,
@@ -240,6 +249,33 @@ const pressQueuedSend = Effect.fnUntraced(function* pressQueuedSend(
   return notice;
 });
 
+const stoppedJobRow: ConversationRow = {
+  kind: "receipt",
+  message: {
+    role: "assistant",
+    content:
+      "(The Owner tapped Stop. Code stopped the Background Job: it sends no result, and its open cards are cancelled.)",
+  },
+  trustLevel: "owner",
+  sourceConnections: [],
+};
+
+const pressStopJob = Effect.fnUntraced(function* pressStopJob(
+  eventId: string,
+  jobId: string
+) {
+  const stop = yield* stopBackgroundJob(jobId, eventId);
+  if (stop === "NotRunning") {
+    return endedJobPressNotice;
+  }
+  yield* (yield* Conversation).append({
+    eventId,
+    recordedAs: `${eventId}:stop`,
+    rows: [stoppedJobRow],
+  });
+  return stoppedJobPressNotice;
+});
+
 const answerPress = (pressId: string, notice: string) =>
   Channel.pipe(
     Effect.flatMap((channel) => channel.answerPress({ pressId, notice })),
@@ -273,8 +309,11 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const { eventId, pressId, receiptItemId } = event;
   const grantId = grantIdOfOfferId(receiptItemId);
   const sendId = sendIdOfOfferId(receiptItemId);
+  const jobId = jobIdOfOfferId(receiptItemId);
 
-  if (Option.isSome(sendId)) {
+  if (Option.isSome(jobId)) {
+    yield* answerPress(pressId, yield* pressStopJob(eventId, jobId.value));
+  } else if (Option.isSome(sendId)) {
     yield* answerPress(
       pressId,
       yield* pressQueuedSend(eventId, pressId, sendId.value)

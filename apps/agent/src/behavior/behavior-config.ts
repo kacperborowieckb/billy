@@ -10,6 +10,7 @@ export interface BehaviorConfig {
   readonly jobCardExpiryMillis: number;
   readonly jobFileMaxCharacters: number;
   readonly endedJobInstanceDeleteDelayMillis: number;
+  readonly maxRunningBackgroundJobs: number;
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
   readonly maxLearnedStyleRules: number;
@@ -81,6 +82,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   jobCardExpiryMillis: 7 * 24 * 60 * 60 * 1000,
   jobFileMaxCharacters: 200_000,
   endedJobInstanceDeleteDelayMillis: 60_000,
+  maxRunningBackgroundJobs: 3,
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,
   maxLearnedStyleRules: 5,

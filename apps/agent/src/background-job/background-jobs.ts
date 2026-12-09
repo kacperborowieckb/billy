@@ -21,19 +21,11 @@ import {
   resultFileNameOf,
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
+import { decodeStartContext, encodeStartContext } from "./job-start-context.ts";
+import type { JobStartContext } from "./job-start-context.ts";
 import { JobWorkflows } from "./job-workflows.ts";
-
-export const JobStartContextSchema = Schema.Struct({
-  goal: Schema.String,
-  forwards: Schema.Array(Schema.String),
-  fileIds: Schema.Array(Schema.String),
-});
-
-export type JobStartContext = typeof JobStartContextSchema.Type;
-
-const StartContextJson = Schema.fromJsonString(JobStartContextSchema);
-const encodeStartContext = Schema.encodeSync(StartContextJson);
-const decodeStartContext = Schema.decodeUnknownSync(StartContextJson);
+import { runningJobQueriesOf } from "./running-jobs.ts";
+import { TooManyRunningJobs } from "./too-many-running-jobs.ts";
 
 const ConnectionsJson = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeConnections = Schema.encodeSync(ConnectionsJson);
@@ -58,6 +50,7 @@ export interface BackgroundJob {
 }
 
 export interface JobStart {
+  readonly maxRunningJobs: number;
   readonly origin: JobOrigin;
   readonly startEventId: string;
   readonly context: JobStartContext;
@@ -126,13 +119,15 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
     const files = yield* Files;
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
-    const start = Effect.fnUntraced(function* start({
-      origin,
-      startEventId,
-      context,
-      trust,
-    }: JobStart) {
-      const jobId = crypto.randomUUID();
+    const runningJobs = runningJobQueriesOf(database, ownerId);
+
+    const insertWithinLimit = Effect.fnUntraced(function* insertWithinLimit(
+      jobId: string,
+      { maxRunningJobs, origin, startEventId, context, trust }: JobStart
+    ) {
+      if ((yield* runningJobs.count) >= maxRunningJobs) {
+        return yield* new TooManyRunningJobs({ maxRunningJobs });
+      }
       yield* database.insert(backgroundJobs).values({
         jobId,
         ownerId,
@@ -148,6 +143,11 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         stepsDone: 0,
         startedAt: yield* nowIso,
       });
+    });
+
+    const start = Effect.fnUntraced(function* start(request: JobStart) {
+      const jobId = crypto.randomUUID();
+      yield* database.transaction(() => insertWithinLimit(jobId, request));
       yield* workflows
         .start({ ownerId, jobId })
         .pipe(
@@ -374,8 +374,10 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         .update(backgroundJobs)
         .set({ ...endedContent, status: "forgotten", forgetId })
         .where(isNull(backgroundJobs.forgetId))
-        .returning({ jobId: backgroundJobs.jobId })
-        .pipe(Effect.map((rows) => rows.map(({ jobId }) => jobId)));
+        .returning({
+          jobId: backgroundJobs.jobId,
+          stepsDone: backgroundJobs.stepsDone,
+        });
 
     const deleteForgotten = Effect.fnUntraced(function* deleteForgotten(
       forgetId: string
@@ -403,6 +405,10 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       start,
       byId,
       isRunning,
+      running: runningJobs.running,
+      startedBy: runningJobs.startedBy,
+      markStopped: runningJobs.markStopped,
+      wakeInstance: workflows.wake,
       wake,
       raiseTrust,
       recordContinued,

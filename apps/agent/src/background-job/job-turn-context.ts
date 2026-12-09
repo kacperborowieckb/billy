@@ -6,9 +6,10 @@ import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
 import { identityWithoutOffer } from "../personal-agent/owner-identity.ts";
 import { ownerContextOf } from "../personal-agent/turn-session.ts";
 import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
-import type { BackgroundJob, JobStartContext } from "./background-jobs.ts";
+import type { BackgroundJob } from "./background-jobs.ts";
 import { callOutcomeLine, callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
+import type { JobStartContext } from "./job-start-context.ts";
 import { finishJobToolName, keepWorkingToolName } from "./job-turn-tools.ts";
 import { saveJobFileToolName } from "./save-job-file-tool.ts";
 

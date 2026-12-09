@@ -1,0 +1,51 @@
+import { Effect } from "effect";
+
+import { NoToolInput } from "../model-gateway/agent-tool.ts";
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import type { BackgroundJobs } from "./background-jobs.ts";
+import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
+import type { RunningJob } from "./running-jobs.ts";
+
+export const jobsNotListedMessage =
+  "The Background Jobs could not be listed. Tell the Owner that you cannot see their running work now.";
+
+interface ListJobsServices extends RecordedToolServices {
+  readonly backgroundJobs: BackgroundJobs["Service"];
+}
+
+const listedJobOf = ({
+  jobId,
+  goal,
+  startedAt,
+  stepsDone,
+  waitsForOwner,
+}: RunningJob) => ({
+  jobId,
+  goal,
+  startedAt,
+  stepsDone,
+  waitsForOwnerTap: waitsForOwner,
+});
+
+export const listBackgroundJobsTool = ({
+  backgroundJobs,
+  eventId,
+  progress,
+  redactor,
+}: ListJobsServices) =>
+  recordedTool(
+    { eventId, progress, redactor },
+    {
+      name: listBackgroundJobsToolName,
+      description:
+        "List the Background Jobs of the Owner that still run: the goal in the Owner's words, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card. Call it when the Owner asks what work runs in the background. An empty list means that no job runs. Each job stops with the Stop button under the reply that started it.",
+      inputSchema: NoToolInput,
+      callClass: "Read",
+      failureMessage: jobsNotListedMessage,
+      work: () =>
+        backgroundJobs.running.pipe(
+          Effect.map((jobs) => ({ jobs: jobs.map(listedJobOf) }))
+        ),
+    }
+  );

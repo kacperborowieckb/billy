@@ -3,6 +3,7 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { jobStopOffersOf } from "../background-job/job-stop-offers.ts";
 import {
   appChannelName,
   appConversationId,
@@ -169,6 +170,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const offers = yield* Effect.forEach(
     [
       ...(yield* undoOffersOf(event.eventId, receipt)),
+      ...(yield* jobStopOffersOf(event.eventId)),
       ...Option.match(grantList, {
         onNone: () => [],
         onSome: (list) => list.offers,

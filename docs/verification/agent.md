@@ -142,7 +142,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 ## Background Jobs
 
-A Background Job that reads the Notes and proposes Reminders that wait for a tap is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
+A Background Job that reads the Notes, proposes Reminders that wait for a tap, and stops with a Stop button is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
 
 - `test/background-job.test.ts` runs real Workflow instances of `BackgroundJob` in the Workers pool, with a scripted model for Job Turns (`test/fake-job-model.ts`) and the Workflow test helpers:
   - A request in the chat gets the reply at once, two Job Turns run, and one result message follows. The job row ends `done`, its instance is gone, and no message waits.
@@ -160,6 +160,12 @@ A Background Job that reads the Notes and proposes Reminders that wait for a tap
   - After the expiry of its card, the job finishes, and its result names the call that did not run.
   - A Job Turn that fails after it drafted a card is retried: the retry drafts again, one card holds the call once, and two taps set one Reminder.
   - A job that finishes with a waiting call ends `done`, its instance is deleted, and a later tap runs the call with no model call.
+- `test/background-job-stop.test.ts` ([#772](https://github.com/kacperborowieckb/billy/issues/772)) covers Stop, the list, and the number of jobs:
+  - The start reply has a Stop button. A tap while a Job Turn runs marks the job `stopped`, the step that ends later sends no result, the instance is deleted, the button goes away, and a second tap answers that the work already ended.
+  - A tap on Stop of a job that waits for a tap withdraws its open card, a later tap on the card sets no Reminder, and no result is sent.
+  - `list_background_jobs` lists the running and the parked jobs of the Owner, with which one waits for a tap, and no job of another Owner.
+  - With 3 running jobs, one of them parked, a 4th request gets the refusal and starts no job.
+  - `forgetEveryBackgroundJob` withdraws the open card of a parked job, and a later tap sets no Reminder.
 - `test/unit/job-gate.test.ts` shows that `everyChangeWaitsForTap` asks the Owner for an `Undoable` and a `Lasting` call that a live Grant and the Owner's words would let run, refuses a call that stores a Standing Instruction, and keeps `Read` and `Blocked` calls as they are.
 - `test/background-job-files.test.ts` ([#776](https://github.com/kacperborowieckb/billy/issues/776)) runs the same Workflow with the fake extractor and the fake MCP server:
   - A job reads a 40-page PDF in two page ranges (30 and 10 pages reach the extractor), writes `file_extract` Usage under the Job Turn, and sends the summary. The result File is a `text` File of the job, and the Write-back names it.
@@ -171,9 +177,9 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 
 - Tool Host ([#770](https://github.com/kacperborowieckb/billy/issues/770), catalog entry `tool-host`): `test/tool-host-rpc.test.ts` runs the same scripted Turn in process and with its tools reached by RPC (`ToolPlacement`), and compares the tool definitions and prompts that the model got, the Trace, the Notes, and the cards. It covers an undoable change, an input that does not decode, a call that waits, Script Intents, an `untrusted` MCP read, and an outcome tool. `test/tool-host-caller.test.ts` runs the model step loop outside the Personal Agent, and shows that a caller cannot run a call that the gate did not allow or lose the `untrusted` result of a step.
 - Gated calls ([#773](https://github.com/kacperborowieckb/billy/issues/773)): `test/background-job-cards.test.ts` and `test/unit/job-gate.test.ts` above. A call that was in flight at a crash of the approved path is `unconfirmed` through the approved path of every card (`settleLostRun`), which the Approval tests cover.
-- Stop: a running job and a waiting job.
+- Stop ([#772](https://github.com/kacperborowieckb/billy/issues/772)): `test/background-job-stop.test.ts` above.
 - Job limits: the "Keep going?" message and one more allowance after the tap.
-- Number of jobs: the refusal of a fourth job.
+- Number of jobs ([#772](https://github.com/kacperborowieckb/billy/issues/772)): `test/background-job-stop.test.ts` above.
 - Start context: the job gets the Owner's messages and no text of the model.
 - Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
 - Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
