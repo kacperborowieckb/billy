@@ -5,6 +5,7 @@ import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import { markUntrustedFileText } from "../file/file-text.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { NestedCalls } from "../model-gateway/call-runner.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
@@ -13,9 +14,14 @@ import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
 import { ScriptFailed } from "./script-failure.ts";
 import type { ScriptFailureKind } from "./script-failure.ts";
+import { runIntents } from "./script-intents.ts";
 import { refusalMissOf } from "./script-query-misses.ts";
 import type { ScriptAnswers } from "./script-query-misses.ts";
-import type { ScriptRunLog, ScriptRunTrace } from "./script-run-trace.ts";
+import type {
+  IntentTrace,
+  ScriptRunLog,
+  ScriptRunTrace,
+} from "./script-run-trace.ts";
 import type {
   ScriptLimits,
   ScriptOutcome,
@@ -49,6 +55,7 @@ export type ScriptLimitsConfig = Pick<
   | "scriptResultMaxBytes"
   | "scriptSnapshotMaxRows"
   | "maxScriptRunsPerTurn"
+  | "maxIntentsPerRun"
   | "scriptRunCostUsd"
 >;
 
@@ -87,7 +94,7 @@ const failureAdvice: Readonly<Record<ScriptFailureKind, string>> = {
     "The Script waited longer than a Script may. A Script must not wait; run it again without timers.",
   script_threw: "Fix the Script and run it again.",
   invalid_outcome:
-    "The run must return either { values } with JSON values or { noData: { kind, trackerIds } } with declared Tracker ids. Fix the Script and run it again.",
+    "The run must return either { values, intents? } with JSON values and Intents { tool, input }, or { noData: { kind, trackerIds } } with declared Tracker ids. Fix the Script and run it again.",
 };
 
 const failureMessageOf = ({ kind, message }: ScriptFailed) =>
@@ -121,6 +128,8 @@ const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
 interface FrozenRun {
   readonly call: RunScriptCall;
   readonly toolCallId: string;
+  readonly modelStepKey: number;
+  readonly nestedCalls: NestedCalls | undefined;
   readonly eventId: string;
   readonly frozen: FrozenSources;
   readonly days: SourceDays;
@@ -135,7 +144,8 @@ interface RunResult {
 
 const runTraceOf = (
   { call: { script, sources }, frozen }: FrozenRun,
-  { outcome, failure, limits, runMillis }: RunResult
+  { outcome, failure, limits, runMillis }: RunResult,
+  intents: readonly IntentTrace[]
 ): ScriptRunTrace => ({
   script,
   sources: {
@@ -160,6 +170,7 @@ const runTraceOf = (
   limits,
   trustLevel: frozen.trustLevel,
   runMillis,
+  intents,
 });
 
 const markedForModel = (text: string, frozen: FrozenSources) =>
@@ -182,18 +193,27 @@ const undeclaredTrackerIdsOf = (
       )
     : [];
 
+const intentCountOf = (outcome: ScriptOutcome) =>
+  "values" in outcome ? (outcome.intents?.length ?? 0) : 0;
+
+const invalidOutcome = (message: string) =>
+  Effect.fail(new ScriptFailed({ kind: "invalid_outcome", message }));
+
 const declaredOutcomeOf =
-  (frozen: FrozenSources) =>
+  (frozen: FrozenSources, maxIntents: number) =>
   (outcome: ScriptOutcome): Effect.Effect<ScriptOutcome, ScriptFailed> => {
     const undeclared = undeclaredTrackerIdsOf(outcome, frozen);
-    return undeclared.length === 0
-      ? Effect.succeed(outcome)
-      : Effect.fail(
-          new ScriptFailed({
-            kind: "invalid_outcome",
-            message: `noData names ${undeclared.join(", ")}, which the sources do not declare.`,
-          })
-        );
+    if (undeclared.length > 0) {
+      return invalidOutcome(
+        `noData names ${undeclared.join(", ")}, which the sources do not declare.`
+      );
+    }
+    const intents = intentCountOf(outcome);
+    return intents > maxIntents
+      ? invalidOutcome(
+          `The run returned ${intents} Intents, and one run may return at most ${maxIntents}.`
+        )
+      : Effect.succeed(outcome);
   };
 
 const refusedRun = Effect.fnUntraced(function* refusedRun(
@@ -211,18 +231,51 @@ const refusedRun = Effect.fnUntraced(function* refusedRun(
   };
 });
 
+const valuesNext = "Give these values as they are; compute no number yourself.";
+
+const intentsNext =
+  "Give these values as they are; compute no number yourself. Tell the Owner what each Intent did: one that waits for the Owner or was refused is not done.";
+
 const answeredRun = Effect.fnUntraced(function* answeredRun(
   services: RunScriptServices,
-  frozen: FrozenSources,
-  { values }: Extract<ScriptOutcome, { readonly values: unknown }>
+  run: FrozenRun,
+  { values, intents = [] }: Extract<ScriptOutcome, { readonly values: unknown }>
 ) {
+  const { frozen, toolCallId } = run;
   yield* services.stores.routines.keepMiss(
     services.answers.answeredWith(frozen.rowIds.trackers)
   );
-  return {
+  const answer = {
     trackerIds: frozen.rowIds.trackers,
     values: forModelOf(values, frozen),
-    next: "Give these values as they are; compute no number yourself.",
+  };
+  if (intents.length === 0) {
+    return { output: { ...answer, next: valuesNext }, intents: [] };
+  }
+  if (frozen.trustLevel === "untrusted") {
+    run.nestedCalls?.readResult({
+      toolCallId,
+      toolName: runScriptToolName,
+      input: run.call,
+      output: answer,
+    });
+  }
+  const ran = yield* runIntents(
+    { ...services, eventId: run.eventId },
+    {
+      scriptCallId: toolCallId,
+      modelStepKey: run.modelStepKey,
+      nestedCalls: run.nestedCalls,
+    },
+    intents
+  );
+  return {
+    output: {
+      ...answer,
+      intents: ran.map(({ result }) => result),
+      next: intentsNext,
+    },
+    intents: ran.map(({ trace }) => trace),
   };
 });
 
@@ -263,32 +316,51 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
       },
       limits,
     })
-    .pipe(Effect.flatMap(declaredOutcomeOf(frozen)), Effect.result);
+    .pipe(
+      Effect.flatMap(
+        declaredOutcomeOf(frozen, services.limits.maxIntentsPerRun)
+      ),
+      Effect.result
+    );
   const runMillis = (yield* Clock.currentTimeMillis) - startedAt;
   const outcome = ran._tag === "Success" ? ran.success : undefined;
   const failure = ran._tag === "Failure" ? ran.failure : undefined;
-  services.runLog.record(
-    toolCallId,
-    runTraceOf(run, { outcome, failure, limits, runMillis })
-  );
-  if (ran._tag === "Failure" && frozen.trustLevel === "untrusted") {
-    return {
-      trackerIds: frozen.rowIds.trackers,
-      failed: markedForModel(failureMessageOf(ran.failure), frozen),
-    };
-  }
+  const recordRun = (intents: readonly IntentTrace[]) =>
+    services.runLog.record(
+      toolCallId,
+      runTraceOf(run, { outcome, failure, limits, runMillis }, intents)
+    );
   if (ran._tag === "Failure") {
+    recordRun([]);
+    if (frozen.trustLevel === "untrusted") {
+      return {
+        trackerIds: frozen.rowIds.trackers,
+        failed: markedForModel(failureMessageOf(ran.failure), frozen),
+      };
+    }
     return yield* new ToolFailed({ message: failureMessageOf(ran.failure) });
   }
-  return "noData" in ran.success
-    ? yield* refusedRun(services, frozen, ran.success.noData)
-    : yield* answeredRun(services, frozen, ran.success);
+  if ("noData" in ran.success) {
+    recordRun([]);
+    return yield* refusedRun(services, frozen, ran.success.noData);
+  }
+  const answered = yield* answeredRun(services, run, ran.success);
+  recordRun(answered.intents);
+  return answered.output;
 });
 
 const runScript = (services: RunScriptServices, eventId: string) =>
   Effect.fnUntraced(function* runScriptEffect(
     call: RunScriptCall,
-    { toolCallId }: { readonly toolCallId: string }
+    {
+      toolCallId,
+      modelStepKey,
+      nestedCalls,
+    }: {
+      readonly toolCallId: string;
+      readonly modelStepKey: number;
+      readonly nestedCalls?: NestedCalls | undefined;
+    }
   ) {
     if (services.runLog.runCount() >= services.limits.maxScriptRunsPerTurn) {
       return refusedOutput(
@@ -322,6 +394,8 @@ const runScript = (services: RunScriptServices, eventId: string) =>
         return yield* runFrozen(services, {
           call,
           toolCallId,
+          modelStepKey,
+          nestedCalls,
           eventId,
           frozen: read.frozen,
           days,

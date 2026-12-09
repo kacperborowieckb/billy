@@ -1,5 +1,10 @@
 import { Effect, Option } from "effect";
 
+import {
+  approvalUnavailableRefusal,
+  waitingOutputOfDraft,
+} from "../approval/draft-approval.ts";
+import type { ToolResultOfTurn } from "../approval/source-connections.ts";
 import type { SettledGateDecision } from "../approval/tool-gate.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
 import { toolNamed } from "./agent-tool.ts";
@@ -26,8 +31,18 @@ export interface TypedCall extends ReviewedCall {
 
 export type CallOutcome =
   | { readonly _tag: "Ran"; readonly output: unknown }
-  | { readonly _tag: "WaitsForOwner"; readonly reviewerReason?: string }
+  | {
+      readonly _tag: "WaitsForOwner";
+      readonly pendingApprovalId: string;
+      readonly output: string;
+    }
   | { readonly _tag: "Refused"; readonly reason: string };
+
+export interface NestedCalls {
+  readonly holds: (toolName: string) => boolean;
+  readonly run: (call: TypedCall) => Effect.Effect<CallOutcome, ToolFailed>;
+  readonly readResult: (result: ToolResultOfTurn) => void;
+}
 
 export interface TurnCalls {
   readonly tools: AgentTools;
@@ -44,13 +59,15 @@ export interface CallRunner {
 
 const runObserversOf = (
   toolName: string,
-  { ranWithoutTap, trust }: TurnGate
+  { ranWithoutTap, trust }: TurnGate,
+  nestedCalls: NestedCalls
 ): RunObservers => ({
   ranWithoutTap:
     ranWithoutTap === undefined
       ? undefined
       : (run) => ranWithoutTap({ ...run, toolName }),
   turnIsUntrusted: () => trust.current() === "untrusted",
+  nestedCalls,
 });
 
 const reportedDenial = (
@@ -70,16 +87,40 @@ const reportedDenial = (
 
 const refused = (reason: string): CallOutcome => ({ _tag: "Refused", reason });
 
+const askedOwner = (
+  { askOwner }: TurnGate,
+  { toolCallId, toolName, input }: ReviewedCall,
+  reviewerReason: string | undefined
+): Effect.Effect<CallOutcome> =>
+  askOwner === undefined
+    ? Effect.succeed(refused(approvalUnavailableRefusal))
+    : askOwner({
+        callId: toolCallId,
+        name: toolName,
+        input,
+        ...(reviewerReason === undefined ? {} : { reviewerReason }),
+      }).pipe(
+        Effect.map((drafted): CallOutcome =>
+          drafted._tag === "Drafted"
+            ? {
+                _tag: "WaitsForOwner",
+                pendingApprovalId: drafted.draft.pendingApprovalId,
+                output: waitingOutputOfDraft(drafted),
+              }
+            : refused(drafted.reason)
+        )
+      );
+
 const outcomeBeforeRun = (
+  turnGate: TurnGate,
+  call: ReviewedCall,
   decision: SettledGateDecision
-): CallOutcome | undefined => {
+): Effect.Effect<CallOutcome> | undefined => {
   if (decision._tag === "Deny") {
-    return refused(decision.reason);
+    return Effect.succeed(refused(decision.reason));
   }
   if (decision._tag === "AskOwner") {
-    return decision.reviewerReason === undefined
-      ? { _tag: "WaitsForOwner" }
-      : { _tag: "WaitsForOwner", reviewerReason: decision.reviewerReason };
+    return askedOwner(turnGate, call, decision.reviewerReason);
   }
   return undefined;
 };
@@ -127,7 +168,7 @@ export const callRunnerOf = ({
     return tool.runAllowed(
       decision,
       { input: call.input, toolCallId: call.toolCallId, modelStepKey },
-      runObserversOf(call.toolName, turnGate)
+      runObserversOf(call.toolName, turnGate, nestedCalls)
     );
   };
 
@@ -143,15 +184,22 @@ export const callRunnerOf = ({
         : yield* tool.chosenInputOf(decoded);
     const decidedCall = { ...call, input };
     const decision = yield* decisionOf(decidedCall);
-    const beforeRun = Option.isNone(decision)
-      ? refused(toolNotInTurnReason)
-      : outcomeBeforeRun(decision.value);
+    if (Option.isNone(decision)) {
+      return refused(toolNotInTurnReason);
+    }
+    const beforeRun = outcomeBeforeRun(turnGate, decidedCall, decision.value);
     if (beforeRun !== undefined) {
-      return beforeRun;
+      return yield* beforeRun;
     }
     const output = yield* runDecided(decidedCall);
     return { _tag: "Ran", output } satisfies CallOutcome;
   });
+
+  const nestedCalls: NestedCalls = {
+    holds: (toolName) => toolNamed(tools, toolName) !== undefined,
+    run,
+    readResult: (result) => gate.trust.readToolResults([result]),
+  };
 
   return { decisionOf, runDecided, run };
 };

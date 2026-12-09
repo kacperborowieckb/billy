@@ -134,6 +134,18 @@ const tracedScriptRunOf = (
             run.failureMessage === null
               ? null
               : redactor.redact(run.failureMessage),
+          ...(run.intents === undefined
+            ? {}
+            : {
+                intents: run.intents.map((intent) => ({
+                  ...intent,
+                  input: redactor.redact(intent.input),
+                  reason:
+                    intent.reason === null
+                      ? null
+                      : redactor.redact(intent.reason),
+                })),
+              }),
         },
       };
 };

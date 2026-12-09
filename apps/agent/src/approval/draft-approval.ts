@@ -63,6 +63,19 @@ export type DraftOutcome =
     }
   | { readonly _tag: "Refused"; readonly reason: string };
 
+export const waitingOutputOfDraft = ({
+  draft,
+  notice,
+}: Extract<DraftOutcome, { readonly _tag: "Drafted" }>) =>
+  [
+    waitingForApprovalOutput(draft),
+    ...(notice === undefined ? [] : [notice]),
+  ].join(" ");
+
+export type OwnerAsking = (
+  call: ApprovalRequestedCall
+) => Effect.Effect<DraftOutcome>;
+
 export interface ApprovalDrafting {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;

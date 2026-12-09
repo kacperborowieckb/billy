@@ -3,6 +3,7 @@ import { Effect, Option } from "effect";
 import { changesWithoutTap } from "../approval/call-class.ts";
 import { grantCoverOf } from "../approval/covered-call.ts";
 import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
+import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import {
   decisionAfterReview,
@@ -37,6 +38,7 @@ export interface TurnGate {
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
   readonly valueSourceLog?: ValueSourceLog;
+  readonly askOwner?: OwnerAsking;
 }
 
 export interface UntappedCall extends UntappedRun {

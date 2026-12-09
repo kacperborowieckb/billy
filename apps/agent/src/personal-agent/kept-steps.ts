@@ -6,6 +6,7 @@ import type { TargetLabels, Receipt } from "../receipt/receipt.ts";
 import { undoableCallsOf } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { withIntentCalls } from "./intent-steps.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { withRecordedToolParts } from "./stored-turn.ts";
 import { targetLabelsOfSteps } from "./target-labels.ts";
@@ -36,9 +37,13 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
   const recorded = yield* progress.completedFor(eventId);
   const finished = [
     ...earlier,
-    ...withRecordedToolParts(
-      turnMessages.map((message) => redactor.redactMessage(message)),
-      recorded
+    ...withIntentCalls(
+      withRecordedToolParts(
+        turnMessages.map((message) => redactor.redactMessage(message)),
+        recorded
+      ),
+      recorded,
+      earlier
     ),
   ];
   const labels = yield* targetLabelsOfSteps(tools, eventId, finished);

@@ -125,14 +125,21 @@ interface NoData {
   trackerIds: string[];
 }
 
-/** What run returns: the values, or a refusal. Never both. */
-type Outcome = { values: Json } | { noData: NoData };`;
+/** A change that the Script asks Billy to make: a tool of this reply and its input, exactly as you would call the tool. Billy decides it the same way as your own call of the tool: it runs, it waits for the Owner, or it is refused. */
+interface Intent {
+  tool: string;
+  input: Json;
+}
+
+/** What run returns: the values, with Intents or not, or a refusal. Never values and a refusal together. */
+type Outcome = { values: Json; intents?: Intent[] } | { noData: NoData };`;
 
 export const runScriptDescription = `Runs a short JavaScript Script once over a frozen, read-only snapshot of the Owner's records and gives back its exact values. Use it for a question about the Owner's records that the routines query grammar cannot answer (a correlation, a percentile, a trend, a comparison of Trackers or of groups of days, a time of day), instead of routines op cannot_compute, and for a count or a sum over Notes, File extracts (for example spend from receipts), or the Journal. When the grammar answers the question, use routines op query.
 - sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
 - script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
 - Return the numbers that answer the question with clear keys, and the counts that they rest on. Pair the days of two Trackers by their day meaning.
 - When the data for the question is not there, return { noData } with no values. Each time you would say that the Owner has no data for a question, run a Script that returns noData instead of saying it in words alone, then tell the Owner with no number and run no other Script for that question.
+- To make a change from what the Script computed (for example a reminder on each day that it found), return intents next to the values. Each Intent gets the same decision as your own call of that tool, and the result tells you for each one if it ran, waits for the Owner, or was refused. Never say that an Intent that waits or was refused is done.
 - Every number in your reply comes from values; compute none yourself. Give only the answer, with no note on how it was computed. When the Owner asks how you got it, explain from the Script of this call.
 The API:
 \`\`\`ts

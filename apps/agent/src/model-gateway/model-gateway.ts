@@ -2,6 +2,7 @@ import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
 import type { LanguageModelUsage, ModelMessage } from "ai";
 import { Clock, Context, Effect, Layer, Schedule } from "effect";
 
+import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { ApprovalMode } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
@@ -63,6 +64,7 @@ export interface ModelRequest {
   readonly ranWithoutTap?: UntappedCallObserver;
   readonly deniedCall?: DeniedCallObserver;
   readonly valueSourceLog?: ValueSourceLog;
+  readonly askOwner?: OwnerAsking;
   readonly stepLimit: number;
   readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
