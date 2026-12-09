@@ -8,6 +8,8 @@ import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { Channels } from "../channels/channels.ts";
+import type { ScriptSandbox } from "../code-mode/script-runner.ts";
+import { trackerSnapshotBindingOf } from "../code-mode/tracker-snapshot.ts";
 import type {
   CostLimitWindow,
   LimitSetting,
@@ -116,6 +118,11 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly fileBucket: FileBucket = this.env.FILES;
 
+  protected readonly scriptSandbox: ScriptSandbox = {
+    loader: this.env.SCRIPT_LOADER,
+    trackerSnapshotOf: trackerSnapshotBindingOf(this.ctx.exports),
+  };
+
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;
 
   protected readonly mcpCatalog: McpCatalog = mcpCatalogFor(this.env);
@@ -144,6 +151,7 @@ export class PersonalAgent extends Agent<Env> {
         mcpCatalog: () => this.mcpCatalog,
         forgetSteps: () => this.forgetSteps,
         fileBucket: () => this.fileBucket,
+        scriptSandbox: () => this.scriptSandbox,
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
         notifyDevices: notifyConnections(() => this.getConnections()),

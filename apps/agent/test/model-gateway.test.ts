@@ -547,6 +547,7 @@ describe("Model Gateway transport", () => {
             cause: "disk full",
           })
         ),
+      recordScriptRun: () => Effect.void,
       read: Effect.succeed([]),
       tokensSpent: () => Effect.succeed(0),
       costSpentUsd: () => Effect.succeed(0),
@@ -592,6 +593,7 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
     Layer.provide(
       Layer.succeed(UsageLedger, {
         record: () => Effect.void,
+        recordScriptRun: () => Effect.void,
         read: Effect.succeed([]),
         tokensSpent: () => Effect.succeed(0),
         costSpentUsd: () => Effect.succeed(0),

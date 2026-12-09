@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 
 import type { Grants } from "../approval/grants.ts";
 import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
@@ -45,8 +45,7 @@ import { connectPhoneTool } from "../pairing/connect-phone-tool.ts";
 import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
 import { showDevicesTool } from "../pairing/show-devices-tool.ts";
-import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { mutedAmong } from "../proactive/muted-open-loops.ts";
+import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
 import type { Profile } from "../profile/profile.ts";
@@ -72,7 +71,6 @@ import {
   listSchedulesTool,
   listSchedulesToolName,
 } from "../schedule/list-schedules-tool.ts";
-import type { ScheduleToolServices } from "../schedule/schedule-tool-services.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import {
   setScheduleTool,
@@ -81,7 +79,6 @@ import {
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
-import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
@@ -90,6 +87,9 @@ import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { preferenceToolsOf } from "./preference-tools-of.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
+import { runScriptToolOf } from "./run-script-tool-of.ts";
+import type { ScriptRunServices } from "./run-script-tool-of.ts";
+import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 
 export interface OwnerMessageToolServices
@@ -110,6 +110,7 @@ export interface OwnerMessageToolServices
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
+  readonly scriptRuns: ScriptRunServices;
   readonly mcp: Omit<
     McpToolServices,
     | "behavior"
@@ -121,42 +122,6 @@ export interface OwnerMessageToolServices
     | "redactor"
   >;
 }
-
-export const scheduleToolServicesOf = (
-  {
-    schedules,
-    preferences,
-    notes,
-    behavior,
-    undos,
-    progress,
-    redactor,
-  }: Pick<
-    OwnerMessageToolServices,
-    | "behavior"
-    | "notes"
-    | "preferences"
-    | "progress"
-    | "redactor"
-    | "schedules"
-    | "undos"
-  >,
-  turnOrigin: ScheduleToolServices["turnOrigin"]
-): ScheduleToolServices => ({
-  schedules,
-  notes,
-  ownerTimeZone: ownerTimeZone(behavior).pipe(
-    Effect.provideService(OwnerPreferences, preferences),
-    Effect.orDie
-  ),
-  mutedAmong: (noteIds) => mutedAmong({ preferences, notes }, noteIds),
-  undos,
-  progress,
-  redactor,
-  maxActiveScheduledTasks: behavior.maxActiveScheduledTasks,
-  maxActiveAgentSchedules: behavior.maxActiveAgentSchedules,
-  turnOrigin,
-});
 
 interface ToolScope {
   readonly burst: Option.Option<Burst>;
@@ -180,6 +145,7 @@ const callToolsOf = (
     behavior,
     mcp,
     styleLearning: _styleLearning,
+    scriptRuns: _scriptRuns,
     webSearch,
     withdrawProposal,
     forgetPlans: _forgetPlans,
@@ -389,6 +355,7 @@ export const mainConversationTools = (
     [staySilentToolName]: staySilentTool,
     [reactToolName]: reactTool,
     ...forgetToolOf({ answeredBurst, ...scope }, services),
+    ...runScriptToolOf(scope.eventId, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,
       catalog: services.mcp.catalog,

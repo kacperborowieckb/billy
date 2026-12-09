@@ -1,0 +1,63 @@
+import { Effect } from "effect";
+import type { Option } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  runScriptTool,
+  runScriptToolName,
+} from "../code-mode/run-script-tool.ts";
+import { makeScriptRunLog } from "../code-mode/script-run-trace.ts";
+import type { ScriptRunner } from "../code-mode/script-runner.ts";
+import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import { ownerTimeZone } from "../time/owner-current-time.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+
+export interface ScriptRunServices {
+  readonly runner: ScriptRunner["Service"];
+  readonly reachedCostLimitOf: (
+    behavior: BehaviorConfig
+  ) => Effect.Effect<Option.Option<WindowStatus>>;
+  readonly recordRunUsage: (
+    eventId: string,
+    costUsd: number
+  ) => Effect.Effect<void>;
+}
+
+export const runScriptToolOf = (
+  eventId: string,
+  {
+    scriptRuns,
+    routines,
+    preferences,
+    behavior,
+    progress,
+    redactor,
+  }: Pick<
+    OwnerMessageToolServices,
+    | "behavior"
+    | "preferences"
+    | "progress"
+    | "redactor"
+    | "routines"
+    | "scriptRuns"
+  >
+) => ({
+  [runScriptToolName]: runScriptTool(
+    {
+      routines,
+      runner: scriptRuns.runner,
+      ownerTimeZone: ownerTimeZone(behavior).pipe(
+        Effect.provideService(OwnerPreferences, preferences),
+        Effect.orDie
+      ),
+      reachedCostLimit: scriptRuns.reachedCostLimitOf(behavior),
+      recordRunUsage: scriptRuns.recordRunUsage,
+      limits: behavior,
+      runLog: makeScriptRunLog(),
+      progress,
+      redactor,
+    },
+    eventId
+  ),
+});

@@ -1,0 +1,249 @@
+import { Clock, DateTime, Effect, Option, Schema } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
+import type { AgentTool } from "../model-gateway/agent-tool.ts";
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { markUntrustedContent } from "../notes/note.ts";
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { localPeriodOf } from "../routine/routine-period.ts";
+import type { Routines } from "../routine/routines.ts";
+import { runScriptDescription, runScriptToolName } from "./script-api.ts";
+import type { ScriptFailed, ScriptFailureKind } from "./script-failure.ts";
+import type { ScriptRunLog, ScriptRunTrace } from "./script-run-trace.ts";
+import type {
+  ScriptLimits,
+  ScriptOutcome,
+  ScriptRunner,
+} from "./script-runner.ts";
+import { freezeSources, ScriptSourcesSchema } from "./script-sources.ts";
+import type { FrozenSources, SourceDays } from "./script-sources.ts";
+
+export { runScriptToolName };
+
+export const maxScriptCharacters = 20_000;
+
+const RunScriptInput = Schema.Struct({
+  sources: ScriptSourcesSchema,
+  script: Schema.String.pipe(
+    Schema.check(Schema.isMinLength(1), Schema.isMaxLength(maxScriptCharacters))
+  ),
+});
+
+type RunScriptCall = typeof RunScriptInput.Type;
+
+export type ScriptLimitsConfig = Pick<
+  BehaviorConfig,
+  | "scriptCpuMillis"
+  | "scriptReadCalls"
+  | "scriptWallMillis"
+  | "scriptResultMaxBytes"
+  | "scriptSnapshotMaxRows"
+  | "maxScriptRunsPerTurn"
+  | "scriptRunCostUsd"
+>;
+
+export interface RunScriptServices extends Omit<
+  RecordedToolServices,
+  "eventId"
+> {
+  readonly routines: Routines["Service"];
+  readonly runner: ScriptRunner["Service"];
+  readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
+  readonly reachedCostLimit: Effect.Effect<Option.Option<WindowStatus>>;
+  readonly recordRunUsage: (
+    eventId: string,
+    costUsd: number
+  ) => Effect.Effect<void>;
+  readonly limits: ScriptLimitsConfig;
+  readonly runLog: ScriptRunLog;
+}
+
+export const scriptNotRunMessage =
+  "The Script could not run. Tell the Owner that you could not compute it now.";
+
+const failureAdvice: Readonly<Record<ScriptFailureKind, string>> = {
+  network_blocked:
+    "A Script has no network. Read only the api and run the Script again.",
+  cpu_limit:
+    "The Script used more CPU time than a Script may. Write a simpler Script and run it again.",
+  subrequest_limit:
+    "The Script made more read calls than a Script may. Read each Tracker once, compute in memory, and run it again.",
+  timed_out:
+    "The Script waited longer than a Script may. A Script must not wait; run it again without timers.",
+  script_threw: "Fix the Script and run it again.",
+  invalid_outcome:
+    "The run must return { values } with JSON values. Fix the Script and run it again.",
+};
+
+const failureMessageOf = ({ kind, message }: ScriptFailed) =>
+  `The Script failed with ${kind}: ${message}. ${failureAdvice[kind]}`;
+
+const scriptLimitsOf = (limits: ScriptLimitsConfig): ScriptLimits => ({
+  cpuMs: limits.scriptCpuMillis,
+  subRequests: limits.scriptReadCalls,
+  wallMillis: limits.scriptWallMillis,
+  resultMaxBytes: limits.scriptResultMaxBytes,
+});
+
+const refusedOutput = (reason: string) => ({
+  refused: reason,
+  next: "Tell the Owner the reason, and give no number of your own.",
+});
+
+const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
+  ownerTimeZone,
+}: RunScriptServices) {
+  const timeZone = Option.getOrElse(
+    yield* ownerTimeZone,
+    (): DateTime.TimeZone => DateTime.zoneMakeOffset(0)
+  );
+  return {
+    today: localPeriodOf(yield* DateTime.now, timeZone),
+    timeZone,
+  };
+});
+
+interface FrozenRun {
+  readonly call: RunScriptCall;
+  readonly toolCallId: string;
+  readonly eventId: string;
+  readonly frozen: FrozenSources;
+  readonly days: SourceDays;
+}
+
+interface RunResult {
+  readonly outcome: ScriptOutcome | undefined;
+  readonly failure: ScriptFailed | undefined;
+  readonly limits: ScriptLimits;
+  readonly runMillis: number;
+}
+
+const runTraceOf = (
+  { call: { script, sources }, frozen }: FrozenRun,
+  { outcome, failure, limits, runMillis }: RunResult
+): ScriptRunTrace => ({
+  script,
+  sources: {
+    trackerIds: [...sources.trackerIds],
+    drafts: sources.drafts ?? false,
+  },
+  rowIds: frozen.rowIds,
+  rowCount: frozen.rowCount,
+  snapshotHash: frozen.snapshotHash,
+  outcome: outcome === undefined ? null : JSON.stringify(outcome),
+  failureKind: failure?.kind ?? null,
+  failureMessage: failure?.message ?? null,
+  limits,
+  trustLevel: frozen.trustLevel,
+  runMillis,
+});
+
+const valuesForModelOf = (outcome: ScriptOutcome, frozen: FrozenSources) =>
+  frozen.trustLevel === "untrusted"
+    ? markUntrustedContent(JSON.stringify(outcome.values))
+    : outcome.values;
+
+const runFrozen = Effect.fnUntraced(function* runFrozen(
+  services: RunScriptServices,
+  run: FrozenRun
+) {
+  const { call, toolCallId, eventId, frozen, days } = run;
+  const limits = scriptLimitsOf(services.limits);
+  yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
+  const startedAt = yield* Clock.currentTimeMillis;
+  const ran = yield* services.runner
+    .run({
+      script: call.script,
+      snapshot: {
+        today: days.today,
+        timeZone: DateTime.zoneToString(days.timeZone),
+        trackers: frozen.rows,
+      },
+      limits,
+    })
+    .pipe(Effect.result);
+  const runMillis = (yield* Clock.currentTimeMillis) - startedAt;
+  const outcome = ran._tag === "Success" ? ran.success : undefined;
+  const failure = ran._tag === "Failure" ? ran.failure : undefined;
+  services.runLog.record(
+    toolCallId,
+    runTraceOf(run, { outcome, failure, limits, runMillis })
+  );
+  if (failure !== undefined) {
+    return yield* new ToolFailed({ message: failureMessageOf(failure) });
+  }
+  return {
+    trackerIds: frozen.rowIds.trackers,
+    values: valuesForModelOf(outcome ?? { values: null }, frozen),
+    next: "Give these values as they are; compute no number yourself.",
+  };
+});
+
+const runScript = (services: RunScriptServices, eventId: string) =>
+  Effect.fnUntraced(function* runScriptEffect(
+    call: RunScriptCall,
+    { toolCallId }: { readonly toolCallId: string }
+  ) {
+    if (services.runLog.runCount() >= services.limits.maxScriptRunsPerTurn) {
+      return refusedOutput(
+        `This reply already ran ${services.limits.maxScriptRunsPerTurn} Scripts, the most for one reply.`
+      );
+    }
+    const reached = yield* services.reachedCostLimit;
+    if (Option.isSome(reached)) {
+      return refusedOutput(
+        `The ${reached.value.window} Owner Cost Limit is reached, so the Script did not run. It resets at ${reached.value.resetsAtText}.`
+      );
+    }
+    const days = yield* sourceDaysOf(services);
+    const read = yield* freezeSources(services.routines, {
+      sources: call.sources,
+      days,
+      maxRows: services.limits.scriptSnapshotMaxRows,
+    });
+    switch (read._tag) {
+      case "UnknownTrackers": {
+        return yield* new ToolFailed({
+          message: `No Tracker has the id ${read.trackerIds.join(", ")}. Use the Tracker ids of the Owner Context Block and run the Script again.`,
+        });
+      }
+      case "TooManyRows": {
+        return refusedOutput(
+          `The sources hold ${read.rows} rows, and a Script may read at most ${read.limit}. Declare fewer Trackers.`
+        );
+      }
+      case "Frozen": {
+        return yield* runFrozen(services, {
+          call,
+          toolCallId,
+          eventId,
+          frozen: read.frozen,
+          days,
+        });
+      }
+      default: {
+        return read satisfies never;
+      }
+    }
+  });
+
+export const runScriptTool = (
+  services: RunScriptServices,
+  eventId: string
+): AgentTool => ({
+  ...recordedTool(
+    { eventId, progress: services.progress, redactor: services.redactor },
+    {
+      name: runScriptToolName,
+      callClass: "Read",
+      description: runScriptDescription,
+      inputSchema: RunScriptInput,
+      failureMessage: scriptNotRunMessage,
+      runsOutsideTransaction: true,
+      work: runScript(services, eventId),
+    }
+  ),
+  scriptRunOf: services.runLog.runOf,
+});

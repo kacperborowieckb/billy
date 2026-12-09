@@ -138,6 +138,10 @@ export const modelTasks = [
   "style_writer",
 ] as const;
 
+export const usageTasks = [...modelTasks, "script_run"] as const;
+
+export type UsageTask = (typeof usageTasks)[number];
+
 export const turnModelTasks = ["reply", "scheduled_task", "proactive"] as const;
 
 export type TurnModelTask = (typeof turnModelTasks)[number];

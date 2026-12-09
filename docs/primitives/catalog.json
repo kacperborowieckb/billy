@@ -529,7 +529,8 @@
         "The Owner Context Block lists the Routines with their version and state, so the tool definitions stay the same bytes between Turns.",
         "A Routine version holds an optional weekly target (done days, or the weekly sum of a field, with an effective-from day) and an optional Coaching Level; change_routine op change sets them, and op coaching sets the Owner's Coaching Level and muted signal kinds.",
         "Smart Check-ins: a Routine version holds the Check-in rhythm (daily, weekdays, every n days), the conditions (only if not logged today, a nudge after 2 missed periods), and the Routine state; the Check-in runner in code applies them, merges Check-ins due together into one Proactive Message, and sends Done, Skip, Later, and Tomorrow; snooze_check_in (tap only) writes a one-off CheckIn Schedule that keeps the period; the days store gives each period the state done, skipped, missing, or paused.",
-        "Progress (routine-progress, pinned-metrics): the ReadProgress frame of the device socket gets each Routine with its pinned Metrics. Code pins Done days for each Routine and Volume for a workout set Tracker; each Metric has a Week window (8 weeks) and a Month window (6 months), with each number from the query engine and a delta line that code writes."
+        "Progress (routine-progress, pinned-metrics): the ReadProgress frame of the device socket gets each Routine with its pinned Metrics. Code pins Done days for each Routine and Volume for a workout set Tracker; each Metric has a Week window (8 weeks) and a Month window (6 months), with each number from the query engine and a delta line that code writes.",
+        "Each Tracker version has an optional dayMeaning text (the day an entry counts for), set in change_routine set_up or change, and each stored Tracker carries startedOn, the day of its first confirmed entry; the Owner Context Block lists both with the Tracker id and the field units."
       ],
       "roots": ["apps/agent/src/routine"],
       "docs": [
@@ -537,7 +538,8 @@
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
         "docs/decisions/0106-file-intake.md",
-        "docs/decisions/0107-code-mode-and-read-only-compute.md"
+        "docs/decisions/0107-code-mode-and-read-only-compute.md",
+        "docs/areas/code-mode.md"
       ]
     },
     {
@@ -625,7 +627,8 @@
         "A denied call never runs, and the model gets the reason as the tool result; the step records it as a failed tool call.",
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
-        "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689)."
+        "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689).",
+        "The Usage ledger also records one script_run row for each Script run, with no model id, no tokens, and its cost."
       ],
       "roots": ["apps/agent/src/model-gateway"],
       "docs": [
@@ -1208,7 +1211,7 @@
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
         "Its chat screen shows Bubble, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait; Bubble can draw the confirmation footer with answer buttons (set-card) for a message with a set item; the live chat sends no set item, and it shows Approval messages with the separate approval card.",
         "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
-        "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start unless the Connected frame says that the Owner has no Telegram conversation, and shows 'Billy is typing\u2026' after a Typing frame.",
+        "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start unless the Connected frame says that the Owner has no Telegram conversation, and shows 'Billy is typing…' after a Typing frame.",
         "Offline (phone-cache, read-marker, chat-provider): an expo-sqlite phone cache keeps the items of the last 90 days, the outbox, the read cursor, and the cursor of the transcript start. Send works offline, and after each connect the outbox sends each text again with its client message id and reply target, also after a restart. The first sync reads after the newest cached item. The chat state lives above the screens, so a new text from Billy shows a 'Billy wrote' banner on another screen. An 'Unread' line marks the first new item when the chat comes on the screen.",
         "The live chat shows each Approval message as an approval card (approval-card and approval-state) with native buttons of the same labels as Telegram for an Approval, a Batch, a Server Question, and a Proposal with Choices; the newest ApprovalsEdited item of a message gives its Approvals, and an ApprovalsEdited item is never unread; a press sends PressApproval with a UUID v7, disables the buttons of that Approval, is sent again after a reconnect until PressStored, and shows the notice of PressAnswered; a Details press sends ShowApprovalDetails; an answered Approval shows its status and no buttons. An open Batch shows one checkbox for each line (batch-line-checkbox, ticks local to the app) and Run <n> in place of Approve all.",
         "Bubble shows a reply quote (MessageQuoteView; 'Earlier message' when the quote is unknown), Billy's reaction as a badge on the message that it reacts to (ReactionBadge), and a document as a file item; a long press on a message of the app Channel starts a reply (ReplyBar above the Composer), and a tap on a file reads the document and opens it in Quick Look with the share button (open-document), with one temporary file in the cache.",
@@ -1278,6 +1281,23 @@
       "roots": ["apps/agent/src/coaching"],
       "docs": [
         "docs/areas/routines.md",
+        "docs/decisions/0094-routines-trackers-and-coaching.md"
+      ]
+    },
+    {
+      "id": "code-mode",
+      "purpose": [
+        "The Script runner of code mode: one Effect service (ScriptRunner) that loads a model-written Script on Worker Loader with no network (globalOutbound null), cpuMs and subRequests limits from the Behavior Config, and a pinned compatibility date, and gives back a decoded { values } outcome or a ScriptFailed error with one Script failure kind.",
+        "failureKindOfMessage maps the runtime message text to network_blocked, cpu_limit, subrequest_limit, or script_threw; a wall timeout gives timed_out, and a result of the wrong shape or size gives invalid_outcome.",
+        "The TrackerSnapshot WorkerEntrypoint is the read binding over the frozen rows of one run (Trackers with dayMeaning and startedOn, entries in field units, and day states), and freezeSources reads, counts, and hashes the rows of the declared Trackers.",
+        "The run_script tool of the main Conversation checks the run count and the Owner Cost Limit, writes one script_run Usage row, runs the Script, and keeps the Script, row ids, snapshot hash, outcome, failure kind, limits, and Trust Level on the tool call of the Trace."
+      ],
+      "roots": ["apps/agent/src/code-mode"],
+      "docs": [
+        "docs/decisions/0107-code-mode-and-read-only-compute.md",
+        "docs/areas/code-mode.md",
+        "docs/decisions/0089-forget-contract-and-storage-manifest.md",
+        "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md"
       ]
     }

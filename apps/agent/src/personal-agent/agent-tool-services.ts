@@ -1,10 +1,13 @@
-import { Context, Effect } from "effect";
+import { Context, Effect, Option } from "effect";
 
 import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { ScriptRunner } from "../code-mode/script-runner.ts";
+import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
@@ -15,6 +18,7 @@ import type { McpRevocation } from "../mcp/mcp-hub-contract.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
+import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
@@ -28,6 +32,7 @@ import { styleLearning } from "../style-writer/style-learning.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { WebSearch } from "../web-search/web-search.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
 const drafting =
@@ -103,10 +108,31 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   };
 });
 
+const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
+  const ledger = yield* UsageLedger;
+  const costLimitServices = Context.empty().pipe(
+    Context.add(OwnerCostLimits, yield* OwnerCostLimits),
+    Context.add(UsageLedger, ledger),
+    Context.add(OwnerPreferences, yield* OwnerPreferences)
+  );
+  return {
+    runner: yield* ScriptRunner,
+    reachedCostLimitOf: (behavior: BehaviorConfig) =>
+      reachedCostLimit(behavior).pipe(
+        Effect.map(Option.fromNullishOr),
+        Effect.provideContext(costLimitServices),
+        Effect.orDie
+      ),
+    recordRunUsage: (eventId: string, costUsd: number) =>
+      ledger.recordScriptRun(eventId, costUsd).pipe(Effect.orDie),
+  };
+});
+
 export const agentToolServices = Effect.gen(
   function* agentToolServicesEffect() {
     return {
       mcp: yield* mcpSnapshot,
+      scriptRuns: yield* scriptRunSnapshot,
       journal: yield* Journal,
       grants: yield* Grants,
       outbox: yield* Outbox,

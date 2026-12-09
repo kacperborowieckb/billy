@@ -27,6 +27,7 @@ import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
 import type { TargetFingerprintOf } from "../approval/target-fingerprint.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
+import type { ScriptRunTrace } from "../code-mode/script-run-trace.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
 import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
@@ -100,6 +101,7 @@ export interface AgentTool
     input: unknown
   ) => Effect.Effect<unknown, ToolFailed>;
   readonly approvedRunOutcomeOf?: (output: unknown) => ApprovalRunOutcome;
+  readonly scriptRunOf?: (toolCallId: string) => ScriptRunTrace | undefined;
   readonly expectedFingerprintOf: (input: unknown) => string | undefined;
   readonly targetFingerprintOf: TargetFingerprintOf;
   readonly chosenInputOf?: (

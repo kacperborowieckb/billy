@@ -77,6 +77,7 @@ export type RecordedToolDefinition<
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
+    readonly runsOutsideTransaction?: true;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
     readonly namesOnlyDeniedCalls?: true;
     readonly changeResultOf?: (output: unknown) => ChangeResult;
@@ -304,7 +305,8 @@ export const recordedTool = <
                 ),
             }),
             {
-              runsOutsideTransaction: hasExternalEffect,
+              runsOutsideTransaction:
+                hasExternalEffect || definition.runsOutsideTransaction === true,
             }
           )
           .pipe(

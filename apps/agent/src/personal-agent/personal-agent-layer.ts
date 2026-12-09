@@ -5,6 +5,8 @@ import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { ScriptRunner } from "../code-mode/script-runner.ts";
+import type { ScriptSandbox } from "../code-mode/script-runner.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
@@ -53,6 +55,7 @@ export interface AgentSettings {
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
   readonly fileBucket: () => FileBucket;
+  readonly scriptSandbox: () => ScriptSandbox;
   readonly notifyDevices: DeviceSockets["Service"]["notify"];
 }
 
@@ -68,6 +71,7 @@ export const personalAgentLayer = (
     operatorClients,
     forgetSteps,
     fileBucket,
+    scriptSandbox,
     notifyDevices,
   }: AgentSettings
 ) => {
@@ -125,6 +129,7 @@ export const personalAgentLayer = (
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId),
     DisplayTranscript.layer,
-    DeviceSockets.layer(notifyDevices)
+    DeviceSockets.layer(notifyDevices),
+    ScriptRunner.layer(scriptSandbox)
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));
 };

@@ -53,6 +53,13 @@ export interface BehaviorConfig {
   readonly compactionKeptTokens: number;
   readonly maxSummaryTokens: number;
   readonly compactionOutputTokenLimit: number;
+  readonly scriptCpuMillis: number;
+  readonly scriptReadCalls: number;
+  readonly scriptWallMillis: number;
+  readonly scriptResultMaxBytes: number;
+  readonly scriptSnapshotMaxRows: number;
+  readonly maxScriptRunsPerTurn: number;
+  readonly scriptRunCostUsd: number;
   readonly traceRetentionDays: TraceRetentionDays;
   readonly quietHours: { readonly start: string; readonly end: string };
   readonly defaultTimeZone?: string | undefined;
@@ -110,6 +117,13 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   compactionKeptTokens: 8000,
   maxSummaryTokens: 1500,
   compactionOutputTokenLimit: 8000,
+  scriptCpuMillis: 50,
+  scriptReadCalls: 50,
+  scriptWallMillis: 2000,
+  scriptResultMaxBytes: 32_768,
+  scriptSnapshotMaxRows: 10_000,
+  maxScriptRunsPerTurn: 4,
+  scriptRunCostUsd: 0.002,
   traceRetentionDays: TraceRetentionDaysSchema.make(30),
   quietHours: { start: "22:00", end: "08:00" },
 };
