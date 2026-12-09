@@ -126,7 +126,7 @@ export const edgeRoutes = [
     path: "/operator/query-misses",
     access: "Operator token as Authorization: Bearer",
     purpose:
-      "Reads the query misses of one Owner (query ownerId): the count for each miss kind and for each Tracker id, each with the first and the last time recorded. A miss with no Tracker, or whose Tracker was deleted or forgotten, counts under a null Tracker id. It holds no text of the Owner.",
+      "Reads the query misses of one Owner (query ownerId). It gives the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded. A miss with no Tracker counts under a null Tracker id. A deleted or forgotten Tracker also gives a null Tracker id. It holds no text of the Owner.",
   },
   {
     method: "GET",

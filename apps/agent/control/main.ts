@@ -181,7 +181,7 @@ const queryMisses = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show the query misses of one Owner through the Worker's Operator route: the count for each miss kind and for each Tracker id, with the first and the last time recorded. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    "Show the query misses of one Owner through the Worker's Operator route. It shows the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 
