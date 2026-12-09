@@ -105,6 +105,7 @@ import m0103 from "./20261209221711_background_jobs/migration.sql";
 import m0104 from "./20261209225039_background_job_cards/migration.sql";
 import m0105 from "./20261209233103_job_files/migration.sql";
 import m0106 from "./20261209234522_background_job_stopped/migration.sql";
+import m0107 from "./20261209235452_job_steering/migration.sql";
 
 export default {
   migrations: {
@@ -215,5 +216,6 @@ export default {
     "20261209225039_background_job_cards": m0104,
     "20261209233103_job_files": m0105,
     "20261209234522_background_job_stopped": m0106,
+    "20261209235452_job_steering": m0107,
   },
 };

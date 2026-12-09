@@ -2,6 +2,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core";
@@ -77,4 +78,15 @@ export const backgroundJobMessages = sqliteTable(
       valueIn(table.trustLevel, trustLevels)
     ),
   ]
+);
+
+export const backgroundJobSteering = sqliteTable(
+  "background_job_steering",
+  {
+    jobId: text("job_id").notNull(),
+    eventId: text("event_id").notNull(),
+    text: text("text").notNull(),
+    receivedAt: text("received_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.eventId] })]
 );

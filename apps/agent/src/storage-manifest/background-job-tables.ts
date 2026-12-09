@@ -23,4 +23,10 @@ export const backgroundJobTables: readonly StorageEntry[] = [
     forget: cancelThen("delete", "job_id"),
     export: exportNone(workingState),
   }),
+  tableEntry("personal-agent", "background_job_steering", {
+    scope: perOwnerObject,
+    content: ownerContent("text"),
+    forget: cancelThen("delete", "job_id"),
+    export: exportNone(workingState),
+  }),
 ];

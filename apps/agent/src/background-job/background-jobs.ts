@@ -1,9 +1,7 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
-import { mergedSourceConnections } from "../approval/source-connections.ts";
 import { Files } from "../file/files.ts";
-import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -23,6 +21,9 @@ import {
 } from "./job-result-file.ts";
 import { decodeStartContext, encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
+import { jobSteeringStore } from "./job-steering.ts";
+import { raisedTrust } from "./job-trust.ts";
+import type { JobTrust } from "./job-trust.ts";
 import { JobWorkflows } from "./job-workflows.ts";
 import { runningJobQueriesOf } from "./running-jobs.ts";
 import { TooManyRunningJobs } from "./too-many-running-jobs.ts";
@@ -30,12 +31,6 @@ import { TooManyRunningJobs } from "./too-many-running-jobs.ts";
 const ConnectionsJson = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeConnections = Schema.encodeSync(ConnectionsJson);
 const decodeConnections = Schema.decodeUnknownSync(ConnectionsJson);
-
-export interface JobTrust {
-  readonly trustLevel: TrustLevel;
-  readonly sourceConnections: readonly string[];
-  readonly gotUntrustedFileText: boolean;
-}
 
 export interface BackgroundJob {
   readonly jobId: string;
@@ -93,16 +88,6 @@ const jobOfRow = (row: JobRow): BackgroundJob => ({
   stepsDone: row.stepsDone,
 });
 
-export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({
-  trustLevel: leastTrusted([stored.trustLevel, read.trustLevel]),
-  sourceConnections: mergedSourceConnections([
-    stored.sourceConnections,
-    read.sourceConnections,
-  ]),
-  gotUntrustedFileText:
-    stored.gotUntrustedFileText || read.gotUntrustedFileText,
-});
-
 const endedContent = { startContext: null, notepad: null } as const;
 
 const atStep = (jobId: string, stepNumber: number) =>
@@ -118,6 +103,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
     const workflows = yield* JobWorkflows;
     const files = yield* Files;
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+    const steering = jobSteeringStore(database);
 
     const runningJobs = runningJobQueriesOf(database, ownerId);
 
@@ -276,6 +262,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
           if (row === undefined) {
             return false;
           }
+          yield* steering.deleteOfJob(jobId);
           const resultFile = yield* files.keepJobText({
             jobId,
             sourceEventId: resultFileSourceEventIdOf(jobId),
@@ -307,6 +294,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
             .update(backgroundJobs)
             .set({ ...endedContent, status: "failed", endedAt: yield* nowIso })
             .where(eq(backgroundJobs.jobId, jobId));
+          yield* steering.deleteOfJob(jobId);
           yield* insertMessage(jobId, {
             ...message,
             trustLevel: job.value.trust.trustLevel,
@@ -394,6 +382,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         yield* database
           .delete(backgroundJobMessages)
           .where(eq(backgroundJobMessages.jobId, jobId));
+        yield* steering.deleteOfJob(jobId);
         yield* files.deleteOfJob(jobId);
         yield* database
           .delete(backgroundJobs)
@@ -410,6 +399,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       markStopped: runningJobs.markStopped,
       wakeInstance: workflows.wake,
       wake,
+      steering,
       raiseTrust,
       recordContinued,
       recordFinished,

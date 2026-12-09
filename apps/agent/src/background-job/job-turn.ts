@@ -36,8 +36,9 @@ import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { JobTurnTrace } from "../tracing/turn-trace.ts";
 import { tracedMessageOf } from "../web-search/web-search-trace.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
-import type { BackgroundJob, JobTrust } from "./background-jobs.ts";
+import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
+import type { JobTrust } from "./job-trust.ts";
 import {
   committedEnd,
   endingOfReply,
@@ -275,7 +276,11 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   }
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   yield* (yield* PendingApprovals).dropDrafts(eventId);
-  const messages = yield* jobTurnMessages(behavior, job, stepNumber);
+  const messages = yield* jobTurnMessages(
+    behavior,
+    { ...job, steering: yield* jobs.steering.ofJob(jobId) },
+    stepNumber
+  );
   const trust = turnTrustGiven(
     {
       trustLevel: job.trust.trustLevel,

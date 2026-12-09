@@ -14,6 +14,8 @@ import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { listBackgroundJobsToolName } from "../background-job/list-background-jobs-tool-name.ts";
 import { listBackgroundJobsTool } from "../background-job/list-background-jobs-tool.ts";
+import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
+import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -394,4 +396,9 @@ export const ownerMessageTools = (
     progress: services.progress,
     redactor: services.redactor,
   }),
+  [messageBackgroundJobToolName]: messageBackgroundJobTool(
+    services,
+    burst,
+    eventId
+  ),
 });
