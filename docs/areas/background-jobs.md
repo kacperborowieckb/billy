@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message. The job reads the Notes and can propose Reminders, which wait for a tap of the Owner. Stop, the list of jobs, the job limits, steering, and the full Job Turn tool set come with the later tickets of #768.
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. Stop, the list of jobs, the job limits, and steering come with the later tickets of #768.
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -26,7 +26,17 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Job Turn
 
-- **Tool set.** `search_notes`, `list_linked_notes`, and `list_open_loops`, the change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), and two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result). A step that ends with no outcome tool fails and is retried.
+- **Tool set.** `jobTurnToolsOf` gives:
+  - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
+  - Outside reads: `search_web`, `find_mcp_tools`, and `call_mcp_tool`.
+  - Files: `read_file_pages` and `save_job_file`.
+  - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
+  - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result). A step that ends with no outcome tool fails and is retried.
+- **Not in the set** ([0108](../decisions/0108-background-job.md) section 3): a start of a job, a Forget, a connect or disconnect of a service, and the chat-only tools.
+- **MCP reads only.** In a Job Turn, `call_mcp_tool` gives each call that is not a `Read` the call class `Blocked` (`readCallsOnly`), so the gate refuses it before it runs. A service question gets the fixed Side Session reason, not a Server Question.
+- **A Script** runs as in the chat. An Intent of a tool that is not in the Job Turn tool set is refused, and an Intent of `set_schedule` waits for a tap as a model call does.
+- **A PDF by page range.** `read_file_pages` reads at most 30 pages (`maxPdfPages`) of a PDF File, also of a PDF over the 30-page File limit. Code copies the pages into a new PDF, checks the Owner Cost Limit, and runs the File extractor. The Usage row is `file_extract` with the Event id of the Job Turn. The text of an `untrusted` File comes with the File text mark ([0106](../decisions/0106-file-intake.md) section 4), and each read writes a row of `file_text_reads`. A text over the output limit of the extractor is refused, and the model reads fewer pages. The read runs outside the transaction of the tool call, so its Usage row stays when the extraction fails or is refused, and the storage of the agent is not held while the extractor runs.
+- **Job Files.** `save_job_file` keeps a long text (at most `jobFileMaxCharacters`, first value 200,000) as a File of the kind `text` with the origin `background_job` and the job id. Code names it ("Notes of a Background Job"); the model sets no field of a File. Its Trust Level is the Trust Level of the Job Turn at the call. The notepad keeps only its id, and a later Job Turn reads it with `read_file`. The Owner does not get this File.
 - **Fixed context.** The system text of a Job Turn, the Owner Context Block, and one message with the step number, the current time, the goal, the forwards, the File ids, the job notepad, and the outcome of each call of the earlier steps that waited for the Owner (`done`, `failed`, `not confirmed`, `the service asks`, `did not run`, `rejected`, `expired`, `cancelled`, or `waits for the Owner`). There is no history.
 - **Job notepad.** The model rewrites it in full at each `keep_working`. Its limit is `jobNotepadMaxCharacters` (first value 4000).
 - **Limits of one Job Turn.** `jobTurnMaxToolSteps` (20) and `jobTurnTimeLimitMillis` (5 minutes) in the Behavior Config.
@@ -54,19 +64,28 @@ Each ticket of #768 adds here the rules that it builds.
 ## Messages
 
 - **One result message.** The result of `finish_job` waits in `background_job_messages` and is sent to the primary Channel. There are no progress messages. A message with the Batch of its Job Turn (`approvals_event_id`) is sent with its card, and the send opens the card.
+- **The result File.** In the same transaction, code keeps the full result as a job File (`Result of a Background Job: <goal>`) with the Trust Level of the job. The message row keeps its id.
 - **A failed job** sends one message: the goal, the number of steps that it did, and that it has no result. It names the approved changes that ran, or says that it changed nothing.
 - **Only Quiet Hours hold a job message.** In Quiet Hours, code moves the send time to the end of the Quiet Hours. The gate does not check a Mute, a Brief, or a Budget.
 - **Write-back.** A sent message gets a `write_back` row in the Conversation, marked `[Background Job, <local time>]`, with the Trust Level of the job.
+  - A result of an `owner` job: the text and one line with the id of the result File.
+  - A result of an `untrusted` job: a Stub with the id of the result File and no text. So a later Turn reads the result only when it calls `read_file` on purpose, and that read brings the File text mark of an `untrusted` File.
 - **A failed send** tries again after 5 minutes.
 
 ## Storage and Forget
 
 - **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, and times. When a job ends, code clears its start context and notepad.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm tries again until the delete succeeds.
-- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten` and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, and each waiting message. Forget-me for the account calls it when Forget-me is built.
+- **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
+- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten` and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
 - **Manifest.** `background_jobs`, `background_job_messages`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
+
+- A Forget of a record or a File that a job read does not reach the job or its Files yet; recording the reads of a job is a later ticket.
+- `call_mcp_tool` in a Job Turn answers a service question with the Side Session reason. A read that waited for a tap runs on the approved path with the tools of the main Conversation, so a service question there can still ask the Owner.
+- Each `read_file_pages` call runs the extractor again. Code keeps no page text unless the model saves it.
+- The result message has no File attached. The Owner gets the text, and a later Turn reads the File.
 
 - A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note until the job ends. Recording the records that a job read is a later ticket.
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.

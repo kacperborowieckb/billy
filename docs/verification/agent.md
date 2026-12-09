@@ -161,6 +161,11 @@ A Background Job that reads the Notes and proposes Reminders that wait for a tap
   - A Job Turn that fails after it drafted a card is retried: the retry drafts again, one card holds the call once, and two taps set one Reminder.
   - A job that finishes with a waiting call ends `done`, its instance is deleted, and a later tap runs the call with no model call.
 - `test/unit/job-gate.test.ts` shows that `everyChangeWaitsForTap` asks the Owner for an `Undoable` and a `Lasting` call that a live Grant and the Owner's words would let run, refuses a call that stores a Standing Instruction, and keeps `Read` and `Blocked` calls as they are.
+- `test/background-job-files.test.ts` ([#776](https://github.com/kacperborowieckb/billy/issues/776)) runs the same Workflow with the fake extractor and the fake MCP server:
+  - A job reads a 40-page PDF in two page ranges (30 and 10 pages reach the extractor), writes `file_extract` Usage under the Job Turn, and sends the summary. The result File is a `text` File of the job, and the Write-back names it.
+  - A job that reads a forwarded PDF becomes `untrusted`. Its Write-back is a Stub with the result File id and no result text. A later Owner message Turn reads the File with `read_file`, gets the File text mark, writes a `file_text_reads` row, and stores an `untrusted` reply.
+  - `save_job_file` keeps a job File, and `forgetEveryBackgroundJob` deletes it and the result File, with their index rows, and keeps the Owner's own File.
+  - The Job Turn gets the full read tool set and `set_schedule`, and no other tool. An MCP read runs, and an MCP write is refused before it reaches the service.
 
 Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 

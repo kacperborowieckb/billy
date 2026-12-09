@@ -60,6 +60,7 @@ export const backgroundJobMessages = sqliteTable(
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sendAt: text("send_at").notNull(),
     state: text("state", { enum: jobMessageStates }).notNull(),
+    fileId: text("file_id"),
   },
   (table) => [
     index("background_job_messages_job").on(table.jobId),

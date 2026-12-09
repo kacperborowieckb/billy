@@ -43,7 +43,11 @@ const extractionOf = Effect.fnUntraced(function* extractionOf(
   const files = yield* Files;
   const extractor = yield* FileExtractor;
   const file = yield* files.ofSourceEvent(eventId);
-  if (file === undefined || file.extractState !== "pending") {
+  if (
+    file === undefined ||
+    file.extractState !== "pending" ||
+    file.kind === "text"
+  ) {
     return Option.none<FileExtract>();
   }
   if (isTooLongToRead(file)) {

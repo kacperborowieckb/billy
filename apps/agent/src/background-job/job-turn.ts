@@ -10,6 +10,7 @@ import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { FileExtractor } from "../file/file-extractor.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { RunHostEffect } from "../model-gateway/ai-sdk-calls.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
@@ -23,16 +24,13 @@ import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
-import { Notes } from "../notes/notes.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { modelTraceOf } from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
-import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { ChangeUndos } from "../receipt/change-undos.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { JobTurnTrace } from "../tracing/turn-trace.ts";
@@ -278,18 +276,6 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   yield* (yield* PendingApprovals).dropDrafts(eventId);
   const messages = yield* jobTurnMessages(behavior, job, stepNumber);
-  const tools = jobTurnToolsOf(
-    {
-      notes: yield* Notes,
-      undos: yield* ChangeUndos,
-      progress: yield* TurnProgress,
-      redactor: yield* Redactor,
-      preferences: yield* OwnerPreferences,
-      schedules: yield* Schedules,
-      behavior,
-    },
-    eventId
-  );
   const trust = turnTrustGiven(
     {
       trustLevel: job.trust.trustLevel,
@@ -300,6 +286,23 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       gotUntrustedFileText: job.trust.gotUntrustedFileText,
     },
     []
+  );
+  const ledger = yield* UsageLedger;
+  const tools = jobTurnToolsOf(
+    {
+      ...(yield* agentToolServices),
+      behavior,
+      extractor: yield* FileExtractor,
+      recordExtractUsage: (extractEventId, modelId, usage) =>
+        ledger
+          .record(
+            { task: "file_extract", eventId: extractEventId },
+            modelId,
+            usage
+          )
+          .pipe(Effect.orDie),
+    },
+    { jobId, eventId, trustLevel: () => trust.current() }
   );
   const keepTrust = Effect.suspend(() =>
     jobs.raiseTrust(jobId, jobTrustOf(trust))
@@ -337,7 +340,6 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     isRunning: jobs.isRunning(jobId).pipe(Effect.orDie),
   });
   yield* keepTrust;
-  const ledger = yield* UsageLedger;
   const context = yield* Effect.context<
     | AgentStorage
     | BackgroundJobs
