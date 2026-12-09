@@ -120,10 +120,15 @@ const buttonsOf = (sentBefore: number) =>
         body.reply_markup?.inline_keyboard.flat().map(({ text }) => text) ?? []
     );
 
-const coachingCalls = () =>
-  fakeModel.doGenerateCalls.filter((call) =>
-    JSON.stringify(call.prompt).includes("Code started this coaching message")
-  ).length;
+const coachingPrompts = () =>
+  fakeModel.doGenerateCalls
+    .map((call) => JSON.stringify(call.prompt))
+    .filter((prompt) => prompt.includes("Code started this coaching message"));
+
+const coachingCalls = () => coachingPrompts().length;
+
+const coachingCallsAbout = (routineId: string) =>
+  coachingPrompts().filter((prompt) => prompt.includes(routineId)).length;
 
 const lastPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
@@ -231,6 +236,9 @@ describe("the Coaching Level and Mutes in words", () => {
     const ownerId = await ownerWithLowTarget(userId);
     scriptModel([{ say: coachingWords }]);
     await fireCoaching(ownerId);
+    const routineId = await routineIdNamed(ownerId, routineName);
+    expect(routineId).not.toBe("");
+    expect(coachingCallsAbout(routineId)).toBe(1);
 
     await callRoutineTool(userId, "less of this", {
       op: "coaching",
@@ -241,9 +249,8 @@ describe("the Coaching Level and Mutes in words", () => {
     ]);
 
     daysLater(30);
-    const callsBefore = coachingCalls();
     await fireCoaching(ownerId);
-    expect(coachingCalls()).toBe(callsBefore);
+    expect(coachingCallsAbout(routineId)).toBe(1);
   });
 });
 
