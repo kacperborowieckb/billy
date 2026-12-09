@@ -286,6 +286,38 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     });
   });
 
+  it("marks the values and the failure of a run that read an untrusted row as Untrusted Content", async () => {
+    const userId = 7436;
+    const { ownerId, coffeeId } = await ownerWithCoffeeAndSleep(userId);
+    await sqlIn(
+      ownerId,
+      "UPDATE tracker_entries SET trust_level = 'untrusted' WHERE tracker_id = ?",
+      coffeeId
+    );
+    const readCoffee = `const entries = await api.entries(${JSON.stringify(coffeeId)});`;
+
+    await ask(userId, "how many coffee days?", [
+      runScriptCall(
+        [coffeeId],
+        `async function run(api) { ${readCoffee} return { values: entries.length }; }`
+      ),
+      { say: "14." },
+    ]);
+    expect(JSON.stringify(lastToolResult())).toContain("[Untrusted Content:");
+
+    await ask(userId, "and again?", [
+      runScriptCall(
+        [coffeeId],
+        `async function run(api) { ${readCoffee} throw new Error("row " + entries[0].id); }`
+      ),
+      { say: "It failed." },
+    ]);
+    expect(lastToolResult()).toMatchObject({
+      type: "error-text",
+      value: expect.stringContaining("[Untrusted Content:"),
+    });
+  });
+
   it("gives a typed error for an outcome of the wrong shape, and the model can try again", async () => {
     const userId = 7433;
     const { ownerId, coffeeId } = await ownerWithCoffeeAndSleep(userId);

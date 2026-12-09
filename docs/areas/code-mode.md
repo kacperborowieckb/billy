@@ -21,7 +21,7 @@ The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.
 - The runtime gives no error codes. `failureKindOfMessage` maps the message text: "not permitted to access the internet" (from `fetch()` and from `connect()` of `cloudflare:sockets`) is `network_blocked`, "exceeded CPU time limit" is `cpu_limit`, "Too many subrequests" is `subrequest_limit`, and any other thrown error is `script_threw`.
 - `timed_out` comes from a wall timeout of `scriptWallMillis`. It stops only a Script that waits. A CPU loop blocks the Personal Agent until `cpuMs` stops it, about `cpuMs` plus 2 s in production.
 - `invalid_outcome` is a result of the wrong shape or size.
-- The model gets each failure as a tool error with the kind and what to change, so it can write the Script again.
+- The model gets each failure as a tool error with the kind and what to change, so it can write the Script again. The error of an `untrusted` run is inside the Untrusted Content marker, because a thrown message can hold row text.
 
 ## Limits
 
