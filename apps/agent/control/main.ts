@@ -45,6 +45,7 @@ import {
   operatorToken,
   renderAddedOwner,
 } from "./operator.ts";
+import { readQueryMisses, renderQueryMisses } from "./query-misses.ts";
 import { request } from "./request-command.ts";
 import { checkTraceSelection } from "./trace-selection.ts";
 import {
@@ -160,6 +161,27 @@ const failures = Command.make(
 ).pipe(
   Command.withDescription(
     "Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const queryMisses = Command.make(
+  "query-misses",
+  {
+    owner: Flag.String("owner").pipe(Flag.withDescription("The Owner Id")),
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The Worker URL"),
+      Flag.withDefault(localWorkerUrl)
+    ),
+  },
+  ({ owner: ownerId, url }) =>
+    Effect.gen(function* queryMissesCommand() {
+      const token = yield* operatorToken;
+      const answer = yield* readQueryMisses({ workerUrl: url, token, ownerId });
+      yield* Console.log(renderQueryMisses(answer));
+    })
+).pipe(
+  Command.withDescription(
+    "Show the query misses of one Owner through the Worker's Operator route. It shows the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
   )
 );
 
@@ -362,6 +384,7 @@ const control = Command.make("control").pipe(
     owner,
     device,
     failures,
+    queryMisses,
     costLimit,
     trace,
     request,

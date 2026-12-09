@@ -11,6 +11,7 @@ import {
   failedTurnKinds,
   failureKinds,
 } from "../personal-agent/storage-values.ts";
+import { queryMissKinds } from "../routine/query-miss-kinds.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { TracedValueSourcesSchema } from "../tracing/value-source-schema.ts";
 import { IsoTimeSchema } from "./iso-time.ts";
@@ -64,6 +65,30 @@ export const ListFailedTurnsResponseSchema = Schema.Struct({
 });
 
 export type ListFailedTurnsResponse = typeof ListFailedTurnsResponseSchema.Type;
+
+export const QueryMissCountsRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+const missCountFields = {
+  count: Schema.Int,
+  firstRecordedAt: Schema.String,
+  lastRecordedAt: Schema.String,
+};
+
+export const QueryMissCountsResponseSchema = Schema.Struct({
+  byKind: Schema.Array(
+    Schema.Struct({ kind: Schema.Literals(queryMissKinds), ...missCountFields })
+  ),
+  byTracker: Schema.Array(
+    Schema.Struct({
+      trackerId: Schema.NullOr(Schema.String),
+      ...missCountFields,
+    })
+  ),
+});
+
+export type QueryMissCountsResponse = typeof QueryMissCountsResponseSchema.Type;
 
 export const ReadTraceRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),

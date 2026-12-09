@@ -34,6 +34,7 @@
         "It also has the Operator routes that add an Owner and add an MCP Connection for an Owner through the MCP Hub.",
         "It stores no Owner data.",
         "The Edge also serves the Operator route that lists the failed Turns of one Owner.",
+        "The Edge also serves the Operator route that counts the query misses of one Owner by miss kind and by Tracker id.",
         "It also serves the route that reads one Trace as a Trace skeleton, with no Owner text (decision 0045).",
         "It also serves the Mobile Channel routes of Pairing (decision 0092): the Operator route that makes a one-time pairing code, the public pair route that gives a Device its device secret, and the device socket route that checks the secret against its hash and forwards the WebSocket upgrade to the Personal Agent of the Owner, with Rate Limiting bindings for each IP address, code, and Device.",
         "It also serves the Connect your phone page (/app/connect): it checks the Telegram login of an Owner proof link, and its POST makes one pairing code for each login and shows the pairing link as a QR code and an Open in Billy link, with rate limits for each IP address and each Owner.",
@@ -59,7 +60,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/areas/routines.md"
       ]
     },
     {
@@ -519,6 +521,7 @@
         "In each other case code writes the Manifest card: one line with [Start] [Details] [No] (code card), with the full manifest as the Details text.",
         "Owner text of an untrusted Routine (the change_routine Short line, the Check-in message and its Choice Short lines, the code line after a tap, the coaching Choice Short lines) removes only the marker around the label (unmarkUntrustedContent of note.ts); the summary, the Conversation rows, and the tool results keep the marked label for the model.",
         "The query engine computes Metrics from confirmed entries unless a query asks for drafts: a typed, closed query with filters, a date range, groups by period, field, or the days of another Routine, the aggregates count, sum, average, min, max, last, best, streak, distinct_count, and done_rate, a compare of two periods, and derived fields from + - * / and e1rm. Limits: 10,000 entries read, 50 groups, 1 level of derived fields, 1 query for each call. A query that the language cannot answer records only its miss kind and Tracker id in query_misses.",
+        "query-miss-counts gives the count, the first time, and the last time of the query misses for each miss kind and for each Tracker id.",
         "The workout set preset (exercise, weight, reps, sets) gives volume and estimated 1RM (Epley) from code in each log result and as derived fields in queries.",
         "The routines tool (read) lists and describes Routines with their numbers from code and the query grammar, lists entries in the current units, runs one query, and records a question outside the grammar with cannot_compute, a setup with change_routine gives a saved Receipt item and an undo, and answer_check_in is a tool of a tap only.",
         "The Owner Context Block lists the Routines with their version and state, so the tool definitions stay the same bytes between Turns.",
@@ -1034,6 +1037,7 @@
         "A message that starts with 'follow up: ' makes the fake model set a follow-up with a prompt of the model for the next minute, whose run tries to close the Open Loop, and an Open Loop with the text 'next check: <words>' makes the Brief set a follow-up and answer with the stored prompt (fake-follow-up).",
         "A message that starts with 'learn: ', 'rule: ', or 'forget rule: ' makes the fake model call learn_style, and the fake style writer then saves a habit, saves a rule of the Owner, or removes the style rule with that text, and 'rules?' answers with each style rule and its source.",
         "failures prints the failed Turns of an Owner through an Operator route, with no Owner text.",
+        "query-misses prints the query miss counts of an Owner by miss kind and by Tracker id through an Operator route, with no Owner text.",
         "cost-limit prints the Owner Cost Limit of an Owner through an Operator route, and sets one window to a USD value, unlimited, or the default.",
         "request pairs a reply with its input by the Delivery of the Owner message that an Operator route reads from the Journal, not by a quote or a guess; request --reply-to-previous-reply sends the last message as a reply to the agent's earlier text reply.",
         "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
@@ -1058,7 +1062,8 @@
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/areas/routines.md"
       ]
     },
     {

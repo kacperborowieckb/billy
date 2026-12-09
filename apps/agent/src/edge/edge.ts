@@ -23,6 +23,7 @@ import {
   handleSetCostLimit,
   handleListNewestTraces,
   handleReadDelivery,
+  handleReadQueryMisses,
   handleReadTrace,
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
@@ -56,6 +57,7 @@ const handlers: Record<
   "GET /operator/devices": handleOperatorListDevices,
   "POST /operator/devices/revoke": handleOperatorRevokeDevice,
   "GET /operator/failures": handleListFailedTurns,
+  "GET /operator/query-misses": handleReadQueryMisses,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "GET /operator/cost-limits": handleReadCostLimits,
