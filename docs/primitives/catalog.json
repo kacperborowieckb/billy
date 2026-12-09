@@ -250,7 +250,8 @@
         "docs/decisions/0097-answer-a-card-in-any-channel.md",
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -353,7 +354,8 @@
         "docs/areas/mobile-channel.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/areas/routines.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -534,7 +536,8 @@
         "docs/areas/routines.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -589,7 +592,8 @@
         "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
         "docs/areas/conversation-and-turns.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -767,7 +771,8 @@
         "docs/decisions/0103-no-tool-exceptions-in-the-gate.md",
         "docs/decisions/0104-grants.md",
         "docs/decisions/0105-auto-review-has-two-jobs.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -931,7 +936,8 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/mcp-connections.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/areas/identity-and-voice.md"
+        "docs/areas/identity-and-voice.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {
@@ -1017,7 +1023,8 @@
         "docs/areas/proposals.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0084-model-call-cost-and-cost-budgets.md"
+        "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md"
       ]
     },
     {

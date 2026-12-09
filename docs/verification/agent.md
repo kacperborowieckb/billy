@@ -121,6 +121,18 @@ Routines, Trackers, Metrics, Check-ins, and coaching are decided in [decision 00
 - Cache and tools: the same tool definition bytes between Turns, and at most 1,000 more tokens in the Owner message tool definitions.
 - Real Instance: control CLI proof of the tracer bullet.
 
+## Code mode (later tickets)
+
+Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). Nothing of it is built yet. Each ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) adds the checks of its part, and adds the catalog entries `call-runner` and `script-runner` with their roots when their code exists:
+
+- Call Runner: the existing Approvals, gate, Grant, Outbox, Undo, and Receipt suites pass with no change to their expectations, and a parity test gives the same gate decision, card, Receipt, and Outbox row for a model call and for the same Intent.
+- Script runner: Worker tests for network blocking (`fetch()` and `connect()` give `network_blocked`), outcome decode, each Script failure kind, and the function that maps the runtime message to the kind.
+- Limits: `cpu_limit` and `subrequest_limit` are not enforced locally, so only a deployed dev Worker (its own name and Durable Object, no production D1 or R2 binding) proves them, and the Personal Agent runs the next Turn normally. Tests never run an endless Script, because it hangs the test process.
+- Taint, Usage, the Owner Cost Limit, Forget, and the storage manifest: Worker tests through the public paths of the Personal Agent, with each new store and binding in the manifest.
+- Prefix bytes: the tool definitions of the Owner message Turn are the same bytes when the Owner's Trackers change.
+- Real model: a small Eval check of cases from the probe set (#748), with a stated run plan and cost first.
+- Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
+
 ## Mobile Channel: Pairing and the device socket
 
 - `test/device-pairing.test.ts` proves Pairing and the device socket through the real Edge, D1, the rate limit bindings, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md)):

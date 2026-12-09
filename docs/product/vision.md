@@ -61,7 +61,7 @@ For the future hosted business:
 2. **Setup once, then it runs.** A short onboarding collects the Owner's goals and habits, daily rhythm, connected services, and Billy's voice. After that, Billy sets its own Schedules and keeps them current.
 3. **Autonomy grows with trust.** Today Billy makes undoable local changes freely and shows them in a Receipt, offers bigger changes as a Proposal with one button, and asks for Approval for each change that the Owner cannot undo. Later the Owner can give more autonomy for one kind of action. Code always enforces the limit.
 4. **Behaves like a person in a chat.** One character in every message. It acknowledges at once, merges bursts of messages, sends short messages without markdown, and keeps the chat free during long work.
-5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model.
+5. **Honest results.** Billy never says "done" or "sent" when it cannot confirm it. Numbers about the Owner's records come from code, not from the model: from a query that code runs, or from a Script that the model writes and code runs over the records ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)).
 6. **Guardrails in code.** Call classes, Approvals, Auto-review, and blocked actions are code. Untrusted Content is never an instruction.
 7. **Memory the Owner controls.** Memory is a small knowledge base that Billy builds and the Owner can read, undo, and delete.
 8. **Few general primitives, not many features.** Channel, Event, Schedule, Note, Open Loop, Journal, MCP Connection, Pending Approval, and the Behavior Config. A new primitive comes only when a real use needs it. Repeated personal work is one Routine that composes Trackers, Check-ins, and Metrics ([0094](../decisions/0094-routines-trackers-and-coaching.md)), not one feature for each habit, log, or goal. Build as little as possible, because each new model makes some of the harness unnecessary.
@@ -79,10 +79,10 @@ For the future hosted business:
 These directions are wanted, but each one needs its own grilling session and decision record before we build it. The order can change. The ideas are collected in [#525](https://github.com/kacperborowieckb/billy/issues/525).
 
 - **More autonomy:** standing permission from the Owner for one kind of action, so fewer taps are needed.
-- **Helpers:** long work in durable workflows (overnight research, a long PDF), so the chat stays free. Other directions depend on it.
+- **Helpers:** long work in durable workflows (overnight research, a long PDF), so the chat stays free. Other directions depend on it. Each step runs a Script ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)).
 - **Files and more capture:** voice memos, photos, and PDFs, stored for each Owner. Their intake is decided ([decision 0106](../decisions/0106-file-intake.md)) and not built yet: a photo or a PDF is Untrusted Content, and a voice message that the Owner records is the Owner's own words.
-- **Code mode:** the model writes a script that runs in an isolate with no network and calls the allowed tools through the same gate ([#192](https://github.com/kacperborowieckb/billy/issues/192)).
-- **Browser as a Connection:** reads, watchers ("tell me when the price drops"), and actions with Approval.
+- **Code mode:** the model writes a Script that runs in an isolate with no network, reads frozen snapshots of the Owner's records, and returns an exact result and typed Intents. One Call Runner runs each Intent through the same gate as a call of the model. It is the engine of exact answers that the query language cannot give, and later of Helpers, Triggers, and the browser ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md), [#192](https://github.com/kacperborowieckb/billy/issues/192)).
+- **Browser as a Connection:** reads, watchers ("tell me when the price drops"), and actions with Approval. A read is a read binding of a Script, and a watcher is a Trigger ([decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)).
 - **A computer for each Owner:** a Linux machine with a shell, only if code mode and the browser are not sufficient for a real use. Not soon.
 - **More integrations:** more MCP Catalog servers, and servers that the Owner adds ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
 - **Self-hosting:** the setup command and a license for personal use.
