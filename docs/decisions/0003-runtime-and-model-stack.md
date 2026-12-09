@@ -4,7 +4,7 @@ Status: accepted
 
 Partly superseded: [0005](0005-model-transport-and-billing.md) replaces the Model Credentials paragraph. [0008](0008-workers-paid-plan.md) replaces the claim that the free plan covers the infrastructure for one Owner.
 
-Extended by: [0009](0009-agent-loop-and-client-boundaries.md) adds the rules for tools, MCP, and the mobile app.
+Extended by: [0009](0009-agent-loop-and-client-boundaries.md) adds the rules for tools, MCP, and the mobile app. [0107](0107-code-mode-and-read-only-compute.md) adds Dynamic Worker isolates for Scripts.
 
 Date: 2026-11-13
 
@@ -17,6 +17,8 @@ Run the agent on Cloudflare Workers with the Agents SDK. Each Owner has one `Per
 Self-hosting is a "Deploy to Cloudflare" button or `git clone`, one setup command (`packages/create-billy`), and `wrangler deploy`. The setup command creates resources, writes the Wrangler config, and asks for secrets.
 
 Containers and the Sandbox SDK are out of scope. No design may depend on a full computer per task.
+
+A Dynamic Worker isolate that Worker Loader starts is not a container. A Script runs in one, with no network ([0107](0107-code-mode-and-read-only-compute.md)).
 
 Pin the Agents SDK version and keep it behind our own interfaces.
 

@@ -6,7 +6,7 @@ Date: 2026-12-06
 
 Issue [#628](https://github.com/kacperborowieckb/billy/issues/628), spec [#187](https://github.com/kacperborowieckb/billy/issues/187), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner gave the direction on 2026-12-06 ([comment on #187](https://github.com/kacperborowieckb/billy/issues/187#issuecomment-7464762344)) and the #565 decisions on 2026-12-03 and 2026-12-04. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-[0095](0095-routine-changes-in-the-owners-own-words.md) supersedes the rules of sections 4, 5, and 7 that it names. All other rules of this record stay in force.
+[0095](0095-routine-changes-in-the-owners-own-words.md) supersedes the rules of sections 4, 5, and 7 that it names. [0107](0107-code-mode-and-read-only-compute.md) changes the rejected option "Model-written scripts for queries" and the rule of section 6 for a question that the language cannot answer: a Script answers it in an Owner message Turn, and the query language stays the `code` path and the first choice. All other rules of this record stay in force.
 
 This record has no code. No code of #187 merges before it. Each later ticket of #187 follows it, and it must follow [0089](0089-forget-contract-and-storage-manifest.md) (storage manifest and Forget), [0090](0090-owner-cost-limit.md) (Owner Cost Limit), and [0088](0088-offer-a-set-of-changes-with-one-button.md) (one button for a set of changes).
 
@@ -166,7 +166,7 @@ New tables in the SQLite of the Personal Agent:
 - **One tool for each Tracker, or the Tracker schemas in the tool definitions.** The tool definitions change with each Tracker, so each change is a cache miss of the whole prefix, and the size grows with the number of Trackers.
 - **One tool for read and change.** A `read` call must never change Owner data, and the gate decides by the Risk Class of the tool input.
 - **A fixed list of Metrics (#565).** It cannot answer most questions of the Owner, and each new Metric needs code.
-- **Model-written scripts for queries.** The agent has no sandbox, and a script has origin `model_code`. [#192](https://github.com/kacperborowieckb/billy/issues/192) decides this later, from the recorded query misses.
+- **Model-written scripts for queries.** The agent had no sandbox, and a script has origin `model_code`. Changed by [0107](0107-code-mode-and-read-only-compute.md): a Script answers what the query language cannot answer. The query language stays, and it stays the first choice.
 - **A card for each Routine (#565).** It adds a tap with no value to the most common case, and the Owner gave the decision on 2026-12-06.
 - **Auto-review for a setup in an `untrusted` run.** A setup makes a Resource Grant. The Owner must see the manifest, and a reviewer cannot answer for the Owner.
 - **A Goal, Project, or Workflow primitive.** Each one adds a lifecycle that a Routine target, Open Loops, and Schedules already cover.
