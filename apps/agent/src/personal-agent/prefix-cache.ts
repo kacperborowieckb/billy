@@ -1,10 +1,9 @@
-import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
 import { eq } from "drizzle-orm";
 import { Context, Effect, Layer, Option } from "effect";
 
-import { runToolEffect, ToolFailed } from "../model-gateway/agent-tool.ts";
-import type { AgentTools, RunModelCall } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { toolDeclarationsOf } from "../model-gateway/in-process-tool-host.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { cacheLifetimeMinutes } from "../tracing/hit-rate-values.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -28,31 +27,25 @@ export interface EarlierCall extends RequestPrefix {
   readonly historyBreak: HistoryBreak | undefined;
 }
 
-const toolNotRun = runToolEffect(Effect.runPromise);
-
-const definitionOnlyCall: RunModelCall = () =>
-  Effect.fail(new ToolFailed({ message: "Only the tool definition is read" }));
-
-const toolDefinitionsText = async (tools: AgentTools) => {
-  const definitions = await Promise.all(
-    Object.entries(tools).map(async ([name, agentTool]) => {
-      const sdkTool = agentTool.toAiSdkTool(toolNotRun, definitionOnlyCall);
-      return {
-        name,
-        description: sdkTool.description,
-        inputSchema: await asSchema(sdkTool.inputSchema).jsonSchema,
-      };
-    })
+const toolDefinitionsText = (tools: AgentTools) =>
+  toolDeclarationsOf(tools).pipe(
+    Effect.map((declarations) =>
+      JSON.stringify(
+        declarations.map(({ name, description, inputSchema }) => ({
+          name,
+          description,
+          inputSchema,
+        }))
+      )
+    )
   );
-  return JSON.stringify(definitions);
-};
 
 export const requestPrefixOf = Effect.fnUntraced(function* requestPrefixOf(
   system: string,
   tools: AgentTools,
   ownerContext: ModelMessage | undefined
 ) {
-  const definitions = yield* Effect.promise(() => toolDefinitionsText(tools));
+  const definitions = yield* toolDefinitionsText(tools);
   return {
     systemHash: yield* sha256Hex(system),
     toolsHash: yield* sha256Hex(definitions),

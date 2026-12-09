@@ -1,6 +1,5 @@
 import { Effect, Exit, Fiber, Option, Schedule } from "effect";
 
-import { fixedTurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
@@ -111,8 +110,6 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
       eventId: compactionId,
       system: compactionInstructions,
       messages: [compactionInput(block, summaryTarget)],
-      trust: fixedTurnTrust("owner"),
-      approvalMode: "Unavailable",
       stepLimit: 1,
       maxOutputTokens: behavior.compactionOutputTokenLimit,
     })

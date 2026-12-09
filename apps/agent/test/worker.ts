@@ -23,6 +23,7 @@ import {
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
+import { ToolPlacement } from "../src/model-gateway/tool-host.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
 import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
@@ -58,9 +59,11 @@ import {
   testTypingRepeatMillis,
   fakePrices,
 } from "./fakes.ts";
+import { placedAsInTest } from "./rpc-tool-placement.ts";
 
 export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
+export { ToolHostRelay } from "./rpc-tool-placement.ts";
 export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 
 const fakeModelFor = (task: ModelTask) => {
@@ -123,7 +126,8 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
             transcription_info: { duration: 60 },
           });
     }).pipe(Layer.provide(fakeModelProvider)),
-    fakeWebSearchLayer
+    fakeWebSearchLayer,
+    Layer.succeed(ToolPlacement, placedAsInTest)
   );
 
 const keepWordTool = (description: string) =>

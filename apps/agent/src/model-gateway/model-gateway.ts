@@ -2,13 +2,13 @@ import { isStepCount, ToolLoopAgent, wrapLanguageModel } from "ai";
 import type { LanguageModelUsage, ModelMessage } from "ai";
 import { Clock, Context, Effect, Layer, Schedule } from "effect";
 
-import type { OwnerAsking } from "../approval/draft-approval.ts";
-import type { ApprovalMode } from "../approval/tool-gate.ts";
-import type { TurnTrust } from "../approval/turn-trust.ts";
-import { noTools, runToolEffect } from "./agent-tool.ts";
-import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
-import { aiSdkToolsOf, approvalStatusOf } from "./ai-sdk-calls.ts";
-import { callRunnerOf } from "./call-runner.ts";
+import {
+  aiSdkToolsOf,
+  blockedCallReachingTheGate,
+  inputChoicesOf,
+  toolApprovalOf,
+} from "./ai-sdk-calls.ts";
+import type { RunHostEffect } from "./ai-sdk-calls.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
 import {
   ModelAttemptTimeout,
@@ -39,32 +39,17 @@ import type {
 } from "./model-step.ts";
 import { ModelUnavailable } from "./model-unavailable.ts";
 import { StepLimitReached } from "./step-limit-reached.ts";
-import {
-  alwaysAskReview,
-  blockedCallReachingTheGate,
-} from "./tool-approval.ts";
-import type {
-  CallReview,
-  DeniedCallObserver,
-  UntappedCallObserver,
-} from "./tool-approval.ts";
+import { noToolHost } from "./tool-host.ts";
+import type { StepEnd, ToolDeclaration, ToolHost } from "./tool-host.ts";
 import { sumUsage, UsageLedger } from "./usage-ledger.ts";
 import type { Usage } from "./usage-ledger.ts";
-import type { ValueSourceLog } from "./value-source-log.ts";
 
 export interface ModelRequest {
   readonly task: ModelTask;
   readonly eventId?: string;
   readonly system: string;
   readonly messages: readonly ModelMessage[];
-  readonly tools?: AgentTools;
-  readonly trust: TurnTrust;
-  readonly approvalMode: ApprovalMode;
-  readonly callReview?: CallReview;
-  readonly ranWithoutTap?: UntappedCallObserver;
-  readonly deniedCall?: DeniedCallObserver;
-  readonly valueSourceLog?: ValueSourceLog;
-  readonly askOwner?: OwnerAsking;
+  readonly toolHost?: ToolHost;
   readonly stepLimit: number;
   readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
@@ -82,15 +67,6 @@ export interface ModelReply {
   readonly textTokensApartFromReasoning: number | undefined;
 }
 
-const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
-  Object.fromEntries(
-    Object.entries(tools).flatMap(([name, { chosenInputOf }]) =>
-      chosenInputOf === undefined
-        ? []
-        : [[name, (input: unknown) => runTool(chosenInputOf(input))]]
-    )
-  );
-
 interface ModelCallObserver {
   readonly attemptTimeoutMillis: number;
   readonly firstRetryDelayMillis: number;
@@ -100,41 +76,35 @@ interface ModelCallObserver {
 }
 
 interface AgentRun {
-  readonly runTool: RunToolEffect;
-  readonly callReview: CallReview;
-  readonly runPromise: <Output>(
-    effect: Effect.Effect<Output>
-  ) => Promise<Output>;
+  readonly host: ToolHost;
+  readonly declarations: readonly ToolDeclaration[];
+  readonly runPromise: RunHostEffect;
+  readonly stopsTurn: () => Promise<boolean>;
   readonly modelCalls: ModelCallObserver;
 }
 
 const toolLoopAgentOf = (
   route: ResolvedRoute,
   request: ModelRequest,
-  { runTool, callReview, runPromise, modelCalls }: AgentRun
-) => {
-  const tools = request.tools ?? noTools;
-  const runner = callRunnerOf({
-    tools,
-    turnGate: { ...request, callReview },
-  });
-  return new ToolLoopAgent({
+  { host, declarations, runPromise, stopsTurn, modelCalls }: AgentRun
+) =>
+  new ToolLoopAgent({
     model: retryingModelCalls(route.model, modelCalls),
     instructions: request.system,
-    tools: aiSdkToolsOf(tools, runner, runTool),
-    toolApproval: approvalStatusOf(runner, runPromise),
-    repairToolCall: blockedCallReachingTheGate(tools),
-    experimental_refineToolInput: chosenInputsOf(tools, runTool),
-    stopWhen: [
-      isStepCount(request.stepLimit),
-      () => request.callReview?.stopsTurn() === true,
-    ],
+    tools: aiSdkToolsOf(declarations, host, runPromise),
+    toolApproval: toolApprovalOf(host, runPromise),
+    repairToolCall: blockedCallReachingTheGate(declarations),
+    experimental_refineToolInput: inputChoicesOf(
+      declarations,
+      host,
+      runPromise
+    ),
+    stopWhen: [isStepCount(request.stepLimit), stopsTurn],
     maxRetries: 0,
     ...(request.maxOutputTokens === undefined
       ? {}
       : { maxOutputTokens: request.maxOutputTokens }),
   });
-};
 
 const turnLimited = <Value>(
   attempt: Effect.Effect<Value, ModelCallFailed>,
@@ -255,15 +225,20 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       const { modelId } = route.model;
       const { reasoningEffort } = route;
       const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
-      const runTool = runToolEffect(runPromise);
+      const host = request.toolHost ?? noToolHost;
+      const declarations = yield* host.declarations;
+      let stepEnd: Promise<StepEnd> = Promise.resolve({ stopsTurn: false });
       const clock = yield* Clock.Clock;
       let callStartedAt = clock.currentTimeMillisUnsafe();
-      const callReview = request.callReview ?? alwaysAskReview;
       let failedCall: ModelErrorKind | undefined;
       const agent = toolLoopAgentOf(route, request, {
-        runTool,
-        callReview,
+        host,
+        declarations,
         runPromise,
+        stopsTurn: async () => {
+          const { stopsTurn } = await stepEnd;
+          return stopsTurn;
+        },
         modelCalls: {
           attemptTimeoutMillis,
           firstRetryDelayMillis,
@@ -282,18 +257,21 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       });
       const finishedSteps: ModelStep[] = [];
 
-      const result = yield* Effect.tryPromise({
-        try: (abortSignal) =>
-          agent.generate({
+      const { result, stopsTurn } = yield* Effect.tryPromise({
+        try: async (abortSignal) => {
+          const generated = await agent.generate({
             messages: [...request.messages],
             abortSignal,
-            onStepFinish: (step) => {
+            onStepFinish: async (step) => {
               finishedSteps.push(
                 modelStepOf(step, callStartedAt, route.prices)
               );
-              request.trust.readToolResults(step.toolResults);
+              stepEnd = runPromise(host.endStep);
+              await stepEnd;
             },
-          }),
+          });
+          return { result: generated, ...(await stepEnd) };
+        },
         catch: (cause) =>
           new ModelUnavailable({
             modelId,
@@ -315,7 +293,7 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
       const awaitingApproval =
         lastStep === undefined ? [] : approvalRequestedCallsOf(lastStep);
       if (
-        !callReview.stopsTurn() &&
+        !stopsTurn &&
         lastStep?.finishReason === "tool-calls" &&
         endedWith.length === 0 &&
         awaitingApproval.length === 0

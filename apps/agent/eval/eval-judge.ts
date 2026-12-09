@@ -1,6 +1,5 @@
 import { Effect, Layer, Option, Schema } from "effect";
 
-import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import type { Usage } from "../src/model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../src/owner-id.ts";
@@ -69,8 +68,6 @@ export const judgeExchanges = Effect.fnUntraced(function* judgeExchanges(
     Effect.flatMap((gateway) =>
       gateway.generate({
         task: "eval_judge",
-        trust: fixedTurnTrust("owner"),
-        approvalMode: "Unavailable",
         system: judgeInstructions(request.rubric),
         messages: [
           {

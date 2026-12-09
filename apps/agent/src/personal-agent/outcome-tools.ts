@@ -5,13 +5,15 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { reviewStoppedReason } from "../approval/tool-gate.ts";
 import { Channel } from "../channels/channel.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelRequest } from "../model-gateway/model-gateway.ts";
 import type {
   ApprovalRequestedCall,
   ModelStep,
 } from "../model-gateway/model-step.ts";
-import type { CallReview } from "../model-gateway/tool-approval.ts";
+import type { CallReview, TurnGate } from "../model-gateway/tool-approval.ts";
+import { ToolPlacement } from "../model-gateway/tool-host.ts";
 import { ownerAskingOf } from "./approval-step.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import {
@@ -52,7 +54,11 @@ import type { ReactionOutcome } from "./turn-record.ts";
 interface OutcomeGeneration {
   readonly eventId: string;
   readonly earlierMessages: readonly ModelMessage[];
-  readonly request: Omit<ModelRequest, "approvalMode" | "callReview">;
+  readonly request: Omit<ModelRequest, "eventId" | "toolHost">;
+  readonly turnGate: Pick<
+    TurnGate,
+    "trust" | "ranWithoutTap" | "deniedCall" | "valueSourceLog"
+  >;
   readonly callReview: CallReview;
   readonly tools: AgentTools;
   readonly defaultReaction: string;
@@ -66,6 +72,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     eventId,
     earlierMessages,
     request,
+    turnGate,
     callReview,
     tools,
     defaultReaction,
@@ -90,22 +97,32 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     const askingOwner = ownerAskingOf({
       asking: approvalAsking,
       turnEventId: eventId,
-      trust: request.trust,
+      trust: turnGate.trust,
       tools,
       drafts,
     });
     const askOwner = (call: ApprovalRequestedCall) =>
       askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie);
+    const placeToolHost = yield* ToolPlacement;
+    const toolHost = yield* placeToolHost(
+      inProcessToolHost({
+        tools,
+        turnGate: {
+          ...turnGate,
+          approvalMode: approvalAsking._tag,
+          callReview,
+          askOwner,
+        },
+      })
+    );
 
     for (;;) {
       const stepLimit = request.stepLimit - earlier.length;
       const generated = yield* modelGateway
         .generate({
           ...request,
-          callReview,
-          askOwner,
+          toolHost,
           eventId,
-          approvalMode: approvalAsking._tag,
           messages: [
             ...request.messages,
             ...earlier.flatMap((step) => step.responseMessages),
@@ -128,7 +145,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
         ...(yield* pendingApprovals
           .adoptToolDrafts({
             turnEventId: eventId,
-            trustLevel: request.trust.current(),
+            trustLevel: turnGate.trust.current(),
             adoptedIds: drafts.map(
               ({ pendingApprovalId }) => pendingApprovalId
             ),

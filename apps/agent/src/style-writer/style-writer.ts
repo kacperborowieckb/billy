@@ -1,6 +1,5 @@
 import { Effect, Schema } from "effect";
 
-import { fixedTurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { StyleWriterAnswerSchema } from "./style-writer-answer.ts";
@@ -35,8 +34,6 @@ export const writeStyleChanges = Effect.fnUntraced(function* writeStyleChanges({
       eventId,
       system: styleWriterInstructions(behavior),
       messages: [{ role: "user", content: encodeRequest(request) }],
-      trust: fixedTurnTrust("owner"),
-      approvalMode: "Unavailable",
       stepLimit: 1,
     })
     .pipe(

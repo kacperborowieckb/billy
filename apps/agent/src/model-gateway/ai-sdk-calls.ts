@@ -1,51 +1,130 @@
+import { jsonSchema, tool } from "ai";
 import type { Tool, ToolApprovalStatus } from "ai";
-import { Option } from "effect";
-import type { Effect } from "effect";
+import { Effect } from "effect";
 
-import type { SettledGateDecision } from "../approval/tool-gate.ts";
-import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
-import type { CallRunner } from "./call-runner.ts";
+import { blockedCallReason } from "../approval/tool-gate.ts";
+import { runToolEffect } from "./run-tool-effect.ts";
 import type { ReviewedCall } from "./tool-approval.ts";
+import { ToolFailed } from "./tool-failed.ts";
+import type { ToolDeclaration, ToolHost } from "./tool-host.ts";
 
-const approvalStatusOfDecision = (
-  decision: SettledGateDecision
-): ToolApprovalStatus => {
-  if (decision._tag === "Deny") {
-    return { type: "denied", reason: decision.reason };
+export type RunHostEffect = <Output>(
+  effect: Effect.Effect<Output>
+) => Promise<Output>;
+
+const errorReadingAs = (text: string) =>
+  Object.assign(new Error(text), { name: "" });
+
+const decodedByHost = (
+  { name, inputSchema }: ToolDeclaration,
+  host: ToolHost,
+  runPromise: RunHostEffect
+) =>
+  jsonSchema<unknown>(inputSchema, {
+    validate: async (input) => {
+      const decoded = await runPromise(
+        host.decodeInput({ toolName: name, input })
+      );
+      return decoded.success
+        ? { success: true, value: decoded.value }
+        : { success: false, error: errorReadingAs(decoded.error) };
+    },
+  });
+
+const aiSdkToolOf = (
+  declaration: ToolDeclaration,
+  host: ToolHost,
+  runPromise: RunHostEffect
+): Tool => {
+  const { name, description, execution } = declaration;
+  const runTool = runToolEffect(runPromise);
+  if (execution === "blocked") {
+    return tool<unknown, unknown, Record<string, unknown>>({
+      description,
+      inputSchema: jsonSchema<unknown>(declaration.inputSchema),
+      execute: () =>
+        runTool(Effect.fail(new ToolFailed({ message: blockedCallReason }))),
+    });
   }
-  if (decision._tag !== "AskOwner") {
-    return "not-applicable";
+  const inputSchema = decodedByHost(declaration, host, runPromise);
+  if (execution === "ends_loop") {
+    return tool<unknown, unknown, Record<string, unknown>>({
+      description,
+      inputSchema,
+      outputSchema: jsonSchema<unknown>({}),
+    });
   }
-  return decision.reviewerReason === undefined
-    ? "user-approval"
-    : { type: "user-approval", reason: decision.reviewerReason };
+  return tool<unknown, unknown, Record<string, unknown>>({
+    description,
+    inputSchema,
+    execute: (input, { toolCallId, messages }) =>
+      runTool(
+        host.run({
+          toolName: name,
+          toolCallId,
+          input,
+          modelStepKey: messages.length,
+        })
+      ),
+  });
 };
 
-export const approvalStatusOf =
-  (
-    runner: CallRunner,
-    runPromise: <Output>(effect: Effect.Effect<Output>) => Promise<Output>
-  ) =>
-  async ({
-    toolCall,
+export const aiSdkToolsOf = (
+  declarations: readonly ToolDeclaration[],
+  host: ToolHost,
+  runPromise: RunHostEffect
+): Record<string, Tool> =>
+  Object.fromEntries(
+    declarations.map((declaration) => [
+      declaration.name,
+      aiSdkToolOf(declaration, host, runPromise),
+    ])
+  );
+
+export const toolApprovalOf =
+  (host: ToolHost, runPromise: RunHostEffect) =>
+  ({
+    toolCall: { toolCallId, toolName, input },
   }: {
     readonly toolCall: ReviewedCall;
   }): Promise<ToolApprovalStatus> =>
-    Option.match(await runPromise(runner.decisionOf(toolCall)), {
-      onNone: () => "not-applicable",
-      onSome: approvalStatusOfDecision,
-    });
+    runPromise(host.approvalStatusOf({ toolCallId, toolName, input }));
 
-export const aiSdkToolsOf = (
-  tools: AgentTools,
-  runner: CallRunner,
-  runTool: RunToolEffect
-): Record<string, Tool> =>
-  Object.fromEntries(
-    Object.entries(tools).map(([toolName, agentTool]) => [
-      toolName,
-      agentTool.toAiSdkTool(runTool, (call) =>
-        runner.runDecided({ ...call, toolName })
-      ),
-    ])
+export const inputChoicesOf = (
+  declarations: readonly ToolDeclaration[],
+  host: ToolHost,
+  runPromise: RunHostEffect
+) => {
+  const runTool = runToolEffect(runPromise);
+  return Object.fromEntries(
+    declarations
+      .filter(({ choosesInput }) => choosesInput)
+      .map(({ name }) => [
+        name,
+        (input: unknown) =>
+          runTool(host.chooseInput({ toolName: name, input })),
+      ])
   );
+};
+
+const anyBlockedInput = "{}";
+
+export const blockedCallReachingTheGate = (
+  declarations: readonly ToolDeclaration[]
+) => {
+  const blockedNames = new Set(
+    declarations
+      .filter(({ execution }) => execution === "blocked")
+      .map(({ name }) => name)
+  );
+  return <Call extends { readonly toolName: string; readonly input: string }>({
+    toolCall,
+  }: {
+    readonly toolCall: Call;
+  }): Promise<Call | null> =>
+    Promise.resolve(
+      blockedNames.has(toolCall.toolName)
+        ? { ...toolCall, input: anyBlockedInput }
+        : null
+    );
+};
