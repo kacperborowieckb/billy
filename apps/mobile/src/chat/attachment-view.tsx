@@ -2,6 +2,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
+import type { SFSymbol } from "expo-symbols";
 import { Pressable, Text, View } from "react-native";
 
 import { tokens } from "../theme/theme";
@@ -63,11 +64,13 @@ const sizeLabel = (sizeBytes: number | undefined) => {
 const FileAttachment = ({
   name,
   sizeBytes,
+  symbol = "doc.fill",
   ink,
   mutedInk,
 }: {
   name: string;
   sizeBytes?: number;
+  symbol?: SFSymbol;
   ink: string;
   mutedInk: string;
 }) => (
@@ -81,7 +84,7 @@ const FileAttachment = ({
       maxWidth: photoWidth,
     }}
   >
-    <SymbolView name="doc.fill" tintColor={ink} size={24} />
+    <SymbolView name={symbol} tintColor={ink} size={24} />
     <View style={{ flexShrink: 1 }}>
       <Text
         numberOfLines={1}
@@ -205,6 +208,12 @@ const VoiceAttachment = ({
   );
 };
 
+const keptSymbols = {
+  photo: "photo.fill",
+  pdf: "doc.fill",
+  voice: "waveform",
+} as const;
+
 export const AttachmentView = ({
   attachment,
   ink,
@@ -218,6 +227,16 @@ export const AttachmentView = ({
     }
     case "file": {
       return <FileAttachment {...attachment} ink={ink} mutedInk={mutedInk} />;
+    }
+    case "kept": {
+      return (
+        <FileAttachment
+          name={attachment.name}
+          symbol={keptSymbols[attachment.fileKind]}
+          ink={ink}
+          mutedInk={mutedInk}
+        />
+      );
     }
     case "voice": {
       return (

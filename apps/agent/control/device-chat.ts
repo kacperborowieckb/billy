@@ -21,6 +21,7 @@ import {
   replyTimeout,
 } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
+import { uploadAttachment } from "./device-upload.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
 import { FrameMissing } from "./frame-missing.ts";
 import { startLocalFakes } from "./local-fakes.ts";
@@ -200,6 +201,22 @@ export const pairedSocket = Effect.fnUntraced(function* pairedSocket(
   return { device, socket };
 });
 
+const sendAttachment = Effect.fnUntraced(function* sendAttachment(
+  socket: DeviceSocket,
+  upload: Omit<Parameters<typeof uploadAttachment>[0], "clientMessageId">
+) {
+  const clientMessageId = yield* newClientMessageId;
+  const line = yield* uploadAttachment({ ...upload, clientMessageId });
+  const reply = yield* billyTextAfter(
+    socket,
+    yield* ownerTextOf(socket, clientMessageId)
+  );
+  return {
+    lines: [line],
+    replyText: reply._tag === "BillyText" ? reply.text : "",
+  };
+});
+
 const exchange = Effect.fnUntraced(function* exchange(
   socket: DeviceSocket,
   message: string,
@@ -239,6 +256,7 @@ const transcriptLines = Effect.fnUntraced(function* transcriptLines(
 
 export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   messages,
+  attach,
   contains,
   sendTwice,
   approve,
@@ -250,6 +268,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   target,
 }: {
   readonly messages: readonly string[];
+  readonly attach: string | undefined;
   readonly contains: string | undefined;
   readonly sendTwice: boolean;
   readonly approve: boolean;
@@ -273,8 +292,16 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
     `Paired Device ${device.deviceId} with a one-time code`,
   ];
   let replyText = "";
-  for (const message of messages) {
-    const exchanged = yield* exchange(socket, message, sendTwice ? 2 : 1);
+  for (const [index, message] of messages.entries()) {
+    const exchanged =
+      index === 0 && attach !== undefined
+        ? yield* sendAttachment(socket, {
+            instanceUrl: yield* instanceUrlOf(chatTarget.workerUrl),
+            device,
+            caption: message,
+            path: attach,
+          })
+        : yield* exchange(socket, message, sendTwice ? 2 : 1);
     lines.push(...exchanged.lines);
     ({ replyText } = exchanged);
     if (progress) {

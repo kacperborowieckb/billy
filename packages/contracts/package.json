@@ -6,6 +6,7 @@
     "./pairing": "./src/pairing.ts",
     "./device-socket": "./src/device-socket.ts",
     "./transcript": "./src/transcript.ts",
+    "./upload": "./src/upload.ts",
     "./owner-proof": "./src/owner-proof.ts",
     "./approval": "./src/approval.ts",
     "./devices": "./src/devices.ts",

@@ -5,6 +5,7 @@ import type {
   OwnerMessage,
   UndoPressed,
 } from "../../event.ts";
+import { fileNameOf } from "../../file/file-name.ts";
 import type { FileKind } from "../../file/file.ts";
 import {
   approvalPressDataOf,
@@ -201,11 +202,6 @@ export interface TelegramFileMessage extends TelegramTextMessage {
   readonly attachment: TelegramAttachment;
 }
 
-const minuteOf = (sentAt: string) => sentAt.slice(0, 16).replace("T", " ");
-
-const nameOf = (label: string, sentAt: string) =>
-  `${label} ${minuteOf(sentAt)} UTC`;
-
 const recordingAttachmentOf = (
   { voice, audio }: TelegramMessage,
   sentAt: string
@@ -222,7 +218,7 @@ const recordingAttachmentOf = (
     byteSize: recording.file_size,
     mediaType:
       recording.mime_type ?? (ownerRecorded ? "audio/ogg" : "audio/mpeg"),
-    name: nameOf(ownerRecorded ? "Voice message" : "Audio file", sentAt),
+    name: fileNameOf(ownerRecorded ? "Voice message" : "Audio file", sentAt),
     durationSeconds: recording.duration,
     ownerRecorded,
   };
@@ -243,7 +239,7 @@ const photoAttachmentOf = (
         telegramFileId: largest.file_id,
         byteSize: largest.file_size,
         mediaType: "image/jpeg",
-        name: nameOf("Photo", sentAt),
+        name: fileNameOf("Photo", sentAt),
         durationSeconds: undefined,
         ownerRecorded: false,
       };
@@ -265,7 +261,7 @@ const documentAttachmentOf = (
         telegramFileId: document.file_id,
         byteSize: document.file_size,
         mediaType: pdfMediaType,
-        name: nameOf("PDF", sentAt),
+        name: fileNameOf("PDF", sentAt),
         durationSeconds: undefined,
         ownerRecorded: false,
       }

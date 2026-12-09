@@ -73,13 +73,20 @@ test("the pairing is kept in the Keychain for this device only", () => {
     root,
     "src/chat/phone-cache-database.ts"
   );
-  const storeFiles = new Set([storePath, openedDocumentPath, phoneCachePath]);
+  assert.match(provider, /clearOutboxFiles,/u);
+  const outboxFilesPath = nodePath.join(root, "src/chat/attachment-store.ts");
+  const storeFiles = new Set([
+    storePath,
+    openedDocumentPath,
+    phoneCachePath,
+    outboxFilesPath,
+  ]);
   for (const file of sourceFiles.filter((path) => !storeFiles.has(path))) {
     const text = readFileSync(file, "utf-8");
     assert.doesNotMatch(
       text,
       /expo-secure-store|AsyncStorage|localStorage|expo-sqlite|expo-file-system/u,
-      `${nodePath.relative(root, file)} stores data outside the pairing store, the opened documents, and the phone cache`
+      `${nodePath.relative(root, file)} stores data outside the pairing store, the opened documents, the outbox files, and the phone cache`
     );
   }
 });

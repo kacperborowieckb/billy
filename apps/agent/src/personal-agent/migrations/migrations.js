@@ -97,6 +97,7 @@ import m0095 from "./20261208225824_files/migration.sql";
 import m0096 from "./20261208225825_file_copy_triggers/migration.sql";
 import m0097 from "./20261208232028_file_intake/migration.sql";
 import m0098 from "./20261208235406_files_search/migration.sql";
+import m0099 from "./20261208235417_transcript_file_reference/migration.sql";
 
 export default {
   migrations: {
@@ -199,5 +200,6 @@ export default {
     "20261208225825_file_copy_triggers": m0096,
     "20261208232028_file_intake": m0097,
     "20261208235406_files_search": m0098,
+    "20261208235417_transcript_file_reference": m0099,
   },
 };

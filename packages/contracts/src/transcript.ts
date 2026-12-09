@@ -63,7 +63,7 @@ export const TranscriptChannelSchema = Schema.Literals(["telegram", "app"]);
 
 export type TranscriptChannel = typeof TranscriptChannelSchema.Type;
 
-const OwnerTextSchema = Schema.String.pipe(
+export const OwnerTextSchema = Schema.String.pipe(
   Schema.check(
     Schema.isMinLength(1),
     Schema.isMaxLength(ownerTextMaxLength),
@@ -71,7 +71,7 @@ const OwnerTextSchema = Schema.String.pipe(
   )
 );
 
-const ChannelMessageIdSchema = Schema.String.pipe(
+export const ChannelMessageIdSchema = Schema.String.pipe(
   Schema.check(
     Schema.isMinLength(1),
     Schema.isMaxLength(channelMessageIdMaxLength)
@@ -99,11 +99,20 @@ const itemFields = {
   recordedAt: Schema.String,
 };
 
+export const ShownFileSchema = Schema.Struct({
+  fileId: Schema.String,
+  kind: Schema.Literals(["photo", "pdf", "voice"]),
+  name: Schema.String,
+});
+
+export type ShownFile = typeof ShownFileSchema.Type;
+
 export const OwnerTextItemSchema = Schema.TaggedStruct("OwnerText", {
   ...itemFields,
   channelMessageId: Schema.String,
   text: Schema.String,
   repliedTo: Schema.optionalKey(RepliedToSchema),
+  file: Schema.optionalKey(ShownFileSchema),
 });
 
 export const ShownUndoButtonSchema = Schema.Struct({

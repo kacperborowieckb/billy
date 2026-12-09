@@ -162,7 +162,7 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("display_transcript_items", {
     scope: perOwnerObject,
     content: ownerContent("text"),
-    forget: deleteRows("event_id", "text"),
+    forget: deleteRows("event_id", "text", "file_id"),
     export: exportRows,
   }),
   personalAgentTable("owner_channel_conversations", {

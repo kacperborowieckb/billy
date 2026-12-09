@@ -12,7 +12,8 @@ import type {
 } from "@repo/contracts/transcript";
 import { Option, Schema } from "effect";
 
-import type { CachedTranscript, PendingText } from "./transcript-state";
+import type { PendingMessage } from "./pending-messages";
+import type { CachedTranscript } from "./transcript-state";
 
 export const cacheWindowMillis = 90 * 24 * 60 * 60 * 1000;
 
@@ -29,6 +30,10 @@ CREATE TABLE IF NOT EXISTS outbox (
   text TEXT NOT NULL,
   stored INTEGER NOT NULL,
   reply_target TEXT
+);
+CREATE TABLE IF NOT EXISTS outbox_files (
+  client_message_id TEXT PRIMARY KEY NOT NULL,
+  file TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS routine_progress (
   position INTEGER PRIMARY KEY NOT NULL,
@@ -73,6 +78,7 @@ interface OutboxRow {
   readonly text: string;
   readonly stored: number;
   readonly reply_target: string | null;
+  readonly file: string | null;
 }
 
 interface FactRow {
@@ -111,21 +117,43 @@ const replyTargetOfRow = ({ reply_target }: OutboxRow) =>
         }
       );
 
-const replyTargetText = ({ replyTarget }: PendingText) =>
+const replyTargetText = ({ replyTarget }: PendingMessage) =>
   replyTarget === undefined
     ? null
     : Schema.encodeSync(ReplyTargetJsonSchema)(replyTarget);
 
-const pendingOfRow = (row: OutboxRow): Option.Option<PendingText> =>
+const PendingFileJsonSchema = Schema.fromJsonString(
+  Schema.Struct({
+    name: Schema.String,
+    mediaType: Schema.String,
+    byteSize: Schema.Number,
+    recordedByOwner: Schema.Boolean,
+    durationSeconds: Schema.optionalKey(Schema.Number),
+    width: Schema.optionalKey(Schema.Number),
+    height: Schema.optionalKey(Schema.Number),
+    storedName: Schema.optionalKey(Schema.String),
+  })
+);
+
+const fileOfRow = ({ file }: OutboxRow) =>
+  file === null
+    ? {}
+    : Option.match(Schema.decodeUnknownOption(PendingFileJsonSchema)(file), {
+        onNone: () => ({}),
+        onSome: (decoded) => ({ file: decoded }),
+      });
+
+const pendingOfRow = (row: OutboxRow): Option.Option<PendingMessage> =>
   Option.map(
     Schema.decodeUnknownOption(ClientMessageIdSchema)(row.client_message_id),
-    (clientMessageId) => ({
+    (clientMessageId): PendingMessage => ({
       clientMessageId,
       text: row.text,
       stored: row.stored === 1,
       ...replyTargetOfRow(row),
+      ...fileOfRow(row),
     })
-  );
+  ).pipe(Option.filter(({ text, file }) => text !== "" || file !== undefined));
 
 const cursorOfFact = (value: string | undefined) =>
   value === undefined
@@ -143,7 +171,7 @@ export interface OpenedCache {
 export interface PhoneCache {
   readonly opened: OpenedCache;
   readonly keepItems: (items: readonly TranscriptItem[]) => void;
-  readonly keepOutbox: (pending: readonly PendingText[]) => void;
+  readonly keepOutbox: (pending: readonly PendingMessage[]) => void;
   readonly keepTranscriptStart: (cursor: TranscriptCursor) => void;
   readonly keepEarlierMessagesInTelegram: (shown: boolean) => void;
   readonly keepReadCursor: (cursor: TranscriptCursor) => void;
@@ -169,7 +197,7 @@ const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
   );
 
 const deleteEveryRow =
-  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM routine_progress; DELETE FROM cache_facts;";
+  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM outbox_files; DELETE FROM routine_progress; DELETE FROM cache_facts;";
 
 const clearedForDevice = async (
   database: CacheDatabase,
@@ -208,7 +236,7 @@ const readOpenedCache = async (
     "SELECT item FROM transcript_items ORDER BY cursor"
   );
   const outboxRows = await database.getAllAsync<OutboxRow>(
-    "SELECT client_message_id, text, stored, reply_target FROM outbox ORDER BY position"
+    "SELECT client_message_id, text, stored, reply_target, file FROM outbox LEFT JOIN outbox_files USING (client_message_id) ORDER BY position"
   );
   const routineRows = await database.getAllAsync<RoutineRow>(
     "SELECT routine FROM routine_progress ORDER BY position"
@@ -290,7 +318,9 @@ const cacheOf = (
       }),
     keepOutbox: (pending) =>
       write(async (transaction) => {
-        await transaction.execAsync("DELETE FROM outbox");
+        await transaction.execAsync(
+          "DELETE FROM outbox; DELETE FROM outbox_files;"
+        );
         await Promise.all(
           pending.map((text, position) =>
             transaction.runAsync(
@@ -301,6 +331,19 @@ const cacheOf = (
               text.stored ? 1 : 0,
               replyTargetText(text)
             )
+          )
+        );
+        await Promise.all(
+          pending.flatMap(({ clientMessageId, file }) =>
+            file === undefined
+              ? []
+              : [
+                  transaction.runAsync(
+                    "INSERT INTO outbox_files (client_message_id, file) VALUES (?, ?)",
+                    clientMessageId,
+                    Schema.encodeSync(PendingFileJsonSchema)(file)
+                  ),
+                ]
           )
         );
       }),

@@ -8,7 +8,8 @@ import {
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 
-import type { Attachment } from "./messages";
+import { byteSizeOf } from "./attachment-store";
+import type { PickedAttachment } from "./pending-file";
 
 const meterIntervalMilliseconds = 80;
 const millisecondsPerSecond = 1000;
@@ -33,7 +34,7 @@ export const useVoiceRecorder = () => {
     setIsRecording(true);
   };
 
-  const finish = async (): Promise<Attachment | null> => {
+  const finish = async (): Promise<PickedAttachment | null> => {
     const durationSeconds = state.durationMillis / millisecondsPerSecond;
     await recorder.stop();
     await setAudioModeAsync({ allowsRecording: false });
@@ -41,7 +42,14 @@ export const useVoiceRecorder = () => {
     if (!recorder.uri) {
       return null;
     }
-    return { kind: "voice", uri: recorder.uri, durationSeconds };
+    return {
+      uri: recorder.uri,
+      name: "Voice memo",
+      mediaType: "audio/mp4",
+      byteSize: byteSizeOf(recorder.uri),
+      recordedByOwner: true,
+      durationSeconds,
+    };
   };
 
   const cancel = async () => {

@@ -16,21 +16,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApprovalCard } from "../src/chat/approval-card";
+import { storedUriOf } from "../src/chat/attachment-store";
 import { Bubble } from "../src/chat/bubble";
 import { useChat } from "../src/chat/chat-provider";
 import { Composer } from "../src/chat/composer";
 import { GlassMenu } from "../src/chat/glass-menu";
-import type {
-  Attachment,
-  OwnerProofLink,
-  ReplyTarget,
-} from "../src/chat/messages";
+import type { OwnerProofLink, ReplyTarget } from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
-import {
-  useMockedAttachments,
-  withMockedAttachments,
-} from "../src/chat/mocked-attachments";
 import { clearOpenedDocuments, openDocument } from "../src/chat/open-document";
+import type { PickedAttachment } from "../src/chat/pending-file";
 import { ReplyBar } from "../src/chat/reply-bar";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
@@ -127,11 +121,10 @@ const ChatScreen = ({
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
   const restingBottom = Math.max(insets.bottom, composerGap);
-  const mockedAttachments = useMockedAttachments();
-  const entries = withMockedAttachments(
-    chatEntriesOf(chat.transcript, new Date(), chat.unreadAfter),
-    mockedAttachments.attachments
-  );
+  const entries = chatEntriesOf(chat.transcript, new Date(), {
+    unreadAfter: chat.unreadAfter,
+    localUriOf: storedUriOf,
+  });
 
   const followNewMessage = () => {
     if (isNearEnd.current) {
@@ -164,9 +157,15 @@ const ChatScreen = ({
     setReplyTarget(undefined);
   };
 
-  const attach = (attachment: Attachment) => {
+  const attach = async (attachment: PickedAttachment, caption: string) => {
     isNearEnd.current = true;
-    mockedAttachments.attach(attachment, entries);
+    setReplyTarget(undefined);
+    try {
+      await chat.sendFile(attachment, caption, replyTarget);
+    } catch (error) {
+      console.warn("The file was not kept for the upload", error);
+      Alert.alert("The file could not be attached.");
+    }
   };
 
   return (

@@ -324,7 +324,7 @@
       "purpose": [
         "The File store of apps/agent: Files.keep writes the row of a photo, PDF, or voice File before its original in R2, once for each source Event.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
-        "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
+        "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
         "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub."
       ],
       "roots": ["apps/agent/src/file"],
@@ -332,7 +332,8 @@
         "docs/areas/storage-and-forget.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/approvals-and-trust.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/areas/mobile-channel.md"
       ]
     },
     {
@@ -956,7 +957,8 @@
         "A Proposal with Choices (decision 0058) is its own Approval message with no header: the code lines grouped under each Choice name, and one button for each Choice with the data choose<n>:<id>.",
         "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details.",
         "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind.",
-        "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass."
+        "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass.",
+        "The app upload (channels/app/app-upload) turns upload metadata and bytes into an app Owner message and a ReceivedFile."
       ],
       "roots": ["apps/agent/src/channels"],
       "docs": [
@@ -982,7 +984,8 @@
         "DeviceSockets sends a frame to every open device socket of the Owner; a send that fails is logged.",
         "The table is in the storage manifest with delete by event_id and text, so a Forget of picked items deletes the items of its Turns and each item that holds a forgotten id.",
         "It stores an Owner proof link as a BillyOwnerProofLink item with its label and edge path (edge_path, set only for that kind).",
-        "appendBillyApprovals stores the text and the Approval message of a send in one transaction; editBillyApprovals writes the Approvals of a BillyApprovals item again and adds an ApprovalsEdited item with a new cursor in the same transaction; appSendOfTurn gives the newest app text or Approval message of a Turn for recovery."
+        "appendBillyApprovals stores the text and the Approval message of a send in one transaction; editBillyApprovals writes the Approvals of a BillyApprovals item again and adds an ApprovalsEdited item with a new cursor in the same transaction; appSendOfTurn gives the newest app text or Approval message of a Turn for recovery.",
+        "An OwnerText item of a kept File holds its file id, and a page gives the file id, kind, and name; the storage manifest deletes it by file_id too."
       ],
       "roots": ["apps/agent/src/display-transcript"],
       "docs": [
@@ -1184,7 +1187,8 @@
         "The chat shows an Owner proof link item as a button: a tap asks the Edge for an Owner proof token with the device secret and opens the Edge page with the token in an auth session (expo-web-browser).",
         "The Devices screen lists the Devices of the Owner, revokes another Device, and unpairs this iPhone. The app ends its pairing on the DeviceRevoked frame, a close with code 4403, or a 401 from the device list after a failed connect: it deletes the Keychain pairing, every row of the phone cache, and the opened document.",
         "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
-        "The Progress screen (app/progress.tsx, src/progress) opens from the ... menu: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache."
+        "The Progress screen (app/progress.tsx, src/progress) opens from the ... menu: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache.",
+        "The paperclip menu and the voice memo button send a File: the app keeps a copy and an outbox row, uploads it with a client message id to POST /app/files while the socket is connected, tries again until it is stored, and shows a stored File by its name and kind."
       ],
       "roots": ["apps/mobile"],
       "docs": [
@@ -1218,7 +1222,8 @@
         "The transcript contract defines the client message id (a UUID v7, with clientMessageIdOf), the items of the Display transcript (with repliedTo and its quote, and the BillyDocument item), the SendText (with an optional repliedToChannelMessageId), read, and ReadDocument frames of the app, and the TextStored, TranscriptChanged, Typing, Page, Document, and NoDocument frames of the server, with 30 items in a page.",
         "The owner-proof module holds the Owner proof token route, its request and answer, the edge path of an Owner proof link, and the page URL that carries the token.",
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
-        "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line."
+        "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
+        "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer."
       ],
       "roots": ["packages/contracts"],
       "docs": [

@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
+import { clearOutboxFiles } from "../chat/attachment-store";
 import { clearOpenedDocuments } from "../chat/open-document";
 import { clearPhoneCache } from "../chat/phone-cache";
 import { openPhoneCacheDatabase } from "../chat/phone-cache-database";
@@ -49,6 +50,7 @@ const clearThisDevice = () =>
     deletePairing,
     () => clearPhoneCache(openPhoneCacheDatabase),
     clearOpenedDocuments,
+    clearOutboxFiles,
   ]);
 
 export const PairingProvider = ({ children }: { children: ReactNode }) => {

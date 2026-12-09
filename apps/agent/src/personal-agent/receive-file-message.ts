@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 
 import type { Event, OwnerMessage } from "../event.ts";
-import { fileKindNames } from "../file/file.ts";
 import { Files } from "../file/files.ts";
 import { pdfPageCountOf } from "../file/pdf-page-count.ts";
 import type { ReceivedBytes, ReceivedFile } from "../file/received-file.ts";
@@ -29,7 +28,7 @@ const keepFile = Effect.fnUntraced(function* keepFile(
 ) {
   const files = yield* Files;
   const forwarded = message.forwardOrigin !== undefined;
-  yield* files.keep({
+  return yield* files.keep({
     kind,
     pageCount: kind === "pdf" ? yield* pdfPageCountOf(bytes) : undefined,
     mediaType,
@@ -56,11 +55,8 @@ const receiveFileMessage = Effect.fnUntraced(function* receiveFileMessage(
     return yield* receiveEvent({ ...message, fileRefusal: file.reason });
   }
   const eventId = yield* eventIdOfFileMessage(ownerId, message);
-  yield* keepFile(message, eventId, file);
-  return yield* receiveEvent(message, {
-    eventId,
-    textlessLabel: `(${fileKindNames[file.kind]})`,
-  });
+  const kept = yield* keepFile(message, eventId, file);
+  return yield* receiveEvent(message, { eventId, fileId: kept.fileId });
 });
 
 export const receiveMessage = (

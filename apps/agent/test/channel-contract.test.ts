@@ -1,8 +1,9 @@
 import type { TranscriptItem } from "@repo/contracts/transcript";
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { channelNames } from "../src/channels/channel-name.ts";
+import type { ChannelName } from "../src/channels/channel-name.ts";
 import type {
   ApprovalDelivery,
   ApprovalRequest,
@@ -14,8 +15,13 @@ import { reactionChoices } from "../src/channels/reactions.ts";
 import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import { channelSubjects } from "./channel-contract-subjects.ts";
 import type { ChannelUnderContract } from "./channel-contract-subjects.ts";
-import { resetFakes } from "./fakes.ts";
+import { newClientMessageId, rowsOf, waitFor } from "./device-client.ts";
+import { pairedOwner, uploadRequest } from "./device-requests.ts";
+import { fakeApp } from "./fake-app-channel.ts";
+import { fakeExtraction, fakeModel, resetFakes } from "./fakes.ts";
+import { pdfWithPages } from "./file-pdf.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { addOwner, telegramWebhook } from "./telegram-requests.ts";
 
 type ChannelFunction = keyof Channel["Service"];
 
@@ -446,3 +452,93 @@ describe("a card that Telegram sends", { timeout: 20_000 }, () => {
     );
   });
 });
+
+const fileSenders: Readonly<
+  Record<ChannelName, (telegramUserId: number) => Promise<string>>
+> = {
+  app: async (telegramUserId) => {
+    const { ownerId, device } = await pairedOwner(telegramUserId);
+    const bytes = await pdfWithPages(1);
+    const response = await uploadRequest(
+      device,
+      {
+        clientMessageId: newClientMessageId(),
+        mediaType: "application/pdf",
+        byteSize: bytes.byteLength,
+        recordedByOwner: false,
+        caption: "what is this?",
+      },
+      bytes
+    );
+    expect(response.status).toBe(200);
+    return ownerId;
+  },
+  telegram: async (telegramUserId) => {
+    const ownerId = await addOwner(telegramUserId);
+    const bytes = await pdfWithPages(1);
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input instanceof Request ? input.url : input);
+      return Promise.resolve(
+        url.includes("/getFile")
+          ? Response.json({ ok: true, result: { file_path: "documents/f" } })
+          : new Response(bytes)
+      );
+    });
+    await telegramWebhook({
+      update_id: telegramUserId,
+      message: {
+        message_id: 78,
+        date: 1_794_000_000,
+        chat: { id: telegramUserId, type: "private" },
+        from: { id: telegramUserId, is_bot: false, first_name: "Owner" },
+        caption: "what is this?",
+        document: { file_id: "pdf-1", mime_type: "application/pdf" },
+      },
+    });
+    return ownerId;
+  },
+};
+
+describe.each(channelNames)(
+  "a file that the Owner sends in the %s Channel",
+  { timeout: 30_000 },
+  (channelName) => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("is kept, read as Untrusted Content, shown as a reference, and answered", async () => {
+      fakeApp.useMobileChannel();
+      fakeExtraction.text = "The notice period is 90 days";
+      nextTelegramUserId += 1;
+      const ownerId = await fileSenders[channelName](nextTelegramUserId);
+
+      await waitFor(async () => {
+        expect(
+          await rowsOf(
+            ownerId,
+            "SELECT f.kind, f.channel, f.trust_level, f.extract_state, d.text, d.file_id = f.file_id AS referenced FROM files f JOIN display_transcript_items d ON d.event_id = f.source_event_id AND d.kind = 'OwnerText'"
+          )
+        ).toEqual([
+          {
+            kind: "pdf",
+            channel: channelName,
+            trust_level: "untrusted",
+            extract_state: "done",
+            text: "what is this?",
+            referenced: 1,
+          },
+        ]);
+        expect(
+          await rowsOf(
+            ownerId,
+            "SELECT channel FROM display_transcript_items WHERE kind = 'BillyText'"
+          )
+        ).toEqual([{ channel: channelName }]);
+      });
+      expect(JSON.stringify(fakeModel.doGenerateCalls[0]?.prompt)).toContain(
+        "[Untrusted Content:"
+      );
+    });
+  }
+);

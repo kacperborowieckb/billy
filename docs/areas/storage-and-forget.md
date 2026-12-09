@@ -26,7 +26,7 @@ The current rules for the storage manifest, which lists every store of the Perso
 
 ## Files
 
-The design is [decision 0106](../decisions/0106-file-intake.md). The code is in `apps/agent/src/file`. Telegram takes voice messages, audio files, photos, and PDFs ([conversation and turns](conversation-and-turns.md#files)). The app takes none yet.
+The design is [decision 0106](../decisions/0106-file-intake.md). The code is in `apps/agent/src/file`. Telegram and the app take voice messages, audio files, photos, and PDFs ([conversation and turns](conversation-and-turns.md#files), [Mobile Channel](mobile-channel.md#files)).
 
 - **The row.** The table `files` has the Owner Id, file id, kind (`photo`, `pdf`, `voice`), media type, byte size, page count and duration when known, name, source Event, Channel, origin (`owner_sent` or `forwarded`), Trust Level, version (1), extract state (`pending`, `done`, `too_large`, `failed`), and the extract. Only a `done` File has an extract. Code writes each field.
 - **The original** is in the R2 bucket of the binding `FILES`, under `owners/{ownerId}/files/{fileId}/v{version}`. Only the Personal Agent reads and writes it.

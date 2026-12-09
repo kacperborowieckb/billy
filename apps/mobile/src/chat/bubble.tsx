@@ -114,12 +114,12 @@ const spokenTextOf = (message: ChatMessage) => {
       ? ""
       : `Reply to ${senderNameOf(message.quote)}: ${message.quote.text}. `;
   const file =
-    message.attachment?.kind === "file"
+    message.attachment?.kind === "file" || message.attachment?.kind === "kept"
       ? `File ${message.attachment.name}`
       : "";
   const reaction =
     message.reaction === undefined ? "" : `. Billy reacted ${message.reaction}`;
-  return `${sender}: ${quote}${message.text || file}${reaction}`;
+  return `${sender}: ${quote}${[file, message.text].filter(Boolean).join(", ")}${reaction}`;
 };
 
 const documentItemIdOf = (message: ChatMessage) =>

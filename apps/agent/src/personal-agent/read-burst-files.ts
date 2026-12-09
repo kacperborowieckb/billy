@@ -3,7 +3,11 @@ import { Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { Extraction } from "../file/file-extractor.ts";
-import { isTooLongToRead, lacksPageCount } from "../file/file-limits.ts";
+import {
+  isTooLongToRead,
+  lacksDuration,
+  lacksPageCount,
+} from "../file/file-limits.ts";
 import { Files } from "../file/files.ts";
 import type { FileExtract } from "../file/files.ts";
 import { stubbedPartCountOf } from "../file/stubbed-extract.ts";
@@ -45,7 +49,7 @@ const extractionOf = Effect.fnUntraced(function* extractionOf(
   if (isTooLongToRead(file)) {
     return Option.some<FileExtract>({ state: "too_large" });
   }
-  if (lacksPageCount(file)) {
+  if (lacksPageCount(file) || lacksDuration(file)) {
     return Option.some(failed);
   }
   if ((yield* reachedCostLimit(behavior)) !== undefined) {

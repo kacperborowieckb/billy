@@ -38,6 +38,14 @@ export const edgeRoutes = [
   },
   {
     method: "POST",
+    path: "/app/files",
+    access:
+      "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",
+    purpose:
+      "Takes one attachment of the app as multipart form data (the upload metadata of the contract with a client message id, and the bytes) and gives it to the Personal Agent of the Device's Owner as an Owner message with a File, as for Telegram. A resend of one client message id makes one File. The Edge keeps nothing.",
+  },
+  {
+    method: "POST",
     path: "/app/owner-proof-token",
     access:
       "The Device id and the device secret as Authorization: Bearer <deviceId>.<secret>, with rate limits for each IP address and each Device",

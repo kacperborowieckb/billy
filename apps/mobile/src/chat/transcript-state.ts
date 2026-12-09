@@ -15,23 +15,29 @@ import type {
   MessageQuote,
   ReplyTarget,
 } from "./messages";
+import type { PendingMessage } from "./pending-messages";
+import { isUpload, pendingEntriesOf } from "./pending-messages.ts";
 import { isUnreadItem } from "./read-marker.ts";
+import { separatorText } from "./separator-text.ts";
 import {
   editedApprovalsOf,
   editedTextsOf,
   withTextEdit,
 } from "./transcript-edits.ts";
 
-export interface PendingText {
-  readonly clientMessageId: ClientMessageId;
-  readonly text: string;
-  readonly stored: boolean;
-  readonly replyTarget?: ReplyTarget;
-}
+export const withoutPending = (
+  state: TranscriptState,
+  clientMessageId: ClientMessageId
+): TranscriptState => ({
+  ...state,
+  pending: state.pending.filter(
+    (message) => message.clientMessageId !== clientMessageId
+  ),
+});
 
 export interface TranscriptState {
   readonly items: readonly TranscriptItem[];
-  readonly pending: readonly PendingText[];
+  readonly pending: readonly PendingMessage[];
   readonly hasOlder: boolean | undefined;
   readonly readingOlder: boolean;
   readonly earlierMessagesInTelegram: boolean;
@@ -47,7 +53,7 @@ export const emptyTranscript: TranscriptState = {
 
 export interface CachedTranscript {
   readonly items: readonly TranscriptItem[];
-  readonly pending: readonly PendingText[];
+  readonly pending: readonly PendingMessage[];
   readonly reachedStart: boolean;
   readonly earlierMessagesInTelegram: boolean;
 }
@@ -97,7 +103,7 @@ const storedClientIds = (items: readonly TranscriptItem[]) =>
   );
 
 const withoutShownPending = (
-  pending: readonly PendingText[],
+  pending: readonly PendingMessage[],
   items: readonly TranscriptItem[]
 ) => {
   const shown = storedClientIds(items);
@@ -122,11 +128,11 @@ export const withPage = (
   };
 };
 
-export type NewPendingText = Omit<PendingText, "stored">;
+export type NewPendingMessage = Omit<PendingMessage, "stored">;
 
 export const samePending = (
-  first: readonly PendingText[],
-  second: readonly PendingText[]
+  first: readonly PendingMessage[],
+  second: readonly PendingMessage[]
 ) =>
   first.length === second.length &&
   first.every(
@@ -135,9 +141,9 @@ export const samePending = (
       text.stored === second[index]?.stored
   );
 
-export const withPendingText = (
+export const withPendingMessage = (
   state: TranscriptState,
-  pendingText: NewPendingText
+  pendingText: NewPendingMessage
 ): TranscriptState => ({
   ...state,
   pending: [...state.pending, { ...pendingText, stored: false }],
@@ -147,7 +153,7 @@ export const sendTextFrameOf = ({
   clientMessageId,
   text,
   replyTarget,
-}: NewPendingText): SendTextFrame => ({
+}: NewPendingMessage): SendTextFrame => ({
   _tag: "SendText",
   clientMessageId,
   text,
@@ -185,7 +191,9 @@ export const withConnectionOpened = (
 export const newestItem = (state: TranscriptState) => state.items.at(-1);
 
 export const unsentTexts = (state: TranscriptState): SendTextFrame[] =>
-  state.pending.filter(({ stored }) => !stored).map(sendTextFrameOf);
+  state.pending
+    .filter((message) => !isUpload(message) && !message.stored)
+    .map(sendTextFrameOf);
 
 export type BillyTextItem = Extract<TranscriptItem, { _tag: "BillyText" }>;
 
@@ -218,20 +226,6 @@ export const olderRead = (state: TranscriptState): PageRead | undefined => {
   return { _tag: "ReadBefore", cursor: oldest.cursor };
 };
 
-export type SyncGate = "idle" | "syncing" | "syncingThenAgain";
-
-export const idleSync: SyncGate = "idle";
-
-export const syncWanted = (gate: SyncGate) =>
-  gate === "idle"
-    ? { gate: "syncing" as const, sends: true }
-    : { gate: "syncingThenAgain" as const, sends: false };
-
-export const syncDone = (gate: SyncGate) =>
-  gate === "syncingThenAgain"
-    ? { gate: "syncing" as const, sendsAgain: true }
-    : { gate: idleSync, sendsAgain: false };
-
 export const isSyncRead = (read: PageRead) => read._tag !== "ReadBefore";
 
 export const answersTyping = (
@@ -250,25 +244,6 @@ export const followUpRead = (page: PageFrame): PageRead | undefined => {
   return page.read._tag === "ReadAfter" && page.hasMore && newest !== undefined
     ? { _tag: "ReadAfter", cursor: newest.cursor }
     : undefined;
-};
-
-const twoDigits = (value: number) => String(value).padStart(2, "0");
-
-const dayStart = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-const dayMillis = 24 * 60 * 60 * 1000;
-
-export const separatorText = (at: Date, now: Date) => {
-  const time = `${at.getHours()}:${twoDigits(at.getMinutes())}`;
-  const daysAgo = Math.round((dayStart(now) - dayStart(at)) / dayMillis);
-  if (daysAgo === 0) {
-    return `Today ${time}`;
-  }
-  if (daysAgo === 1) {
-    return `Yesterday ${time}`;
-  }
-  return `${at.getDate()}.${twoDigits(at.getMonth() + 1)}.${at.getFullYear()} ${time}`;
 };
 
 type ShownItem = Exclude<
@@ -323,13 +298,18 @@ const shownTextOf = (item: ShownItem) => {
   }
 };
 
+const quotableTextOf = (item: ShownItem) =>
+  item._tag === "OwnerText" && item.text === ""
+    ? (item.file?.name ?? "")
+    : shownTextOf(item);
+
 const replyTargetOf = (item: ShownItem): ReplyTarget | undefined =>
   item.channel === "app"
     ? {
         channelMessageId: item.channelMessageId,
         quote: {
           sender: item._tag === "OwnerText" ? "you" : "billy",
-          text: shownTextOf(item),
+          text: quotableTextOf(item),
         },
       }
     : undefined;
@@ -358,9 +338,21 @@ const contentOf = (item: ShownItem): MessageContent => {
       };
     }
     default: {
-      return item.repliedTo === undefined
-        ? { text: item.text }
-        : { text: item.text, quote: quoteOf(item.repliedTo) };
+      return {
+        text: item.text,
+        ...(item.repliedTo === undefined
+          ? {}
+          : { quote: quoteOf(item.repliedTo) }),
+        ...(item._tag === "OwnerText" && item.file !== undefined
+          ? {
+              attachment: {
+                kind: "kept" as const,
+                fileKind: item.file.kind,
+                name: item.file.name,
+              },
+            }
+          : {}),
+      };
     }
   }
 };
@@ -383,10 +375,17 @@ const messageOf = (
   };
 };
 
+interface ChatView {
+  readonly unreadAfter?: TranscriptCursor | undefined;
+  readonly localUriOf?: (storedName: string) => string;
+}
+
+const unresolved = (storedName: string) => storedName;
+
 export const chatEntriesOf = (
   state: TranscriptState,
   now: Date,
-  unreadAfter?: TranscriptCursor
+  { unreadAfter, localUriOf = unresolved }: ChatView = {}
 ): ChatEntry[] => {
   const entries: ChatEntry[] = [];
   const reactions = reactionsOf(state.items);
@@ -431,15 +430,6 @@ export const chatEntriesOf = (
           )
     );
   }
-  for (const { clientMessageId, text, replyTarget } of state.pending) {
-    entries.push({
-      kind: "message",
-      id: clientMessageId,
-      sender: "you",
-      text,
-      isPending: true,
-      ...(replyTarget === undefined ? {} : { quote: replyTarget.quote }),
-    });
-  }
+  entries.push(...pendingEntriesOf(state.pending, localUriOf));
   return entries;
 };

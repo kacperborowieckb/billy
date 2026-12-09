@@ -7,6 +7,7 @@ import {
 import type {
   QuotedMessage,
   RepliedTo,
+  ShownFile,
   ShownUndoButton,
   TranscriptItem,
 } from "@repo/contracts/transcript";
@@ -43,6 +44,7 @@ export const listedColumns = {
   edgePath: items.edgePath,
   undoButtons: items.undoButtons,
   eventId: items.eventId,
+  fileId: items.fileId,
   recordedAt: items.recordedAt,
 };
 
@@ -88,7 +90,19 @@ const repliedToOf = (
   };
 };
 
-export const itemOf = (row: ItemRow, quotes: Quotes): TranscriptItem => {
+const shownFileOf = (
+  { fileId }: ItemRow,
+  shownFiles: ReadonlyMap<string, ShownFile>
+): { readonly file?: ShownFile } => {
+  const file = fileId === null ? undefined : shownFiles.get(fileId);
+  return file === undefined ? {} : { file };
+};
+
+export const itemOf = (
+  row: ItemRow,
+  quotes: Quotes,
+  shownFiles: ReadonlyMap<string, ShownFile>
+): TranscriptItem => {
   const fields = {
     itemId: row.itemId,
     cursor: TranscriptCursorSchema.make(row.cursor),
@@ -106,6 +120,7 @@ export const itemOf = (row: ItemRow, quotes: Quotes): TranscriptItem => {
         channelMessageId: row.channelMessageId,
         text: row.text,
         ...repliedToOf(row, quotes),
+        ...shownFileOf(row, shownFiles),
       };
     }
     case "BillyDocument": {

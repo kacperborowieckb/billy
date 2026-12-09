@@ -30,6 +30,7 @@ import { handleOwnerProofToken } from "./owner-proof-token-route.ts";
 import { handlePhonePairing } from "./phone-pairing.ts";
 import type { EdgeRouteKey } from "./routes.ts";
 import { handleTelegramUpdate } from "./telegram-webhook.ts";
+import { handleUpload } from "./upload-route.ts";
 import { handleYourDevices } from "./your-devices-page.ts";
 
 const handlers: Record<
@@ -44,6 +45,7 @@ const handlers: Record<
   "POST /operator/pairing-codes": handleAddPairingCode,
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,
+  "POST /app/files": handleUpload,
   "POST /app/owner-proof-token": handleOwnerProofToken,
   "GET /app/devices": handleListDevices,
   "POST /app/devices/revoke": handleRevokeDevice,

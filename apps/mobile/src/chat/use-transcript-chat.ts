@@ -6,13 +6,7 @@ import type {
   PageRead,
 } from "@repo/contracts/transcript";
 import * as Crypto from "expo-crypto";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useDeviceSocket } from "../pairing/use-device-socket";
 import {
@@ -25,44 +19,44 @@ import {
   withPressStored,
 } from "./approval-state";
 import type { ApprovalPresses, NewPress, PressAction } from "./approval-state";
+import { removeStoredFiles } from "./attachment-store";
 import type { ReplyTarget } from "./messages";
+import { droppedStoredNames } from "./pending-messages";
 import type { PhoneCache } from "./phone-cache";
 import {
-  readMarkerOf,
   withChatOpened,
   withChatSeen,
   withOwnerSent,
   withSyncSettled,
 } from "./read-marker";
-import type { ReadMarker } from "./read-marker";
+import { idleSync, syncDone, syncWanted } from "./sync-gate";
+import type { SyncGate } from "./sync-gate";
 import {
   emptyTranscript,
   followUpRead,
-  idleSync,
   isSyncRead,
   newBillyTexts,
   newestItem,
   olderRead,
   samePending,
-  syncDone,
   sendTextFrameOf,
   syncRead,
-  syncWanted,
   transcriptOfCache,
   startCursorOf,
   unsentTexts,
   withConnectionOpened,
   withOlderRead,
   withPage,
-  withPendingText,
+  withPendingMessage,
   withTextStored,
 } from "./transcript-state";
 import type {
-  NewPendingText,
+  NewPendingMessage,
   BillyTextItem,
-  SyncGate,
   TranscriptState,
 } from "./transcript-state";
+import { useFileSends } from "./use-file-sends";
+import { useReadMarker } from "./use-read-marker";
 import { useScreenData } from "./use-screen-data";
 import { useTypingSignal } from "./use-typing-signal";
 import { useUndoPresses } from "./use-undo-presses";
@@ -71,33 +65,6 @@ const documentWaitMillis = 10_000;
 
 const newClientMessageId = () =>
   clientMessageIdOf(Date.now(), Crypto.getRandomValues(new Uint8Array(10)));
-
-const useReadMarker = (cache: PhoneCache | undefined) => {
-  const [marker, setMarker] = useState(() => readMarkerOf(undefined));
-  const current = useRef(marker);
-
-  const update = useCallback(
-    (change: (readMarker: ReadMarker) => ReadMarker) => {
-      const next = change(current.current);
-      if (
-        next.readCursor !== undefined &&
-        next.readCursor !== current.current.readCursor
-      ) {
-        cache?.keepReadCursor(next.readCursor);
-      }
-      current.current = next;
-      setMarker(next);
-    },
-    [cache]
-  );
-
-  const start = useCallback((opened: PhoneCache) => {
-    current.current = readMarkerOf(opened.opened.readCursor);
-    setMarker(current.current);
-  }, []);
-
-  return { marker, update, start };
-};
 
 interface ChatSurroundings {
   readonly chatVisible: boolean;
@@ -150,6 +117,7 @@ export const useTranscriptChat = (
     if (!samePending(before.pending, after.pending)) {
       cache?.keepOutbox(after.pending);
     }
+    removeStoredFiles(droppedStoredNames(before.pending, after.pending));
     if (before.earlierMessagesInTelegram !== after.earlierMessagesInTelegram) {
       cache?.keepEarlierMessagesInTelegram(after.earlierMessagesInTelegram);
     }
@@ -330,6 +298,15 @@ export const useTranscriptChat = (
 
   const screenData = useScreenData(cache, socket.send);
 
+  const sendFile = useFileSends({
+    pairing: isReady ? pairing : undefined,
+    connected: socket.status === "connected",
+    pending: state.pending,
+    newClientMessageId,
+    update,
+    onSent: () => readMarker.update(withOwnerSent),
+  });
+
   const undo = useUndoPresses(socket.send, newClientMessageId);
 
   const openChat = useEffectEvent(() => {
@@ -355,12 +332,12 @@ export const useTranscriptChat = (
   }, [chatSeen, newestCursor, readMarker.update]);
 
   const sendText = (text: string, replyTarget?: ReplyTarget) => {
-    const pendingText: NewPendingText = {
+    const pendingText: NewPendingMessage = {
       clientMessageId: newClientMessageId(),
       text,
       ...(replyTarget === undefined ? {} : { replyTarget }),
     };
-    update((transcript) => withPendingText(transcript, pendingText));
+    update((transcript) => withPendingMessage(transcript, pendingText));
     readMarker.update(withOwnerSent);
     socket.send(sendTextFrameOf(pendingText));
   };
@@ -417,6 +394,7 @@ export const useTranscriptChat = (
     isTyping: typing.isTyping,
     presses,
     sendText,
+    sendFile,
     pressApproval,
     untickedLines,
     toggleLine,
