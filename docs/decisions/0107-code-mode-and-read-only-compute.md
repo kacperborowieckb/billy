@@ -16,7 +16,7 @@ It changes two records:
 ## Facts that the decision uses
 
 - The Owner asks questions about their own records that the query language of 0094 cannot answer ("average sleep on coffee days", "grocery spend per month from my receipts"). Billy says "I cannot compute this yet" and records a query miss. The model must not guess, because numbers about the Owner's records come from code (vision principle 5).
-- Today the only way to make a change is a tool call of the model inside the AI SDK tool loop. The loop cannot add a call that the model did not make. The call after an Approval tap runs on a second path (`executeApproved`).
+- Today the only way to make a change is a tool call of the model inside the AI SDK tool loop. The loop cannot add a call that the model did not make. The call after an Approval tap and the undo after an Undo tap of a Receipt line run on a second path (`executeApproved`).
 - **Probe #739.** With a typed snapshot API in the prompt and one `run_script` tool, the `primary` route model (Haiku 5.5) answered 47 of 48 cases correctly (judged), for all 11 miss kinds, for File extracts, and in Polish. Every first Script ran, and every Script used only the API. The typical errors and their fixes:
   1. The refusal was correct in words but not in the result (1 of 12 Scripts returned `noData`). Fix: a typed refusal in the result type.
   2. A result with the wrong shape went through. Fix: decode the result in the runner.
@@ -146,9 +146,9 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 ### 8. Call Runner
 
 - **One path.** One module runs a typed call through the full gate path: input decode, the gate decision from the value source ([0102](0102-gate-decides-by-value-source.md)), the card or the Proposal, the Grant cover ([0104](0104-grants.md)), the Outbox with Undo, the Receipt, and the change limit (`maxUnaskedChangesPerRun`).
-- **Callers.** The model's tool calls in the AI SDK loop go through it. The code that runs a call after an Approval tap becomes a caller of it. Script Intents go through it. Helper steps and Triggers are later callers. No other code path runs a gated call.
-- **No new gate rule.** The Call Runner gives every caller the same gate. The value source of a deciding value comes from the same function for every caller: a Script value that is not in the Owner words is `Outside`, the same as a model value. A run that read an `untrusted` row decides its Intents with `readOutsideText` set. A run that read an `untrusted` File extract decides them as a run that got `untrusted` File text: the result of `run_script` holds the File text marker, so the existing rule of [0106](0106-file-intake.md) applies with no new rule, before the first Intent runs.
-- **Intents.** An Intent names a tool of the tool set of the Turn kind and its input. The Call Runner runs it with no model copy of the values. An Intent for a tool that the Turn kind does not have, or for `run_script`, is refused. Intents count toward the change limit of the run, the same as model calls. A Grant covers an Intent only as it covers the same model call.
+- **Callers.** The model's tool calls in the AI SDK loop go through it. The code that runs a call after an Approval tap, and the undo after an Undo tap of a Receipt line, become callers of it. Script Intents go through it. Helper steps and Triggers are later callers. No other code path runs a gated call.
+- **No new gate rule.** The Call Runner gives every caller the same gate. The value source of a deciding value comes from the same function (`approval/value-source.ts`) for every caller, with all its rules: a Script value that is not in the Owner words is `Outside`, the same as a model value. A run that read an `untrusted` row decides its Intents with `readOutsideText` set. A run that read an `untrusted` File extract decides them as a run that got `untrusted` File text: the result of `run_script` holds the File text marker, so the existing rule of [0106](0106-file-intake.md) applies with no new rule, before the first Intent runs.
+- **Intents.** An Intent names a tool of the tool set of the Turn kind and its input. The Call Runner runs it with no model copy of the values. An Intent for a tool that the Turn kind does not have, or for `run_script`, is refused. Intents count toward the change limit of the run by the same rule as model calls: an `Undoable` Intent that is `Outside` counts. A Grant covers an Intent only as it covers the same model call.
 - **Order of work.** The Call Runner lands first, as its own PR with no change of behavior: all existing Approvals, gate, Grant, Outbox, Undo, and Receipt tests pass with no change to their expectations. Intents come later, on top of it.
 
 ### 9. Owner reply
@@ -159,11 +159,11 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 
 ### 10. Trace, Usage, and Forget
 
-- **Trace.** For each Script run, the Trace keeps: the Script, the declared sources, the row ids of each source, a hash of the snapshot (SHA-256 of the canonical rows, so a replay shows when the data changed after the run), the outcome, the Intents with their outcomes, the Script failure kind, the limits used, and the Trust Level of the run. It does not copy rows. The ticket that builds the runner chooses where these fields live (in the Trace record, or in a store that the Trace points to), and that store follows `traceRetentionDays`.
-- **Usage.** Each run writes one Usage row with the cost of one Dynamic Worker run: `scriptRunCostUsd` of the Behavior Config, first value 0.002. Code counts each run at this price and does not subtract the 1,000 runs a month that the account includes, so the limit never undercounts. The Owner Cost Limit counts the row ([0090](0090-owner-cost-limit.md)).
+- **Trace.** For each Script run, the Trace keeps: the Script, the declared sources, the row ids of each source, a hash of the snapshot (SHA-256 of the canonical rows, so a replay shows when the data changed after the run), the outcome, the Intents with their outcomes, the Script failure kind, the limits used, and the Trust Level of the run. It does not copy rows. The Trace skeleton of the Operator shows only the `run_script` call, its Script failure kind, and its Intent outcomes, with no Script, input, or result, as for each other call. The ticket that builds the runner chooses where these fields live (in the Trace record, or in a store that the Trace points to), and that store follows `traceRetentionDays`.
+- **Usage.** Usage grows from model steps to model steps and Script runs. Each run writes one Usage row with no tokens and no model, and with the cost of one Dynamic Worker run: `scriptRunCostUsd` of the Behavior Config, first value 0.002. Code counts each run at this price and does not subtract the 1,000 runs a month that the account includes, so the limit never undercounts. The Owner Cost Limit counts the row ([0090](0090-owner-cost-limit.md)), so it becomes a limit on model cost and Script run cost. The ticket that builds the runner changes the Usage record, which today needs a Model Task and a model id.
 - **Owner Cost Limit.** Code checks it before each run. At a reached window, the run does not start, and the model gets a code text that says so.
 - **Storage manifest.** The Worker Loader binding, the read binding export, and each new store get entries. Each store that keeps a Script, a result, or an Intent has the treatment `delete` or `redact`, and its `findBy` reaches the row ids and the Tracker ids that it names. Export includes the Script runs of the Owner.
-- **Forget.** A Forget removes or redacts the stored Scripts, results, and Intents (in the Conversation and in the Trace) that name a forgotten id or hold the text of a forgotten File.
+- **Forget.** A Forget removes or redacts the stored Scripts, results, and Intents (in the Conversation and in the Trace) that name a forgotten id or hold the text of a forgotten File. As [0089](0089-forget-contract-and-storage-manifest.md) section 8 says, each ticket that adds a store adds its manifest entry, its Forget step, its reference scan, and a deletion test in the same PR.
 
 ### 11. Area docs and order of the tickets
 
@@ -176,11 +176,11 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 - Order:
   1. This record ([#741](https://github.com/kacperborowieckb/billy/issues/741)).
   2. The Call Runner with no change of behavior ([#742](https://github.com/kacperborowieckb/billy/issues/742)).
-  3. A Script over Tracker snapshots, end to end: the runner, the Tracker sources, `run_script`, the Trace, Usage, and the manifest ([#743](https://github.com/kacperborowieckb/billy/issues/743)).
+  3. A Script over Tracker snapshots, end to end: the runner, the Tracker sources, `run_script`, the Trace, Usage, and the manifest entry and Forget step of each store that it adds ([#743](https://github.com/kacperborowieckb/billy/issues/743)).
   4. The typed refusal and the query misses of section 7 ([#744](https://github.com/kacperborowieckb/billy/issues/744)).
   5. Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)).
   6. Script Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)).
-  7. Forget and export of Script runs ([#747](https://github.com/kacperborowieckb/billy/issues/747)).
+  7. Forget of the Script runs across all sources (also the File text cases) and their export ([#747](https://github.com/kacperborowieckb/billy/issues/747)).
   8. A small Eval check with the real model ([#748](https://github.com/kacperborowieckb/billy/issues/748)).
 
 ## Why
