@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { CallClass } from "../src/approval/call-class.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
+import { approvalUnavailableRefusal } from "../src/approval/draft-approval.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
@@ -1021,6 +1022,30 @@ describe("The Call Runner", () => {
       }
     }
   );
+
+  it("refuses a typed call that needs the Owner when the Turn cannot make a card", async () => {
+    const kept: string[] = [];
+    const outcome = await Effect.runPromise(
+      callRunnerOf({
+        tools: { keep_word: keepWordTool(kept, "Lasting") },
+        turnGate: {
+          trust: fixedTurnTrust("untrusted"),
+          approvalMode: "AskOwner",
+        },
+      }).run({
+        toolName: "keep_word",
+        toolCallId: "typed-1",
+        input: { word: "milk" },
+        modelStepKey: 0,
+      })
+    );
+
+    expect(outcome).toEqual({
+      _tag: "Refused",
+      reason: approvalUnavailableRefusal,
+    });
+    expect(kept).toEqual([]);
+  });
 
   it("refuses a typed call for a tool outside the tool set, and fails one whose input does not decode", async () => {
     const kept: string[] = [];
