@@ -9,8 +9,12 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
 import type { Routines } from "../routine/routines.ts";
+import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
-import type { ScriptFailed, ScriptFailureKind } from "./script-failure.ts";
+import { ScriptFailed } from "./script-failure.ts";
+import type { ScriptFailureKind } from "./script-failure.ts";
+import { refusalMissOf } from "./script-query-misses.ts";
+import type { ScriptAnswers } from "./script-query-misses.ts";
 import type { ScriptRunLog, ScriptRunTrace } from "./script-run-trace.ts";
 import type {
   ScriptLimits,
@@ -58,6 +62,7 @@ export interface RunScriptServices extends Omit<
   ) => Effect.Effect<void>;
   readonly limits: ScriptLimitsConfig;
   readonly runLog: ScriptRunLog;
+  readonly answers: ScriptAnswers;
 }
 
 export const scriptNotRunMessage =
@@ -74,7 +79,7 @@ const failureAdvice: Readonly<Record<ScriptFailureKind, string>> = {
     "The Script waited longer than a Script may. A Script must not wait; run it again without timers.",
   script_threw: "Fix the Script and run it again.",
   invalid_outcome:
-    "The run must return { values } with JSON values. Fix the Script and run it again.",
+    "The run must return either { values } with JSON values or { noData: { kind, trackerIds } } with declared Tracker ids. Fix the Script and run it again.",
 };
 
 const failureMessageOf = ({ kind, message }: ScriptFailed) =>
@@ -140,10 +145,62 @@ const runTraceOf = (
   runMillis,
 });
 
-const valuesForModelOf = (outcome: ScriptOutcome, frozen: FrozenSources) =>
+const forModelOf = <A>(value: A, frozen: FrozenSources) =>
   frozen.trustLevel === "untrusted"
-    ? markUntrustedContent(JSON.stringify(outcome.values))
-    : outcome.values;
+    ? markUntrustedContent(JSON.stringify(value))
+    : value;
+
+const undeclaredTrackerIdsOf = (
+  outcome: ScriptOutcome,
+  frozen: FrozenSources
+) =>
+  "noData" in outcome
+    ? outcome.noData.trackerIds.filter(
+        (trackerId) => !frozen.rowIds.trackers.includes(trackerId)
+      )
+    : [];
+
+const declaredOutcomeOf =
+  (frozen: FrozenSources) =>
+  (outcome: ScriptOutcome): Effect.Effect<ScriptOutcome, ScriptFailed> => {
+    const undeclared = undeclaredTrackerIdsOf(outcome, frozen);
+    return undeclared.length === 0
+      ? Effect.succeed(outcome)
+      : Effect.fail(
+          new ScriptFailed({
+            kind: "invalid_outcome",
+            message: `noData names ${undeclared.join(", ")}, which the sources do not declare.`,
+          })
+        );
+  };
+
+const refusedRun = Effect.fnUntraced(function* refusedRun(
+  services: RunScriptServices,
+  frozen: FrozenSources,
+  noData: NoData
+) {
+  yield* services.routines.keepMiss(refusalMissOf(crypto.randomUUID(), noData));
+  return {
+    trackerIds: frozen.rowIds.trackers,
+    noData: forModelOf(noData, frozen),
+    next: "There is no data for this question. Tell the Owner so, give no number, and run no other Script for this question.",
+  };
+});
+
+const answeredRun = Effect.fnUntraced(function* answeredRun(
+  services: RunScriptServices,
+  frozen: FrozenSources,
+  { values }: Extract<ScriptOutcome, { readonly values: unknown }>
+) {
+  yield* services.routines.keepMiss(
+    services.answers.answeredWith(frozen.rowIds.trackers)
+  );
+  return {
+    trackerIds: frozen.rowIds.trackers,
+    values: forModelOf(values, frozen),
+    next: "Give these values as they are; compute no number yourself.",
+  };
+});
 
 const runFrozen = Effect.fnUntraced(function* runFrozen(
   services: RunScriptServices,
@@ -163,7 +220,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
       },
       limits,
     })
-    .pipe(Effect.result);
+    .pipe(Effect.flatMap(declaredOutcomeOf(frozen)), Effect.result);
   const runMillis = (yield* Clock.currentTimeMillis) - startedAt;
   const outcome = ran._tag === "Success" ? ran.success : undefined;
   const failure = ran._tag === "Failure" ? ran.failure : undefined;
@@ -171,20 +228,18 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
     toolCallId,
     runTraceOf(run, { outcome, failure, limits, runMillis })
   );
-  if (failure !== undefined && frozen.trustLevel === "untrusted") {
+  if (ran._tag === "Failure" && frozen.trustLevel === "untrusted") {
     return {
       trackerIds: frozen.rowIds.trackers,
-      failed: markUntrustedContent(failureMessageOf(failure)),
+      failed: markUntrustedContent(failureMessageOf(ran.failure)),
     };
   }
-  if (failure !== undefined) {
-    return yield* new ToolFailed({ message: failureMessageOf(failure) });
+  if (ran._tag === "Failure") {
+    return yield* new ToolFailed({ message: failureMessageOf(ran.failure) });
   }
-  return {
-    trackerIds: frozen.rowIds.trackers,
-    values: valuesForModelOf(outcome ?? { values: null }, frozen),
-    next: "Give these values as they are; compute no number yourself.",
-  };
+  return "noData" in ran.success
+    ? yield* refusedRun(services, frozen, ran.success.noData)
+    : yield* answeredRun(services, frozen, ran.success);
 });
 
 const runScript = (services: RunScriptServices, eventId: string) =>

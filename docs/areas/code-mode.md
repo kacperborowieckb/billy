@@ -13,14 +13,15 @@ The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.
 
 - A Script is plain JavaScript with no types, no import, and no export. It declares `async function run(api)` and returns `{ values }`. Code adds `export default run` and an entry module that builds a frozen `api` over the read binding.
 - The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, and `dayStates(trackerId, range?)`. Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker that the Script did not declare gives an error.
-- **Outcome.** The runner decodes the result with Effect Schema as `{ values: Json }`, and checks that its JSON is at most `scriptResultMaxBytes`. In this slice the outcome has values only; the typed refusal (#744) and Intents (#746) come later.
+- **Outcome.** The runner decodes the result with Effect Schema as either `{ values: Json }` or `{ noData: { kind, trackerIds } }`, with no other key, and checks that its JSON is at most `scriptResultMaxBytes`. Intents (#746) come later.
+- **Typed refusal.** `noData` says that the data for the question is not there. A refusal has no values. Its kinds are `no_tracker` (no Tracker holds what the question asks) and `before_first_entry` (the question asks about a period before the first entry of a Tracker). Its `trackerIds` must be declared sources, else the run is `invalid_outcome`, so a refusal never carries other text. The tool text tells the model to return `noData` each time it would say that it has no data, to tell the Owner with no number, and to run no other Script for that question.
 
 ## Script failure kinds
 
 - A failed run gives `ScriptFailed` with one kind: `network_blocked`, `cpu_limit`, `subrequest_limit`, `timed_out`, `script_threw`, or `invalid_outcome`. It is not a Turn failure kind: the Turn goes on.
 - The runtime gives no error codes. `failureKindOfMessage` maps the message text: "not permitted to access the internet" (from `fetch()` and from `connect()` of `cloudflare:sockets`) is `network_blocked`, "exceeded CPU time limit" is `cpu_limit`, "Too many subrequests" is `subrequest_limit`, and any other thrown error is `script_threw`.
 - `timed_out` comes from a wall timeout of `scriptWallMillis`. It stops only a Script that waits. A CPU loop blocks the Personal Agent until `cpuMs` stops it, about `cpuMs` plus 2 s in production.
-- `invalid_outcome` is a result of the wrong shape or size.
+- `invalid_outcome` is a result of the wrong shape or size, a result with both `values` and `noData`, or a refusal that names a Tracker that the sources do not declare.
 - The model gets each failure as a tool error with the kind and what to change, so it can write the Script again. A failed `untrusted` run instead gives a normal result with `failed`, the same text inside the Untrusted Content marker, because a thrown message can hold row text and only a normal result makes the Turn `untrusted`.
 
 ## Limits
@@ -41,7 +42,7 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 
 ## Snapshot sources
 
-- A Script declares `sources: { trackerIds, drafts? }`. The Personal Agent reads, for those Trackers only:
+- A Script declares `sources: { trackerIds, drafts? }`. `trackerIds` can be empty: a question about something that no Tracker holds runs a Script with no sources that returns `noData` with the kind `no_tracker`. The Personal Agent reads, for those Trackers only:
   - **Trackers**: id, name, current version, fields with units, `startedOn` (the day of the first `confirmed` entry, or null), `dayMeaning`, and the Trust Level of the Routine.
   - **Entries**: id, Tracker id and version, day, `loggedAt`, state, values with each number in the unit of its field, and a Trust Level. Only `confirmed` entries unless `drafts` is true.
   - **Day states** from `startedOn` to yesterday, as [Routines](routines.md#day-states) defines them.
@@ -55,13 +56,28 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 - **Call class `Read`.** A model call of `run_script` goes through the Call Runner like every other tool call ([Approvals and trust](approvals-and-trust.md)); the gate runs a `Read` call at once. It runs outside the transaction of the tool call, so the Usage row of a run stays when the run fails.
 - **Fixed bytes.** The typed API declaration is fixed text in the tool description. The Tracker list comes from the Owner Context Block ([Routines](routines.md#tools-and-context)), so the tool definitions stay the same bytes when the Trackers change.
 - **Order of checks.** The run count of the reply, then the Owner Cost Limit, then the snapshot read, then one Usage row, then the run.
-- **Result for the model.** `{ trackerIds, values, next }`. A refusal (run count, cost limit, too many rows) is `{ refused, next }` with the reason, and no run.
+- **Result for the model.** `{ trackerIds, values, next }`, or `{ trackerIds, noData, next }` for a typed refusal; the `next` of a refusal tells the model to give no number. A run that read an `untrusted` row puts its `noData` inside the Untrusted Content marker like its values. A refusal (run count, cost limit, too many rows) is `{ refused, next }` with the reason, and no run.
 - **Owner reply.** A normal reply gives only the outcome, with no origin line. The `run_script` call and its result are stored in the Conversation like other tool calls, with the Stub rules, so a later "how did you compute that?" explains from the Script.
 
 ## Usage and the Owner Cost Limit
 
 - Each run that loads writes one Usage row in `model_usage` with the task `script_run`, no model id, no tokens, and the cost `scriptRunCostUsd`. Code counts each run and does not subtract the runs that the account includes.
 - Code checks the [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) before each run. At a reached window the run does not start, and the model gets the window and its reset time.
+
+## Query misses
+
+Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-compute.md) section 7 as rows of `query_misses`, with no Owner text ([Routines](routines.md#parts)):
+
+| Miss kind | When code records it | Tracker id |
+| --- | --- | --- |
+| `answered_by_script` | Once for each `run_script` tool set (one Owner message Turn) with at least one run that returned `values` | The Tracker when the runs with values declared exactly one, else NULL |
+| `no_data_no_tracker` | For each run that returned `noData` with the kind `no_tracker` | The Tracker when `trackerIds` names exactly one, else NULL |
+| `no_data_before_first_entry` | For each run that returned `noData` with the kind `before_first_entry` | The same rule |
+
+- The miss kind of a refusal is `no_data_` and its `noData` kind (`noDataMissKindOf`), so a new refusal kind needs a new value in `noDataKinds` and in `scriptMissKinds`; the type check fails when one is missing.
+- The `answered_by_script` row has a fixed id for the tool set. The first run with values writes it; a later run with values of the same tool set updates its Tracker id. So two questions in one Burst count once.
+- A failed run (a Script failure kind) and a refused run (run count, cost limit, too many rows) record no miss.
+- The Operator read `pnpm control query-misses` shows the new kinds with the others.
 
 ## Trace
 
@@ -76,7 +92,7 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 
 ## Known limits
 
-- The typed refusal and its query misses, Notes, File extracts, and Journal Entries as sources, Intents, and the full Forget and export of Script runs are later tickets of #192.
+- Notes, File extracts, and Journal Entries as sources, Intents, and the full Forget and export of Script runs are later tickets of #192.
 - `maxScriptRunsPerTurn` counts the runs of one tool set. A restart of the Turn keeps the count; an Approval answer builds a new tool set.
 
 ## Why

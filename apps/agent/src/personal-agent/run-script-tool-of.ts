@@ -6,6 +6,7 @@ import {
   runScriptTool,
   runScriptToolName,
 } from "../code-mode/run-script-tool.ts";
+import { makeScriptAnswers } from "../code-mode/script-query-misses.ts";
 import { makeScriptRunLog } from "../code-mode/script-run-trace.ts";
 import type { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
@@ -55,6 +56,7 @@ export const runScriptToolOf = (
       recordRunUsage: scriptRuns.recordRunUsage,
       limits: behavior,
       runLog: makeScriptRunLog(),
+      answers: makeScriptAnswers(crypto.randomUUID()),
       progress,
       redactor,
     },

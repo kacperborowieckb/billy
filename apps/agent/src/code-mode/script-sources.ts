@@ -15,7 +15,7 @@ import type {
 } from "./tracker-snapshot.ts";
 
 export const ScriptSourcesSchema = Schema.Struct({
-  trackerIds: Schema.NonEmptyArray(Schema.String),
+  trackerIds: Schema.Array(Schema.String),
   drafts: Schema.optionalKey(Schema.Boolean),
 });
 
