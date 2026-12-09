@@ -60,7 +60,7 @@ export const findFilesTool = (
     { eventId, progress, redactor },
     {
       name: findFilesToolName,
-      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the best matches first, or the newest first with no query, each with its File id and the number of parts of its text, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. For a sum, a count, or a comparison over Files, or a change for each File, use ${runScriptToolName} with fileExtracts: it reads all extracts at once.`,
+      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the best matches first, or the newest first with no query, each with its File id and the number of parts of its text, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. Use ${runScriptToolName} with fileExtracts, when you have it, to add or compare numbers from Files. Also use it to make a change for each File.`,
       inputSchema: FindFilesInput,
       callClass: "Read",
       failureMessage: filesNotFoundMessage,

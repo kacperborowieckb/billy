@@ -49,7 +49,7 @@ export const searchNotesTool = (
     { eventId, progress, redactor },
     {
       name: searchNotesToolName,
-      description: `Search the Owner's Notes by keywords. Returns the best matches first, each with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When the Owner asks about a measure that no Tracker holds, run ${runScriptToolName} with no sources that returns noData; do not say "no data" from this tool alone.`,
+      description: `Search the Owner's Notes by keywords. Returns the best matches first, each with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When no Note and no Tracker holds the measure that the Owner asks about, use ${runScriptToolName} when you have it. Its Script returns noData. Do not say "no data" from an empty search alone.`,
       inputSchema: SearchNotesInput,
       callClass: "Read",
       failureMessage: notesNotSearchedMessage,
