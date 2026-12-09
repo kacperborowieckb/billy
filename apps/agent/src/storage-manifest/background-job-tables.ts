@@ -1,0 +1,26 @@
+import {
+  cancelThen,
+  exportNone,
+  ownerContent,
+  perOwnerObject,
+  tableEntry,
+} from "./storage-entry-builders.ts";
+import type { StorageEntry } from "./storage-entry.ts";
+
+const workingState =
+  "Working state of a Background Job. The Owner gets its result as a message, and the Conversation keeps the Write-back";
+
+export const backgroundJobTables: readonly StorageEntry[] = [
+  tableEntry("personal-agent", "background_jobs", {
+    scope: perOwnerObject,
+    content: ownerContent("start_context", "notepad"),
+    forget: cancelThen("delete", "job_id"),
+    export: exportNone(workingState),
+  }),
+  tableEntry("personal-agent", "background_job_messages", {
+    scope: perOwnerObject,
+    content: ownerContent("text"),
+    forget: cancelThen("delete", "job_id"),
+    export: exportNone(workingState),
+  }),
+];

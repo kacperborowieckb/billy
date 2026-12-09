@@ -233,7 +233,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 ## Verification
 
-Each ticket adds the checks of its part and runs `pnpm verify`. [The agent guide](../verification/agent.md#background-jobs-later-tickets) lists them. The highest risks are a gated call that runs twice and a gated call that runs with no tap.
+Each ticket adds the checks of its part and runs `pnpm verify`. [The agent guide](../verification/agent.md#background-jobs) lists them. The highest risks are a gated call that runs twice and a gated call that runs with no tap.
 
 ## Rollback
 

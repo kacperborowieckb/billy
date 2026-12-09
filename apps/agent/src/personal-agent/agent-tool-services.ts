@@ -4,6 +4,7 @@ import type { CallDraftRequest } from "../approval/draft-insert.ts";
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
@@ -161,6 +162,7 @@ export const agentToolServices = Effect.gen(
       withdrawProposal: (yield* PendingApprovals).withdraw,
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,
+      backgroundJobs: yield* BackgroundJobs,
     };
   }
 );

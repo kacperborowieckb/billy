@@ -1,3 +1,4 @@
+import { backgroundJobTables } from "./background-job-tables.ts";
 import { fileTables } from "./file-tables.ts";
 import { grantTables } from "./grant-tables.ts";
 import { scriptRunTables } from "./script-run-tables.ts";
@@ -388,5 +389,6 @@ export const personalAgentTables: readonly StorageEntry[] = [
   ...applicationTables,
   ...traceTables,
   ...scriptRunTables,
+  ...backgroundJobTables,
   ...agentsLibraryTables,
 ];

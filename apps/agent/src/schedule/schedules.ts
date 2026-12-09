@@ -1,6 +1,7 @@
 import { DateTime, Effect, Layer, Option, Context } from "effect";
 
 import { outboxAlarmAt } from "../approval/outbox-alarm.ts";
+import { backgroundJobAlarmAt } from "../background-job/job-alarm.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { forgetStepsAlarmAt } from "../forget/forget-steps.ts";
 import { Journal } from "../journal/journal.ts";
@@ -59,6 +60,7 @@ export interface AlarmClock {
 export interface AlarmLimits {
   readonly burstWait: () => BurstWait;
   readonly traceRetention: () => TraceRetention;
+  readonly endedJobDeleteDelayMillis: () => number;
 }
 
 const defaultAlarmLimits: AlarmLimits = {
@@ -67,12 +69,14 @@ const defaultAlarmLimits: AlarmLimits = {
     days: defaultBehaviorConfig.traceRetentionDays,
     retryNotBefore: Option.none(),
   }),
+  endedJobDeleteDelayMillis: () =>
+    defaultBehaviorConfig.endedJobInstanceDeleteDelayMillis,
 };
 
 const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   ownerId: OwnerId,
   clock: AlarmClock,
-  { burstWait, traceRetention }: AlarmLimits
+  { burstWait, traceRetention, endedJobDeleteDelayMillis }: AlarmLimits
 ) {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
@@ -88,6 +92,9 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     Effect.suspend(() => traceRetentionAlarmAt(database, traceRetention())),
     Effect.suspend(() => forgetStepsAlarmAt(database)),
     Effect.suspend(() => outboxAlarmAt(database)),
+    Effect.suspend(() =>
+      backgroundJobAlarmAt(database, endedJobDeleteDelayMillis())
+    ),
   ]).pipe(
     Effect.map(earliestOf),
     Effect.flatMap((dueAt) => Effect.promise(() => clock.setAt(dueAt)))

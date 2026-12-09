@@ -1,0 +1,61 @@
+import { RpcTarget } from "cloudflare:workers";
+import type { Effect } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { failBackgroundJob, tendBackgroundJobs } from "./job-end.ts";
+import { forgetEveryBackgroundJob } from "./job-forget.ts";
+import { openJobTurn } from "./job-turn.ts";
+
+type PortEffect =
+  | ReturnType<typeof openJobTurn>
+  | ReturnType<typeof failBackgroundJob>
+  | ReturnType<typeof tendBackgroundJobs>
+  | typeof forgetEveryBackgroundJob;
+
+export type RunInAgent = <Value, Failure>(
+  effect: Effect.Effect<Value, Failure, Effect.Services<PortEffect>>
+) => Promise<Value>;
+
+export interface PortHost {
+  readonly run: RunInAgent;
+  readonly behavior: BehaviorConfig;
+  readonly waitUntil: (work: Promise<unknown>) => void;
+}
+
+export class BackgroundJobsPort extends RpcTarget {
+  private readonly host: PortHost;
+
+  constructor(host: PortHost) {
+    super();
+    this.host = host;
+  }
+
+  openJobTurn(jobId: string, stepNumber: number) {
+    return this.host.run(
+      openJobTurn({
+        jobId,
+        stepNumber,
+        behavior: this.host.behavior,
+        onJobEnded: () => this.tendSoon(),
+      })
+    );
+  }
+
+  async failBackgroundJob(jobId: string) {
+    if (await this.host.run(failBackgroundJob(jobId))) {
+      this.tendSoon();
+    }
+  }
+
+  forgetEveryJob() {
+    return this.host.run(forgetEveryBackgroundJob);
+  }
+
+  tend() {
+    return this.host.run(tendBackgroundJobs(this.host.behavior));
+  }
+
+  private tendSoon() {
+    this.host.waitUntil(this.tend());
+  }
+}

@@ -1354,6 +1354,26 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/background-jobs.md"
       ]
+    },
+    {
+      "id": "background-job",
+      "purpose": [
+        "A Background Job runs Job Turns in the Cloudflare Workflow BackgroundJob (binding BACKGROUND_JOBS) until a Job Turn returns a result, so long work does not block the Personal Agent (decision 0108).",
+        "start_background_job is a Read tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, and the File ids, and refuses a Burst with no words that the Owner wrote.",
+        "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
+        "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job and finishes the Job Turn.",
+        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set, now Recall and queries of the Notes plus the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
+        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections): the job row keeps them and never lowers them.",
+        "A result or failure message waits in background_job_messages; only Quiet Hours hold it, and a sent message gets a Write-back with the Trust Level of the job.",
+        "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again; forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, and messages."
+      ],
+      "roots": ["apps/agent/src/background-job"],
+      "docs": [
+        "docs/decisions/0108-background-job.md",
+        "docs/areas/background-jobs.md",
+        "docs/areas/storage-and-forget.md"
+      ]
     }
   ]
 }

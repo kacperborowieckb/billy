@@ -15,6 +15,7 @@ import { judgeExchanges } from "./eval-judge.ts";
 import { evalPersonalAgentFor } from "./eval-personal-agent.ts";
 import { reviewPlannedCall } from "./eval-review.ts";
 
+export { BackgroundJob } from "../src/background-job/background-job-workflow.ts";
 export { EvalPersonalAgent as PersonalAgent } from "./eval-personal-agent.ts";
 export { McpHub } from "../src/mcp/mcp-hub.ts";
 export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";

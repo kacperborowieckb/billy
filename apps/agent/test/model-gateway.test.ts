@@ -133,6 +133,7 @@ describe("Model Gateway transport", () => {
             compaction: "primary",
             auto_review: "reviewer",
             style_writer: "secondary",
+            background_job: "secondary",
             file_extract: "primary",
           },
         },
@@ -327,6 +328,7 @@ describe("Model Gateway transport", () => {
       compaction: haiku,
       auto_review: sonnet,
       style_writer: sonnet,
+      background_job: sonnet,
       file_extract: haiku,
     });
     expect(decoded.tasks).toStrictEqual({
@@ -337,6 +339,7 @@ describe("Model Gateway transport", () => {
       compaction: "primary",
       auto_review: "reviewer",
       style_writer: "secondary",
+      background_job: "secondary",
       file_extract: "primary",
     });
   });

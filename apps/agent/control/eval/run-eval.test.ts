@@ -54,6 +54,7 @@ const runFakeEval = (
               compaction: "primary",
               auto_review: "reviewer",
               style_writer: "primary",
+              background_job: "primary",
               file_extract: "primary",
             },
           },

@@ -11,6 +11,9 @@ import {
   withdrawProposalToolName,
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
+import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
+import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { fileToolsFor } from "../file/file-tools.ts";
@@ -111,6 +114,7 @@ export interface OwnerMessageToolServices
   readonly webSearch: WebSearch["Service"];
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
+  readonly backgroundJobs: BackgroundJobs["Service"];
   readonly mcp: Omit<
     McpToolServices,
     | "behavior"
@@ -150,6 +154,7 @@ const callToolsOf = (
     withdrawProposal,
     forgetPlans: _forgetPlans,
     forgetExecutor: _forgetExecutor,
+    backgroundJobs: _backgroundJobs,
     grants: _grants,
     outbox,
     files,
@@ -371,8 +376,14 @@ export const ownerMessageTools = (
   burst: Burst,
   services: OwnerMessageToolServices,
   eventId = turnEventOf(burst).eventId
-) =>
-  mainConversationTools(
+): AgentTools => ({
+  ...mainConversationTools(
     { burst: Option.some(burst), answeredBurst: Option.some(burst), eventId },
     services
-  );
+  ),
+  [startBackgroundJobToolName]: startBackgroundJobTool(
+    services,
+    burst,
+    eventId
+  ),
+});

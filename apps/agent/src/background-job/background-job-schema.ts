@@ -1,0 +1,78 @@
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
+
+import { valueIn } from "../check-values.ts";
+import type { OwnerId } from "../owner-id.ts";
+import { trustLevels } from "../personal-agent/storage-values.ts";
+import {
+  jobMessageKinds,
+  jobMessageStates,
+  jobOrigins,
+  jobStatuses,
+} from "./background-job-values.ts";
+
+export const backgroundJobs = sqliteTable(
+  "background_jobs",
+  {
+    jobId: text("job_id").primaryKey(),
+    ownerId: text("owner_id").$type<OwnerId>().notNull(),
+    origin: text("origin", { enum: jobOrigins }).notNull(),
+    status: text("status", { enum: jobStatuses }).notNull(),
+    workflowInstanceId: text("workflow_instance_id").notNull(),
+    startEventId: text("start_event_id").notNull(),
+    startContext: text("start_context"),
+    trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
+    sourceConnections: text("source_connections").notNull(),
+    gotUntrustedFileText: integer("got_untrusted_file_text", {
+      mode: "boolean",
+    }).notNull(),
+    notepad: text("notepad"),
+    stepsDone: integer("steps_done").notNull(),
+    startedAt: text("started_at").notNull(),
+    endedAt: text("ended_at"),
+    instanceDeletedAt: text("instance_deleted_at"),
+    forgetId: text("forget_id"),
+  },
+  (table) => [
+    index("background_jobs_status").on(table.status),
+    check("background_jobs_origin_check", valueIn(table.origin, jobOrigins)),
+    check("background_jobs_status_check", valueIn(table.status, jobStatuses)),
+    check(
+      "background_jobs_trust_level_check",
+      valueIn(table.trustLevel, trustLevels)
+    ),
+  ]
+);
+
+export const backgroundJobMessages = sqliteTable(
+  "background_job_messages",
+  {
+    messageId: text("message_id").primaryKey(),
+    jobId: text("job_id").notNull(),
+    kind: text("kind", { enum: jobMessageKinds }).notNull(),
+    text: text("text").notNull(),
+    trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
+    sendAt: text("send_at").notNull(),
+    state: text("state", { enum: jobMessageStates }).notNull(),
+  },
+  (table) => [
+    index("background_job_messages_job").on(table.jobId),
+    check(
+      "background_job_messages_kind_check",
+      valueIn(table.kind, jobMessageKinds)
+    ),
+    check(
+      "background_job_messages_state_check",
+      valueIn(table.state, jobMessageStates)
+    ),
+    check(
+      "background_job_messages_trust_level_check",
+      valueIn(table.trustLevel, trustLevels)
+    ),
+  ]
+);

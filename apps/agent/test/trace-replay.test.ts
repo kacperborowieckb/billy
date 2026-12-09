@@ -38,7 +38,10 @@ import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
 type ModelCall = (typeof fakeModel.doGenerateCalls)[number];
 
-type ModelTurnTrace = Extract<TurnTrace, { readonly request: unknown }>;
+type ModelTurnTrace = Exclude<
+  Extract<TurnTrace, { readonly request: unknown }>,
+  { readonly task: "job_turn" }
+>;
 
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
@@ -74,7 +77,9 @@ const modelTracesOf = async (ownerId: string) => {
     TurnTraces.pipe(Effect.flatMap((stored) => stored.read))
   );
   return traces.flatMap((stored): StoredTurnTrace<ModelTurnTrace>[] =>
-    "request" in stored.trace ? [{ ...stored, trace: stored.trace }] : []
+    "request" in stored.trace && stored.trace.task !== "job_turn"
+      ? [{ ...stored, trace: stored.trace }]
+      : []
   );
 };
 

@@ -1,6 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { Context, DateTime, Duration, Effect, Layer, Option } from "effect";
 
+import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { backgroundJobsStep } from "../background-job/job-forget-step.ts";
 import { FileObjects } from "../file/file-objects.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -28,9 +30,10 @@ export class ForgetSteps extends Context.Service<
       Effect.gen(function* makeForgetSteps() {
         const { database } = yield* AgentStorage;
         const fileStep = fileObjectsStep(database, yield* FileObjects);
+        const jobsStep = backgroundJobsStep(yield* BackgroundJobs);
         return {
           get steps() {
-            return [fileStep, ...extraStepsOf()];
+            return [fileStep, jobsStep, ...extraStepsOf()];
           },
         };
       })
