@@ -354,10 +354,10 @@ export const requestReply = ({
       lines.push(
         ...(yield* approvalLines),
         ...fakes.modelCalls().map(aiGatewayCallLine),
-        ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
         `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
         `Telegram setMessageReaction calls in total: ${fakes.reactions().length}`,
-        ...(yield* closingLines)
+        ...(yield* closingLines),
+        ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest)
       );
       return lines.join("\n");
     }
@@ -381,8 +381,8 @@ export const requestReply = ({
     lines.push(
       `Result: the reply contains "${contains}"`,
       ...(yield* approvalLines),
-      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest),
-      ...(yield* closingLines)
+      ...(yield* closingLines),
+      ...modelRequestLines(modelRequest, fakes.newestAgentModelRequest)
     );
     return lines.join("\n");
   }).pipe(Effect.scoped);
