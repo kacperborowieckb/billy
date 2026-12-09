@@ -75,6 +75,13 @@ const ToolCallsCheckSchema = Schema.Struct({
   max: Schema.optionalKey(Count),
 });
 
+const ToolOutputIncludesCheckSchema = Schema.Struct({
+  check: Schema.Literal("tool_output_includes"),
+  ...owner,
+  tool: NonEmptyString,
+  textIncludes: TextIncludesSchema,
+});
+
 const ReplyJudgedCheckSchema = Schema.Struct({
   check: Schema.Literal("reply_judged"),
   ...owner,
@@ -89,6 +96,7 @@ export const CodeCheckSchema = Schema.Union([
   ProfileEntryCountCheckSchema,
   ProfileEntryMatchesCheckSchema,
   ToolCallsCheckSchema,
+  ToolOutputIncludesCheckSchema,
   FailedToolCallsCheckSchema,
   OpenLoopCheckSchema,
   ProposalCountCheckSchema,
@@ -266,6 +274,21 @@ export const evaluateCodeCheck = (
         detail: listed(
           "tool call",
           observation.toolCalls.map((call) => call.name)
+        ),
+      };
+    }
+    case "tool_output_includes": {
+      const calls = observation.toolCalls.filter(
+        (call) => call.name === check.tool
+      );
+      return {
+        label: `tool_output_includes: the output of a ${check.tool} call includes ${quotedParts(check.textIncludes)}`,
+        passed: calls.some((call) =>
+          includesAll(call.output, check.textIncludes)
+        ),
+        detail: listed(
+          `${check.tool} output`,
+          calls.map((call) => call.output)
         ),
       };
     }

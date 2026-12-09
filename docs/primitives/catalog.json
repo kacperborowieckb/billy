@@ -1104,8 +1104,8 @@
         "Each run uses a new Owner in the real Worker under the wrangler test harness, with temporary storage and a fake Telegram API.",
         "The eval Worker entry (apps/agent/eval) is the real Edge and Personal Agent plus seed, observation, judge, and review routes behind the Operator token; the deployed Worker does not include it.",
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results, so no Eval sends a real search.",
-        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), and Schedules; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
-        "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns; reply_judged uses the eval_judge Model Task with a fixed rubric."
+        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, and Files with extracts; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
+        "The eval Worker exports SourceSnapshot, so run_script runs as in the deployed Worker. Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns with their outputs; reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
       "roots": ["apps/agent/eval", "apps/agent/control/eval"],
       "docs": [

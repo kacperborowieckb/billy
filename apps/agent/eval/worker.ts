@@ -17,6 +17,7 @@ import { reviewPlannedCall } from "./eval-review.ts";
 
 export { EvalPersonalAgent as PersonalAgent } from "./eval-personal-agent.ts";
 export { McpHub } from "../src/mcp/mcp-hub.ts";
+export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 
 const readBody = <Body>(
   request: Request,

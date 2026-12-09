@@ -5,7 +5,9 @@ import {
   NonEmptyString,
   SeedNoteSchema,
   SeedProfileEntrySchema,
+  SeedFileSchema,
   SeedScheduleSchema,
+  SeedTrackerSchema,
 } from "../../eval/eval-contract.ts";
 import { EvalCheckSchema } from "./eval-checks.ts";
 import { OwnerLabelSchema } from "./owner-label.ts";
@@ -42,6 +44,8 @@ export const EvalCaseSchema = Schema.Struct({
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),
+      trackers: Schema.optionalKey(Schema.Array(SeedTrackerSchema)),
+      files: Schema.optionalKey(Schema.Array(SeedFileSchema)),
     })
   ),
   events: Schema.Array(CaseEventSchema).pipe(
