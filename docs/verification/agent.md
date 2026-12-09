@@ -154,13 +154,15 @@ Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds
 - Waits: park on `waitForEvent`, resume after a tap, and expiry after 7 days with a test clock.
 - Final card: a tap after the job ended runs the calls.
 - Stop: a running job and a waiting job.
-- Job limits: "Keep going?", and the refusal of a fourth job.
-- Start: no start from a Burst with no message that the Owner wrote.
+- Job limits: the "Keep going?" message and one more allowance after the tap.
+- Number of jobs: the refusal of a fourth job.
+- Start consent: no start from a Burst with no message that the Owner wrote.
+- Start context: the job gets the Owner's messages and no text of the model.
 - Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
 - Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
 - Result: an `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
 - Cost: Usage rows with the Model Task `background_job`, the check before each Job Turn, and the wait at the Owner Cost Limit.
-- Forget: a running job and an ended job leave no instance, job row, result File, open card, or held message.
+- Forget: a running job and an ended job leave no instance, job row, File of the job, open card, or held message.
 - Manifest: the test of unregistered stores knows the Workflow binding.
 - Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case.

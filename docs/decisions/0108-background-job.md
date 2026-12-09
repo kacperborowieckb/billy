@@ -24,9 +24,9 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - A chat Turn stops at 90 s and 8 tool steps, File extraction stops at 30 pages, and a Script cannot call a model. So Billy cannot read a long PDF overnight, do long research, or make a monthly report.
 - Work of that length inside the Personal Agent would block the chat while it runs.
 - Cloudflare Workflows on Workers Paid (docs, read on 2026-12-09):
-  - 30 s CPU for each step (up to 5 min);
-  - 1 MiB for each step result, and 1 GB of state for each instance;
-  - 7 days of default retention of a completed instance;
+  - 30 s CPU for each step (up to 5 min)
+  - 1 MiB for each step result, and 1 GB of state for each instance
+  - 7 days of default retention of a completed instance
   - a default `waitForEvent` timeout of 24 hours, so a longer wait sets its own timeout.
 - `instance.delete()` of the Workflows API deletes an instance and its stored state, and stops a running instance. 0107 did not know this.
 
@@ -69,7 +69,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - the steering messages of the Owner
   - the job notepad
   - the outcomes of earlier calls
-- **Large text goes into a File.** The notepad keeps only its id.
+- **Large text goes into a File.** The notepad keeps only its id. The Personal Agent records each File that a job makes with the job id.
 - **A read by page range** takes a PDF that is over the 30 pages of one File extract.
   - It uses the File extractor and writes Usage as `file_extract`.
   - Code checks the Owner Cost Limit before the extraction.
@@ -80,10 +80,15 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 - **Only the Owner message Turn has the start tool.** There is no start card, and the job starts at once.
 - **The Owner must have written.** Code refuses a start when the Burst holds no message that the Owner wrote. A forward alone and a reply Turn after an answer cannot start a job.
-- **Call class `Read`.** The start call changes no Owner record and sends nothing outside.
+- **Call class `Read`.** The start call changes no Owner record, only job state. It sends nothing outside and stores no text of the model.
 - **The reply** says what Billy will do and when, and it has a Stop button. It shows no plan and no money.
-- **The goal.** Code takes the goal from the text of the Owner's own messages.
-- **Other start text,** for example a brief of the model, carries the facts of the start Turn. These are its Trust Level, outside text, File text, and Source Connections. So a start cannot make outside text clean.
+- **The model writes no text of the job.** Code takes what the job starts with:
+  - the goal: the text of the Owner's own messages of the Burst
+  - earlier messages of the Owner, in their own words, as context, up to a Behavior Config count
+  - each forwarded message of the Burst as Untrusted Content, and each File of the Burst by its id
+
+  So outside text cannot direct a job through the model, and a start cannot make outside text clean.
+
 - **An origin.** The start function takes an origin (`owner_message` now), so a later Trigger can call it. A job that a Trigger or a Schedule of the model starts needs its own consent rule in a later record.
 - **At most 3 running jobs** for each Owner. A job that waits counts. A request for a fourth gets a plain refusal.
 
@@ -115,7 +120,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - The card stays open after the job ends. A tap runs its frozen calls on the approved path, with no model call.
   - The card shows each outcome.
   - At expiry, the card shows that it expired, and the Brief names it. Nothing runs.
-- **Expiry.** A job card expires after 7 days, not after the default 24 hours. The reminder before the expiry applies.
+- **Expiry.** A job card expires 7 days after code sends it, not after the default 24 hours. The reminder before the expiry applies.
 - **Expiry of a waiting job.** The next Job Turn gets `expired`. It finishes with what it has and says which call did not run.
 
 ### 7. Cost and limits
@@ -138,7 +143,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - A later Turn sees only a Stub of an `untrusted` result.
   - A later Turn can read the File on purpose, and the usual taint applies then.
 - **`list_background_jobs`** is a `Read` tool of the Owner message Turn.
-- **`message_background_job`** is a `Read` tool of the Owner message Turn. The model picks the job.
+- **`message_background_job`** is a `Read` tool of the Owner message Turn. The model picks the job. The call changes only job state.
   - Code passes the text of the Owner's own messages of the Burst, never text of the model.
   - A Burst with no Owner words passes nothing.
   - The next Job Turn reads the text.
@@ -162,10 +167,10 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - **Delete at the end.** When a job ends, code calls `instance.delete()` at once. The state does not wait for the retention period.
 - **Forget of a job, or of the Owner,** removes all of the job:
   - It stops a running job and deletes its instance, through an idempotent step in `forget_runs`.
-  - It deletes the job row and the result Files.
+  - It deletes the job row and each File that the job made, the result File and the others.
   - It cancels each open card of the job, also a card that stayed open after the job ended.
   - It removes each job message that waits for the end of Quiet Hours.
-- **Forget of a record that a job read** does the same to that job. For this, the Personal Agent records which records each job read. A File that a job made also records the Files whose text it holds.
+- **Forget of a record that a job read** does the same to that job. For this, the Personal Agent records which records each job read. A File that a job made also records the Files whose text it holds. A Forget of such a File reaches it as a Forget of a record does.
 - **Trace.** Each Job Turn writes a Trace keyed by the job id and the step number, like each Turn.
 
 ### 11. Order of the tickets
@@ -186,6 +191,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - "Each step runs one Script and gives its Intents to the Call Runner" (section 3, step 3) becomes: each step is one Job Turn, which can run Scripts. So the Job Turn has `run_script` too, not only the Owner message Turn (section 6). Its Intents go through the Call Runner as before.
   - "Until known, a step result keeps only ids" (Known limits) is removed, because `instance.delete()` deletes the instance and its stored state.
 - [0102](0102-gate-decides-by-value-source.md): supersedes in part. In a job, an `Undoable` call waits for a tap.
+- [0101](0101-one-call-class.md): adds to `Read` the calls that start or steer a job. They change job state, and no Owner record.
 - [0087](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md) and [0100](0100-reminder-before-a-card-expires.md): adds the calls of a Job Turn to the runs that make a Batch, with an expiry of 7 days and no reply Turn.
 - [0106](0106-file-intake.md): adds Files that code makes from the text of a job, which its section 9 left out, and the read of a PDF by page range. The model still sets no field of a File.
 - The proactive gate ([Schedules and proactivity](../areas/schedules-and-proactivity.md#the-proactive-gate)): for a job message, only the Quiet Hours rule applies.
@@ -216,10 +222,11 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 - A job with outside text asks for a tap before it sends data to a new destination. An example is the first web search after a read of mail.
 - A job that got `untrusted` File text asks for each web search.
-- Outside text in an Owner message Turn can lead the model to start a job that the Owner did not ask for. The reply shows the Stop button, the limits bound the cost, and the job changes nothing without a tap.
+- Outside text in an Owner message Turn can lead the model to start a job that the Owner did not ask for. This follows from the start with no card. The job gets only the Owner's messages as its goal. The reply shows the Stop button, the limits bound the cost, and the job changes nothing without a tap.
+- A request that points at words of Billy, such as "do that", gives the job only the Owner's messages. The job can miss what Billy proposed.
 - The Owner can stop a job only with a button, not with words.
 - A step that already runs when the Owner taps Stop spends its cost.
-- The Owner Cost Limit is soft by at most the cost of one Job Turn. That is more than one chat Turn.
+- The Owner Cost Limit is soft by at most one Job Turn for each running job, because Job Turns that run at the same time can each pass the check. So the bound is 3 Job Turns.
 - A read of a PDF by page range is for PDFs under the 20 MB of a File.
 - The durable resume after 7 days is proved only with a test clock, not with a real wait.
 
