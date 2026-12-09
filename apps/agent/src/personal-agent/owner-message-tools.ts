@@ -12,10 +12,8 @@ import {
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
-import {
-  startBackgroundJobTool,
-  startBackgroundJobToolName,
-} from "../background-job/start-background-job-tool.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
+import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { fileToolsFor } from "../file/file-tools.ts";

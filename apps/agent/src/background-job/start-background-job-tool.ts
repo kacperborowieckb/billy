@@ -1,13 +1,12 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option } from "effect";
 
-import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
 import { jobStartOf } from "./job-start.ts";
-
-export const startBackgroundJobToolName = "start_background_job";
+import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 
 export const jobNeedsOwnerWordsMessage =
   "Code did not start a Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that you start long work only when they ask for it in their own words. Nothing runs.";
@@ -30,7 +29,7 @@ export const startBackgroundJobTool = (
       name: startBackgroundJobToolName,
       description:
         "Start a Background Job: long work that runs outside this chat in many steps, for example a summary of many Notes or research that takes longer than one reply. Call it only when the Owner asks for such work in this request. It takes no input: code takes the goal from the Owner's own messages of this request. The job sends its result to the Owner as one message when it is done, and the chat stays free meanwhile. After the call, reply in one or two short sentences: say what you will do and that the result comes as a message. Show no plan and no cost.",
-      inputSchema: Schema.Struct({}),
+      inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobNotStartedMessage,
       work: () =>

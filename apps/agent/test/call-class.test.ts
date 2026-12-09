@@ -37,6 +37,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   list_open_loops: [row("Read")],
   list_schedules: [row("Read")],
   list_grants: [row("Read")],
+  start_background_job: [row("Read")],
   routines: [row("Read")],
   run_script: [row("Read", { sources: { trackerIds: ["a"] }, script: "b" })],
   find_mcp_tools: [row("Read", { query: "a" })],

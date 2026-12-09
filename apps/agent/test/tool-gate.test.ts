@@ -502,6 +502,7 @@ const readTools = [
   "list_open_loops",
   "list_schedules",
   "list_grants",
+  "start_background_job",
   "routines",
   "run_script",
   "find_mcp_tools",
