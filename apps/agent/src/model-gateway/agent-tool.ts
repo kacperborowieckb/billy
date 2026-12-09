@@ -1,5 +1,5 @@
-import { asSchema, jsonSchema, tool } from "ai";
-import type { FlexibleSchema, JSONSchema7, JSONValue, Tool } from "ai";
+import { asSchema, jsonSchema } from "ai";
+import type { FlexibleSchema, JSONSchema7, JSONValue } from "ai";
 import { Effect, Result, Schema } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
@@ -30,7 +30,6 @@ import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import type { ScriptRunTrace } from "../code-mode/script-run-trace.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
-import { blockedAiSdkTool } from "./blocked-ai-sdk-tool.ts";
 import type { NestedCalls } from "./call-runner.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
@@ -49,7 +48,6 @@ import {
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
 import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
-import type { RunToolEffect } from "./run-tool-effect.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
@@ -81,9 +79,13 @@ export interface ModelCallRun {
   readonly modelStepKey: number;
 }
 
-export type RunModelCall = (
-  call: ModelCallRun
-) => Effect.Effect<unknown, ToolFailed>;
+export type InputValidation =
+  | { readonly success: true; readonly value: unknown }
+  | { readonly success: false; readonly error: Error };
+
+export type ValidateInput = (
+  input: unknown
+) => InputValidation | PromiseLike<InputValidation>;
 
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
@@ -121,10 +123,8 @@ export interface AgentTool
     call: ModelCallRun,
     observers: RunObservers
   ) => Effect.Effect<unknown, ToolFailed>;
-  readonly toAiSdkTool: (
-    runEffect: RunToolEffect,
-    runCall: RunModelCall
-  ) => Tool;
+  readonly validateInput: ValidateInput;
+  readonly endsModelLoop?: true;
 }
 
 export type AgentTools = Readonly<Record<string, AgentTool>>;
@@ -257,6 +257,11 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
 
 export const frozenInputMismatchMessage =
   "The approved input no longer matches the input of this tool";
+
+export const inputValidationOf =
+  <Input>(schema: FlexibleSchema<Input>): ValidateInput =>
+  (input) =>
+    asSchema(schema).validate?.(input) ?? { success: true, value: input };
 
 const unvalidatedInputIssue = "The input could not be read";
 
@@ -393,20 +398,6 @@ export const agentTool = <Input, Output>(
     ...(definition.approvalExpiryMillis === undefined
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
-    toAiSdkTool: (runEffect, runCall) =>
-      definition.callClass === "Blocked"
-        ? blockedAiSdkTool(definition, runEffect)
-        : tool<Input, unknown, Record<string, unknown>>({
-            description: definition.description,
-            inputSchema: definition.inputSchema,
-            execute: (input: Input, { toolCallId, messages }) =>
-              runEffect(
-                runCall({
-                  input,
-                  toolCallId,
-                  modelStepKey: messages.length,
-                })
-              ),
-          }),
+    validateInput: inputValidationOf(definition.inputSchema),
   };
 };

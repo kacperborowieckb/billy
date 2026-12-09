@@ -1,6 +1,5 @@
 import { Effect, Layer, Schema } from "effect";
 
-import { fixedTurnTrust } from "../approval/turn-trust.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { ReviewFailed } from "./review-failed.ts";
 import { ReviewRequestSchema } from "./review-request.ts";
@@ -52,8 +51,6 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
           ...(eventId === undefined ? {} : { eventId }),
           system: instructions,
           messages: [{ role: "user", content: encodeRequest(request) }],
-          trust: fixedTurnTrust("untrusted"),
-          approvalMode: "Unavailable",
           stepLimit: 1,
         })
         .pipe(

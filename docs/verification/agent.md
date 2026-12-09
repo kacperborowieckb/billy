@@ -148,6 +148,7 @@ The planned Workflow binding of the Background Job is the first Workflow binding
 
 Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 
+- Tool Host ([#770](https://github.com/kacperborowieckb/billy/issues/770), catalog entry `tool-host`): `test/tool-host-rpc.test.ts` runs the same scripted Turn in process and with its tools reached by RPC (`ToolPlacement`), and compares the tool definitions and prompts that the model got, the Trace, the Notes, and the cards. It covers an undoable change, an input that does not decode, a call that waits, Script Intents, an `untrusted` MCP read, and an outcome tool. `test/tool-host-caller.test.ts` runs the model step loop outside the Personal Agent, and shows that a caller cannot run a call that the gate did not allow or lose the `untrusted` result of a step.
 - No call twice (highest risk): crash a Workflow step after a gated call and before the checkpoint, then retry it. The call ran once or is `unconfirmed`.
 - No call without a tap (highest risk): a job with the Trust Level `owner` has a Grant that covers the call in a chat Turn. The call waits for a tap.
 - Engine: the Cloudflare Workers pool with the Workflow test helpers. Start and the checkpoint of each Job Turn. The evidence is the job row and the Workflow instance state.

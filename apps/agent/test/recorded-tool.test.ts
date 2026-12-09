@@ -3,7 +3,7 @@ import { Effect, Option, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
-import { runToolEffect, ToolFailed } from "../src/model-gateway/agent-tool.ts";
+import { ToolFailed } from "../src/model-gateway/agent-tool.ts";
 import type { AgentTool } from "../src/model-gateway/agent-tool.ts";
 import {
   captureNoteTool,
@@ -22,6 +22,7 @@ import { changing } from "../src/receipt/tool-change.ts";
 import { Redactor, redactedMark } from "../src/tracing/redactor.ts";
 import { resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
+import { ungatedSdkToolOf } from "./tool-hosts.ts";
 
 const eventId = "event-1";
 const failureMessage = "The word was not kept. Tell the Owner.";
@@ -37,16 +38,14 @@ const call = (
   { input, toolCallId }: { input: unknown; toolCallId: string }
 ) =>
   Effect.tryPromise({
-    try: () =>
-      Promise.resolve(
-        tool
-          .toAiSdkTool(runToolEffect(Effect.runPromise), (run) =>
-            tool.runAllowed({ _tag: "Run" }, run, {
-              ranWithoutTap: undefined,
-            })
-          )
-          .execute?.(input, { toolCallId, messages: [], context: {} })
-      ),
+    try: async () => {
+      const sdkTool = await ungatedSdkToolOf("keep_word", tool);
+      return await sdkTool?.execute?.(input, {
+        toolCallId,
+        messages: [],
+        context: {},
+      });
+    },
     catch: (error) =>
       error instanceof Error ? error : new Error(String(error)),
   });

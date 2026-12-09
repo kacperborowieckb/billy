@@ -24,8 +24,7 @@ import type {
 } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { ValueSource } from "../approval/value-source.ts";
-import { toolNamed } from "./agent-tool.ts";
-import type { AgentTool, AgentTools, ToolInputGate } from "./agent-tool.ts";
+import type { AgentTool, ToolInputGate } from "./agent-tool.ts";
 import type { DeniedRun } from "./denied-run.ts";
 import type { UntappedRun } from "./untapped-run.ts";
 import { observedValueSourceOf } from "./value-source-log.ts";
@@ -292,18 +291,3 @@ export const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf(
     grantOutcome.askReason
   );
 });
-
-const anyBlockedInput = "{}";
-
-export const blockedCallReachingTheGate =
-  (tools: AgentTools) =>
-  <Call extends { readonly toolName: string; readonly input: string }>({
-    toolCall,
-  }: {
-    readonly toolCall: Call;
-  }): Promise<Call | null> =>
-    Promise.resolve(
-      toolNamed(tools, toolCall.toolName)?.callClass === "Blocked"
-        ? { ...toolCall, input: anyBlockedInput }
-        : null
-    );

@@ -631,12 +631,13 @@
         "The Usage ledger sums the recorded cost of one Model Task since an instant, and counts a row with no cost from its tokens.",
         "The daily cost Budget of Scheduled Tasks reads that sum.",
         "The Model Task proactive has its own Usage rows.",
-        "It gives the gate of the approval primitive to the native toolApproval option of the AI SDK ToolLoopAgent, with the current Trust Level of the Turn from the Turn trust of the Model Request and whether the Turn can ask the Owner for Approval (asksOwnerForApproval).",
+        "A Model Request carries at most one Tool Host (toolHost, catalog entry tool-host), and the Gateway gives its gate status to the native toolApproval option of the AI SDK ToolLoopAgent.",
+        "The Turn gate of the Tool Host holds the current Trust Level of the Turn and whether the Turn can ask the Owner for Approval (approvalMode).",
         "Each AI SDK tool reads the same gate when it runs, so a RunFollowUp decision stores the follow-up with the input that code writes.",
-        "It gives the tool results of each model step to that Turn trust when the step ends, before the next step starts (decision 0029).",
-        "A Model Request can carry a call review (callReview): for an AskReviewer decision the toolApproval function waits for its verdict, and without one the verdict is ask.",
+        "The Gateway ends each model step on the Tool Host, which gives the tool results of the step to the Turn trust before the next step starts (decision 0029).",
+        "A Turn gate can carry a call review (callReview): for an AskReviewer decision the toolApproval function waits for its verdict, and without one the verdict is ask.",
         "It can also carry ranWithoutTap: after a tool of the run finished with success, the gate gives it the tool, the call id, the input, the call class, and the path that let the call run with no tap (call_class, bounded_read, undoable_change, auto_review, follow_up, or owner_words).",
-        "When the call review stops the Turn, the loop makes no more model step.",
+        "When the call review stops the Turn, the end of the step says so and the loop makes no more model step.",
         "A denied call never runs, and the model gets the reason as the tool result; the step records it as a failed tool call.",
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
@@ -799,17 +800,14 @@
       "id": "call-runner",
       "purpose": [
         "The Call Runner is the one module that runs a gated call (decision 0107); no other code path runs one.",
-        "For each Turn the Model Gateway makes one Call Runner from the tool set, the Turn gate, and the review of the Turn: the AI SDK toolApproval asks decisionOf for the settled decision, and the execute of each tool asks runDecided to run the decided call (adapters in ai-sdk-calls).",
+        "The in-process Tool Host of a Turn makes one Call Runner from the tool set, the Turn gate, and the review of the Turn: its gate status comes from decisionOf, and its run of a model call goes to runDecided.",
         "The call after an Approval tap and the undo after an Undo tap run through runTappedCall on the approved path, with no new decision.",
         "run takes a typed call from outside the AI SDK: it decodes the input, applies the chosen input, settles the decision, and runs the call, with the outcome Ran, WaitsForOwner with its Pending Approval id, or Refused; a tool outside the tool set of the Turn is refused.",
         "A call that waits gets its card from the card maker of the Turn (askOwner of the Turn gate, ownerAskingOf), the same function that makes the card of a model call; with no card maker run refuses it.",
         "Each tool that it runs gets nestedCalls (run, readResult) for typed calls of the same Turn; Script Intents use it.",
         "A test caller shows that run gives the same outcome, tool effect, and observer reports as the same model call."
       ],
-      "roots": [
-        "apps/agent/src/model-gateway/call-runner.ts",
-        "apps/agent/src/model-gateway/ai-sdk-calls.ts"
-      ],
+      "roots": ["apps/agent/src/model-gateway/call-runner.ts"],
       "docs": [
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/approvals-and-trust.md",
@@ -1330,6 +1328,30 @@
         "docs/decisions/0090-owner-cost-limit.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0108-background-job.md",
+        "docs/areas/background-jobs.md"
+      ]
+    },
+    {
+      "id": "tool-host",
+      "purpose": [
+        "The seam between the model step loop and the place where tools run: the Model Gateway reaches tools only through a ToolHost (declarations, input decode, chosen input, gate status, run, end of step), and every value is plain data.",
+        "inProcessToolHost serves it from a tool set and a Turn gate over the Call Runner, and gives the results of each step to the Turn trust at the end of the step; chat Turns use it.",
+        "toolHostTargetOf serves a ToolHost as an RpcTarget from the Personal Agent, and remoteToolHost is the ToolHost of a caller outside it, so the tools, the gate, and the Owner data stay in the Personal Agent.",
+        "A ToolHost behind RPC has the guard of remote-caller-guard: it reads finished results into the Turn trust before each gate status, and it runs a call once, only after the status not-applicable for the same call id, tool, and input.",
+        "aiSdkToolsOf and its sibling adapters in ai-sdk-calls turn a ToolHost into the AI SDK tools, toolApproval, input choice, and repair of one ToolLoopAgent.",
+        "The ToolPlacement reference puts the Tool Host of each chat Turn somewhere else; tests use it to run Turns over RPC."
+      ],
+      "roots": [
+        "apps/agent/src/model-gateway/tool-host.ts",
+        "apps/agent/src/model-gateway/in-process-tool-host.ts",
+        "apps/agent/src/model-gateway/tool-host-rpc.ts",
+        "apps/agent/src/model-gateway/remote-caller-guard.ts",
+        "apps/agent/src/model-gateway/ai-sdk-calls.ts"
+      ],
+      "docs": [
+        "docs/decisions/0107-code-mode-and-read-only-compute.md",
+        "docs/decisions/0108-background-job.md",
+        "docs/areas/approvals-and-trust.md",
         "docs/areas/background-jobs.md"
       ]
     }

@@ -6,15 +6,15 @@ import { noDecidingValues } from "../../src/approval/deciding-values.ts";
 import { reviewStoppedReason } from "../../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../../src/approval/turn-trust.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
-import {
-  agentTool,
-  runToolEffect,
-} from "../../src/model-gateway/agent-tool.ts";
+import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import {
   aiSdkToolsOf,
-  approvalStatusOf,
+  toolApprovalOf,
 } from "../../src/model-gateway/ai-sdk-calls.ts";
-import { callRunnerOf } from "../../src/model-gateway/call-runner.ts";
+import {
+  inProcessToolHost,
+  toolDeclarationsOf,
+} from "../../src/model-gateway/in-process-tool-host.ts";
 import { alwaysAskReview } from "../../src/model-gateway/tool-approval.ts";
 import type { TurnGate } from "../../src/model-gateway/tool-approval.ts";
 import { OwnerIdSchema } from "../../src/owner-id.ts";
@@ -71,8 +71,8 @@ describe("the denied call data point", () => {
       approvalMode: "AskOwner",
       deniedCall,
     };
-    const status = approvalStatusOf(
-      callRunnerOf({
+    const status = toolApprovalOf(
+      inProcessToolHost({
         tools: { blocked_tool: blockedTool },
         turnGate,
       }),
@@ -126,8 +126,8 @@ describe("the denied call data point", () => {
     const stoppedReview = { ...alwaysAskReview, stopsTurn: () => true };
     const tools = { change_tool: changeTool };
     const { change_tool: guarded } = aiSdkToolsOf(
-      tools,
-      callRunnerOf({
+      await Effect.runPromise(toolDeclarationsOf(tools)),
+      inProcessToolHost({
         tools,
         turnGate: {
           trust: fixedTurnTrust("owner"),
@@ -137,7 +137,7 @@ describe("the denied call data point", () => {
             Effect.sync(() => observed.push(run)),
         },
       }),
-      runToolEffect(Effect.runPromise)
+      Effect.runPromise
     );
 
     await expect(

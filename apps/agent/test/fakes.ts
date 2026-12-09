@@ -911,7 +911,14 @@ export const fakeExtractorModel = new MockLanguageModelV4({
     }),
 });
 
+export const fakeToolPlacement = {
+  overRpc: false,
+  rpcCalls: [] as string[],
+};
+
 export const resetFakes = () => {
+  fakeToolPlacement.overRpc = false;
+  fakeToolPlacement.rpcCalls.length = 0;
   Object.assign(fakeExtraction, { text: "", finishReason: "stop" });
   fakeExtractorModel.doGenerateCalls.length = 0;
   Object.assign(fakeTranscription, { text: "", fails: false, calls: 0 });

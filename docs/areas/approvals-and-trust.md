@@ -59,7 +59,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 - A tool result that holds the opening Untrusted Content marker makes the Turn `untrusted` for the rest of the Turn. This holds for every Turn kind.
 - Code adds the marker only from the stored Trust Level of the data. Every tool that returns outside text adds it. So the rule covers each tool, also a later one, with no list of tool names. Two known exceptions return free text with no marker: the text of a Reminder and the Open Loop kinds of `mute_proactive_message` (see [Known limits](#known-limits)).
 - A marker that the Owner types into an own Note makes the Turn `untrusted`. This asks for more Approval, never less.
-- The Model Gateway reads the results of a model step when the step ends, before the next step. The AI SDK decides all calls of a step before it runs them. So a call in the same step as the first untrusted result has the Trust Level from before that step.
+- The Tool Host reads the results of a model step when the step ends, before the next step. The AI SDK decides all calls of a step before it runs them. So a call in the same step as the first untrusted result has the Trust Level from before that step.
 - A Turn never goes back to `owner`.
 - After a reset or a Restart, the recorded tool results come back from Turn progress. When one of them holds the marker, the Turn starts `untrusted`.
 - The Trace records the change in `trustLevelChange`: the new level and the id and name of the tool call whose result changed it. A Turn that starts `untrusted` records no change.
@@ -189,11 +189,22 @@ Code says where one deciding value of a call came from: `OwnerWords` or `Outside
 
 The Call Runner (`apps/agent/src/model-gateway/call-runner.ts`, [0107](../decisions/0107-code-mode-and-read-only-compute.md)) is the one module that runs a gated call. No other code path runs one.
 
-- **Model calls.** For each Turn, the Model Gateway makes one Call Runner from the tool set, the Turn gate, and the review of the Turn. The `toolApproval` option of the AI SDK asks it for the settled decision (`decisionOf`), and the `execute` of each tool asks it to run the decided call (`runDecided`). The AI SDK keeps only the adapters (`ai-sdk-calls.ts`).
+- **Model calls.** The in-process Tool Host of a Turn makes one Call Runner from the tool set, the Turn gate, and the review of the Turn. The `toolApproval` option of the AI SDK asks the [Tool Host](#the-tool-host) for the gate status, which comes from the settled decision (`decisionOf`), and the `execute` of each tool asks the Tool Host to run the call, which the Call Runner runs (`runDecided`). The AI SDK keeps only the adapters (`ai-sdk-calls.ts`).
 - **Tapped calls.** The call after an Approval tap and the undo after an Undo tap run through `runTappedCall`. The call is not decided again: it runs on the approved path, with all its checks (frozen input, blocked class, fingerprint).
 - **Typed calls.** `run` takes a typed call that does not come from the AI SDK: it decodes the input with the input schema of the tool, applies the chosen input of the tool, settles the decision, and runs the call. Its outcome is `Ran` with the output, `WaitsForOwner` with the Pending Approval id, or `Refused` with the reason. A call for a tool outside the tool set of the Turn is refused. It gives the same decision, the same observers, and the same run as the same call of the model. Script Intents use it ([Code mode](code-mode.md#intents)).
 - **Cards.** Each Turn has one card maker (`ownerAskingOf` in `approval-step.ts`), given to the Turn gate as `askOwner`. A model call that waits gets its card from it after the model step, and a typed call that waits gets its card from it inside `run`; both cards go to the same draft list of the Turn and follow the same rules (proposal limit, a Turn that cannot ask). With no card maker, `run` refuses a call that needs the Owner, so a typed call never waits with no card.
 - **Calls of a tool.** The Call Runner gives each tool that it runs its `nestedCalls`: `run` for typed calls of the same Turn, and `readResult` to give a result to the Turn trust before the model step ends. Only `run_script` uses it.
+
+### The Tool Host
+
+The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between the model step loop and the place where tools run. The Model Gateway holds no tool code, Turn gate, or Turn trust.
+
+- **Interface.** The declarations (name, description, input JSON schema, and if the tool runs, ends the loop, or is `blocked`), the input decode, the chosen input, the gate status of a call, the run of a call, and the end of a step. Each value is plain data, so the interface can cross RPC.
+- **In process.** `inProcessToolHost` makes it from the tool set and the Turn gate. It keeps the results of the calls that it ran and gives them to the Turn trust at the end of the step. A call that still runs then is read at a later end of a step. Every chat Turn uses it.
+- **Personal Agent RPC.** `toolHostTargetOf` makes an `RpcTarget` over a Tool Host inside the Personal Agent, and `remoteToolHost` is the Tool Host of the caller outside. The tools, the gate, the Call Runner, and the Owner data stay in the Personal Agent. A result crosses as the JSON that code stores. The model, the prompt, and the step loop run at the caller, which also records Usage.
+- **Guard for the caller.** The Personal Agent side does not trust the order of the caller (`remote-caller-guard.ts`). Before each gate status it reads the finished results into the Turn trust, also when the caller skipped the end of a step. It runs a call only once, and only after the gate status `not-applicable` for the same call id, tool, and input. So a call that waits for the Owner or that the gate did not decide does not run.
+- **Failures.** A tool failure crosses as data, so the model gets the same error text. On a broken connection, the run, the input decode, and the chosen input of a call give the model an error for that call. The gate status and the end of a step fail the model call. The declarations fail the request before a model call.
+- No production path uses the RPC side yet. The chat Turns can be placed behind it (`ToolPlacement`), which the tests do to compare the two sides.
 
 ### The AI SDK and the gate
 

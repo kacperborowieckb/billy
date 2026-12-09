@@ -1,4 +1,4 @@
-import { asSchema, jsonSchema, tool } from "ai";
+import { asSchema } from "ai";
 import type { FlexibleSchema } from "ai";
 import { Effect, Option } from "effect";
 
@@ -6,7 +6,12 @@ import { callClassified } from "../approval/call-class.ts";
 import { storingNoStandingInstruction } from "../approval/standing-instruction.ts";
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
-import { noExpectedFingerprint, noGrant, ToolFailed } from "./agent-tool.ts";
+import {
+  inputValidationOf,
+  noExpectedFingerprint,
+  noGrant,
+  ToolFailed,
+} from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
 import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
@@ -54,10 +59,6 @@ export const outcomeTool = <Input>(
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   runAllowed: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
-  toAiSdkTool: () =>
-    tool<Input, unknown, Record<string, unknown>>({
-      description: definition.description,
-      inputSchema: definition.inputSchema,
-      outputSchema: jsonSchema<unknown>({}),
-    }),
+  validateInput: inputValidationOf(definition.inputSchema),
+  endsModelLoop: true,
 });

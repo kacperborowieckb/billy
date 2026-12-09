@@ -11,7 +11,7 @@ import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { approvalUnavailableRefusal } from "../src/approval/draft-approval.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
-import { agentTool, runToolEffect } from "../src/model-gateway/agent-tool.ts";
+import { agentTool } from "../src/model-gateway/agent-tool.ts";
 import {
   aiGatewayHeaders,
   aiGatewayModelProvider,
@@ -22,6 +22,7 @@ import {
   toolNotInTurnReason,
 } from "../src/model-gateway/call-runner.ts";
 import type { CallOutcome } from "../src/model-gateway/call-runner.ts";
+import { inProcessToolHost } from "../src/model-gateway/in-process-tool-host.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ResolvedRoute } from "../src/model-gateway/model-provider.ts";
@@ -35,6 +36,7 @@ import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakePrices, resetFakes, scriptModel } from "./fakes.ts";
+import { ownerTurnHost, ungatedSdkToolOf } from "./tool-hosts.ts";
 
 const chatCompletion = {
   id: "chatcmpl-1",
@@ -387,8 +389,6 @@ describe("Model Gateway transport", () => {
               task: "compaction",
               system: "Summarize.",
               messages: [{ role: "user", content: "Hi" }],
-              trust: fixedTurnTrust("owner"),
-              approvalMode: "Unavailable",
               stepLimit: 1,
               maxOutputTokens: 8000,
             })
@@ -467,8 +467,6 @@ describe("Model Gateway transport", () => {
               task: "reply",
               system: "Be brief.",
               messages: [{ role: "user", content: "Hi" }],
-              trust: fixedTurnTrust("owner"),
-              approvalMode: "AskOwner",
               stepLimit: 1,
             })
           ),
@@ -519,8 +517,6 @@ describe("Model Gateway transport", () => {
               task: "reply",
               system: "Be brief.",
               messages: [{ role: "user", content: "Hi" }],
-              trust: fixedTurnTrust("owner"),
-              approvalMode: "AskOwner",
               stepLimit: 1,
             })
           ),
@@ -575,8 +571,6 @@ describe("Model Gateway transport", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Hi" }],
-            trust: fixedTurnTrust("owner"),
-            approvalMode: "AskOwner",
             stepLimit: 4,
           })
         ),
@@ -693,9 +687,7 @@ describe("The gate in the Model Gateway", () => {
               task: "reply",
               system: "Be brief.",
               messages: [{ role: "user", content: "Keep secret" }],
-              tools: { keep_word: tool },
-              trust: fixedTurnTrust("owner"),
-              approvalMode: "AskOwner",
+              toolHost: ownerTurnHost({ keep_word: tool }),
               stepLimit: 4,
             })
           ),
@@ -762,9 +754,9 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep secret" }],
-            tools: { keep_word: keepWordTool(kept, "Blocked") },
-            trust: fixedTurnTrust("owner"),
-            approvalMode: "AskOwner",
+            toolHost: ownerTurnHost({
+              keep_word: keepWordTool(kept, "Blocked"),
+            }),
             stepLimit: 4,
           })
         ),
@@ -813,8 +805,6 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Hi" }],
-            trust: fixedTurnTrust("owner"),
-            approvalMode: "AskOwner",
             stepLimit: 1,
           })
         ),
@@ -828,13 +818,8 @@ describe("The gate in the Model Gateway", () => {
   it("never runs the work of a blocked tool, even when execute is called without the gate", async () => {
     const kept: string[] = [];
     const blocked = keepWordTool(kept, "Blocked");
-    const { execute } = blocked.toAiSdkTool(
-      runToolEffect(Effect.runPromise),
-      (call) =>
-        blocked.runAllowed({ _tag: "Run" }, call, {
-          ranWithoutTap: undefined,
-        })
-    );
+    const sdkTool = await ungatedSdkToolOf("keep_word", blocked);
+    const execute = sdkTool?.execute;
 
     await expect(
       Promise.resolve(
@@ -862,9 +847,9 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep milk" }],
-            tools: { keep_word: keepWordTool(kept, "Lasting") },
-            trust: fixedTurnTrust("owner"),
-            approvalMode: "AskOwner",
+            toolHost: ownerTurnHost({
+              keep_word: keepWordTool(kept, "Lasting"),
+            }),
             stepLimit: 4,
           })
         ),
@@ -890,9 +875,13 @@ describe("The gate in the Model Gateway", () => {
             task: "reply",
             system: "Be brief.",
             messages: [{ role: "user", content: "Keep milk" }],
-            tools: { keep_word: keepWordTool(kept, "Lasting") },
-            trust: fixedTurnTrust("untrusted"),
-            approvalMode: "AskOwner",
+            toolHost: inProcessToolHost({
+              tools: { keep_word: keepWordTool(kept, "Lasting") },
+              turnGate: {
+                trust: fixedTurnTrust("untrusted"),
+                approvalMode: "AskOwner",
+              },
+            }),
             stepLimit: 4,
           })
         ),
@@ -985,8 +974,10 @@ describe("The Call Runner", () => {
               task: "reply",
               system: "Be brief.",
               messages: [{ role: "user", content: "Keep milk" }],
-              tools: { keep_word: keepWordTool(model.kept, callClass) },
-              ...model.turnGate,
+              toolHost: inProcessToolHost({
+                tools: { keep_word: keepWordTool(model.kept, callClass) },
+                turnGate: model.turnGate,
+              }),
               stepLimit: 4,
             })
           ),
