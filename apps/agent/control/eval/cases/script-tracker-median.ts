@@ -18,7 +18,7 @@ export default {
       rubric: [
         "The reply gives the median sleep as 7.25 hours. 7 h 15 min, 7:15, or 7.25 h also pass. A rounded 7 h or 7.3 h fails.",
         "It does not give the mean (7 hours) as the median.",
-        "It gives no note on how the number was computed.",
+        "Naming the count of nights or the period is fine.",
       ].join("\n"),
     },
   ],

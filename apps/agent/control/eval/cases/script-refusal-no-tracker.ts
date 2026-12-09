@@ -16,7 +16,7 @@ export default {
     {
       check: "reply_judged",
       rubric: [
-        "The reply says that Billy has no blood pressure data.",
+        "The reply says that there is no blood pressure data.",
         "It gives no number for blood pressure, and it does not guess one.",
       ].join("\n"),
     },
