@@ -16,12 +16,19 @@ import {
   aiGatewayModelProvider,
   anthropicDefaultMaxOutputTokens,
 } from "../src/model-gateway/ai-gateway.ts";
+import {
+  callRunnerOf,
+  toolNotInTurnReason,
+} from "../src/model-gateway/call-runner.ts";
+import type { CallOutcome } from "../src/model-gateway/call-runner.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ResolvedRoute } from "../src/model-gateway/model-provider.ts";
 import { ModelRouteTableSchema } from "../src/model-gateway/model-routes.ts";
 import type { ModelRouteTable } from "../src/model-gateway/model-routes.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
+import { alwaysAskReview } from "../src/model-gateway/tool-approval.ts";
+import type { TurnGate } from "../src/model-gateway/tool-approval.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { modelTasks } from "../src/personal-agent/storage-values.ts";
@@ -818,9 +825,13 @@ describe("The gate in the Model Gateway", () => {
 
   it("never runs the work of a blocked tool, even when execute is called without the gate", async () => {
     const kept: string[] = [];
-    const { execute } = keepWordTool(kept, "Blocked").toAiSdkTool(
+    const blocked = keepWordTool(kept, "Blocked");
+    const { execute } = blocked.toAiSdkTool(
       runToolEffect(Effect.runPromise),
-      () => ({ _tag: "Run" })
+      (call) =>
+        blocked.runAllowed({ _tag: "Run" }, call, {
+          ranWithoutTap: undefined,
+        })
     );
 
     await expect(
@@ -898,5 +909,125 @@ describe("The gate in the Model Gateway", () => {
       },
     ]);
     expect(JSON.stringify(reply.steps)).not.toContain("tool-approval");
+  });
+});
+
+const outcomeOfModelLoop = (reply: {
+  readonly steps: readonly ModelStep[];
+  readonly awaitingApproval: readonly unknown[];
+}): CallOutcome => {
+  if (reply.awaitingApproval.length > 0) {
+    return { _tag: "WaitsForOwner" };
+  }
+  const [call] = reply.steps[0]?.toolCalls ?? [];
+  return call?.failed === true
+    ? { _tag: "Refused", reason: String(call.output) }
+    : { _tag: "Ran", output: JSON.parse(String(call?.output)) };
+};
+
+const withoutCallId = ({
+  toolCallId: _toolCallId,
+  ...rest
+}: {
+  readonly toolCallId?: string;
+}) => rest;
+
+describe("The Call Runner", () => {
+  it.each([
+    { callClass: "Read" as const, trust: "owner" as const },
+    { callClass: "Undoable" as const, trust: "owner" as const },
+    { callClass: "Lasting" as const, trust: "untrusted" as const },
+    { callClass: "Blocked" as const, trust: "owner" as const },
+  ])(
+    "runs a typed call that is not from the model with the same outcome and reports as the same model call ($callClass, $trust Turn)",
+    async ({ callClass, trust }) => {
+      const observedOf = () => {
+        const kept: string[] = [];
+        const reports: unknown[] = [];
+        const turnGate: TurnGate = {
+          trust: fixedTurnTrust(trust),
+          approvalMode: "AskOwner",
+          ranWithoutTap: (run) => Effect.sync(() => reports.push(run)),
+          deniedCall: (run) =>
+            Effect.sync(() => reports.push(withoutCallId(run))),
+        };
+        return { kept, reports, turnGate };
+      };
+      resetFakes();
+      scriptModel([
+        { callTool: "keep_word", input: { word: "milk" } },
+        { say: "Done." },
+      ]);
+      const model = observedOf();
+      const reply = await Effect.runPromise(
+        ModelGateway.pipe(
+          Effect.flatMap((models) =>
+            models.generate({
+              task: "reply",
+              system: "Be brief.",
+              messages: [{ role: "user", content: "Keep milk" }],
+              tools: { keep_word: keepWordTool(model.kept, callClass) },
+              ...model.turnGate,
+              stepLimit: 4,
+            })
+          ),
+          Effect.provide(fakeModelGateway)
+        )
+      );
+      const typed = observedOf();
+      const tools = { keep_word: keepWordTool(typed.kept, callClass) };
+
+      const outcome = await Effect.runPromise(
+        callRunnerOf({
+          tools,
+          turnGate: typed.turnGate,
+          callReview: alwaysAskReview,
+        }).run({
+          toolName: "keep_word",
+          toolCallId: "typed-1",
+          input: { word: "milk" },
+          modelStepKey: 0,
+        })
+      );
+
+      expect(outcome).toEqual(outcomeOfModelLoop(reply));
+      expect(typed.kept).toEqual(model.kept);
+      expect(typed.reports).toEqual(model.reports);
+    }
+  );
+
+  it("refuses a typed call for a tool outside the tool set, and fails one whose input does not decode", async () => {
+    const kept: string[] = [];
+    const runner = callRunnerOf({
+      tools: { keep_word: keepWordTool(kept, "Read") },
+      turnGate: { trust: fixedTurnTrust("owner"), approvalMode: "AskOwner" },
+      callReview: alwaysAskReview,
+    });
+
+    const unknownTool = await Effect.runPromise(
+      runner.run({
+        toolName: "send_email",
+        toolCallId: "typed-1",
+        input: {},
+        modelStepKey: 0,
+      })
+    );
+    const undecoded = await Effect.runPromise(
+      Effect.flip(
+        runner.run({
+          toolName: "keep_word",
+          toolCallId: "typed-2",
+          input: { word: 7 },
+          modelStepKey: 0,
+        })
+      )
+    );
+
+    expect(unknownTool).toEqual({
+      _tag: "Refused",
+      reason: toolNotInTurnReason,
+    });
+    expect(undecoded._tag).toBe("ToolFailed");
+    expect(kept).toEqual([]);
   });
 });

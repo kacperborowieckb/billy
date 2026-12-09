@@ -9,6 +9,7 @@ import { Channel } from "../channels/channel.ts";
 import { grantIdOfOfferId, sendIdOfOfferId } from "../channels/undo-offer.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
+import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
@@ -106,34 +107,33 @@ const runUndo = Effect.fnUntraced(function* runUndo(
   if (tool === undefined) {
     return yield* Effect.die(new Error("The undo tool is not registered"));
   }
-  return yield* tool
-    .executeApproved(
-      { itemId: receiptItemId },
-      {
-        toolCallId: undoPressCallId,
-        expectedFingerprint: undefined,
-        ownerSummary: undefined,
-        questionTurn: { turnEventId: eventId, trustLevel: "owner" },
-        serverAnswer: undefined,
-      }
+  return yield* runTappedCall({
+    tool,
+    frozenInput: { itemId: receiptItemId },
+    approved: {
+      toolCallId: undoPressCallId,
+      expectedFingerprint: undefined,
+      ownerSummary: undefined,
+      questionTurn: { turnEventId: eventId, trustLevel: "owner" },
+      serverAnswer: undefined,
+    },
+  }).pipe(
+    Effect.map((output) => ({
+      notice: undonePressNotice,
+      receipt: receiptOf({
+        tools: turnTools,
+        steps: undoStepsOf(receiptItemId, output),
+        scope: everyChange,
+        maxItems: behavior.maxReceiptItems,
+      }),
+    })),
+    Effect.catchTag("ToolFailed", ({ message }) =>
+      Effect.succeed({
+        notice: noticeOfFailure[message] ?? failedUndoPressNotice,
+        receipt: Option.none<Receipt>(),
+      })
     )
-    .pipe(
-      Effect.map((output) => ({
-        notice: undonePressNotice,
-        receipt: receiptOf({
-          tools: turnTools,
-          steps: undoStepsOf(receiptItemId, output),
-          scope: everyChange,
-          maxItems: behavior.maxReceiptItems,
-        }),
-      })),
-      Effect.catchTag("ToolFailed", ({ message }) =>
-        Effect.succeed({
-          notice: noticeOfFailure[message] ?? failedUndoPressNotice,
-          receipt: Option.none<Receipt>(),
-        })
-      )
-    );
+  );
 });
 
 const undoneRowOf = ({ items }: Receipt): ConversationRow => ({

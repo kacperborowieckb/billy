@@ -40,9 +40,11 @@ const call = (
     try: () =>
       Promise.resolve(
         tool
-          .toAiSdkTool(runToolEffect(Effect.runPromise), () => ({
-            _tag: "Run",
-          }))
+          .toAiSdkTool(runToolEffect(Effect.runPromise), (run) =>
+            tool.runAllowed({ _tag: "Run" }, run, {
+              ranWithoutTap: undefined,
+            })
+          )
           .execute?.(input, { toolCallId, messages: [], context: {} })
       ),
     catch: (error) =>

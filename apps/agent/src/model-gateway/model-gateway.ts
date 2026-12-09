@@ -6,7 +6,8 @@ import type { ApprovalMode } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { noTools, runToolEffect } from "./agent-tool.ts";
 import type { AgentTools, RunToolEffect } from "./agent-tool.ts";
-import type { DeniedRunObserver } from "./denied-run.ts";
+import { aiSdkToolsOf, approvalStatusOf } from "./ai-sdk-calls.ts";
+import { callRunnerOf } from "./call-runner.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
 import {
   ModelAttemptTimeout,
@@ -39,17 +40,13 @@ import { ModelUnavailable } from "./model-unavailable.ts";
 import { StepLimitReached } from "./step-limit-reached.ts";
 import {
   alwaysAskReview,
-  approvalStatusOf,
-  toolInputGateOf,
   blockedCallReachingTheGate,
 } from "./tool-approval.ts";
 import type {
   CallReview,
   DeniedCallObserver,
-  TurnGate,
   UntappedCallObserver,
 } from "./tool-approval.ts";
-import type { UntappedRunObserver } from "./untapped-run.ts";
 import { sumUsage, UsageLedger } from "./usage-ledger.ts";
 import type { Usage } from "./usage-ledger.ts";
 import type { ValueSourceLog } from "./value-source-log.ts";
@@ -83,38 +80,6 @@ export interface ModelReply {
   readonly textTokensApartFromReasoning: number | undefined;
 }
 
-const untappedRunObserverOf = (
-  toolName: string,
-  { ranWithoutTap }: TurnGate
-): UntappedRunObserver | undefined =>
-  ranWithoutTap === undefined
-    ? undefined
-    : (run) => ranWithoutTap({ ...run, toolName });
-
-const deniedRunObserverOf = (
-  toolName: string,
-  { deniedCall }: TurnGate
-): DeniedRunObserver | undefined =>
-  deniedCall === undefined
-    ? undefined
-    : (run) => deniedCall({ ...run, toolName });
-
-const aiSdkToolsOf = (
-  tools: AgentTools,
-  turnGate: TurnGate,
-  runTool: RunToolEffect
-) =>
-  Object.fromEntries(
-    Object.entries(tools).map(([name, agentTool]) => [
-      name,
-      agentTool.toAiSdkTool(runTool, toolInputGateOf(agentTool, turnGate), {
-        ranWithoutTap: untappedRunObserverOf(name, turnGate),
-        denied: deniedRunObserverOf(name, turnGate),
-        turnIsUntrusted: () => turnGate.trust.current() === "untrusted",
-      }),
-    ])
-  );
-
 const chosenInputsOf = (tools: AgentTools, runTool: RunToolEffect) =>
   Object.fromEntries(
     Object.entries(tools).flatMap(([name, { chosenInputOf }]) =>
@@ -145,20 +110,16 @@ const toolLoopAgentOf = (
   route: ResolvedRoute,
   request: ModelRequest,
   { runTool, callReview, runPromise, modelCalls }: AgentRun
-) =>
-  new ToolLoopAgent({
+) => {
+  const tools = request.tools ?? noTools;
+  const runner = callRunnerOf({ tools, turnGate: request, callReview });
+  return new ToolLoopAgent({
     model: retryingModelCalls(route.model, modelCalls),
     instructions: request.system,
-    tools: aiSdkToolsOf(request.tools ?? noTools, request, runTool),
-    toolApproval: approvalStatusOf(request.tools ?? noTools, request, {
-      callReview,
-      runPromise,
-    }),
-    repairToolCall: blockedCallReachingTheGate(request.tools ?? noTools),
-    experimental_refineToolInput: chosenInputsOf(
-      request.tools ?? noTools,
-      runTool
-    ),
+    tools: aiSdkToolsOf(tools, runner, runTool),
+    toolApproval: approvalStatusOf(runner, runPromise),
+    repairToolCall: blockedCallReachingTheGate(tools),
+    experimental_refineToolInput: chosenInputsOf(tools, runTool),
     stopWhen: [
       isStepCount(request.stepLimit),
       () => request.callReview?.stopsTurn() === true,
@@ -168,6 +129,7 @@ const toolLoopAgentOf = (
       ? {}
       : { maxOutputTokens: request.maxOutputTokens }),
   });
+};
 
 const turnLimited = <Value>(
   attempt: Effect.Effect<Value, ModelCallFailed>,

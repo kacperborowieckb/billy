@@ -185,6 +185,14 @@ Code says where one deciding value of a call came from: `OwnerWords` or `Outside
 - Case endings, short forms, typing errors, and paraphrases are `Outside`.
 - `apps/agent/test/unit/value-source-set.ts` is a fixed set of Polish and English cases. Fix a failing case in the match, never in the set, so that a run cannot make its own result pass.
 
+### The Call Runner
+
+The Call Runner (`apps/agent/src/model-gateway/call-runner.ts`, [0107](../decisions/0107-code-mode-and-read-only-compute.md)) is the one module that runs a gated call. No other code path runs one.
+
+- **Model calls.** For each Turn, the Model Gateway makes one Call Runner from the tool set, the Turn gate, and the review of the Turn. The `toolApproval` option of the AI SDK asks it for the settled decision (`decisionOf`), and the `execute` of each tool asks it to run the decided call (`runDecided`). The AI SDK keeps only the adapters (`ai-sdk-calls.ts`).
+- **Tapped calls.** The call after an Approval tap and the undo after an Undo tap run through `runTappedCall`. The call is not decided again: it runs on the approved path, with all its checks (frozen input, blocked class, fingerprint).
+- **Typed calls.** `run` takes a typed call that does not come from the AI SDK: it decodes the input with the input schema of the tool, applies the chosen input of the tool, settles the decision, and runs the call. Its outcome is `Ran` with the output, `WaitsForOwner`, or `Refused` with the reason. A call for a tool outside the tool set of the Turn is refused. It gives the same decision, the same observers, and the same run as the same call of the model. Script Intents use it ([#746](https://github.com/kacperborowieckb/billy/issues/746)); the card for a `WaitsForOwner` Intent comes with that ticket.
+
 ### The AI SDK and the gate
 
 - The gate is the native `toolApproval` option of the AI SDK `ToolLoopAgent`, so the SDK stops a call before `execute`.

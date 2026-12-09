@@ -24,6 +24,7 @@ import type {
   AnsweredServerQuestion,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
+import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { undoableCallsOfApproved } from "../receipt/receipt.ts";
@@ -229,8 +230,10 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     yield* couldNotStart("tool_gone");
     return failedRun(toolGoneReason);
   }
-  return yield* tool
-    .executeApproved(frozenInput, {
+  return yield* runTappedCall({
+    tool,
+    frozenInput,
+    approved: {
       toolCallId: callId,
       expectedFingerprint,
       ownerSummary,
@@ -239,33 +242,33 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
         trustLevel: approval.trustLevel,
       },
       serverAnswer,
-    })
-    .pipe(
-      Effect.tap((output) =>
-        listForUndo(
-          turnTools.value,
-          { turnEventId: approval.turnEventId, call },
-          output as JSONValue
-        )
-      ),
-      Effect.map(
-        (output): ApprovalRunOutcome =>
-          tool.approvedRunOutcomeOf?.(output) ?? {
-            result: "executed",
-            output,
-          }
-      ),
-      Effect.catchTag("ToolFailed", (failure) =>
-        Effect.succeed(failedOutcomeOf(failure, redactor.redact))
-      ),
-      Effect.catchCause((cause) =>
-        approvalPathLog({
-          pendingApprovalId: approval.pendingApprovalId,
-          step: "run_failed_unexpectedly",
-          toolName,
-          result: "failed",
-          reason: failureReasonOf(Cause.squash(cause)),
-        }).pipe(Effect.as(failedRun(unexpectedToolFailureMessage)))
+    },
+  }).pipe(
+    Effect.tap((output) =>
+      listForUndo(
+        turnTools.value,
+        { turnEventId: approval.turnEventId, call },
+        output as JSONValue
       )
-    );
+    ),
+    Effect.map(
+      (output): ApprovalRunOutcome =>
+        tool.approvedRunOutcomeOf?.(output) ?? {
+          result: "executed",
+          output,
+        }
+    ),
+    Effect.catchTag("ToolFailed", (failure) =>
+      Effect.succeed(failedOutcomeOf(failure, redactor.redact))
+    ),
+    Effect.catchCause((cause) =>
+      approvalPathLog({
+        pendingApprovalId: approval.pendingApprovalId,
+        step: "run_failed_unexpectedly",
+        toolName,
+        result: "failed",
+        reason: failureReasonOf(Cause.squash(cause)),
+      }).pipe(Effect.as(failedRun(unexpectedToolFailureMessage)))
+    )
+  );
 });

@@ -1,4 +1,3 @@
-import type { ToolApprovalStatus } from "ai";
 import { Effect, Option } from "effect";
 
 import { changesWithoutTap } from "../approval/call-class.ts";
@@ -125,20 +124,6 @@ export const toolInputGateOf =
     }
     return gateOf(tool, input, turnGate);
   };
-
-const approvalStatusOfDecision = (
-  decision: SettledGateDecision
-): ToolApprovalStatus => {
-  if (decision._tag === "Deny") {
-    return { type: "denied", reason: decision.reason };
-  }
-  if (decision._tag !== "AskOwner") {
-    return "not-applicable";
-  }
-  return decision.reviewerReason === undefined
-    ? "user-approval"
-    : { type: "user-approval", reason: decision.reviewerReason };
-};
 
 const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "Deny" &&
@@ -305,45 +290,6 @@ export const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf(
     grantOutcome.askReason
   );
 });
-
-interface Reviewing {
-  readonly callReview: CallReview;
-  readonly runPromise: <Output>(
-    effect: Effect.Effect<Output>
-  ) => Promise<Output>;
-}
-
-export const approvalStatusOf =
-  (
-    tools: AgentTools,
-    turnGate: TurnGate,
-    { callReview, runPromise }: Reviewing
-  ) =>
-  async ({
-    toolCall,
-  }: {
-    readonly toolCall: ReviewedCall;
-  }): Promise<ToolApprovalStatus> => {
-    const tool = toolNamed(tools, toolCall.toolName);
-    if (tool === undefined) {
-      return "not-applicable";
-    }
-    const decision = await runPromise(
-      settledDecisionOf({ tool, call: toolCall, turnGate, callReview })
-    );
-    if (decision._tag === "Deny" && turnGate.deniedCall !== undefined) {
-      await runPromise(
-        turnGate.deniedCall({
-          toolName: toolCall.toolName,
-          toolCallId: toolCall.toolCallId,
-          input: toolCall.input,
-          callClass: tool.callClassOf(toolCall.input),
-          code: decision.code,
-        })
-      );
-    }
-    return approvalStatusOfDecision(decision);
-  };
 
 const anyBlockedInput = "{}";
 
