@@ -46,3 +46,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0105: Auto-review has two jobs, each with its own answer Schema](0105-auto-review-has-two-jobs.md)
 - [0106: File is a Document kind for the photos, PDFs, and voice messages of the Owner](0106-file-intake.md)
 - [0107: Code mode: the model writes a Script, code runs it with no network, and one Call Runner gates every call](0107-code-mode-and-read-only-compute.md)
+- [0108: A Background Job is a Workflow of Job Turns, and each change that it proposes waits for the Owner](0108-background-job.md)

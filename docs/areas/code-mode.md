@@ -1,6 +1,6 @@
 # Code mode
 
-The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), and Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) updates it.
+The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), and Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) updates it. A later Job Turn of a [Background Job](background-jobs.md) can run Scripts too.
 
 ## Parts
 
