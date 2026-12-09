@@ -936,6 +936,7 @@ describe("The Call Runner", () => {
     { callClass: "Read" as const, trust: "owner" as const },
     { callClass: "Undoable" as const, trust: "owner" as const },
     { callClass: "Lasting" as const, trust: "untrusted" as const },
+    { callClass: "AlwaysAsk" as const, trust: "owner" as const },
     { callClass: "Blocked" as const, trust: "owner" as const },
   ])(
     "runs a typed call that is not from the model with the same outcome and reports as the same model call ($callClass, $trust Turn)",
