@@ -335,7 +335,8 @@
         "Its receive time is now, or the receivedAt of the request; only the Eval seed gives receivedAt.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
-        "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub."
+        "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
+        "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), and Files.deleteOfJob deletes the Files of one job."
       ],
       "roots": ["apps/agent/src/file"],
       "docs": [
@@ -1363,14 +1364,15 @@
         "start_background_job is a Read tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, and the File ids, and refuses a Burst with no words that the Owner wrote.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job and finishes the Job Turn.",
-        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set, now Recall and queries of the Notes, set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set: Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool limited to Read calls by readCallsOnly, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "Every call of a Job Turn that is not Read or Blocked waits for a tap (the Turn gate fact everyChangeWaitsForTap, so no Grant covers it, and a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
         "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections): the job row keeps them and never lowers them.",
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
-        "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again; forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, and messages."
+        "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again; forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, messages, and Files of each job."
       ],
       "roots": ["apps/agent/src/background-job"],
       "docs": [

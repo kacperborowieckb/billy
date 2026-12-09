@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  index,
   integer,
   primaryKey,
   sqliteTable,
@@ -25,15 +26,17 @@ export const files = sqliteTable(
     durationSeconds: integer("duration_seconds"),
     name: text("name").notNull(),
     sourceEventId: text("source_event_id").notNull().unique(),
-    channel: text("channel").$type<ChannelName>().notNull(),
+    channel: text("channel").$type<ChannelName>(),
     origin: text("origin", { enum: fileOrigins }).notNull(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     version: integer("version").notNull(),
     extractState: text("extract_state", { enum: extractStates }).notNull(),
     extract: text("extract"),
     createdAt: text("created_at").notNull(),
+    jobId: text("job_id"),
   },
   (table) => [
+    index("files_job").on(table.jobId),
     check("files_kind_check", valueIn(table.kind, fileKinds)),
     check("files_origin_check", valueIn(table.origin, fileOrigins)),
     check("files_trust_level_check", valueIn(table.trustLevel, trustLevels)),

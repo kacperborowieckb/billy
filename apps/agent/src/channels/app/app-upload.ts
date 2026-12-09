@@ -3,7 +3,7 @@ import type { UploadMetadata } from "@repo/contracts/upload";
 
 import type { OwnerMessage } from "../../event.ts";
 import { fileNameOf } from "../../file/file-name.ts";
-import type { FileKind } from "../../file/file.ts";
+import type { ReceivedFileKind } from "../../file/file.ts";
 import type { ReceivedFile } from "../../file/received-file.ts";
 import { appChannelName, appConversationId } from "./mobile-channel.ts";
 
@@ -16,7 +16,7 @@ const photoMediaTypes: ReadonlySet<string> = new Set([
 
 const pdfMediaType = "application/pdf";
 
-const kindOf = (mediaType: string): FileKind | undefined => {
+const kindOf = (mediaType: string): ReceivedFileKind | undefined => {
   if (photoMediaTypes.has(mediaType)) {
     return "photo";
   }
@@ -26,7 +26,7 @@ const kindOf = (mediaType: string): FileKind | undefined => {
   return mediaType.startsWith("audio/") ? "voice" : undefined;
 };
 
-const labelOf = (kind: FileKind, ownerRecorded: boolean) => {
+const labelOf = (kind: ReceivedFileKind, ownerRecorded: boolean) => {
   if (kind === "voice") {
     return ownerRecorded ? "Voice message" : "Audio file";
   }

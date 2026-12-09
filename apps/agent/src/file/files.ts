@@ -1,4 +1,4 @@
-import { and, desc, eq, getColumns, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, getColumns, gte, inArray, lt, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
@@ -7,13 +7,18 @@ import { ftsMatchesOf } from "../notes/notes-fts.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { FileObjects } from "./file-objects.ts";
-import { files, fileTextReads } from "./file-schema.ts";
+import { fileRecordCopies, files, fileTextReads } from "./file-schema.ts";
 import { firstFileVersion } from "./file.ts";
-import type { ExtractState, FileKind, FileOrigin } from "./file.ts";
+import type {
+  ExtractState,
+  FileKind,
+  FileOrigin,
+  ReceivedFileKind,
+} from "./file.ts";
 import { bestFileMatchFirst, fileMatchesQuery, filesFts } from "./files-fts.ts";
 
 export interface KeepFileRequest {
-  readonly kind: FileKind;
+  readonly kind: ReceivedFileKind;
   readonly mediaType: string;
   readonly name: string;
   readonly bytes: Uint8Array;
@@ -21,10 +26,20 @@ export interface KeepFileRequest {
   readonly durationSeconds?: number | undefined;
   readonly sourceEventId: string;
   readonly channel: ChannelName;
-  readonly origin: FileOrigin;
+  readonly origin: Exclude<FileOrigin, "background_job">;
   readonly trustLevel: TrustLevel;
   readonly receivedAt?: DateTime.Utc | undefined;
 }
+
+export interface JobTextFile {
+  readonly jobId: string;
+  readonly sourceEventId: string;
+  readonly name: string;
+  readonly text: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export const jobTextMediaType = "text/markdown";
 
 export type FileExtract =
   | { readonly state: "done"; readonly text: string }
@@ -98,6 +113,57 @@ const makeFiles = (ownerId: OwnerId) =>
         yield* objects.deleteEveryVersion(row.fileId);
       }
       return row;
+    });
+
+    const keepJobText = Effect.fnUntraced(function* keepJobText({
+      jobId,
+      sourceEventId,
+      name,
+      text,
+      trustLevel,
+    }: JobTextFile) {
+      yield* database
+        .insert(files)
+        .values({
+          fileId: crypto.randomUUID(),
+          ownerId,
+          kind: "text",
+          mediaType: jobTextMediaType,
+          byteSize: new TextEncoder().encode(text).byteLength,
+          name,
+          sourceEventId,
+          channel: null,
+          origin: "background_job",
+          trustLevel,
+          version: firstFileVersion,
+          extractState: "done",
+          extract: text,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+          jobId,
+        })
+        .onConflictDoNothing({ target: files.sourceEventId });
+      const row = yield* rowOfSource(sourceEventId);
+      return (
+        row ?? (yield* Effect.die("The job File is neither written nor found"))
+      );
+    });
+
+    const deleteOfJob = Effect.fnUntraced(function* deleteOfJob(jobId: string) {
+      const made = yield* database
+        .select({ fileId: files.fileId })
+        .from(files)
+        .where(eq(files.jobId, jobId));
+      const fileIds = made.map(({ fileId }) => fileId);
+      if (fileIds.length === 0) {
+        return;
+      }
+      yield* database
+        .delete(fileTextReads)
+        .where(inArray(fileTextReads.fileId, fileIds));
+      yield* database
+        .delete(fileRecordCopies)
+        .where(inArray(fileRecordCopies.fileId, fileIds));
+      yield* database.delete(files).where(eq(files.jobId, jobId));
     });
 
     const recordExtract = (fileId: string, extract: FileExtract) =>
@@ -182,6 +248,8 @@ const makeFiles = (ownerId: OwnerId) =>
 
     return {
       keep,
+      keepJobText,
+      deleteOfJob,
       ofSourceEvent,
       bytesOf: objects.bytesOf,
       recordExtract,

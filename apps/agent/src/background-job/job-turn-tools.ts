@@ -1,9 +1,21 @@
 import { Effect, Schema } from "effect";
 
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { FileExtractor } from "../file/file-extractor.ts";
+import { fileToolsFor } from "../file/file-tools.ts";
+import {
+  readFilePagesTool,
+  readFilePagesToolName,
+} from "../file/read-file-pages-tool.ts";
+import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
+import { findMcpToolsTool } from "../mcp/find-mcp-tools-tool.ts";
+import {
+  callMcpToolToolName,
+  findMcpToolsToolName,
+} from "../mcp/mcp-tool-names.ts";
 import { effectInputSchema } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
+import type { Usage } from "../model-gateway/usage-ledger.ts";
 import {
   listLinkedNotesTool,
   listLinkedNotesToolName,
@@ -13,18 +25,25 @@ import {
   listOpenLoopsToolName,
 } from "../notes/list-open-loops-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import {
   searchNotesTool,
   searchNotesToolName,
 } from "../notes/search-notes-tool.ts";
+import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
+import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tools.ts";
+import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
 import { scheduleToolServicesOf } from "../personal-agent/schedule-tool-services-of.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import type { Schedules } from "../schedule/schedules.ts";
 import {
   setScheduleTool,
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { searchWebTool } from "../web-search/search-web-tool.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
+import { readCallsOnly } from "./read-calls-only.ts";
+import { saveJobFileTool, saveJobFileToolName } from "./save-job-file-tool.ts";
 
 export const keepWorkingToolName = "keep_working";
 
@@ -50,35 +69,96 @@ export const FinishJobInput = Schema.Struct({
   ),
 });
 
-export interface JobTurnToolServices extends Omit<
-  NoteToolServices,
-  "ownerTimeZone"
-> {
-  readonly preferences: OwnerPreferences["Service"];
-  readonly schedules: Schedules["Service"];
-  readonly behavior: BehaviorConfig;
+export type JobTurnToolServices = OwnerMessageToolServices & {
+  readonly extractor: FileExtractor["Service"];
+  readonly recordExtractUsage: (
+    eventId: string,
+    modelId: string,
+    usage: Usage
+  ) => Effect.Effect<void>;
+};
+
+export interface JobTurnScope {
+  readonly jobId: string;
+  readonly eventId: string;
+  readonly trustLevel: () => TrustLevel;
 }
 
+const ownerTimeZoneOf = ({
+  behavior,
+  preferences,
+}: Pick<JobTurnToolServices, "behavior" | "preferences">) =>
+  ownerTimeZone(behavior).pipe(
+    Effect.provideService(OwnerPreferences, preferences),
+    Effect.orDie
+  );
+
 const recallToolsOf = (
-  {
-    preferences,
-    behavior,
-    schedules: _schedules,
-    ...services
-  }: JobTurnToolServices,
+  services: JobTurnToolServices,
   eventId: string
 ): AgentTools => {
+  const { notes, undos, progress, redactor, files } = services;
+  const timeZone = ownerTimeZoneOf(services);
   const noteServices: NoteToolServices = {
-    ...services,
-    ownerTimeZone: ownerTimeZone(behavior).pipe(
-      Effect.provideService(OwnerPreferences, preferences),
-      Effect.orDie
-    ),
+    notes,
+    undos,
+    progress,
+    redactor,
+    ownerTimeZone: timeZone,
   };
   return {
     [searchNotesToolName]: searchNotesTool(noteServices, eventId),
     [listLinkedNotesToolName]: listLinkedNotesTool(noteServices, eventId),
     [listOpenLoopsToolName]: listOpenLoopsTool(noteServices, eventId),
+    ...fileToolsFor(
+      { files, ownerTimeZone: timeZone, progress, redactor },
+      eventId
+    ),
+    ...runScriptToolOf(eventId, services),
+  };
+};
+
+const fileWorkToolsOf = (
+  services: JobTurnToolServices,
+  { jobId, eventId, trustLevel }: JobTurnScope
+): AgentTools => ({
+  [readFilePagesToolName]: readFilePagesTool(
+    {
+      files: services.files,
+      extractor: services.extractor,
+      reachedCostLimit: services.scriptRuns
+        .reachedCostLimitOf(services.behavior)
+        .pipe(Effect.map((reached) => reached._tag === "Some")),
+      recordExtractUsage: services.recordExtractUsage,
+      progress: services.progress,
+      redactor: services.redactor,
+    },
+    eventId
+  ),
+  [saveJobFileToolName]: saveJobFileTool(
+    {
+      files: services.files,
+      jobId,
+      trustLevel,
+      maxCharacters: services.behavior.jobFileMaxCharacters,
+      progress: services.progress,
+      redactor: services.redactor,
+    },
+    eventId
+  ),
+});
+
+const outsideReadToolsOf = (
+  services: JobTurnToolServices,
+  eventId: string
+): AgentTools => {
+  const mcpServices = mcpToolServicesOf(services);
+  return {
+    [searchWebToolName]: searchWebTool(services, eventId),
+    [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
+    [callMcpToolToolName]: readCallsOnly(
+      callMcpToolTool(mcpServices, eventId, "SideSession")
+    ),
   };
 };
 
@@ -101,16 +181,18 @@ const outcomeToolsOf = ({ behavior }: JobTurnToolServices): AgentTools => ({
   }),
   [finishJobToolName]: outcomeTool({
     description:
-      "End the job with its result. Code sends the result to the Owner as one message, with the card of the calls of this step that wait for the Owner's tap.",
+      "End the job with its result. Code sends the result to the Owner as one message, with the card of the calls of this step that wait for the Owner's tap, and keeps the result as a File.",
     inputSchema: effectInputSchema(FinishJobInput),
   }),
 });
 
 export const jobTurnToolsOf = (
   services: JobTurnToolServices,
-  eventId: string
+  scope: JobTurnScope
 ): AgentTools => ({
-  ...recallToolsOf(services, eventId),
-  ...changeToolsOf(services, eventId),
+  ...recallToolsOf(services, scope.eventId),
+  ...changeToolsOf(services, scope.eventId),
+  ...fileWorkToolsOf(services, scope),
+  ...outsideReadToolsOf(services, scope.eventId),
   ...outcomeToolsOf(services),
 });

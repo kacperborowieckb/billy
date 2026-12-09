@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { files } from "../file/file-schema.ts";
+import { isReceivedFileKind } from "../file/file.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
   itemOf,
@@ -65,7 +66,14 @@ const shownFilesOf = (database: Database, rows: readonly ItemRow[]) => {
         .where(inArray(files.fileId, fileIds))
         .pipe(
           Effect.map(
-            (found) => new Map(found.map((file) => [file.fileId, file]))
+            (found) =>
+              new Map(
+                found.flatMap(({ kind, ...file }) =>
+                  isReceivedFileKind(kind)
+                    ? [[file.fileId, { ...file, kind }] as const]
+                    : []
+                )
+              )
           )
         );
 };

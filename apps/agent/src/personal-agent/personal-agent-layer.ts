@@ -97,8 +97,9 @@ export const personalAgentLayer = (
     Layer.provide(Layer.mergeAll(journal, grants, schedules))
   );
   const fileObjects = FileObjects.layer(ownerId, fileBucket);
+  const files = Files.layer(ownerId).pipe(Layer.provide(fileObjects));
   const backgroundJobs = BackgroundJobs.layer(ownerId).pipe(
-    Layer.provide(JobWorkflows.layer(jobWorkflows))
+    Layer.provide(Layer.merge(JobWorkflows.layer(jobWorkflows), files))
   );
   const forgetSteppedLayer = ForgetSteps.layer(forgetSteps).pipe(
     Layer.provide(Layer.merge(fileObjects, backgroundJobs))
@@ -115,7 +116,7 @@ export const personalAgentLayer = (
     CoachingSignals.layer,
     forgetSteppedLayer,
     forgetExecutor,
-    Files.layer(ownerId).pipe(Layer.provide(fileObjects)),
+    files,
     Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),

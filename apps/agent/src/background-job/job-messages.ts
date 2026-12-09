@@ -8,6 +8,7 @@ import {
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { readFileToolName } from "../file/file-tool-names.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
@@ -27,8 +28,23 @@ type JobMessageRow = typeof backgroundJobMessages.$inferSelect;
 
 type MessageBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
 
-const writeBackText = (text: string, localTime: string) =>
-  `[Background Job, ${localTime}] ${text}`;
+const resultFileLineOf = (fileId: string) =>
+  `[The full result is the File ${fileId}. Read it with ${readFileToolName}.]`;
+
+export const untrustedResultStubOf = (fileId: string) =>
+  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. Read it with ${readFileToolName} when the Owner asks about it.]`;
+
+const writeBackBodyOf = ({ text, trustLevel, fileId }: JobMessageRow) => {
+  if (fileId === null) {
+    return text;
+  }
+  return trustLevel === "untrusted"
+    ? untrustedResultStubOf(fileId)
+    : `${text}\n${resultFileLineOf(fileId)}`;
+};
+
+const writeBackText = (message: JobMessageRow, localTime: string) =>
+  `[Background Job, ${localTime}] ${writeBackBodyOf(message)}`;
 
 const claim = (
   database: Database,
@@ -149,7 +165,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
             kind: "write_back",
             message: {
               role: "assistant",
-              content: writeBackText(message.text, localTime),
+              content: writeBackText(message, localTime),
             },
             trustLevel: message.trustLevel,
             sourceConnections: [],

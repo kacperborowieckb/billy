@@ -1,4 +1,11 @@
-export const fileKinds = ["photo", "pdf", "voice"] as const;
+export const receivedFileKinds = ["photo", "pdf", "voice"] as const;
+
+export type ReceivedFileKind = (typeof receivedFileKinds)[number];
+
+export const isReceivedFileKind = (kind: string): kind is ReceivedFileKind =>
+  receivedFileKinds.some((received) => received === kind);
+
+export const fileKinds = [...receivedFileKinds, "text"] as const;
 
 export type FileKind = (typeof fileKinds)[number];
 
@@ -6,9 +13,14 @@ export const fileKindNames: Readonly<Record<FileKind, string>> = {
   photo: "photo",
   pdf: "PDF",
   voice: "recording",
+  text: "text",
 };
 
-export const fileOrigins = ["owner_sent", "forwarded"] as const;
+export const fileOrigins = [
+  "owner_sent",
+  "forwarded",
+  "background_job",
+] as const;
 
 export type FileOrigin = (typeof fileOrigins)[number];
 

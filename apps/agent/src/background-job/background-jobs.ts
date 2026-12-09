@@ -2,6 +2,7 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { mergedSourceConnections } from "../approval/source-connections.ts";
+import { Files } from "../file/files.ts";
 import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -16,6 +17,10 @@ import type {
   JobStatus,
 } from "./background-job-values.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
+import {
+  resultFileNameOf,
+  resultFileSourceEventIdOf,
+} from "./job-result-file.ts";
 import { JobWorkflows } from "./job-workflows.ts";
 
 export const JobStartContextSchema = Schema.Struct({
@@ -70,6 +75,11 @@ export interface JobContinuation {
   readonly cards: JobMessage | undefined;
 }
 
+interface QueuedJobMessage extends JobMessage {
+  readonly trustLevel: TrustLevel;
+  readonly fileId?: string | null;
+}
+
 type JobRow = typeof backgroundJobs.$inferSelect;
 
 const jobOfRow = (row: JobRow): BackgroundJob => ({
@@ -113,6 +123,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
   Effect.gen(function* makeBackgroundJobsEffect() {
     const { database } = yield* AgentStorage;
     const workflows = yield* JobWorkflows;
+    const files = yield* Files;
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
     const start = Effect.fnUntraced(function* start({
@@ -194,8 +205,13 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
 
     const insertMessage = Effect.fnUntraced(function* insertMessage(
       jobId: string,
-      trustLevel: TrustLevel,
-      { kind, text, approvalsEventId }: JobMessage
+      {
+        kind,
+        text,
+        approvalsEventId,
+        trustLevel,
+        fileId = null,
+      }: QueuedJobMessage
     ) {
       yield* database.insert(backgroundJobMessages).values({
         messageId: crypto.randomUUID(),
@@ -206,6 +222,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         trustLevel,
         sendAt: yield* nowIso,
         state: "waiting",
+        fileId,
       });
     });
 
@@ -225,7 +242,10 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
             return false;
           }
           if (cards !== undefined) {
-            yield* insertMessage(jobId, row.trustLevel, cards);
+            yield* insertMessage(jobId, {
+              ...cards,
+              trustLevel: row.trustLevel,
+            });
           }
           return true;
         })
@@ -238,6 +258,10 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordFinishedEffect() {
+          const startContext = Option.flatMap(
+            yield* byId(jobId),
+            (job) => job.startContext
+          );
           const ended = yield* database
             .update(backgroundJobs)
             .set({
@@ -252,7 +276,18 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
           if (row === undefined) {
             return false;
           }
-          yield* insertMessage(jobId, row.trustLevel, message);
+          const resultFile = yield* files.keepJobText({
+            jobId,
+            sourceEventId: resultFileSourceEventIdOf(jobId),
+            name: resultFileNameOf(startContext),
+            text: message.text,
+            trustLevel: row.trustLevel,
+          });
+          yield* insertMessage(jobId, {
+            ...message,
+            trustLevel: row.trustLevel,
+            fileId: resultFile.fileId,
+          });
           return true;
         })
       );
@@ -272,7 +307,10 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
             .update(backgroundJobs)
             .set({ ...endedContent, status: "failed", endedAt: yield* nowIso })
             .where(eq(backgroundJobs.jobId, jobId));
-          yield* insertMessage(jobId, job.value.trust.trustLevel, message);
+          yield* insertMessage(jobId, {
+            ...message,
+            trustLevel: job.value.trust.trustLevel,
+          });
           return true;
         })
       );
@@ -354,6 +392,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         yield* database
           .delete(backgroundJobMessages)
           .where(eq(backgroundJobMessages.jobId, jobId));
+        yield* files.deleteOfJob(jobId);
         yield* database
           .delete(backgroundJobs)
           .where(eq(backgroundJobs.jobId, jobId));

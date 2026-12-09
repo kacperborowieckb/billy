@@ -6,7 +6,7 @@ import type {
   UndoPressed,
 } from "../../event.ts";
 import { fileNameOf } from "../../file/file-name.ts";
-import type { FileKind } from "../../file/file.ts";
+import type { ReceivedFileKind } from "../../file/file.ts";
 import {
   approvalPressDataOf,
   detailsPressDataOf,
@@ -185,7 +185,7 @@ export const textMessageFrom = (
 
 export interface DownloadableAttachment {
   readonly _tag: "Downloadable";
-  readonly kind: FileKind;
+  readonly kind: ReceivedFileKind;
   readonly telegramFileId: string;
   readonly byteSize: number | undefined;
   readonly mediaType: string;

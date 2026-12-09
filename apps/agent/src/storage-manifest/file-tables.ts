@@ -14,7 +14,7 @@ export const fileTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "files", {
     scope: ownerColumn("owner_id"),
     content: ownerContent("name", "extract"),
-    forget: deleteRows("file_id"),
+    forget: deleteRows("file_id", "job_id"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "files_fts", {

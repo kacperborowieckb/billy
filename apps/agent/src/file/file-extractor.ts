@@ -4,12 +4,12 @@ import { ModelProvider } from "../model-gateway/model-provider.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import { documentExtractionOf } from "./document-extractor.ts";
 import type { ExtractionFailed } from "./extraction-failed.ts";
-import type { FileKind } from "./file.ts";
+import type { ReceivedFileKind } from "./file.ts";
 import { transcriptionOf } from "./voice-extractor.ts";
 import type { Transcribe } from "./voice-extractor.ts";
 
 export interface ExtractionInput {
-  readonly kind: FileKind;
+  readonly kind: ReceivedFileKind;
   readonly bytes: Uint8Array;
   readonly mediaType: string;
   readonly durationSeconds: number | null;
