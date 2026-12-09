@@ -326,6 +326,7 @@
       "id": "files",
       "purpose": [
         "The File store of apps/agent: Files.keep writes the row of a photo, PDF, or voice File before its original in R2, once for each source Event.",
+        "Its receive time is now, or the receivedAt of the request; only the Eval seed gives receivedAt.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
         "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub."
@@ -1104,8 +1105,9 @@
         "Each run uses a new Owner in the real Worker under the wrangler test harness, with temporary storage and a fake Telegram API.",
         "The eval Worker entry (apps/agent/eval) is the real Edge and Personal Agent plus seed, observation, judge, and review routes behind the Operator token; the deployed Worker does not include it.",
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results, so no Eval sends a real search.",
-        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), and Schedules; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
-        "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns; reply_judged uses the eval_judge Model Task with a fixed rubric."
+        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, and Files with extracts; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
+        "The eval Worker exports SourceSnapshot, so run_script runs as in the deployed Worker.",
+        "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns with their outputs; reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
       "roots": ["apps/agent/eval", "apps/agent/control/eval"],
       "docs": [

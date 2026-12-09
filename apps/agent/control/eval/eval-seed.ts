@@ -18,5 +18,7 @@ export const evalSeedOf = (
     notes: caseSeed?.notes ?? [],
     profile: caseSeed?.profile ?? [],
     schedules: caseSeed?.schedules ?? [],
+    trackers: caseSeed?.trackers ?? [],
+    files: caseSeed?.files ?? [],
   };
 };

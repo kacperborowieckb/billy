@@ -16,6 +16,7 @@ import {
   reviewJobs,
 } from "../src/personal-agent/storage-values.ts";
 import { IdentityPresetSchema } from "../src/preferences/identity-preset.ts";
+import { TrackerFieldSchema } from "../src/routine/tracker-fields.ts";
 import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
 import {
   LocalClockTimeSchema,
@@ -74,6 +75,35 @@ export const SeedScheduleSchema = Schema.Union([
 
 export type SeedSchedule = typeof SeedScheduleSchema.Type;
 
+const DaysAgoSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThanOrEqualTo(0))
+);
+
+export const SeedTrackerEntrySchema = Schema.Struct({
+  daysAgo: DaysAgoSchema,
+  values: Schema.Record(Schema.String, Schema.Unknown),
+});
+
+export const SeedTrackerSchema = Schema.Struct({
+  name: NonEmptyString,
+  fields: Schema.optionalKey(Schema.Array(TrackerFieldSchema)),
+  dayMeaning: Schema.optionalKey(NonEmptyString),
+  entries: Schema.Array(SeedTrackerEntrySchema),
+});
+
+export type SeedTracker = typeof SeedTrackerSchema.Type;
+
+const seedFileKinds = ["photo", "pdf"] as const;
+
+export const SeedFileSchema = Schema.Struct({
+  name: NonEmptyString,
+  kind: Schema.Literals(seedFileKinds),
+  extract: NonEmptyString,
+  daysAgo: DaysAgoSchema,
+});
+
+export type SeedFile = typeof SeedFileSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -82,6 +112,8 @@ export const SeedRequestSchema = Schema.Struct({
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),
+  trackers: Schema.Array(SeedTrackerSchema),
+  files: Schema.Array(SeedFileSchema),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -90,6 +122,8 @@ export const SeedResponseSchema = Schema.Struct({
   seededNoteCount: Schema.Int,
   seededProfileEntryCount: Schema.Int,
   seededScheduleCount: Schema.Int,
+  seededTrackerEntryCount: Schema.Int,
+  seededFileCount: Schema.Int,
 });
 
 export type SeedResponse = typeof SeedResponseSchema.Type;

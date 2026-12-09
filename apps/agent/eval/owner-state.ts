@@ -41,6 +41,7 @@ import {
   localDueTimeAfterDays,
   ownerZone,
 } from "./owner-clock.ts";
+import { seedFiles, seedTrackers } from "./seed-records.ts";
 
 export const seedEventId = "eval-seed";
 
@@ -153,10 +154,14 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
       }),
     { discard: true }
   );
+  const seededTrackerEntryCount = yield* seedTrackers(request.trackers);
+  yield* seedFiles(request.files);
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,
     seededScheduleCount: request.schedules.length,
+    seededTrackerEntryCount,
+    seededFileCount: request.files.length,
   } satisfies SeedResponse;
 });
 
