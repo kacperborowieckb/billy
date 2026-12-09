@@ -140,14 +140,6 @@ const runTraceOf = (
   runMillis,
 });
 
-const failureMessageForModelOf = (
-  failure: ScriptFailed,
-  frozen: FrozenSources
-) =>
-  frozen.trustLevel === "untrusted"
-    ? markUntrustedContent(failureMessageOf(failure))
-    : failureMessageOf(failure);
-
 const valuesForModelOf = (outcome: ScriptOutcome, frozen: FrozenSources) =>
   frozen.trustLevel === "untrusted"
     ? markUntrustedContent(JSON.stringify(outcome.values))
@@ -179,10 +171,14 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
     toolCallId,
     runTraceOf(run, { outcome, failure, limits, runMillis })
   );
+  if (failure !== undefined && frozen.trustLevel === "untrusted") {
+    return {
+      trackerIds: frozen.rowIds.trackers,
+      failed: markUntrustedContent(failureMessageOf(failure)),
+    };
+  }
   if (failure !== undefined) {
-    return yield* new ToolFailed({
-      message: failureMessageForModelOf(failure, frozen),
-    });
+    return yield* new ToolFailed({ message: failureMessageOf(failure) });
   }
   return {
     trackerIds: frozen.rowIds.trackers,

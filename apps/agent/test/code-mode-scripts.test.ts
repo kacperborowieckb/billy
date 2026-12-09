@@ -209,7 +209,7 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     expect(result).toMatchObject({
       type: "json",
       value: {
-        trackerIds: [coffeeId, sleepId],
+        trackerIds: [coffeeId, sleepId].toSorted(),
         values: {
           nights: trackedDays / 2,
           averageSleepHours: expect.closeTo(expectedAverage, 10),
@@ -225,7 +225,7 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     const [run] = runs;
     expect(run).toMatchObject({
       script,
-      rowIds: { trackers: [coffeeId, sleepId] },
+      rowIds: { trackers: [coffeeId, sleepId].toSorted() },
       snapshotHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
       failureKind: null,
       limits: {
@@ -313,9 +313,10 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
       { say: "It failed." },
     ]);
     expect(lastToolResult()).toMatchObject({
-      type: "error-text",
-      value: expect.stringContaining("[Untrusted Content:"),
+      type: "json",
+      value: { failed: expect.stringContaining("[Untrusted Content:") },
     });
+    expect(JSON.stringify(lastToolResult())).toContain("script_threw");
   });
 
   it("gives a typed error for an outcome of the wrong shape, and the model can try again", async () => {

@@ -65,7 +65,7 @@ const declaredTrackersOf = (
       )
     )
   );
-  const unique = [...new Set(trackerIds)];
+  const unique = [...new Set(trackerIds)].toSorted();
   return {
     declared: unique.flatMap((trackerId) => {
       const found = known.get(trackerId);

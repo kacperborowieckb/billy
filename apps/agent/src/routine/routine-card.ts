@@ -4,6 +4,8 @@ import { quoted } from "../approval/approval-summary.ts";
 import type { AnswerLabels, CodeCard } from "../approval/approval-summary.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
+import { defaultDayMeaning } from "./day-meaning.ts";
+import type { RoutineChange } from "./routine-change.ts";
 import {
   changedValue,
   changeLinesOf,
@@ -40,13 +42,18 @@ export const entryLineOf = (
 export const checkInText = ({ rhythm, time }: NewCheckIn) =>
   checkInRhythmText(rhythm, time);
 
+const dayMeaningLineOf = ({ dayMeaning }: RoutineChange) =>
+  dayMeaning === undefined
+    ? []
+    : [`Day of an entry: ${quoted(dayMeaning ?? defaultDayMeaning)}`];
+
 const changeLinesOfTarget = ({
   routine,
   change,
   checkIn,
   fields,
-}: Extract<RoutineTarget, { readonly op: "change" }>) =>
-  changeLinesOf(
+}: Extract<RoutineTarget, { readonly op: "change" }>) => [
+  ...changeLinesOf(
     {
       name: routine.name,
       checkIn: routine.checkIn,
@@ -61,7 +68,9 @@ const changeLinesOfTarget = ({
       target: changedValue(routine.target, change.target),
       coachingLevel: changedValue(routine.coachingLevel, change.coachingLevel),
     }
-  );
+  ),
+  ...dayMeaningLineOf(change),
+];
 
 const conditionsLineOf = (checkIn: NewCheckIn) => {
   const conditions = checkInConditionsText(checkIn);

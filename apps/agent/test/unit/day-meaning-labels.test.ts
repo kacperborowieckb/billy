@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { routineCallSummary } from "../../src/routine/routine-card.ts";
 import {
   labelsFoundInWords,
   replacesEveryWrittenLabel,
@@ -61,5 +62,33 @@ describe("dayMeaning as a written label", () => {
         changeOf({ name: "Sleep", dayMeaning: null }, injected)
       )
     ).toBe(true);
+  });
+
+  it("shows a change of dayMeaning on the Approval card", () => {
+    const target = {
+      ...changeOf({ dayMeaning: "the night before" }),
+      routine: {
+        ...routineWith(undefined),
+        name: "Sleep",
+        checkIn: {
+          scheduleId: "s",
+          time: "08:00",
+          rhythm: { _tag: "Daily" },
+          onlyIfNotLogged: true,
+          nudge: true,
+        },
+      },
+      checkIn: {
+        scheduleId: "s",
+        time: "08:00",
+        rhythm: { _tag: "Daily" },
+        onlyIfNotLogged: true,
+        nudge: true,
+      },
+      fields: [{ key: "done", type: "done" }],
+    } as unknown as ChangeTarget;
+    expect(routineCallSummary(target)).toContain(
+      'Day of an entry: "the night before"'
+    );
   });
 });
