@@ -1,0 +1,1 @@
+ALTER TABLE `display_transcript_items` ADD `file_id` text;

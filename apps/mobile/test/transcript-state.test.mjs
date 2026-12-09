@@ -3,23 +3,21 @@ import { test } from "node:test";
 
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 
+import { separatorText } from "../src/chat/separator-text.ts";
+import { idleSync, syncDone, syncWanted } from "../src/chat/sync-gate.ts";
 import {
-  idleSync,
-  syncDone,
-  syncWanted,
   answersTyping,
   chatEntriesOf,
   emptyTranscript,
   followUpRead,
   olderRead,
-  separatorText,
   syncRead,
   withConnectionOpened,
   withOlderRead,
   earlierMessageText,
   sendTextFrameOf,
   withPage,
-  withPendingText,
+  withPendingMessage,
 } from "../src/chat/transcript-state.ts";
 
 const at = (minutes) =>
@@ -153,7 +151,7 @@ test("an item that arrives twice shows once", () => {
 
 test("a pending text shows until its stored item arrives", () => {
   const clientMessageId = clientMessageIdOf(1, new Uint8Array(10));
-  const sent = withPendingText(
+  const sent = withPendingMessage(
     withPage(emptyTranscript, page({ _tag: "ReadNewest" }, [], false)),
     { clientMessageId, text: "buy milk" }
   );
@@ -432,7 +430,7 @@ test("the Owner can reply only to a message of the app, and the reply names it i
   });
 
   const clientMessageId = clientMessageIdOf(1, new Uint8Array(10));
-  const pending = withPendingText(state, {
+  const pending = withPendingMessage(state, {
     clientMessageId,
     text: "why?",
     replyTarget: appMessage.replyTarget,

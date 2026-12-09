@@ -1,6 +1,7 @@
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import type {
   ShownApproval,
+  ShownFile,
   ShownUndoButton,
 } from "@repo/contracts/transcript";
 
@@ -34,7 +35,8 @@ export interface SetItem {
 export type Attachment =
   | { kind: "photo"; uri: string; width: number; height: number }
   | { kind: "file"; name: string; sizeBytes?: number; documentItemId?: string }
-  | { kind: "voice"; uri: string; durationSeconds: number };
+  | { kind: "voice"; uri: string; durationSeconds: number }
+  | { kind: "kept"; fileKind: ShownFile["kind"]; name: string };
 
 export type RichKind =
   | "brief"

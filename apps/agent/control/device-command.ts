@@ -108,6 +108,12 @@ const deviceChat = Command.make(
       ),
       Flag.atLeast(1)
     ),
+    attach: Flag.String("attach").pipe(
+      Flag.withDescription(
+        "A PDF, JPEG, or PNG file to upload as the app does. The first --message is its caption."
+      ),
+      Flag.optional
+    ),
     contains: Flag.String("contains").pipe(
       Flag.withDescription(
         "Text that the last answer in the app must contain."
@@ -169,6 +175,7 @@ const deviceChat = Command.make(
   },
   ({
     message,
+    attach,
     contains,
     sendTwice,
     approve,
@@ -189,6 +196,7 @@ const deviceChat = Command.make(
       }
       const report = yield* chatThroughDevice({
         messages: message,
+        attach: Option.getOrUndefined(attach),
         contains: Option.getOrUndefined(contains),
         sendTwice,
         approve,

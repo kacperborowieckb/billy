@@ -12,7 +12,7 @@ import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
 interface FileEventIdentity {
   readonly eventId: string;
-  readonly textlessLabel: string;
+  readonly fileId: string;
 }
 
 const refusedFileLabel = "(file)";
@@ -37,11 +37,11 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
       yield* ownerConversation.remember(event);
       yield* proactiveMessages.connect(eventId.value);
       yield* transcript.appendOwnerText(
-        {
-          ...event,
-          text: event.text || (file?.textlessLabel ?? refusedFileLabel),
-        },
-        eventId.value
+        file === undefined && event.text === ""
+          ? { ...event, text: refusedFileLabel }
+          : event,
+        eventId.value,
+        file?.fileId
       );
       return true;
     })

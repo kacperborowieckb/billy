@@ -2,6 +2,13 @@ import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import type { DeviceCredential } from "@repo/contracts/device-socket";
 import { PairedDeviceSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import type { PairingCode } from "@repo/contracts/pairing";
+import {
+  uploadFileField,
+  uploadMetadataField,
+  uploadMetadataText,
+  uploadPath,
+} from "@repo/contracts/upload";
+import type { UploadMetadata } from "@repo/contracts/upload";
 import { env } from "cloudflare:test";
 import { Schema } from "effect";
 import { expect } from "vitest";
@@ -97,4 +104,31 @@ export const openSocket = async (credential: DeviceCredential) => {
   const connected = nextFrame(socket);
   socket.accept();
   return { socket, connected };
+};
+
+export const uploadRequest = (
+  credential: DeviceCredential | null,
+  metadata: UploadMetadata | string,
+  bytes: Uint8Array = new Uint8Array()
+) => {
+  const form = new FormData();
+  form.append(
+    uploadMetadataField,
+    typeof metadata === "string" ? metadata : uploadMetadataText(metadata)
+  );
+  if (bytes.byteLength > 0) {
+    form.append(uploadFileField, new Blob([bytes]), "upload");
+  }
+  return sendToEdge(
+    new Request(`https://agent.test${uploadPath}`, {
+      method: "POST",
+      headers: {
+        "CF-Connecting-IP": newAddress(),
+        ...(credential === null
+          ? {}
+          : { Authorization: deviceAuthorizationOf(credential) }),
+      },
+      body: form,
+    })
+  );
 };

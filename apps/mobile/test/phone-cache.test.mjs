@@ -16,7 +16,7 @@ import {
   transcriptOfCache,
   unsentTexts,
   withPage,
-  withPendingText,
+  withPendingMessage,
   withTextStored,
 } from "../src/chat/transcript-state.ts";
 
@@ -100,7 +100,7 @@ test("a reopened app syncs after its stored cursor and sends its outbox again wi
   const items = [billyText(4, daysAgo(1)), billyText(5, daysAgo(0))];
   cache.keepItems(items);
   cache.keepOutbox(
-    withPendingText(transcriptOfCache(cache.opened.transcript), {
+    withPendingMessage(transcriptOfCache(cache.opened.transcript), {
       clientMessageId,
       text: "sent offline",
     }).pending
@@ -176,11 +176,14 @@ test("an outbox text keeps its reply after a restart and sends it with the same 
     channelMessageId: "m4",
     quote: { sender: "billy", text: "text 4" },
   };
-  const pending = withPendingText(transcriptOfCache(cache.opened.transcript), {
-    clientMessageId,
-    text: "yes, that one",
-    replyTarget,
-  });
+  const pending = withPendingMessage(
+    transcriptOfCache(cache.opened.transcript),
+    {
+      clientMessageId,
+      text: "yes, that one",
+      replyTarget,
+    }
+  );
   cache.keepOutbox(pending.pending);
   await writesDone();
 
@@ -205,10 +208,13 @@ test("a text that the server stored is not sent again after a restart", async ()
     now.getTime(),
     new Uint8Array(10).fill(3)
   );
-  const pending = withPendingText(transcriptOfCache(cache.opened.transcript), {
-    clientMessageId,
-    text: "hello",
-  });
+  const pending = withPendingMessage(
+    transcriptOfCache(cache.opened.transcript),
+    {
+      clientMessageId,
+      text: "hello",
+    }
+  );
   cache.keepOutbox(withTextStored(pending, clientMessageId).pending);
   await writesDone();
 
@@ -365,4 +371,33 @@ test("the progress of the Routines stays in the cache, and a new list drops a fo
     rows.some(({ routine }) => routine.includes("r1")),
     false
   );
+});
+
+test("a file that waits for its upload survives a restart and a clear removes it", async () => {
+  const database = new DatabaseSync(":memory:");
+  const open = () => Promise.resolve(nodeDatabase(database));
+  const deviceId = "device";
+  const pending = {
+    clientMessageId: clientMessageIdOf(1, new Uint8Array(10)),
+    text: "",
+    stored: false,
+    file: {
+      name: "Voice memo",
+      mediaType: "audio/mp4",
+      byteSize: 3,
+      recordedByOwner: true,
+      durationSeconds: 2,
+      storedName: "memo.m4a",
+    },
+  };
+  const cache = await openPhoneCache(open, deviceId, () => now);
+  cache.keepOutbox([pending]);
+  await wait(20);
+
+  const reopened = await openPhoneCache(open, deviceId, () => now);
+  assert.deepEqual(reopened.opened.transcript.pending, [pending]);
+
+  await clearPhoneCache(open);
+  const cleared = await openPhoneCache(open, deviceId, () => now);
+  assert.deepEqual(cleared.opened.transcript.pending, []);
 });

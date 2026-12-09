@@ -1,6 +1,6 @@
-import type { FileKind } from "./file.ts";
+import { maxTakenFileBytes } from "@repo/contracts/upload";
 
-export const maxTakenFileBytes = 20 * 1024 * 1024;
+import type { FileKind } from "./file.ts";
 
 export const maxVoiceSeconds = 10 * 60;
 
@@ -25,3 +25,11 @@ export const lacksPageCount = ({
   readonly kind: FileKind;
   readonly pageCount: number | null;
 }) => kind === "pdf" && pageCount === null;
+
+export const lacksDuration = ({
+  kind,
+  durationSeconds,
+}: {
+  readonly kind: FileKind;
+  readonly durationSeconds: number | null;
+}) => kind === "voice" && durationSeconds === null;

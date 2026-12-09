@@ -34,12 +34,14 @@ const transcriptOf = (items) =>
   withPage(emptyTranscript, page({ _tag: "ReadNewest" }, items));
 
 const shownOf = (transcript, unreadAfter) =>
-  chatEntriesOf(transcript, new Date(at(0)), unreadAfter).flatMap((entry) => {
-    if (entry.kind === "unread") {
-      return ["unread"];
+  chatEntriesOf(transcript, new Date(at(0)), { unreadAfter }).flatMap(
+    (entry) => {
+      if (entry.kind === "unread") {
+        return ["unread"];
+      }
+      return entry.kind === "message" ? [entry.text] : [];
     }
-    return entry.kind === "message" ? [entry.text] : [];
-  });
+  );
 
 test("a Proactive Message that came while the app was closed shows under the unread line", () => {
   const closed = readMarkerOf(2);
@@ -67,9 +69,9 @@ test("the unread line goes above the time separator of the first new message", (
     item("BillyText", 50),
   ]);
 
-  const kinds = chatEntriesOf(transcript, new Date(at(0)), 1).map(
-    ({ kind }) => kind
-  );
+  const kinds = chatEntriesOf(transcript, new Date(at(0)), {
+    unreadAfter: 1,
+  }).map(({ kind }) => kind);
 
   assert.deepEqual(kinds, ["time", "message", "unread", "time", "message"]);
 });

@@ -1,17 +1,15 @@
 import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import {
-  quoteExcerptMaxLength,
   transcriptPageSize,
   TranscriptCursorSchema,
 } from "@repo/contracts/transcript";
 import type {
   PageRead,
-  QuotedMessage,
   ShownApproval,
   ShownUndoButton,
   TranscriptItem,
 } from "@repo/contracts/transcript";
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
@@ -20,15 +18,12 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { displayTranscriptItems } from "./display-transcript-schema.ts";
 import {
   approvalsText,
-  itemOf,
   items,
   listedColumns,
-  quotableKinds,
-  quotedOf,
-  quoteKeyOf,
   undoButtonsText,
 } from "./transcript-item-rows.ts";
 import type { ItemRow } from "./transcript-item-rows.ts";
+import { withReferencesIn } from "./transcript-references.ts";
 
 interface NewItem {
   readonly kind: ItemRow["kind"];
@@ -39,6 +34,7 @@ interface NewItem {
   readonly repliedToChannelMessageId?: string | undefined;
   readonly filename?: string;
   readonly undoButtons?: string;
+  readonly fileId?: string | undefined;
 }
 
 export interface ShownOwnerProofLink {
@@ -93,54 +89,11 @@ const makeDisplayTranscript = Effect.gen(
     const { database } = yield* AgentStorage;
     const pageQueryLimit = transcriptPageSize + 1;
 
-    const quotesOf = (rows: readonly ItemRow[]) => {
-      const repliedToIds = [
-        ...new Set(
-          rows.flatMap(({ repliedToChannelMessageId }) =>
-            repliedToChannelMessageId === null
-              ? []
-              : [repliedToChannelMessageId]
-          )
-        ),
-      ];
-      return repliedToIds.length === 0
-        ? Effect.succeed(new Map<string, QuotedMessage>())
-        : database
-            .select({
-              kind: items.kind,
-              channel: items.channel,
-              channelMessageId: items.channelMessageId,
-              excerpt: sql<string>`substr(${items.text}, 1, ${quoteExcerptMaxLength})`,
-              filename: items.filename,
-            })
-            .from(items)
-            .where(
-              and(
-                inArray(items.channelMessageId, repliedToIds),
-                inArray(items.kind, quotableKinds)
-              )
-            )
-            .pipe(
-              Effect.map(
-                (quoted) =>
-                  new Map(
-                    quoted.map((row) => [
-                      quoteKeyOf(row.channel, row.channelMessageId),
-                      quotedOf(row),
-                    ])
-                  )
-              )
-            );
-    };
-
-    const withQuotes = (rows: readonly ItemRow[]) =>
-      quotesOf(rows).pipe(
-        Effect.map((quotes) => rows.map((row) => itemOf(row, quotes)))
-      );
+    const withReferences = withReferencesIn(database);
 
     const pageOf = (rows: readonly ItemRow[], newestFirst: boolean) => {
       const kept = rows.slice(0, transcriptPageSize);
-      return withQuotes(newestFirst ? kept.toReversed() : kept).pipe(
+      return withReferences(newestFirst ? kept.toReversed() : kept).pipe(
         Effect.map((pageItems) => ({
           items: pageItems,
           hasMore: rows.length > transcriptPageSize,
@@ -169,11 +122,15 @@ const makeDisplayTranscript = Effect.gen(
           new Error("The Display transcript returned no stored item")
         );
       }
-      const [stored] = yield* withQuotes([row]);
+      const [stored] = yield* withReferences([row]);
       return stored ?? (yield* Effect.die(new Error("The item was lost")));
     });
 
-    const appendOwnerText = (message: OwnerMessage, eventId: string) =>
+    const appendOwnerText = (
+      message: OwnerMessage,
+      eventId: string,
+      fileId?: string
+    ) =>
       append(
         {
           kind: "OwnerText",
@@ -181,6 +138,7 @@ const makeDisplayTranscript = Effect.gen(
           channelMessageId: message.channelMessageId,
           text: message.text,
           repliedToChannelMessageId: message.repliedToChannelMessageId,
+          fileId,
         },
         eventId
       );
@@ -360,7 +318,7 @@ const makeDisplayTranscript = Effect.gen(
         .orderBy(desc(items.cursor))
         .limit(1)
         .pipe(
-          Effect.flatMap(withQuotes),
+          Effect.flatMap(withReferences),
           Effect.map((found) => Option.fromUndefinedOr(found.at(0)))
         );
 

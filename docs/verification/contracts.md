@@ -14,6 +14,7 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
   - A `SendText` frame needs a text of 1 to 4096 characters that is not only white space, and can name the message that it replies to with an id of 1 to 64 characters.
   - A read frame needs a whole cursor of 1 or more.
   - A `Page` frame carries items of each kind (with a reply quote, a reply with no quote, and a document) and refuses an unknown Channel.
+  - The upload contract (`upload.ts`) has no own test; the agent and app tests encode and decode it.
   - A `ReadDocument` frame names an item id, and the server answers `Document` with the file name and the text, or `NoDocument`.
   - A `Typing` frame carries an optional cursor of 1 or more.
   - The Approval items (`BillyApprovals`, `ApprovalsEdited`) and the press frames (`PressApproval`, `ShowApprovalDetails`, `PressStored`, `PressAnswered`) read back; a press needs a UUID v7 press id and a known answer, and a Choice of 0 or more.

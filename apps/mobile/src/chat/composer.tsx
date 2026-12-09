@@ -12,8 +12,8 @@ import { formatDuration } from "./format-duration";
 import { GlassButton } from "./glass-button";
 import { GlassSurface } from "./glass-surface";
 import { LiveWaveform } from "./live-waveform";
-import type { Attachment } from "./messages";
 import { screenEdgeInset } from "./metrics";
+import type { PickedAttachment } from "./pending-file";
 import { useVoiceRecorder } from "./use-voice-recorder";
 
 const bodyLarge = tokens.text["body-lg"];
@@ -116,7 +116,7 @@ export const Composer = ({
   onAttach,
 }: {
   onSend: (text: string) => void;
-  onAttach?: (attachment: Attachment) => void;
+  onAttach?: (attachment: PickedAttachment, caption: string) => void;
 }) => {
   const colors = useColors();
   const voice = useVoiceRecorder();
@@ -128,11 +128,16 @@ export const Composer = ({
     setDraft("");
   };
 
+  const attach = (attachment: PickedAttachment) => {
+    onAttach?.(attachment, draft.trim());
+    setDraft("");
+  };
+
   const sendVoiceMemo = async () => {
     const memo = await voice.finish();
     if (memo) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onAttach?.(memo);
+      attach(memo);
     }
   };
 
@@ -152,9 +157,7 @@ export const Composer = ({
           onPress={voice.cancel}
         />
       ) : null}
-      {!voice.isRecording && onAttach ? (
-        <AttachMenu onAttach={onAttach} />
-      ) : null}
+      {!voice.isRecording && onAttach ? <AttachMenu onAttach={attach} /> : null}
       {voice.isRecording ? (
         <RecordingPill
           seconds={voice.durationSeconds}
