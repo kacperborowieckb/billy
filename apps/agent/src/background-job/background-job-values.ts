@@ -1,0 +1,15 @@
+export const jobOrigins = ["owner_message"] as const;
+
+export type JobOrigin = (typeof jobOrigins)[number];
+
+export const jobStatuses = ["running", "done", "failed", "forgotten"] as const;
+
+export type JobStatus = (typeof jobStatuses)[number];
+
+export const jobMessageKinds = ["result", "failure"] as const;
+
+export type JobMessageKind = (typeof jobMessageKinds)[number];
+
+export const jobMessageStates = ["waiting", "sending"] as const;
+
+export type JobMessageState = (typeof jobMessageStates)[number];

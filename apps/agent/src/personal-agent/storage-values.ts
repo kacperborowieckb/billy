@@ -136,6 +136,7 @@ export const modelTasks = [
   "compaction",
   "auto_review",
   "style_writer",
+  "background_job",
 ] as const;
 
 export const usageTasks = [...modelTasks, "script_run"] as const;

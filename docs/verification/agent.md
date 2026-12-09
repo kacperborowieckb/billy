@@ -140,13 +140,22 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights. The rubric of `script-refusal-no-tracker` does not need the word "Billy".
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
 
-## Background Jobs (later tickets)
+## Background Jobs
 
-Background Jobs are decided in [decision 0108](../decisions/0108-background-job.md) and are not built ([Background Jobs](../areas/background-jobs.md)).
+A Read-only Background Job is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
 
-The planned Workflow binding of the Background Job is the first Workflow binding of an Instance. [#771](https://github.com/kacperborowieckb/billy/issues/771) adds it, with its storage manifest entry and the catalog entry `background-job`.
+- `test/background-job.test.ts` runs real Workflow instances of `BackgroundJob` in the Workers pool, with a scripted model for Job Turns (`test/fake-job-model.ts`) and the Workflow test helpers:
+  - A request in the chat gets the reply at once, two Job Turns run, and one result message follows. The job row ends `done`, its instance is gone, and no message waits.
+  - A new Owner message gets its reply while a Job Turn waits.
+  - Each Job Turn has a Trace (`job_turn`, job id, step number) and a Usage row under `background_job`.
+  - A job that reads an `untrusted` Note stays `untrusted` in its next Job Turn, and its Write-back is `untrusted`.
+  - A step that keeps failing sends one message that names the goal and the steps that it did.
+  - In Quiet Hours, the result waits until their end.
+  - `forgetEveryBackgroundJob` stops a running job and leaves no instance, job row, message, or open Forget step.
+  - A Burst with no words of the Owner starts no job.
+- `test/storage-manifest.test.ts` fails when the binding `BACKGROUND_JOBS` or a job table has no entry.
 
-Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
+Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 
 - Tool Host ([#770](https://github.com/kacperborowieckb/billy/issues/770), catalog entry `tool-host`): `test/tool-host-rpc.test.ts` runs the same scripted Turn in process and with its tools reached by RPC (`ToolPlacement`), and compares the tool definitions and prompts that the model got, the Trace, the Notes, and the cards. It covers an undoable change, an input that does not decode, a call that waits, Script Intents, an `untrusted` MCP read, and an outcome tool. `test/tool-host-caller.test.ts` runs the model step loop outside the Personal Agent, and shows that a caller cannot run a call that the gate did not allow or lose the `untrusted` result of a step.
 - No call twice (highest risk): crash a Workflow step after a gated call and before the checkpoint, then retry it. The call ran once or is `unconfirmed`.
@@ -157,14 +166,12 @@ Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds
 - Stop: a running job and a waiting job.
 - Job limits: the "Keep going?" message and one more allowance after the tap.
 - Number of jobs: the refusal of a fourth job.
-- Start consent: no start from a Burst with no message that the Owner wrote.
 - Start context: the job gets the Owner's messages and no text of the model.
 - Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
 - Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
 - Result: an `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
 - Cost: Usage rows with the Model Task `background_job`, the check before each Job Turn, and the wait at the Owner Cost Limit.
 - Forget: a running job and an ended job leave no instance, job row, File of the job, open card, or held message.
-- Manifest: the test of unregistered stores knows the Workflow binding.
 - Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case.
 - Paid runs: state the run plan and the cost first.

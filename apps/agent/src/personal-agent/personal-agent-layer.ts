@@ -4,6 +4,9 @@ import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
+import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { JobWorkflows } from "../background-job/job-workflows.ts";
+import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
@@ -50,12 +53,14 @@ export interface AgentSettings {
   readonly clock: AlarmClock;
   readonly burstWait: () => BurstWait;
   readonly traceRetention: () => TraceRetention;
+  readonly endedJobDeleteDelayMillis: () => number;
   readonly storedFormLimits: () => StoredFormLimitValues;
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
   readonly fileBucket: () => FileBucket;
   readonly scriptSandbox: () => ScriptSandbox;
+  readonly jobWorkflows: () => JobWorkflowBinding;
   readonly notifyDevices: DeviceSockets["Service"]["notify"];
 }
 
@@ -66,12 +71,14 @@ export const personalAgentLayer = (
     clock,
     burstWait,
     traceRetention,
+    endedJobDeleteDelayMillis,
     storedFormLimits,
     mcpCatalog,
     operatorClients,
     forgetSteps,
     fileBucket,
     scriptSandbox,
+    jobWorkflows,
     notifyDevices,
   }: AgentSettings
 ) => {
@@ -80,6 +87,7 @@ export const personalAgentLayer = (
   const schedules = Schedules.layer(ownerId, clock, {
     burstWait,
     traceRetention,
+    endedJobDeleteDelayMillis,
   }).pipe(Layer.provide(journal));
   const forgetPlans = ForgetPlans.layer.pipe(
     Layer.provide(Layer.merge(journal, pendingApprovals))
@@ -89,8 +97,11 @@ export const personalAgentLayer = (
     Layer.provide(Layer.mergeAll(journal, grants, schedules))
   );
   const fileObjects = FileObjects.layer(ownerId, fileBucket);
+  const backgroundJobs = BackgroundJobs.layer(ownerId).pipe(
+    Layer.provide(JobWorkflows.layer(jobWorkflows))
+  );
   const forgetSteppedLayer = ForgetSteps.layer(forgetSteps).pipe(
-    Layer.provide(fileObjects)
+    Layer.provide(Layer.merge(fileObjects, backgroundJobs))
   );
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
@@ -99,6 +110,7 @@ export const personalAgentLayer = (
   );
   return Layer.mergeAll(
     schedules,
+    backgroundJobs,
     Routines.layer.pipe(Layer.provide(schedules)),
     CoachingSignals.layer,
     forgetSteppedLayer,

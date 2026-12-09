@@ -1,0 +1,33 @@
+import { Layer } from "effect";
+
+import { ModelProvider } from "../src/model-gateway/model-provider.ts";
+import type { ModelTask } from "../src/model-gateway/model-provider.ts";
+import { fakeJobModel } from "./fake-job-model.ts";
+import {
+  fakeExtractorModel,
+  fakeModel,
+  fakePrices,
+  fakeReviewerModel,
+  fakeStyleWriterModel,
+} from "./fakes.ts";
+
+const fakeModelFor = (task: ModelTask) => {
+  if (task === "auto_review") {
+    return fakeReviewerModel;
+  }
+  if (task === "file_extract") {
+    return fakeExtractorModel;
+  }
+  if (task === "background_job") {
+    return fakeJobModel;
+  }
+  return task === "style_writer" ? fakeStyleWriterModel : fakeModel;
+};
+
+export const fakeModelProvider = Layer.succeed(ModelProvider, {
+  route: (task) => ({
+    model: fakeModelFor(task),
+    reasoningEffort: "none",
+    prices: fakePrices,
+  }),
+});

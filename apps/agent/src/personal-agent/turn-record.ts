@@ -16,7 +16,7 @@ import { sumUsage } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { ValueSourceLog } from "../model-gateway/value-source-log.ts";
 import type { Redactor } from "../tracing/redactor.ts";
-import type { PointedRequest } from "../tracing/traced-request.ts";
+import type { TracedRequestRecord } from "../tracing/traced-request.ts";
 import type {
   ProactiveTurnTrace,
   ReplyTurnTrace,
@@ -177,7 +177,7 @@ const traceStepsOf = ({
   }));
 
 export interface ModelTraceInput {
-  readonly request: PointedRequest;
+  readonly request: TracedRequestRecord;
   readonly outcome: ModelOutcome;
   readonly tools: AgentTools;
   readonly modelLatencyMillis: number;
@@ -213,7 +213,7 @@ const traceOutcomeOf = (
   };
 };
 
-const modelTraceOf = ({
+export const modelTraceOf = ({
   request,
   outcome,
   tools,

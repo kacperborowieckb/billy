@@ -89,7 +89,7 @@ const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
   return onboardingConversationSection(pendingConversationTopicsOf(facts));
 });
 
-const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
+export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   behavior: BehaviorConfig,
   identity: OwnerIdentity,
   onboarding: readonly string[]

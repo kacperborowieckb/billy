@@ -14,11 +14,6 @@ import {
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import {
-  appChannelName,
-  appConversationId,
-} from "../channels/app/mobile-channel.ts";
-import { Channel } from "../channels/channel.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { localTimeOf } from "../time/local-time.ts";
@@ -27,7 +22,7 @@ import { endOfQuietHours } from "../time/quiet-hours.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editApprovalMessage } from "./approval-message-edit.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
-import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
+import { ownerChat } from "./owner-chat.ts";
 
 type ReminderBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
 
@@ -43,7 +38,7 @@ const reminderTextOf = (
 ) =>
   `Reminder: this still waits for your answer. It expires ${expiryTextOf(DateTime.makeUnsafe(expiresAt), timeZone)}.`;
 
-const quietUntil = Effect.fnUntraced(function* quietUntil(
+export const quietUntil = Effect.fnUntraced(function* quietUntil(
   behavior: ReminderBehavior,
   timeZone: OwnerTimeZone,
   now: DateTime.Utc
@@ -56,18 +51,6 @@ const quietUntil = Effect.fnUntraced(function* quietUntil(
   return endOfQuietHours(quietHours, now, timeZone.value);
 });
 
-const reminderChat = Effect.gen(function* reminderChatEffect() {
-  const channel = yield* Channel;
-  if (channel.name === appChannelName) {
-    return { channel, conversationId: appConversationId };
-  }
-  const conversations = yield* OwnerChannelConversation;
-  const current = yield* conversations.of(channel.name);
-  return current === undefined
-    ? undefined
-    : { channel, conversationId: current.conversationId };
-});
-
 const sendReminder = Effect.fnUntraced(function* sendReminder(
   approval: PendingApproval,
   timeZone: OwnerTimeZone
@@ -76,7 +59,7 @@ const sendReminder = Effect.fnUntraced(function* sendReminder(
   if (!(yield* claimReminder(database, approval))) {
     return;
   }
-  const chat = yield* reminderChat;
+  const chat = yield* ownerChat;
   if (chat === undefined) {
     return;
   }

@@ -26,6 +26,7 @@ export default defineConfig({
     "./src/coaching/coaching-schema.ts",
     "./src/file/file-schema.ts",
     "./src/code-mode/script-run-reads-schema.ts",
+    "./src/background-job/background-job-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

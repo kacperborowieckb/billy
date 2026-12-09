@@ -1,0 +1,359 @@
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+
+import { mergedSourceConnections } from "../approval/source-connections.ts";
+import { leastTrusted } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
+import type { OwnerId } from "../owner-id.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import {
+  backgroundJobMessages,
+  backgroundJobs,
+} from "./background-job-schema.ts";
+import type {
+  JobMessageKind,
+  JobOrigin,
+  JobStatus,
+} from "./background-job-values.ts";
+import { instanceDeleteDueAt } from "./job-alarm.ts";
+import { JobWorkflows } from "./job-workflows.ts";
+
+export const JobStartContextSchema = Schema.Struct({
+  goal: Schema.String,
+  forwards: Schema.Array(Schema.String),
+  fileIds: Schema.Array(Schema.String),
+});
+
+export type JobStartContext = typeof JobStartContextSchema.Type;
+
+const StartContextJson = Schema.fromJsonString(JobStartContextSchema);
+const encodeStartContext = Schema.encodeSync(StartContextJson);
+const decodeStartContext = Schema.decodeUnknownSync(StartContextJson);
+
+const ConnectionsJson = Schema.fromJsonString(Schema.Array(Schema.String));
+const encodeConnections = Schema.encodeSync(ConnectionsJson);
+const decodeConnections = Schema.decodeUnknownSync(ConnectionsJson);
+
+export interface JobTrust {
+  readonly trustLevel: TrustLevel;
+  readonly sourceConnections: readonly string[];
+  readonly gotUntrustedFileText: boolean;
+}
+
+export interface BackgroundJob {
+  readonly jobId: string;
+  readonly origin: JobOrigin;
+  readonly status: JobStatus;
+  readonly workflowInstanceId: string;
+  readonly startEventId: string;
+  readonly startContext: Option.Option<JobStartContext>;
+  readonly trust: JobTrust;
+  readonly notepad: string | null;
+  readonly stepsDone: number;
+}
+
+export interface JobStart {
+  readonly origin: JobOrigin;
+  readonly startEventId: string;
+  readonly context: JobStartContext;
+  readonly trust: JobTrust;
+}
+
+export interface JobMessage {
+  readonly kind: JobMessageKind;
+  readonly text: string;
+}
+
+type JobRow = typeof backgroundJobs.$inferSelect;
+
+const jobOfRow = (row: JobRow): BackgroundJob => ({
+  jobId: row.jobId,
+  origin: row.origin,
+  status: row.status,
+  workflowInstanceId: row.workflowInstanceId,
+  startEventId: row.startEventId,
+  startContext: Option.fromNullishOr(row.startContext).pipe(
+    Option.map(decodeStartContext)
+  ),
+  trust: {
+    trustLevel: row.trustLevel,
+    sourceConnections: decodeConnections(row.sourceConnections),
+    gotUntrustedFileText: row.gotUntrustedFileText,
+  },
+  notepad: row.notepad,
+  stepsDone: row.stepsDone,
+});
+
+export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({
+  trustLevel: leastTrusted([stored.trustLevel, read.trustLevel]),
+  sourceConnections: mergedSourceConnections([
+    stored.sourceConnections,
+    read.sourceConnections,
+  ]),
+  gotUntrustedFileText:
+    stored.gotUntrustedFileText || read.gotUntrustedFileText,
+});
+
+const endedContent = { startContext: null, notepad: null } as const;
+
+const atStep = (jobId: string, stepNumber: number) =>
+  and(
+    eq(backgroundJobs.jobId, jobId),
+    eq(backgroundJobs.status, "running"),
+    eq(backgroundJobs.stepsDone, stepNumber - 1)
+  );
+
+const makeBackgroundJobs = (ownerId: OwnerId) =>
+  Effect.gen(function* makeBackgroundJobsEffect() {
+    const { database } = yield* AgentStorage;
+    const workflows = yield* JobWorkflows;
+    const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+
+    const start = Effect.fnUntraced(function* start({
+      origin,
+      startEventId,
+      context,
+      trust,
+    }: JobStart) {
+      const jobId = crypto.randomUUID();
+      yield* database.insert(backgroundJobs).values({
+        jobId,
+        ownerId,
+        origin,
+        status: "running",
+        workflowInstanceId: jobId,
+        startEventId,
+        startContext: encodeStartContext(context),
+        trustLevel: trust.trustLevel,
+        sourceConnections: encodeConnections(trust.sourceConnections),
+        gotUntrustedFileText: trust.gotUntrustedFileText,
+        notepad: null,
+        stepsDone: 0,
+        startedAt: yield* nowIso,
+      });
+      yield* workflows
+        .start({ ownerId, jobId })
+        .pipe(
+          Effect.tapError(() =>
+            database
+              .delete(backgroundJobs)
+              .where(eq(backgroundJobs.jobId, jobId))
+          )
+        );
+      return jobId;
+    });
+
+    const byId = (jobId: string) =>
+      database
+        .select()
+        .from(backgroundJobs)
+        .where(eq(backgroundJobs.jobId, jobId))
+        .pipe(
+          Effect.map((rows) =>
+            Option.fromNullishOr(rows.at(0)).pipe(Option.map(jobOfRow))
+          )
+        );
+
+    const isRunning = (jobId: string) =>
+      byId(jobId).pipe(
+        Effect.map(Option.exists(({ status }) => status === "running"))
+      );
+
+    const raiseTrust = (jobId: string, read: JobTrust) =>
+      database.transaction(() =>
+        Effect.gen(function* raiseTrustEffect() {
+          const job = yield* byId(jobId);
+          if (Option.isNone(job)) {
+            return;
+          }
+          const raised = raisedTrust(job.value.trust, read);
+          yield* database
+            .update(backgroundJobs)
+            .set({
+              trustLevel: raised.trustLevel,
+              sourceConnections: encodeConnections(raised.sourceConnections),
+              gotUntrustedFileText: raised.gotUntrustedFileText,
+            })
+            .where(eq(backgroundJobs.jobId, jobId));
+        })
+      );
+
+    const recordContinued = (
+      jobId: string,
+      stepNumber: number,
+      notepad: string
+    ) =>
+      database
+        .update(backgroundJobs)
+        .set({ notepad, stepsDone: stepNumber })
+        .where(atStep(jobId, stepNumber))
+        .returning({ jobId: backgroundJobs.jobId })
+        .pipe(Effect.map((rows) => rows.length > 0));
+
+    const insertMessage = Effect.fnUntraced(function* insertMessage(
+      jobId: string,
+      trustLevel: TrustLevel,
+      { kind, text }: JobMessage
+    ) {
+      yield* database.insert(backgroundJobMessages).values({
+        messageId: crypto.randomUUID(),
+        jobId,
+        kind,
+        text,
+        trustLevel,
+        sendAt: yield* nowIso,
+        state: "waiting",
+      });
+    });
+
+    const recordFinished = (
+      jobId: string,
+      stepNumber: number,
+      message: JobMessage
+    ) =>
+      database.transaction(() =>
+        Effect.gen(function* recordFinishedEffect() {
+          const ended = yield* database
+            .update(backgroundJobs)
+            .set({
+              ...endedContent,
+              status: "done",
+              stepsDone: stepNumber,
+              endedAt: yield* nowIso,
+            })
+            .where(atStep(jobId, stepNumber))
+            .returning();
+          const [row] = ended;
+          if (row === undefined) {
+            return false;
+          }
+          yield* insertMessage(jobId, row.trustLevel, message);
+          return true;
+        })
+      );
+
+    const recordFailed = (
+      jobId: string,
+      messageOf: (job: BackgroundJob) => JobMessage
+    ) =>
+      database.transaction(() =>
+        Effect.gen(function* recordFailedEffect() {
+          const job = yield* byId(jobId);
+          if (Option.isNone(job) || job.value.status !== "running") {
+            return false;
+          }
+          const message = messageOf(job.value);
+          yield* database
+            .update(backgroundJobs)
+            .set({ ...endedContent, status: "failed", endedAt: yield* nowIso })
+            .where(eq(backgroundJobs.jobId, jobId));
+          yield* insertMessage(jobId, job.value.trust.trustLevel, message);
+          return true;
+        })
+      );
+
+    const endedWithInstance = database
+      .select({
+        jobId: backgroundJobs.jobId,
+        workflowInstanceId: backgroundJobs.workflowInstanceId,
+        endedAt: backgroundJobs.endedAt,
+      })
+      .from(backgroundJobs)
+      .where(
+        and(
+          ne(backgroundJobs.status, "running"),
+          ne(backgroundJobs.status, "forgotten"),
+          isNull(backgroundJobs.instanceDeletedAt)
+        )
+      );
+
+    const deleteEndedInstances = Effect.fnUntraced(
+      function* deleteEndedInstances(delayMillis: number) {
+        const now = yield* DateTime.now;
+        const due = (yield* endedWithInstance).filter(({ endedAt }) =>
+          Option.fromNullishOr(endedAt).pipe(
+            Option.flatMap((ended) => DateTime.make(ended)),
+            Option.exists((ended) =>
+              DateTime.isLessThanOrEqualTo(
+                instanceDeleteDueAt(ended, delayMillis),
+                now
+              )
+            )
+          )
+        );
+        for (const { jobId, workflowInstanceId } of due) {
+          const deleted = yield* workflows
+            .deleteInstance(workflowInstanceId)
+            .pipe(
+              Effect.as(true),
+              Effect.catchTag("JobWorkflowFailed", (failure) =>
+                Effect.logWarning(
+                  "The Workflow instance of an ended job was not deleted",
+                  {
+                    jobId,
+                    cause: failure.cause,
+                  }
+                ).pipe(Effect.as(false))
+              )
+            );
+          if (deleted) {
+            yield* database
+              .update(backgroundJobs)
+              .set({ instanceDeletedAt: yield* nowIso })
+              .where(eq(backgroundJobs.jobId, jobId));
+          }
+        }
+      }
+    );
+
+    const markForgotten = (forgetId: string) =>
+      database
+        .update(backgroundJobs)
+        .set({ ...endedContent, status: "forgotten", forgetId })
+        .where(isNull(backgroundJobs.forgetId))
+        .returning({ jobId: backgroundJobs.jobId })
+        .pipe(Effect.map((rows) => rows.map(({ jobId }) => jobId)));
+
+    const deleteForgotten = Effect.fnUntraced(function* deleteForgotten(
+      forgetId: string
+    ) {
+      const forgotten = yield* database
+        .select({
+          jobId: backgroundJobs.jobId,
+          workflowInstanceId: backgroundJobs.workflowInstanceId,
+        })
+        .from(backgroundJobs)
+        .where(eq(backgroundJobs.forgetId, forgetId));
+      for (const { jobId, workflowInstanceId } of forgotten) {
+        yield* workflows.deleteInstance(workflowInstanceId);
+        yield* database
+          .delete(backgroundJobMessages)
+          .where(eq(backgroundJobMessages.jobId, jobId));
+        yield* database
+          .delete(backgroundJobs)
+          .where(eq(backgroundJobs.jobId, jobId));
+      }
+    });
+
+    return {
+      start,
+      byId,
+      isRunning,
+      raiseTrust,
+      recordContinued,
+      recordFinished,
+      recordFailed,
+      endedWithInstance,
+      deleteEndedInstances,
+      markForgotten,
+      deleteForgotten,
+    };
+  });
+
+export class BackgroundJobs extends Context.Service<
+  BackgroundJobs,
+  Effect.Success<ReturnType<typeof makeBackgroundJobs>>
+>()("BackgroundJobs") {
+  static readonly layer = (ownerId: OwnerId) =>
+    Layer.effect(BackgroundJobs, makeBackgroundJobs(ownerId));
+}

@@ -22,8 +22,6 @@ import {
   ModelRetryDelay,
 } from "../src/model-gateway/model-call-policy.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
-import { ModelProvider } from "../src/model-gateway/model-provider.ts";
-import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import { toolHostTargetOf } from "../src/model-gateway/tool-host-rpc.ts";
 import { ToolPlacement } from "../src/model-gateway/tool-host.ts";
 import type { OwnerId } from "../src/owner-id.ts";
@@ -34,21 +32,18 @@ import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { recordBuiltPersonalAgent } from "./built-durable-objects.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
+import { fakeModelProvider } from "./fake-model-provider.ts";
 import {
   fakeBurstWait,
   fakeCompletion,
-  fakeExtractorModel,
   fakeMcpLimits,
   fakeMetrics,
-  fakeModel,
   fakeModelLimits,
   fakeOperatorClients,
   fakeFileBucketOf,
   fakeForgetSteps,
-  fakeReviewerModel,
   fakeReviewLimits,
   fakeStyleWriterLimits,
-  fakeStyleWriterModel,
   fakeTelegram,
   fakeTelegramApiUrl,
   fakeLastingTools,
@@ -59,33 +54,15 @@ import {
   fakeTraceRetention,
   fakeWebSearchLayer,
   testTypingRepeatMillis,
-  fakePrices,
 } from "./fakes.ts";
 import { jobLikeToolHost } from "./job-like-tool-host.ts";
 import { placedAsInTest } from "./rpc-tool-placement.ts";
 
 export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
+export { BackgroundJob } from "./test-background-job.ts";
 export { ToolHostRelay } from "./rpc-tool-placement.ts";
 export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
-
-const fakeModelFor = (task: ModelTask) => {
-  if (task === "auto_review") {
-    return fakeReviewerModel;
-  }
-  if (task === "file_extract") {
-    return fakeExtractorModel;
-  }
-  return task === "style_writer" ? fakeStyleWriterModel : fakeModel;
-};
-
-const fakeModelProvider = Layer.succeed(ModelProvider, {
-  route: (task) => ({
-    model: fakeModelFor(task),
-    reasoningEffort: "none",
-    prices: fakePrices,
-  }),
-});
 
 export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(
@@ -239,6 +216,7 @@ export class PersonalAgent extends LivePersonalAgent {
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
     typingRepeatMillis: testTypingRepeatMillis,
+    endedJobInstanceDeleteDelayMillis: 200,
     get turnTimeLimitMillis() {
       return fakeModelLimits.turnTimeLimitMillis;
     },

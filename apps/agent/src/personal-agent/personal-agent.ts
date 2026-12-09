@@ -1,9 +1,12 @@
 import { Agent, getAgentByName } from "agents";
 import type { Connection, ConnectionContext, WSMessage } from "agents";
-import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
+import type { DateTime } from "effect";
+import { Effect, Layer, ManagedRuntime, Option } from "effect";
 
 import { grantsFrame, revokeGrant } from "../approval/grant-views.ts";
 import type { Reviewer } from "../auto-review/reviewer.ts";
+import { BackgroundJobsPort } from "../background-job/background-jobs-port.ts";
+import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
@@ -77,6 +80,7 @@ import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
 import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
 import { receiveMessage } from "./receive-file-message.ts";
+import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
 import {
@@ -125,6 +129,9 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;
 
+  protected readonly jobWorkflows: JobWorkflowBinding =
+    this.env.BACKGROUND_JOBS;
+
   protected readonly mcpCatalog: McpCatalog = mcpCatalogFor(this.env);
 
   protected readonly operatorClientsSecret = (): string | undefined =>
@@ -147,11 +154,14 @@ export class PersonalAgent extends Agent<Env> {
           days: this.behavior.traceRetentionDays,
           retryNotBefore: this.traceRetentionRetryNotBefore,
         }),
+        endedJobDeleteDelayMillis: () =>
+          this.behavior.endedJobInstanceDeleteDelayMillis,
         storedFormLimits: () => this.behavior,
         mcpCatalog: () => this.mcpCatalog,
         forgetSteps: () => this.forgetSteps,
         fileBucket: () => this.fileBucket,
         scriptSandbox: () => this.scriptSandbox,
+        jobWorkflows: () => this.jobWorkflows,
         operatorClients: (catalogId) =>
           operatorClientOf(this.operatorClientsSecret(), catalogId),
         notifyDevices: notifyConnections(() => this.getConnections()),
@@ -339,6 +349,15 @@ export class PersonalAgent extends Agent<Env> {
     return await this.runtime.runPromise(queryMissCounts());
   }
 
+  backgroundJobs() {
+    return new BackgroundJobsPort({
+      run: (effect) =>
+        this.runtime.runPromise(effect.pipe(this.withTurnServices)),
+      behavior: this.behavior,
+      waitUntil: (work) => this.ctx.waitUntil(work),
+    });
+  }
+
   async fireDueSchedules(): Promise<void> {
     await this.runtime.runPromise(
       retryNotBeforeAfterRetention({
@@ -362,6 +381,7 @@ export class PersonalAgent extends Agent<Env> {
     await this.runtime.runPromise(
       tendApprovals(this.ownerId, this.behavior).pipe(this.withTurnServices)
     );
+    await this.backgroundJobs().tend();
     await this.runtime.runPromise(
       recordOutcomesDueAtAlarm(
         this.ownerId,
@@ -380,32 +400,11 @@ export class PersonalAgent extends Agent<Env> {
   ) => effect.pipe(Effect.provide(this.turnServices(this.env, this.ownerId)));
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
-    const sdkSchedules = await this.listSchedules();
-    const armed = sdkSchedules.filter(
-      (schedule) => schedule.callback === "fireDueSchedules"
-    );
-    const dueSeconds = dueAt.pipe(
-      Option.map((instant) => Math.ceil(DateTime.toEpochMillis(instant) / 1000))
-    );
-    const [only] = armed;
-    if (
-      armed.length === 1 &&
-      only !== undefined &&
-      Option.contains(dueSeconds, only.time)
-    ) {
-      return;
-    }
-    await Promise.all(
-      armed.map((schedule) => this.cancelSchedule(schedule.id))
-    );
-    if (Option.isSome(dueSeconds)) {
-      await this.schedule(
-        new Date(dueSeconds.value * 1000),
-        "fireDueSchedules",
-        undefined,
-        { retry: { maxAttempts: 3 } }
-      );
-    }
+    await moveSdkAlarm(dueAt, {
+      scheduled: () => this.listSchedules(),
+      cancel: (scheduleId) => this.cancelSchedule(scheduleId),
+      arm: (at) => this.schedule(at, alarmCallback, undefined, alarmOptions),
+    });
   }
 
   private async queueTurnWhenDue() {

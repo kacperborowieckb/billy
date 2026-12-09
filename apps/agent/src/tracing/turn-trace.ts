@@ -79,6 +79,13 @@ const ReminderDeliveryTraceBodySchema = Schema.Struct({
   latencyMillis: Schema.Number,
 });
 
+const JobTurnTraceBodySchema = Schema.Struct({
+  task: Schema.Literal("job_turn"),
+  jobId: Schema.String,
+  stepNumber: Schema.Number,
+  ...modelTraceFields,
+});
+
 const TraceBodySchema = Schema.Union([
   ReplyTraceBodySchema,
   ScheduledTaskTraceBodySchema,
@@ -87,6 +94,7 @@ const TraceBodySchema = Schema.Union([
   ProactiveFoldTraceBodySchema,
   ScheduledTaskSkipTraceBodySchema,
   ReminderDeliveryTraceBodySchema,
+  JobTurnTraceBodySchema,
 ]);
 
 const traceFields = {
@@ -129,6 +137,11 @@ export const ReminderDeliveryTurnTraceSchema = Schema.Struct({
   ...ReminderDeliveryTraceBodySchema.fields,
 });
 
+export const JobTurnTraceSchema = Schema.Struct({
+  ...traceFields,
+  ...JobTurnTraceBodySchema.fields,
+});
+
 export const TurnTraceSchema = Schema.Union([
   ReplyTurnTraceSchema,
   ScheduledTaskTurnTraceSchema,
@@ -137,6 +150,7 @@ export const TurnTraceSchema = Schema.Union([
   ProactiveFoldTurnTraceSchema,
   ScheduledTaskSkipTurnTraceSchema,
   ReminderDeliveryTurnTraceSchema,
+  JobTurnTraceSchema,
 ]);
 
 export type ReplyTurnTrace = typeof ReplyTurnTraceSchema.Type;
@@ -149,6 +163,8 @@ export type ProactiveHoldTurnTrace = typeof ProactiveHoldTurnTraceSchema.Type;
 
 export type ReminderDeliveryTurnTrace =
   typeof ReminderDeliveryTurnTraceSchema.Type;
+
+export type JobTurnTrace = typeof JobTurnTraceSchema.Type;
 
 export type TurnTrace = typeof TurnTraceSchema.Type;
 
