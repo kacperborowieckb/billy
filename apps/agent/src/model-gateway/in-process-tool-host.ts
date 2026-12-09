@@ -99,7 +99,7 @@ export const inProcessToolHost = ({ tools, turnGate }: TurnCalls): ToolHost => {
     const results = callsOfStep.flatMap(({ result }) =>
       result === undefined ? [] : [result]
     );
-    callsOfStep = [];
+    callsOfStep = callsOfStep.filter(({ result }) => result === undefined);
     turnGate.trust.readToolResults(results);
     return { stopsTurn: callReview.stopsTurn() };
   });

@@ -632,7 +632,7 @@
         "The daily cost Budget of Scheduled Tasks reads that sum.",
         "The Model Task proactive has its own Usage rows.",
         "A Model Request carries at most one Tool Host (toolHost, catalog entry tool-host), and the Gateway gives its gate status to the native toolApproval option of the AI SDK ToolLoopAgent.",
-        "The Turn gate of the Tool Host holds the current Trust Level of the Turn and whether the Turn can ask the Owner for Approval (asksOwnerForApproval).",
+        "The Turn gate of the Tool Host holds the current Trust Level of the Turn and whether the Turn can ask the Owner for Approval (approvalMode).",
         "Each AI SDK tool reads the same gate when it runs, so a RunFollowUp decision stores the follow-up with the input that code writes.",
         "The Gateway ends each model step on the Tool Host, which gives the tool results of the step to the Turn trust before the next step starts (decision 0029).",
         "A Turn gate can carry a call review (callReview): for an AskReviewer decision the toolApproval function waits for its verdict, and without one the verdict is ask.",
@@ -1337,6 +1337,7 @@
         "The seam between the model step loop and the place where tools run: the Model Gateway reaches tools only through a ToolHost (declarations, input decode, chosen input, gate status, run, end of step), and every value is plain data.",
         "inProcessToolHost serves it from a tool set and a Turn gate over the Call Runner, and gives the results of each step to the Turn trust at the end of the step; chat Turns use it.",
         "toolHostTargetOf serves a ToolHost as an RpcTarget from the Personal Agent, and remoteToolHost is the ToolHost of a caller outside it, so the tools, the gate, and the Owner data stay in the Personal Agent.",
+        "A ToolHost behind RPC has the guard of remote-caller-guard: it reads finished results into the Turn trust before each gate status, and it runs a call once, only after the status not-applicable for the same call id, tool, and input.",
         "aiSdkToolsOf and its sibling adapters in ai-sdk-calls turn a ToolHost into the AI SDK tools, toolApproval, input choice, and repair of one ToolLoopAgent.",
         "The ToolPlacement reference puts the Tool Host of each chat Turn somewhere else; tests use it to run Turns over RPC."
       ],
@@ -1344,11 +1345,14 @@
         "apps/agent/src/model-gateway/tool-host.ts",
         "apps/agent/src/model-gateway/in-process-tool-host.ts",
         "apps/agent/src/model-gateway/tool-host-rpc.ts",
+        "apps/agent/src/model-gateway/remote-caller-guard.ts",
         "apps/agent/src/model-gateway/ai-sdk-calls.ts"
       ],
       "docs": [
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
-        "docs/areas/approvals-and-trust.md"
+        "docs/decisions/0108-background-job.md",
+        "docs/areas/approvals-and-trust.md",
+        "docs/areas/background-jobs.md"
       ]
     }
   ]

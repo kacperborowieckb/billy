@@ -4,6 +4,7 @@ import { Effect } from "effect";
 
 import type { RunHostEffect } from "./ai-sdk-calls.ts";
 import type { TypedCall } from "./call-runner.ts";
+import { guardedForRemoteCaller } from "./remote-caller-guard.ts";
 import { settledToolEffect, toolEffectOfSettled } from "./run-tool-effect.ts";
 import type { SettledToolEffect } from "./run-tool-effect.ts";
 import type { ReviewedCall } from "./tool-approval.ts";
@@ -42,7 +43,7 @@ export class ToolHostTarget extends RpcTarget implements ToolHostRpc {
 
   constructor(host: ToolHost, runPromise: RunHostEffect) {
     super();
-    this.host = host;
+    this.host = guardedForRemoteCaller(host);
     this.runPromise = runPromise;
   }
 

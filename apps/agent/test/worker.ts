@@ -5,6 +5,7 @@ import { z } from "zod";
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
+import { turnTrustFollowingToolResults } from "../src/approval/turn-trust.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
@@ -23,6 +24,7 @@ import {
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
+import { toolHostTargetOf } from "../src/model-gateway/tool-host-rpc.ts";
 import { ToolPlacement } from "../src/model-gateway/tool-host.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
@@ -59,6 +61,7 @@ import {
   testTypingRepeatMillis,
   fakePrices,
 } from "./fakes.ts";
+import { jobLikeToolHost } from "./job-like-tool-host.ts";
 import { placedAsInTest } from "./rpc-tool-placement.ts";
 
 export { default } from "../src/index.ts";
@@ -187,6 +190,18 @@ const useFakeTurnServices = (_env: Env, ownerId: OwnerId) =>
   fakeTurnServicesOf(ownerId);
 
 export class PersonalAgent extends LivePersonalAgent {
+  private readonly jobLikeTrust = turnTrustFollowingToolResults("owner", []);
+
+  openJobLikeToolHost() {
+    return this.runtime.runPromise(
+      toolHostTargetOf(jobLikeToolHost(this.ctx.storage, this.jobLikeTrust))
+    );
+  }
+
+  jobLikeTrustLevel() {
+    return this.jobLikeTrust.current();
+  }
+
   constructor(
     ...[ctx, workerEnv]: ConstructorParameters<typeof LivePersonalAgent>
   ) {
