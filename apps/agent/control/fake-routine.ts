@@ -109,6 +109,18 @@ const fakeScriptCall = (command: string, systemText: string) => {
   return toolCall("run_script", { sources: { trackerIds }, script });
 };
 
+const sourcesOp = "sources";
+
+const fakeSourcesCall = (command: string) => {
+  const sourcesEnd = command.indexOf("|");
+  return sourcesEnd === -1
+    ? { role: "assistant", content: "I need sources and a Script." }
+    : toolCall("run_script", {
+        sources: JSON.parse(command.slice(0, sourcesEnd)),
+        script: command.slice(sourcesEnd + 1),
+      });
+};
+
 const fakeRoutineOpMessage = (
   command: string,
   toolResult: string | undefined,
@@ -119,6 +131,9 @@ const fakeRoutineOpMessage = (
   }
   if (command.startsWith(`${scriptOp}|`)) {
     return fakeScriptCall(command.slice(scriptOp.length + 1), systemText);
+  }
+  if (command.startsWith(`${sourcesOp}|`)) {
+    return fakeSourcesCall(command.slice(sourcesOp.length + 1));
   }
   const [op = "", name = "", json] = command.split("|");
   const listed = listedRoutineOf(systemText, name);
