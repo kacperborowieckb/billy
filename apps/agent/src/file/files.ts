@@ -164,6 +164,9 @@ const makeFiles = (ownerId: OwnerId) =>
         .delete(fileRecordCopies)
         .where(inArray(fileRecordCopies.fileId, fileIds));
       yield* database.delete(files).where(eq(files.jobId, jobId));
+      yield* database.run(
+        sql`INSERT INTO files_fts(files_fts) VALUES('optimize')`
+      );
     });
 
     const recordExtract = (fileId: string, extract: FileExtract) =>

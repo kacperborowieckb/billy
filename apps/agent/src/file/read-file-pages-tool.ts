@@ -112,6 +112,7 @@ export const readFilePagesTool = (
       description: `Read the text of a range of pages of a PDF File, also of a PDF that is too long to read at once. Each call reads at most ${maxPdfPages} pages and costs a model call, so read each range once and keep what you need.`,
       inputSchema: ReadFilePagesInput,
       callClass: "Read",
+      runsOutsideTransaction: true,
       failureMessage: pagesNotReadMessage,
       work: (call) =>
         Effect.gen(function* readFilePagesWork() {

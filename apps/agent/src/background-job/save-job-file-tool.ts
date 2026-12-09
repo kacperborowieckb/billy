@@ -18,19 +18,10 @@ export interface SaveJobFileServices {
   readonly redactor: Redactor["Service"];
 }
 
-const maxNameCharacters = 120;
+export const jobFileName = "Notes of a Background Job";
 
 const SaveJobFileInputOf = (maxCharacters: number) =>
   Schema.Struct({
-    name: Schema.String.pipe(
-      Schema.check(
-        Schema.isPattern(/\S/u),
-        Schema.isMaxLength(maxNameCharacters)
-      ),
-      Schema.annotate({
-        description: "A short name that says what the text is.",
-      })
-    ),
     text: Schema.String.pipe(
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(maxCharacters)),
       Schema.annotate({
@@ -55,12 +46,12 @@ export const saveJobFileTool = (
       callClass: "Read",
       failureMessage:
         "The text was not kept. Keep the important part in the notepad.",
-      work: ({ name, text }, { toolCallId }) =>
+      work: ({ text }, { toolCallId }) =>
         services.files
           .keepJobText({
             jobId: services.jobId,
             sourceEventId: jobFileSourceEventIdOf(eventId, toolCallId),
-            name,
+            name: jobFileName,
             text,
             trustLevel: services.trustLevel(),
           })

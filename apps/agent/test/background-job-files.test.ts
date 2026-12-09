@@ -217,6 +217,31 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     expect(writeBack?.message).toContain(resultFile?.file_id);
   });
 
+  it("keeps the file_extract Usage of a page read that reaches the output limit", async () => {
+    const ownerId = await addOwner(9205);
+    const fileId = await keepLongPdf(ownerId, { pages: 31, forwarded: false });
+    fakeExtraction.text = "half of the text";
+    fakeExtraction.finishReason = "length";
+    scriptJobModel([
+      readPages(fileId, 1, 30),
+      finishJob("I could not read it."),
+    ]);
+
+    await startJobInChat(9205, "Read my 31-page report");
+
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([startReply, "I could not read it."])
+    );
+    const job = await jobOf(ownerId);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM model_usage WHERE task = 'file_extract'"
+      )
+    ).toEqual([{ event_id: `${job.job_id}:1` }]);
+    expect(jobToolResults()).toContain("Read fewer pages");
+  });
+
   it("becomes untrusted after it reads a forwarded PDF, and a later Turn reads its result File on purpose", async () => {
     const ownerId = await addOwner(9202);
     const fileId = await keepLongPdf(ownerId, { pages: 35, forwarded: true });
@@ -279,7 +304,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     scriptJobModel([
       {
         callTool: saveJobFileToolName,
-        input: { name: "Notes on chapter 1", text: "Long notes on chapter 1." },
+        input: { text: "Long notes on chapter 1." },
       },
       keepWorking("Chapter 1 notes are in the saved File."),
       finishJob("Both chapters are summarized."),
