@@ -28,7 +28,7 @@ It changes two records:
   - A warm run inside the Durable Object takes 9 to 28 ms. A cold run takes about 154 ms. A snapshot of 5,000 rows takes 13 to 23 ms warm.
   - Each `load()` starts a new isolate.
   - An Intent returned as data decodes with the real tool schema and gets the real gate decision. Nothing ran inside the Script.
-  - **A CPU loop blocks the Personal Agent** that called it for `cpuMs` plus about 2 s (`cpuMs: 10` stopped after about 2.2 s; `cpuMs: 5000` after about 7.7 s). A wall timeout (`Effect.timeoutOrElse`) does not stop a CPU loop. It stops only a Script that waits. The next request after a CPU kill runs normally.
+  - **A CPU loop blocks the Durable Object** that called it for `cpuMs` plus about 2 s. The spike measured this in a separate SQLite Durable Object with the same runner, not in a deployed Personal Agent, so the record expects the same for the Personal Agent (`cpuMs: 10` stopped after about 2.2 s; `cpuMs: 5000` after about 7.7 s). A wall timeout (`Effect.timeoutOrElse`) does not stop a CPU loop. It stops only a Script that waits. The next request after a CPU kill runs normally.
   - `performance.now()` and `Date.now()` do not advance during CPU work in the isolate.
   - The runtime gives no error codes. The failure kind comes from the message text.
 - **Platform facts.**
@@ -58,7 +58,7 @@ Each principle is a test or a review gate.
 
 1. **Effects stay typed.** A Script has no side effects. It returns a typed result and typed Intents. Each Intent goes through the Call Runner. A Script never holds a credential.
 2. **No network.** The isolate has `globalOutbound: null`. Only bounded-value reads bind directly. A free-text read of a Connection is egress, so it is an Intent (step 2).
-3. **Taint follows data.** A Script that reads any `untrusted` row makes the run, its result, and its Intents untrusted, and sets `readOutsideText` for the Turn ([0102](0102-gate-decides-by-value-source.md)). Nothing lowers the Trust Level.
+3. **Taint follows data.** A Script that reads any `untrusted` row makes the run, its result, and its Intents untrusted, and sets `readOutsideText` for the Turn ([0102](0102-gate-decides-by-value-source.md)). A Script that reads an `untrusted` File extract also makes the run one that got `untrusted` File text ([0106](0106-file-intake.md)), so each Intent with a deciding value waits for the Owner and no Grant covers it. Nothing lowers the Trust Level.
 4. **Numbers carry their origin.** A Script number has origin `model_code`. A Metric has origin `code`. The difference is in the stored records and in the Trace. A normal reply does not show it.
 5. **Frozen snapshots.** A Script reads frozen snapshots of the sources that it declares, never live tables.
 6. **Every store is registered.** Each new store and binding is in the storage manifest with a Forget treatment and an export path.
@@ -130,22 +130,24 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 - In an Owner message Turn, a question that the grammar cannot answer goes to `run_script`, not to `op: "cannot_compute"`. The `cannot_compute` op stays for the Turn kinds that have `routines` and no `run_script` (the Proactive Turn).
 - **Three new miss kinds.** Code records each as a row of `query_misses`, with no Owner text, as today. They are a third group next to the asked kinds and the engine kinds of `query-miss-kinds.ts`:
 
-  | Miss kind | When code records it | Tracker id of the rows |
-  | --- | --- | --- |
-  | `answered_by_script` | Once for each Owner message Turn that has at least one Script run that returned `values` | One row for each Tracker that a successful run of the Turn declared, or one row with NULL when they declared no Tracker |
-  | `no_data_no_tracker` | For each Script run that returned `noData` with the kind `no_tracker` | One row for each id in `trackerIds`, or one row with NULL when the list is empty |
-  | `no_data_before_first_entry` | For each Script run that returned `noData` with the kind `before_first_entry` | One row for each id in `trackerIds`, or one row with NULL when the list is empty |
+  | Miss kind | When code records it |
+  | --- | --- |
+  | `answered_by_script` | One row for each Owner message Turn that has at least one Script run that returned `values` |
+  | `no_data_no_tracker` | One row for each Script run that returned `noData` with the kind `no_tracker` |
+  | `no_data_before_first_entry` | One row for each Script run that returned `noData` with the kind `before_first_entry` |
 
+- **Tracker id of a row.** The Tracker id when exactly one Tracker is in question (for `answered_by_script`, the Trackers that the successful runs of the Turn declared; for a refusal, its `trackerIds`), else NULL. So one question gives one row, and a count by kind counts questions, not Trackers.
+- **Unit of count.** `answered_by_script` counts Turns, so two questions in one Burst count once, and a run before the answer that only looked at the data counts with the answer. A refusal counts runs, so the tool text tells the model to stop after a refusal.
 - The miss kind of a refusal is `no_data_` followed by its `noData` kind, so a later refusal kind gets its miss kind by the same rule and needs only a new value in both lists.
 - A failed run (a Script failure kind) records no query miss. The Trace has its failure kind.
-- The operator read of [#737](https://github.com/kacperborowieckb/billy/issues/737) (`pnpm control query-misses`) shows the new kinds with no change, because it groups by kind.
+- The operator read of [#737](https://github.com/kacperborowieckb/billy/issues/737) (`pnpm control query-misses`) groups by kind and decodes the kinds from `queryMissKinds`, so it shows the new kinds when they are in that list.
 - The kinds are a database check, so the ticket that adds them rebuilds the check with a migration.
 
 ### 8. Call Runner
 
 - **One path.** One module runs a typed call through the full gate path: input decode, the gate decision from the value source ([0102](0102-gate-decides-by-value-source.md)), the card or the Proposal, the Grant cover ([0104](0104-grants.md)), the Outbox with Undo, the Receipt, and the change limit (`maxUnaskedChangesPerRun`).
 - **Callers.** The model's tool calls in the AI SDK loop go through it. The code that runs a call after an Approval tap becomes a caller of it. Script Intents go through it. Helper steps and Triggers are later callers. No other code path runs a gated call.
-- **No new gate rule.** The Call Runner gives every caller the same gate. The value source of a deciding value comes from the same function for every caller: a Script value that is not in the Owner words is `Outside`, the same as a model value. A run that read an `untrusted` row decides its Intents with `readOutsideText` set.
+- **No new gate rule.** The Call Runner gives every caller the same gate. The value source of a deciding value comes from the same function for every caller: a Script value that is not in the Owner words is `Outside`, the same as a model value. A run that read an `untrusted` row decides its Intents with `readOutsideText` set. A run that read an `untrusted` File extract decides them as a run that got `untrusted` File text: the result of `run_script` holds the File text marker, so the existing rule of [0106](0106-file-intake.md) applies with no new rule, before the first Intent runs.
 - **Intents.** An Intent names a tool of the tool set of the Turn kind and its input. The Call Runner runs it with no model copy of the values. An Intent for a tool that the Turn kind does not have, or for `run_script`, is refused. Intents count toward the change limit of the run, the same as model calls. A Grant covers an Intent only as it covers the same model call.
 - **Order of work.** The Call Runner lands first, as its own PR with no change of behavior: all existing Approvals, gate, Grant, Outbox, Undo, and Receipt tests pass with no change to their expectations. Intents come later, on top of it.
 
@@ -153,6 +155,7 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 
 - A normal reply gives only the outcome. Code adds no origin line.
 - The `run_script` call and its result are stored in the Conversation like other tool calls, with the Stub rules. When the Owner asks how Billy got a number, the model explains from them.
+- The Stub rules win over the explanation. In an `untrusted` Turn, the stored input of a call keeps only its Bounded values, so the Script of that Turn is not in the Conversation. A later "how?" then gets the sources and the result, not the Script. No new path gives the model a stored Script, because a Script of an `untrusted` Turn is model text written after Untrusted Content.
 
 ### 10. Trace, Usage, and Forget
 
