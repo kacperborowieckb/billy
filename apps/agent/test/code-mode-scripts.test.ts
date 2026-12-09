@@ -563,7 +563,7 @@ describe(
       const toolResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
         .flatMap((message) => (message.role === "tool" ? message.content : []))
         .slice(-4)
-        .map(({ output }) => JSON.stringify(output));
+        .map((part) => JSON.stringify(part));
       expect(toolResults[0]).toContain("script_threw");
       expect(toolResults[1]).toContain("invalid_outcome");
       expect(toolResults[2]).toContain("invalid_outcome");
