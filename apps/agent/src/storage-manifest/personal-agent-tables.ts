@@ -1,5 +1,6 @@
 import { fileTables } from "./file-tables.ts";
 import { grantTables } from "./grant-tables.ts";
+import { scriptRunTables } from "./script-run-tables.ts";
 import {
   cancelThen,
   deleteRows,
@@ -15,6 +16,7 @@ import {
   tableEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
+import { traceTables } from "./trace-tables.ts";
 
 const personalAgentTable = (name: string, rest: Omit<StorageEntry, "store">) =>
   tableEntry("personal-agent", name, rest);
@@ -285,24 +287,6 @@ const applicationTables: readonly StorageEntry[] = [
     "write_back_markers",
     "An Event id, a kind code, and times that code writes"
   ),
-  personalAgentTable("turn_traces", {
-    scope: ownerColumn("owner_id"),
-    content: ownerContent("record"),
-    forget: deleteRows("record", "event_id"),
-    export: exportNone("A debug record that retention removes after 30 days"),
-  }),
-  personalAgentTable("trace_request_parts", {
-    scope: perOwnerObject,
-    content: ownerContent("content"),
-    forget: deleteRows("content"),
-    export: exportNone("Request parts that Traces share"),
-  }),
-  personalAgentTable("trace_request_part_uses", {
-    scope: perOwnerObject,
-    content: noOwnerContent("A Trace sequence, a kind, a task, and a hash"),
-    forget: deleteRows("trace_sequence"),
-    export: exportNone("Links from Traces to shared request parts"),
-  }),
   bookkeeping("trace_retention_runs", "A slot and the time of the last run"),
   bookkeeping(
     "prefix_cache_sessions",
@@ -402,5 +386,7 @@ export const personalAgentTables: readonly StorageEntry[] = [
   ...grantTables,
   ...fileTables,
   ...applicationTables,
+  ...traceTables,
+  ...scriptRunTables,
   ...agentsLibraryTables,
 ];

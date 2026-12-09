@@ -100,6 +100,7 @@ import m0098 from "./20261208235406_files_search/migration.sql";
 import m0099 from "./20261208235417_transcript_file_reference/migration.sql";
 import m0100 from "./20261209154007_script_runs/migration.sql";
 import m0101 from "./20261209161729_script_query_misses/migration.sql";
+import m0102 from "./20261209164208_script_run_reads/migration.sql";
 
 export default {
   migrations: {
@@ -205,5 +206,6 @@ export default {
     "20261208235417_transcript_file_reference": m0099,
     "20261209154007_script_runs": m0100,
     "20261209161729_script_query_misses": m0101,
+    "20261209164208_script_run_reads": m0102,
   },
 };

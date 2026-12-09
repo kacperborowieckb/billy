@@ -1,14 +1,16 @@
-import { env } from "cloudflare:test";
-import { DateTime, Schema } from "effect";
+import { env, runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts";
+import { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { tapApprove } from "./forget-test-agent.ts";
+import { agentOf, tapApprove } from "./forget-test-agent.ts";
+import { keptPhoto } from "./kept-files.ts";
 import { say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
@@ -402,6 +404,129 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     );
   });
 });
+
+const approveForget = async (
+  userId: number,
+  ownerId: string,
+  forgetPreviewInput: Record<string, readonly string[]>
+) => {
+  await ask(userId, "forget it", [
+    { callTool: forgetPreviewToolName, input: forgetPreviewInput },
+    { say: "Tap Approve to delete it." },
+  ]);
+  const [preview] = await sqlIn<{
+    pending_approval_id: string;
+    channel_message_id: string;
+  }>(
+    ownerId,
+    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND channel_message_id IS NOT NULL"
+  );
+  const sentBefore = fakeTelegram.sent.length;
+  await tapApprove(userId, {
+    pendingApprovalId: preview?.pending_approval_id ?? "",
+    messageId: Number(preview?.channel_message_id),
+  });
+  await expect
+    .poll(() => fakeTelegram.sent.length, { timeout: 10_000 })
+    .toBeGreaterThan(sentBefore);
+};
+
+const storedConversationAndTraces = async (ownerId: string) => {
+  const conversation = await sqlIn<{ message: string }>(
+    ownerId,
+    "SELECT message FROM conversation_messages"
+  );
+  return [
+    ...conversation.map(({ message }) => message),
+    ...(await traceRecordsOf(ownerId)),
+  ].join("\n");
+};
+
+const fileEventId = "turn-file";
+
+const keepSleepPhoto = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Effect.gen(function* keepSleepPhotoEffect() {
+        const files = yield* Files;
+        const { fileId } = yield* files.keep(keptPhoto);
+        yield* files.recordExtract(fileId, {
+          state: "done",
+          text: "Sleep 2.4375 h",
+        });
+        yield* files.recordTextRead(fileId, fileEventId);
+        return fileId;
+      })
+    )
+  );
+
+const hoursFromPhoto = 2.4375;
+
+const hoursOfDayScript = (sleepId: string, period: string) => `
+async function run(api) {
+  const sleep = await api.entries(${JSON.stringify(sleepId)});
+  const fromPhoto = sleep.find((entry) => entry.day === ${JSON.stringify(period)});
+  return { values: { hoursFromPhoto: fromPhoto.values.hours } };
+}`;
+
+describe(
+  "a Forget of a File that a Script read through a Tracker entry",
+  multiTurnTimeout,
+  () => {
+    it("records a File text read for the run, and removes the stored run_script call, its result, and the Trace", async () => {
+      const userId = 7449;
+      const { ownerId, sleepId } = await ownerWithCoffeeAndSleep(userId);
+      const sleepRoutine = await routineIdNamed(ownerId, "Sleep");
+      const fileId = await keepSleepPhoto(ownerId);
+      const period = addDays(localPeriodOf(DateTime.nowUnsafe(), zone), -20);
+      await sqlIn(
+        ownerId,
+        `INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, "values", origin, record_state, trust_level, source_event_id, created_at) VALUES ('entry-from-photo', ?, ?, 1, ?, ?, 'words', 'confirmed', 'owner', ?, '2026-12-01T08:00:00.000Z')`,
+        sleepRoutine,
+        sleepId,
+        period,
+        JSON.stringify({
+          done: true,
+          hours: { amount: hoursFromPhoto, unit: "h" },
+        }),
+        fileEventId
+      );
+      const script = hoursOfDayScript(sleepId, period);
+      await ask(userId, "how long did I sleep that night?", [
+        runScriptCall([sleepId], script),
+        { say: "2.7 hours." },
+      ]);
+      const [run] = await sqlIn<{ event_id: string }>(
+        ownerId,
+        "SELECT event_id FROM turn_traces WHERE record LIKE '%scriptRun%'"
+      );
+      expect(
+        await sqlIn(
+          ownerId,
+          "SELECT file_id FROM file_text_reads WHERE event_id = ?",
+          run?.event_id ?? ""
+        )
+      ).toEqual([{ file_id: fileId }]);
+      expect(await storedConversationAndTraces(ownerId)).toContain(
+        String(hoursFromPhoto)
+      );
+
+      await approveForget(userId, ownerId, {
+        noteIds: [],
+        profileEntryIds: [],
+        fileIds: [fileId],
+      });
+
+      const stored = await storedConversationAndTraces(ownerId);
+      expect(stored).not.toContain(String(hoursFromPhoto));
+      expect(stored).not.toContain("hoursFromPhoto");
+      expect(
+        await sqlIn(ownerId, "SELECT * FROM file_text_reads")
+      ).toHaveLength(0);
+      expect(await sqlIn(ownerId, "SELECT * FROM trackers")).toHaveLength(2);
+    });
+  }
+);
 
 describe("a Forget of a Tracker that a Script read", multiTurnTimeout, () => {
   it("removes the stored run_script call and the Trace that name the Tracker", async () => {

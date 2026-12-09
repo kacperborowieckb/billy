@@ -64,6 +64,10 @@ export interface RunScriptServices extends Omit<
     eventId: string,
     costUsd: number
   ) => Effect.Effect<void>;
+  readonly recordRunReads: (
+    recordIds: readonly string[],
+    eventId: string
+  ) => Effect.Effect<void>;
   readonly limits: ScriptLimitsConfig;
   readonly runLog: ScriptRunLog;
   readonly answers: ScriptAnswers;
@@ -222,15 +226,23 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
   };
 });
 
-const recordFileTextReads = (
+const recordIdsOf = ({ rowIds }: FrozenSources) => [
+  ...rowIds.trackers,
+  ...rowIds.entries,
+  ...rowIds.notes,
+  ...rowIds.files,
+];
+
+const recordRunReads = Effect.fnUntraced(function* recordRunReads(
   services: RunScriptServices,
   { frozen, eventId }: FrozenRun
-) =>
-  Effect.forEach(
-    frozen.rowIds.files,
-    (fileId) => services.stores.files.recordTextRead(fileId, eventId),
-    { discard: true }
-  );
+) {
+  const recordIds = recordIdsOf(frozen);
+  yield* services.recordRunReads(recordIds, eventId);
+  yield* services.stores.files
+    .recordTextReadsOfRecords(recordIds, eventId)
+    .pipe(Effect.orDie);
+});
 
 const runFrozen = Effect.fnUntraced(function* runFrozen(
   services: RunScriptServices,
@@ -238,7 +250,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
 ) {
   const { call, toolCallId, eventId, frozen, days } = run;
   const limits = scriptLimitsOf(services.limits);
-  yield* recordFileTextReads(services, run);
+  yield* recordRunReads(services, run);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
   const startedAt = yield* Clock.currentTimeMillis;
   const ran = yield* services.runner

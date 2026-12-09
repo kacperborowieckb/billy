@@ -1,4 +1,4 @@
-import { and, desc, eq, getColumns, gte, lt } from "drizzle-orm";
+import { and, desc, eq, getColumns, gte, lt, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
@@ -132,6 +132,20 @@ const makeFiles = (ownerId: OwnerId) =>
       );
     });
 
+    const recordTextReadsOfRecords = (
+      recordIds: readonly string[],
+      turnEventId: string
+    ) => {
+      const ids = sql`(SELECT value FROM json_each(${JSON.stringify(recordIds)}))`;
+      return database
+        .run(
+          sql`INSERT OR IGNORE INTO file_text_reads (file_id, event_id)
+            SELECT file_id, ${turnEventId} FROM files WHERE file_id IN ${ids}
+            UNION SELECT file_id, ${turnEventId} FROM file_record_copies WHERE record_id IN ${ids}`
+        )
+        .pipe(Effect.asVoid);
+    };
+
     const list = database.select().from(files);
 
     const byId = (fileId: string) =>
@@ -170,6 +184,7 @@ const makeFiles = (ownerId: OwnerId) =>
       bytesOf: objects.bytesOf,
       recordExtract,
       recordTextRead,
+      recordTextReadsOfRecords,
       carryTextReads,
       list,
       byId,

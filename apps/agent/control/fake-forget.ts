@@ -4,6 +4,8 @@ import { fakeRecallMessage, fakeRecallPrefix } from "./fake-recall.ts";
 
 export const fakeForgetPrefix = "forget: ";
 
+export const fakeForgetFilePrefix = "forget file: ";
+
 const FoundNotesSchema = Schema.fromJsonString(
   Schema.Struct({
     notes: Schema.Array(Schema.Struct({ noteId: Schema.String })),
@@ -11,6 +13,14 @@ const FoundNotesSchema = Schema.fromJsonString(
 );
 
 const decodeFoundNotes = Schema.decodeUnknownOption(FoundNotesSchema);
+
+const FoundFilesSchema = Schema.fromJsonString(
+  Schema.Struct({
+    files: Schema.Array(Schema.Struct({ fileId: Schema.String })),
+  })
+);
+
+const decodeFoundFiles = Schema.decodeUnknownOption(FoundFilesSchema);
 
 const toolCall = (name: string, input: Record<string, unknown>) => ({
   role: "assistant",
@@ -50,13 +60,49 @@ export const fakeForgetMessage = (
   };
 };
 
+const previewReply = (toolResult: string) => ({
+  role: "assistant",
+  content: toolResult.includes("preview_waits_for_tap")
+    ? "Preview ready, tap Approve to delete."
+    : `Sorry, no preview: ${toolResult}`,
+});
+
+export const fakeForgetFileMessage = (
+  ownerText: string,
+  toolResult: string | undefined
+) => {
+  if (toolResult === undefined) {
+    return toolCall("find_files", {
+      query: ownerText.slice(fakeForgetFilePrefix.length),
+    });
+  }
+  const found = decodeFoundFiles(toolResult);
+  if (Option.isNone(found)) {
+    return previewReply(toolResult);
+  }
+  const [best] = found.value.files;
+  return best === undefined
+    ? { role: "assistant", content: "I found no File." }
+    : toolCall("forget_preview", {
+        noteIds: [],
+        profileEntryIds: [],
+        fileIds: [best.fileId],
+      });
+};
+
 export const isFakeRecallOrForget = (request: string) =>
-  request.startsWith(fakeRecallPrefix) || request.startsWith(fakeForgetPrefix);
+  request.startsWith(fakeRecallPrefix) ||
+  request.startsWith(fakeForgetPrefix) ||
+  request.startsWith(fakeForgetFilePrefix);
 
 export const fakeRecallOrForgetMessage = (
   request: string,
   toolResult: string | undefined
-) =>
-  request.startsWith(fakeForgetPrefix)
+) => {
+  if (request.startsWith(fakeForgetFilePrefix)) {
+    return fakeForgetFileMessage(request, toolResult);
+  }
+  return request.startsWith(fakeForgetPrefix)
     ? fakeForgetMessage(request, toolResult)
     : fakeRecallMessage(request, toolResult);
+};
