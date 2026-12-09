@@ -50,6 +50,11 @@ export const exportRows: Export = { kind: "rows" };
 
 export const exportObjects: Export = { kind: "objects" };
 
+export const exportOnlyFields = (
+  reason: string,
+  ...fields: readonly string[]
+): Export => ({ kind: "fields", fields, reason });
+
 export const exportNone = (reason: string): Export => ({
   kind: "none",
   reason,

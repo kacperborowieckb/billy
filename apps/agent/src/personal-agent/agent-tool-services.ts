@@ -110,6 +110,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
 
 const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
   const ledger = yield* UsageLedger;
+  const files = yield* Files;
   const costLimitServices = Context.empty().pipe(
     Context.add(OwnerCostLimits, yield* OwnerCostLimits),
     Context.add(UsageLedger, ledger),
@@ -125,6 +126,8 @@ const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
       ),
     recordRunUsage: (eventId: string, costUsd: number) =>
       ledger.recordScriptRun(eventId, costUsd).pipe(Effect.orDie),
+    recordFileTextReads: (rowIds: readonly string[], eventId: string) =>
+      files.recordTextReadsOfRecords(rowIds, eventId).pipe(Effect.orDie),
   };
 });
 

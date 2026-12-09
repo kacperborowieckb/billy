@@ -23,6 +23,10 @@ export interface ScriptRunServices {
     eventId: string,
     costUsd: number
   ) => Effect.Effect<void>;
+  readonly recordFileTextReads: (
+    rowIds: readonly string[],
+    eventId: string
+  ) => Effect.Effect<void>;
 }
 
 export const runScriptToolOf = (
@@ -60,6 +64,7 @@ export const runScriptToolOf = (
       ),
       reachedCostLimit: scriptRuns.reachedCostLimitOf(behavior),
       recordRunUsage: scriptRuns.recordRunUsage,
+      recordFileTextReads: scriptRuns.recordFileTextReads,
       limits: behavior,
       runLog: makeScriptRunLog(),
       answers: makeScriptAnswers(crypto.randomUUID()),

@@ -64,6 +64,10 @@ export interface RunScriptServices extends Omit<
     eventId: string,
     costUsd: number
   ) => Effect.Effect<void>;
+  readonly recordFileTextReads: (
+    rowIds: readonly string[],
+    eventId: string
+  ) => Effect.Effect<void>;
   readonly limits: ScriptLimitsConfig;
   readonly runLog: ScriptRunLog;
   readonly answers: ScriptAnswers;
@@ -240,6 +244,10 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
   const limits = scriptLimitsOf(services.limits);
   yield* recordFileTextReads(services, run);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
+  yield* services.recordFileTextReads(
+    Object.values(frozen.rowIds).flat(),
+    eventId
+  );
   const startedAt = yield* Clock.currentTimeMillis;
   const ran = yield* services.runner
     .run({

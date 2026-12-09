@@ -1,8 +1,31 @@
-import type { StorageEntry, Store } from "./storage-entry.ts";
+import type { Export, StorageEntry, Store } from "./storage-entry.ts";
 import { storeLabelOf } from "./storage-entry.ts";
 
 const isBlank = (text: string | undefined) =>
   text === undefined || text.trim() === "";
+
+const exportProblems = (label: string, entryExport: Export) => {
+  switch (entryExport.kind) {
+    case "none": {
+      return isBlank(entryExport.reason)
+        ? [`${label} has no export and no reason`]
+        : [];
+    }
+    case "fields": {
+      return [
+        ...(entryExport.fields.length === 0
+          ? [`${label} exports only some fields and names none`]
+          : []),
+        ...(isBlank(entryExport.reason)
+          ? [`${label} exports only some fields and gives no reason`]
+          : []),
+      ];
+    }
+    default: {
+      return [];
+    }
+  }
+};
 
 const entryProblems = (entry: StorageEntry): readonly string[] => {
   const label = storeLabelOf(entry.store);
@@ -28,13 +51,10 @@ const entryProblems = (entry: StorageEntry): readonly string[] => {
   if (scope.kind === "global" && isBlank(scope.reason)) {
     problems.push(`${label} has a global scope and no reason`);
   }
-  if (entry.export.kind === "none" && isBlank(entry.export.reason)) {
-    problems.push(`${label} has no export and no reason`);
-  }
   if (entry.store.kind === "external" && forget.treatment !== "keep") {
     problems.push(`${label} is external and must use the keep treatment`);
   }
-  return problems;
+  return [...problems, ...exportProblems(label, entry.export)];
 };
 
 const duplicateProblems = (entries: readonly StorageEntry[]) => {

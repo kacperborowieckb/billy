@@ -59,6 +59,11 @@ export interface Forget {
 export type Export =
   | { readonly kind: "rows" }
   | { readonly kind: "objects" }
+  | {
+      readonly kind: "fields";
+      readonly fields: readonly string[];
+      readonly reason: string;
+    }
   | { readonly kind: "none"; readonly reason: string };
 
 export interface StorageEntry {
