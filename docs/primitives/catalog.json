@@ -844,7 +844,9 @@
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/decisions/0105-auto-review-has-two-jobs.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0108-background-job.md",
+        "docs/areas/background-jobs.md"
       ]
     },
     {

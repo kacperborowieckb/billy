@@ -142,14 +142,29 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 ## Background Jobs (later tickets)
 
-Background Jobs are decided in [decision 0108](../decisions/0108-background-job.md) and are not built ([Background Jobs](../areas/background-jobs.md)). The planned Workflow binding of the Background Job is the first Workflow binding of an Instance. The ticket that adds it ([#771](https://github.com/kacperborowieckb/billy/issues/771)) also adds the storage manifest entry and the catalog entry `background-job` with its roots. Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
+Background Jobs are decided in [decision 0108](../decisions/0108-background-job.md) and are not built ([Background Jobs](../areas/background-jobs.md)).
 
-- Gated calls (highest risk): a test that crashes a Workflow step after a gated call and before the checkpoint, then retries it. The call ran once or is `unconfirmed`. A test of a job with the Trust Level `owner` and a Grant that would cover the call in a chat Turn: the call waits for a tap.
-- Engine and waits: the Cloudflare Workers pool with the Workflow test helpers. Start, checkpoint of each Job Turn, park on `waitForEvent`, resume after a tap, expiry after 7 days with a test clock, Stop, "Keep going?", and the refusal of a fourth job. The evidence is the job row, the Workflow instance state, and the sent messages.
-- Trust: the Trust Level, the File text fact, and the Source Connections of a job stay across its Job Turns. An `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
+The planned Workflow binding of the Background Job is the first Workflow binding of an Instance. [#771](https://github.com/kacperborowieckb/billy/issues/771) adds it, with its storage manifest entry and the catalog entry `background-job`.
+
+Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
+
+- No call twice (highest risk): crash a Workflow step after a gated call and before the checkpoint, then retry it. The call ran once or is `unconfirmed`.
+- No call without a tap (highest risk): a job with the Trust Level `owner` has a Grant that covers the call in a chat Turn. The call waits for a tap.
+- Engine: the Cloudflare Workers pool with the Workflow test helpers. Start and the checkpoint of each Job Turn. The evidence is the job row and the Workflow instance state.
+- Waits: park on `waitForEvent`, resume after a tap, and expiry after 7 days with a test clock.
+- Final card: a tap after the job ended runs the calls.
+- Stop: a running job and a waiting job.
+- Job limits: "Keep going?", and the refusal of a fourth job.
+- Start: no start from a Burst with no message that the Owner wrote.
+- Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
+- Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
+- Result: an `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
 - Cost: Usage rows with the Model Task `background_job`, the check before each Job Turn, and the wait at the Owner Cost Limit.
-- Forget: a running job and an ended job leave no instance, job row, or result File, and the test of unregistered stores knows the Workflow binding.
-- Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages. Small smoke Eval Cases only: one positive, one injection negative, and one Forget case. A paid run needs a stated run plan and cost first.
+- Forget: a running job and an ended job leave no instance, job row, result File, open card, or held message.
+- Manifest: the test of unregistered stores knows the Workflow binding.
+- Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages.
+- Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case.
+- Paid runs: state the run plan and the cost first.
 
 ## Mobile Channel: Pairing and the device socket
 
