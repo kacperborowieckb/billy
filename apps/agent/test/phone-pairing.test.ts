@@ -13,6 +13,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { sha256Hex } from "../src/sha256-hex.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { itInOneLimitWindow } from "./limit-window.ts";
 import { nowSeconds, signedLogin } from "./mcp-connect-requests.ts";
 import {
   addOwner,
@@ -216,43 +217,51 @@ describe("a forwarded button", () => {
 });
 
 describe("the abuse limits", () => {
-  it("refuses too many code requests from one IP address", async () => {
-    const ownerId = await addOwner(585_030);
-    const address = newAddress();
-    const logins = await Promise.all(
-      Array.from({ length: 11 }, (_, index) =>
-        loginOf(585_030, nowSeconds() - index)
-      )
-    );
+  itInOneLimitWindow(
+    "refuses too many code requests from one IP address",
+    "PAIRING_RATE_LIMIT",
+    async () => {
+      const ownerId = await addOwner(585_030);
+      const address = newAddress();
+      const logins = await Promise.all(
+        Array.from({ length: 11 }, (_, index) =>
+          loginOf(585_030, nowSeconds() - index)
+        )
+      );
 
-    const answers = await Promise.all(
-      logins.map((login) => postPage(login, address))
-    );
+      const answers = await Promise.all(
+        logins.map((login) => postPage(login, address))
+      );
 
-    expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
-    expect(await codeRowsOf(ownerId)).toHaveLength(10);
-    const accepted = answers.find(({ status }) => status === 200);
-    if (accepted === undefined) {
-      throw new Error("No code request was accepted");
+      expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
+      expect(await codeRowsOf(ownerId)).toHaveLength(10);
+      const accepted = answers.find(({ status }) => status === 200);
+      if (accepted === undefined) {
+        throw new Error("No code request was accepted");
+      }
+      const firstCode = await targetOfPage(accepted);
+      const paired = await pairRequest(firstCode.code, address);
+      expect(paired.status).toBe(201);
     }
-    const firstCode = await targetOfPage(accepted);
-    const paired = await pairRequest(firstCode.code, address);
-    expect(paired.status).toBe(201);
-  });
+  );
 
-  it("refuses too many code requests for one Owner from many IP addresses", async () => {
-    const ownerId = await addOwner(585_031);
-    const logins = await Promise.all(
-      Array.from({ length: 11 }, (_, index) =>
-        loginOf(585_031, nowSeconds() - index)
-      )
-    );
+  itInOneLimitWindow(
+    "refuses too many code requests for one Owner from many IP addresses",
+    "PAIRING_RATE_LIMIT",
+    async () => {
+      const ownerId = await addOwner(585_031);
+      const logins = await Promise.all(
+        Array.from({ length: 11 }, (_, index) =>
+          loginOf(585_031, nowSeconds() - index)
+        )
+      );
 
-    const answers = await Promise.all(logins.map((login) => postPage(login)));
+      const answers = await Promise.all(logins.map((login) => postPage(login)));
 
-    expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
-    expect(await codeRowsOf(ownerId)).toHaveLength(10);
-  });
+      expect(answers.filter(({ status }) => status === 429)).toHaveLength(1);
+      expect(await codeRowsOf(ownerId)).toHaveLength(10);
+    }
+  );
 });
 
 describe("a suspended Owner", () => {

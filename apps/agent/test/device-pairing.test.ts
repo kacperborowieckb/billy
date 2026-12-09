@@ -21,6 +21,7 @@ import {
   pairRequest,
   socketRequest,
 } from "./device-requests.ts";
+import { itInOneLimitWindow } from "./limit-window.ts";
 import { addOwner } from "./telegram-requests.ts";
 
 const inDirectory = <A, E>(effect: Effect.Effect<A, E, Directory>) =>
@@ -173,32 +174,43 @@ describe("a Device pairs with a code", () => {
     );
   });
 
-  it("refuses too many attempts from one IP address, also with the right code", async () => {
-    const ownerId = await addOwner(582_013);
-    const code = await newCode(ownerId);
-    const address = newAddress();
-    await repeat(10, () =>
-      pairRequest(
-        { code: "00000000000000000000", deviceName: "iPhone" },
+  itInOneLimitWindow(
+    "refuses too many attempts from one IP address, also with the right code",
+    "PAIRING_RATE_LIMIT",
+    async () => {
+      const ownerId = await addOwner(582_013);
+      const code = await newCode(ownerId);
+      const address = newAddress();
+      await repeat(10, () =>
+        pairRequest(
+          { code: "00000000000000000000", deviceName: "iPhone" },
+          address
+        )
+      );
+
+      const response = await pairRequest(
+        { code, deviceName: "iPhone" },
         address
-      )
-    );
+      );
 
-    const response = await pairRequest({ code, deviceName: "iPhone" }, address);
+      expect(response.status).toBe(429);
+      expect(await response.json()).toEqual({ refusal: "too_many_attempts" });
+      expect(await deviceRowsOf(ownerId)).toHaveLength(0);
+    }
+  );
 
-    expect(response.status).toBe(429);
-    expect(await response.json()).toEqual({ refusal: "too_many_attempts" });
-    expect(await deviceRowsOf(ownerId)).toHaveLength(0);
-  });
+  itInOneLimitWindow(
+    "refuses too many attempts with one code from many IP addresses",
+    "PAIRING_RATE_LIMIT",
+    async () => {
+      const code = PairingCodeSchema.make("11111111111111111111");
+      await repeat(10, () => pairRequest({ code, deviceName: "iPhone" }));
 
-  it("refuses too many attempts with one code from many IP addresses", async () => {
-    const code = PairingCodeSchema.make("11111111111111111111");
-    await repeat(10, () => pairRequest({ code, deviceName: "iPhone" }));
+      const response = await pairRequest({ code, deviceName: "iPhone" });
 
-    const response = await pairRequest({ code, deviceName: "iPhone" });
-
-    expect(response.status).toBe(429);
-  });
+      expect(response.status).toBe(429);
+    }
+  );
 });
 
 describe("a Device opens its socket", () => {
@@ -302,22 +314,26 @@ describe("a Device opens its socket", () => {
     socket.close();
   });
 
-  it("refuses too many connects of one Device with its right secret", async () => {
-    const { device } = await pairedOwner(582_029);
-    const authorization = deviceAuthorizationOf(device);
-    const accepted = await repeat(30, () => socketRequest(authorization));
-    for (const { webSocket } of accepted) {
-      webSocket?.accept();
-      webSocket?.close();
+  itInOneLimitWindow(
+    "refuses too many connects of one Device with its right secret",
+    "DEVICE_SOCKET_RATE_LIMIT",
+    async () => {
+      const { device } = await pairedOwner(582_029);
+      const authorization = deviceAuthorizationOf(device);
+      const accepted = await repeat(30, () => socketRequest(authorization));
+      for (const { webSocket } of accepted) {
+        webSocket?.accept();
+        webSocket?.close();
+      }
+
+      const response = await socketRequest(authorization);
+
+      expect(accepted.map(({ status }) => status)).toEqual(
+        Array.from({ length: 30 }, () => 101)
+      );
+      expect(response.status).toBe(429);
     }
-
-    const response = await socketRequest(authorization);
-
-    expect(accepted.map(({ status }) => status)).toEqual(
-      Array.from({ length: 30 }, () => 101)
-    );
-    expect(response.status).toBe(429);
-  });
+  );
 });
 
 describe("Forget of the Owner", () => {

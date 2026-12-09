@@ -29,8 +29,14 @@ const directoryMigrations = await readD1Migrations({
   migrationsPattern: "src/directory/migrations/*/migration.sql",
 });
 
-const bindingNames = wranglerBindingNames(
-  experimental_readRawConfig({ config: "./wrangler.jsonc" }).rawConfig
+const { rawConfig } = experimental_readRawConfig({
+  config: "./wrangler.jsonc",
+});
+
+const bindingNames = wranglerBindingNames(rawConfig);
+
+const rateLimitPeriodSeconds = Object.fromEntries(
+  (rawConfig.ratelimits ?? []).map(({ name, simple }) => [name, simple.period])
 );
 
 const isNodeBuiltin = (id: string) =>
@@ -75,7 +81,11 @@ export default defineConfig({
           include: ["test/**/*.test.ts"],
           exclude: ["test/unit/**"],
           setupFiles: ["./test/fresh-storage-per-file.ts"],
-          provide: { directoryMigrations, bindingNames },
+          provide: {
+            directoryMigrations,
+            bindingNames,
+            rateLimitPeriodSeconds,
+          },
           deps: {
             optimizer: {
               ssr: {
