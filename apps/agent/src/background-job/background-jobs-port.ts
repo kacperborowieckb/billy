@@ -43,8 +43,9 @@ export class BackgroundJobsPort extends RpcTarget {
     );
   }
 
-  ownerWaitOf(jobId: string, stepNumber: number) {
-    return this.host.run(ownerWaitOf(jobId, stepNumber));
+  async ownerWaitOf(jobId: string, stepNumber: number) {
+    await this.tend();
+    return await this.host.run(ownerWaitOf(jobId, stepNumber));
   }
 
   async failBackgroundJob(jobId: string) {

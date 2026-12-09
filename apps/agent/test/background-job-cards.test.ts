@@ -166,7 +166,10 @@ const openCard = (ownerId: string, kind: string) =>
     const [card, ...others] = await approvalsOf(ownerId);
     expect(others).toEqual([]);
     expect(card).toMatchObject({ kind, state: "pending" });
-    return card as ApprovalRow;
+    if (card === undefined) {
+      throw new Error("No job card is open");
+    }
+    return card;
   });
 
 const tap = (

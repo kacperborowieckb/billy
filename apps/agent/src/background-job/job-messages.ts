@@ -172,25 +172,27 @@ const localTimeText = (
     onSome: (zone) => localTimeOf(now, zone),
   });
 
+const dueMessagesAt = (now: DateTime.Utc) =>
+  and(
+    or(
+      eq(backgroundJobMessages.state, "waiting"),
+      and(
+        eq(backgroundJobMessages.state, "sending"),
+        isNotNull(backgroundJobMessages.approvalsEventId)
+      )
+    ),
+    lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
+  );
+
 export const sendDueJobMessages = Effect.fnUntraced(
   function* sendDueJobMessages(behavior: MessageBehavior) {
     const { database } = yield* AgentStorage;
     const now = yield* DateTime.now;
+    const dueNow = dueMessagesAt(now);
     const due = yield* database
       .select()
       .from(backgroundJobMessages)
-      .where(
-        and(
-          or(
-            eq(backgroundJobMessages.state, "waiting"),
-            and(
-              eq(backgroundJobMessages.state, "sending"),
-              isNotNull(backgroundJobMessages.approvalsEventId)
-            )
-          ),
-          lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
-        )
-      )
+      .where(dueNow)
       .orderBy(asc(backgroundJobMessages.sendAt));
     if (due.length === 0) {
       return;
@@ -201,12 +203,7 @@ export const sendDueJobMessages = Effect.fnUntraced(
       yield* database
         .update(backgroundJobMessages)
         .set({ sendAt: DateTime.formatIso(quietEnd.value) })
-        .where(
-          and(
-            eq(backgroundJobMessages.state, "waiting"),
-            lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
-          )
-        );
+        .where(dueNow);
       return;
     }
     const localTime = localTimeText(now, timeZone);

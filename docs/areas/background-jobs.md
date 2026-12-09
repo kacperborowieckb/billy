@@ -69,7 +69,7 @@ Each ticket of #768 adds here the rules that it builds.
 ## Known limits
 
 - A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note until the job ends. Recording the records that a job read is a later ticket.
-- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once.
+- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. The alarm and the hourly check of a waiting job both try it; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - Forget of the Owner does not yet cancel an open job card itself; Stop (#772) adds the cancel of the cards of one job.
 - The local Workflow engine logs "Aborting engine: User called delete" for each delete in tests. This is not an error.
