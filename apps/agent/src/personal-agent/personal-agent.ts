@@ -42,6 +42,7 @@ import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
@@ -324,6 +325,10 @@ export class PersonalAgent extends Agent<Env> {
 
   async failedTurns(since: string | undefined) {
     return await this.runtime.runPromise(failedTurnsSince(since));
+  }
+
+  async queryMissCounts() {
+    return await this.runtime.runPromise(queryMissCounts());
   }
 
   async fireDueSchedules(): Promise<void> {
