@@ -137,7 +137,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - `control/eval/code-mode-cases.test.ts` runs the five cases with no network. The fake model runs a correct reference Script for each case. The Script reads the seeded Trackers and File extracts, and the run passes every code check.
   - The same test gives each case a wrong answer (no Script, values instead of `noData`, or no Intents), and one code check fails.
   - On 2026-12-09, with the owner's approval at k = 3 on `primary`, 1 of 5 cases passed pass^3 (`script-polish-compare-groups`), for 0.26 USD. Each Script that ran gave the correct number. The model often did not call `run_script`: for Files it used `find_files` and `read_file`, and for "no data" it used `search_notes` and `routines`. The write-up is on #748.
-  - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights, and the rubric of `script-refusal-no-tracker` does not need the word "Billy".
+  - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights. The rubric of `script-refusal-no-tracker` does not need the word "Billy".
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
 
 ## Mobile Channel: Pairing and the device socket
