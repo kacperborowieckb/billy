@@ -1,6 +1,6 @@
 import { Option } from "effect";
 
-import type { JobStartContext } from "./background-jobs.ts";
+import type { JobStartContext } from "./job-start-context.ts";
 
 const resultFileNameCharacters = 60;
 

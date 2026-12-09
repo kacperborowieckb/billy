@@ -12,6 +12,7 @@ export interface UndoOffer {
 
 export interface ShownUndoOffer extends UndoOffer {
   readonly undone?: true;
+  readonly jobEnded?: true;
   readonly sendSettledAs?: SettledSendState;
 }
 
@@ -41,8 +42,26 @@ export const sendIdOfOfferId = (offerId: string): Option.Option<number> => {
     : Option.none();
 };
 
+const jobStopOfferPrefix = "j";
+
+export const jobStopOfferIdOf = (jobId: string) =>
+  `${jobStopOfferPrefix}${jobId}`;
+
+export const jobIdOfOfferId = (offerId: string): Option.Option<string> =>
+  offerId.startsWith(jobStopOfferPrefix)
+    ? Option.some(offerId.slice(jobStopOfferPrefix.length))
+    : Option.none();
+
+export const jobStopOfferOf = (jobId: string): UndoOffer => ({
+  receiptItemId: jobStopOfferIdOf(jobId),
+  lines: [],
+});
+
 const revokesGrant = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(grantIdOfOfferId(receiptItemId));
+
+const stopsJob = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(jobIdOfOfferId(receiptItemId));
 
 const targetOf = (line: string) =>
   line.startsWith(donePrefix) ? line.slice(donePrefix.length) : line;
@@ -59,7 +78,9 @@ const settledLineOf = (offer: ShownUndoOffer, line: string) => {
 };
 
 const isSettled = (offer: ShownUndoOffer) =>
-  offer.undone === true || offer.sendSettledAs !== undefined;
+  offer.undone === true ||
+  offer.jobEnded === true ||
+  offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
   if (text.length <= buttonTargetLength) {
@@ -69,11 +90,16 @@ const shortened = (text: string) => {
   return `${prefix.isWellFormed() ? prefix : prefix.slice(0, -1)}...`;
 };
 
+const verbOf = (offer: UndoOffer) => {
+  if (stopsJob(offer)) {
+    return "Stop";
+  }
+  return revokesGrant(offer) ? "Revoke" : "Undo";
+};
+
 const labelOf = (offer: UndoOffer, offers: readonly UndoOffer[]) => {
-  const verb = revokesGrant(offer) ? "Revoke" : "Undo";
-  const alike = offers.filter(
-    (other) => revokesGrant(other) === revokesGrant(offer)
-  );
+  const verb = verbOf(offer);
+  const alike = offers.filter((other) => verbOf(other) === verb);
   return alike.length === 1
     ? verb
     : `${verb}: ${shortened(offer.buttonTarget ?? targetOf(offer.lines[0] ?? ""))}`;

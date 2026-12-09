@@ -2,8 +2,13 @@ import { Effect, Option } from "effect";
 
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
+import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { Channels } from "../channels/channels.ts";
-import { grantIdOfOfferId, sendIdOfOfferId } from "../channels/undo-offer.ts";
+import {
+  grantIdOfOfferId,
+  jobIdOfOfferId,
+  sendIdOfOfferId,
+} from "../channels/undo-offer.ts";
 import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
 import {
   ChangeUndos,
@@ -37,6 +42,11 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
       ? { ...offer, sendSettledAs: send.value.state }
       : offer;
   }
+  const jobId = jobIdOfOfferId(offer.receiptItemId);
+  if (Option.isSome(jobId)) {
+    const running = yield* (yield* BackgroundJobs).isRunning(jobId.value);
+    return running ? offer : { ...offer, jobEnded: true as const };
+  }
   const grantId = grantIdOfOfferId(offer.receiptItemId);
   const settled = Option.isSome(grantId)
     ? yield* isRevoked(grantId.value)
@@ -44,8 +54,12 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   return settled ? { ...offer, undone: true as const } : offer;
 });
 
-export const isSettledOffer = ({ undone, sendSettledAs }: ShownUndoOffer) =>
-  undone === true || sendSettledAs !== undefined;
+export const isSettledOffer = ({
+  undone,
+  jobEnded,
+  sendSettledAs,
+}: ShownUndoOffer) =>
+  undone === true || jobEnded === true || sendSettledAs !== undefined;
 
 export const showSettled = Effect.fnUntraced(function* showSettled(
   receiptItemId: string

@@ -5,7 +5,8 @@ import type { Burst } from "../personal-agent/burst.ts";
 import { trustLevelOfBurst } from "../personal-agent/burst.ts";
 import { eventMessage } from "../personal-agent/event-message.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
-import type { JobStartContext, JobTrust } from "./background-jobs.ts";
+import type { JobTrust } from "./background-jobs.ts";
+import type { JobStartContext } from "./job-start-context.ts";
 
 export interface JobStartOfBurst {
   readonly context: JobStartContext;

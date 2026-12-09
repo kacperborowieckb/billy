@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Grants } from "../src/approval/grants.ts";
 import type { Outbox } from "../src/approval/outbox.ts";
 import type { PendingApprovals } from "../src/approval/pending-approvals.ts";
+import type { BackgroundJobs } from "../src/background-job/background-jobs.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { Channels } from "../src/channels/channels.ts";
@@ -277,6 +278,7 @@ const inAgent = async <A, E>(
   effect: Effect.Effect<
     A,
     E,
+    | BackgroundJobs
     | ChangeUndos
     | Channel
     | Channels

@@ -121,6 +121,12 @@ export const committedEnd = Effect.fnUntraced(function* committedEnd(
   if (committed) {
     return { _tag: "Finished" } satisfies JobTurnEnd;
   }
-  const isRunning = yield* jobs.isRunning(jobId);
-  return { _tag: isRunning ? "Continued" : "Ended" } satisfies JobTurnEnd;
+  const status = Option.map(yield* jobs.byId(jobId), (job) => job.status);
+  if (Option.contains(status, "running")) {
+    return { _tag: "Continued" } satisfies JobTurnEnd;
+  }
+  if (Option.contains(status, "stopped")) {
+    yield* (yield* PendingApprovals).dropDrafts(turn.eventId);
+  }
+  return { _tag: "Ended" } satisfies JobTurnEnd;
 });

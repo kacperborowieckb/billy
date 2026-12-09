@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, notInArray } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
@@ -335,6 +335,38 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
       })
     );
 
+  const withdrawOpenOfTurns = (
+    eventId: string,
+    turnEventIds: readonly string[]
+  ) =>
+    turnEventIds.length === 0
+      ? Effect.succeed<readonly string[]>([])
+      : database.transaction(() =>
+          Effect.gen(function* withdrawOpenOfTurnsEffect() {
+            const ofTurns = inArray(pendingApprovals.turnEventId, [
+              ...turnEventIds,
+            ]);
+            yield* database
+              .delete(pendingApprovals)
+              .where(and(ofTurns, eq(pendingApprovals.state, "draft")));
+            const withdrawn = yield* database
+              .update(pendingApprovals)
+              .set({ state: "withdrawn" })
+              .where(and(ofTurns, eq(pendingApprovals.state, "pending")))
+              .returning({
+                pendingApprovalId: pendingApprovals.pendingApprovalId,
+              });
+            for (const { pendingApprovalId } of withdrawn) {
+              yield* journal.append({
+                _tag: "ApprovalWithdrawn",
+                eventId,
+                pendingApprovalId,
+              });
+            }
+            return withdrawn.map(({ pendingApprovalId }) => pendingApprovalId);
+          })
+        );
+
   const adoptToolDrafts = (adoption: Omit<ToolDraftAdoption, "database">) =>
     adoptToolDraftsIn({ database, ...adoption });
 
@@ -372,6 +404,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
     byId,
     answerPending,
     withdraw,
+    withdrawOpenOfTurns,
     adoptToolDrafts,
     recordRun,
   };
