@@ -23,6 +23,7 @@
     },
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "assistant-files" }],
+  "worker_loaders": [{ "binding": "SCRIPT_LOADER" }],
   "ai": { "binding": "AI" },
   "ratelimits": [
     {

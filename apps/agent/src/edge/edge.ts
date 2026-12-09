@@ -18,6 +18,7 @@ import {
 import {
   handleAddMcpConnection,
   handleAddOwner,
+  handleScriptSpike,
   handleListFailedTurns,
   handleReadCostLimits,
   handleSetCostLimit,
@@ -42,6 +43,7 @@ const handlers: Record<
 > = {
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
+  "POST /operator/script-spike": handleScriptSpike,
   "POST /operator/pairing-codes": handleAddPairingCode,
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,

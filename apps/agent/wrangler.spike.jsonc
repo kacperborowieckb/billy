@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "billy-code-mode-spike",
+  "main": "src/code-mode/spike-worker.ts",
+  "compatibility_date": "2026-11-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "SPIKE_AGENT", "class_name": "SpikeAgent" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpikeAgent"] }],
+  "worker_loaders": [{ "binding": "SCRIPT_LOADER" }],
+}

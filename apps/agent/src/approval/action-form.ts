@@ -60,7 +60,7 @@ const firstSentenceOf = (text: string) => {
 };
 
 export const inputFormOf = async (tool: AgentTool) => {
-  const schema: SchemaNode = await tool.inputJsonSchema();
+  const schema = (await tool.inputJsonSchema()) as SchemaNode;
   return schemaFormOf(schema);
 };
 

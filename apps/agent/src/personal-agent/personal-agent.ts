@@ -1,3 +1,4 @@
+// oxlint-disable max-lines
 import { Agent, getAgentByName } from "agents";
 import type { Connection, ConnectionContext, WSMessage } from "agents";
 import { DateTime, Effect, Layer, ManagedRuntime, Option } from "effect";
@@ -8,6 +9,8 @@ import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { Channels } from "../channels/channels.ts";
+import type { ScriptLimits } from "../code-mode/script-sandbox.ts";
+import { runScriptSpike, spikeHostOf } from "../code-mode/script-spike.ts";
 import type {
   CostLimitWindow,
   LimitSetting,
@@ -173,6 +176,11 @@ export class PersonalAgent extends Agent<Env> {
     if (acknowledged) {
       this.acknowledgedPresses.add(event.pressId);
     }
+  }
+
+  async runScriptSpike(code: string, limits: Partial<ScriptLimits> = {}) {
+    await this.runtime.runPromise(Effect.void);
+    return await runScriptSpike(spikeHostOf(this.env, this.ctx), code, limits);
   }
 
   // oxlint-disable-next-line class-methods-use-this

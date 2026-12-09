@@ -4,6 +4,7 @@ Generated from `apps/agent/src/edge/routes.ts` by `pnpm control map`. Do not edi
 
 | Route | Access | Purpose |
 | --- | --- | --- |
+| `POST /operator/script-spike` | Operator token as Authorization: Bearer | Spike #738 only, never merged: runs a script (JSON body ownerId, code, optional limits) in a Dynamic Worker from the Owner's Personal Agent and answers with its result, intents, and timings. |
 | `POST /telegram/webhook` | Telegram secret token in X-Telegram-Bot-Api-Secret-Token | Receives a Telegram update, finds the Owner through the Directory, and stores the Event in the Owner's Personal Agent before it answers 200. |
 | `POST /operator/owners` | Operator token as Authorization: Bearer | Adds an Owner with a Telegram Channel Identity through the Directory. Registration stays closed. |
 | `POST /operator/pairing-codes` | Operator token as Authorization: Bearer | Makes a one-time pairing code for one Owner (JSON body ownerId) that is valid for 10 minutes. The Directory stores only the hash of the code. The Operator CLI puts the code and the Instance URL in a pairing link and a QR code. |

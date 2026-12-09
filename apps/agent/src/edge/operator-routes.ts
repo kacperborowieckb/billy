@@ -364,3 +364,38 @@ export const handleSetCostLimit = Effect.fnUntraced(
       : json(200, answer.value);
   }
 );
+
+const ScriptSpikeRequest = Schema.Struct({
+  ownerId: OwnerIdSchema,
+  code: Schema.String,
+  limits: Schema.optionalKey(
+    Schema.Struct({
+      cpuMs: Schema.optionalKey(Schema.Number),
+      subRequests: Schema.optionalKey(Schema.Number),
+      wallMillis: Schema.optionalKey(Schema.Number),
+    })
+  ),
+});
+
+export const handleScriptSpike = (request: Request, env: Env) =>
+  Effect.gen(function* handleScriptSpikeEffect() {
+    if (!matchesSecret(bearerToken(request), env.OPERATOR_TOKEN)) {
+      return new Response(null, { status: 401 });
+    }
+    const body = yield* Effect.tryPromise(() => request.json<unknown>()).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(ScriptSpikeRequest)),
+      Effect.option
+    );
+    if (body._tag === "None") {
+      return json(400, { error: "Send a JSON body with an ownerId and code." });
+    }
+    const { ownerId, code, limits } = body.value;
+    const started = Date.now();
+    const agent = yield* Effect.promise(() =>
+      personalAgentFor(env.PERSONAL_AGENT, ownerId)
+    );
+    const report = yield* Effect.promise(() =>
+      agent.runScriptSpike(code, limits ?? {})
+    );
+    return json(200, { ...report, edgeMillis: Date.now() - started });
+  });

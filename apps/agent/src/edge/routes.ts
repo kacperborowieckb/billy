@@ -1,6 +1,13 @@
 export const edgeRoutes = [
   {
     method: "POST",
+    path: "/operator/script-spike",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Spike #738 only, never merged: runs a script (JSON body ownerId, code, optional limits) in a Dynamic Worker from the Owner's Personal Agent and answers with its result, intents, and timings.",
+  },
+  {
+    method: "POST",
     path: "/telegram/webhook",
     access: "Telegram secret token in X-Telegram-Bot-Api-Secret-Token",
     purpose:
