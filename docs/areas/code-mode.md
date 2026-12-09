@@ -52,7 +52,7 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 ## The `run_script` tool
 
 - **Turn kind.** Only the main Conversation (the Owner message Turn and the reply after an answer) has it. Proactive Turns, Scheduled Task Turns, Side Sessions, and `make_proposal` do not.
-- **Call class `Read`.** It runs outside the transaction of the tool call, so the Usage row of a run stays when the run fails.
+- **Call class `Read`.** A model call of `run_script` goes through the Call Runner like every other tool call ([Approvals and trust](approvals-and-trust.md)); the gate runs a `Read` call at once. It runs outside the transaction of the tool call, so the Usage row of a run stays when the run fails.
 - **Fixed bytes.** The typed API declaration is fixed text in the tool description. The Tracker list comes from the Owner Context Block ([Routines](routines.md#tools-and-context)), so the tool definitions stay the same bytes when the Trackers change.
 - **Order of checks.** The run count of the reply, then the Owner Cost Limit, then the snapshot read, then one Usage row, then the run.
 - **Result for the model.** `{ trackerIds, values, next }`. A refusal (run count, cost limit, too many rows) is `{ refused, next }` with the reason, and no run.

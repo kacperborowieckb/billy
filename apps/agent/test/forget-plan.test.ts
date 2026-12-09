@@ -557,6 +557,7 @@ describe("the Forget Plan", () => {
       progress: {},
       redactor: {},
       forgetPlans: { preview: () => Effect.die("not run") },
+      scriptRuns: { reachedCostLimitOf: () => Effect.die("not run") },
     } as never;
 
     it("is in no tool set of a Scheduled Task Turn or a Proactive Turn", () => {
