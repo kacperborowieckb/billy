@@ -78,6 +78,14 @@ export const bindingEntries: readonly StorageEntry[] = [
     ),
     export: exportNone("The provider keeps its own logs"),
   }),
+  bindingEntry("SCRIPT_LOADER", {
+    scope: globalBecause("A Worker Loader that keeps no data of Billy"),
+    content: noOwnerContent(
+      "Spike #738: a script runs in a Dynamic Worker isolate that ends after the run. Billy keeps nothing in it"
+    ),
+    forget: keepBecause("The isolate keeps no state after the run"),
+    export: exportNone("The isolate keeps no state after the run"),
+  }),
   bindingEntry("OPERATOR_METRICS", {
     scope: globalBecause("One dataset for all Owners"),
     content: noOwnerContent(
