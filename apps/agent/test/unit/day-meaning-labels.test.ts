@@ -61,7 +61,7 @@ describe("dayMeaning as a written label", () => {
       replacesEveryWrittenLabel(
         changeOf({ name: "Sleep", dayMeaning: null }, injected)
       )
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("shows a change of dayMeaning on the Approval card", () => {

@@ -68,10 +68,8 @@ export const replacesEveryWrittenLabel = (
   target.change.name !== undefined &&
   (target.change.addFields ?? []).length === 0 &&
   fieldsOfRoutine(target.routine).every(({ key }) => key === doneFieldKey) &&
-  (target.change.dayMeaning !== undefined ||
-    target.routine.trackers.every(
-      ({ dayMeaning }) => dayMeaning === undefined
-    ));
+  target.change.dayMeaning === undefined &&
+  target.routine.trackers.every(({ dayMeaning }) => dayMeaning === undefined);
 
 export const labelsFoundInWords = (target: RoutineTarget, words: string) =>
   writtenLabelsOf(target).every(({ forms }) =>
