@@ -16,7 +16,7 @@ import { ToolFailed } from "./tool-failed.ts";
 export const toolNotInTurnReason =
   "This tool is not in the tool set of this Turn, so code did not run it";
 
-export interface DecidedCall extends ReviewedCall {
+export interface TypedCall extends ReviewedCall {
   readonly modelStepKey: number;
 }
 
@@ -35,10 +35,8 @@ export interface CallRunner {
   readonly decisionOf: (
     call: ReviewedCall
   ) => Effect.Effect<Option.Option<SettledGateDecision>>;
-  readonly runDecided: (
-    call: DecidedCall
-  ) => Effect.Effect<unknown, ToolFailed>;
-  readonly run: (call: DecidedCall) => Effect.Effect<CallOutcome, ToolFailed>;
+  readonly runDecided: (call: TypedCall) => Effect.Effect<unknown, ToolFailed>;
+  readonly run: (call: TypedCall) => Effect.Effect<CallOutcome, ToolFailed>;
 }
 
 const runObserversOf = (
@@ -103,7 +101,7 @@ export const callRunnerOf = ({
     );
   };
 
-  const runDecided = ({ modelStepKey, ...call }: DecidedCall) => {
+  const runDecided = ({ modelStepKey, ...call }: TypedCall) => {
     const tool = toolNamed(tools, call.toolName);
     if (tool === undefined) {
       return Effect.fail(new ToolFailed({ message: toolNotInTurnReason }));
@@ -129,7 +127,7 @@ export const callRunnerOf = ({
     );
   };
 
-  const run = Effect.fnUntraced(function* run(call: DecidedCall) {
+  const run = Effect.fnUntraced(function* run(call: TypedCall) {
     const tool = toolNamed(tools, call.toolName);
     if (tool === undefined) {
       return refused(toolNotInTurnReason);

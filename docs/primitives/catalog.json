@@ -660,7 +660,6 @@
         "valueSourceOf (value-source) says if one deciding value of a call (a target, a recipient, an argument, a text, or Tracker values) is OwnerWords or Outside (#667).",
         "Each tool that can change something declares the deciding values of an input (deciding-values, required by the type); before the gate decides, the Trace records the value source of each deciding value of a call that is not Read. An Undoable call with no Standing Instruction and no Routine change runs with no review (RunUndoableChange); when one of its values is Outside, code admits it (approval/outside-changes), so it gets a done Receipt item and counts toward maxUnaskedChangesPerRun (#689).",
         "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
-        "The Call Runner (model-gateway/call-runner) is the one module that runs a gated call (decision 0107): the model's tool calls through the AI SDK adapters (decisionOf for toolApproval, runDecided for execute), the call after an Approval tap and the undo after an Undo tap (runTappedCall, on the approved path), and a typed call from outside the AI SDK (run: decode, chosen input, settled decision, run; outcome Ran, WaitsForOwner, or Refused).",
         "The gate does not get the Trust Level (decision 0102).",
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf). Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
@@ -774,6 +773,24 @@
         "docs/decisions/0105-auto-review-has-two-jobs.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md"
+      ]
+    },
+    {
+      "id": "call-runner",
+      "purpose": [
+        "The Call Runner is the one module that runs a gated call (decision 0107); no other code path runs one.",
+        "For each Turn the Model Gateway makes one Call Runner from the tool set, the Turn gate, and the review of the Turn: the AI SDK toolApproval asks decisionOf for the settled decision, and the execute of each tool asks runDecided to run the decided call (adapters in ai-sdk-calls).",
+        "The call after an Approval tap and the undo after an Undo tap run through runTappedCall on the approved path, with no new decision.",
+        "run takes a typed call from outside the AI SDK: it decodes the input, applies the chosen input, settles the decision, and runs the call, with the outcome Ran, WaitsForOwner, or Refused; a tool outside the tool set of the Turn is refused.",
+        "A test caller shows that run gives the same outcome, tool effect, and observer reports as the same model call."
+      ],
+      "roots": [
+        "apps/agent/src/model-gateway/call-runner.ts",
+        "apps/agent/src/model-gateway/ai-sdk-calls.ts"
+      ],
+      "docs": [
+        "docs/decisions/0107-code-mode-and-read-only-compute.md",
+        "docs/areas/approvals-and-trust.md"
       ]
     },
     {
@@ -1191,7 +1208,7 @@
         "The iOS app of Billy: an Expo app with Expo Router that runs in Expo Go.",
         "Its chat screen shows Bubble, time separators, Composer, and Avatar drawn from the tokens theme and the mascot portrait; Bubble can draw the confirmation footer with answer buttons (set-card) for a message with a set item; the live chat sends no set item, and it shows Approval messages with the separate approval card.",
         "The Connect to Billy screen pairs the app with a scanned or pasted pairing link (decision 0092), keeps the Instance URL, the Device id, and the device secret in the iOS Keychain for this device only, and a line under the navigation bar of the chat shows the state of the device socket.",
-        "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start unless the Connected frame says that the Owner has no Telegram conversation, and shows 'Billy is typing…' after a Typing frame.",
+        "The live chat (use-transcript-chat and transcript-state) sends each Owner text with a UUID v7 over the device socket, shows it faded until its stored item arrives, syncs the Display transcript by cursor after each connect and each TranscriptChanged frame, reads older pages at the top, shows 'Earlier messages are in Telegram' at the start unless the Connected frame says that the Owner has no Telegram conversation, and shows 'Billy is typing\u2026' after a Typing frame.",
         "Offline (phone-cache, read-marker, chat-provider): an expo-sqlite phone cache keeps the items of the last 90 days, the outbox, the read cursor, and the cursor of the transcript start. Send works offline, and after each connect the outbox sends each text again with its client message id and reply target, also after a restart. The first sync reads after the newest cached item. The chat state lives above the screens, so a new text from Billy shows a 'Billy wrote' banner on another screen. An 'Unread' line marks the first new item when the chat comes on the screen.",
         "The live chat shows each Approval message as an approval card (approval-card and approval-state) with native buttons of the same labels as Telegram for an Approval, a Batch, a Server Question, and a Proposal with Choices; the newest ApprovalsEdited item of a message gives its Approvals, and an ApprovalsEdited item is never unread; a press sends PressApproval with a UUID v7, disables the buttons of that Approval, is sent again after a reconnect until PressStored, and shows the notice of PressAnswered; a Details press sends ShowApprovalDetails; an answered Approval shows its status and no buttons. An open Batch shows one checkbox for each line (batch-line-checkbox, ticks local to the app) and Run <n> in place of Approve all.",
         "Bubble shows a reply quote (MessageQuoteView; 'Earlier message' when the quote is unknown), Billy's reaction as a badge on the message that it reacts to (ReactionBadge), and a document as a file item; a long press on a message of the app Channel starts a reply (ReplyBar above the Composer), and a tap on a file reads the document and opens it in Quick Look with the share button (open-document), with one temporary file in the cache.",
