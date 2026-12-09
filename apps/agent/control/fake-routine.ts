@@ -88,6 +88,27 @@ const routineOpCallOf = (
   });
 };
 
+const scriptOp = "script";
+
+const trackerIdOfListed = (listed: Record<string, string> | undefined) =>
+  /; Tracker (?<id>\S+) v/u.exec(listed?.["rest"] ?? "")?.groups?.["id"];
+
+const fakeScriptCall = (command: string, systemText: string) => {
+  const namesEnd = command.indexOf("|");
+  const names = command.slice(0, namesEnd).split(",");
+  const trackerIds = names.map((name) =>
+    trackerIdOfListed(listedRoutineOf(systemText, name))
+  );
+  if (namesEnd === -1 || trackerIds.includes(undefined)) {
+    return { role: "assistant", content: "I do not know this Routine." };
+  }
+  let script = command.slice(namesEnd + 1);
+  for (const [index, name] of names.entries()) {
+    script = script.replaceAll(`$${name}`, JSON.stringify(trackerIds[index]));
+  }
+  return toolCall("run_script", { sources: { trackerIds }, script });
+};
+
 const fakeRoutineOpMessage = (
   command: string,
   toolResult: string | undefined,
@@ -95,6 +116,9 @@ const fakeRoutineOpMessage = (
 ) => {
   if (toolResult !== undefined) {
     return { role: "assistant", content: `Result: ${toolResult}` };
+  }
+  if (command.startsWith(`${scriptOp}|`)) {
+    return fakeScriptCall(command.slice(scriptOp.length + 1), systemText);
   }
   const [op = "", name = "", json] = command.split("|");
   const listed = listedRoutineOf(systemText, name);
