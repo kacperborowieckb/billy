@@ -252,6 +252,13 @@ const makeNotes = (ownerId: OwnerId) =>
         )
       );
 
+    const all = database
+      .select()
+      .from(notes)
+      .where(eq(notes.ownerId, ownerId))
+      .orderBy(asc(notes.capturedAt), asc(notes.noteId))
+      .pipe(Effect.map((rows) => rows.map(toNote)));
+
     const texts = database
       .select({ noteId: notes.noteId, text: notes.text })
       .from(notes)
@@ -292,6 +299,7 @@ const makeNotes = (ownerId: OwnerId) =>
       search,
       listLinked,
       list,
+      all,
     };
   });
 

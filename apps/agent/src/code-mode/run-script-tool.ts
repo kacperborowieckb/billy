@@ -2,13 +2,13 @@ import { Clock, DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
+import { markUntrustedFileText } from "../file/file-text.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
-import type { Routines } from "../routine/routines.ts";
 import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
 import { ScriptFailed } from "./script-failure.ts";
@@ -22,7 +22,11 @@ import type {
   ScriptRunner,
 } from "./script-runner.ts";
 import { freezeSources, ScriptSourcesSchema } from "./script-sources.ts";
-import type { FrozenSources, SourceDays } from "./script-sources.ts";
+import type {
+  FrozenSources,
+  SnapshotStores,
+  SourceDays,
+} from "./script-sources.ts";
 
 export { runScriptToolName };
 
@@ -52,7 +56,7 @@ export interface RunScriptServices extends Omit<
   RecordedToolServices,
   "eventId"
 > {
-  readonly routines: Routines["Service"];
+  readonly stores: SnapshotStores;
   readonly runner: ScriptRunner["Service"];
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
   readonly reachedCostLimit: Effect.Effect<Option.Option<WindowStatus>>;
@@ -131,8 +135,17 @@ const runTraceOf = (
 ): ScriptRunTrace => ({
   script,
   sources: {
-    trackerIds: [...sources.trackerIds],
+    trackerIds: [...(sources.trackerIds ?? [])],
     drafts: sources.drafts ?? false,
+    notes: sources.notes ?? false,
+    fileExtracts: sources.fileExtracts ?? false,
+    journal:
+      sources.journal === undefined
+        ? null
+        : {
+            from: sources.journal.from ?? null,
+            to: sources.journal.to ?? null,
+          },
   },
   rowIds: frozen.rowIds,
   rowCount: frozen.rowCount,
@@ -145,9 +158,14 @@ const runTraceOf = (
   runMillis,
 });
 
+const markedForModel = (text: string, frozen: FrozenSources) =>
+  frozen.readUntrustedFileText
+    ? markUntrustedFileText(text)
+    : markUntrustedContent(text);
+
 const forModelOf = <A>(value: A, frozen: FrozenSources) =>
   frozen.trustLevel === "untrusted"
-    ? markUntrustedContent(JSON.stringify(value))
+    ? markedForModel(JSON.stringify(value), frozen)
     : value;
 
 const undeclaredTrackerIdsOf = (
@@ -179,7 +197,9 @@ const refusedRun = Effect.fnUntraced(function* refusedRun(
   frozen: FrozenSources,
   noData: NoData
 ) {
-  yield* services.routines.keepMiss(refusalMissOf(crypto.randomUUID(), noData));
+  yield* services.stores.routines.keepMiss(
+    refusalMissOf(crypto.randomUUID(), noData)
+  );
   return {
     trackerIds: frozen.rowIds.trackers,
     noData: forModelOf(noData, frozen),
@@ -192,7 +212,7 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
   frozen: FrozenSources,
   { values }: Extract<ScriptOutcome, { readonly values: unknown }>
 ) {
-  yield* services.routines.keepMiss(
+  yield* services.stores.routines.keepMiss(
     services.answers.answeredWith(frozen.rowIds.trackers)
   );
   return {
@@ -202,12 +222,23 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
   };
 });
 
+const recordFileTextReads = (
+  services: RunScriptServices,
+  { frozen, eventId }: FrozenRun
+) =>
+  Effect.forEach(
+    frozen.rowIds.files,
+    (fileId) => services.stores.files.recordTextRead(fileId, eventId),
+    { discard: true }
+  );
+
 const runFrozen = Effect.fnUntraced(function* runFrozen(
   services: RunScriptServices,
   run: FrozenRun
 ) {
   const { call, toolCallId, eventId, frozen, days } = run;
   const limits = scriptLimitsOf(services.limits);
+  yield* recordFileTextReads(services, run);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
   const startedAt = yield* Clock.currentTimeMillis;
   const ran = yield* services.runner
@@ -216,7 +247,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
       snapshot: {
         today: days.today,
         timeZone: DateTime.zoneToString(days.timeZone),
-        trackers: frozen.rows,
+        rows: frozen.rows,
       },
       limits,
     })
@@ -231,7 +262,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
   if (ran._tag === "Failure" && frozen.trustLevel === "untrusted") {
     return {
       trackerIds: frozen.rowIds.trackers,
-      failed: markUntrustedContent(failureMessageOf(ran.failure)),
+      failed: markedForModel(failureMessageOf(ran.failure), frozen),
     };
   }
   if (ran._tag === "Failure") {
@@ -259,7 +290,7 @@ const runScript = (services: RunScriptServices, eventId: string) =>
       );
     }
     const days = yield* sourceDaysOf(services);
-    const read = yield* freezeSources(services.routines, {
+    const read = yield* freezeSources(services.stores, {
       sources: call.sources,
       days,
       maxRows: services.limits.scriptSnapshotMaxRows,
@@ -272,7 +303,7 @@ const runScript = (services: RunScriptServices, eventId: string) =>
       }
       case "TooManyRows": {
         return refusedOutput(
-          `The sources hold ${read.rows} rows, and a Script may read at most ${read.limit}. Declare fewer Trackers.`
+          `The sources hold ${read.rows} rows, and a Script may read at most ${read.limit}. Declare fewer sources, or a shorter journal range.`
         );
       }
       case "Frozen": {

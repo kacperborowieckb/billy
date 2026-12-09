@@ -30,6 +30,9 @@ export const runScriptToolOf = (
   {
     scriptRuns,
     routines,
+    notes,
+    files,
+    journal,
     preferences,
     behavior,
     progress,
@@ -41,12 +44,15 @@ export const runScriptToolOf = (
     | "progress"
     | "redactor"
     | "routines"
+    | "notes"
+    | "files"
+    | "journal"
     | "scriptRuns"
   >
 ) => ({
   [runScriptToolName]: runScriptTool(
     {
-      routines,
+      stores: { routines, notes, files, journal },
       runner: scriptRuns.runner,
       ownerTimeZone: ownerTimeZone(behavior).pipe(
         Effect.provideService(OwnerPreferences, preferences),

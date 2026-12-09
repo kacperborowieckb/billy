@@ -1,18 +1,19 @@
 # Code mode
 
-The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) updates it.
+The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), and Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) updates it.
 
 ## Parts
 
 - **Script runner** (`script-runner.ts`): the Effect service `ScriptRunner`. It loads a Script on Worker Loader (binding `SCRIPT_LOADER`) with `globalOutbound: null`, `limits: { cpuMs, subRequests }`, and the pinned compatibility date `2026-11-13`, and calls the Script entry once over RPC.
-- **Read binding** (`tracker-snapshot.ts`): the `WorkerEntrypoint` `TrackerSnapshot`, a top-level export of the Worker. Its `props` hold the frozen rows of one run. The Personal Agent makes it with `ctx.exports.TrackerSnapshot({ props })`.
+- **Read binding** (`source-snapshot.ts`): the `WorkerEntrypoint` `SourceSnapshot`, a top-level export of the Worker. Its `props` hold the frozen rows of one run. The Personal Agent makes it with `ctx.exports.SourceSnapshot({ props })`.
+- **Word search** (`word-search.ts`): `matchesWholeWords`, the `search` of Notes and File extracts.
 - **Snapshot read** (`script-sources.ts`): reads the frozen rows of the declared sources before the run, counts them, and hashes them.
 - **The tool** (`run-script-tool.ts`, fixed text in `script-api.ts`): `run_script`.
 
 ## The Script
 
 - A Script is plain JavaScript with no types, no import, and no export. It declares `async function run(api)` and returns `{ values }`. Code adds `export default run` and an entry module that builds a frozen `api` over the read binding.
-- The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, and `dayStates(trackerId, range?)`. Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker that the Script did not declare gives an error.
+- The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, `dayStates(trackerId, range?)`, `notes(filter?)`, `fileExtracts(filter?)`, and `journal(filter?)`. Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker or a source that the Script did not declare gives an error.
 - **Outcome.** The runner decodes the result with Effect Schema as either `{ values: Json }` or `{ noData: { kind, trackerIds } }`, with no other key, and checks that its JSON is at most `scriptResultMaxBytes`. Intents (#746) come later.
 - **Typed refusal.** `noData` says that the data for the question is not there. A refusal has no values. Its kinds are `no_tracker` (no Tracker holds what the question asks) and `before_first_entry` (the question asks about a period before the first entry of a Tracker). Its `trackerIds` must be declared sources, else the run is `invalid_outcome`, so a refusal never carries other text. The tool text tells the model to return `noData` each time it would say that it has no data, to tell the Owner with no number, and to run no other Script for that question.
 
@@ -42,13 +43,18 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 
 ## Snapshot sources
 
-- A Script declares `sources: { trackerIds, drafts? }`. `trackerIds` can be empty: a question about something that no Tracker holds runs a Script with no sources that returns `noData` with the kind `no_tracker`. The Personal Agent reads, for those Trackers only:
+- A Script declares `sources: { trackerIds?, drafts?, notes?, fileExtracts?, journal? }`. The sources can be empty: a question about something that no Tracker holds runs a Script with no sources that returns `noData` with the kind `no_tracker`. The Personal Agent reads only what they declare. For the declared Trackers:
   - **Trackers**: id, name, current version, fields with units, `startedOn` (the day of the first `confirmed` entry, or null), `dayMeaning`, and the Trust Level of the Routine.
   - **Entries**: id, Tracker id and version, day, `loggedAt`, state, values with each number in the unit of its field, and a Trust Level. Only `confirmed` entries unless `drafts` is true.
   - **Day states** from `startedOn` to yesterday, as [Routines](routines.md#day-states) defines them.
-- A row whose entry or Routine is `untrusted` is `untrusted`. The run is `untrusted` when it read any `untrusted` row; then code puts the values for the model inside the Untrusted Content marker, so the Turn becomes `untrusted` by the rule of [Approvals and trust](approvals-and-trust.md).
+- **Notes** (`notes: true`): every Note with id, local day, `capturedAt`, text, URL, and the Trust Level of the Note.
+- **File extracts** (`fileExtracts: true`): every File whose extract is `done`, with id, name, kind, local day, `receivedAt`, the extract text, and the Trust Level of the File ([Storage and Forget](storage-and-forget.md#files)). A photo or PDF extract is `untrusted`.
+- **Journal Entries** (`journal: { from?, to? }`, a range of local days): sequence, kind, local day, `recordedAt`, and the fields of the record with no `ContentText` field, so a row holds only ids, codes, times, and numbers of code and is `owner`. A short range keeps the run under `scriptSnapshotMaxRows`.
+- **Search.** `notes` and `fileExtracts` take `{ from?, to?, search? }`. `search` keeps a row whose text holds each word of the search, in order, as whole words, with no case and no accents: "dentist" does not match "Dental floss" ([0107](../decisions/0107-code-mode-and-read-only-compute.md) section 5). `journal` takes `{ from?, to?, kinds? }`.
+- **Taint follows data.** A row whose entry, Routine, Note, or File is `untrusted` is `untrusted`. The run is `untrusted` when its snapshot holds any `untrusted` row, also a row that the Script did not return, because the Script could read each row of its snapshot; nothing lowers the Trust Level. Then code puts the values (or the failure) for the model inside the Untrusted Content marker, so the Turn becomes `untrusted` and its gate decides with `readOutsideText` by the rule of [Approvals and trust](approvals-and-trust.md). A run over only `owner` rows does not change the Turn trust.
+- **File text.** When the snapshot holds an `untrusted` File extract, the marker also holds the File text marker, so the run is one that got `untrusted` File text and the rules of [0106](../decisions/0106-file-intake.md) section 4 apply: each later change of the Turn waits for the Owner. Before the run, code records a File text read (`Files.recordTextRead`) for each File of the snapshot, so the writes of the Turn join the File copies and a Forget of the File finds the Turn.
 - A run whose rows are more than `scriptSnapshotMaxRows` does not load and gets the reason. An unknown Tracker id is a tool error.
-- **Snapshot hash.** SHA-256 of the JSON of the rows, so a replay shows when the data changed after the run.
+- **Snapshot hash.** SHA-256 of the JSON of the rows, so a replay shows when the data changed after the run. The row ids in the Trace are those of Trackers, entries, Notes, Files, and Journal Entries (sequences).
 
 ## The `run_script` tool
 
@@ -89,10 +95,13 @@ Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-
 
 - `SCRIPT_LOADER` has a manifest entry with no Owner content: the isolate and the read binding keep no state after a run. The Trace and the Conversation keep the Script.
 - A Forget of a Routine removes the Trace of a run that read its Tracker (`turn_traces` is found by its record) and redacts the stored `run_script` call and its result, which name the Tracker ids ([Storage and Forget](storage-and-forget.md)).
+- A Forget of a Note finds the Turn of a run that read it by the Note id in the Trace, and redacts the Turn. A Forget of a File finds it through `file_text_reads`, also after the Trace is gone.
 
 ## Known limits
 
-- Notes, File extracts, and Journal Entries as sources, Intents, and the full Forget and export of Script runs are later tickets of #192.
+- Intents, and the full Forget and export of Script runs, are later tickets of #192.
+- Taint is by snapshot, not by the rows that the Script returned: one forwarded Note makes each run over Notes `untrusted`.
+- A Note text that a run over Notes copied into its result names no Note id in the Conversation. While the Trace is kept, a Forget of the Note finds the Turn by the Trace; after `traceRetentionDays` it does not (#747).
 - `maxScriptRunsPerTurn` counts the runs of one tool set. A restart of the Turn keeps the count; an Approval answer builds a new tool set.
 
 ## Why

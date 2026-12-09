@@ -1,0 +1,165 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+
+import type { FileKind } from "../file/file.ts";
+import type { TrustLevel } from "../notes/note.ts";
+import type { DayStateName } from "../routine/routine-days.ts";
+import type { RecordState } from "../routine/routine-values.ts";
+import type { TrackerField } from "../routine/tracker-fields.ts";
+import { matchesWholeWords } from "./word-search.ts";
+
+export interface SnapshotTracker {
+  readonly id: string;
+  readonly name: string;
+  readonly version: number;
+  readonly fields: readonly TrackerField[];
+  readonly startedOn: string | null;
+  readonly dayMeaning: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface SnapshotEntry {
+  readonly id: string;
+  readonly trackerId: string;
+  readonly trackerVersion: number;
+  readonly day: string;
+  readonly loggedAt: string;
+  readonly state: RecordState;
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface SnapshotDayState {
+  readonly trackerId: string;
+  readonly day: string;
+  readonly state: DayStateName;
+}
+
+export interface SnapshotNote {
+  readonly id: string;
+  readonly day: string;
+  readonly capturedAt: string;
+  readonly text: string;
+  readonly url: string | null;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface SnapshotFileExtract {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: FileKind;
+  readonly day: string;
+  readonly receivedAt: string;
+  readonly text: string;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface SnapshotJournalEntry {
+  readonly sequence: number;
+  readonly kind: string;
+  readonly day: string;
+  readonly recordedAt: string;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly trustLevel: TrustLevel;
+}
+
+export interface SnapshotRows {
+  readonly trackers: readonly SnapshotTracker[];
+  readonly entries: readonly SnapshotEntry[];
+  readonly dayStates: readonly SnapshotDayState[];
+  readonly notes: readonly SnapshotNote[] | null;
+  readonly fileExtracts: readonly SnapshotFileExtract[] | null;
+  readonly journal: readonly SnapshotJournalEntry[] | null;
+}
+
+interface DayRange {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+interface TextFilter extends DayRange {
+  readonly search?: string;
+}
+
+interface JournalFilter extends DayRange {
+  readonly kinds?: readonly string[];
+}
+
+const isInRange = (day: string, range: DayRange | undefined) =>
+  (range?.from === undefined || day >= range.from) &&
+  (range?.to === undefined || day <= range.to);
+
+const matchesTextFilter = (
+  row: { readonly day: string; readonly text: string },
+  filter: TextFilter | undefined
+) =>
+  isInRange(row.day, filter) &&
+  (filter?.search === undefined || matchesWholeWords(row.text, filter.search));
+
+const declared = <Row>(rows: readonly Row[] | null, source: string) => {
+  if (rows === null) {
+    throw new Error(
+      `${source} is not in the declared sources of this Script. Declare it and run the Script again.`
+    );
+  }
+  return rows;
+};
+
+export class SourceSnapshot extends WorkerEntrypoint<Env, SnapshotRows> {
+  private declaredTracker(trackerId: string) {
+    if (!this.ctx.props.trackers.some(({ id }) => id === trackerId)) {
+      throw new Error(
+        `Tracker ${trackerId} is not in the declared sources of this Script.`
+      );
+    }
+  }
+
+  trackers(): readonly SnapshotTracker[] {
+    return this.ctx.props.trackers;
+  }
+
+  entries(trackerId: string, range?: DayRange): readonly SnapshotEntry[] {
+    this.declaredTracker(trackerId);
+    return this.ctx.props.entries.filter(
+      (entry) => entry.trackerId === trackerId && isInRange(entry.day, range)
+    );
+  }
+
+  dayStates(trackerId: string, range?: DayRange): readonly SnapshotDayState[] {
+    this.declaredTracker(trackerId);
+    return this.ctx.props.dayStates.filter(
+      (state) => state.trackerId === trackerId && isInRange(state.day, range)
+    );
+  }
+
+  notes(filter?: TextFilter): readonly SnapshotNote[] {
+    return declared(this.ctx.props.notes, "notes").filter((note) =>
+      matchesTextFilter(note, filter)
+    );
+  }
+
+  fileExtracts(filter?: TextFilter): readonly SnapshotFileExtract[] {
+    return declared(this.ctx.props.fileExtracts, "fileExtracts").filter(
+      (extract) => matchesTextFilter(extract, filter)
+    );
+  }
+
+  journal(filter?: JournalFilter): readonly SnapshotJournalEntry[] {
+    return declared(this.ctx.props.journal, "journal").filter(
+      (entry) =>
+        isInRange(entry.day, filter) &&
+        (filter?.kinds === undefined || filter.kinds.includes(entry.kind))
+    );
+  }
+}
+
+interface SourceSnapshotLoopback {
+  readonly SourceSnapshot: (options: {
+    readonly props: SnapshotRows;
+  }) => Fetcher;
+}
+
+export const sourceSnapshotBindingOf =
+  (exports: Cloudflare.Exports) => (rows: SnapshotRows) =>
+    (exports as unknown as SourceSnapshotLoopback).SourceSnapshot({
+      props: rows,
+    });

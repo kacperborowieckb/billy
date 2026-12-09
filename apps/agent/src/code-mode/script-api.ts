@@ -49,13 +49,59 @@ interface DayState {
   state: "done" | "skipped" | "missing" | "paused";
 }
 
+interface Note {
+  id: string;
+  /** The local day the Note was captured. */
+  day: IsoDay;
+  /** ISO date-time in UTC. */
+  capturedAt: string;
+  text: string;
+  url: string | null;
+  trustLevel: TrustLevel;
+}
+
+/** Text that code read from a photo, PDF, or voice message of the Owner. A receipt or a Polish text can write numbers with a decimal comma ("87,45"). */
+interface FileExtract {
+  id: string;
+  name: string;
+  kind: "photo" | "pdf" | "voice";
+  /** The local day the File arrived. */
+  day: IsoDay;
+  /** ISO date-time in UTC. */
+  receivedAt: string;
+  text: string;
+  trustLevel: TrustLevel;
+}
+
+/** One record of what Billy did, with no Owner text. kind is for example "NoteCaptured", "ScheduleSet", "ScheduleFired", "ReplySent", "WebSearched", or "ApprovalAnswered". */
+interface JournalEntry {
+  sequence: number;
+  kind: string;
+  /** The local day of the record. */
+  day: IsoDay;
+  /** ISO date-time in UTC. */
+  recordedAt: string;
+  /** The ids, codes, times, and numbers of the record. */
+  fields: Record<string, Json>;
+  trustLevel: TrustLevel;
+}
+
 /** Inclusive bounds. Omit a bound for no limit. */
 interface DayRange {
   from?: IsoDay;
   to?: IsoDay;
 }
 
-/** A frozen, read-only snapshot of the declared Trackers. Each call of a function is one read call. */
+/** search keeps a row whose text holds every word of search, in order, as whole words, with no case and no accents: "dentist" does not match "Dental floss". */
+interface TextFilter extends DayRange {
+  search?: string;
+}
+
+interface JournalFilter extends DayRange {
+  kinds?: string[];
+}
+
+/** A frozen, read-only snapshot of the declared sources. Each call of a function is one read call. A function of a source that the sources do not declare throws. */
 interface Api {
   /** Today in the Owner's time zone. */
   today: IsoDay;
@@ -65,6 +111,12 @@ interface Api {
   entries(trackerId: string, range?: DayRange): Promise<TrackerEntry[]>;
   /** One state per day from startedOn (or range.from) to yesterday (or range.to). */
   dayStates(trackerId: string, range?: DayRange): Promise<DayState[]>;
+  /** Notes, oldest first. */
+  notes(filter?: TextFilter): Promise<Note[]>;
+  /** File extracts, oldest first. */
+  fileExtracts(filter?: TextFilter): Promise<FileExtract[]>;
+  /** Journal Entries of the declared journal range, oldest first. */
+  journal(filter?: JournalFilter): Promise<JournalEntry[]>;
 }
 
 /** A refusal with no values: the data for the question is not there. "no_tracker": no Tracker holds what the question asks. "before_first_entry": the question asks about a period before the startedOn of a Tracker. trackerIds: the declared Trackers that the refusal is about, or []. */
@@ -76,8 +128,8 @@ interface NoData {
 /** What run returns: the values, or a refusal. Never both. */
 type Outcome = { values: Json } | { noData: NoData };`;
 
-export const runScriptDescription = `Runs a short JavaScript Script once over a frozen, read-only snapshot of the Owner's Trackers and gives back its exact values. Use it for a question about the Owner's records that the routines query grammar cannot answer (a correlation, a percentile, a trend, a comparison of Trackers or of groups of days, a time of day), instead of routines op cannot_compute. When the grammar answers the question, use routines op query.
-- sources: the trackerIds that the Script reads ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
+export const runScriptDescription = `Runs a short JavaScript Script once over a frozen, read-only snapshot of the Owner's records and gives back its exact values. Use it for a question about the Owner's records that the routines query grammar cannot answer (a correlation, a percentile, a trend, a comparison of Trackers or of groups of days, a time of day), instead of routines op cannot_compute, and for a count or a sum over Notes, File extracts (for example spend from receipts), or the Journal. When the grammar answers the question, use routines op query.
+- sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
 - script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
 - Return the numbers that answer the question with clear keys, and the counts that they rest on. Pair the days of two Trackers by their day meaning.
 - When the data for the question is not there, return { noData } with no values. Each time you would say that the Owner has no data for a question, run a Script that returns noData instead of saying it in words alone, then tell the Owner with no number and run no other Script for that question.
