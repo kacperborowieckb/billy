@@ -390,10 +390,13 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     ]);
 
     expect(await notesOf(ownerId)).toStrictEqual([]);
-    const result = lastToolResult();
-    expect(intentResultsOf(result)).toMatchObject([
-      { tool: captureNoteToolName, outcome: "waits_for_owner" },
-    ]);
+    const result = JSON.stringify(lastToolResult());
+    expect(result).toContain(
+      "[Text of a File that other people may have written]"
+    );
+    expect(result).toContain(
+      String.raw`\"tool\":\"capture_note\",\"outcome\":\"waits_for_owner\"`
+    );
     expect(await approvalsOf(ownerId)).toMatchObject([
       { tool_name: captureNoteToolName, trust_level: "untrusted" },
     ]);

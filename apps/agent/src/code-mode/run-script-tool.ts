@@ -272,7 +272,10 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
   return {
     output: {
       ...answer,
-      intents: ran.map(({ result }) => result),
+      intents: forModelOf(
+        ran.map(({ result }) => result),
+        frozen
+      ),
       next: intentsNext,
     },
     intents: ran.map(({ trace }) => trace),
