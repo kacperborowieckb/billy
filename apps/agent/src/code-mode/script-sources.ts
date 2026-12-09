@@ -1,39 +1,71 @@
-import { Effect, Option, Schema } from "effect";
-import type { DateTime } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
+import type { Files } from "../file/files.ts";
+import { journalRecordFieldsWithoutContent } from "../journal/journal-content.ts";
+import type { Journal } from "../journal/journal.ts";
+import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import type { Notes } from "../notes/notes.ts";
 import { dayMeaningOf } from "../routine/day-meaning.ts";
-import { addDays } from "../routine/routine-period.ts";
+import {
+  addDays,
+  localPeriodOf,
+  PeriodSchema,
+} from "../routine/routine-period.ts";
 import type { Routines, StoredRoutine } from "../routine/routines.ts";
 import { valuesInFieldUnitsOf } from "../routine/tracker-fields.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import type {
   SnapshotDayState,
   SnapshotEntry,
+  SnapshotFileExtract,
+  SnapshotJournalEntry,
+  SnapshotNote,
+  SnapshotRows,
   SnapshotTracker,
-  TrackerSnapshotRows,
-} from "./tracker-snapshot.ts";
+} from "./source-snapshot.ts";
+
+const DayRangeSchema = Schema.Struct({
+  from: Schema.optionalKey(PeriodSchema),
+  to: Schema.optionalKey(PeriodSchema),
+});
 
 export const ScriptSourcesSchema = Schema.Struct({
-  trackerIds: Schema.Array(Schema.String),
+  trackerIds: Schema.optionalKey(Schema.Array(Schema.String)),
   drafts: Schema.optionalKey(Schema.Boolean),
+  notes: Schema.optionalKey(Schema.Boolean),
+  fileExtracts: Schema.optionalKey(Schema.Boolean),
+  journal: Schema.optionalKey(DayRangeSchema),
 });
 
 export type ScriptSources = typeof ScriptSourcesSchema.Type;
+
+export interface SnapshotStores {
+  readonly routines: Routines["Service"];
+  readonly notes: Notes["Service"];
+  readonly files: Files["Service"];
+  readonly journal: Journal["Service"];
+}
 
 export interface SourceDays {
   readonly today: string;
   readonly timeZone: DateTime.TimeZone;
 }
 
+export interface SnapshotRowIds {
+  readonly trackers: readonly string[];
+  readonly entries: readonly string[];
+  readonly notes: readonly string[];
+  readonly files: readonly string[];
+  readonly journal: readonly number[];
+}
+
 export interface FrozenSources {
-  readonly rows: TrackerSnapshotRows;
-  readonly rowIds: {
-    readonly trackers: readonly string[];
-    readonly entries: readonly string[];
-  };
+  readonly rows: SnapshotRows;
+  readonly rowIds: SnapshotRowIds;
   readonly rowCount: number;
   readonly trustLevel: TrustLevel;
+  readonly readUntrustedFileText: boolean;
   readonly snapshotHash: string;
 }
 
@@ -114,12 +146,8 @@ const dayStatesOf = Effect.fnUntraced(function* dayStatesOf(
 });
 
 const runTrustOf = (
-  trackers: readonly SnapshotTracker[],
-  entries: readonly SnapshotEntry[]
-): TrustLevel =>
-  [...trackers, ...entries].some(({ trustLevel }) => trustLevel !== "owner")
-    ? "untrusted"
-    : "owner";
+  rows: readonly { readonly trustLevel: TrustLevel }[]
+): TrustLevel => leastTrusted(rows.map(({ trustLevel }) => trustLevel));
 
 export interface FreezeRequest {
   readonly sources: ScriptSources;
@@ -127,27 +155,106 @@ export interface FreezeRequest {
   readonly maxRows: number;
 }
 
-export const freezeSources = Effect.fnUntraced(function* freezeSources(
-  routines: Routines["Service"],
-  { sources: { trackerIds, drafts = false }, days, maxRows }: FreezeRequest
+const localDayOf = (iso: string, timeZone: DateTime.TimeZone) =>
+  localPeriodOf(DateTime.makeUnsafe(iso), timeZone);
+
+const isInDays = (
+  day: string,
+  { from, to }: { readonly from?: string; readonly to?: string }
+) => (from === undefined || day >= from) && (to === undefined || day <= to);
+
+const snapshotNotesOf = Effect.fnUntraced(function* snapshotNotesOf(
+  notes: Notes["Service"],
+  { timeZone }: SourceDays
 ) {
-  const { declared, unknown } = declaredTrackersOf(
-    yield* routines.list,
-    trackerIds
-  );
-  if (unknown.length > 0) {
-    return {
-      _tag: "UnknownTrackers",
-      trackerIds: unknown,
-    } satisfies SourcesRead;
+  return (yield* notes.all).map((note): SnapshotNote => ({
+    id: note.noteId,
+    day: localDayOf(note.capturedAt, timeZone),
+    capturedAt: note.capturedAt,
+    text: note.text,
+    url: note.url ?? null,
+    trustLevel: note.trustLevel,
+  }));
+});
+
+const snapshotFileExtractsOf = Effect.fnUntraced(
+  function* snapshotFileExtractsOf(
+    files: Files["Service"],
+    { timeZone }: SourceDays
+  ) {
+    return (yield* files.list)
+      .toSorted(
+        (first, second) =>
+          first.createdAt.localeCompare(second.createdAt) ||
+          first.fileId.localeCompare(second.fileId)
+      )
+      .flatMap((file): SnapshotFileExtract[] =>
+        file.extract === null
+          ? []
+          : [
+              {
+                id: file.fileId,
+                name: file.name,
+                kind: file.kind,
+                day: localDayOf(file.createdAt, timeZone),
+                receivedAt: file.createdAt,
+                text: file.extract,
+                trustLevel: file.trustLevel,
+              },
+            ]
+      );
   }
+);
+
+const recordedBoundOf = (day: string | undefined, offsetDays: number) =>
+  day === undefined ? undefined : `${addDays(day, offsetDays)}T00:00:00.000Z`;
+
+const snapshotJournalOf = Effect.fnUntraced(function* snapshotJournalOf(
+  journal: Journal["Service"],
+  range: { readonly from?: string; readonly to?: string },
+  { timeZone }: SourceDays
+) {
+  const entries = yield* journal.readRecordedBetween({
+    from: recordedBoundOf(range.from, -1),
+    before: recordedBoundOf(range.to, 2),
+  });
+  return entries.flatMap((entry): SnapshotJournalEntry[] => {
+    const day = localDayOf(entry.recordedAt, timeZone);
+    return isInDays(day, range)
+      ? [
+          {
+            sequence: entry.sequence,
+            kind: entry.record._tag,
+            day,
+            recordedAt: entry.recordedAt,
+            fields: journalRecordFieldsWithoutContent(entry.record),
+            trustLevel: "owner",
+          },
+        ]
+      : [];
+  });
+});
+
+interface TrackerRead {
+  readonly declared: readonly DeclaredTracker[];
+  readonly drafts: boolean;
+  readonly days: SourceDays;
+}
+
+const trackerRowsOf = Effect.fnUntraced(function* trackerRowsOf(
+  routines: Routines["Service"],
+  { declared, drafts, days }: TrackerRead
+) {
   const byTracker = new Map(
     declared.map((found) => [found.tracker.trackerId, found])
   );
-  const entryRows = yield* routines.entryRowsOf(
-    declared.map(({ tracker }) => tracker.trackerId),
-    drafts
-  );
+  const entryRows =
+    declared.length === 0
+      ? []
+      : yield* routines.entryRowsOf(
+          declared.map(({ tracker }) => tracker.trackerId),
+          drafts
+        );
   const entries = entryRows.map((row): SnapshotEntry => {
     const found = byTracker.get(row.trackerId);
     return {
@@ -165,11 +272,83 @@ export const freezeSources = Effect.fnUntraced(function* freezeSources(
           : "owner",
     };
   });
-  const trackers = declared.map(snapshotTrackerOf);
   const dayStates = (yield* Effect.forEach(declared, (found) =>
     dayStatesOf(routines, found, days)
   )).flat();
-  const rowCount = trackers.length + entries.length + dayStates.length;
+  return { trackers: declared.map(snapshotTrackerOf), entries, dayStates };
+});
+
+const rowCountOf = (rows: SnapshotRows) =>
+  rows.trackers.length +
+  rows.entries.length +
+  rows.dayStates.length +
+  (rows.notes?.length ?? 0) +
+  (rows.fileExtracts?.length ?? 0) +
+  (rows.journal?.length ?? 0);
+
+const rowIdsOf = (rows: SnapshotRows): SnapshotRowIds => ({
+  trackers: rows.trackers.map(({ id }) => id),
+  entries: rows.entries.map(({ id }) => id),
+  notes: (rows.notes ?? []).map(({ id }) => id),
+  files: (rows.fileExtracts ?? []).map(({ id }) => id),
+  journal: (rows.journal ?? []).map(({ sequence }) => sequence),
+});
+
+const frozenOf = Effect.fnUntraced(function* frozenOf(rows: SnapshotRows) {
+  const fileExtracts = rows.fileExtracts ?? [];
+  return {
+    rows,
+    rowIds: rowIdsOf(rows),
+    rowCount: rowCountOf(rows),
+    trustLevel: runTrustOf([
+      ...rows.trackers,
+      ...rows.entries,
+      ...(rows.notes ?? []),
+      ...fileExtracts,
+      ...(rows.journal ?? []),
+    ]),
+    readUntrustedFileText: fileExtracts.some(
+      ({ trustLevel }) => trustLevel === "untrusted"
+    ),
+    snapshotHash: yield* sha256Hex(JSON.stringify(rows)),
+  } satisfies FrozenSources;
+});
+
+export const freezeSources = Effect.fnUntraced(function* freezeSources(
+  stores: SnapshotStores,
+  { sources, days, maxRows }: FreezeRequest
+) {
+  const { declared, unknown } = declaredTrackersOf(
+    yield* stores.routines.list,
+    sources.trackerIds ?? []
+  );
+  if (unknown.length > 0) {
+    return {
+      _tag: "UnknownTrackers",
+      trackerIds: unknown,
+    } satisfies SourcesRead;
+  }
+  const trackerRows = yield* trackerRowsOf(stores.routines, {
+    declared,
+    drafts: sources.drafts ?? false,
+    days,
+  });
+  const rows: SnapshotRows = {
+    ...trackerRows,
+    notes:
+      sources.notes === true
+        ? yield* snapshotNotesOf(stores.notes, days)
+        : null,
+    fileExtracts:
+      sources.fileExtracts === true
+        ? yield* snapshotFileExtractsOf(stores.files, days)
+        : null,
+    journal:
+      sources.journal === undefined
+        ? null
+        : yield* snapshotJournalOf(stores.journal, sources.journal, days),
+  };
+  const rowCount = rowCountOf(rows);
   if (rowCount > maxRows) {
     return {
       _tag: "TooManyRows",
@@ -177,18 +356,8 @@ export const freezeSources = Effect.fnUntraced(function* freezeSources(
       limit: maxRows,
     } satisfies SourcesRead;
   }
-  const rows: TrackerSnapshotRows = { trackers, entries, dayStates };
   return {
     _tag: "Frozen",
-    frozen: {
-      rows,
-      rowIds: {
-        trackers: trackers.map(({ id }) => id),
-        entries: entries.map(({ id }) => id),
-      },
-      rowCount,
-      trustLevel: runTrustOf(trackers, entries),
-      snapshotHash: yield* sha256Hex(JSON.stringify(rows)),
-    },
+    frozen: yield* frozenOf(rows),
   } satisfies SourcesRead;
 });

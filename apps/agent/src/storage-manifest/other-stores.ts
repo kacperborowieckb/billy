@@ -83,7 +83,7 @@ export const bindingEntries: readonly StorageEntry[] = [
       "A Worker Loader that keeps no data of Billy after a Script run"
     ),
     content: noOwnerContent(
-      "A Script runs once in a Dynamic Worker isolate with no network. It reads frozen rows through the TrackerSnapshot read binding, whose props end with the run. The Trace of the Turn keeps the Script, the row ids, and the snapshot hash"
+      "A Script runs once in a Dynamic Worker isolate with no network. It reads frozen rows through the SourceSnapshot read binding, whose props end with the run. The Trace of the Turn keeps the Script, the row ids, and the snapshot hash"
     ),
     forget: keepBecause(
       "The isolate and the read binding keep no state after the run"

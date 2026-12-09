@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 
 import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
-import type { TrackerSnapshotRows } from "./tracker-snapshot.ts";
+import type { SnapshotRows } from "./source-snapshot.ts";
 
 export const scriptCompatibilityDate = "2026-11-13";
 
@@ -23,7 +23,7 @@ export interface ScriptLimits {
 export interface ScriptSnapshot {
   readonly today: string;
   readonly timeZone: string;
-  readonly trackers: TrackerSnapshotRows;
+  readonly rows: SnapshotRows;
 }
 
 export interface ScriptRun {
@@ -34,7 +34,7 @@ export interface ScriptRun {
 
 export interface ScriptSandbox {
   readonly loader: WorkerLoader;
-  readonly trackerSnapshotOf: (rows: TrackerSnapshotRows) => unknown;
+  readonly sourceSnapshotOf: (rows: SnapshotRows) => unknown;
 }
 
 interface ScriptEntrypoint {
@@ -46,13 +46,16 @@ import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
   async run() {
-    const { TRACKERS, TODAY, TIME_ZONE } = this.env;
+    const { SNAPSHOT, TODAY, TIME_ZONE } = this.env;
     const api = Object.freeze({
       today: TODAY,
       timeZone: TIME_ZONE,
-      trackers: () => TRACKERS.trackers(),
-      entries: (trackerId, range) => TRACKERS.entries(trackerId, range),
-      dayStates: (trackerId, range) => TRACKERS.dayStates(trackerId, range),
+      trackers: () => SNAPSHOT.trackers(),
+      entries: (trackerId, range) => SNAPSHOT.entries(trackerId, range),
+      dayStates: (trackerId, range) => SNAPSHOT.dayStates(trackerId, range),
+      notes: (filter) => SNAPSHOT.notes(filter),
+      fileExtracts: (filter) => SNAPSHOT.fileExtracts(filter),
+      journal: (filter) => SNAPSHOT.journal(filter),
     });
     return await run(api);
   }
@@ -82,7 +85,7 @@ const loadedEntrypoint = (
         "script.js": scriptModuleOf(script),
       },
       env: {
-        TRACKERS: sandbox.trackerSnapshotOf(snapshot.trackers),
+        SNAPSHOT: sandbox.sourceSnapshotOf(snapshot.rows),
         TODAY: snapshot.today,
         TIME_ZONE: snapshot.timeZone,
       },

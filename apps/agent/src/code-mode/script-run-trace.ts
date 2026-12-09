@@ -8,10 +8,21 @@ export const ScriptRunTraceSchema = Schema.Struct({
   sources: Schema.Struct({
     trackerIds: Schema.Array(Schema.String),
     drafts: Schema.Boolean,
+    notes: Schema.Boolean,
+    fileExtracts: Schema.Boolean,
+    journal: Schema.NullOr(
+      Schema.Struct({
+        from: Schema.NullOr(Schema.String),
+        to: Schema.NullOr(Schema.String),
+      })
+    ),
   }),
   rowIds: Schema.Struct({
     trackers: Schema.Array(Schema.String),
     entries: Schema.Array(Schema.String),
+    notes: Schema.Array(Schema.String),
+    files: Schema.Array(Schema.String),
+    journal: Schema.Array(Schema.Number),
   }),
   rowCount: Schema.Number,
   snapshotHash: Schema.String,

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { Context, Effect, Layer, Schema } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
@@ -113,6 +113,29 @@ const makeJournal = (ownerId: OwnerId) =>
         .limit(limit)
         .pipe(Effect.map((rows) => rows.map(toJournalEntry)));
 
+    const readRecordedBetween = ({
+      from,
+      before,
+    }: {
+      readonly from: string | undefined;
+      readonly before: string | undefined;
+    }) =>
+      database
+        .select()
+        .from(journalEntries)
+        .where(
+          and(
+            from === undefined
+              ? undefined
+              : gte(journalEntries.recordedAt, from),
+            before === undefined
+              ? undefined
+              : lt(journalEntries.recordedAt, before)
+          )
+        )
+        .orderBy(asc(journalEntries.sequence))
+        .pipe(Effect.map((rows) => rows.map(toJournalEntry)));
+
     const eventIdsAnsweredByTurn = (turnEventId: string) =>
       readOfKind("AnsweredByTurn").pipe(
         Effect.map((entries) =>
@@ -133,6 +156,7 @@ const makeJournal = (ownerId: OwnerId) =>
       hasEntryOfKind,
       readOfKind,
       readNewestOfKind,
+      readRecordedBetween,
       eventIdsAnsweredByTurn,
     };
   });

@@ -61,7 +61,7 @@ import {
 
 export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
-export { TrackerSnapshot } from "../src/code-mode/tracker-snapshot.ts";
+export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 
 const fakeModelFor = (task: ModelTask) => {
   if (task === "auto_review") {
