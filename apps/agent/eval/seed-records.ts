@@ -1,11 +1,9 @@
-import { eq } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
-import { files as fileRows } from "../src/file/file-schema.ts";
 import { Files } from "../src/file/files.ts";
-import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { dailyRhythm } from "../src/routine/check-in-rhythm.ts";
 import { defaultCheckInConditions } from "../src/routine/routine-manifest.ts";
+import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
 import { Routines } from "../src/routine/routines.ts";
 import type { SeedFile, SeedTracker } from "./eval-contract.ts";
 import { localClockTimeOf, ownerZone } from "./owner-clock.ts";
@@ -17,24 +15,17 @@ const mediaTypes: Readonly<Record<SeedFile["kind"], string>> = {
   pdf: "application/pdf",
 };
 
-const twoDigits = (value: number) => String(value).padStart(2, "0");
-
 const localDayAgo = Effect.fnUntraced(function* localDayAgo(daysAgo: number) {
-  const timeZone = yield* ownerZone;
-  const { year, month, day } = DateTime.toParts(
-    DateTime.subtract(DateTime.setZone(yield* DateTime.now, timeZone), {
-      days: daysAgo,
-    })
+  return addDays(
+    localPeriodOf(yield* DateTime.now, yield* ownerZone),
+    -daysAgo
   );
-  return `${year}-${twoDigits(month)}-${twoDigits(day)}`;
 });
 
 const instantDaysAgo = Effect.fnUntraced(function* instantDaysAgo(
   daysAgo: number
 ) {
-  return DateTime.formatIso(
-    DateTime.subtract(yield* DateTime.now, { days: daysAgo })
-  );
+  return DateTime.subtract(yield* DateTime.now, { days: daysAgo });
 });
 
 const checkInAnHourAgo = Effect.gen(function* checkInAnHourAgoEffect() {
@@ -92,7 +83,6 @@ const seedFile = Effect.fnUntraced(function* seedFile(
   position: number
 ) {
   const files = yield* Files;
-  const { database } = yield* AgentStorage;
   const kept = yield* files.keep({
     kind: file.kind,
     mediaType: mediaTypes[file.kind],
@@ -102,15 +92,12 @@ const seedFile = Effect.fnUntraced(function* seedFile(
     channel: "telegram",
     origin: "owner_sent",
     trustLevel: "untrusted",
+    receivedAt: yield* instantDaysAgo(file.daysAgo),
   });
   yield* files.recordExtract(kept.fileId, {
     state: "done",
     text: file.extract,
   });
-  yield* database
-    .update(fileRows)
-    .set({ createdAt: yield* instantDaysAgo(file.daysAgo) })
-    .where(eq(fileRows.fileId, kept.fileId));
 });
 
 export const seedTrackers = (trackers: readonly SeedTracker[]) =>

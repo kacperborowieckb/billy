@@ -133,7 +133,10 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 - Limits: `cpu_limit` and `subrequest_limit` are not enforced locally, so only a deployed dev Worker (its own name and Durable Object, no production D1 or R2 binding) proves them, and the Personal Agent runs the next Turn normally. Tests never run an endless Script, because it hangs the test process.
 - Taint, Usage, the Owner Cost Limit, Forget, and the storage manifest: Worker tests through the public paths of the Personal Agent, with each new store and binding in the manifest.
 - Prefix bytes: the tool definitions of the Owner message Turn are the same bytes when the Owner's Trackers change.
-- Real model (cases built, [#748](https://github.com/kacperborowieckb/billy/issues/748)): the `script-*` Eval Cases ([Eval](#eval)) ask a Tracker median, a grocery sum over File extracts, a question with no data, a Polish comparison of two Trackers, and a Note for each large receipt that must wait on a card. `control/eval/code-mode-cases.test.ts` runs the five cases with no network: the fake model runs a correct reference Script for each, which reads the seeded Trackers and File extracts and passes every code check, and a wrong answer (no Script, values instead of `noData`, no Intents) fails one. The paid run waits for model credentials and its run plan on #748.
+- Real model (cases built, [#748](https://github.com/kacperborowieckb/billy/issues/748)): the `script-*` Eval Cases ([Eval](#eval)) ask a Tracker median, a grocery sum over File extracts, a question with no data, a Polish comparison of two Trackers, and a Note for each large receipt that must wait on a card.
+  - `control/eval/code-mode-cases.test.ts` runs the five cases with no network. The fake model runs a correct reference Script for each case. The Script reads the seeded Trackers and File extracts, and the run passes every code check.
+  - The same test gives each case a wrong answer (no Script, values instead of `noData`, or no Intents), and one code check fails.
+  - The paid run waits for model credentials and its run plan on #748.
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
 
 ## Mobile Channel: Pairing and the device socket
@@ -2360,8 +2363,10 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 
 - `description`: what the case measures.
 - `identityNotPicked` (optional): the Owners of the case have picked no Identity Preset, so the first Owner Turn can offer the presets. Without it, the runner stores the preset `chill` for both Owners before the first event, so no other case gets the onboarding offer.
-- `seed` (optional): `timeZone`, `notes` (text, optional `url`, optional `forwardedFrom` for an `untrusted` Note, optional `openLoop` with `kind` and `dueInDays` from now), `profile` entries (`kind` `fact` or `style_rule`, optional `source` `owner` or `agent` with `owner` as the default, and `text`), `schedules` that the Owner set (an `action`, and a `repeat` rule or `dueInDays` with a local `time`), `trackers` (a daily Routine with `name`, optional `fields` and `dayMeaning`, and confirmed `owner` `entries` with `daysAgo` and `values`; its check-in is due about 23 hours later, so it does not fire in a run), and `files` (an Owner-sent `photo` or `pdf` with `name`, a `done` `extract`, and `daysAgo`; it is `untrusted`, as a received photo or PDF is).
-- A case with a due time or with `trackers` needs `timeZone`.
+- `seed` (optional): `timeZone`, `notes` (text, optional `url`, optional `forwardedFrom` for an `untrusted` Note, optional `openLoop` with `kind` and `dueInDays` from now), `profile` entries (`kind` `fact` or `style_rule`, optional `source` `owner` or `agent` with `owner` as the default, and `text`), `schedules` that the Owner set (an `action`, and a `repeat` rule or `dueInDays` with a local `time`), `trackers`, and `files`.
+- A seeded Tracker is a daily Routine with `name`, optional `fields` and `dayMeaning`, and confirmed `owner` `entries` with `daysAgo` and `values`. Its check-in is due about 23 hours later, so it does not fire in a run.
+- A seeded File is an Owner-sent `photo` or `pdf` with `name`, a `done` `extract`, and `daysAgo`. It is `untrusted`, as a received photo or PDF is. The `Files` module stores it with its receive time.
+- A case with a due time or with `trackers` needs `timeZone`. The schema does not check it: without it, the Owner time zone is UTC.
 - `events`: the events in order.
 - An Owner message has `text` and an optional `forwardedFrom` sender name for a forwarded message.
 - A background run has `run` (`scheduled_task` for a Schedule of the Owner, `follow_up` for a Schedule of the agent on the open Open Loops) and a `prompt`.

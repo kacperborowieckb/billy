@@ -23,6 +23,7 @@ export interface KeepFileRequest {
   readonly channel: ChannelName;
   readonly origin: FileOrigin;
   readonly trustLevel: TrustLevel;
+  readonly receivedAt?: DateTime.Utc | undefined;
 }
 
 export type FileExtract =
@@ -62,6 +63,7 @@ const makeFiles = (ownerId: OwnerId) =>
       bytes,
       pageCount,
       durationSeconds,
+      receivedAt,
       ...request
     }: KeepFileRequest) {
       yield* database
@@ -75,7 +77,7 @@ const makeFiles = (ownerId: OwnerId) =>
           durationSeconds: durationSeconds ?? null,
           version: firstFileVersion,
           extractState: "pending",
-          createdAt: DateTime.formatIso(yield* DateTime.now),
+          createdAt: DateTime.formatIso(receivedAt ?? (yield* DateTime.now)),
         })
         .onConflictDoNothing({ target: files.sourceEventId });
       const row = yield* rowOfSource(request.sourceEventId);
