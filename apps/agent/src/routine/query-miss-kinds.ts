@@ -15,7 +15,17 @@ export const engineMissKinds = [
   "done_rate_by_field",
 ] as const;
 
-export const queryMissKinds = [...askedMissKinds, ...engineMissKinds] as const;
+export const scriptMissKinds = [
+  "answered_by_script",
+  "no_data_no_tracker",
+  "no_data_before_first_entry",
+] as const;
+
+export const queryMissKinds = [
+  ...askedMissKinds,
+  ...engineMissKinds,
+  ...scriptMissKinds,
+] as const;
 
 export type QueryMissKind = (typeof queryMissKinds)[number];
 

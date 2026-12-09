@@ -22,6 +22,12 @@ type RoutineById = (
   routineId: string
 ) => Effect.Effect<Option.Option<StoredRoutine>, unknown>;
 
+export interface QueryMiss {
+  readonly missId: string;
+  readonly kind: QueryMissKind;
+  readonly trackerId: string | undefined;
+}
+
 export interface MetricRequest {
   readonly routineId: string;
   readonly metric: Metric;
@@ -111,17 +117,27 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
     } satisfies OtherRoutineDays;
   });
 
-  const recordMiss = Effect.fnUntraced(function* recordMiss(
-    kind: QueryMissKind,
-    trackerId: string | undefined
-  ) {
-    yield* database.insert(queryMisses).values({
-      missId: crypto.randomUUID(),
-      kind,
-      trackerId: trackerId ?? null,
-      recordedAt: DateTime.formatIso(yield* DateTime.now),
-    });
+  const keepMiss = Effect.fnUntraced(function* keepMiss({
+    missId,
+    kind,
+    trackerId,
+  }: QueryMiss) {
+    yield* database
+      .insert(queryMisses)
+      .values({
+        missId,
+        kind,
+        trackerId: trackerId ?? null,
+        recordedAt: DateTime.formatIso(yield* DateTime.now),
+      })
+      .onConflictDoUpdate({
+        target: queryMisses.missId,
+        set: { trackerId: trackerId ?? null },
+      });
   });
+
+  const recordMiss = (kind: QueryMissKind, trackerId: string | undefined) =>
+    keepMiss({ missId: crypto.randomUUID(), kind, trackerId });
 
   const answerMetric = Effect.fnUntraced(function* answerMetric({
     routineId,
@@ -158,5 +174,5 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
     return { _tag: "Ran", outcome } satisfies MetricResult;
   });
 
-  return { answerMetric, recordMiss };
+  return { answerMetric, recordMiss, keepMiss };
 };

@@ -1,13 +1,15 @@
 import { Context, Effect, Layer, Schema } from "effect";
 
+import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
 import type { TrackerSnapshotRows } from "./tracker-snapshot.ts";
 
 export const scriptCompatibilityDate = "2026-11-13";
 
-export const ScriptOutcomeSchema = Schema.Struct({
-  values: Schema.Json,
-});
+export const ScriptOutcomeSchema = Schema.Union([
+  Schema.Struct({ values: Schema.Json }),
+  Schema.Struct({ noData: NoDataSchema }),
+]);
 
 export type ScriptOutcome = typeof ScriptOutcomeSchema.Type;
 
@@ -102,10 +104,12 @@ const encodedBytesOf = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value) ?? "").length;
 
 const decodedOutcome = (output: unknown, resultMaxBytes: number) =>
-  Schema.decodeUnknownEffect(ScriptOutcomeSchema)(output).pipe(
+  Schema.decodeUnknownEffect(ScriptOutcomeSchema, {
+    onExcessProperty: "error",
+  })(output).pipe(
     Effect.mapError((issue) =>
       invalidOutcome(
-        `The Script must return { values } with JSON values: ${String(issue)}`
+        `The Script must return either { values } with JSON values or { noData: { kind, trackerIds } }: ${String(issue)}`
       )
     ),
     Effect.filterOrFail(

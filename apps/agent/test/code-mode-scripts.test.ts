@@ -1,7 +1,9 @@
-import { DateTime } from "effect";
+import { env } from "cloudflare:test";
+import { DateTime, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
+import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
 import { everyToolSet } from "./every-tool-set.ts";
@@ -16,6 +18,7 @@ import {
   sqlIn,
   zone,
 } from "./routine-flow.ts";
+import { sendToEdge } from "./telegram-requests.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
 
@@ -449,3 +452,142 @@ describe("a Forget of a Tracker that a Script read", multiTurnTimeout, () => {
     expect(await sqlIn(ownerId, "SELECT * FROM trackers")).toHaveLength(1);
   });
 });
+
+const queryMissesOf = (ownerId: string) =>
+  sqlIn<{ kind: string; tracker_id: string | null }>(
+    ownerId,
+    "SELECT kind, tracker_id FROM query_misses ORDER BY recorded_at, kind"
+  );
+
+const operatorQueryMissesOf = async (ownerId: string) => {
+  const response = await sendToEdge(
+    new Request(
+      `https://agent.test/operator/query-misses?${new URLSearchParams({ ownerId }).toString()}`,
+      { headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` } }
+    )
+  );
+  return Schema.decodeUnknownSync(
+    Schema.fromJsonString(QueryMissCountsResponseSchema)
+  )(await response.text());
+};
+
+const refusalScript = (kind: string, trackerIds: readonly string[]) =>
+  `async function run(api) { return { noData: { kind: ${JSON.stringify(kind)}, trackerIds: ${JSON.stringify(trackerIds)} } }; }`;
+
+const coffeeDaysScript = (coffeeId: string) =>
+  `async function run(api) { const entries = await api.entries(${JSON.stringify(coffeeId)}); return { values: { coffeeDays: entries.filter((entry) => entry.values.done).length } }; }`;
+
+describe(
+  "a typed refusal and the query misses of Scripts",
+  multiTurnTimeout,
+  () => {
+    it("refuses with no values for a Tracker that does not exist and for a period before the first entry, and records each refusal with its kind and Tracker id only", async () => {
+      const userId = 7441;
+      const { ownerId, coffeeId } = await ownerWithCoffeeAndSleep(userId);
+
+      await ask(userId, "what was my average weight last month?", [
+        runScriptCall([], refusalScript("no_tracker", [])),
+        { say: "You do not track your weight." },
+      ]);
+      const noTracker = lastToolResult();
+      expect(noTracker).toMatchObject({
+        type: "json",
+        value: {
+          trackerIds: [],
+          noData: { kind: "no_tracker", trackerIds: [] },
+          next: expect.stringContaining("give no number"),
+        },
+      });
+      expect(JSON.stringify(noTracker)).not.toContain('"values"');
+
+      await ask(userId, "how many coffee days did I have in 2020?", [
+        runScriptCall(
+          [coffeeId],
+          refusalScript("before_first_entry", [coffeeId])
+        ),
+        { say: "You started tracking coffee later." },
+      ]);
+      expect(lastToolResult()).toMatchObject({
+        type: "json",
+        value: {
+          noData: { kind: "before_first_entry", trackerIds: [coffeeId] },
+        },
+      });
+
+      const misses = await queryMissesOf(ownerId);
+      expect(misses).toStrictEqual([
+        { kind: "no_data_no_tracker", tracker_id: null },
+        { kind: "no_data_before_first_entry", tracker_id: coffeeId },
+      ]);
+      const stored = JSON.stringify(
+        await sqlIn(ownerId, "SELECT * FROM query_misses")
+      );
+      expect(stored).not.toContain("weight");
+      expect(stored).not.toContain("2020");
+    });
+
+    it("records one answered_by_script miss for each Turn with values, none for a failed or invalid run, and the Operator read shows both kinds", async () => {
+      const userId = 7442;
+      const { ownerId, coffeeId, sleepId } =
+        await ownerWithCoffeeAndSleep(userId);
+
+      await ask(
+        userId,
+        "average sleep on coffee days, and how many coffee days?",
+        [
+          runScriptCall([coffeeId], coffeeDaysScript(coffeeId)),
+          runScriptCall(
+            [coffeeId, sleepId],
+            sleepOnCoffeeDaysScript(coffeeId, sleepId)
+          ),
+          { say: "7 days, about 6.6 hours." },
+        ]
+      );
+      expect(await queryMissesOf(ownerId)).toStrictEqual([
+        { kind: "answered_by_script", tracker_id: null },
+      ]);
+
+      await ask(userId, "how many coffee days?", [
+        runScriptCall(
+          [coffeeId],
+          'async function run(api) { throw new Error("no"); }'
+        ),
+        runScriptCall(
+          [coffeeId],
+          `async function run(api) { return { values: 1, noData: { kind: "no_tracker", trackerIds: [] } }; }`
+        ),
+        runScriptCall([], refusalScript("no_tracker", [coffeeId])),
+        runScriptCall([coffeeId], coffeeDaysScript(coffeeId)),
+        { say: "7 days." },
+      ]);
+      const toolResults = (fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
+        .flatMap((message) => (message.role === "tool" ? message.content : []))
+        .slice(-4)
+        .map(({ output }) => JSON.stringify(output));
+      expect(toolResults[0]).toContain("script_threw");
+      expect(toolResults[1]).toContain("invalid_outcome");
+      expect(toolResults[2]).toContain("invalid_outcome");
+      expect(toolResults[3]).toContain('"coffeeDays":7');
+
+      expect(await queryMissesOf(ownerId)).toStrictEqual([
+        { kind: "answered_by_script", tracker_id: null },
+        { kind: "answered_by_script", tracker_id: coffeeId },
+      ]);
+
+      await ask(userId, "my weight?", [
+        runScriptCall([], refusalScript("no_tracker", [])),
+        { say: "You do not track your weight." },
+      ]);
+      const counts = await operatorQueryMissesOf(ownerId);
+      expect(
+        counts.byKind.map(({ kind, count }) => ({ kind, count }))
+      ).toStrictEqual([
+        { kind: "answered_by_script", count: 2 },
+        { kind: "no_data_no_tracker", count: 1 },
+      ]);
+      expect(
+        counts.byTracker.map(({ trackerId, count }) => ({ trackerId, count }))
+      ).toContainEqual({ trackerId: coffeeId, count: 1 });
+    });
+  }
+);

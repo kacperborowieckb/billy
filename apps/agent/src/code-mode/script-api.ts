@@ -67,13 +67,20 @@ interface Api {
   dayStates(trackerId: string, range?: DayRange): Promise<DayState[]>;
 }
 
-/** What run returns. */
-type Outcome = { values: Json };`;
+/** A refusal with no values: the data for the question is not there. "no_tracker": no Tracker holds what the question asks. "before_first_entry": the question asks about a period before the startedOn of a Tracker. trackerIds: the declared Trackers that the refusal is about, or []. */
+interface NoData {
+  kind: "no_tracker" | "before_first_entry";
+  trackerIds: string[];
+}
+
+/** What run returns: the values, or a refusal. Never both. */
+type Outcome = { values: Json } | { noData: NoData };`;
 
 export const runScriptDescription = `Runs a short JavaScript Script once over a frozen, read-only snapshot of the Owner's Trackers and gives back its exact values. Use it for a question about the Owner's records that the routines query grammar cannot answer (a correlation, a percentile, a trend, a comparison of Trackers or of groups of days, a time of day), instead of routines op cannot_compute. When the grammar answers the question, use routines op query.
-- sources: the trackerIds that the Script reads, and drafts: true only to read draft entries. The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
-- script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values }. It has no network, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
+- sources: the trackerIds that the Script reads ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
+- script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
 - Return the numbers that answer the question with clear keys, and the counts that they rest on. Pair the days of two Trackers by their day meaning.
+- When the data for the question is not there, return { noData } with no values. Each time you would say that the Owner has no data for a question, run a Script that returns noData instead of saying it in words alone, then tell the Owner with no number and run no other Script for that question.
 - Every number in your reply comes from values; compute none yourself. Give only the answer, with no note on how it was computed. When the Owner asks how you got it, explain from the Script of this call.
 The API:
 \`\`\`ts
