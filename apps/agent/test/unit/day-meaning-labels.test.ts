@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { routineCallSummary } from "../../src/routine/routine-card.ts";
+import {
+  routineCallSummary,
+  routineCardOf,
+} from "../../src/routine/routine-card.ts";
 import {
   labelsFoundInWords,
   replacesEveryWrittenLabel,
@@ -89,6 +92,25 @@ describe("dayMeaning as a written label", () => {
     } as unknown as ChangeTarget;
     expect(routineCallSummary(target)).toContain(
       'Day of an entry: "the night before"'
+    );
+  });
+
+  it("shows the dayMeaning of a new Routine on its Manifest card", () => {
+    const target = {
+      op: "set_up",
+      name: "Sleep",
+      writtenFields: [],
+      checkIn: {
+        time: "08:00",
+        rhythm: { _tag: "Daily" },
+        onlyIfNotLogged: true,
+        nudge: true,
+      },
+      fields: [{ key: "done", type: "done" }],
+      dayMeaning: "the night before",
+    } as unknown as RoutineTarget;
+    expect(JSON.stringify(routineCardOf(target))).toContain(
+      'Day of an entry: \\"the night before\\"'
     );
   });
 });

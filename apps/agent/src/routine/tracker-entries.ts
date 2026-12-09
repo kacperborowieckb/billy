@@ -344,7 +344,11 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
           drafts ? undefined : eq(trackerEntries.recordState, "confirmed")
         )
       )
-      .orderBy(asc(trackerEntries.period), asc(trackerEntries.createdAt));
+      .orderBy(
+        asc(trackerEntries.period),
+        asc(trackerEntries.createdAt),
+        asc(trackerEntries.entryId)
+      );
     return rows.map((row) => ({
       ...row,
       values: decodeEntryValues(row.values),

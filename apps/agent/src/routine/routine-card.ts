@@ -169,6 +169,9 @@ const cardBodyOf = (
       return Option.some([
         `New Routine ${quoted(target.name)}, version 1`,
         ...resourceLinesOf(target.fields, target.checkIn),
+        ...(target.dayMeaning === undefined
+          ? []
+          : [`Day of an entry: ${quoted(target.dayMeaning)}`]),
       ]);
     }
     case "change": {
