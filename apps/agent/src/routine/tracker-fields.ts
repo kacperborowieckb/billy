@@ -293,6 +293,34 @@ const shownValueOf = (field: TrackerField, value: StoredValue): StoredValue => {
   });
 };
 
+const valueInFieldUnitOf = (
+  field: TrackerField | undefined,
+  value: StoredValue
+): StoredValue => {
+  const unit = field === undefined ? undefined : fieldUnitOf(field);
+  if (!isAmount(value) || unit === undefined) {
+    return value;
+  }
+  return Option.getOrElse(
+    convertedAmount(value.amount, value.unit, unit),
+    () => value
+  );
+};
+
+export const valuesInFieldUnitsOf = (
+  fields: readonly TrackerField[],
+  values: EntryValues
+): EntryValues =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      valueInFieldUnitOf(
+        fields.find((field) => field.key === key),
+        value
+      ),
+    ])
+  );
+
 export const shownValuesOf = (
   fields: readonly TrackerField[],
   values: EntryValues

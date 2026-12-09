@@ -10,7 +10,7 @@ import {
   openLoopStates,
   pendingApprovalStates,
   trustLevels,
-  modelTasks,
+  usageTasks,
   profileEntryKinds,
   profileEntrySources,
   reviewJobs,
@@ -156,7 +156,7 @@ export const ObservedToolCallSchema = Schema.Struct({
 export type ObservedToolCall = typeof ObservedToolCallSchema.Type;
 
 export const ObservedUsageSchema = Schema.Struct({
-  task: Schema.Literals(modelTasks),
+  task: Schema.Literals(usageTasks),
   inputTokens: Schema.NullOr(Schema.Number),
   outputTokens: Schema.NullOr(Schema.Number),
   cachedInputTokens: Schema.NullOr(Schema.Number),

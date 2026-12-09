@@ -29,8 +29,17 @@ const labelsOfField = ({ key, unit, options }: NewField) => [
   ...customUnitsOf(unit).map(labelOf),
 ];
 
-const labelsOfChange = ({ name, addFields, renameFields }: RoutineChange) => [
+const dayMeaningLabelsOf = (dayMeaning: string | null | undefined) =>
+  typeof dayMeaning === "string" ? [labelOf(dayMeaning)] : [];
+
+const labelsOfChange = ({
+  name,
+  addFields,
+  renameFields,
+  dayMeaning,
+}: RoutineChange) => [
   ...(name === undefined ? [] : [labelOf(name)]),
+  ...dayMeaningLabelsOf(dayMeaning),
   ...(addFields ?? []).flatMap(labelsOfField),
   ...(renameFields ?? []).map(({ label }) => labelOf(label)),
 ];
@@ -41,6 +50,7 @@ const writtenLabelsOf = (target: RoutineTarget): readonly WrittenLabel[] => {
       return [
         labelOf(target.name),
         ...target.writtenFields.flatMap(labelsOfField),
+        ...dayMeaningLabelsOf(target.dayMeaning),
       ];
     }
     case "change": {
@@ -57,7 +67,9 @@ export const replacesEveryWrittenLabel = (
 ) =>
   target.change.name !== undefined &&
   (target.change.addFields ?? []).length === 0 &&
-  fieldsOfRoutine(target.routine).every(({ key }) => key === doneFieldKey);
+  fieldsOfRoutine(target.routine).every(({ key }) => key === doneFieldKey) &&
+  target.change.dayMeaning === undefined &&
+  target.routine.trackers.every(({ dayMeaning }) => dayMeaning === undefined);
 
 export const labelsFoundInWords = (target: RoutineTarget, words: string) =>
   writtenLabelsOf(target).every(({ forms }) =>

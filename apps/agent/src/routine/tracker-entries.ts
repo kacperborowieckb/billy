@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { DateTime, Effect, Option, Result } from "effect";
 
@@ -10,6 +10,7 @@ import {
   checkInAnswers,
   entryRevisions,
   trackerEntries,
+  trackers,
 } from "./routine-schema.ts";
 import { fieldsOfRoutine, trackerOfRoutine } from "./routine-tracker.ts";
 import type { EntryOrigin, RecordState } from "./routine-values.ts";
@@ -116,6 +117,10 @@ const storedEntryOf = (row: EntryRow, routine: StoredRoutine): StoredEntry => {
       row.trustLevel === "untrusted" || routine.trustLevel === "untrusted",
   };
 };
+
+export const firstConfirmedEntryDay = sql<
+  string | null
+>`(SELECT min(${trackerEntries.period}) FROM ${trackerEntries} WHERE ${trackerEntries.trackerId} = ${trackers.trackerId} AND ${trackerEntries.recordState} = 'confirmed')`;
 
 export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
   const checkedEntry = Effect.fnUntraced(function* checkedEntry(
@@ -326,8 +331,33 @@ export const makeTrackerEntries = (database: Database, byId: RoutineById) => {
     return Option.some(rows.map((row) => storedEntryOf(row, routine.value)));
   });
 
+  const entryRowsOf = Effect.fnUntraced(function* entryRowsOf(
+    trackerIds: readonly string[],
+    drafts: boolean
+  ) {
+    const rows = yield* database
+      .select()
+      .from(trackerEntries)
+      .where(
+        and(
+          inArray(trackerEntries.trackerId, [...trackerIds]),
+          drafts ? undefined : eq(trackerEntries.recordState, "confirmed")
+        )
+      )
+      .orderBy(
+        asc(trackerEntries.period),
+        asc(trackerEntries.createdAt),
+        asc(trackerEntries.entryId)
+      );
+    return rows.map((row) => ({
+      ...row,
+      values: decodeEntryValues(row.values),
+    }));
+  });
+
   return {
     log,
+    entryRowsOf,
     entryById,
     correct,
     deleteEntry,

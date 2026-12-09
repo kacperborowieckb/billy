@@ -82,6 +82,7 @@ interface TrackerFieldsWrite {
   readonly routine: StoredRoutine;
   readonly tracker: StoredTracker;
   readonly fields: readonly TrackerField[];
+  readonly dayMeaning: string | undefined;
   readonly nowText: string;
 }
 
@@ -160,6 +161,7 @@ export const makeRoutineChanges = ({
     routine,
     tracker,
     fields,
+    dayMeaning,
     nowText,
   }: TrackerFieldsWrite) {
     yield* database.insert(trackerVersions).values({
@@ -167,6 +169,7 @@ export const makeRoutineChanges = ({
       routineId: routine.routineId,
       version: tracker.version + 1,
       fields: encodeFields(fields),
+      dayMeaning: dayMeaning ?? null,
       createdAt: nowText,
     });
     yield* database
@@ -256,6 +259,10 @@ export const makeRoutineChanges = ({
         routine: before,
         tracker,
         fields: fields.success,
+        dayMeaning:
+          request.change.dayMeaning === undefined
+            ? tracker.dayMeaning
+            : (request.change.dayMeaning ?? undefined),
         nowText,
       });
     }

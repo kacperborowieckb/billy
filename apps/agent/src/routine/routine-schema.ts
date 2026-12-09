@@ -74,6 +74,7 @@ export const trackerVersions = sqliteTable(
     routineId: text("routine_id").notNull(),
     version: integer("version").notNull(),
     fields: text("fields").notNull(),
+    dayMeaning: text("day_meaning"),
     createdAt: text("created_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.trackerId, table.version] })]

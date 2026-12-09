@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 
 import type { CallClass } from "../approval/call-class.ts";
 import type { TracedValueSource } from "../approval/deciding-values.ts";
+import type { ScriptFailureKind } from "../code-mode/script-failure.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -57,6 +58,7 @@ interface TracedToolCall {
   readonly failed: boolean;
   readonly callClass?: CallClass;
   readonly valueSources?: readonly TracedValueSource[];
+  readonly scriptRun?: { readonly failureKind: ScriptFailureKind | null };
 }
 
 const knownMcpTargetOf = (context: TraceSkeletonContext, input: string) => {
@@ -192,6 +194,10 @@ const toolCallSkeletonOf =
       ...(known && isMcpTool ? mcpFieldsOf(context, call) : {}),
       ...(known ? valueSourceFieldsOf(context, call) : {}),
       ...(waitsForApproval(call.output) ? { waitsForApproval: true } : {}),
+      ...(call.scriptRun?.failureKind === undefined ||
+      call.scriptRun.failureKind === null
+        ? {}
+        : { scriptFailure: call.scriptRun.failureKind }),
       ...(call.failed ? failureFieldsOf(context, call) : {}),
     };
   };

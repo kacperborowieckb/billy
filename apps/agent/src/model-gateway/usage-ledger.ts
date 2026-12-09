@@ -17,7 +17,7 @@ import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { modelUsage } from "../personal-agent/storage-schema.ts";
-import { modelTasks } from "../personal-agent/storage-values.ts";
+import { usageTasks } from "../personal-agent/storage-values.ts";
 import type { ModelTask } from "./model-provider.ts";
 
 export interface Usage {
@@ -46,8 +46,8 @@ export const sumUsage = (usages: readonly Usage[]): Usage => ({
 
 export const UsageRecordSchema = Schema.Struct({
   ownerId: OwnerIdSchema,
-  task: Schema.Literals(modelTasks),
-  modelId: Schema.String,
+  task: Schema.Literals(usageTasks),
+  modelId: Schema.NullOr(Schema.String),
   inputTokens: Schema.NullOr(Schema.Number),
   outputTokens: Schema.NullOr(Schema.Number),
   cachedInputTokens: Schema.NullOr(Schema.Number),
@@ -107,6 +107,23 @@ const makeUsageLedger = (ownerId: OwnerId) =>
         outputTokens: usage.outputTokens ?? null,
         cachedInputTokens: usage.cachedInputTokens ?? null,
         costUsd: usage.costUsd ?? null,
+      });
+    });
+
+    const recordScriptRun = Effect.fnUntraced(function* recordScriptRun(
+      eventId: string,
+      costUsd: number
+    ) {
+      yield* database.insert(modelUsage).values({
+        ownerId,
+        recordedAt: DateTime.formatIso(yield* DateTime.now),
+        task: "script_run",
+        eventId,
+        modelId: null,
+        inputTokens: null,
+        outputTokens: null,
+        cachedInputTokens: null,
+        costUsd,
       });
     });
 
@@ -207,6 +224,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
 
     return {
       record,
+      recordScriptRun,
       read,
       tokensSpent,
       costSpentUsd,

@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 
 import { callClasses } from "../approval/call-class.ts";
 import { ReviewRecordSchema } from "../auto-review/review-record.ts";
+import { ScriptRunTraceSchema } from "../code-mode/script-run-trace.ts";
 import { RestartRecordSchema } from "../journal/journal.ts";
 import { ReasoningEffortSchema } from "../model-gateway/model-provider.ts";
 import { outcomeKinds } from "../personal-agent/storage-values.ts";
@@ -23,6 +24,7 @@ const ToolCallSchema = Schema.Struct({
   failed: Schema.Boolean,
   callClass: Schema.optionalKey(Schema.Literals(callClasses)),
   valueSources: Schema.optionalKey(TracedValueSourcesSchema),
+  scriptRun: Schema.optionalKey(ScriptRunTraceSchema),
 });
 
 const TraceStepSchema = Schema.Struct({

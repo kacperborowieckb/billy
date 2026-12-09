@@ -78,6 +78,20 @@ export const bindingEntries: readonly StorageEntry[] = [
     ),
     export: exportNone("The provider keeps its own logs"),
   }),
+  bindingEntry("SCRIPT_LOADER", {
+    scope: globalBecause(
+      "A Worker Loader that keeps no data of Billy after a Script run"
+    ),
+    content: noOwnerContent(
+      "A Script runs once in a Dynamic Worker isolate with no network. It reads frozen rows through the TrackerSnapshot read binding, whose props end with the run. The Trace of the Turn keeps the Script, the row ids, and the snapshot hash"
+    ),
+    forget: keepBecause(
+      "The isolate and the read binding keep no state after the run"
+    ),
+    export: exportNone(
+      "The isolate and the read binding keep no state after the run"
+    ),
+  }),
   bindingEntry("OPERATOR_METRICS", {
     scope: globalBecause("One dataset for all Owners"),
     content: noOwnerContent(

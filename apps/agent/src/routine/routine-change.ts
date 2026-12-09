@@ -67,6 +67,15 @@ const UnitChangeSchema = Schema.Struct({
   unit: Schema.String,
 });
 
+export const maxDayMeaningCharacters = 80;
+
+export const DayMeaningSchema = Schema.Trim.pipe(
+  Schema.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(maxDayMeaningCharacters)
+  )
+);
+
 export const TargetChangeSchema = Schema.Struct({
   perWeek: Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0))),
   field: Schema.optionalKey(Schema.String),
@@ -85,6 +94,7 @@ export const RoutineChangeSchema = Schema.Struct({
   units: Schema.optionalKey(Schema.Array(UnitChangeSchema)),
   target: Schema.optionalKey(Schema.NullOr(TargetChangeSchema)),
   coachingLevel: Schema.optionalKey(Schema.NullOr(CoachingLevelSchema)),
+  dayMeaning: Schema.optionalKey(Schema.NullOr(DayMeaningSchema)),
 });
 
 export type RoutineChange = typeof RoutineChangeSchema.Type;
@@ -93,7 +103,7 @@ export const changesTrackerFields = (change: RoutineChange) =>
   (change.addFields?.length ?? 0) +
     (change.renameFields?.length ?? 0) +
     (change.units?.length ?? 0) >
-  0;
+    0 || change.dayMeaning !== undefined;
 
 export const changesCheckIn = (change: RoutineChange) =>
   change.checkInTime !== undefined ||

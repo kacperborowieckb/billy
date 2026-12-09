@@ -19,6 +19,7 @@ export type RoutineTarget =
       readonly writtenFields: readonly NewField[];
       readonly checkIn: NewCheckIn;
       readonly fields: readonly TrackerField[];
+      readonly dayMeaning?: string;
       readonly timeZone: DateTime.TimeZone.Named;
     }
   | { readonly op: "log"; readonly entries: readonly NamedEntryToLog[] }

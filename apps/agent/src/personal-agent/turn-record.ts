@@ -117,6 +117,27 @@ const tracedValueSourcesOfCall = (
       };
 };
 
+const tracedScriptRunOf = (
+  tools: AgentTools,
+  { callId, name }: ModelToolCall,
+  redactor: Redactor["Service"]
+) => {
+  const run = toolNamed(tools, name)?.scriptRunOf?.(callId);
+  return run === undefined
+    ? {}
+    : {
+        scriptRun: {
+          ...run,
+          script: redactor.redact(run.script),
+          outcome: run.outcome === null ? null : redactor.redact(run.outcome),
+          failureMessage:
+            run.failureMessage === null
+              ? null
+              : redactor.redact(run.failureMessage),
+        },
+      };
+};
+
 const traceStepsOf = ({
   outcome,
   tools,
@@ -132,6 +153,7 @@ const traceStepsOf = ({
       return {
         ...tracedCallClassOf(tools, called),
         ...tracedValueSourcesOfCall(valueSourceLog, called, redactor),
+        ...tracedScriptRunOf(tools, called, redactor),
         callId: call.callId,
         name: call.name,
         input: redactor.redact(call.input),

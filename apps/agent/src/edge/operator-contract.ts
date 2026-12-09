@@ -2,6 +2,7 @@ import { DeviceIdSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Schema } from "effect";
 
 import { callClasses } from "../approval/call-class.ts";
+import { scriptFailureKinds } from "../code-mode/script-failure.ts";
 import {
   costLimitWindows,
   LimitSettingSchema,
@@ -121,6 +122,7 @@ const TracedToolCallSkeletonSchema = Schema.Struct({
   status: Schema.optionalKey(Schema.String),
   notice: Schema.optionalKey(Schema.String),
   waitsForApproval: Schema.optionalKey(Schema.Boolean),
+  scriptFailure: Schema.optionalKey(Schema.Literals(scriptFailureKinds)),
   failure: Schema.optionalKey(Schema.String),
   invalidFields: Schema.optionalKey(
     Schema.Array(

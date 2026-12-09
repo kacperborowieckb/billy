@@ -47,7 +47,7 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("model_usage", {
     scope: ownerColumn("owner_id"),
     content: noOwnerContent(
-      "Model id, task, token counts, cost, and ids that code writes"
+      "Model id, task, token counts, cost, and ids that code writes. A Script run row has no model and no tokens, only its cost"
     ),
     forget: keepBecause("Counts and ids only, with no Owner content"),
     export: exportRows,
@@ -107,7 +107,7 @@ const applicationTables: readonly StorageEntry[] = [
   }),
   personalAgentTable("tracker_versions", {
     scope: perOwnerObject,
-    content: ownerContent("fields"),
+    content: ownerContent("fields", "day_meaning"),
     forget: deleteRows("routine_id", "tracker_id"),
     export: exportRows,
   }),

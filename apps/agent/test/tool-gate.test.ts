@@ -503,6 +503,7 @@ const readTools = [
   "list_schedules",
   "list_grants",
   "routines",
+  "run_script",
   "find_mcp_tools",
   "call_mcp_tool",
   "connect_mcp_server",

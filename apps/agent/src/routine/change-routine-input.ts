@@ -9,6 +9,7 @@ import {
   changedCheckInOf,
   changedFieldsOf,
   changesAnything,
+  DayMeaningSchema,
   fieldsWithNew,
   NewFieldSchema,
   RoutineChangeSchema,
@@ -75,6 +76,7 @@ const SetUpValues = Schema.Struct({
   onlyIfNotLogged: Schema.optionalKey(Schema.Boolean),
   nudge: Schema.optionalKey(Schema.Boolean),
   fields: Schema.optionalKey(Schema.Array(NewFieldSchema)),
+  dayMeaning: Schema.optionalKey(DayMeaningSchema),
 });
 
 const presetFieldsOf = ({
@@ -221,6 +223,7 @@ const resolveSetUp = Effect.fnUntraced(function* resolveSetUp(
       nudge: setUp.nudge ?? defaultCheckInConditions.nudge,
     },
     fields: fields.success,
+    ...(setUp.dayMeaning === undefined ? {} : { dayMeaning: setUp.dayMeaning }),
     timeZone,
   } satisfies RoutineTarget;
 });

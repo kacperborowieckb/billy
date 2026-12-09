@@ -39,18 +39,16 @@ import {
 } from "./routine-schema.ts";
 import type { RoutineState } from "./routine-values.ts";
 import { makeSeriesEntries } from "./series-entries.ts";
+import { storedTrackersOf } from "./stored-trackers.ts";
 import { makeTrackerEntries } from "./tracker-entries.ts";
-import {
-  decodeFields,
-  encodeFields,
-  yesOrNoHabitFields,
-} from "./tracker-fields.ts";
+import { encodeFields, yesOrNoHabitFields } from "./tracker-fields.ts";
 import type { TrackerField } from "./tracker-fields.ts";
 
 export interface RoutineSetUpRequest {
   readonly name: string;
   readonly checkIn: NewCheckIn;
   readonly fields?: readonly TrackerField[] | undefined;
+  readonly dayMeaning?: string | undefined;
   readonly timeZone: DateTime.TimeZone.Named;
   readonly trustLevel: TrustLevel;
   readonly sourceEventId: string;
@@ -61,6 +59,8 @@ export interface StoredTracker {
   readonly name: string;
   readonly version: number;
   readonly fields: readonly TrackerField[];
+  readonly dayMeaning: string | undefined;
+  readonly startedOn: string | undefined;
 }
 
 export interface StoredRoutine {
@@ -98,31 +98,6 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
   const { database } = yield* AgentStorage;
   const schedules = yield* Schedules;
 
-  const trackersOf = Effect.fnUntraced(function* trackersOf(
-    manifest: RoutineManifest
-  ) {
-    const rows = yield* database
-      .select({
-        trackerId: trackers.trackerId,
-        name: trackers.name,
-        version: trackers.currentVersion,
-        fields: trackerVersions.fields,
-      })
-      .from(trackers)
-      .innerJoin(
-        trackerVersions,
-        and(
-          eq(trackerVersions.trackerId, trackers.trackerId),
-          eq(trackerVersions.version, trackers.currentVersion)
-        )
-      )
-      .where(inArray(trackers.trackerId, [...manifest.trackerIds]));
-    return rows.map((row): StoredTracker => ({
-      ...row,
-      fields: decodeFields(row.fields),
-    }));
-  });
-
   const storedOf = Effect.fnUntraced(function* storedOf(
     row: typeof routines.$inferSelect
   ) {
@@ -150,7 +125,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       checkIn: manifest.checkIn,
       target: manifest.target,
       coachingLevel: manifest.coachingLevel,
-      trackers: yield* trackersOf(manifest),
+      trackers: yield* storedTrackersOf(database, manifest.trackerIds),
     } satisfies StoredRoutine;
   });
 
@@ -176,6 +151,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
     name,
     checkIn,
     fields = yesOrNoHabitFields,
+    dayMeaning,
     timeZone,
     trustLevel,
     sourceEventId,
@@ -240,6 +216,7 @@ const makeRoutines = Effect.gen(function* makeRoutinesEffect() {
       routineId,
       version: 1,
       fields: encodeFields(fields),
+      dayMeaning: dayMeaning ?? null,
       createdAt: nowText,
     });
     const stored = yield* byId(routineId);

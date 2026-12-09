@@ -100,7 +100,10 @@ export const makeRoutineRestore = ({
     }
     const { trackerId, version } = tracker.value;
     const [earlier] = yield* database
-      .select({ fields: trackerVersions.fields })
+      .select({
+        fields: trackerVersions.fields,
+        dayMeaning: trackerVersions.dayMeaning,
+      })
       .from(trackerVersions)
       .where(
         and(
@@ -116,6 +119,7 @@ export const makeRoutineRestore = ({
       routineId: routine.routineId,
       version: version + 1,
       fields: earlier.fields,
+      dayMeaning: earlier.dayMeaning,
       createdAt: nowText,
     });
     yield* database
