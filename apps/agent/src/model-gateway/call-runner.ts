@@ -9,8 +9,12 @@ import type {
   ApprovedCall,
   RunObservers,
 } from "./agent-tool.ts";
-import { settledDecisionOf, toolInputGateOf } from "./tool-approval.ts";
-import type { CallReview, ReviewedCall, TurnGate } from "./tool-approval.ts";
+import {
+  alwaysAskReview,
+  settledDecisionOf,
+  toolInputGateOf,
+} from "./tool-approval.ts";
+import type { ReviewedCall, TurnGate } from "./tool-approval.ts";
 import { ToolFailed } from "./tool-failed.ts";
 
 export const toolNotInTurnReason =
@@ -28,7 +32,6 @@ export type CallOutcome =
 export interface TurnCalls {
   readonly tools: AgentTools;
   readonly turnGate: TurnGate;
-  readonly callReview: CallReview;
 }
 
 export interface CallRunner {
@@ -83,9 +86,10 @@ const outcomeBeforeRun = (
 
 export const callRunnerOf = ({
   tools,
-  turnGate,
-  callReview,
+  turnGate: gate,
 }: TurnCalls): CallRunner => {
+  const callReview = gate.callReview ?? alwaysAskReview;
+  const turnGate = { ...gate, callReview };
   const decisionOf = (call: ReviewedCall) => {
     const tool = toolNamed(tools, call.toolName);
     if (tool === undefined) {

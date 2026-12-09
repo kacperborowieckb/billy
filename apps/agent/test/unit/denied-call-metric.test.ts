@@ -75,7 +75,6 @@ describe("the denied call data point", () => {
       callRunnerOf({
         tools: { blocked_tool: blockedTool },
         turnGate,
-        callReview: alwaysAskReview,
       }),
       Effect.runPromise
     );
@@ -137,7 +136,6 @@ describe("the denied call data point", () => {
           deniedCall: ({ toolName: _toolName, ...run }) =>
             Effect.sync(() => observed.push(run)),
         },
-        callReview: stoppedReview,
       }),
       runToolEffect(Effect.runPromise)
     );

@@ -112,7 +112,10 @@ const toolLoopAgentOf = (
   { runTool, callReview, runPromise, modelCalls }: AgentRun
 ) => {
   const tools = request.tools ?? noTools;
-  const runner = callRunnerOf({ tools, turnGate: request, callReview });
+  const runner = callRunnerOf({
+    tools,
+    turnGate: { ...request, callReview },
+  });
   return new ToolLoopAgent({
     model: retryingModelCalls(route.model, modelCalls),
     instructions: request.system,

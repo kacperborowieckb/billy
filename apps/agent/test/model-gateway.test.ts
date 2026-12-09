@@ -27,7 +27,6 @@ import type { ResolvedRoute } from "../src/model-gateway/model-provider.ts";
 import { ModelRouteTableSchema } from "../src/model-gateway/model-routes.ts";
 import type { ModelRouteTable } from "../src/model-gateway/model-routes.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
-import { alwaysAskReview } from "../src/model-gateway/tool-approval.ts";
 import type { TurnGate } from "../src/model-gateway/tool-approval.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -981,7 +980,6 @@ describe("The Call Runner", () => {
         callRunnerOf({
           tools,
           turnGate: typed.turnGate,
-          callReview: alwaysAskReview,
         }).run({
           toolName: "keep_word",
           toolCallId: "typed-1",
@@ -1001,7 +999,6 @@ describe("The Call Runner", () => {
     const runner = callRunnerOf({
       tools: { keep_word: keepWordTool(kept, "Read") },
       turnGate: { trust: fixedTurnTrust("owner"), approvalMode: "AskOwner" },
-      callReview: alwaysAskReview,
     });
 
     const unknownTool = await Effect.runPromise(
