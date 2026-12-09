@@ -56,6 +56,7 @@ export const backgroundJobMessages = sqliteTable(
     jobId: text("job_id").notNull(),
     kind: text("kind", { enum: jobMessageKinds }).notNull(),
     text: text("text").notNull(),
+    approvalsEventId: text("approvals_event_id"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sendAt: text("send_at").notNull(),
     state: text("state", { enum: jobMessageStates }).notNull(),

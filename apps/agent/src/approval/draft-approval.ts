@@ -208,7 +208,7 @@ const offeredGrantOf = Effect.fnUntraced(function* offeredGrantOf(
   const grant = tool.grantOf(input);
   if (
     grant === undefined ||
-    (origin !== undefined && origin._tag === "SideSessionRun")
+    (origin !== undefined && origin._tag !== "OwnerMessageBurst")
   ) {
     return;
   }

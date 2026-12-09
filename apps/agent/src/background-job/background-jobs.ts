@@ -62,6 +62,12 @@ export interface JobStart {
 export interface JobMessage {
   readonly kind: JobMessageKind;
   readonly text: string;
+  readonly approvalsEventId?: string;
+}
+
+export interface JobContinuation {
+  readonly notepad: string;
+  readonly cards: JobMessage | undefined;
 }
 
 type JobRow = typeof backgroundJobs.$inferSelect;
@@ -159,6 +165,14 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         Effect.map(Option.exists(({ status }) => status === "running"))
       );
 
+    const wake = Effect.fnUntraced(function* wake(jobId: string) {
+      const job = yield* byId(jobId);
+      if (Option.isNone(job) || job.value.status !== "running") {
+        return;
+      }
+      yield* workflows.wake(job.value.workflowInstanceId);
+    });
+
     const raiseTrust = (jobId: string, read: JobTrust) =>
       database.transaction(() =>
         Effect.gen(function* raiseTrustEffect() {
@@ -178,33 +192,44 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         })
       );
 
-    const recordContinued = (
-      jobId: string,
-      stepNumber: number,
-      notepad: string
-    ) =>
-      database
-        .update(backgroundJobs)
-        .set({ notepad, stepsDone: stepNumber })
-        .where(atStep(jobId, stepNumber))
-        .returning({ jobId: backgroundJobs.jobId })
-        .pipe(Effect.map((rows) => rows.length > 0));
-
     const insertMessage = Effect.fnUntraced(function* insertMessage(
       jobId: string,
       trustLevel: TrustLevel,
-      { kind, text }: JobMessage
+      { kind, text, approvalsEventId }: JobMessage
     ) {
       yield* database.insert(backgroundJobMessages).values({
         messageId: crypto.randomUUID(),
         jobId,
         kind,
         text,
+        approvalsEventId: approvalsEventId ?? null,
         trustLevel,
         sendAt: yield* nowIso,
         state: "waiting",
       });
     });
+
+    const recordContinued = (
+      jobId: string,
+      stepNumber: number,
+      { notepad, cards }: JobContinuation
+    ) =>
+      database.transaction(() =>
+        Effect.gen(function* recordContinuedEffect() {
+          const [row] = yield* database
+            .update(backgroundJobs)
+            .set({ notepad, stepsDone: stepNumber })
+            .where(atStep(jobId, stepNumber))
+            .returning();
+          if (row === undefined) {
+            return false;
+          }
+          if (cards !== undefined) {
+            yield* insertMessage(jobId, row.trustLevel, cards);
+          }
+          return true;
+        })
+      );
 
     const recordFinished = (
       jobId: string,
@@ -339,6 +364,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       start,
       byId,
       isRunning,
+      wake,
       raiseTrust,
       recordContinued,
       recordFinished,

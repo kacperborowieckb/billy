@@ -1,0 +1,125 @@
+import { Effect } from "effect";
+
+import {
+  holdsStoredActions,
+  selectedChoiceOf,
+} from "../approval/pending-approval.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
+import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
+import type { ShownActionState } from "../approval/proposal.ts";
+import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
+import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
+
+export const jobCallOutcomes = [
+  "done",
+  "failed",
+  "not confirmed",
+  "the service asks",
+  "did not run",
+  "rejected",
+  "expired",
+  "cancelled",
+  "waits for the Owner",
+] as const;
+
+export type JobCallOutcome = (typeof jobCallOutcomes)[number];
+
+export interface JobCall {
+  readonly stepNumber: number;
+  readonly summary: string;
+  readonly outcome: JobCallOutcome;
+}
+
+const outcomeOfApprovalState: Readonly<
+  Record<PendingApprovalState, JobCallOutcome>
+> = {
+  draft: "waits for the Owner",
+  pending: "waits for the Owner",
+  approved: "waits for the Owner",
+  rejected: "rejected",
+  expired: "expired",
+  executed: "done",
+  failed: "failed",
+  unconfirmed: "not confirmed",
+  asked: "the service asks",
+  withdrawn: "cancelled",
+};
+
+const outcomeOfActionState: Readonly<Record<ShownActionState, JobCallOutcome>> =
+  {
+    started: "not confirmed",
+    executed: "done",
+    failed: "failed",
+    unconfirmed: "not confirmed",
+    asked: "the service asks",
+    not_run: "did not run",
+    skipped: "rejected",
+  };
+
+const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
+  stepNumber: number,
+  approval: PendingApproval
+) {
+  if (!holdsStoredActions(approval)) {
+    return [
+      {
+        stepNumber,
+        summary: approval.summary,
+        outcome: outcomeOfApprovalState[approval.state],
+      },
+    ];
+  }
+  const actions = (selectedChoiceOf(approval) ?? approval.proposal.choices[0])
+    ?.actions;
+  const run = yield* (yield* ProposalActionRuns).endedRunOf(approval);
+  return (actions ?? []).map(({ summary }, actionIndex): JobCall => ({
+    stepNumber,
+    summary,
+    outcome:
+      run?.actionStates[actionIndex] === undefined
+        ? outcomeOfApprovalState[approval.state]
+        : outcomeOfActionState[run.actionStates[actionIndex]],
+  }));
+});
+
+export const callsOfJobStep = Effect.fnUntraced(function* callsOfJobStep(
+  jobId: string,
+  stepNumber: number
+) {
+  const pendingApprovals = yield* PendingApprovals;
+  const approvals = yield* pendingApprovals.forTurn(
+    jobTurnEventIdOf(jobId, stepNumber)
+  );
+  const calls = yield* Effect.forEach(approvals, (approval) =>
+    callsOfApproval(stepNumber, approval)
+  );
+  return calls.flat();
+});
+
+export const callsOfJob = Effect.fnUntraced(function* callsOfJob(
+  jobId: string,
+  stepsDone: number
+) {
+  const steps = Array.from({ length: stepsDone }, (_, index) => index + 1);
+  const calls = yield* Effect.forEach(steps, (stepNumber) =>
+    callsOfJobStep(jobId, stepNumber)
+  );
+  return calls.flat();
+});
+
+export const waitsForOwner = (calls: readonly JobCall[]) =>
+  calls.some(({ outcome }) => outcome === "waits for the Owner");
+
+export const callOutcomeLine = ({ stepNumber, summary, outcome }: JobCall) =>
+  `- step ${stepNumber}: ${summary}: ${outcome}`;
+
+export const expiredCallsText = (calls: readonly JobCall[]) => {
+  const expired = calls.filter(({ outcome }) => outcome === "expired");
+  return expired.length === 0
+    ? undefined
+    : [
+        "Not done, because the card expired before you answered:",
+        ...expired.map(({ summary }) => `- ${summary}`),
+      ].join("\n");
+};

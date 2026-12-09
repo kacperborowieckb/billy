@@ -238,6 +238,8 @@ export const pendingApprovalStates = [
   "withdrawn",
 ] as const;
 
+export type PendingApprovalState = (typeof pendingApprovalStates)[number];
+
 export const modelTurnTasks = ["reply", "scheduled_task", "proactive"] as const;
 
 export type ModelTurnTask = (typeof modelTurnTasks)[number];

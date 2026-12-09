@@ -102,6 +102,7 @@ import m0100 from "./20261209154007_script_runs/migration.sql";
 import m0101 from "./20261209161729_script_query_misses/migration.sql";
 import m0102 from "./20261209164208_script_run_reads/migration.sql";
 import m0103 from "./20261209221711_background_jobs/migration.sql";
+import m0104 from "./20261209225039_background_job_cards/migration.sql";
 
 export default {
   migrations: {
@@ -209,5 +210,6 @@ export default {
     "20261209161729_script_query_misses": m0101,
     "20261209164208_script_run_reads": m0102,
     "20261209221711_background_jobs": m0103,
+    "20261209225039_background_job_cards": m0104,
   },
 };

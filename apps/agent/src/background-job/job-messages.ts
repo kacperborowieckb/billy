@@ -1,12 +1,19 @@
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lte, or } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
+import { approvalRequestOf } from "../approval/approval-request.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
+import {
+  draftApprovalOf,
+  PendingApprovals,
+} from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { ownerChat } from "../personal-agent/owner-chat.ts";
 import { quietUntil } from "../personal-agent/remind-due-approvals.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
@@ -23,14 +30,22 @@ type MessageBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
 const writeBackText = (text: string, localTime: string) =>
   `[Background Job, ${localTime}] ${text}`;
 
-const claim = (database: Database, { messageId }: JobMessageRow) =>
+const claim = (
+  database: Database,
+  { messageId, state, sendAt }: JobMessageRow,
+  now: DateTime.Utc
+) =>
   database
     .update(backgroundJobMessages)
-    .set({ state: "sending" })
+    .set({
+      state: "sending",
+      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
+    })
     .where(
       and(
         eq(backgroundJobMessages.messageId, messageId),
-        eq(backgroundJobMessages.state, "waiting")
+        eq(backgroundJobMessages.state, state),
+        eq(backgroundJobMessages.sendAt, sendAt)
       )
     )
     .returning({ messageId: backgroundJobMessages.messageId })
@@ -50,24 +65,72 @@ const sendAgainLater = Effect.fnUntraced(function* sendAgainLater(
     .where(eq(backgroundJobMessages.messageId, messageId));
 });
 
+type OwnerChat = NonNullable<Effect.Success<typeof ownerChat>>;
+
+const draftsToSend = Effect.fnUntraced(function* draftsToSend(
+  approvalsEventId: string | null
+) {
+  if (approvalsEventId === null) {
+    return [];
+  }
+  const approvals = yield* (yield* PendingApprovals).forTurn(approvalsEventId);
+  return approvals.filter(({ state }) => state === "draft");
+});
+
+const approvalRequestOfRow = (approval: PendingApproval) =>
+  approvalRequestOf(draftApprovalOf(approval));
+
+const deliveryOf = Effect.fnUntraced(function* deliveryOf(
+  { channel, conversationId }: OwnerChat,
+  { text, approvalsEventId }: JobMessageRow
+) {
+  const [first, ...others] = yield* draftsToSend(approvalsEventId);
+  if (approvalsEventId === null || first === undefined) {
+    const sent = yield* channel.send({ conversationId, text });
+    return sent._tag === "Confirmed"
+      ? ({ _tag: "Confirmed", openCards: Effect.void } as const)
+      : sent;
+  }
+  const pendingApprovals = yield* PendingApprovals;
+  const sent = yield* channel.sendWithApprovals({
+    conversationId,
+    text,
+    approvals: [
+      approvalRequestOfRow(first),
+      ...others.map(approvalRequestOfRow),
+    ],
+  });
+  return sent._tag === "Confirmed"
+    ? ({
+        _tag: "Confirmed",
+        openCards: pendingApprovals.openDrafts({
+          turnEventId: approvalsEventId,
+          channel: channel.name,
+          approvalMessages: sent.approvalMessages,
+          copy: sent.copy,
+        }),
+      } as const)
+    : sent;
+});
+
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   message: JobMessageRow,
   localTime: string,
   now: DateTime.Utc
 ) {
   const { database } = yield* AgentStorage;
-  if (!(yield* claim(database, message))) {
+  if (!(yield* claim(database, message, now))) {
     return;
+  }
+  if (message.approvalsEventId !== null) {
+    yield* (yield* Schedules).rearmWithoutFailing;
   }
   const chat = yield* ownerChat;
   if (chat === undefined) {
     yield* sendAgainLater(database, message, now);
     return;
   }
-  const delivery = yield* chat.channel.send({
-    conversationId: chat.conversationId,
-    text: message.text,
-  });
+  const delivery = yield* deliveryOf(chat, message);
   if (delivery._tag !== "Confirmed") {
     yield* Effect.logWarning("A Background Job message was not sent", {
       jobId: message.jobId,
@@ -94,6 +157,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
         ],
       })
       .pipe(
+        Effect.andThen(delivery.openCards),
         Effect.andThen(
           database
             .delete(backgroundJobMessages)
@@ -112,19 +176,27 @@ const localTimeText = (
     onSome: (zone) => localTimeOf(now, zone),
   });
 
+const dueMessagesAt = (now: DateTime.Utc) =>
+  and(
+    or(
+      eq(backgroundJobMessages.state, "waiting"),
+      and(
+        eq(backgroundJobMessages.state, "sending"),
+        isNotNull(backgroundJobMessages.approvalsEventId)
+      )
+    ),
+    lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
+  );
+
 export const sendDueJobMessages = Effect.fnUntraced(
   function* sendDueJobMessages(behavior: MessageBehavior) {
     const { database } = yield* AgentStorage;
     const now = yield* DateTime.now;
+    const dueNow = dueMessagesAt(now);
     const due = yield* database
       .select()
       .from(backgroundJobMessages)
-      .where(
-        and(
-          eq(backgroundJobMessages.state, "waiting"),
-          lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
-        )
-      )
+      .where(dueNow)
       .orderBy(asc(backgroundJobMessages.sendAt));
     if (due.length === 0) {
       return;
@@ -135,12 +207,7 @@ export const sendDueJobMessages = Effect.fnUntraced(
       yield* database
         .update(backgroundJobMessages)
         .set({ sendAt: DateTime.formatIso(quietEnd.value) })
-        .where(
-          and(
-            eq(backgroundJobMessages.state, "waiting"),
-            lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
-          )
-        );
+        .where(dueNow);
       return;
     }
     const localTime = localTimeText(now, timeZone);

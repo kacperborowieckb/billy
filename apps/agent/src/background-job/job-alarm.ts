@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { DateTime, Duration, Effect, Option } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -42,7 +42,12 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
     const waiting = yield* database
       .select({ sendAt: backgroundJobMessages.sendAt })
       .from(backgroundJobMessages)
-      .where(eq(backgroundJobMessages.state, "waiting"));
+      .where(
+        or(
+          eq(backgroundJobMessages.state, "waiting"),
+          isNotNull(backgroundJobMessages.approvalsEventId)
+        )
+      );
     const undeleted = yield* database
       .select({ endedAt: backgroundJobs.endedAt })
       .from(backgroundJobs)

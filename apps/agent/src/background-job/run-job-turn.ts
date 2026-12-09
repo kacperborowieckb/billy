@@ -1,11 +1,19 @@
 import { Clock, Data, Effect, Layer } from "effect";
 
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import type { ModelReply } from "../model-gateway/model-gateway.ts";
+import type { ModelStep } from "../model-gateway/model-step.ts";
 import type { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
-import type { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
+import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { remoteToolHost } from "../model-gateway/tool-host-rpc.ts";
 import type { ToolHostRpc } from "../model-gateway/tool-host-rpc.ts";
+import type { ToolHost } from "../model-gateway/tool-host.ts";
 import type { UsageLedger, Usage } from "../model-gateway/usage-ledger.ts";
+import {
+  askedResultOf,
+  closeLastStep,
+  sameOutputFor,
+} from "../personal-agent/step-closing.ts";
 import type {
   JobTurnEnd,
   JobTurnFailure,
@@ -29,7 +37,13 @@ export type RemoteJobTurnOpening =
       readonly turn: JobTurnRpc & Disposable;
     };
 
+export type OwnerWait = "Waits" | "Answered" | "Ended";
+
 export interface JobPortRpc extends Disposable {
+  readonly ownerWaitOf: (
+    jobId: string,
+    stepNumber: number
+  ) => PromiseLike<OwnerWait>;
   readonly openJobTurn: (
     jobId: string,
     stepNumber: number
@@ -52,7 +66,8 @@ export class JobTurnFailed extends Data.TaggedError("JobTurnFailed")<{
 export type JobTurnModels = Layer.Layer<ModelGateway, unknown, UsageLedger>;
 
 const failureOf = (
-  error: ModelUnavailable | StepLimitReached
+  error: ModelUnavailable | StepLimitReached,
+  earlier: readonly ModelStep[]
 ): JobTurnFailure =>
   error._tag === "StepLimitReached"
     ? {
@@ -60,7 +75,7 @@ const failureOf = (
         modelId: error.modelId,
         reasoningEffort: error.reasoningEffort,
         stepLimit: error.stepLimit,
-        steps: error.steps,
+        steps: [...earlier, ...error.steps],
       }
     : {
         kind: "model_unavailable",
@@ -68,8 +83,11 @@ const failureOf = (
         reasoningEffort: error.reasoningEffort,
         errorKind: error.errorKind,
         cause: String(error.cause),
-        steps: error.steps,
+        steps: [...earlier, ...error.steps],
       };
+
+export const endedWhileCardsWaitOutput =
+  "This step did not end, because calls of it wait for the Owner's tap. Call this tool again to end the step.";
 
 const disposeAll = (stubs: readonly Disposable[]) =>
   Effect.sync(() => {
@@ -77,6 +95,24 @@ const disposeAll = (stubs: readonly Disposable[]) =>
       stub[Symbol.dispose]();
     }
   });
+
+const failedRun = (
+  error: ModelUnavailable | StepLimitReached,
+  earlier: readonly ModelStep[],
+  latency: Effect.Effect<number>
+) =>
+  latency.pipe(
+    Effect.map((latencyMillis): JobTurnRun => ({
+      _tag: "Failed",
+      failure: failureOf(error, earlier),
+      latencyMillis,
+    }))
+  );
+
+const askedOwnerResults = (host: ToolHost, reply: ModelReply) =>
+  Effect.forEach(reply.awaitingApproval, (call) =>
+    host.askOwner(call).pipe(Effect.map((asked) => askedResultOf(call, asked)))
+  );
 
 const runModel = Effect.fnUntraced(function* runModel(
   request: JobTurnRequest,
@@ -87,43 +123,60 @@ const runModel = Effect.fnUntraced(function* runModel(
     Effect.map((now) => now - startedAt)
   );
   const gateway = yield* ModelGateway;
-  return yield* gateway
-    .generate({
-      task: "background_job",
-      system: request.system,
-      messages: request.messages,
-      toolHost: remoteToolHost(toolHost),
-      stepLimit: request.stepLimit,
-      deadlineAtMillis: startedAt + request.timeLimitMillis,
-    })
-    .pipe(
-      Effect.flatMap((reply) =>
-        latency.pipe(
-          Effect.map((latencyMillis): JobTurnRun => ({
-            _tag: "Replied",
-            reply,
-            latencyMillis,
-          }))
-        )
-      ),
-      Effect.catchTags({
-        ModelUnavailable: (error) => failedRun(error, latency),
-        StepLimitReached: (error) => failedRun(error, latency),
+  const host = remoteToolHost(toolHost);
+  let earlier: readonly ModelStep[] = [];
+  for (;;) {
+    const generated = yield* gateway
+      .generate({
+        task: "background_job",
+        system: request.system,
+        messages: [
+          ...request.messages,
+          ...earlier.flatMap((step) => step.responseMessages),
+        ],
+        toolHost: host,
+        stepLimit: request.stepLimit - earlier.length,
+        deadlineAtMillis: startedAt + request.timeLimitMillis,
       })
-    );
+      .pipe(
+        Effect.map((reply) => ({ _tag: "Replied", reply }) as const),
+        Effect.catchTags({
+          ModelUnavailable: (error) =>
+            Effect.succeed({ _tag: "ModelFailed", error } as const),
+          StepLimitReached: (error) =>
+            Effect.succeed({ _tag: "ModelFailed", error } as const),
+        })
+      );
+    if (generated._tag === "ModelFailed") {
+      return yield* failedRun(generated.error, earlier, latency);
+    }
+    const { reply } = generated;
+    const steps = [...earlier, ...reply.steps];
+    if (reply.awaitingApproval.length === 0) {
+      return {
+        _tag: "Replied",
+        reply: { ...reply, steps },
+        latencyMillis: yield* latency,
+      } satisfies JobTurnRun;
+    }
+    earlier = closeLastStep(steps, [
+      ...(yield* askedOwnerResults(host, reply)),
+      ...sameOutputFor(reply.endedWith, endedWhileCardsWaitOutput, true),
+    ]);
+    if (earlier.length >= request.stepLimit) {
+      return yield* failedRun(
+        new StepLimitReached({
+          modelId: reply.modelId,
+          reasoningEffort: reply.reasoningEffort,
+          stepLimit: request.stepLimit,
+          steps: [],
+        }),
+        earlier,
+        latency
+      );
+    }
+  }
 });
-
-const failedRun = (
-  error: ModelUnavailable | StepLimitReached,
-  latency: Effect.Effect<number>
-) =>
-  latency.pipe(
-    Effect.map((latencyMillis): JobTurnRun => ({
-      _tag: "Failed",
-      failure: failureOf(error),
-      latencyMillis,
-    }))
-  );
 
 export const runJobTurn = Effect.fnUntraced(function* runJobTurn(
   port: JobPortRpc,

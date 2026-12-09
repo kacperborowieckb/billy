@@ -142,7 +142,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 ## Background Jobs
 
-A Read-only Background Job is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
+A Background Job that reads the Notes and proposes Reminders that wait for a tap is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
 
 - `test/background-job.test.ts` runs real Workflow instances of `BackgroundJob` in the Workers pool, with a scripted model for Job Turns (`test/fake-job-model.ts`) and the Workflow test helpers:
   - A request in the chat gets the reply at once, two Job Turns run, and one result message follows. The job row ends `done`, its instance is gone, and no message waits.
@@ -154,15 +154,18 @@ A Read-only Background Job is built ([Background Jobs](../areas/background-jobs.
   - `forgetEveryBackgroundJob` stops a running job and leaves no instance, job row, message, or open Forget step.
   - A Burst with no words of the Owner starts no job.
 - `test/storage-manifest.test.ts` fails when the binding `BACKGROUND_JOBS` or a job table has no entry.
+- `test/background-job-cards.test.ts` ([#773](https://github.com/kacperborowieckb/billy/issues/773)) runs jobs that propose Reminders:
+  - Five Reminders of one Job Turn make one Batch card. No Reminder exists before the tap and five exist after it, in an `owner` job whose goal holds the Reminder words. The next Job Turn sees five `done` outcomes, and the job card starts no reply Turn.
+  - A job stays parked after its first wait times out (Workflow test helper `forceEventTimeout`), and resumes after a tap on a card whose stored times the test moves 6 days back after its send.
+  - After the expiry of its card, the job finishes, and its result names the call that did not run.
+  - A Job Turn that fails after it drafted a card is retried: the retry drafts again, one card holds the call once, and two taps set one Reminder.
+  - A job that finishes with a waiting call ends `done`, its instance is deleted, and a later tap runs the call with no model call.
+- `test/unit/job-gate.test.ts` shows that `everyChangeWaitsForTap` asks the Owner for an `Undoable` and a `Lasting` call that a live Grant and the Owner's words would let run, refuses a call that stores a Standing Instruction, and keeps `Read` and `Blocked` calls as they are.
 
 Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 
 - Tool Host ([#770](https://github.com/kacperborowieckb/billy/issues/770), catalog entry `tool-host`): `test/tool-host-rpc.test.ts` runs the same scripted Turn in process and with its tools reached by RPC (`ToolPlacement`), and compares the tool definitions and prompts that the model got, the Trace, the Notes, and the cards. It covers an undoable change, an input that does not decode, a call that waits, Script Intents, an `untrusted` MCP read, and an outcome tool. `test/tool-host-caller.test.ts` runs the model step loop outside the Personal Agent, and shows that a caller cannot run a call that the gate did not allow or lose the `untrusted` result of a step.
-- No call twice (highest risk): crash a Workflow step after a gated call and before the checkpoint, then retry it. The call ran once or is `unconfirmed`.
-- No call without a tap (highest risk): a job with the Trust Level `owner` has a Grant that covers the call in a chat Turn. The call waits for a tap.
-- Engine: the Cloudflare Workers pool with the Workflow test helpers. Start and the checkpoint of each Job Turn. The evidence is the job row and the Workflow instance state.
-- Waits: park on `waitForEvent`, resume after a tap, and expiry after 7 days with a test clock.
-- Final card: a tap after the job ended runs the calls.
+- Gated calls ([#773](https://github.com/kacperborowieckb/billy/issues/773)): `test/background-job-cards.test.ts` and `test/unit/job-gate.test.ts` above. A call that was in flight at a crash of the approved path is `unconfirmed` through the approved path of every card (`settleLostRun`), which the Approval tests cover.
 - Stop: a running job and a waiting job.
 - Job limits: the "Keep going?" message and one more allowance after the tap.
 - Number of jobs: the refusal of a fourth job.

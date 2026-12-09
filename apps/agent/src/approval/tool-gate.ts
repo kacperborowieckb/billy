@@ -319,6 +319,34 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   return decisionOfClass[callClass](call);
 };
 
+export const standingInstructionWithoutTapReason =
+  "Every change of this run waits for the Owner's tap, and a tap cannot give the words of a Standing Instruction, such as the prompt of a Scheduled Task or a follow-up. This call did not run and does not wait. Do not call it again. Say in your result what you would set up.";
+
+const standingInstructionWithoutTap: SettledGateDecision = {
+  _tag: "Deny",
+  reason: standingInstructionWithoutTapReason,
+  code: "outside_instruction",
+};
+
+export const askedForEveryChange = (
+  { tool, input }: Pick<GatedCall, "tool" | "input">,
+  decision: GateDecision
+): GateDecision => {
+  if (tool.storesStandingInstruction(input) !== undefined) {
+    return standingInstructionWithoutTap;
+  }
+  const callClass = tool.callClassOf(input);
+  if (
+    callClass === "Read" ||
+    callClass === "Blocked" ||
+    decision._tag === "Deny" ||
+    decision._tag === "AskOwner"
+  ) {
+    return decision;
+  }
+  return askOwner;
+};
+
 export const fileTextChangeReason =
   "This run read the text of a File that other people may have written, so this change waits for the Owner's tap. This run cannot ask the Owner, so the change did not run. Do not call this tool for it again. Tell the Owner in your message what you would change.";
 

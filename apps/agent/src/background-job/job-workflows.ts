@@ -13,6 +13,8 @@ export type JobWorkflowBinding = Pick<
   "create" | "get"
 >;
 
+export const ownerAnsweredEventType = "owner-answered";
+
 const isMissingInstance = (cause: unknown) =>
   /not[ _.-]?found/iu.test(String(cause));
 
@@ -43,7 +45,16 @@ const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
       })
     );
 
-  return { start, deleteInstance };
+  const wake = (instanceId: string) =>
+    Effect.tryPromise({
+      try: async () => {
+        const instance = await binding().get(instanceId);
+        await instance.sendEvent({ type: ownerAnsweredEventType, payload: {} });
+      },
+      catch: (cause) => new JobWorkflowFailed({ action: "wake", cause }),
+    });
+
+  return { start, deleteInstance, wake };
 };
 
 export class JobWorkflows extends Context.Service<

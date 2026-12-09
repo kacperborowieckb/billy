@@ -17,7 +17,13 @@ import {
   searchNotesTool,
   searchNotesToolName,
 } from "../notes/search-notes-tool.ts";
+import { scheduleToolServicesOf } from "../personal-agent/schedule-tool-services-of.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import type { Schedules } from "../schedule/schedules.ts";
+import {
+  setScheduleTool,
+  setScheduleToolName,
+} from "../schedule/set-schedule-tool.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 
 export const keepWorkingToolName = "keep_working";
@@ -49,11 +55,17 @@ export interface JobTurnToolServices extends Omit<
   "ownerTimeZone"
 > {
   readonly preferences: OwnerPreferences["Service"];
+  readonly schedules: Schedules["Service"];
   readonly behavior: BehaviorConfig;
 }
 
 const recallToolsOf = (
-  { preferences, behavior, ...services }: JobTurnToolServices,
+  {
+    preferences,
+    behavior,
+    schedules: _schedules,
+    ...services
+  }: JobTurnToolServices,
   eventId: string
 ): AgentTools => {
   const noteServices: NoteToolServices = {
@@ -70,16 +82,26 @@ const recallToolsOf = (
   };
 };
 
+const changeToolsOf = (
+  services: JobTurnToolServices,
+  eventId: string
+): AgentTools => ({
+  [setScheduleToolName]: setScheduleTool(
+    scheduleToolServicesOf(services, "owner-message"),
+    eventId
+  ),
+});
+
 const outcomeToolsOf = ({ behavior }: JobTurnToolServices): AgentTools => ({
   [keepWorkingToolName]: outcomeTool({
-    description: `End this step when the job needs more steps. Rewrite the notepad in full: the next step starts from the goal and this notepad only.`,
+    description: `End this step when the job needs more steps. Rewrite the notepad in full: the next step starts from the goal, this notepad, and the outcomes of the calls that waited for the Owner. When calls of this step wait for the Owner's tap, the next step starts after the Owner answers.`,
     inputSchema: effectInputSchema(
       KeepWorkingInputOf(behavior.jobNotepadMaxCharacters)
     ),
   }),
   [finishJobToolName]: outcomeTool({
     description:
-      "End the job with its result. Code sends the result to the Owner as one message.",
+      "End the job with its result. Code sends the result to the Owner as one message, with the card of the calls of this step that wait for the Owner's tap.",
     inputSchema: effectInputSchema(FinishJobInput),
   }),
 });
@@ -89,5 +111,6 @@ export const jobTurnToolsOf = (
   eventId: string
 ): AgentTools => ({
   ...recallToolsOf(services, eventId),
+  ...changeToolsOf(services, eventId),
   ...outcomeToolsOf(services),
 });

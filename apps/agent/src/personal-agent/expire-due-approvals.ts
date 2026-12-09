@@ -6,6 +6,7 @@ import {
 } from "../approval/approval-expiry.ts";
 import { expiredStatus } from "../approval/approval-status.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
+import { wakeJobOf } from "../background-job/job-owner-wait.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { editMessageOfApproval } from "./approval-message-edit.ts";
@@ -80,5 +81,8 @@ export const expireDueApprovals = Effect.fnUntraced(
       (approval) => recordExpiryMetric(ownerId, approval),
       { discard: true }
     );
+    yield* Effect.forEach(expired.flatMap(Option.toArray), wakeJobOf, {
+      discard: true,
+    });
   }
 );

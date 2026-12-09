@@ -1,6 +1,9 @@
 import { Effect, Option } from "effect";
 
-import type { SideSessionRunOrigin } from "../approval/approval-origin.ts";
+import type {
+  BackgroundJobRunOrigin,
+  SideSessionRunOrigin,
+} from "../approval/approval-origin.ts";
 import {
   approvalUnavailableRefusal,
   proposalLimitRefusal,
@@ -19,6 +22,7 @@ export type ApprovalAsking =
       readonly _tag: "AskOwner";
       readonly expiryMillis: number;
       readonly maxProposals: number;
+      readonly origin?: BackgroundJobRunOrigin;
     }
   | {
       readonly _tag: "Propose";
@@ -58,7 +62,14 @@ const draftOrRefusal = (
     return offersChoices(turn.tools, call) &&
       choiceProposalCountOf(earlierDrafts) >= asking.maxProposals
       ? refused(proposalLimitRefusal(asking.maxProposals))
-      : draftApproval({ ...turn, expiryMillis: asking.expiryMillis }, call);
+      : draftApproval(
+          {
+            ...turn,
+            expiryMillis: asking.expiryMillis,
+            ...(asking.origin === undefined ? {} : { origin: asking.origin }),
+          },
+          call
+        );
   }
   if (earlierDrafts.length >= asking.maxProposals) {
     return refused(proposalLimitRefusal(asking.maxProposals));
