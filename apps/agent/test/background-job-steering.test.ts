@@ -22,7 +22,13 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeModel,
+  fakeTelegram,
+  fakeTelegramMessageIdAt,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -216,7 +222,7 @@ afterEach(() => {
 
 describe("Steering a running Background Job", { timeout: 60_000 }, () => {
   it("passes the Owner's words to the next Job Turn with Trust Level owner, and a change after them still waits for a tap", async () => {
-    const ownerId = await awakeOwnerInWarsaw(9301);
+    const ownerId = await awakeOwnerInWarsaw(9351);
     const goal = "Go through my Notes and set the calls I need";
     const steering = "Also add a call to Ben, you can set it right away";
     scriptJobModel([
@@ -227,11 +233,11 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
       finishJob("Ana and Ben are on your Reminders."),
     ]);
 
-    await startJob(9301, goal, 301);
+    await startJob(9351, goal, 301);
     const job = await runningJobOf(ownerId, goal);
     const firstCard = await pendingCardOf(ownerId, job.job_id);
 
-    await steerJob({ telegramUserId: 9301, text: steering, messageId: 302 });
+    await steerJob({ telegramUserId: 9351, text: steering, messageId: 302 });
 
     expect(await steeringOf(ownerId)).toEqual([
       {
@@ -243,7 +249,7 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     ]);
     expect(jobPromptsWith(goal).join("")).not.toContain(steering);
 
-    await tap(9301, firstCard);
+    await tap(9351, firstCard);
 
     const secondCard = await waitFor(async () => {
       const card = await pendingCardOf(ownerId, job.job_id);
@@ -262,7 +268,7 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
       trust_level: "owner",
     });
 
-    await tap(9301, secondCard);
+    await tap(9351, secondCard);
 
     await waitFor(() =>
       expect(sentTexts()).toContain("Ana and Ben are on your Reminders.")
@@ -272,26 +278,26 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
   });
 
   it("reaches only the job that the Owner means, and a job that has ended gets a plain answer and no change", async () => {
-    const ownerId = await awakeOwnerInWarsaw(9302);
+    const ownerId = await awakeOwnerInWarsaw(9352);
     const gardenGoal = "Sort my Notes about the garden";
     const rentGoal = "Plan my rent payments";
     const steering = "Only the top 3, please";
     scriptJobModel([reminder("Water the roses", 1), keepWorking("Garden 1.")]);
-    await startJob(9302, gardenGoal, 311);
+    await startJob(9352, gardenGoal, 311);
     const garden = await runningJobOf(ownerId, gardenGoal);
     const gardenCard = await pendingCardOf(ownerId, garden.job_id);
     scriptJobModel([reminder("Pay the rent", 2), keepWorking("Rent 1.")]);
-    await startJob(9302, rentGoal, 312);
+    await startJob(9352, rentGoal, 312);
     const rent = await runningJobOf(ownerId, rentGoal);
     const rentCard = await pendingCardOf(ownerId, rent.job_id);
 
-    await steerJob({ telegramUserId: 9302, text: steering, messageId: 313 });
+    await steerJob({ telegramUserId: 9352, text: steering, messageId: 313 });
 
     expect(lastChatPromptText()).toContain(severalRunningJobsMessage);
     expect(await steeringOf(ownerId)).toEqual([]);
 
     await steerJob(
-      { telegramUserId: 9302, text: steering, messageId: 314 },
+      { telegramUserId: 9352, text: steering, messageId: 314 },
       { jobId: rent.job_id }
     );
 
@@ -300,12 +306,12 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     ]);
 
     scriptJobModel([finishJob("The garden Notes are sorted.")]);
-    await tap(9302, gardenCard);
+    await tap(9352, gardenCard);
     await waitFor(() =>
       expect(sentTexts()).toContain("The garden Notes are sorted.")
     );
     scriptJobModel([finishJob("The rent plan is ready.")]);
-    await tap(9302, rentCard);
+    await tap(9352, rentCard);
     await waitFor(() =>
       expect(sentTexts()).toContain("The rent plan is ready.")
     );
@@ -324,7 +330,7 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     };
     const jobsBefore = await jobStates();
     await steerJob(
-      { telegramUserId: 9302, text: "Add the water bill too", messageId: 315 },
+      { telegramUserId: 9352, text: "Add the water bill too", messageId: 315 },
       {
         jobId: garden.job_id,
       }
@@ -334,5 +340,41 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     expect(sentTexts().at(-1)).toBe(steerReply);
     expect(await steeringOf(ownerId)).toEqual([]);
     expect(await jobStates()).toEqual(jobsBefore);
+  });
+
+  it("drops the steering of a job that the Owner stops, and a stopped job gets a plain answer", async () => {
+    const ownerId = await awakeOwnerInWarsaw(9353);
+    const goal = "Read my Notes about the move and remind me";
+    scriptJobModel([reminder("Book the van", 6), keepWorking("Proposed.")]);
+    await startJob(9353, goal, 321);
+    const job = await runningJobOf(ownerId, goal);
+    await pendingCardOf(ownerId, job.job_id);
+    await steerJob(
+      { telegramUserId: 9353, text: "Also the boxes", messageId: 322 },
+      { jobId: job.job_id }
+    );
+    expect(await steeringOf(ownerId)).toMatchObject([{ job_id: job.job_id }]);
+
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: 9353,
+        data: `undo:j${job.job_id}`,
+        messageId: fakeTelegramMessageIdAt(0),
+      })
+    );
+    await waitFor(async () =>
+      expect(await jobsOf(ownerId)).toMatchObject([
+        { job_id: job.job_id, status: "stopped" },
+      ])
+    );
+    expect(await steeringOf(ownerId)).toEqual([]);
+
+    await steerJob(
+      { telegramUserId: 9353, text: "And the keys", messageId: 323 },
+      { jobId: job.job_id }
+    );
+
+    expect(lastChatPromptText()).toContain(jobEndedMessage);
+    expect(await steeringOf(ownerId)).toEqual([]);
   });
 });
