@@ -1,5 +1,6 @@
 import { fileTables } from "./file-tables.ts";
 import { grantTables } from "./grant-tables.ts";
+import { scriptRunTables } from "./script-run-tables.ts";
 import {
   cancelThen,
   deleteRows,
@@ -386,5 +387,6 @@ export const personalAgentTables: readonly StorageEntry[] = [
   ...fileTables,
   ...applicationTables,
   ...traceTables,
+  ...scriptRunTables,
   ...agentsLibraryTables,
 ];

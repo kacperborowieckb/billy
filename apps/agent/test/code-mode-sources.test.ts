@@ -332,6 +332,25 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
       { say: "Dental floss." },
     ]);
     expect(await storedTextOf(ownerId)).toContain(flossId);
+    const [run] = await sqlIn<{ event_id: string }>(
+      ownerId,
+      "SELECT event_id FROM turn_traces WHERE record LIKE '%scriptRun%'"
+    );
+    const runConversation = await sqlIn<{ message: string }>(
+      ownerId,
+      "SELECT message FROM conversation_messages WHERE event_id = ?",
+      run?.event_id ?? ""
+    );
+    const runText = runConversation.map(({ message }) => message).join("\n");
+    expect(runText).toContain("Buy Dental floss");
+    expect(runText).not.toContain(flossId);
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT event_id FROM script_run_reads WHERE record_id = ?",
+        flossId
+      )
+    ).toStrictEqual([{ event_id: run?.event_id }]);
 
     await ask(userId, "forget the floss note", [
       {
@@ -345,5 +364,12 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
     const stored = await storedTextOf(ownerId);
     expect(stored).not.toContain(flossId);
     expect(stored).not.toContain("Buy Dental floss");
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT * FROM script_run_reads WHERE record_id = ?",
+        flossId
+      )
+    ).toStrictEqual([]);
   });
 });

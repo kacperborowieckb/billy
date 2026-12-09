@@ -97,13 +97,13 @@ Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-
 - A Forget of a Routine removes the Trace of a run that read its Tracker (`turn_traces` is found by its record) and redacts the stored `run_script` call and its result, which name the Tracker ids ([Storage and Forget](storage-and-forget.md)).
 - A Forget of a Note finds the Turn of a run that read it by the Note id in the Trace, and redacts the Turn. A Forget of a File finds it through `file_text_reads`, also after the Trace is gone.
 - **File text.** Before a run, code records a File text read for the Turn for each File behind the row ids of the run: a File that the run read, and the File of each row that is a copy of a File (`file_record_copies`). The rule covers each kind of source, because it reads all row ids of the run. A Forget of the File then redacts the stored `run_script` call and its result, and deletes the Trace, also after the Trace no longer names the row ids. A Note that the same Turn captures becomes a copy of the File.
+- **Read records.** Before a run, code writes one row of `script_run_reads` (Turn Event id, record id) for each Tracker, entry, Note, and File that the run read. A result can hold the text of a record and not its id, for example a Note text. The reference scan finds the Turn by this row after the Trace is gone, so a Forget of the record redacts the stored `run_script` call and its result. A Forget deletes the rows of the Turn. Journal sequences are not recorded, because a Forget never picks a Journal Entry.
 - **Export.** The stored `run_script` calls and results leave with the Conversation rows. The Trace exports only the `scriptRun` field of its tool calls (export `fields`), so the Script of an `untrusted` Turn, which the Conversation does not keep, also leaves.
 
 ## Known limits
 
 - Intents are a later ticket of #192. Intents get their Forget with their store, and Trace fields when they land.
 - Taint is by snapshot, not by the rows that the Script returned: one forwarded Note makes each run over Notes `untrusted`.
-- A Note text that a run over Notes copied into its result names no Note id in the Conversation. While the Trace is kept, a Forget of the Note finds the Turn by the Trace; after `traceRetentionDays` it does not (#747).
 - `maxScriptRunsPerTurn` counts the runs of one tool set. A restart of the Turn keeps the count; an Approval answer builds a new tool set.
 
 ## Why

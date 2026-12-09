@@ -6,6 +6,7 @@ import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
+import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Files } from "../file/files.ts";
@@ -110,7 +111,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
 
 const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
   const ledger = yield* UsageLedger;
-  const files = yield* Files;
+  const storage = yield* AgentStorage;
   const costLimitServices = Context.empty().pipe(
     Context.add(OwnerCostLimits, yield* OwnerCostLimits),
     Context.add(UsageLedger, ledger),
@@ -126,8 +127,11 @@ const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
       ),
     recordRunUsage: (eventId: string, costUsd: number) =>
       ledger.recordScriptRun(eventId, costUsd).pipe(Effect.orDie),
-    recordFileTextReads: (rowIds: readonly string[], eventId: string) =>
-      files.recordTextReadsOfRecords(rowIds, eventId).pipe(Effect.orDie),
+    recordRunReads: (recordIds: readonly string[], eventId: string) =>
+      recordScriptRunReads(recordIds, eventId).pipe(
+        Effect.provideService(AgentStorage, storage),
+        Effect.orDie
+      ),
   };
 });
 
