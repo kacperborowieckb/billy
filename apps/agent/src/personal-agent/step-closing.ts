@@ -7,6 +7,7 @@ import type {
   ModelStep,
   PendingToolCall,
 } from "../model-gateway/model-step.ts";
+import type { OwnerAsked } from "../model-gateway/tool-host.ts";
 
 export interface ClosingResult {
   readonly call: PendingToolCall;
@@ -94,6 +95,19 @@ export const approvalResultOf = (
     : {
         call: pendingCallOf(call),
         output: drafted.reason,
+        failed: true,
+        failureIsToolError: true,
+      };
+
+export const askedResultOf = (
+  call: ApprovalRequestedCall,
+  asked: OwnerAsked
+): ClosingResult =>
+  asked._tag === "Waits"
+    ? { call: pendingCallOf(call), output: asked.output, failed: false }
+    : {
+        call: pendingCallOf(call),
+        output: asked.reason,
         failed: true,
         failureIsToolError: true,
       };

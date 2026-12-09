@@ -91,7 +91,7 @@ export const toolsOfApproval = Effect.fnUntraced(function* toolsOfApproval(
   { origin, turnEventId }: PendingApproval,
   recordingEventId: string
 ) {
-  if (origin._tag === "SideSessionRun") {
+  if (origin._tag !== "OwnerMessageBurst") {
     return Option.some<AgentTools>(
       yield* mainConversationToolsWith(
         settings,

@@ -2,6 +2,7 @@ import type { ToolApprovalStatus } from "ai";
 import { Effect } from "effect";
 
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
+import { askingRefused } from "../model-gateway/tool-host.ts";
 import type { ToolHost } from "../model-gateway/tool-host.ts";
 
 export const endedJobReason =
@@ -35,6 +36,11 @@ export const jobTurnHost = ({
     approvalStatusOf: (call) =>
       whileRunning(host.approvalStatusOf(call), Effect.succeed(refusedStatus)),
     run: (call) => whileRunning(host.run(call), refused),
+    askOwner: (call) =>
+      whileRunning(
+        host.askOwner(call),
+        Effect.succeed(askingRefused(endedJobReason))
+      ),
     endStep: host.endStep.pipe(
       Effect.tap(() => keepTrust),
       Effect.flatMap((end) =>

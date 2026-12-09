@@ -1,6 +1,12 @@
 import { and, asc, eq, lte } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
+import { approvalRequestOf } from "../approval/approval-request.ts";
+import type { PendingApproval } from "../approval/pending-approval.ts";
+import {
+  draftApprovalOf,
+  PendingApprovals,
+} from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
@@ -50,6 +56,54 @@ const sendAgainLater = Effect.fnUntraced(function* sendAgainLater(
     .where(eq(backgroundJobMessages.messageId, messageId));
 });
 
+type OwnerChat = NonNullable<Effect.Success<typeof ownerChat>>;
+
+const draftsToSend = Effect.fnUntraced(function* draftsToSend(
+  approvalsEventId: string | null
+) {
+  if (approvalsEventId === null) {
+    return [];
+  }
+  const approvals = yield* (yield* PendingApprovals).forTurn(approvalsEventId);
+  return approvals.filter(({ state }) => state === "draft");
+});
+
+const approvalRequestOfRow = (approval: PendingApproval) =>
+  approvalRequestOf(draftApprovalOf(approval));
+
+const deliveryOf = Effect.fnUntraced(function* deliveryOf(
+  { channel, conversationId }: OwnerChat,
+  { text, approvalsEventId }: JobMessageRow
+) {
+  const [first, ...others] = yield* draftsToSend(approvalsEventId);
+  if (approvalsEventId === null || first === undefined) {
+    const sent = yield* channel.send({ conversationId, text });
+    return sent._tag === "Confirmed"
+      ? ({ _tag: "Confirmed", openCards: Effect.void } as const)
+      : sent;
+  }
+  const pendingApprovals = yield* PendingApprovals;
+  const sent = yield* channel.sendWithApprovals({
+    conversationId,
+    text,
+    approvals: [
+      approvalRequestOfRow(first),
+      ...others.map(approvalRequestOfRow),
+    ],
+  });
+  return sent._tag === "Confirmed"
+    ? ({
+        _tag: "Confirmed",
+        openCards: pendingApprovals.openDrafts({
+          turnEventId: approvalsEventId,
+          channel: channel.name,
+          approvalMessages: sent.approvalMessages,
+          copy: sent.copy,
+        }),
+      } as const)
+    : sent;
+});
+
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   message: JobMessageRow,
   localTime: string,
@@ -64,10 +118,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
     yield* sendAgainLater(database, message, now);
     return;
   }
-  const delivery = yield* chat.channel.send({
-    conversationId: chat.conversationId,
-    text: message.text,
-  });
+  const delivery = yield* deliveryOf(chat, message);
   if (delivery._tag !== "Confirmed") {
     yield* Effect.logWarning("A Background Job message was not sent", {
       jobId: message.jobId,
@@ -94,6 +145,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
         ],
       })
       .pipe(
+        Effect.andThen(delivery.openCards),
         Effect.andThen(
           database
             .delete(backgroundJobMessages)

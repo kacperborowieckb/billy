@@ -1,6 +1,11 @@
 import type { ToolApprovalStatus } from "ai";
 import { Effect, Option } from "effect";
 
+import {
+  approvalUnavailableRefusal,
+  waitingOutputOfDraft,
+} from "../approval/draft-approval.ts";
+import type { DraftOutcome } from "../approval/draft-approval.ts";
 import type { ToolResultOfTurn } from "../approval/source-connections.ts";
 import type { SettledGateDecision } from "../approval/tool-gate.ts";
 import { toolNamed } from "./agent-tool.ts";
@@ -9,9 +14,11 @@ import { callRunnerOf } from "./call-runner.ts";
 import type { TurnCalls, TypedCall } from "./call-runner.ts";
 import { alwaysAskReview } from "./tool-approval.ts";
 import type { ReviewedCall } from "./tool-approval.ts";
+import { askingRefused } from "./tool-host.ts";
 import type {
   DecodedInput,
   NamedInput,
+  OwnerAsked,
   ToolDeclaration,
   ToolHost,
 } from "./tool-host.ts";
@@ -72,6 +79,11 @@ const decodedInputWith =
     );
   };
 
+const ownerAskedOf = (drafted: DraftOutcome): OwnerAsked =>
+  drafted._tag === "Drafted"
+    ? { _tag: "Waits", output: waitingOutputOfDraft(drafted) }
+    : askingRefused(drafted.reason);
+
 export const inProcessToolHost = ({ tools, turnGate }: TurnCalls): ToolHost => {
   const runner = callRunnerOf({ tools, turnGate });
   const callReview = turnGate.callReview ?? alwaysAskReview;
@@ -120,6 +132,10 @@ export const inProcessToolHost = ({ tools, turnGate }: TurnCalls): ToolHost => {
         )
       ),
     run,
+    askOwner: (call) =>
+      turnGate.askOwner === undefined
+        ? Effect.succeed(askingRefused(approvalUnavailableRefusal))
+        : turnGate.askOwner(call).pipe(Effect.map(ownerAskedOf)),
     endStep,
   };
 };

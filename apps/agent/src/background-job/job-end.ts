@@ -1,10 +1,14 @@
 import { Effect, Option } from "effect";
 
+import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
+import { callsOfJob } from "./job-call-outcomes.ts";
+import type { JobCall } from "./job-call-outcomes.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
+import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 const quotedGoalCharacters = 200;
 
@@ -20,15 +24,25 @@ const quotedGoalOf = ({ startContext }: Pick<BackgroundJob, "startContext">) =>
 const stepsText = (steps: number) =>
   steps === 1 ? "1 step" : `${steps} steps`;
 
+const changesText = (doneCalls: readonly JobCall[]) =>
+  doneCalls.length === 0
+    ? "I changed nothing."
+    : [
+        "I made only the changes that you approved:",
+        ...doneCalls.map(({ summary }) => `- ${summary}`),
+      ].join("\n");
+
 export const failedJobText = (
-  job: Pick<BackgroundJob, "startContext" | "stepsDone">
+  job: Pick<BackgroundJob, "startContext" | "stepsDone">,
+  calls: readonly JobCall[]
 ) => {
   const goal = quotedGoalOf(job);
   return [
     goal === ""
       ? "I could not finish the work that you asked for."
       : `I could not finish the work that you asked for: "${goal}".`,
-    `I did ${stepsText(job.stepsDone)} of it, but I did not get to the result, so I have no result to send. I changed nothing.`,
+    `I did ${stepsText(job.stepsDone)} of it, but I did not get to the result, so I have no result to send.`,
+    changesText(calls.filter(({ outcome }) => outcome === "done")),
   ].join(" ");
 };
 
@@ -36,9 +50,16 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   jobId: string
 ) {
   const jobs = yield* BackgroundJobs;
-  return yield* jobs.recordFailed(jobId, (job) => ({
+  const job = yield* jobs.byId(jobId);
+  if (Option.isNone(job)) {
+    return false;
+  }
+  const { stepsDone } = job.value;
+  yield* dropDraftsOf(jobTurnEventIdOf(jobId, stepsDone + 1));
+  const calls = yield* callsOfJob(jobId, stepsDone);
+  return yield* jobs.recordFailed(jobId, (failed) => ({
     kind: "failure",
-    text: failedJobText(job),
+    text: failedJobText(failed, calls),
   }));
 });
 

@@ -6,7 +6,7 @@ export const jobStatuses = ["running", "done", "failed", "forgotten"] as const;
 
 export type JobStatus = (typeof jobStatuses)[number];
 
-export const jobMessageKinds = ["result", "failure"] as const;
+export const jobMessageKinds = ["result", "failure", "cards"] as const;
 
 export type JobMessageKind = (typeof jobMessageKinds)[number];
 

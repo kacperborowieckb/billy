@@ -4,6 +4,7 @@ import { Effect } from "effect";
 
 import type { RunHostEffect } from "./ai-sdk-calls.ts";
 import type { TypedCall } from "./call-runner.ts";
+import type { ApprovalRequestedCall } from "./model-step.ts";
 import { guardedForRemoteCaller } from "./remote-caller-guard.ts";
 import { settledToolEffect, toolEffectOfSettled } from "./run-tool-effect.ts";
 import type { SettledToolEffect } from "./run-tool-effect.ts";
@@ -11,6 +12,7 @@ import type { ReviewedCall } from "./tool-approval.ts";
 import type {
   DecodedInput,
   NamedInput,
+  OwnerAsked,
   StepEnd,
   ToolDeclaration,
   ToolHost,
@@ -26,6 +28,7 @@ export interface ToolHostRpc {
     call: ReviewedCall
   ) => PromiseLike<ToolApprovalStatus>;
   readonly run: (call: TypedCall) => PromiseLike<SettledToolEffect<unknown>>;
+  readonly askOwner: (call: ApprovalRequestedCall) => PromiseLike<OwnerAsked>;
   readonly endStep: () => PromiseLike<StepEnd>;
 }
 
@@ -71,6 +74,10 @@ export class ToolHostTarget extends RpcTarget implements ToolHostRpc {
     );
   }
 
+  askOwner(call: ApprovalRequestedCall) {
+    return this.runPromise(this.host.askOwner(call));
+  }
+
   endStep() {
     return this.runPromise(this.host.endStep);
   }
@@ -97,5 +104,7 @@ export const remoteToolHost = (target: ToolHostRpc): ToolHost => ({
     Effect.promise(() => Promise.resolve(target.run(call))).pipe(
       Effect.flatMap(toolEffectOfSettled)
     ),
+  askOwner: (call) =>
+    Effect.promise(() => Promise.resolve(target.askOwner(call))),
   endStep: Effect.promise(() => Promise.resolve(target.endStep())),
 });

@@ -6,6 +6,7 @@ import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import {
+  askedForEveryChange,
   decisionAfterReview,
   fileTextTapDecision,
   gateDecisionOf,
@@ -38,6 +39,7 @@ export interface TurnGate {
   readonly deniedCall?: DeniedCallObserver;
   readonly valueSourceLog?: ValueSourceLog;
   readonly askOwner?: OwnerAsking;
+  readonly everyChangeWaitsForTap?: boolean;
 }
 
 export interface UntappedCall extends UntappedRun {
@@ -98,7 +100,7 @@ const stopsChange = (
   { callReview }: TurnGate
 ) => callReview?.stopsTurn() === true && changesWithoutTap(tool, input);
 
-const gateOf = (
+const runGateOf = (
   tool: AgentTool,
   input: unknown,
   turnGate: TurnGate
@@ -114,11 +116,23 @@ const gateOf = (
         ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
       });
 
+const gateOf = (
+  tool: AgentTool,
+  input: unknown,
+  turnGate: TurnGate
+): GateDecision => {
+  const decision = runGateOf(tool, input, turnGate);
+  return turnGate.everyChangeWaitsForTap === true
+    ? askedForEveryChange({ tool, input }, decision)
+    : decision;
+};
+
 export const toolInputGateOf =
   (tool: AgentTool, turnGate: TurnGate): ToolInputGate =>
   (input, toolCallId) => {
     if (
       toolCallId !== undefined &&
+      turnGate.everyChangeWaitsForTap !== true &&
       turnGate.callReview?.isGranted(toolCallId) === true
     ) {
       return runGranted;
@@ -186,6 +200,7 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     ownerWords === undefined ||
     decidingValuesOf === undefined ||
     turnGate.approvalMode !== "AskOwner" ||
+    turnGate.everyChangeWaitsForTap === true ||
     turnGate.trust.gotUntrustedFileText() ||
     callReview.stopsTurn()
   ) {

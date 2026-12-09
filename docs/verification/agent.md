@@ -154,6 +154,13 @@ A Read-only Background Job is built ([Background Jobs](../areas/background-jobs.
   - `forgetEveryBackgroundJob` stops a running job and leaves no instance, job row, message, or open Forget step.
   - A Burst with no words of the Owner starts no job.
 - `test/storage-manifest.test.ts` fails when the binding `BACKGROUND_JOBS` or a job table has no entry.
+- `test/background-job-cards.test.ts` ([#773](https://github.com/kacperborowieckb/billy/issues/773)) runs jobs that propose Reminders:
+  - Five Reminders of one Job Turn make one Batch card. No Reminder exists before the tap and five exist after it, in an `owner` job whose goal holds the Reminder words. The next Job Turn sees five `done` outcomes, and the job card starts no reply Turn.
+  - A job stays parked after its first wait times out (Workflow test helper `forceEventTimeout`), and resumes after a tap on a card that was sent 6 days earlier.
+  - After the expiry of its card, the job finishes, and its result names the call that did not run.
+  - A Job Turn that fails after it drafted a card is retried: the retry drafts again, one card holds the call once, and two taps set one Reminder.
+  - A job that finishes with a waiting call ends `done`, its instance is deleted, and a later tap runs the call with no model call.
+- `test/unit/job-gate.test.ts` shows that `everyChangeWaitsForTap` asks the Owner for an `Undoable` and a `Lasting` call that a live Grant and the Owner's words would let run, and keeps `Read` and `Blocked` calls as they are.
 
 Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 

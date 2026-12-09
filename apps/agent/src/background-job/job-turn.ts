@@ -1,7 +1,11 @@
 import type { ModelMessage } from "ai";
 import { RpcTarget } from "cloudflare:workers";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option } from "effect";
 
+import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
+import { PendingApprovals } from "../approval/pending-approvals.ts";
+import type { DraftApproval } from "../approval/pending-approvals.ts";
+import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -19,30 +23,31 @@ import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
+import { ownerAskingOf } from "../personal-agent/approval-step.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { modelTraceOf } from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { JobTurnTrace } from "../tracing/turn-trace.ts";
 import { tracedMessageOf } from "../web-search/web-search-trace.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob, JobTrust } from "./background-jobs.ts";
-import { jobTurnMessages, jobTurnSystemText } from "./job-turn-context.ts";
-import { jobTurnHost } from "./job-turn-host.ts";
+import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
 import {
-  FinishJobInput,
-  finishJobToolName,
-  jobTurnToolsOf,
-  KeepWorkingInputOf,
-  keepWorkingToolName,
-} from "./job-turn-tools.ts";
-
-export const jobTurnEventIdOf = (jobId: string, stepNumber: number) =>
-  `${jobId}:${stepNumber}`;
+  committedEnd,
+  endingOfReply,
+  noEndingToolReason,
+} from "./job-turn-commit.ts";
+import type { JobTurnEnding } from "./job-turn-commit.ts";
+import { jobTurnMessages, jobTurnSystemText } from "./job-turn-context.ts";
+import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
+import { jobTurnHost } from "./job-turn-host.ts";
+import { jobTurnToolsOf } from "./job-turn-tools.ts";
 
 export interface JobTurnRequest {
   readonly system: string;
@@ -82,6 +87,7 @@ export type JobTurnRun =
 
 export type JobTurnEnd =
   | { readonly _tag: "Continued" }
+  | { readonly _tag: "WaitsForOwner" }
   | { readonly _tag: "Finished" }
   | { readonly _tag: "Ended" }
   | { readonly _tag: "Failed"; readonly reason: string };
@@ -118,45 +124,9 @@ export type JobTurnOpening =
       readonly turn: JobTurnTarget;
     }
   | { readonly _tag: "Continued" }
+  | { readonly _tag: "WaitsForOwner" }
   | { readonly _tag: "Ended" }
   | { readonly _tag: "CostLimitReached"; readonly resetsAt: string };
-
-export const noEndingToolReason = `The step ended with no call of ${keepWorkingToolName} or ${finishJobToolName}`;
-
-type JobTurnEnding =
-  | { readonly _tag: "Continue"; readonly notepad: string }
-  | { readonly _tag: "Finish"; readonly result: string }
-  | { readonly _tag: "Failed"; readonly reason: string };
-
-const decodeJsonWith =
-  <Value>(schema: Schema.Codec<Value, unknown>) =>
-  (input: string) =>
-    Schema.decodeUnknownOption(Schema.fromJsonString(schema))(input);
-
-const endingOfReply = (
-  reply: ModelReply,
-  behavior: BehaviorConfig
-): JobTurnEnding => {
-  const [ended] = reply.endedWith;
-  if (ended?.name === finishJobToolName) {
-    return Option.match(decodeJsonWith(FinishJobInput)(ended.input), {
-      onNone: () => ({ _tag: "Failed", reason: noEndingToolReason }),
-      onSome: ({ result }) => ({ _tag: "Finish", result }),
-    });
-  }
-  if (ended?.name === keepWorkingToolName) {
-    return Option.match(
-      decodeJsonWith(KeepWorkingInputOf(behavior.jobNotepadMaxCharacters))(
-        ended.input
-      ),
-      {
-        onNone: () => ({ _tag: "Failed", reason: noEndingToolReason }),
-        onSome: ({ notepad }) => ({ _tag: "Continue", notepad }),
-      }
-    );
-  }
-  return { _tag: "Failed", reason: noEndingToolReason };
-};
 
 const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
   if (run._tag === "Replied") {
@@ -198,7 +168,8 @@ interface OpenJobTurn {
   readonly tools: AgentTools;
   readonly trust: TurnTrust;
   readonly closeStep: Effect.Effect<unknown>;
-  readonly onJobEnded: () => void;
+  readonly drafts: readonly DraftApproval[];
+  readonly onMessageWaits: () => void;
 }
 
 const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
@@ -230,34 +201,6 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
   } satisfies JobTurnTrace;
 });
 
-const committedEnd = Effect.fnUntraced(function* committedEnd(
-  turn: OpenJobTurn,
-  ending: JobTurnEnding
-) {
-  const jobs = yield* BackgroundJobs;
-  const { jobId } = turn.job;
-  if (ending._tag === "Failed") {
-    return { _tag: "Failed", reason: ending.reason } satisfies JobTurnEnd;
-  }
-  const committed =
-    ending._tag === "Continue"
-      ? yield* jobs.recordContinued(jobId, turn.stepNumber, ending.notepad)
-      : yield* jobs.recordFinished(jobId, turn.stepNumber, {
-          kind: "result",
-          text: ending.result,
-        });
-  if (committed && ending._tag === "Finish") {
-    turn.onJobEnded();
-  }
-  if (committed) {
-    return {
-      _tag: ending._tag === "Continue" ? "Continued" : "Finished",
-    } satisfies JobTurnEnd;
-  }
-  const isRunning = yield* jobs.isRunning(jobId);
-  return { _tag: isRunning ? "Continued" : "Ended" } satisfies JobTurnEnd;
-});
-
 const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   turn: OpenJobTurn,
   run: JobTurnRun
@@ -284,14 +227,14 @@ interface JobTurnStart {
   readonly jobId: string;
   readonly stepNumber: number;
   readonly behavior: BehaviorConfig;
-  readonly onJobEnded: () => void;
+  readonly onMessageWaits: () => void;
 }
 
 export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   jobId,
   stepNumber,
   behavior,
-  onJobEnded,
+  onMessageWaits,
 }: JobTurnStart) {
   const jobs = yield* BackgroundJobs;
   const found = yield* jobs.byId(jobId);
@@ -300,7 +243,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   }
   const job = found.value;
   if (job.stepsDone >= stepNumber) {
-    return { _tag: "Continued" } satisfies JobTurnOpening;
+    const waits = waitsForOwner(yield* callsOfJobStep(jobId, stepNumber));
+    return {
+      _tag: waits ? "WaitsForOwner" : "Continued",
+    } satisfies JobTurnOpening;
   }
   const reached = yield* reachedCostLimit(behavior);
   if (reached !== undefined) {
@@ -310,6 +256,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     } satisfies JobTurnOpening;
   }
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
+  yield* (yield* PendingApprovals).dropDrafts(eventId);
   const messages = yield* jobTurnMessages(behavior, job, stepNumber);
   const tools = jobTurnToolsOf(
     {
@@ -318,6 +265,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       progress: yield* TurnProgress,
       redactor: yield* Redactor,
       preferences: yield* OwnerPreferences,
+      schedules: yield* Schedules,
       behavior,
     },
     eventId
@@ -336,10 +284,33 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const keepTrust = Effect.suspend(() =>
     jobs.raiseTrust(jobId, jobTrustOf(trust))
   ).pipe(Effect.orDie);
+  const drafts: DraftApproval[] = [];
+  const draftingContext =
+    yield* Effect.context<
+      Effect.Services<ReturnType<ReturnType<typeof ownerAskingOf>>>
+    >();
+  const askingOwner = ownerAskingOf({
+    asking: {
+      _tag: "AskOwner",
+      expiryMillis: behavior.jobCardExpiryMillis,
+      maxProposals: behavior.maxProposalsPerRun,
+      origin: backgroundJobRunOrigin(jobId, stepNumber),
+    },
+    turnEventId: eventId,
+    trust,
+    tools,
+    drafts,
+  });
   const host = jobTurnHost({
     host: inProcessToolHost({
       tools,
-      turnGate: { trust, approvalMode: "AskOwner" },
+      turnGate: {
+        trust,
+        approvalMode: "AskOwner",
+        everyChangeWaitsForTap: true,
+        askOwner: (call) =>
+          askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie),
+      },
     }),
     keepTrust,
     isRunning: jobs.isRunning(jobId).pipe(Effect.orDie),
@@ -347,7 +318,12 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   yield* keepTrust;
   const ledger = yield* UsageLedger;
   const context = yield* Effect.context<
-    BackgroundJobs | Redactor | TurnProgress | TurnTraces
+    | BackgroundJobs
+    | PendingApprovals
+    | ProposalActionRuns
+    | Redactor
+    | TurnProgress
+    | TurnTraces
   >();
   const turn: OpenJobTurn = {
     job,
@@ -359,7 +335,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     tools,
     trust,
     closeStep: host.endStep,
-    onJobEnded,
+    drafts,
+    onMessageWaits,
   };
   const session: JobTurnSession = {
     recordUsage: (modelId, usage) =>

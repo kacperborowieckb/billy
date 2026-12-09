@@ -1339,7 +1339,8 @@
         "toolHostTargetOf serves a ToolHost as an RpcTarget from the Personal Agent, and remoteToolHost is the ToolHost of a caller outside it, so the tools, the gate, and the Owner data stay in the Personal Agent.",
         "A ToolHost behind RPC has the guard of remote-caller-guard: it reads finished results into the Turn trust before each gate status, and it runs a call once, only after the status not-applicable for the same call id, tool, and input.",
         "aiSdkToolsOf and its sibling adapters in ai-sdk-calls turn a ToolHost into the AI SDK tools, toolApproval, input choice, and repair of one ToolLoopAgent.",
-        "The ToolPlacement reference puts the Tool Host of each chat Turn somewhere else; tests use it to run Turns over RPC."
+        "The ToolPlacement reference puts the Tool Host of each chat Turn somewhere else; tests use it to run Turns over RPC.",
+        "askOwner drafts the Pending Approval of a call that waits for the Owner, through the askOwner of the Turn gate; behind RPC the guard allows it once, only after the gate status user-approval for the same call, with the reviewer reason of the gate."
       ],
       "roots": [
         "apps/agent/src/model-gateway/tool-host.ts",
@@ -1362,10 +1363,12 @@
         "start_background_job is a Read tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, and the File ids, and refuses a Burst with no words that the Owner wrote.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job and finishes the Job Turn.",
-        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set, now Recall and queries of the Notes plus the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set, now Recall and queries of the Notes, set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "Every call of a Job Turn that is not Read or Blocked waits for a tap (the Turn gate fact everyChangeWaitsForTap, so no Grant covers it); the waiting calls of a Job Turn join one Batch with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
+        "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent; a tap or an expiry wakes it (wakeJobOf), and the next Job Turn reads the outcome of each earlier call in its fixed context. A job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
         "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections): the job row keeps them and never lowers them.",
-        "A result or failure message waits in background_job_messages; only Quiet Hours hold it, and a sent message gets a Write-back with the Trust Level of the job.",
+        "A result, cards, or failure message waits in background_job_messages, with the Batch of its Job Turn when it has one; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again; forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, and messages."
       ],
       "roots": ["apps/agent/src/background-job"],

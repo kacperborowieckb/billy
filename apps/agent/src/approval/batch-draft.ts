@@ -8,7 +8,7 @@ import type { ProposedAction } from "./proposal.ts";
 
 export const isJoinableDraft = (draft: CallApproval) =>
   draft.kind === "approval" &&
-  draft.origin._tag === "OwnerMessageBurst" &&
+  draft.origin._tag !== "SideSessionRun" &&
   draft.state === "draft";
 
 const batchCallOf = (draft: CallApproval): ProposedAction => ({

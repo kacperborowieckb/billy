@@ -7,6 +7,7 @@ export interface BehaviorConfig {
   readonly jobTurnMaxToolSteps: number;
   readonly jobTurnTimeLimitMillis: number;
   readonly jobNotepadMaxCharacters: number;
+  readonly jobCardExpiryMillis: number;
   readonly endedJobInstanceDeleteDelayMillis: number;
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
@@ -76,6 +77,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   jobTurnMaxToolSteps: 20,
   jobTurnTimeLimitMillis: 5 * 60 * 1000,
   jobNotepadMaxCharacters: 4000,
+  jobCardExpiryMillis: 7 * 24 * 60 * 60 * 1000,
   endedJobInstanceDeleteDelayMillis: 60_000,
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,

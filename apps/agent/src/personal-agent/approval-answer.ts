@@ -24,6 +24,7 @@ import type { ServerAnswer } from "../mcp/mcp-server-question.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { answerWithoutResultTurn } from "./answer-without-result-turn.ts";
 import {
   channelAnswerTimeoutMillis,
   editApprovalMessage,
@@ -48,7 +49,6 @@ import {
 } from "./outcome-records.ts";
 import { pressMatchOf, pressNoticeOf } from "./press-match.ts";
 import type { MatchedPress } from "./press-match.ts";
-import { answerWithRejectReply } from "./reject-reply.ts";
 
 const appendApprovalStatus = Effect.fnUntraced(function* appendApprovalStatus(
   eventId: string,
@@ -398,7 +398,7 @@ export const handleApprovalAnswered = Effect.fnUntraced(
     if (answered) {
       yield* editApprovalMessage(event.pendingApprovalId, event);
     }
-    if (answered && (yield* answerWithRejectReply(event))) {
+    if (answered && (yield* answerWithoutResultTurn(event))) {
       return;
     }
     const ran = yield* approvalRunOf(event, answered);

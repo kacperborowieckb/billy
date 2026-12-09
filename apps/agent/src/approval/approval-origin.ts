@@ -6,6 +6,10 @@ export const ApprovalOriginSchema = Schema.TaggedUnion({
     runEventId: Schema.String,
     proactiveMessageEventId: Schema.optionalKey(Schema.String),
   },
+  BackgroundJobRun: {
+    jobId: Schema.String,
+    stepNumber: Schema.Number,
+  },
 });
 
 export type ApprovalOrigin = typeof ApprovalOriginSchema.Type;
@@ -14,6 +18,16 @@ export type SideSessionRunOrigin = Extract<
   ApprovalOrigin,
   { readonly _tag: "SideSessionRun" }
 >;
+
+export type BackgroundJobRunOrigin = Extract<
+  ApprovalOrigin,
+  { readonly _tag: "BackgroundJobRun" }
+>;
+
+export const backgroundJobRunOrigin = (
+  jobId: string,
+  stepNumber: number
+): BackgroundJobRunOrigin => ({ _tag: "BackgroundJobRun", jobId, stepNumber });
 
 interface OriginOfDraft {
   readonly origin: ApprovalOrigin;
