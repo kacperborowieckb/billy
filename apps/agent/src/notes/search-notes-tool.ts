@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { runScriptToolName } from "../code-mode/script-api.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { maxLinkedNotesPerMatch } from "./note-links.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
@@ -48,7 +49,7 @@ export const searchNotesTool = (
     { eventId, progress, redactor },
     {
       name: searchNotesToolName,
-      description: `Search the Owner's Notes by keywords. Returns the best matches first, each with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches.`,
+      description: `Search the Owner's Notes by keywords. Returns the best matches first, each with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When the Owner asks about a measure that no Tracker holds, run ${runScriptToolName} with no sources that returns noData; do not say "no data" from this tool alone.`,
       inputSchema: SearchNotesInput,
       callClass: "Read",
       failureMessage: notesNotSearchedMessage,

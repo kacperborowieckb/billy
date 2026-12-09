@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
+import { runScriptToolName } from "../code-mode/script-api.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { filePartsOf } from "./file-parts.ts";
@@ -43,8 +44,7 @@ export const readFileTool = (
     { eventId, progress, redactor },
     {
       name: readFileToolName,
-      description:
-        "Read the text that code read from one File of the Owner at intake. A short text comes at once. For a long text, the first call returns the number of parts and no text, and each later call returns the part that you ask for. A File with no text says why in extractState.",
+      description: `Read the text that code read from one File of the Owner at intake. A short text comes at once. For a long text, the first call returns the number of parts and no text, and each later call returns the part that you ask for. A File with no text says why in extractState. Never add numbers from Files yourself: use ${runScriptToolName}.`,
       inputSchema: ReadFileInput,
       callClass: "Read",
       failureMessage: fileNotReadMessage,
