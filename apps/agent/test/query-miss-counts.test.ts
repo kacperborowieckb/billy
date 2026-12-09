@@ -16,15 +16,10 @@ const queryMissesRequest = (
     })
   );
 
-const queryMissCountsOf = async (ownerId: string) => {
-  const response = await queryMissesRequest(
-    new URLSearchParams({ ownerId }).toString()
-  );
-  expect(response.status).toBe(200);
-  return Schema.decodeUnknownSync(
+const decodeCounts = (body: string) =>
+  Schema.decodeUnknownSync(
     Schema.fromJsonString(QueryMissCountsResponseSchema)
-  )(await response.text());
-};
+  )(body);
 
 interface SeededMiss {
   readonly missId: string;
@@ -49,7 +44,10 @@ const seedMiss = (
 describe("the query misses Operator route", () => {
   it("answers no misses, then counts the misses by kind and by Tracker with the first and last time", async () => {
     const ownerId = await addOwner(7701);
-    expect(await queryMissCountsOf(ownerId)).toStrictEqual({
+    const query = new URLSearchParams({ ownerId }).toString();
+    const before = await queryMissesRequest(query);
+    expect(before.status).toBe(200);
+    expect(decodeCounts(await before.text())).toStrictEqual({
       byKind: [],
       byTracker: [],
     });
@@ -78,7 +76,9 @@ describe("the query misses Operator route", () => {
       recordedAt: "2026-12-04T08:00:00.000Z",
     });
 
-    expect(await queryMissCountsOf(ownerId)).toStrictEqual({
+    const after = await queryMissesRequest(query);
+    expect(after.status).toBe(200);
+    expect(decodeCounts(await after.text())).toStrictEqual({
       byKind: [
         {
           kind: "correlation",

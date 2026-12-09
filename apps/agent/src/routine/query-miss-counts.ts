@@ -1,7 +1,6 @@
-import { asc, count, desc, sql } from "drizzle-orm";
+import { asc, count, desc, max, min } from "drizzle-orm";
 import { Effect } from "effect";
 
-import type { QueryMissCountsResponse } from "../edge/operator-contract.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { queryMisses } from "./routine-schema.ts";
 
@@ -9,8 +8,8 @@ const missCount = count();
 
 const missAggregates = {
   count: missCount,
-  firstRecordedAt: sql<string>`min(${queryMisses.recordedAt})`,
-  lastRecordedAt: sql<string>`max(${queryMisses.recordedAt})`,
+  firstRecordedAt: min(queryMisses.recordedAt).mapWith(String),
+  lastRecordedAt: max(queryMisses.recordedAt).mapWith(String),
 };
 
 export const queryMissCounts = Effect.fnUntraced(function* queryMissCounts() {
@@ -25,5 +24,5 @@ export const queryMissCounts = Effect.fnUntraced(function* queryMissCounts() {
     .from(queryMisses)
     .groupBy(queryMisses.trackerId)
     .orderBy(desc(missCount), asc(queryMisses.trackerId));
-  return { byKind, byTracker } satisfies QueryMissCountsResponse;
+  return { byKind, byTracker };
 });
