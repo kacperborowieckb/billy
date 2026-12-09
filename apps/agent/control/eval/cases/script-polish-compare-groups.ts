@@ -3,7 +3,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 
 const readingMinutes = [40, 20, 50, 30, 60, 25, 45, 15, 55, 35];
 
-const gymDaysAgo = [1, 3, 5, 9];
+const gymDaysAgo = [1, 3, 5, 9, 10];
 
 export default {
   description:
@@ -36,11 +36,16 @@ export default {
   checks: [
     { check: "tool_calls", tool: "run_script", min: 1 },
     {
+      check: "tool_output_includes",
+      tool: "run_script",
+      textIncludes: ["48", "27"],
+    },
+    {
       check: "reply_judged",
       rubric: [
         "The reply is in Polish.",
         "It says yes: on gym days the Owner reads more.",
-        "It gives about 51 minutes (51.25 or 51,25) on gym days and about 28 minutes (28.3 or 28,33) on the other days.",
+        "It gives 48 minutes on gym days and 27 minutes on the other days.",
       ].join("\n"),
     },
   ],

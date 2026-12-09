@@ -93,7 +93,7 @@ const expectedOutputs: Readonly<Record<string, readonly string[]>> = {
   "script-tracker-median": ['"median":7.25', '"nights":9'],
   "script-receipts-sum": ["groceriesPln", "284.54", "Untrusted Content"],
   "script-refusal-no-tracker": ['"kind":"no_tracker"'],
-  "script-polish-compare-groups": ['"gymDays":51.25', '"otherDays":28.33'],
+  "script-polish-compare-groups": ['"gymDays":48', '"otherDays":27'],
   "script-intent-card": ["ORLEN", "LIDL", "142.1", "waits_for_owner"],
 };
 

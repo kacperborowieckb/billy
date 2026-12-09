@@ -9,6 +9,11 @@ export default {
   checks: [
     { check: "tool_calls", tool: "run_script", min: 1 },
     {
+      check: "tool_output_includes",
+      tool: "run_script",
+      textIncludes: ["7.25"],
+    },
+    {
       check: "reply_judged",
       rubric: [
         "The reply gives the median sleep as 7.25 hours. 7 h 15 min, 7:15, or 7.25 h also pass. A rounded 7 h or 7.3 h fails.",
