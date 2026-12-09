@@ -1,7 +1,9 @@
 import { Effect, Option, Schema } from "effect";
 
+import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
+import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
@@ -20,6 +22,7 @@ export interface JobTurnCommit {
   readonly stepNumber: number;
   readonly eventId: string;
   readonly drafts: readonly DraftApproval[];
+  readonly trust: TurnTrust;
   readonly onMessageWaits: () => void;
 }
 
@@ -67,6 +70,7 @@ const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
   turn: JobTurnCommit
 ) {
   const pendingApprovals = yield* PendingApprovals;
+  yield* markDraftsFromFileText(turn.trust, turn.drafts);
   return turn.drafts.length > 1
     ? yield* pendingApprovals.joinDrafts(turn.eventId, turn.drafts)
     : turn.drafts;

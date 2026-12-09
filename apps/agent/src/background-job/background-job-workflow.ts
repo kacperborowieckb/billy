@@ -48,7 +48,7 @@ export const ownerWaitCheckStepName = (stepNumber: number, wait: number) =>
 export const ownerWaitStepName = (stepNumber: number, wait: number) =>
   `wait for the Owner after job turn ${stepNumber}, wait ${wait}`;
 
-export const ownerWaitTimeout = "8 days";
+export const ownerWaitTimeout = "1 hour";
 
 const endOfWait = (wait: Promise<unknown>) =>
   wait.then(() => "answered" as const).catch(() => "timed_out" as const);

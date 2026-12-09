@@ -52,6 +52,15 @@ const tools = {
     callClass: "Lasting",
     grant: sendGrant,
   }),
+  instruction_tool: agentTool({
+    ...sendTool,
+    description: "An Undoable tool that stores a Standing Instruction",
+    callClass: "Undoable",
+    standingInstruction: {
+      isInput: isSendInput,
+      of: () => ({ texts: ["send it to anna"] }),
+    },
+  }),
   blocked_tool: agentTool({
     ...sendTool,
     description: "A Blocked tool",
@@ -103,17 +112,19 @@ const statusesOf = (everyChangeWaitsForTap: boolean) => {
 };
 
 describe("the gate of a run in which every change waits for a tap", () => {
-  it("asks the Owner for each change that a live Grant and Owner words would let run, and keeps reads and blocked calls as they are", async () => {
+  it("asks the Owner for each change that a live Grant and Owner words would let run, refuses a Standing Instruction, and keeps reads and blocked calls as they are", async () => {
     expect(await statusesOf(false)).toEqual({
       read_tool: "not-applicable",
       undoable_tool: "not-applicable",
       lasting_tool: "not-applicable",
+      instruction_tool: "not-applicable",
       blocked_tool: "denied",
     });
     expect(await statusesOf(true)).toEqual({
       read_tool: "not-applicable",
       undoable_tool: "user-approval",
       lasting_tool: "user-approval",
+      instruction_tool: "denied",
       blocked_tool: "denied",
     });
   });

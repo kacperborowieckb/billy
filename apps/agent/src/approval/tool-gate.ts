@@ -319,10 +319,22 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   return decisionOfClass[callClass](call);
 };
 
+export const standingInstructionWithoutTapReason =
+  "Every change of this run waits for the Owner's tap, and a tap cannot give the words of a Standing Instruction, such as the prompt of a Scheduled Task or a follow-up. This call did not run and does not wait. Do not call it again. Say in your result what you would set up.";
+
+const standingInstructionWithoutTap: SettledGateDecision = {
+  _tag: "Deny",
+  reason: standingInstructionWithoutTapReason,
+  code: "outside_instruction",
+};
+
 export const askedForEveryChange = (
   { tool, input }: Pick<GatedCall, "tool" | "input">,
   decision: GateDecision
 ): GateDecision => {
+  if (tool.storesStandingInstruction(input) !== undefined) {
+    return standingInstructionWithoutTap;
+  }
   const callClass = tool.callClassOf(input);
   if (
     callClass === "Read" ||

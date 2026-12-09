@@ -3,6 +3,7 @@ import { RpcTarget } from "cloudflare:workers";
 import { Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
+import type { DraftOutcome, OwnerAsking } from "../approval/draft-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
@@ -23,6 +24,7 @@ import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
+import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
@@ -217,6 +219,24 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   return end;
 });
 
+export const askedTwiceReason =
+  "This call already waits for the Owner in this step, so code made no second card for it.";
+
+const onceForEachCall = (asking: OwnerAsking): OwnerAsking => {
+  const askedCallIds = new Set<string>();
+  return (call) =>
+    Effect.suspend(() => {
+      if (askedCallIds.has(call.callId)) {
+        return Effect.succeed<DraftOutcome>({
+          _tag: "Refused",
+          reason: askedTwiceReason,
+        });
+      }
+      askedCallIds.add(call.callId);
+      return asking(call);
+    });
+};
+
 const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   trustLevel: trust.current(),
   sourceConnections: trust.sourceConnections(),
@@ -308,8 +328,9 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         trust,
         approvalMode: "AskOwner",
         everyChangeWaitsForTap: true,
-        askOwner: (call) =>
-          askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie),
+        askOwner: onceForEachCall((call) =>
+          askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie)
+        ),
       },
     }),
     keepTrust,
@@ -318,6 +339,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   yield* keepTrust;
   const ledger = yield* UsageLedger;
   const context = yield* Effect.context<
+    | AgentStorage
     | BackgroundJobs
     | PendingApprovals
     | ProposalActionRuns

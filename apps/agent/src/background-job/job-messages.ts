@@ -1,4 +1,4 @@
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, eq, isNotNull, lte, or } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { approvalRequestOf } from "../approval/approval-request.ts";
@@ -29,14 +29,22 @@ type MessageBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
 const writeBackText = (text: string, localTime: string) =>
   `[Background Job, ${localTime}] ${text}`;
 
-const claim = (database: Database, { messageId }: JobMessageRow) =>
+const claim = (
+  database: Database,
+  { messageId, state, sendAt }: JobMessageRow,
+  now: DateTime.Utc
+) =>
   database
     .update(backgroundJobMessages)
-    .set({ state: "sending" })
+    .set({
+      state: "sending",
+      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
+    })
     .where(
       and(
         eq(backgroundJobMessages.messageId, messageId),
-        eq(backgroundJobMessages.state, "waiting")
+        eq(backgroundJobMessages.state, state),
+        eq(backgroundJobMessages.sendAt, sendAt)
       )
     )
     .returning({ messageId: backgroundJobMessages.messageId })
@@ -110,7 +118,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   now: DateTime.Utc
 ) {
   const { database } = yield* AgentStorage;
-  if (!(yield* claim(database, message))) {
+  if (!(yield* claim(database, message, now))) {
     return;
   }
   const chat = yield* ownerChat;
@@ -173,7 +181,13 @@ export const sendDueJobMessages = Effect.fnUntraced(
       .from(backgroundJobMessages)
       .where(
         and(
-          eq(backgroundJobMessages.state, "waiting"),
+          or(
+            eq(backgroundJobMessages.state, "waiting"),
+            and(
+              eq(backgroundJobMessages.state, "sending"),
+              isNotNull(backgroundJobMessages.approvalsEventId)
+            )
+          ),
           lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
         )
       )

@@ -1,5 +1,5 @@
 import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ownerWaitStepName } from "../src/background-job/background-job-workflow.ts";
@@ -75,6 +75,9 @@ const reminderTextsOf = async (ownerId: string) => {
   return rows.map(({ text }) => text);
 };
 
+const isoAfter = (duration: Partial<DateTime.DateTime.PartsForMath>) =>
+  DateTime.formatIso(DateTime.add(DateTime.nowUnsafe(), duration));
+
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
 const warsawTimeAfter = (minutes: number) => {
@@ -83,7 +86,9 @@ const warsawTimeAfter = (minutes: number) => {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date(Date.now() + minutes * 60_000));
+  }).formatToParts(
+    DateTime.toDateUtc(DateTime.add(DateTime.nowUnsafe(), { minutes }))
+  );
   const valueOf = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value ?? 0);
   return `${twoDigits(valueOf("hour"))}:${twoDigits(valueOf("minute"))}`;
@@ -256,12 +261,11 @@ describe("A Background Job that proposes changes", { timeout: 60_000 }, () => {
 
     await startJobInChat(9202, "Read my Notes and remind me what to do");
     const card = await openCard(ownerId, "approval");
-    const sixDaysMillis = 6 * 24 * 60 * 60 * 1000;
     await rowsOf(
       ownerId,
       "UPDATE pending_approvals SET created_at = ?, expires_at = ?",
-      new Date(Date.now() - sixDaysMillis).toISOString(),
-      new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      isoAfter({ days: -6 }),
+      isoAfter({ days: 1 })
     );
     await scheduler.wait(500);
     expect(await theOnlyJob(ownerId)).toMatchObject({
@@ -293,7 +297,7 @@ describe("A Background Job that proposes changes", { timeout: 60_000 }, () => {
     await rowsOf(
       ownerId,
       "UPDATE pending_approvals SET expires_at = ?",
-      new Date(Date.now() - 1000).toISOString()
+      isoAfter({ seconds: -1 })
     );
     await runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.fireDueSchedules()
