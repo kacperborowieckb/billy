@@ -189,7 +189,7 @@ describe("a Scheduled Task whose result send fails", () => {
 });
 
 describe("the tools of a Scheduled Task Turn", () => {
-  it("gives the model exactly the four note and schedule read tools, search_web, the two MCP tools, and make_proposal", async () => {
+  it("gives the model exactly the note, schedule, and File read tools, search_web, the two MCP tools, and make_proposal", async () => {
     const ownerId = await ownerInWarsaw(100_450);
     await seedScheduledTask(ownerId);
 
@@ -199,11 +199,13 @@ describe("the tools of a Scheduled Task Turn", () => {
     const names = (lastModelCall().tools ?? []).map((tool) => tool.name);
     expect(names.toSorted()).toEqual([
       "call_mcp_tool",
+      "find_files",
       "find_mcp_tools",
       "list_linked_notes",
       "list_open_loops",
       "list_schedules",
       "make_proposal",
+      "read_file",
       "search_notes",
       "search_web",
     ]);

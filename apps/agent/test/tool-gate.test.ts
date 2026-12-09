@@ -496,6 +496,8 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
 
 const readTools = [
   "search_notes",
+  "find_files",
+  "read_file",
   "list_linked_notes",
   "list_open_loops",
   "list_schedules",
