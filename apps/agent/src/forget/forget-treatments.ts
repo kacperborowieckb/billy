@@ -132,6 +132,7 @@ const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   turn_traces: deleteTraceRows,
   trace_request_parts: deleteRequestParts,
   notes_fts: () => Effect.void,
+  files_fts: () => Effect.void,
 };
 
 export const treatmentOfStore = (store: string): Treatment | undefined => {

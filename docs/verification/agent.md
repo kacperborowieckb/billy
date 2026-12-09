@@ -72,7 +72,8 @@ File intake is decided in [decision 0106](../decisions/0106-file-intake.md). The
   - After the Forget, no row but the Tombstone and the Journal Entries of the step holds the file id or the extract.
   - The Notes and the Proactive Message that quote the extract go, also a Note made from a Note in a later Turn. An unrelated Note stays, also one from the Turn that first made a Note that later became a copy.
   - One File over the cap of 200 Turns is not refused, at the preview and at the tap. The same File with a second pick is refused.
-- The control CLI has no command that keeps a File.
+- `test/file-read.test.ts` proves a question in a later Burst: `read_file` answers from the stored extract with no new extraction, the run is `untrusted` and a Note waits for a tap, a long extract is a Stub and is read by part, and `find_files` finds by text, name, kind, and day. `test/unit/file-parts.test.ts` proves the parts.
+- Control CLI proof, from `apps/agent`: `pnpm control request --message "attach: <folder>/lease.pdf|what is this?" --message "attach: <folder>/memo.ogg" --message "file: notice"`. A message `attach: <path>[|caption]` sends the file through the Telegram webhook: `.pdf` as a document, `.jpg` as a photo, `.ogg` as a voice message, `.mp3` as an audio file, and each other file as a document that is not a PDF. The fake Bot API serves its bytes. The fake extractor model returns the strings that an uncompressed PDF shows with `Tj`, and the fake Workers AI returns the bytes of a recording as its transcript, so a text file with the name `memo.ogg` is a recording. A message `file: <words>` makes the fake model call `find_files` and then `read_file` on the first match. The line `File reads so far` shows that the question started no extraction. The fakes do not show the quality of a real extraction.
 
 Each later ticket of [#653](https://github.com/kacperborowieckb/billy/issues/653) adds the checks of its part:
 

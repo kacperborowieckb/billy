@@ -1,4 +1,4 @@
-import { Clock, Effect } from "effect";
+import { Effect } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -14,7 +14,7 @@ import {
 } from "./answer-without-text.ts";
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
-import { checkBurstSend } from "./burst-split.ts";
+import { fileReadLines } from "./attached-file.ts";
 import { compactionCallsOf, waitForCompaction } from "./compaction-wait.ts";
 import { setDailyCostLimit } from "./cost-limit.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
@@ -28,7 +28,6 @@ import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
-import type { NumberedMessage } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
 import {
@@ -39,7 +38,7 @@ import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { ownerReportLines } from "./owner-report-lines.ts";
 import { pairPhoneLinesWhen, pairPhoneVars } from "./pair-phone.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
-import { sendTelegramUpdate } from "./telegram-update.ts";
+import { sendMessages } from "./send-messages.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
@@ -80,41 +79,6 @@ const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
   return lines === undefined
     ? yield* new ReplyMissing({ contains, reply: "", notTakenAsReply })
     : lines;
-});
-
-const sendMessages = Effect.fnUntraced(function* sendMessages(
-  workerUrl: URL,
-  webhookSecret: string,
-  messages: readonly NumberedMessage[]
-) {
-  const lines: string[] = [];
-  const startedAt = yield* Clock.currentTimeMillis;
-  for (const sent of messages) {
-    const webhook = yield* sendTelegramUpdate({
-      workerUrl,
-      webhookSecret,
-      update: {
-        updateId: sent.updateId,
-        messageId: sent.messageId,
-        userId: sampleTelegramUserId,
-        text: sent.text,
-        forwardedFrom: sent.forwardedFrom,
-        repliesToMessageId: sent.repliesToMessageId,
-      },
-    });
-    lines.push(
-      `Webhook answered ${webhook.status} for the message "${sent.text}"${
-        sent.repliesToMessageId === undefined
-          ? ""
-          : `, a reply to message ${sent.repliesToMessageId}`
-      }`
-    );
-  }
-  yield* checkBurstSend({
-    messageCount: messages.length,
-    sendMillis: (yield* Clock.currentTimeMillis) - startedAt,
-  });
-  return lines;
 });
 
 const modelRequestLines = (
@@ -209,6 +173,7 @@ export const requestReply = ({
         ...pairPhoneVars(pairPhone),
       },
       secrets,
+      transcriptionUrl: fakes.transcriptionUrl,
     });
     const lines: string[] = [
       `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model)`,
@@ -263,7 +228,14 @@ export const requestReply = ({
       const chatActionsBefore = fakes.chatActions().length;
       const editsBefore = fakes.edits().length;
       lines.push(
-        ...(yield* sendMessages(url, secrets.TELEGRAM_WEBHOOK_SECRET, group))
+        ...(yield* sendMessages(
+          {
+            workerUrl: url,
+            webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
+            keepTelegramFile: fakes.keepTelegramFile,
+          },
+          group
+        ))
       );
       const newest = group.at(-1);
       if (newest === undefined) {
@@ -303,13 +275,15 @@ export const requestReply = ({
         continue;
       }
       previousReplyMessageId = sent.messageId;
+      const readLines = fileReadLines(messages, fakes.fileReads);
       replyParts = selection.delivered.map((part) => part.text);
       lines.push(
         renderChatActions(
           fakes.chatActions().slice(chatActionsBefore, sent.chatActionsBefore)
         ),
         `Telegram sendMessage to chat ${sent.chatId}, reply to message ${sent.replyToMessageId ?? "none"}: "${replyParts.join("")}"`,
-        ...fakes.edits().slice(editsBefore).map(editLine)
+        ...fakes.edits().slice(editsBefore).map(editLine),
+        ...readLines
       );
     }
     if (fakeMcp !== undefined) {

@@ -6,6 +6,7 @@ import type { Extraction } from "../file/file-extractor.ts";
 import { isTooLongToRead, lacksPageCount } from "../file/file-limits.ts";
 import { Files } from "../file/files.ts";
 import type { FileExtract } from "../file/files.ts";
+import { stubbedPartCountOf } from "../file/stubbed-extract.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { turnEventOf } from "./burst.ts";
@@ -124,7 +125,9 @@ export const recordBurstTextReads = Effect.fnUntraced(
     const turnEventId = turnEventOf(burst).eventId;
     yield* Effect.forEach(
       burst.flatMap(({ file }) =>
-        file?.extractState === "done" ? [file.fileId] : []
+        file?.extractState === "done" && stubbedPartCountOf(file) === undefined
+          ? [file.fileId]
+          : []
       ),
       (fileId) => files.recordTextRead(fileId, turnEventId),
       { discard: true }

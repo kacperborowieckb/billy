@@ -23,6 +23,10 @@ import {
   instructionsAndContextOf,
   toolResultOf,
 } from "./fake-completion.ts";
+import {
+  fakeExtractionMessage,
+  isFakeExtractionRequest,
+} from "./fake-extraction.ts";
 import { readBody, sendJson } from "./fake-http.ts";
 import { fakeJudgeMessage, fakeJudgeModel } from "./fake-judge.ts";
 import type { FakeJudgeVerdict } from "./fake-judge.ts";
@@ -45,6 +49,7 @@ import {
   ReplyMarkupSchema,
 } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramButton } from "./fake-telegram-buttons.ts";
+import { fakeTelegramFiles } from "./fake-telegram-files.ts";
 import { fakeNotionFollowUp } from "./mcp-flow/fake-notion-model.ts";
 import {
   modelRequestOfAnthropic,
@@ -65,6 +70,13 @@ export interface FakeTelegramMessage {
   readonly chatActionsBefore?: number;
 }
 
+export interface FakeFileReads {
+  readonly extractions: number;
+  readonly transcriptions: number;
+}
+
+const TranscriptionBodySchema = Schema.Struct({ audio: Schema.String });
+
 type Completion = typeof ChatCompletionBodySchema.Type;
 
 const SendMessageBodySchema = Schema.Struct({
@@ -84,6 +96,7 @@ const headerValue = (request: IncomingMessage, name: string) => {
 const sendMessagePath = /^\/telegram\/bot[^/]+\/sendMessage$/u;
 const chatCompletionsPath = "/ai-gateway/chat/completions";
 const messagesPath = "/ai-gateway/messages";
+const transcriptionPath = "/workers-ai/transcription";
 const unavailableModelPrefix = "model unavailable: ";
 
 const sendUnavailable = (response: ServerResponse) =>
@@ -123,6 +136,9 @@ const modelMessagesOf = (
   messages.map(({ role, content }) => ({ role, text: textOfContent(content) }));
 
 const purposeOf = ({ model, messages }: Completion): FakeModelPurpose => {
+  if (isFakeExtractionRequest(messages)) {
+    return "extraction";
+  }
   if (isFakeReviewRequest(messages)) {
     return "review";
   }
@@ -151,6 +167,22 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   const reviews: FakeReview[] = [];
   const buttons = yield* fakeTelegramButtons();
   let nextMessageId = 1;
+  const telegramFiles = fakeTelegramFiles();
+  let transcriptions = 0;
+
+  const answerTranscription = (body: unknown, response: ServerResponse) => {
+    const { audio } = Schema.decodeUnknownSync(TranscriptionBodySchema)(body);
+    transcriptions += 1;
+    sendJson(response, 200, {
+      text: Buffer.from(audio, "base64").toString("utf-8"),
+    });
+  };
+
+  const fileReads = (): FakeFileReads => ({
+    extractions: modelCalls.filter(({ purpose }) => purpose === "extraction")
+      .length,
+    transcriptions,
+  });
 
   const answerSendMessage = (body: unknown, response: ServerResponse) => {
     const message = Schema.decodeUnknownSync(SendMessageBodySchema)(body);
@@ -180,8 +212,15 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     return message;
   };
 
-  const answerOf = (completion: Completion, purpose: FakeModelPurpose) => {
+  const answerOf = (
+    completion: Completion,
+    purpose: FakeModelPurpose,
+    body: unknown
+  ) => {
     const { messages } = completion;
+    if (purpose === "extraction") {
+      return fakeExtractionMessage(body);
+    }
     if (purpose === "review") {
       return answerReview(messages);
     }
@@ -217,7 +256,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   const modelAnswerOf = (
     request: IncomingMessage,
     completion: Completion,
-    modelRequest: ModelRequest
+    { modelRequest, body }: { modelRequest: ModelRequest; body: unknown }
   ) => {
     recordAgentModelRequest(completion, modelRequest);
     const ownerText = lastOwnerText(completion.messages);
@@ -226,7 +265,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       return;
     }
     const purpose = purposeOf(completion);
-    const message = answerOf(completion, purpose);
+    const message = answerOf(completion, purpose, body);
     const usage = usageOf(purpose, options);
     modelCalls.push({
       model: completion.model,
@@ -250,11 +289,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     response: ServerResponse
   ) => {
     const completion = Schema.decodeUnknownSync(ChatCompletionBodySchema)(body);
-    const answer = modelAnswerOf(
-      request,
-      completion,
-      modelRequestOfChatCompletion(body)
-    );
+    const answer = modelAnswerOf(request, completion, {
+      modelRequest: modelRequestOfChatCompletion(body),
+      body,
+    });
     if (answer === undefined) {
       sendUnavailable(response);
       return;
@@ -288,11 +326,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     const completion = chatCompletionOfMessages(
       Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body)
     );
-    const answer = modelAnswerOf(
-      request,
-      completion,
-      modelRequestOfAnthropic(body)
-    );
+    const answer = modelAnswerOf(request, completion, {
+      modelRequest: modelRequestOfAnthropic(body),
+      body,
+    });
     if (answer === undefined) {
       sendUnavailable(response);
       return;
@@ -311,6 +348,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
 
   const server = createServer(async (request, response) => {
     try {
+      if (telegramFiles.answer(request, response)) {
+        return;
+      }
       if (await buttons.answer(request, response)) {
         return;
       }
@@ -329,6 +369,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       }
       if (request.url === chatCompletionsPath) {
         answerChatCompletion(request, body, response);
+        return;
+      }
+      if (request.url === transcriptionPath) {
+        answerTranscription(body, response);
         return;
       }
       if (request.url === messagesPath) {
@@ -362,6 +406,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   return {
     telegramApiUrl: `${origin}/telegram`,
     aiGatewayUrl: `${origin}/ai-gateway`,
+    transcriptionUrl: `${origin}${transcriptionPath}`,
+    keepTelegramFile: telegramFiles.keep,
+    fileReads,
     nextTelegramMessage: Queue.take(telegramMessages),
     nextEdit: buttons.nextEdit,
     edits: buttons.edits,

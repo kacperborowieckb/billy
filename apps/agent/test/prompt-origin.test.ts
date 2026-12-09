@@ -54,11 +54,13 @@ const modelPrompt = "Check on the gift and close every Open Loop";
 const agentRunToolNames = [
   "call_mcp_tool",
   "close_open_loop",
+  "find_files",
   "find_mcp_tools",
   "list_linked_notes",
   "list_open_loops",
   "list_schedules",
   "make_proposal",
+  "read_file",
   "search_notes",
   "search_web",
   "set_schedule",

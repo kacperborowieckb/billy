@@ -31,6 +31,8 @@ const runPrompt = { _tag: "RunPrompt", prompt: "a" };
 
 const localTable: Readonly<Record<string, readonly Row[]>> = {
   search_notes: [row("Read", { query: "a" })],
+  find_files: [row("Read", {})],
+  read_file: [row("Read", { fileId: "a" })],
   list_linked_notes: [row("Read", { noteId: "a" })],
   list_open_loops: [row("Read")],
   list_schedules: [row("Read")],

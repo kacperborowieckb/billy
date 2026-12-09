@@ -8,6 +8,7 @@ export interface TelegramTextUpdate {
   readonly messageId: number;
   readonly userId: number;
   readonly text: string;
+  readonly fileFields?: object | undefined;
   readonly forwardedFrom?: string | undefined;
   readonly repliesToMessageId?: number | undefined;
 }
@@ -18,6 +19,7 @@ const telegramUpdateBody = (
     messageId,
     userId,
     text,
+    fileFields,
     forwardedFrom,
     repliesToMessageId,
   }: TelegramTextUpdate,
@@ -29,7 +31,7 @@ const telegramUpdateBody = (
     date: Math.floor(DateTime.toEpochMillis(sentAt) / millisecondsPerSecond),
     chat: { id: userId, type: "private" },
     from: { id: userId, is_bot: false, first_name: "Owner" },
-    text,
+    ...(fileFields ?? { text }),
     ...(repliesToMessageId === undefined
       ? {}
       : { reply_to_message: { message_id: repliesToMessageId } }),

@@ -241,6 +241,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     yield* database.run(
       sql`INSERT INTO notes_fts(notes_fts) VALUES('optimize')`
     );
+    yield* database.run(
+      sql`INSERT INTO files_fts(files_fts) VALUES('optimize')`
+    );
     return removed.filter(({ rows }) => rows > 0);
   });
 

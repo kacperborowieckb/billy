@@ -8,6 +8,10 @@ import {
 import { withoutBurstLabel } from "./fake-completion.ts";
 import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
 import {
+  fakeFileQuestionMessage,
+  isFakeFileQuestion,
+} from "./fake-file-model.ts";
+import {
   fakeFollowUpClosePrefix,
   fakeFollowUpRequest,
   fakeFollowUpRequestPrefix,
@@ -172,8 +176,19 @@ const fakeCancelOrUndoMessage = (
     : fakeUndoMessage(toolResult, systemText);
 };
 
+const isFakeRecallForgetOrFile = (request: string) =>
+  isFakeRecallOrForget(request) || isFakeFileQuestion(request);
+
+const fakeRecallForgetOrFileMessage = (
+  request: string,
+  toolResult: string | undefined
+) =>
+  isFakeFileQuestion(request)
+    ? fakeFileQuestionMessage(request, toolResult)
+    : fakeRecallOrForgetMessage(request, toolResult);
+
 const isFakeRoutineRecallOrForget = (request: string) =>
-  isFakeRoutineMessage(request) || isFakeRecallOrForget(request);
+  isFakeRoutineMessage(request) || isFakeRecallForgetOrFile(request);
 
 const fakeRoutineRecallOrForgetMessage = (
   request: string,
@@ -182,7 +197,7 @@ const fakeRoutineRecallOrForgetMessage = (
 ) =>
   isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)
-    : fakeRecallOrForgetMessage(request, toolResult);
+    : fakeRecallForgetOrFileMessage(request, toolResult);
 
 export const fakeAssistantMessage = (
   ownerText: string,

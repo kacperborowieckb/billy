@@ -1,4 +1,5 @@
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
+import { fileToolsFor } from "../file/file-tools.ts";
 import {
   listLinkedNotesTool,
   listLinkedNotesToolName,
@@ -38,6 +39,15 @@ export const scheduledTaskTools = (
     redactor,
   };
   return {
+    ...fileToolsFor(
+      {
+        files: services.files,
+        ownerTimeZone: scheduleServices.ownerTimeZone,
+        progress,
+        redactor,
+      },
+      eventId
+    ),
     [searchNotesToolName]: searchNotesTool(noteServices, eventId),
     [listLinkedNotesToolName]: listLinkedNotesTool(noteServices, eventId),
     [listOpenLoopsToolName]: listOpenLoopsTool(noteServices, eventId),

@@ -1,5 +1,6 @@
 export type FakeModelPurpose =
   | "turn"
+  | "extraction"
   | "compaction"
   | "review"
   | "style-writer"

@@ -1,5 +1,6 @@
 import {
   deleteRows,
+  exportNone,
   exportRows,
   noOwnerContent,
   ownerColumn,
@@ -15,6 +16,12 @@ export const fileTables: readonly StorageEntry[] = [
     content: ownerContent("name", "extract"),
     forget: deleteRows("file_id"),
     export: exportRows,
+  }),
+  tableEntry("personal-agent", "files_fts", {
+    scope: perOwnerObject,
+    content: ownerContent("name", "extract"),
+    forget: deleteRows("file_id"),
+    export: exportNone("A search index that holds a copy of the files table"),
   }),
   tableEntry("personal-agent", "file_text_reads", {
     scope: perOwnerObject,

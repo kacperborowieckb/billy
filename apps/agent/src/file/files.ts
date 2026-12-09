@@ -1,14 +1,16 @@
-import { eq } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer } from "effect";
+import { and, desc, eq, getColumns, gte, lt } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { ftsMatchesOf } from "../notes/notes-fts.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { FileObjects } from "./file-objects.ts";
 import { files, fileTextReads } from "./file-schema.ts";
 import { firstFileVersion } from "./file.ts";
 import type { ExtractState, FileKind, FileOrigin } from "./file.ts";
+import { bestFileMatchFirst, fileMatchesQuery, filesFts } from "./files-fts.ts";
 
 export interface KeepFileRequest {
   readonly kind: FileKind;
@@ -26,6 +28,23 @@ export interface KeepFileRequest {
 export type FileExtract =
   | { readonly state: "done"; readonly text: string }
   | { readonly state: Exclude<ExtractState, "done" | "pending"> };
+
+export type StoredFile = typeof files.$inferSelect;
+
+export interface FindFilesRequest {
+  readonly query?: string | undefined;
+  readonly kind?: FileKind | undefined;
+  readonly from?: string | undefined;
+  readonly before?: string | undefined;
+  readonly limit: number;
+}
+
+const filtersOf = ({ kind, from, before }: FindFilesRequest) =>
+  and(
+    kind === undefined ? undefined : eq(files.kind, kind),
+    from === undefined ? undefined : gte(files.createdAt, from),
+    before === undefined ? undefined : lt(files.createdAt, before)
+  );
 
 const makeFiles = (ownerId: OwnerId) =>
   Effect.gen(function* makeFilesEffect() {
@@ -115,6 +134,36 @@ const makeFiles = (ownerId: OwnerId) =>
 
     const list = database.select().from(files);
 
+    const byId = (fileId: string) =>
+      database
+        .select()
+        .from(files)
+        .where(eq(files.fileId, fileId))
+        .pipe(Effect.map(([row]) => Option.fromUndefinedOr(row)));
+
+    const matching = (match: string, request: FindFilesRequest) =>
+      database
+        .select(getColumns(files))
+        .from(filesFts)
+        .innerJoin(files, eq(files.fileId, filesFts.fileId))
+        .where(and(fileMatchesQuery(match), filtersOf(request)))
+        .orderBy(bestFileMatchFirst, desc(files.createdAt))
+        .limit(request.limit);
+
+    const find = Effect.fnUntraced(function* find(request: FindFilesRequest) {
+      const matches = ftsMatchesOf(request.query ?? "");
+      if (matches === undefined) {
+        return yield* database
+          .select()
+          .from(files)
+          .where(filtersOf(request))
+          .orderBy(desc(files.createdAt))
+          .limit(request.limit);
+      }
+      const all = yield* matching(matches.allWords, request);
+      return all.length > 0 ? all : yield* matching(matches.anyWord, request);
+    });
+
     return {
       keep,
       ofSourceEvent,
@@ -123,6 +172,8 @@ const makeFiles = (ownerId: OwnerId) =>
       recordTextRead,
       carryTextReads,
       list,
+      byId,
+      find,
     };
   });
 
