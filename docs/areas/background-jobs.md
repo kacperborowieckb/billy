@@ -41,15 +41,15 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Calls that wait for the Owner
 
-- **Every change waits.** The Turn gate of a Job Turn has `everyChangeWaitsForTap`. Each call that is not `Read` or `Blocked` waits for a tap, also an `Undoable` one and one in words that the Owner wrote in the goal. The refusals of the gate come first, and a call that stores a Standing Instruction (a Scheduled Task or a follow-up) is refused, because a tap gives no Owner words. No Grant is admitted, and a Lasting call skips Auto-review ([Approvals and trust](approvals-and-trust.md#the-tool-host)). A `Read` call follows the gate as in each run.
-- **The card ask.** The model step loop in the Workflow gets the call that waits from the AI SDK and asks the Tool Host (`askOwner`). The Personal Agent drafts its Pending Approval with the origin `BackgroundJobRun` (job id, step number), the Turn Event id `<job id>:<step number>`, and the expiry `jobCardExpiryMillis` (7 days). The guard drafts only a call that the gate asked about, and a Job Turn drafts each call id once. The model gets the usual "waits for the Owner" result and goes on.
-- **One Batch for each Job Turn.** When the Job Turn ends, code joins its waiting calls into one Batch (more than 10 make more cards), with no "Always" offer. A job that got `untrusted` File text marks its drafts and the Batch `from_file_text`, as a chat Turn does.
+- **Every change waits.** The Turn gate of a Job Turn has `everyChangeWaitsForTap`, so each call that is not `Read` or `Blocked` waits for a tap and a call that stores a Standing Instruction is refused. [Approvals and trust](approvals-and-trust.md#the-tool-host) has the rule.
+- **The card ask.** The model step loop in the Workflow gets the call that waits from the AI SDK and asks the Tool Host (`askOwner`). The Personal Agent drafts its Pending Approval with the origin `BackgroundJobRun` (job id, step number), the Turn Event id `<job id>:<step number>`, and the expiry `jobCardExpiryMillis` (7 days). A Job Turn drafts each call id once. The model gets the usual "waits for the Owner" result and goes on.
+- **Batches of a Job Turn.** When the Job Turn ends, code joins its waiting calls into Batches as for any run (at most 10 calls and the text of one message each), with no "Always" offer. A job that got `untrusted` File text marks its drafts and the Batch `from_file_text`, as a chat Turn does.
 - **A job that has more work parks.** With `keep_working`, code saves the checkpoint and a `cards` message in one transaction ("Before I go on with the work that you asked for, these changes wait for your tap:"). The Workflow checks the cards of the step and parks with `waitForEvent` (timeout 1 hour). A tap that ends the run of the card, or its expiry, wakes the job (`wakeJobOf`). After a wake or a timeout, the Workflow checks again, so a lost wake costs at most one hour. A job that waits uses no compute and stays `running`.
 - **A job that has its result does not wait.** With `finish_job`, the result message holds the card, and the job ends. The card stays open, and a tap runs its frozen calls on the approved path.
-- **A job card starts no reply Turn.** An approved call runs on the approved path of the Call Runner with the tools of the main Conversation. A Reject sends no text. The card shows each outcome, as each card does.
+- **A job card starts no reply Turn.** An approved call runs on the approved path of the Call Runner with the tools of the main Conversation. A Reject sends no text.
 - **Expiry.** At expiry, the next Job Turn gets `expired`. The system text tells it to finish with what it has and to say which call did not run, and code adds to the result a line for each expired call ("Not done, because the card expired before you answered:"). The normal reminder before the expiry applies.
 - **No call twice.** A call of a job runs only after a tap, on the approved path, which runs each call of a card once and records a call that was in flight at a crash as `unconfirmed`. The key of a call is its card (Turn Event id `<job id>:<step number>`) and its place in the Batch. A retried Job Turn first drops the drafts of its step that were never sent, so its new card holds each call once. A step whose checkpoint is saved does not run again: it returns that it waits when its cards are still open.
-- **A failed job** drops the unsent drafts of its last step. Its message names the changes that the Owner approved and that ran, or says that it changed nothing.
+- **A failed job** drops the unsent drafts of its last step.
 
 ## Messages
 
@@ -69,7 +69,7 @@ Each ticket of #768 adds here the rules that it builds.
 ## Known limits
 
 - A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note until the job ends. Recording the records that a job read is a later ticket.
-- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. The alarm and the hourly check of a waiting job both try it; Quiet Hours hold it as any job message.
+- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - Forget of the Owner does not yet cancel an open job card itself; Stop (#772) adds the cancel of the cards of one job.
 - The local Workflow engine logs "Aborting engine: User called delete" for each delete in tests. This is not an error.

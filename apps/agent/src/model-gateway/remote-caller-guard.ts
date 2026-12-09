@@ -35,18 +35,19 @@ const reviewerReasonOf = (status: ToolApprovalStatus) =>
     ? status.reason
     : undefined;
 
-const takeOnce = <Value>(entries: Map<string, Value>, key: string) => {
-  if (!entries.has(key)) {
-    return { found: false } as const;
-  }
-  const value = entries.get(key) as Value;
+interface AskableCall {
+  readonly reviewerReason: string | undefined;
+}
+
+const takeOnce = (entries: Map<string, AskableCall>, key: string) => {
+  const entry = entries.get(key);
   entries.delete(key);
-  return { found: true, value } as const;
+  return entry;
 };
 
 export const guardedForRemoteCaller = (host: ToolHost): ToolHost => {
   const allowedCalls: string[] = [];
-  const askableCalls = new Map<string, string | undefined>();
+  const askableCalls = new Map<string, AskableCall>();
   return {
     ...host,
     approvalStatusOf: (call) =>
@@ -58,7 +59,9 @@ export const guardedForRemoteCaller = (host: ToolHost): ToolHost => {
               allowedCalls.push(callKeyOf(call));
             }
             if (asksOwner(status)) {
-              askableCalls.set(callKeyOf(call), reviewerReasonOf(status));
+              askableCalls.set(callKeyOf(call), {
+                reviewerReason: reviewerReasonOf(status),
+              });
             }
           })
         )
@@ -75,14 +78,14 @@ export const guardedForRemoteCaller = (host: ToolHost): ToolHost => {
     askOwner: (call) =>
       Effect.suspend(() => {
         const asked = takeOnce(askableCalls, callKeyOf(reviewedCallOf(call)));
-        if (!asked.found) {
+        if (asked === undefined) {
           return Effect.succeed(askingRefused(unaskedCallReason));
         }
         const { reviewerReason: _callerReason, ...gatedCall } = call;
         return host.askOwner(
-          asked.value === undefined
+          asked.reviewerReason === undefined
             ? gatedCall
-            : { ...gatedCall, reviewerReason: asked.value }
+            : { ...gatedCall, reviewerReason: asked.reviewerReason }
         );
       }),
   };

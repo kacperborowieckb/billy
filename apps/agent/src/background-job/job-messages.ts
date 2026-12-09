@@ -13,6 +13,7 @@ import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { ownerChat } from "../personal-agent/owner-chat.ts";
 import { quietUntil } from "../personal-agent/remind-due-approvals.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
@@ -120,6 +121,9 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   const { database } = yield* AgentStorage;
   if (!(yield* claim(database, message, now))) {
     return;
+  }
+  if (message.approvalsEventId !== null) {
+    yield* (yield* Schedules).rearmWithoutFailing;
   }
   const chat = yield* ownerChat;
   if (chat === undefined) {
