@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0108](0108-background-job.md): each step of a Background Job (a Helper) is one Job Turn, which can run Scripts. A step result is not limited to ids.
+
 Date: 2026-12-09
 
 Issue [#741](https://github.com/kacperborowieckb/billy/issues/741), spec [#192](https://github.com/kacperborowieckb/billy/issues/192), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner accepted the direction and the spec on 2026-12-09 after the grilling session. The facts come from the spike [#738](https://github.com/kacperborowieckb/billy/issues/738), the probe [#739](https://github.com/kacperborowieckb/billy/issues/739), and the foundation comment on #192 of 2026-12-09. Terms follow [CONTEXT.md](../../CONTEXT.md).
@@ -75,7 +77,7 @@ Slice 1 builds the whole engine: the Script runner, the snapshot reads, Intents,
 | --- | --- | --- | --- |
 | 1. Engine, slice 1 (this record) | Exact answers to new questions over Trackers, Notes, File extracts, and Journal Entries | A Script in an Owner message Turn. Values, a typed refusal, and Intents. One Call Runner for the tool loop, the Approval tap, and Intents. | Worker Loader, called from the Personal Agent |
 | 2. Composed reads | "Which Notion pages have no summary?" in one step | Read bindings over Connections, through the MCP Hub. Bounded-value reads only. A free-text read is an Intent. | Worker Loader, RPC bindings |
-| 3. Helper | Overnight research, a long PDF, a monthly report file | A Workflow that Billy writes. Each step runs one Script and gives its Intents to the Call Runner. An Approval that waits for days is a Workflow wait between steps ([0008](0008-workers-paid-plan.md): a Helper stays on Workflows). | Workflows |
+| 3. Helper | Overnight research, a long PDF, a monthly report file | A Workflow that Billy writes. Each step runs one Script and gives its Intents to the Call Runner (changed by [0108](0108-background-job.md): each step is one Job Turn, which can run Scripts). An Approval that waits for days is a Workflow wait between steps ([0008](0008-workers-paid-plan.md): a Helper stays on Workflows). | Workflows |
 | 4. Trigger | "Tell me when the price drops" | Condition code with no model Turn. When it fires, it returns an Intent. | Durable Object alarms or Schedules |
 | 5. Browser read | Read and watch pages | A read binding over Browser Run. Pages are Untrusted Content, so the run is untrusted. A URL that the model writes is free-text egress, so it is an Intent or passes an allowlist. Browser actions are Intents with their own decision record. | Browser Run behind a Billy binding |
 
@@ -214,7 +216,7 @@ Steps 2 to 5 each get a grilling, issues, and, where this record does not decide
 - The limits are not enforced locally. Only the deployed dev Worker proves `cpu_limit` and `subrequest_limit`.
 - The Usage price counts every run, also the runs that the account includes, so the Owner Cost Limit stops a little early.
 - The release status of Dynamic Workers is not stated, and the price can change.
-- Open for later steps: whether Forget can delete Workflow instance state (until known, a step result keeps only ids), whether a Script from a Workflow step keeps busy Scripts away from the Personal Agent, and the price and limits of Browser Run.
+- Open for later steps: whether Forget can delete Workflow instance state (answered by [0108](0108-background-job.md): it can, so the rule that a step result keeps only ids is removed), whether a Script from a Workflow step keeps busy Scripts away from the Personal Agent, and the price and limits of Browser Run.
 - The probe data is synthetic and from one Owner. Real-model quality is proven only by the small Eval check of #748 until the tuning phase.
 
 ## Verification

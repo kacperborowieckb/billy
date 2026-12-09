@@ -140,6 +140,34 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights. The rubric of `script-refusal-no-tracker` does not need the word "Billy".
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
 
+## Background Jobs (later tickets)
+
+Background Jobs are decided in [decision 0108](../decisions/0108-background-job.md) and are not built ([Background Jobs](../areas/background-jobs.md)).
+
+The planned Workflow binding of the Background Job is the first Workflow binding of an Instance. [#771](https://github.com/kacperborowieckb/billy/issues/771) adds it, with its storage manifest entry and the catalog entry `background-job`.
+
+Each ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
+
+- No call twice (highest risk): crash a Workflow step after a gated call and before the checkpoint, then retry it. The call ran once or is `unconfirmed`.
+- No call without a tap (highest risk): a job with the Trust Level `owner` has a Grant that covers the call in a chat Turn. The call waits for a tap.
+- Engine: the Cloudflare Workers pool with the Workflow test helpers. Start and the checkpoint of each Job Turn. The evidence is the job row and the Workflow instance state.
+- Waits: park on `waitForEvent`, resume after a tap, and expiry after 7 days with a test clock.
+- Final card: a tap after the job ended runs the calls.
+- Stop: a running job and a waiting job.
+- Job limits: the "Keep going?" message and one more allowance after the tap.
+- Number of jobs: the refusal of a fourth job.
+- Start consent: no start from a Burst with no message that the Owner wrote.
+- Start context: the job gets the Owner's messages and no text of the model.
+- Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
+- Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
+- Result: an `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
+- Cost: Usage rows with the Model Task `background_job`, the check before each Job Turn, and the wait at the Owner Cost Limit.
+- Forget: a running job and an ended job leave no instance, job row, File of the job, open card, or held message.
+- Manifest: the test of unregistered stores knows the Workflow binding.
+- Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages.
+- Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case.
+- Paid runs: state the run plan and the cost first.
+
 ## Mobile Channel: Pairing and the device socket
 
 - `test/device-pairing.test.ts` proves Pairing and the device socket through the real Edge, D1, the rate limit bindings, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md)):
