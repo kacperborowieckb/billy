@@ -4,10 +4,13 @@ const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
 export const fakeFilesWatchPrefix = "watch files: ";
 export const fakeTrackerWatchPrefix = "watch tracker: ";
+export const fakePageWatchPrefix = "watch page: ";
 const trackerOfRoutine = /; Tracker (?<id>\S+) v/u;
 const dueDayPattern = /Due date: (?<day>\d{4}-\d{2}-\d{2})/u;
 
 const pagesScript = `async function run(api) { const { data } = api.readResult; if (!data || !Array.isArray(data.results)) { throw new Error("unexpected shape"); } return { values: data.results.map((page) => ({ key: page.id, values: { title: page.title } })) }; }`;
+
+const pagePriceScript = `async function run(api) { const found = api.readResult.text.match(/Price: (\\d+) PLN/); if (!found) { throw new Error("no price on the page"); } const price = Number(found[1]); return { values: price < 800 ? [{ key: "under-800", values: { price } }] : [] }; }`;
 
 const fakeControlPattern =
   /^watch-(?<op>pause|resume|stop|change|list|forget): (?<word>[^|]+)(?:\|(?<newWord>.+))?$/u;
@@ -25,6 +28,7 @@ export const isFakeWatchRequest = (request: string) =>
   request.startsWith(fakePagesWatchPrefix) ||
   request.startsWith(fakeFilesWatchPrefix) ||
   request.startsWith(fakeTrackerWatchPrefix) ||
+  request.startsWith(fakePageWatchPrefix) ||
   fakeControlPattern.test(request);
 
 const trackerWatchOf = (name: string, systemText: string) => {
@@ -43,6 +47,14 @@ const setUpOf = (request: string, systemText: string) => {
       request.slice(fakeTrackerWatchPrefix.length),
       systemText
     );
+  }
+  if (request.startsWith(fakePageWatchPrefix)) {
+    return {
+      label: "Page price",
+      when: "the price drops under 800 PLN",
+      page: { url: request.slice(fakePageWatchPrefix.length) },
+      script: pagePriceScript,
+    };
   }
   if (request.startsWith(fakePagesWatchPrefix)) {
     const query = request.slice(fakePagesWatchPrefix.length);
