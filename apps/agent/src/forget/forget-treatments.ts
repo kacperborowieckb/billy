@@ -84,7 +84,7 @@ const redactInboxEvents = Effect.fnUntraced(function* redactInboxEventsEffect({
 }: TreatedRows) {
   const { database } = yield* AgentStorage;
   yield* database.run(
-    sql`UPDATE inbox_events SET ${stubOrNull("text")}, forward_origin = NULL, ${replacedIdColumn("schedule_id", forgottenIds)}, ${replacedIdColumn("pending_approval_id", forgottenIds)} WHERE ${inRows(rowIds)}`
+    sql`UPDATE inbox_events SET ${stubOrNull("text")}, forward_origin = NULL, fire_id = CASE WHEN EXISTS (SELECT 1 FROM json_each(${JSON.stringify(forgottenIds)}) AS id WHERE instr(inbox_events.fire_id, id.value) > 0) THEN 'forgotten-' || event_id ELSE fire_id END, ${replacedIdColumn("schedule_id", forgottenIds)}, ${replacedIdColumn("pending_approval_id", forgottenIds)} WHERE ${inRows(rowIds)}`
   );
 });
 
@@ -115,6 +115,19 @@ const redactQueryMisses = Effect.fnUntraced(function* redactQueryMissesEffect({
   );
 });
 
+const redactTriggerFires = Effect.fnUntraced(
+  function* redactTriggerFiresEffect({ rowIds, forgottenIds }: TreatedRows) {
+    const { database } = yield* AgentStorage;
+    const forgotten = sql`(SELECT value FROM json_each(${JSON.stringify(forgottenIds)}))`;
+    yield* database.run(
+      sql`DELETE FROM trigger_fires WHERE trigger_id IN ${forgotten} AND ${inRows(rowIds)}`
+    );
+    yield* database.run(
+      sql`UPDATE trigger_fires SET fire_key = ${forgottenText}, match_values = '{}', record_ids = (SELECT json_group_array(value) FROM json_each(trigger_fires.record_ids) WHERE value NOT IN ${forgotten}) WHERE ${inRows(rowIds)}`
+    );
+  }
+);
+
 type StoreTreatment = (
   rows: TreatedRows
 ) => Effect.Effect<void, unknown, AgentStorage>;
@@ -126,6 +139,7 @@ const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   pending_approvals: redactApprovals,
   proposal_action_runs: redactActionRuns,
   query_misses: redactQueryMisses,
+  trigger_fires: redactTriggerFires,
   turn_traces: deleteTraceRows,
   trace_request_parts: removeRequestPartContent,
   notes_fts: () => Effect.void,

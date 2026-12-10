@@ -2,7 +2,7 @@
 
 The accepted design is [decision 0109](../decisions/0109-trigger.md), spec [#798](https://github.com/kacperborowieckb/billy/issues/798). Terms follow [CONTEXT.md](../../CONTEXT.md): Trigger, Trigger version, Wake, Trigger read, Fire key, and Trigger Turn.
 
-This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)) from the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)), and from a watch over a connected service ([#804](https://github.com/kacperborowieckb/billy/issues/804)). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it.
+This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)), the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)), a watch over a connected service ([#804](https://github.com/kacperborowieckb/billy/issues/804)), and Forget and export ([#806](https://github.com/kacperborowieckb/billy/issues/806)). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it.
 
 ## Setup
 
@@ -64,13 +64,21 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Storage and Forget
 
-- Tables `triggers`, `trigger_versions`, `trigger_fire_keys`, `trigger_fires`, and `trigger_notices`, each in the storage manifest with the treatment `delete`. A stopped Trigger keeps its rows until a Forget.
+- **Stores.** Tables `triggers`, `trigger_versions`, `trigger_fire_keys`, `trigger_fires`, and `trigger_notices`, each in the storage manifest. A stopped Trigger keeps its rows until a Forget. All but `trigger_notices` have the export `rows`. The export path itself is not built ([Storage and Forget](storage-and-forget.md#the-manifest)).
+- **Forget of a watch.** `forget_preview` takes `watchIds`. `triggers` `list` with `includeStopped` gives also the stopped watches, only for this. The preview names each watch. A plan of one watch and nothing else has no cap of Notes or Turns.
+- **Forget of a named record.** A watch whose current version holds a forgotten id (in its sources, Script, read, label, "when" line, or goal) joins the plan, and the preview names it. A version that is not current and holds the id is deleted alone.
+- **What goes.** All rows of the watch; its check Traces; the Turns that made it, fired for it, or name its id; its Proposals; and its alerts that wait. Code cancels a waiting alert with its Event, so Quiet Hours release nothing.
+- **A watch that only read a forgotten record** stays. Its fire records of that read are redacted: no Fire key, no values, and not the forgotten id. Code clears the stored dry run matches. An active watch checks again at once, which drops the Fire keys of what is gone. A paused or ended watch loses its Fire keys, so it can tell a current match once more.
+- **A waiting alert of a watch that stays** is cancelled when its fire record is redacted. Code drops its Fire key, so a match that still exists fires again with data that is left.
+- **After each Forget**, each watch that stays gets a new Dynamic Worker id (the column `forget_count`), so no module variable of its Script keeps a forgotten record. A check that started before the Forget stores nothing.
+- **Check Traces** are not part of a Forget Plan, because a poll writes them at any time and the plan would change before the tap. The executor deletes each check Trace that holds a forgotten id.
 - Code deletes a version that waits for a tap longer than the Approval expiry at the next setup or change.
-- `forgetTrigger` and `forgetEveryTrigger` (`trigger-forget.ts`) delete all rows of one Trigger or of each Trigger of the Owner. No path of the Owner calls them yet ([#806](https://github.com/kacperborowieckb/billy/issues/806)). A pending `TriggerFired` Event of a deleted fire sends nothing.
-- Stop of a Trigger by a Forget of a watched record, redaction, open Proposals, and export are not built ([#806](https://github.com/kacperborowieckb/billy/issues/806)).
 
 ## Known limits
 
+- A record watch that matched text of a forgotten record with no id keeps that Fire key until its next good check.
+- A later Turn that listed an open Proposal of a Note, not of a watch, keeps that line after a Forget of the Note ([Storage and Forget](storage-and-forget.md#the-forget-plan)).
+- A watch that fired more than 200 times can be forgotten only alone, one watch in a plan.
 - A frozen read cannot move its time window.
 - A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.
 - A service that answers an error as a normal result looks like no match. The stored keys then leave, and the next good answer can fire again. The tool description asks the Script to throw on an unexpected shape.

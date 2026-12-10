@@ -1,0 +1,1 @@
+ALTER TABLE `triggers` ADD `forget_count` integer DEFAULT 0 NOT NULL;

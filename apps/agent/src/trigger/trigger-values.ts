@@ -30,6 +30,8 @@ export const lookForWatchToolName = "look_for_watch";
 
 export const startWatchToolName = "start_watch";
 
+export const triggerCheckEventPrefix = "trigger-check:";
+
 export const watchCardToolNames: ReadonlySet<string> = new Set([
   triggerToolName,
   lookForWatchToolName,

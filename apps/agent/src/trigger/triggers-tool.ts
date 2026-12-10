@@ -73,12 +73,13 @@ const TriggersInput = Schema.Struct({
   read: Schema.optionalKey(ReadInputSchema),
   script: Schema.optionalKey(boundedText(maxScriptCharacters)),
   endDay: Schema.optionalKey(PeriodSchema),
+  includeStopped: Schema.optionalKey(Schema.Boolean),
 });
 
 type TriggersCall = typeof TriggersInput.Type;
 
 type Target =
-  | { readonly op: "list" }
+  | { readonly op: "list"; readonly includeStopped: boolean }
   | { readonly op: "set_up"; readonly draft: WatchDraft }
   | {
       readonly op: "change";
@@ -128,7 +129,10 @@ const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   call: TriggersCall
 ) {
   if (call.op === "list") {
-    return { op: "list" } satisfies Target;
+    return {
+      op: "list",
+      includeStopped: call.includeStopped ?? false,
+    } satisfies Target;
   }
   if (call.op === "set_up") {
     return {
@@ -212,29 +216,32 @@ const labelForModel = ({ label, trustLevel }: StoredTrigger) =>
 const whenForModel = ({ whenLine, trustLevel }: StoredTrigger) =>
   trustLevel === "untrusted" ? markUntrustedContent(whenLine) : whenLine;
 
-const listWatches = Effect.fnUntraced(function* listWatches({
-  triggers,
-  condition,
-  mcp,
-}: TriggerToolServices) {
+const listWatches = Effect.fnUntraced(function* listWatches(
+  { triggers, condition, mcp }: TriggerToolServices,
+  includeStopped: boolean
+) {
   const timeZone = yield* condition.timeZone;
   return {
-    watches: yield* Effect.forEach(yield* triggers.listWatches, (trigger) =>
-      liveStateOf(trigger).pipe(
-        Effect.map((state) => ({
-          watchId: trigger.triggerId,
-          label: labelForModel(trigger),
-          when: whenForModel(trigger),
-          lastDay: endDayText(trigger, timeZone),
-          state,
-          ...(trigger.read === undefined
-            ? {}
-            : {
-                service: watchedServiceOf(mcp.catalog, trigger.read.connection)
-                  .name,
-              }),
-        }))
-      )
+    watches: yield* Effect.forEach(
+      yield* includeStopped ? triggers.listEveryWatch : triggers.listWatches,
+      (trigger) =>
+        liveStateOf(trigger).pipe(
+          Effect.map((state) => ({
+            watchId: trigger.triggerId,
+            label: labelForModel(trigger),
+            when: whenForModel(trigger),
+            lastDay: endDayText(trigger, timeZone),
+            state,
+            ...(trigger.read === undefined
+              ? {}
+              : {
+                  service: watchedServiceOf(
+                    mcp.catalog,
+                    trigger.read.connection
+                  ).name,
+                }),
+          }))
+        )
     ),
   };
 });
@@ -278,7 +285,7 @@ const runTarget = Effect.fnUntraced(function* runTarget(
   const { triggers } = services;
   switch (target.op) {
     case "list": {
-      return yield* listWatches(services);
+      return yield* listWatches(services, target.includeStopped);
     }
     case "set_up": {
       const next = yield* recordWatchOf(target.draft);
@@ -379,7 +386,7 @@ export const triggersTool = (
 - sources: the Owner's records that the check reads: trackerIds, notes: true, fileExtracts: true.
 - read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each check until the watch ends, so the arguments must stay right for ${triggerDays} days: no time window that ends sooner. Call the same tool once with ${callMcpToolToolName} first to learn the shape of its result.
 - script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
-- list: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop.
+- list {includeStopped?}: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop. includeStopped: true also gives the stopped ones, only to forget them.
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
 - resume {watchId}: a paused or ended watch runs again.
 - change {watchId, label?, when?, sources?, read?, script?, endDay?}: give only what changes. Change the script when the condition changes.

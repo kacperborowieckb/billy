@@ -2,6 +2,11 @@ import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import {
+  proposalIdsOfWatches,
+  triggerIdsNaming,
+  waitingFireEventIdsOf,
+} from "../trigger/trigger-forget.ts";
 import { fileDerivedRecordsOf } from "./file-derived-records.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
 import type { PickedIds } from "./forget-picked-rows.ts";
@@ -23,6 +28,7 @@ export interface ForgetPick {
   readonly profileEntryIds: readonly string[];
   readonly routineIds: readonly string[];
   readonly fileIds: readonly string[];
+  readonly triggerIds: readonly string[];
   readonly previewEventIds: readonly string[];
 }
 
@@ -36,8 +42,8 @@ const idsOf = <Row extends Record<string, unknown>>(
 ) => sorted(rows.map((row) => String(row[column])));
 
 const existingIds = Effect.fnUntraced(function* existingIds(
-  table: "notes" | "profile_entries" | "routines" | "files",
-  column: "note_id" | "entry_id" | "routine_id" | "file_id",
+  table: "notes" | "profile_entries" | "routines" | "files" | "triggers",
+  column: "note_id" | "entry_id" | "routine_id" | "file_id" | "trigger_id",
   ids: readonly string[]
 ) {
   const { database } = yield* AgentStorage;
@@ -73,6 +79,7 @@ interface PickedSources {
   readonly routineIds: readonly string[];
   readonly scheduleIds: readonly string[];
   readonly fileIds: readonly string[];
+  readonly triggerIds: readonly string[];
 }
 
 const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
@@ -81,6 +88,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   routineIds,
   scheduleIds,
   fileIds,
+  triggerIds,
 }: PickedSources) {
   const { database } = yield* AgentStorage;
   const rows = yield* database.all<{ id: string }>(
@@ -88,7 +96,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
       UNION SELECT source_event_id FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)}))
       UNION SELECT source_event_id FROM routines WHERE routine_id IN (SELECT value FROM json_each(${idList(routineIds)}))
       UNION SELECT source_event_id FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))
-`
+      UNION SELECT source_event_id FROM triggers WHERE trigger_id IN (SELECT value FROM json_each(${idList(triggerIds)}))`
   );
   const fileRows = yield* database.all<{ id: string }>(
     sql`SELECT source_event_id AS id FROM files WHERE file_id IN (SELECT value FROM json_each(${idList(fileIds)}))`
@@ -185,13 +193,15 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   profileEntryIds: pickedProfileEntryIds,
   routineIds: pickedRoutineIds,
   fileIds: pickedFileIds,
+  triggerIds: pickedTriggerIds,
   previewEventIds,
 }: ForgetPick) {
   if (
     pickedNoteIds.length +
       pickedProfileEntryIds.length +
       pickedRoutineIds.length +
-      pickedFileIds.length ===
+      pickedFileIds.length +
+      pickedTriggerIds.length ===
     0
   ) {
     return yield* new ForgetScopeRefused({ reason: "nothing_picked" });
@@ -208,7 +218,13 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     pickedRoutineIds
   );
   const fileIds = yield* existingIds("files", "file_id", pickedFileIds);
+  const storedTriggerIds = yield* existingIds(
+    "triggers",
+    "trigger_id",
+    pickedTriggerIds
+  );
   if (
+    storedTriggerIds.length !== sorted(pickedTriggerIds).length ||
     storedNoteIds.length !== sorted(pickedNoteIds).length ||
     fileIds.length !== sorted(pickedFileIds).length ||
     profileEntryIds.length !== sorted(pickedProfileEntryIds).length ||
@@ -219,10 +235,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   const derived = yield* fileDerivedRecordsOf(fileIds);
   const noteIds = sorted([...storedNoteIds, ...derived.noteIds]);
   const { trackerEntryIds } = derived;
-  const picksOneFileOnly =
-    fileIds.length === 1 &&
+  const picksOneUnsplittableItem =
+    fileIds.length + storedTriggerIds.length === 1 &&
     storedNoteIds.length + profileEntryIds.length + routineIds.length === 0;
-  if (!picksOneFileOnly && noteIds.length > maxPlannedNotes) {
+  if (!picksOneUnsplittableItem && noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
   const { scheduleIds, cancelledScheduleIds } = yield* schedulesOf(
@@ -230,15 +246,24 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     [...noteIds, ...profileEntryIds, ...routineIds, ...fileIds],
     derived.scheduleIds
   );
+  const recordIds = [
+    ...noteIds,
+    ...profileEntryIds,
+    ...routineIds,
+    ...(yield* trackerIdsOf(routineIds)),
+    ...scheduleIds,
+    ...fileIds,
+    ...trackerEntryIds,
+  ];
+  const triggerIds = sorted([
+    ...storedTriggerIds,
+    ...(yield* triggerIdsNaming(recordIds)),
+  ]);
   const copies = yield* scanForIds({
     ids: [
-      ...noteIds,
-      ...profileEntryIds,
-      ...routineIds,
-      ...(yield* trackerIdsOf(routineIds)),
-      ...scheduleIds,
-      ...fileIds,
-      ...trackerEntryIds,
+      ...recordIds,
+      ...triggerIds,
+      ...(yield* proposalIdsOfWatches(triggerIds)),
     ],
     previewEventIds,
   });
@@ -271,10 +296,11 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
       routineIds,
       scheduleIds,
       fileIds,
+      triggerIds,
     }),
     [...idCopies, ...openItemCopies]
   ).filter((eventId) => !previewEventIds.includes(eventId));
-  if (!picksOneFileOnly && turnEventIds.length > maxPlannedTurns) {
+  if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
   const turnRows = yield* scanForTurns({
@@ -282,16 +308,25 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     previewEventIds,
   });
   const rows = [...idCopies, ...openItemCopies, ...turnRows];
+  const waitingFireEventIds = yield* waitingFireEventIdsOf(
+    rows
+      .filter(({ store }) => store === "trigger_fires")
+      .map(({ rowId }) => rowId)
+  );
   return {
     noteIds,
     profileEntryIds,
     routineIds,
     fileIds,
+    triggerIds,
     trackerEntryIds,
     scheduleIds,
     cancelledScheduleIds,
     pendingApprovalIds: yield* openRowIdsOf(openApprovals, rows),
-    pendingEventIds: yield* openRowIdsOf(openEvents, rows),
+    pendingEventIds: sorted([
+      ...(yield* openRowIdsOf(openEvents, rows)),
+      ...waitingFireEventIds,
+    ]),
     turnEventIds,
     storeRows: yield* pickedStoreRows(rows, {
       noteIds,

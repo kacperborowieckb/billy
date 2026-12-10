@@ -4,6 +4,7 @@ import { Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { storageManifest } from "../storage-manifest/storage-manifest.ts";
+import { triggerCheckEventPrefix } from "../trigger/trigger-values.ts";
 
 const turnColumns: ReadonlySet<string> = new Set(["event_id", "turn_event_id"]);
 
@@ -63,7 +64,7 @@ const notOfPreviewTurns = (
 ) =>
   turnColumn === undefined
     ? sql`1`
-    : sql`(t.${sql.raw(turnColumn)} IS NULL OR t.${sql.raw(turnColumn)} NOT IN (SELECT value FROM json_each(${idList(previewEventIds)})))`;
+    : sql`(t.${sql.raw(turnColumn)} IS NULL OR (t.${sql.raw(turnColumn)} NOT IN (SELECT value FROM json_each(${idList(previewEventIds)})) AND t.${sql.raw(turnColumn)} NOT GLOB ${`${triggerCheckEventPrefix}*`}))`;
 
 const traceParts = "trace_request_parts";
 

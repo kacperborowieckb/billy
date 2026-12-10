@@ -321,6 +321,7 @@ describe("the Forget executor", () => {
               profileEntryIds: [],
               routineIds: [],
               fileIds: [],
+              triggerIds: [],
               turnEventId: "preview-turn",
               toolCallId: "call-forget",
               trustLevel: "owner",

@@ -31,6 +31,7 @@ export interface ForgetPreviewRequest {
   readonly profileEntryIds: readonly string[];
   readonly routineIds: readonly string[];
   readonly fileIds: readonly string[];
+  readonly triggerIds: readonly string[];
   readonly turnEventId: string;
   readonly toolCallId: string;
   readonly trustLevel: TrustLevel;
@@ -44,6 +45,7 @@ export interface ForgetPreviewed {
   readonly profileEntryCount: number;
   readonly routineCount: number;
   readonly fileCount: number;
+  readonly watchCount: number;
   readonly turnCount: number;
   readonly cancelledScheduleCount: number;
   readonly replacedEarlierPlan: boolean;
@@ -126,6 +128,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     profileEntryIds,
     routineIds,
     fileIds,
+    triggerIds,
     cancelledScheduleIds: scheduleIds,
   }: ForgetScope) {
     const notes = yield* database.all<{ text: string }>(
@@ -140,6 +143,9 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     const fileRows = yield* database.all<{ name: string }>(
       sql`SELECT name FROM files WHERE file_id IN (SELECT value FROM json_each(${idList(fileIds)})) ORDER BY created_at, file_id`
     );
+    const watchRows = yield* database.all<{ label: string }>(
+      sql`SELECT v.label AS label FROM triggers t JOIN trigger_versions v ON v.trigger_id = t.trigger_id AND v.version = t.version WHERE t.trigger_id IN (SELECT value FROM json_each(${idList(triggerIds)})) ORDER BY t.created_at, t.trigger_id`
+    );
     const actions = yield* database.all<{ action: string; text: string }>(
       sql`SELECT action, text FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
     );
@@ -148,6 +154,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       profileTexts: entries.map(({ text }) => text),
       routineNames: routineRows.map(({ name }) => name),
       fileNames: fileRows.map(({ name }) => name),
+      watchLabels: watchRows.map(({ label }) => label),
       reminderTexts: actions
         .filter(({ action }) => action === "send_text")
         .map(({ text }) => text),
@@ -164,6 +171,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     profileEntryIds,
     routineIds,
     fileIds,
+    triggerIds,
     turnEventId,
     toolCallId,
     trustLevel,
@@ -186,6 +194,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           profileEntryIds,
           routineIds,
           fileIds,
+          triggerIds,
           previewEventIds,
         });
         const texts = yield* previewTexts(scope);
@@ -212,7 +221,13 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
         const plan: ForgetPlan = {
           forgetId,
           previewEventIds,
-          picked: { noteIds, profileEntryIds, routineIds, fileIds },
+          picked: {
+            noteIds,
+            profileEntryIds,
+            routineIds,
+            fileIds,
+            triggerIds,
+          },
           scope,
         };
         const row = {
@@ -233,6 +248,7 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
           profileEntryCount: scope.profileEntryIds.length,
           routineCount: scope.routineIds.length,
           fileCount: scope.fileIds.length,
+          watchCount: scope.triggerIds.length,
           turnCount: scope.turnEventIds.length,
           cancelledScheduleCount: scope.cancelledScheduleIds.length,
           replacedEarlierPlan: open !== undefined,

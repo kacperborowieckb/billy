@@ -21,6 +21,7 @@ export const forgetReplyText = ({
   turns,
   files,
   trackerEntries,
+  watches,
   openSteps,
 }: ForgottenResult) =>
   [
@@ -37,6 +38,11 @@ export const forgetReplyText = ({
     routines === 0
       ? `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`
       : `I deleted ${countOf(notes, "Note", "Notes")}, ${countOf(profileEntries, "Profile entry", "Profile entries")}, and ${countOf(routines, "Routine", "Routines")}, with the check-ins and logged days.`,
+    ...(watches === 0
+      ? []
+      : [
+          `I deleted ${countOf(watches, "watch", "watches")}, with what ${watches === 1 ? "it" : "they"} stored. ${watches === 1 ? "It checks" : "They check"} nothing more.`,
+        ]),
     ...(cancelledSchedules + cancelledApprovals + cancelledEvents === 0
       ? []
       : [

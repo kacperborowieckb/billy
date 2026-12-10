@@ -316,9 +316,9 @@
       "purpose": [
         "The Forget executor of apps/agent runs when the Owner taps Approve on a forget_plan: it rescans, refuses when the scan result differs from the plan, with a new preview when the scope grew and with no preview when a picked item is gone or a cap is passed, and otherwise applies each treatment of the storage manifest and writes the Forgotten Tombstone in one transaction behind the Forget guard. Code writes the reply that names what stays.",
         "A step outside the Personal Agent is a ForgetStep. Its open run is a row of forget_runs, the alarm retries it, and ForgetStepDone closes it.",
-        "The Forget Plan of apps/agent: forget_preview expands the Note, Profile entry, Routine, and File ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
+        "The Forget Plan of apps/agent: forget_preview expands the Note, Profile entry, Routine, File, and watch ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
         "A plan of Files also picks the Notes, Schedules, and Tracker entries that database triggers recorded as made from the File.",
-        "The plan has a cap of 50 Notes and 200 Turns (not for a plan of one File alone), expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
+        "The plan has a cap of 50 Notes and 200 Turns (not for a plan of one File or one watch alone), expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
         "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps."
       ],
       "roots": ["apps/agent/src/forget"],
@@ -1414,7 +1414,8 @@
         "A change is a new Trigger version that code uses only after the tap; at the end date code sends one line with Keep watching, and each fire message has a Stop button.",
         "Database triggers on notes, files, and tracker_entries wake each Trigger that watches the record; checkWokenTriggers runs the stored Script by a stable id, writes one trigger_check Usage row for each Trigger and local day, and in one transaction stores the Fire keys, one fire, and one TriggerFired Event for each new key.",
         "A service watch polls its frozen MCP read on the one alarm of the Personal Agent at the pollSeconds of the Reviewed Profile; when the source rule asks, a [Look] card comes before the dry run read.",
-        "The Triggers store holds the Trigger, its versions, the Fire keys of the last check, the fires, and the lines that wait to be sent, moves a Trigger between active, paused, ended, and stopped, runs one check at a time, and forgets a Trigger."
+        "The Triggers store holds the Trigger, its versions, the Fire keys of the last check, the fires, and the lines that wait to be sent, moves a Trigger between active, paused, ended, and stopped, runs one check at a time, and discards a draft.",
+        "A Forget deletes a picked watch and each watch whose current version names a forgotten record, redacts the fire records of a watch that only read one, cancels its waiting alerts, and gives each watch that stays a new Script worker id."
       ],
       "roots": ["apps/agent/src/trigger"],
       "docs": [
