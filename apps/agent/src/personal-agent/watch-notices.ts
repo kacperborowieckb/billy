@@ -19,7 +19,8 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { watchedServiceOf } from "../trigger/trigger-card.ts";
+import { watchedSourceNameOf } from "../trigger/trigger-card.ts";
+import { serviceReadOf } from "../trigger/trigger-read.ts";
 import {
   endedWatchText,
   pausedWatchText,
@@ -75,9 +76,7 @@ const serviceNameOf = Effect.fnUntraced(function* serviceNameOf({
   read,
 }: StoredTrigger) {
   const { catalog } = yield* McpConnections;
-  return read === undefined
-    ? ""
-    : watchedServiceOf(catalog, read.connection).name;
+  return read === undefined ? "" : watchedSourceNameOf(catalog, read);
 });
 
 const noticeLineOf = Effect.fnUntraced(function* noticeLineOf(
@@ -111,7 +110,7 @@ const sendReconnectButton = Effect.fnUntraced(function* sendReconnectButton(
   conversationId: string,
   trigger: StoredTrigger
 ) {
-  const { read } = trigger;
+  const read = serviceReadOf(trigger.read);
   if (read === undefined) {
     return;
   }

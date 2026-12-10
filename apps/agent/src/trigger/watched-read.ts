@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import { chosenMcpCallOf } from "../mcp/mcp-call-connection.ts";
@@ -13,8 +13,13 @@ import {
 } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { encodeTriggerRead } from "./trigger-read.ts";
-import type { TriggerRead } from "./trigger-read.ts";
+import { PageUrl } from "../page-read/page-url.ts";
+import { encodeTriggerRead, isPageWatchRead } from "./trigger-read.ts";
+import type {
+  PageWatchRead,
+  ServiceRead,
+  TriggerRead,
+} from "./trigger-read.ts";
 import { maxTriggerReadArgumentCharacters } from "./trigger-values.ts";
 
 export const notAReadMessage =
@@ -66,7 +71,7 @@ export const frozenReadOf = Effect.fnUntraced(function* frozenReadOf(
       ?.inputSchema,
     args: chosen.arguments ?? {},
     approvedByOwner: false,
-  }) as TriggerRead["arguments"];
+  }) as ServiceRead["arguments"];
   if (JSON.stringify(sentArguments).length > maxTriggerReadArgumentCharacters) {
     return yield* failed(readTooLongMessage);
   }
@@ -77,8 +82,20 @@ export const frozenReadOf = Effect.fnUntraced(function* frozenReadOf(
     arguments: sentArguments,
     expectedFingerprint,
     ...(signInId === undefined ? {} : { signInId }),
-  } satisfies TriggerRead;
+  } satisfies ServiceRead;
 });
+
+export const invalidPageUrlMessage =
+  "The page URL must be one http or https URL with no user name or password, as the Owner wrote it or as a search_web or read_page result gave it.";
+
+const decodePageUrl = Schema.decodeUnknownOption(PageUrl);
+
+export const frozenPageReadOf = (url: string) =>
+  Option.match(decodePageUrl(url), {
+    onNone: () => failed(invalidPageUrlMessage),
+    onSome: (valid) =>
+      Effect.succeed({ kind: "page", url: valid } satisfies PageWatchRead),
+  });
 
 export const isSameRead = (
   read: TriggerRead | undefined,
@@ -97,11 +114,19 @@ interface ReadToSend {
 export const mayReadNow = (
   mcp: McpToolServices,
   { read, approved, access }: ReadToSend
-) =>
-  isSameRead(read, approved) ||
-  access.mayReachDestinations ||
-  isBoundedMcpCall(mcp, {
-    connection: read.connection,
-    tool: read.tool,
-    arguments: read.arguments,
-  });
+) => {
+  if (isSameRead(read, approved)) {
+    return true;
+  }
+  if (isPageWatchRead(read)) {
+    return access.trustLevel === "owner" || access.isFoundUrl(read.url);
+  }
+  return (
+    access.mayReachDestinations ||
+    isBoundedMcpCall(mcp, {
+      connection: read.connection,
+      tool: read.tool,
+      arguments: read.arguments,
+    })
+  );
+};

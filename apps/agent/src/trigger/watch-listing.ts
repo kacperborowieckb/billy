@@ -1,7 +1,7 @@
 import { DateTime, Effect } from "effect";
 
 import { markUntrustedContent } from "../notes/note.ts";
-import { watchedServiceOf } from "./trigger-card.ts";
+import { watchedSourceNameOf } from "./trigger-card.ts";
 import { endDayText } from "./trigger-text.ts";
 import type { TriggerPauseReason } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
@@ -52,10 +52,7 @@ export const listWatches = Effect.fnUntraced(function* listWatches(
             ...(trigger.read === undefined
               ? {}
               : {
-                  service: watchedServiceOf(
-                    mcp.catalog,
-                    trigger.read.connection
-                  ).name,
+                  service: watchedSourceNameOf(mcp.catalog, trigger.read),
                 }),
           }))
         )

@@ -551,6 +551,7 @@ describe("Model Gateway transport", () => {
           })
         ),
       recordToolCost: () => Effect.void,
+      addToolCost: () => Effect.void,
       read: Effect.succeed([]),
       tokensSpent: () => Effect.succeed(0),
       costSpentUsd: () => Effect.succeed(0),
@@ -596,6 +597,7 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
       Layer.succeed(UsageLedger, {
         record: () => Effect.void,
         recordToolCost: () => Effect.void,
+        addToolCost: () => Effect.void,
         read: Effect.succeed([]),
         tokensSpent: () => Effect.succeed(0),
         costSpentUsd: () => Effect.succeed(0),

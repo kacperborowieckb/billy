@@ -6,11 +6,17 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { insertFireKeys } from "./trigger-drafts.ts";
 import { decodeMatches } from "./trigger-matches.ts";
-import { decodeTriggerRead, encodeTriggerRead } from "./trigger-read.ts";
+import {
+  decodeTriggerRead,
+  encodeTriggerRead,
+  isPageWatchRead,
+  serviceReadOf,
+} from "./trigger-read.ts";
 import type { TriggerRead } from "./trigger-read.ts";
 import { triggerNotices, triggers, triggerVersions } from "./trigger-schema.ts";
 import { decodeTriggerSources, watchedColumnsOf } from "./trigger-sources.ts";
 import {
+  pageWatchPauseAfterHours,
   recordRetrySeconds,
   triggerDays,
   uncheckedNoticeAfterHours,
@@ -43,6 +49,18 @@ const noFailure = {
   failingSince: null,
   toldUnchecked: false,
 } as const;
+
+const gaveUpOnPage = (
+  read: TriggerRead | undefined,
+  failingSince: string,
+  now: DateTime.Utc
+) =>
+  read !== undefined &&
+  isPageWatchRead(read) &&
+  failingSince <=
+    DateTime.formatIso(
+      DateTime.subtract(now, { hours: pageWatchPauseAfterHours })
+    );
 
 const inStates = (triggerId: string, states: readonly TriggerState[]) =>
   and(eq(triggers.triggerId, triggerId), inArray(triggers.state, [...states]));
@@ -106,6 +124,23 @@ export const makeTriggerLifecycle = (database: Database) => {
       )
     );
 
+  const pauseForFailure = Effect.fnUntraced(function* pauseForFailure(
+    triggerId: string,
+    reason: TriggerPauseReason,
+    checkCount: number
+  ) {
+    yield* database
+      .update(triggers)
+      .set({ ...noFailure, state: "paused", pausedFor: reason })
+      .where(eq(triggers.triggerId, triggerId));
+    yield* dropNotices(triggerId);
+    yield* addNotice(
+      `trigger-failed:${triggerId}:${checkCount}`,
+      triggerId,
+      reason
+    );
+  });
+
   const settlePermanentFailure = (
     { triggerId, version }: CheckedVersion,
     reason: TriggerPauseReason,
@@ -117,16 +152,7 @@ export const makeTriggerLifecycle = (database: Database) => {
         if (current?.state !== "active" || current.version !== version) {
           return;
         }
-        yield* database
-          .update(triggers)
-          .set({ ...noFailure, state: "paused", pausedFor: reason })
-          .where(eq(triggers.triggerId, triggerId));
-        yield* dropNotices(triggerId);
-        yield* addNotice(
-          `trigger-failed:${triggerId}:${checkCount}`,
-          triggerId,
-          reason
-        );
+        yield* pauseForFailure(triggerId, reason, checkCount);
       })
     );
 
@@ -142,6 +168,10 @@ export const makeTriggerLifecycle = (database: Database) => {
         }
         const now = yield* DateTime.now;
         const failingSince = current.failingSince ?? DateTime.formatIso(now);
+        if (gaveUpOnPage(read, failingSince, now)) {
+          yield* pauseForFailure(triggerId, "broken_check", checkCount);
+          return;
+        }
         const dayAgo = DateTime.formatIso(
           DateTime.subtract(now, { hours: uncheckedNoticeAfterHours })
         );
@@ -196,12 +226,16 @@ export const makeTriggerLifecycle = (database: Database) => {
     if (stored === undefined || stored.read === null) {
       return;
     }
-    const { signInId: _, ...read } = decodeTriggerRead(stored.read);
+    const read = serviceReadOf(decodeTriggerRead(stored.read));
+    if (read === undefined) {
+      return;
+    }
+    const { signInId: _, ...approved } = read;
     yield* database
       .update(triggerVersions)
       .set({
         read: encodeTriggerRead(
-          signInId === undefined ? read : { ...read, signInId }
+          signInId === undefined ? approved : { ...approved, signInId }
         ),
       })
       .where(versionOf(triggerId, version));

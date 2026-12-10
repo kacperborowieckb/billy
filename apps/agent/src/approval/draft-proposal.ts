@@ -213,6 +213,7 @@ const checkedActionOf = Effect.fnUntraced(function* checkedActionOf(
     input,
     trustLevel: drafting.trustLevel,
     sourceConnections: drafting.sourceConnections,
+    isFoundUrl: drafting.isFoundUrl,
   }).pipe(Effect.mapError(({ reason }) => refusedWith(notMade(reason))));
   return {
     storesOutsideInstruction: holdsTextOutsideOwnerWords(

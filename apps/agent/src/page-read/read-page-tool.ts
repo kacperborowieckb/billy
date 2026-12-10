@@ -2,7 +2,6 @@ import { Effect, Option, Schema } from "effect";
 
 import { resultSources } from "../approval/result-sources.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import type { JournalRecord } from "../journal/journal-record.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
@@ -10,12 +9,17 @@ import { unmarkUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changingNothing } from "../receipt/tool-change.ts";
-import type { PageReadFailed } from "./page-read-failed.ts";
 import { pageDestinationOf, readPageToolName } from "./page-read-names.ts";
+import {
+  browserCostUsdOf,
+  browserMillisOf,
+  journalPageRead,
+  readPageOutcome,
+} from "./page-read-outcome.ts";
 import { pageReadSummaryOf } from "./page-read-summary.ts";
-import type { PageReader, ReadPage } from "./page-reader.ts";
+import type { PageReader } from "./page-reader.ts";
 import { PageUrl, pageHostOf } from "./page-url.ts";
-import { isEmptyPage, readPageOutputOf } from "./read-page-output.ts";
+import { readPageOutputOf } from "./read-page-output.ts";
 import type { ReadPageOutput } from "./read-page-output.ts";
 
 export const pageReadFailedMessage =
@@ -67,19 +71,6 @@ export interface ReadPageToolServices extends Omit<
   >;
 }
 
-type PageReadRecord = Extract<JournalRecord, { readonly _tag: "PageRead" }>;
-
-const journalRead = (journal: Journal["Service"], read: PageReadRecord) =>
-  journal
-    .append(read)
-    .pipe(
-      Effect.catchCause((cause) =>
-        Effect.logError("The page read was not journaled", cause)
-      )
-    );
-
-const millisPerHour = 3_600_000;
-
 const pageReadFailed = new ToolFailed({ message: pageReadFailedMessage });
 
 export type UrlNotFound = "AskOwner" | "Deny";
@@ -114,62 +105,27 @@ export const readPageTool = (
       approvalSummary: ({ url }) => pageReadSummaryOf(url),
       hasExternalEffect: true as const,
       failureMessage: pageReadFailedMessage,
-      work: ({ url }) => {
-        const host = pageHostOf(url);
-        const recordReadCost = (browserMillis: number | undefined) =>
-          browserMillis === undefined
-            ? Effect.void
-            : recordToolCost({
-                task: "page_read",
-                eventId,
-                costUsd:
-                  (browserMillis / millisPerHour) *
-                  behavior.browserRunHourCostUsd,
-              });
-        const journalOutcome = (
-          outcome: Pick<PageReadRecord, "status" | "reason" | "characterCount">
-        ) =>
-          journalRead(journal, {
-            _tag: "PageRead",
-            eventId,
-            host,
-            ...outcome,
-          });
-        const settledPage = (page: ReadPage) =>
-          isEmptyPage(page)
-            ? journalOutcome({ status: "empty", characterCount: 0 }).pipe(
-                Effect.andThen(Effect.fail(pageReadFailed))
-              )
-            : journalOutcome({
-                status: "ok",
-                characterCount: page.markdown.length,
-              }).pipe(
-                Effect.as(
-                  readPageOutputOf(page, behavior.pageReadMaxCharacters)
+      work: ({ url }) =>
+        readPageOutcome(pageReader, behavior, url).pipe(
+          Effect.tap((outcome) =>
+            browserMillisOf(outcome) === undefined
+              ? Effect.void
+              : recordToolCost({
+                  task: "page_read",
+                  eventId,
+                  costUsd: browserCostUsdOf(outcome, behavior),
+                })
+          ),
+          Effect.tap((outcome) =>
+            journalPageRead(journal, { eventId, url }, outcome)
+          ),
+          Effect.flatMap((outcome) =>
+            outcome._tag === "Read"
+              ? Effect.succeed(
+                  readPageOutputOf(outcome.page, behavior.pageReadMaxCharacters)
                 )
-              );
-        const failedRead = ({ reason, browserMillis }: PageReadFailed) =>
-          recordReadCost(browserMillis).pipe(
-            Effect.andThen(
-              journalOutcome({ status: "failed", reason, characterCount: 0 })
-            ),
-            Effect.andThen(Effect.fail(pageReadFailed))
-          );
-        return pageReader
-          .read({
-            url,
-            timeoutMillis: behavior.pageReadTimeoutMillis,
-            navigationTimeoutMillis: behavior.pageNavigationTimeoutMillis,
-          })
-          .pipe(
-            Effect.matchEffect({
-              onFailure: failedRead,
-              onSuccess: (page) =>
-                recordReadCost(page.browserMillis).pipe(
-                  Effect.andThen(settledPage(page))
-                ),
-            })
-          );
-      },
+              : Effect.fail(pageReadFailed)
+          )
+        ),
     }
   );

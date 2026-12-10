@@ -15,6 +15,7 @@ export const remoteUsageLedger = (
     record: (_source, modelId, usage) =>
       Effect.promise(() => Promise.resolve(record(modelId, usage))),
     recordToolCost: () => notOutsideTheAgent,
+    addToolCost: () => notOutsideTheAgent,
     read: notOutsideTheAgent,
     tokensSpent: () => notOutsideTheAgent,
     costSpentUsd: () => notOutsideTheAgent,

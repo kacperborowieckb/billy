@@ -9,7 +9,7 @@ import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import type { CheckFailureKind } from "./trigger-failure.ts";
 import { maxTriggerReadCharacters } from "./trigger-values.ts";
 
-export const TriggerReadSchema = Schema.Struct({
+const ServiceReadSchema = Schema.Struct({
   connection: Schema.String,
   tool: Schema.String,
   arguments: Schema.Record(Schema.String, Schema.Json),
@@ -17,7 +17,27 @@ export const TriggerReadSchema = Schema.Struct({
   signInId: Schema.optionalKey(Schema.String),
 });
 
+export type ServiceRead = typeof ServiceReadSchema.Type;
+
+const PageWatchReadSchema = Schema.Struct({
+  kind: Schema.Literal("page"),
+  url: Schema.String,
+});
+
+export type PageWatchRead = typeof PageWatchReadSchema.Type;
+
+export const TriggerReadSchema = Schema.Union([
+  PageWatchReadSchema,
+  ServiceReadSchema,
+]);
+
 export type TriggerRead = typeof TriggerReadSchema.Type;
+
+export const isPageWatchRead = (read: TriggerRead): read is PageWatchRead =>
+  "kind" in read;
+
+export const serviceReadOf = (read: TriggerRead | undefined) =>
+  read === undefined || isPageWatchRead(read) ? undefined : read;
 
 const ReadJsonSchema = Schema.fromJsonString(TriggerReadSchema);
 
@@ -53,12 +73,12 @@ const decodeJsonText = Schema.decodeUnknownOption(
 
 export const isSignedInAsApproved = (
   { signIns }: Pick<McpToolServices, "signIns">,
-  { connection, signInId }: TriggerRead
+  { connection, signInId }: ServiceRead
 ) => signIns.get(connection) === signInId;
 
 const blockedBeforeSending = (
   services: ServiceReadServices,
-  read: TriggerRead
+  read: ServiceRead
 ): CheckFailureKind | undefined => {
   const { connection, tool, arguments: args } = read;
   const call = { connection, tool, arguments: args };
@@ -80,7 +100,7 @@ const blockedBeforeSending = (
 
 export const runTriggerRead = Effect.fnUntraced(function* runTriggerRead(
   services: ServiceReadServices,
-  read: TriggerRead
+  read: ServiceRead
 ) {
   const blocked = blockedBeforeSending(services, read);
   if (blocked !== undefined) {

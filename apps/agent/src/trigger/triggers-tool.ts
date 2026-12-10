@@ -5,9 +5,7 @@ import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import type { CallClass } from "../approval/call-class.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
-import { chosenMcpCallOf } from "../mcp/mcp-call-connection.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
-import { callRefusalOf } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import type { Burst } from "../personal-agent/burst.ts";
@@ -15,16 +13,20 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
+import { ensurePageWatchRoom } from "./page-watch-limit.ts";
 import { watchCardOf, watchedServiceOf } from "./trigger-card.ts";
+import { isPageWatchRead, serviceReadOf } from "./trigger-read.ts";
 import { TriggerSourcesSchema } from "./trigger-sources.ts";
 import { endDayText, triggerSummaryOf } from "./trigger-text.ts";
 import {
+  maxActivePageWatches,
   maxTriggerLabelCharacters,
   maxTriggerWhenCharacters,
   triggerDays,
   triggerToolName,
 } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
+import { watchDestinationsOf } from "./watch-destinations.ts";
 import {
   controlNeedsOwnerWordsMessage,
   ownWordsOrFail,
@@ -67,6 +69,8 @@ const ReadInputSchema = Schema.Struct({
   arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
 });
 
+const PageInputSchema = Schema.Struct({ url: Schema.String });
+
 const TriggersInput = Schema.Struct({
   op: Schema.Literals(operations),
   watchId: Schema.optionalKey(Schema.String),
@@ -74,6 +78,7 @@ const TriggersInput = Schema.Struct({
   when: Schema.optionalKey(boundedText(maxTriggerWhenCharacters)),
   sources: Schema.optionalKey(TriggerSourcesSchema),
   read: Schema.optionalKey(ReadInputSchema),
+  page: Schema.optionalKey(PageInputSchema),
   script: Schema.optionalKey(boundedText(maxScriptCharacters)),
   endDay: Schema.optionalKey(PeriodSchema),
   includeStopped: Schema.optionalKey(Schema.Boolean),
@@ -122,14 +127,18 @@ const watchOf = Effect.fnUntraced(function* watchOf(
 });
 
 const resumeTargetOf = Effect.fnUntraced(function* resumeTargetOf(
-  { mcp }: TriggerToolServices,
+  services: TriggerToolServices,
   { eventId }: WatchTurn,
   trigger: StoredTrigger
 ) {
+  const { mcp } = services;
   if ((yield* liveStateOf(trigger)) === "active") {
     return yield* new ToolFailed({ message: alreadyRunningWatchMessage });
   }
-  const connection = trigger.read?.connection;
+  if (trigger.read !== undefined && isPageWatchRead(trigger.read)) {
+    yield* ensurePageWatchRoom(services.triggers, trigger.triggerId);
+  }
+  const connection = serviceReadOf(trigger.read)?.connection;
   if (connection !== undefined && mcp.states.get(connection) !== "ready") {
     yield* mcp.requestConnect(eventId, connection).pipe(Effect.orDie);
     return yield* new ToolFailed({
@@ -347,20 +356,6 @@ const targetStateOf = (target: Target) =>
       }
     : undefined;
 
-const readDestinationsOf = (
-  { mcp }: TriggerToolServices,
-  { op, read }: TriggersCall
-): readonly string[] => {
-  if ((op !== "set_up" && op !== "change") || read === undefined) {
-    return [];
-  }
-  const chosen = chosenMcpCallOf(mcp, read);
-  return chosen._tag === "Success" &&
-    callRefusalOf(mcp, chosen.success) === undefined
-    ? [chosen.success.connection]
-    : [];
-};
-
 export const triggersTool = (
   services: TriggerToolServices,
   burst: Option.Option<Burst>,
@@ -371,20 +366,22 @@ export const triggersTool = (
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: triggerToolName,
-      description: `Watch the Owner's own records or a connected service and tell them when something happens, such as "tell me when a new invoice PDF arrives" or "tell me when a meeting with Ana appears in my calendar". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
-- set_up {label, when, script, exactly one of sources or read, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
+      description: `Watch the Owner's own records, a connected service, or a web page and tell them when something happens, such as "tell me when a new invoice PDF arrives", "tell me when a meeting with Ana appears in my calendar", or "tell me when the price on this page drops under 800 PLN". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
+- set_up {label, when, script, exactly one of sources, read, or page, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
 - sources: the Owner's records that the check reads: trackerIds, notes: true, fileExtracts: true.
 - read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each check until the watch ends, so the arguments must stay right for ${triggerDays} days: no time window that ends sooner. Call the same tool once with ${callMcpToolToolName} first to learn the shape of its result.
-- script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
+- page {url}: one web page that code reads about every hour, with no model, until the watch ends. Give the URL exactly as the Owner wrote it or as a search_web or read_page result gave it. Read the page once with read_page first to learn its text. At most ${maxActivePageWatches} page watches run at once.
+- script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. For page, api.readResult is { text, data: null }: text is the page as Markdown; throw an Error when you cannot find the value on the page (for example no price), so that a changed or blocked page never tells the Owner anything. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
 - list {includeStopped?}: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop. includeStopped: true also gives the stopped ones, only to forget them.
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
 - resume {watchId}: a paused or ended watch runs again. A watch that code paused shows pausedBecause. After a new connection of its service, resume it. When its check stopped working, use change with a new script, and give read again for a service.
-- change {watchId, label?, when?, sources?, read?, script?, endDay?}: give only what changes. Change the script when the condition changes.
+- change {watchId, label?, when?, sources?, read?, page?, script?, endDay?}: give only what changes. Change the script when the condition changes.
 - set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
       inputSchema: TriggersInput,
       callClass: "Read",
       callClassOfInput: callClassOfOperation,
-      outsideDestinationsOf: (input) => readDestinationsOf(services, input),
+      outsideDestinationsOf: (input) =>
+        watchDestinationsOf(services.mcp, input),
       decidingValues: () => Effect.succeed([]),
       change: ({ op }) => {
         if (op === "list") {

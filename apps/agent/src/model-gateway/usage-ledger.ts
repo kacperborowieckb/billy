@@ -138,6 +138,27 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       });
     });
 
+    const addToolCost = Effect.fnUntraced(function* addToolCost(
+      cost: ToolCost & { readonly eventId: string }
+    ) {
+      const added = yield* database
+        .update(modelUsage)
+        .set({
+          costUsd: sql`coalesce(${modelUsage.costUsd}, 0) + ${cost.costUsd}`,
+        })
+        .where(
+          and(
+            eq(modelUsage.ownerId, ownerId),
+            eq(modelUsage.task, cost.task),
+            eq(modelUsage.eventId, cost.eventId)
+          )
+        )
+        .returning({ sequence: modelUsage.sequence });
+      if (added.length === 0) {
+        yield* recordToolCost(cost);
+      }
+    });
+
     const tokensSpent = (task: ModelTask, since: DateTime.Utc) =>
       database
         .select({
@@ -248,6 +269,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
     return {
       record,
       recordToolCost,
+      addToolCost,
       read,
       tokensSpent,
       costSpentUsd,

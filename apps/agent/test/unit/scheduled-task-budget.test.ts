@@ -46,6 +46,7 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentCost[]) => {
     Layer.succeed(UsageLedger, {
       record: () => Effect.die("not used"),
       recordToolCost: () => Effect.die("not used"),
+      addToolCost: () => Effect.die("not used"),
       read: Effect.succeed([]),
       stepsAfterEvent: () => Effect.die("not used"),
       tokensSpent: () => Effect.die("not used"),

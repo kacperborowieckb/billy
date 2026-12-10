@@ -80,6 +80,7 @@ export interface ApprovalDrafting {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly isFoundUrl: (url: string) => boolean;
   readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
   readonly expiryMillis: number;
@@ -118,6 +119,7 @@ export interface CheckableCall {
   readonly input: unknown;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly isFoundUrl: (url: string) => boolean;
 }
 
 export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
@@ -126,6 +128,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   input,
   trustLevel,
   sourceConnections,
+  isFoundUrl,
 }: CheckableCall) {
   const redactor = yield* Redactor;
   if (holdsOperatorSecret(redactor, input)) {
@@ -144,6 +147,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   }
   const access = {
     trustLevel,
+    isFoundUrl,
     mayReachDestinations: !sendsOutsideTextElsewhere({
       tool,
       input,
@@ -223,6 +227,7 @@ export const draftCallApproval = Effect.fnUntraced(
       turnEventId,
       trustLevel,
       sourceConnections,
+      isFoundUrl,
       expiryMillis,
       origin,
     }: ApprovalDrafting,
@@ -236,6 +241,7 @@ export const draftCallApproval = Effect.fnUntraced(
       input: call.input,
       trustLevel,
       sourceConnections,
+      isFoundUrl,
     });
     const grant = yield* offeredGrantOf(tool, call.input, origin);
     const draft = yield* pendingApprovals.draft({

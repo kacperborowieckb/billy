@@ -14,6 +14,7 @@ export type CheckFailureKind =
   | "not_a_read"
   | "account_changed"
   | "service_error"
+  | "page_unread"
   | "result_too_large"
   | "unknown_tracker"
   | "too_many_rows"
@@ -41,10 +42,21 @@ const pauseReasons: Readonly<
   timed_out: "temporary",
   failed: "temporary",
   service_error: "temporary",
+  page_unread: "temporary",
   check_died: "temporary",
 };
 
-export const pauseReasonOf = (kind: CheckFailureKind) => {
-  const reason = pauseReasons[kind];
+const fixesItselfOnAPage: ReadonlySet<CheckFailureKind> = new Set([
+  "script_threw",
+]);
+
+export const pauseReasonOf = (
+  kind: CheckFailureKind,
+  { readsAPage }: { readonly readsAPage: boolean }
+) => {
+  const reason =
+    readsAPage && fixesItselfOnAPage.has(kind)
+      ? "temporary"
+      : pauseReasons[kind];
   return reason === "temporary" ? undefined : reason;
 };
