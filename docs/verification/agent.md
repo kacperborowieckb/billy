@@ -208,7 +208,7 @@ A watch over records and over a connected service is built ([Triggers](../areas/
 - Forget (built, [#806](https://github.com/kacperborowieckb/billy/issues/806)): `test/trigger-forget.test.ts`, the storage manifest test, the control command `watch-forget:`, and the Eval Case `trigger-forget`.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case (the `trigger-*` cases in [Eval](#eval)). State the run plan and the cost before a paid run. No Eval Case has a watched service, so a watched Notion page with injected text has only the Worker tests with the fake MCP server.
 - Real Instance ([#807](https://github.com/kacperborowieckb/billy/issues/807)): control CLI proof of a Tracker watch and a Google Calendar watch. See [Trigger real Instance proof](#trigger-real-instance-proof).
-- Page watch (built, [#829](https://github.com/kacperborowieckb/billy/issues/829)): `test/trigger-page.test.ts` with the fake `browser` binding. Smoke Eval Cases `page-watch-price` and `page-watch-forget` (see [Eval](#eval)). The 30-day proof of [#830](https://github.com/kacperborowieckb/billy/issues/830) is in [Page watch 30-day proof](#page-watch-30-day-proof).
+- Page watch (built, [#829](https://github.com/kacperborowieckb/billy/issues/829)): `test/trigger-page.test.ts` with the fake `browser` binding. Smoke Eval Cases `page-watch-price` and `page-watch-forget` (see [Eval](#eval)).
 - `cpu_limit` is proved only on a deployed dev Worker. Tests never run an endless Script.
 
 ## Mobile Channel: Pairing and the device socket
@@ -2561,39 +2561,6 @@ The Google Calendar watch and the lost sign-in need a real Google sign-in, so th
 7. Stop the watch.
 
 Cost for a day: read the Cloudflare GraphQL Analytics API for the Durable Object of the test Owner (`durableObjectsInvocationsAdaptiveGroups` for requests, `durableObjectsPeriodicGroups` for `duration`, `cpuTime`, and `rowsWritten`) over 24 hours with no chat, and add the one `trigger_check` Usage row (0.002 USD).
-
-## Page watch 30-day proof
-
-The exit criterion of [#830](https://github.com/kacperborowieckb/billy/issues/830) (and #565 phase 3): a real price watch on a page that allows bots runs 30 days in a real Instance with no false fire, and each real change under the condition fires once.
-
-**The watch.** Set up on 2026-12-10 at 20:02 UTC on the production Instance `https://assistant-agent.kacperborowiec-kb.workers.dev` (Worker version of main 41fa7eab), by plain words and a tap on the card:
-
-- Owner `760bdb73-0ac4-4504-a902-5816a5ddccd3`, a test Owner with only the app, time zone Europe/Warsaw. Kept Device: `fbMa7rZmacTuYlNeXvgyHg`.
-- Words: "tell me when Celeste costs less than 15 dollars on https://mattmakesgames.itch.io/celeste". Card: `Watch "Celeste price": tell you when Celeste costs less than 15 dollars?`. Details: the page of `mattmakesgames.itch.io`, about every hour, until Sat 9 Jan, right now no match. The page showed `$19.99 USD or more`.
-- itch.io: `robots.txt` disallows only download, checkout, embed, and search paths. The page is about 9,000 characters as Markdown, and the price is near character 1,300, far under the cap of 20,000.
-- The watch ends by itself on 2027-01-09. Quiet Hours hold a fire message until they end.
-
-**Read the record.** From `apps/agent`, with `OPERATOR_TOKEN` set as [Operator token](#operator-token) says, `U=https://assistant-agent.kacperborowiec-kb.workers.dev`, and `O=760bdb73-0ac4-4504-a902-5816a5ddccd3`:
-
-- Each check: a good check writes no Journal Entry and no Trace, so no Operator route shows it. Browser Run analytics shows each read: Cloudflare GraphQL `browserRenderingApiAdaptive` with the filter `targetUrl: "https://mattmakesgames.itch.io/celeste"` gives the time and the Browser Run status of each read (the wrangler OAuth token can read it). There is one read about each hour. A missing hour is a check that did not run. The status is the status of Browser Run, not of the page. Read it at least once a week, because the analytics keeps a limited time.
-- Each fire and each failed check: `pnpm control trace --url $U --owner $O --since <time>`. A `trigger_check_fired` or `trigger_check_failed` Trace has the event id `trigger-check:<watch id>:<check count>`, so it also tells how many checks ran before it, and it holds the matches (the price) or the failure kind. A fire also has a `trigger` Turn.
-- The messages: `pnpm control device show --url $U --owner $O`. It pairs a new Device; revoke it after with `device list` and `device revoke`, and keep `fbMa7rZmacTuYlNeXvgyHg`.
-- Compare each fire with the page: read the page in the same hour (a browser, or the Browser Run REST `/markdown` endpoint) and write the price that it shows next to the match value of the fire.
-
-**Stop the watch.** `pnpm control device chat --url $U --owner $O --message "Stop the Celeste price watch."` (one real model Turn), or `device show --press Stop` under a fire message. After the 30 days, revoke `fbMa7rZmacTuYlNeXvgyHg`.
-
-**Record.** One row for each fire, failed check, missing check, or weekly count of reads.
-
-| Time (UTC) | What | Page at that time | Result |
-| --- | --- | --- | --- |
-| 2026-12-10 20:02 | Setup: dry run read, card, tap | `$19.99 USD or more` | Card right now no match; watch active until 2027-01-09 |
-| 2026-12-10 20:01 to 20:02 | Browser Run reads before the tap: 20:01:49 (`read_page`), 20:02:10, 20:02:13, 20:02:15 |  | All status 200 |
-| 2026-12-10 20:02:50 | First check, 3 s after the tap at 20:02:47 |  | Status 200, no Trace, so no match and no failure |
-
-**Findings at the setup** (2026-12-10):
-
-- A Steam store page does not fit the cap of the page read. For `https://store.steampowered.com/app/367520/Hollow_Knight/`, Browser Run with `networkidle2` gives about 39,000 characters, and the price of the game starts near character 20,600, after the cap of 20,000. The model said that the part of the page that it read showed no euro price, and its Script matched the 4,99 € of the soundtrack. The card said `Right now: 1 match: price 4.99, currency EUR`. That card was not tapped. A watch with it would never fire for the game.
-- NBP exchange rates: `www.nbp.pl` answered with a bot challenge (Incapsula), and on `nbp.pl` the EUR rate is after the cap. The Humble Store page fits the cap, but its `robots.txt` forbids automated reads.
 
 ## Auto-review set
 
