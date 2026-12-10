@@ -597,7 +597,7 @@ After a change to a table schema, run `pnpm --filter @repo/agent migrations:gene
 
 A table rebuild drops the triggers of the table, and Drizzle Kit does not create them again. Create them again in the migration. `test/agent-storage.test.ts` fails when a Personal Agent trigger that a migration creates is not there after all migrations. When a migration removes a trigger permanently, add its name to `triggersRemovedPermanently` in that test.
 
-A table rebuild also deletes each row that references the table with `ON DELETE CASCADE`. `PRAGMA foreign_keys=OFF` has no effect inside the migration transaction. Copy the child rows aside before `DROP TABLE` and insert them again, as `20261210100831_triggers` does. `test/migration-child-rows.test.ts` puts a row in each cascade child before each Personal Agent migration and fails when a child table that stays has no row after it.
+A table rebuild also deletes each row that references the table with `ON DELETE CASCADE`. `PRAGMA foreign_keys=OFF` has no effect inside the migration transaction. Copy the child rows aside before `DROP TABLE` and insert them again, as `20261210100831_triggers` does. `test/agent-storage.test.ts` puts a row in each cascade child before each Personal Agent migration and fails when a child table that stays has no row after it.
 
 After a `git rebase` over a merged Personal Agent migration, run `pnpm --filter @repo/agent migrations:rebase`. Do not delete your migration folders and generate again.
 
