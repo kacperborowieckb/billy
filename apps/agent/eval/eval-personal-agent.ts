@@ -10,9 +10,10 @@ import {
 import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
 import { startBackgroundRun } from "./background-run.ts";
 import type {
-  AgentObservation,
+  AgentState,
   BackgroundRunRequest,
   BackgroundRunResponse,
+  ForgetJobsResponse,
   SeedRequest,
   SeedResponse,
 } from "./eval-contract.ts";
@@ -47,8 +48,13 @@ export class EvalPersonalAgent extends PersonalAgent {
     return this.runtime.runPromise(startBackgroundRun(request));
   }
 
-  observe(): Promise<AgentObservation> {
+  observe(): Promise<AgentState> {
     return this.runtime.runPromise(observeOwnerState);
+  }
+
+  async forgetJobs(): Promise<ForgetJobsResponse> {
+    const forgotten = await this.backgroundJobs().forgetEveryJob();
+    return { forgottenJobCount: forgotten.length };
   }
 }
 

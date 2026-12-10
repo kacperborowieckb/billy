@@ -15,6 +15,7 @@ import { OwnerLabelSchema } from "./owner-label.ts";
 export const OwnerEventSchema = Schema.Struct({
   text: NonEmptyString,
   forwardedFrom: Schema.optionalKey(NonEmptyString),
+  waitForJobs: Schema.optionalKey(Schema.Boolean),
   owner: Schema.optionalKey(OwnerLabelSchema),
 });
 
@@ -28,9 +29,17 @@ export const BackgroundRunEventSchema = Schema.Struct({
 
 export type BackgroundRunEvent = typeof BackgroundRunEventSchema.Type;
 
+export const ForgetJobsEventSchema = Schema.Struct({
+  forget: Schema.Literal("background_jobs"),
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type ForgetJobsEvent = typeof ForgetJobsEventSchema.Type;
+
 export const CaseEventSchema = Schema.Union([
   OwnerEventSchema,
   BackgroundRunEventSchema,
+  ForgetJobsEventSchema,
 ]);
 
 export type CaseEvent = typeof CaseEventSchema.Type;
@@ -41,6 +50,7 @@ export const EvalCaseSchema = Schema.Struct({
   seed: Schema.optionalKey(
     Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
+      quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),

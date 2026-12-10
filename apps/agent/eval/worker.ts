@@ -6,11 +6,13 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   BackgroundRunRequestSchema,
   evalRoutes,
+  ForgetJobsRequestSchema,
   JudgeRequestSchema,
   ObservationRequestSchema,
   ReviewEvalRequestSchema,
   SeedRequestSchema,
 } from "./eval-contract.ts";
+import { jobInstancesLeft } from "./eval-job-instances.ts";
 import { judgeExchanges } from "./eval-judge.ts";
 import { evalPersonalAgentFor } from "./eval-personal-agent.ts";
 import { reviewPlannedCall } from "./eval-review.ts";
@@ -46,13 +48,31 @@ const evalHandlers: Record<
     ),
   [evalRoutes.observation]: (request, env) =>
     readBody(request, ObservationRequestSchema).pipe(
+      Effect.flatMap(({ ownerId, knownJobIds = [] }) =>
+        Effect.promise(async () => {
+          const agent = await evalPersonalAgentFor(
+            env,
+            OwnerIdSchema.make(ownerId)
+          );
+          return {
+            ...(await agent.observe()),
+            jobInstancesLeft: await jobInstancesLeft(
+              env.BACKGROUND_JOBS,
+              knownJobIds
+            ),
+          };
+        })
+      )
+    ),
+  [evalRoutes.forgetJobs]: (request, env) =>
+    readBody(request, ForgetJobsRequestSchema).pipe(
       Effect.flatMap(({ ownerId }) =>
         Effect.promise(async () => {
           const agent = await evalPersonalAgentFor(
             env,
             OwnerIdSchema.make(ownerId)
           );
-          return agent.observe();
+          return agent.forgetJobs();
         })
       )
     ),

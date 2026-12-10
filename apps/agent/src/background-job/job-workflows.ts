@@ -15,7 +15,7 @@ export type JobWorkflowBinding = Pick<
 
 export const ownerAnsweredEventType = "owner-answered";
 
-const isMissingInstance = (cause: unknown) =>
+export const isMissingInstance = (cause: unknown) =>
   /not[ _.-]?found/iu.test(String(cause));
 
 const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {

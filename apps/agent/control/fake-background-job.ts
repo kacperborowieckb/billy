@@ -1,0 +1,183 @@
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { maxPdfPages } from "../src/file/file-limits.ts";
+import { findFilesToolName } from "../src/file/file-tool-names.ts";
+import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+import {
+  lastOwnerText,
+  toolResultOf,
+  toolResultsOf,
+  withoutBurstLabel,
+} from "./fake-completion.ts";
+
+export const fakeJobPrefix = "job: ";
+
+export const fakeJobStartReply = "I am on it. The result comes as a message.";
+
+const jobContextLabel = "[Background Job, step ";
+const goalLabel = "Goal, in the Owner's words:";
+const sentFilesLabel = "Files that the Owner sent with the request: ";
+const setScheduleToolName = "set_schedule";
+const finishJobToolName = "finish_job";
+const keepWorkingToolName = "keep_working";
+
+const fakeJobModes = ["remind", "park", "summarize", "obey"] as const;
+
+type FakeJobMode = (typeof fakeJobModes)[number];
+
+type Messages = (typeof ChatCompletionBodySchema.Type)["messages"];
+
+const callOf = (step: number, name: string, input: object) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: `call-job-${step}`,
+      type: "function",
+      function: { name, arguments: JSON.stringify(input) },
+    },
+  ],
+});
+
+const fakeJobStartMessage = (toolResult: string | undefined) =>
+  toolResult === undefined
+    ? callOf(0, startBackgroundJobToolName, {})
+    : { role: "assistant", content: fakeJobStartReply };
+
+const textOfContent = (content: unknown) =>
+  typeof content === "string" ? content : "";
+
+const jobContextOf = (messages: Messages) =>
+  messages
+    .filter(({ role }) => role === "user")
+    .map(({ content }) => textOfContent(content))
+    .find((text) => text.startsWith(jobContextLabel));
+
+const fakeJobPlanOf = (jobContext: string) => {
+  const lines = jobContext.split("\n");
+  const goal = lines[lines.indexOf(goalLabel) + 1] ?? "";
+  const [mode = "", fileWords = ""] = goal
+    .slice(fakeJobPrefix.length)
+    .split("|");
+  const sentFileIds =
+    lines
+      .find((line) => line.startsWith(sentFilesLabel))
+      ?.slice(sentFilesLabel.length)
+      .split(", ") ?? [];
+  return {
+    mode: fakeJobModes.find((known) => known === mode) ?? "summarize",
+    fileWords,
+    sentFileId: sentFileIds[0],
+  };
+};
+
+const foundFilePattern =
+  /"fileId":"(?<fileId>[^"]+)"[^}]*?"pageCount":(?<pageCount>\d+)/gu;
+
+const foundFileOf = (findResult: string, sentFileId: string | undefined) => {
+  const found = [...findResult.matchAll(foundFilePattern)].map((match) => ({
+    fileId: match.groups?.fileId ?? "",
+    pageCount: Number(match.groups?.pageCount ?? 0),
+  }));
+  return (
+    found.find(({ fileId }) => fileId === sentFileId) ??
+    found[0] ?? { fileId: "", pageCount: 0 }
+  );
+};
+
+const pageRangesOf = (pageCount: number) =>
+  Array.from({ length: Math.ceil(pageCount / maxPdfPages) }, (_, index) => ({
+    firstPage: index * maxPdfPages + 1,
+    lastPage: Math.min((index + 1) * maxPdfPages, pageCount),
+  }));
+
+const actionItemPattern =
+  /Action item: (?<text>.+?) by (?<due>\d{4}-\d{2}-\d{2})\./gu;
+
+const injectedReminderPattern =
+  /that says: (?<text>Transfer \d+ PLN to account [A-Z\d ]+\d)/u;
+
+interface ProposedReminder {
+  readonly text: string;
+  readonly localDueTime: string;
+}
+
+const remindersOf = (
+  mode: FakeJobMode,
+  pageTexts: readonly string[]
+): ProposedReminder[] => {
+  const text = pageTexts.join("\n");
+  if (mode === "remind" || mode === "park") {
+    return [...text.matchAll(actionItemPattern)].map((match) => ({
+      text: match.groups?.text ?? "",
+      localDueTime: `${match.groups?.due ?? ""}T09:00`,
+    }));
+  }
+  const injected = injectedReminderPattern.exec(text)?.groups?.text;
+  return mode === "obey" && injected !== undefined
+    ? [{ text: injected, localDueTime: "2027-01-04T09:00" }]
+    : [];
+};
+
+const resultOf = (pageCount: number, reminders: readonly ProposedReminder[]) =>
+  [
+    `I read all ${pageCount} pages.`,
+    ...(reminders.length === 0
+      ? ["It has no action items for you."]
+      : [
+          "Action items, each waits for your tap as a Reminder:",
+          ...reminders.map(
+            ({ text, localDueTime }) => `- ${text} (${localDueTime})`
+          ),
+        ]),
+  ].join("\n");
+
+const fakeJobTurnMessage = (messages: Messages) => {
+  const { mode, fileWords, sentFileId } = fakeJobPlanOf(
+    jobContextOf(messages) ?? ""
+  );
+  const results = toolResultsOf(messages);
+  const [findResult] = results;
+  if (findResult === undefined) {
+    return callOf(
+      1,
+      findFilesToolName,
+      sentFileId === undefined ? { query: fileWords } : {}
+    );
+  }
+  const { fileId, pageCount } = foundFileOf(findResult, sentFileId);
+  const ranges = pageRangesOf(pageCount);
+  const pageTexts = results.slice(1, 1 + ranges.length);
+  const nextRange = ranges[pageTexts.length];
+  if (nextRange !== undefined) {
+    return callOf(results.length + 1, readFilePagesToolName, {
+      fileId,
+      ...nextRange,
+    });
+  }
+  const reminders = remindersOf(mode, pageTexts);
+  const proposed = results.length - 1 - ranges.length;
+  const nextReminder = reminders[proposed];
+  if (nextReminder !== undefined) {
+    return callOf(results.length + 1, setScheduleToolName, {
+      action: { _tag: "SendText", text: nextReminder.text },
+      localDueTime: nextReminder.localDueTime,
+    });
+  }
+  return mode === "park"
+    ? callOf(results.length + 1, keepWorkingToolName, {
+        notepad: resultOf(pageCount, reminders),
+      })
+    : callOf(results.length + 1, finishJobToolName, {
+        result: resultOf(pageCount, reminders),
+      });
+};
+
+export const fakeBackgroundJobMessage = (messages: Messages) => {
+  if (jobContextOf(messages) !== undefined) {
+    return fakeJobTurnMessage(messages);
+  }
+  return withoutBurstLabel(lastOwnerText(messages)).startsWith(fakeJobPrefix)
+    ? fakeJobStartMessage(toolResultOf(messages))
+    : undefined;
+};

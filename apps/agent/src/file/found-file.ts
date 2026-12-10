@@ -24,4 +24,5 @@ export const foundFile = (
   sentAt: sentAtOf(file.createdAt, timeZone),
   extractState: file.extractState,
   partCount: filePartsOf(file.extract ?? "").length,
+  ...(file.pageCount === null ? {} : { pageCount: file.pageCount }),
 });

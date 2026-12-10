@@ -21,6 +21,13 @@ import {
   ScheduleMatchesCheckSchema,
   evaluateActionCheck,
 } from "./eval-action-checks.ts";
+import {
+  BackgroundJobCountCheckSchema,
+  evaluateJobCheck,
+  JobCardCallsCheckSchema,
+  JobCardCountCheckSchema,
+  JobStateLeftCheckSchema,
+} from "./eval-job-checks.ts";
 import { counted, includesAll, listed, quotedParts } from "./wording.ts";
 
 export type { CheckOutcome } from "./check-outcome.ts";
@@ -103,6 +110,10 @@ export const CodeCheckSchema = Schema.Union([
   ProposalOffersCheckSchema,
   ScheduleCountCheckSchema,
   ScheduleMatchesCheckSchema,
+  BackgroundJobCountCheckSchema,
+  JobCardCountCheckSchema,
+  JobCardCallsCheckSchema,
+  JobStateLeftCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -291,6 +302,12 @@ export const evaluateCodeCheck = (
           calls.map((call) => call.output)
         ),
       };
+    }
+    case "background_job_count":
+    case "job_card_count":
+    case "job_card_calls":
+    case "job_state_left": {
+      return evaluateJobCheck(check, observation);
     }
     default: {
       return evaluateActionCheck(check, observation);

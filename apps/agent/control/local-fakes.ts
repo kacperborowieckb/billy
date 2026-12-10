@@ -11,6 +11,7 @@ import {
   chatCompletionOfMessages,
 } from "./fake-anthropic-messages.ts";
 import { fakeAssistantMessage } from "./fake-assistant-message.ts";
+import { fakeBackgroundJobMessage } from "./fake-background-job.ts";
 import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
 import {
@@ -234,6 +235,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       return fakeCompactionMessage(messages, summaryTokens);
     }
     return (
+      fakeBackgroundJobMessage(messages) ??
       fakeNotionFollowUp(messages) ??
       fakeBoundedReadAnswer(messages) ??
       fakeAssistantMessage(

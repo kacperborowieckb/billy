@@ -335,7 +335,7 @@
         "Its receive time is now, or the receivedAt of the request; only the Eval seed gives receivedAt.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
-        "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
+        "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index (each match with its page count when the File is a PDF) and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
         "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), and Files.deleteOfJob deletes the Files of one job."
       ],
       "roots": ["apps/agent/src/file"],
@@ -1128,9 +1128,9 @@
         "Each run uses a new Owner in the real Worker under the wrangler test harness, with temporary storage and a fake Telegram API.",
         "The eval Worker entry (apps/agent/eval) is the real Edge and Personal Agent plus seed, observation, judge, and review routes behind the Operator token; the deployed Worker does not include it.",
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results, so no Eval sends a real search.",
-        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, and Files with extracts; events (an Owner message, text or forwarded, or a background run of a Scheduled Task or a follow-up); and checks.",
+        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Quiet Hours moved away from now, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, Files with extracts, and PDF Files built from page texts (eval/text-pdf.ts); events (an Owner message, text or forwarded, that also waits for the Background Jobs that it starts unless waitForJobs is false, a background run of a Scheduled Task or a follow-up, or a Forget of the Background Jobs); and checks.",
         "The eval Worker exports SourceSnapshot, so run_script runs as in the deployed Worker.",
-        "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, and the tool calls of the Traces of all model Turns with their outputs; reply_judged uses the eval_judge Model Task with a fixed rubric."
+        "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, the tool calls of the Traces of all model Turns and Job Turns with their outputs, the Background Jobs with their status and Trust Level, the job cards, and the job state that is left (job rows, waiting messages, steering messages, job Files, open job cards, and the Workflow instances of the jobs that the run saw); reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
       "roots": ["apps/agent/eval", "apps/agent/control/eval"],
       "docs": [

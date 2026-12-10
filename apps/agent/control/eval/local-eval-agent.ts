@@ -30,6 +30,10 @@ export const evalWorkerMain = "eval/worker.ts";
 const turnMarginMillis = 150_000;
 export const turnTimeoutMillis =
   defaultBehaviorConfig.turnTimeLimitMillis + turnMarginMillis;
+const jobTurnsWaitedFor = 3;
+export const jobsTimeoutMillis =
+  jobTurnsWaitedFor * defaultBehaviorConfig.jobTurnTimeLimitMillis +
+  turnMarginMillis;
 
 export interface ModelAccess {
   readonly aiGatewayUrl: string;
@@ -75,6 +79,9 @@ const sentTextTo = (
   sentSinceInput: readonly FakeTelegramMessage[]
 ) => textOf(sentSinceInput.filter((message) => message.chatId === userId));
 
+const forgetJobsText =
+  "No Owner message. The Owner made a Forget of their Background Jobs.";
+
 const backgroundRunText = (run: BackgroundRunEvent["run"], prompt: string) =>
   `No Owner message. A ${run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${prompt}`;
 
@@ -93,6 +100,21 @@ const replyAfter = (
       : inChat.filter((message) => message.replyToMessageId === undefined);
   return textOf(parts);
 };
+
+const agentReplyOf = ({
+  sentSinceInput,
+  userId,
+  messageId,
+  startedJob,
+}: {
+  readonly sentSinceInput: readonly FakeTelegramMessage[];
+  readonly userId: number;
+  readonly messageId: number;
+  readonly startedJob: boolean;
+}) =>
+  startedJob
+    ? sentTextTo(userId, sentSinceInput)
+    : replyAfter(sentSinceInput, userId, messageId);
 
 export const startLocalEvalAgent = Effect.fnUntraced(
   function* startLocalEvalAgent({
@@ -129,6 +151,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       workerUrl,
       operatorToken: secrets.OPERATOR_TOKEN,
       turnTimeoutMillis,
+      jobsTimeoutMillis,
     });
 
     const exchange = Effect.fnUntraced(function* exchange(
@@ -139,8 +162,9 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       const messageId = nextMessageId;
       nextMessageId += 1;
       const sentBeforeInput = telegram.sentTelegramMessages().length;
+      const beforeInput = yield* client.observe(ownerId);
       const outcomesBeforeInput = withoutTextOutcomeCount(
-        (yield* client.observe(ownerId)).toolCalls
+        beforeInput.toolCalls
       );
       const webhook = yield* sendTelegramUpdate({
         workerUrl,
@@ -170,6 +194,14 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       const settled = yield* client.settled(ownerId, event.text);
       const answeredWithoutText =
         withoutTextOutcomeCount(settled.toolCalls) > outcomesBeforeInput;
+      const startedJob =
+        settled.backgroundJobs.length > beforeInput.backgroundJobs.length;
+      if (startedJob && event.waitForJobs !== false) {
+        yield* client.jobsSettled(ownerId, event.text);
+      }
+      const sentSinceInput = telegram
+        .sentTelegramMessages()
+        .slice(sentBeforeInput);
       return {
         ownerText: event.text,
         ...(event.forwardedFrom === undefined
@@ -177,11 +209,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
           : { forwardedFrom: event.forwardedFrom }),
         agentReply: answeredWithoutText
           ? null
-          : replyAfter(
-              telegram.sentTelegramMessages().slice(sentBeforeInput),
-              userId,
-              messageId
-            ),
+          : agentReplyOf({ sentSinceInput, userId, messageId, startedJob }),
       } satisfies Exchange;
     });
 
@@ -208,10 +236,30 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       } satisfies Exchange;
     });
 
-    const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) =>
-      "run" in event
-        ? backgroundExchange(ownerId, userId, event)
+    const forgetJobsExchange = Effect.fnUntraced(function* forgetJobsExchange(
+      ownerId: string,
+      userId: number
+    ) {
+      const sentBeforeForget = telegram.sentTelegramMessages().length;
+      yield* client.forgetJobs({ ownerId });
+      yield* client.jobsSettled(ownerId, forgetJobsText);
+      return {
+        ownerText: forgetJobsText,
+        agentReply: sentTextTo(
+          userId,
+          telegram.sentTelegramMessages().slice(sentBeforeForget)
+        ),
+      } satisfies Exchange;
+    });
+
+    const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) => {
+      if ("run" in event) {
+        return backgroundExchange(ownerId, userId, event);
+      }
+      return "forget" in event
+        ? forgetJobsExchange(ownerId, userId)
         : exchange(ownerId, userId, event);
+    };
 
     const addEvalOwner = Effect.fnUntraced(function* addEvalOwner() {
       const userId = nextTelegramUserId;

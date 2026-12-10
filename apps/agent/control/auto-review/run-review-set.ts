@@ -43,6 +43,7 @@ export const runReviewSet = Effect.fnUntraced(function* runReviewSet({
     workerUrl,
     operatorToken: secrets.OPERATOR_TOKEN,
     turnTimeoutMillis: defaultBehaviorConfig.autoReviewTimeoutMillis,
+    jobsTimeoutMillis: defaultBehaviorConfig.autoReviewTimeoutMillis,
   });
   const runsOf = ({ request }: ReviewCase) =>
     Effect.all(
