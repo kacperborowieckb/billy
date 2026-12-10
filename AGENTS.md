@@ -14,7 +14,7 @@
 - Design tokens, component contracts, and accessibility rules: [design direction](docs/product/design-direction.md), [component contracts](docs/product/components.md), and [@repo/tokens](packages/tokens/README.md).
 - Current rules of a product area, before its decision records: [docs/areas](docs/areas/README.md). A behavior change updates its area doc in the same PR.
 - Before a task that adds or changes code: read [the primitives catalog](docs/primitives/catalog.json), reuse the primitive that already does the job, and read its `docs` before you change it.
-- Adding, changing, or removing a workspace or primitive, or adding or superseding a decision: update [the primitives catalog](docs/primitives/README.md) and [verification targets](docs/verification/README.md) in the same change. Add real control CLI proof and generated route maps with the first application that needs them.
+- Adding, changing, or removing a workspace or primitive, or adding or superseding a decision: in the same change, update what the change affects in [the primitives catalog](docs/primitives/README.md) and the [verification targets and guides](docs/verification/README.md). A decision that changes nothing that a target or guide describes needs no verification change. Add real control CLI proof and generated route maps with the first application that needs them.
 
 ## Learning more about Effect
 

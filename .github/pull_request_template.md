@@ -31,7 +31,7 @@ Commands run and results, checks omitted, and failures the change did not cause.
 
 <details><summary><b>System recap</b></summary>
 
-How the change uses, extends, or adds existing parts. When a primitive, workspace, or decision changes, update the catalog, decision links, and verification targets in the same PR. When routes change, update the generated Feature Map. State why any of these do not apply.
+How the change uses, extends, or adds existing parts. When a primitive, workspace, or decision changes, update the catalog, decision links, and verification targets and guides that the change affects, in the same PR. When routes change, update the generated Feature Map. State why any of these do not apply.
 </details>
 
 <details><summary><b>Files</b>, grouped by part</summary>
