@@ -73,7 +73,11 @@ const recordUsageOfDay = Effect.fnUntraced(function* recordUsageOfDay(
   }
   yield* database.transaction(() =>
     ledger
-      .recordScriptRun(null, behavior.scriptRunCostUsd, "trigger_check")
+      .recordToolCost({
+        task: "trigger_check",
+        eventId: null,
+        costUsd: behavior.scriptRunCostUsd,
+      })
       .pipe(Effect.andThen(triggers.recordUsageDay(triggerId, today)))
   );
 });

@@ -5,7 +5,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
-import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 
 export const sideSessionMcpTools = (
   eventId: string,

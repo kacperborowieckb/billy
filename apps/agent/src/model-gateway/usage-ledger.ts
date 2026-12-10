@@ -19,6 +19,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { modelUsage } from "../personal-agent/storage-schema.ts";
 import { usageTasks } from "../personal-agent/storage-values.ts";
+import type { ToolCostTask } from "../personal-agent/storage-values.ts";
 import type { ModelTask } from "./model-provider.ts";
 
 export interface Usage {
@@ -74,6 +75,14 @@ export interface UsageSource {
   readonly eventId?: string | undefined;
 }
 
+export interface ToolCost {
+  readonly task: ToolCostTask;
+  readonly eventId: string | null;
+  readonly costUsd: number;
+}
+
+export type RecordToolCost = (cost: ToolCost) => Effect.Effect<void>;
+
 export interface ReportedStep {
   readonly eventId: string;
   readonly inputTokens: number | null;
@@ -111,11 +120,11 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       });
     });
 
-    const recordScriptRun = Effect.fnUntraced(function* recordScriptRun(
-      eventId: string | null,
-      costUsd: number,
-      task: "script_run" | "trigger_check" = "script_run"
-    ) {
+    const recordToolCost = Effect.fnUntraced(function* recordToolCost({
+      task,
+      eventId,
+      costUsd,
+    }: ToolCost) {
       yield* database.insert(modelUsage).values({
         ownerId,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
@@ -238,7 +247,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
 
     return {
       record,
-      recordScriptRun,
+      recordToolCost,
       read,
       tokensSpent,
       costSpentUsd,
